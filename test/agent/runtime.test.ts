@@ -173,7 +173,11 @@ test.each([undefined, true])(
           ...current,
           config: {
             ...current.config,
-            developer: { record_model_payloads: !recordPayloads, record_agent_thinking: true },
+            developer: {
+              ...current.config.developer,
+              record_model_payloads: !recordPayloads,
+              record_agent_thinking: true,
+            },
           },
         });
         return fauxAssistantMessage(fauxToolCall('send', { kind: 'text', text: 'published' }), {

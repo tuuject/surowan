@@ -87,7 +87,7 @@ Docker 模板把宿主机的 `./config` 挂到容器的 `/config`，所以容器
 | `web_fetch` | 否 | 网页读取的地址与格式开关。[网页读取配置](web-fetch.md) |
 | `mcp` | 否 | Bot 连接的外部 MCP Server。[外部 MCP 配置](mcp.md) |
 | `admin` | 是 | 本地管理面板的监听地址与会话时长。[Admin Panel 服务配置](admin.md) |
-| `developer` | 否 | 调试报文与思考过程记录。[调试记录配置](developer.md) |
+| `developer` | 否 | 调试报文与思考过程记录、面板界面审查工具栏。[开发者选项](developer.md) |
 | `retention` | 是 | 审计与调度数据保留、备份份数、已读警告保留。[数据路径与保留](storage.md) |
 | `paths` | 是 | SQLite、媒体缓存与备份目录。[数据路径与保留](storage.md) |
 

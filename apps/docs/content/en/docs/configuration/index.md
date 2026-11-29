@@ -87,7 +87,7 @@ A section with child fields has its own generated `fields-<section>.md` page, an
 | `web_fetch` | no | Address and format switches for page fetching. [Web fetch settings](web-fetch.md) |
 | `mcp` | no | External MCP servers the bot calls. [External MCP settings](mcp.md) |
 | `admin` | yes | Admin Panel listener and session lifetime. [Admin Panel service settings](admin.md) |
-| `developer` | no | Debug payload and thinking recording. [Debug recording settings](developer.md) |
+| `developer` | no | Debug payload and thinking recording, and the panel's UI review toolbar. [Developer settings](developer.md) |
 | `retention` | yes | Audit and scheduling retention, backup copies, read-warning retention. [Data paths and retention](storage.md) |
 | `paths` | yes | SQLite, media cache and backup directories. [Data paths and retention](storage.md) |
 

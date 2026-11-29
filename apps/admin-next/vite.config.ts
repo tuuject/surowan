@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 const ADMIN_API_TARGET = process.env.ADMIN_API_TARGET ?? 'http://127.0.0.1:8787';
 const API_TARGET_ORIGIN = new URL(ADMIN_API_TARGET).origin;
@@ -11,11 +12,32 @@ const API_TARGET_ORIGIN = new URL(ADMIN_API_TARGET).origin;
 // it (server.ts compares the origin host with the forwarded Host host).
 const ALLOWED_ORIGINS = ['http://localhost:5273', 'http://127.0.0.1:5273'];
 
+/**
+ * Agentation is licensed under PolyForm Shield 1.0.0, which requires every
+ * distribution to include a copy of its license. Bundling drops the package's
+ * own files, so the build ships the text beside the chunks; a missing file
+ * fails the build rather than producing a bundle without it.
+ */
+function bundledLicenses(): Plugin {
+  return {
+    name: 'surowan-bundled-licenses',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'licenses/agentation.txt',
+        source: readFileSync(path.join(import.meta.dirname, 'node_modules', 'agentation', 'LICENSE'), 'utf8'),
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     // Must come before react() so the generated route files are transformed by it.
     tanstackRouter({ target: 'react', autoCodeSplitting: true }),
     react(),
+    bundledLicenses(),
   ],
   resolve: {
     // Keep the `@/` alias from tsconfig.json available in the dev server;

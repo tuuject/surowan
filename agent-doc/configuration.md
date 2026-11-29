@@ -47,7 +47,7 @@ node src/cli.ts check-config --config dev-data/config.jsonc
 | `agent.provider`、`agent.model` | 永远热更新：目标 Provider 可以是同一次修改里新增的，reload 会重建模型注册表并随配置一起发布。手改文件后应用时，运行中的 Invocation 用完自己的快照；Admin Panel 切换（全局与按 Chat，经确认）与 Telegram `/model`（直接）立即中止仍在旧模型上的 Invocation，见 [admin-panel.md](admin-panel.md#模型切换立即生效) |
 | `agent.system_prompt_file` | 路径或文件内容变化都算；内容变化会重建每个 Conversation 的 Context；可在面板编辑并保留版本历史 |
 | `models_dev`、`models_dev.api_url` | 面板添加模型时查询元数据的目录地址；每次查询都读当前发布的配置，缓存按地址分开，改动后下一次查询即生效 |
-| `developer`、`developer.record_model_payloads`、`developer.record_agent_thinking` | 可选节/字段的增删都热应用，缺省为 `false`；每次模型调用读取当前开关，关闭时后续快照回调停止写入。`record_model_payloads` 开启时会在看板与警告页持续产生常态警告 |
+| `developer`、`developer.record_model_payloads`、`developer.record_agent_thinking`、`developer.agentation` | 可选节/字段的增删都热应用，缺省为 `false`；每次模型调用读取当前开关，关闭时后续快照回调停止写入。`record_model_payloads` 开启时会在看板与警告页持续产生常态警告；`agentation` 由每次 `GET /api/auth/session` 读取运行值 |
 | 其余全部 agent 字段（逐项列在 `HOT_PATHS`，`agent.context.*` 与 `agent.rate_limits.*` 按前缀）：`thinking_level`、`context_stop_ratio`、`send_max_text_length`、`send_disallow_blank_lines`、`send_nudge_enabled`、`send_barrier_enabled`、`allow_reply_message_multiple_times`、`send_duplicate_guard_enabled`、`send_empty_text_strategy`、`send_empty_text_fallback_texts`、`daily_budget.max_tokens`、`max_concurrency`、`history_messages`、`context.*`、`rate_limits.*`。除模型选择与 Prompt 外都可在 Admin「Harness tuning」页编辑 | 下一次 Invocation 使用新值；运行中的 Invocation 继续用它启动时的快照。例外都在运行期读取当前发布的配置：`daily_budget.max_tokens`（调低后下一次模型调用立即被拦截）；`context.ref_ttl_hours`（发布之后签发或续期的引用使用新 TTL，已签发引用保留原到期时间）；`context.agent_cache_size`（下一次缓存 agent 时按新上限逐出，调小不丢历史） |
 | `telegram.chats`（**新增或删除** Chat，整项 `{ id, … }`） | 立即生效：ingestion 白名单、参与策略注册表与 `resolveChatConfig` 都读发布后的配置并按代数重建/直读，无需重启。删除还会在发布时停止该 Chat 的 running Invocation 与长任务（`chat_removed`）并强制其 Memo 列表刷新，但**不删除**已存数据（面板的 Admin 删除才删）。已有 Chat 的其它字段修改与 Topic 范围仍是 restart |
 | `telegram.chats[<id>].instructions_file` | 仅限两边都存在的 Chat；路径或内容变化都算；可在面板编辑并保留版本历史（Chat 尚无该字段时由面板创建） |
@@ -159,7 +159,7 @@ command SecretRef：
 | `tool_model` | 可选的系统级辅助模型（辞典融合等）；缺省继承全局 Agent 设置 |
 | `mcp` | 可选的 stdio/Streamable HTTP Server |
 | `admin` | 必填的 Admin Panel（审计只读 + 受控管理写端点）；`enabled` 可省略，缺省为 `true` |
-| `developer` | 可选的开发者调试配置；`record_model_payloads` 与 `record_agent_thinking` 均缺省为 `false` |
+| `developer` | 可选的开发者配置；`record_model_payloads`、`record_agent_thinking` 与 `agentation`（面板 Agentation 工具栏）均缺省为 `false` |
 | `models_dev` | 可选；`api_url` 是面板添加模型时读取模型元数据（上下文、输出上限、多模态、价格）的目录地址，缺省 `https://models.dev/api.json`，必须是不带凭据与 fragment 的 HTTP(S) 地址，镜像须返回相同格式；可在 Admin「Developer」页修改 |
 | `image` | 可选的图片生成，见 [Image 生成](#image-生成) |
 | `web_fetch` | 可选的 `web_fetch` 设置，见 [web_fetch](#web_fetch) |
@@ -792,6 +792,8 @@ Streamable HTTP 使用 `url` 与可选 SecretRef `headers`，且 `follow_redirec
 ## Admin Panel
 
 Developer 页使用可选的 `developer.record_model_payloads` 与 `developer.record_agent_thinking`（均为 boolean，缺省 `false`）；整个 `developer` 节也可省略。文件层保留缺省状态，`assembleRawConfig` 将运行时值归一为 boolean。两者都可热应用：`record_model_payloads` 在每个模型调用开始时读取当前值，关闭期间已在途调用的后续快照回调也停止写入；`record_agent_thinking` 在每条 assistant 消息落库时读取当前值；开启前的消息不补录 CoT，关闭期间模型输出的 thinking 同样不留存。开启不会补录关闭时启动的调用。正常审计、错误与历史快照不受开关影响，历史报文必须通过 Developer 清除操作主动删除。Agent transcript 的 CoT 展示列在开关关闭时保持为空（[agent-doc/data-layer.md](data-layer.md#冻结与重放边界)）。
+
+`developer.agentation`（boolean，缺省 `false`）让已登录管理员的面板懒加载 Agentation 标注工具栏，正式构建里同样可用，用于在线上实例做 UI/UX 审查。它只影响前端：`GET /api/auth/session` 每次读取运行值，只在已认证时返回 `agentation: true`，匿名响应恒为 `false`；不涉及数据库、迁移或 Bot 运行时行为。安全边界与许可证见 [admin-panel.md](admin-panel.md#agentation-工具栏)。
 
 ```jsonc
 {

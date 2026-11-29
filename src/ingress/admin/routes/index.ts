@@ -99,7 +99,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
         });
 
   return {
-    auth: createAdminAuthHandler({ auth, passkeys, orm: options.store.orm, secrets }),
+    auth: createAdminAuthHandler({ auth, passkeys, orm: options.store.orm, secrets, configStore: options.configStore }),
     control: createControlAdminHandler({
       store: options.store,
       configStore: options.configStore,

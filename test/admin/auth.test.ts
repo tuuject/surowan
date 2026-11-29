@@ -21,6 +21,7 @@ test('a fresh panel looks established and has no web setup: a one-time code sign
       passkeys_enabled: false,
       has_password: null,
       official_docker_image: false,
+      agentation: false,
     });
 
     const unauthenticated = await server.handle(request('/api/invocations'));

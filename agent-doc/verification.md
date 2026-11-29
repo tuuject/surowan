@@ -146,7 +146,7 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `models/metadata.test.ts` | Provider `/models` 列举：按 API 规划端点、分页、过滤非语言模型、超 1 MiB 列表 |
 | `tool-schema.test.ts` | `tool_schema_keywords = minimal` 的 Schema 精简：保留调用形状、覆盖所有子 Schema、联合类型收敛、不修改入参且仍接受原参数 |
 | `token-usage.test.ts` / `reconcile-daily-token-usage.test.ts` | 日预算 Token 计入缓存读写的口径与 Provider usage 归一化；对账脚本 dry run 不写库、apply 幂等重建含缓存的总量 |
-| `admin/developer.test.ts` | 旧配置缺省关闭、显式开关与 JSONC 持久化/热应用、权限/Origin/revision/类型校验、应用失败后文件与运行态分离、`record_agent_thinking` 独立读写（缺省 `false`、单项更新保留另一项、至少一个字段）、分批清除只置空调试报文且保留公开场景/审计/关联/统计、重复清除与并发写入 |
+| `admin/developer.test.ts` | 旧配置缺省关闭、显式开关与 JSONC 持久化/热应用、权限/Origin/revision/类型校验、应用失败后文件与运行态分离、`record_agent_thinking` 独立读写（缺省 `false`、单项更新保留另一项、至少一个字段）、`agentation` 缺省关闭/面板写入热应用/手改文件经 reload 生效/非布尔拒绝且 `GET /auth/session` 只对已登录会话报告 `agentation: true`、分批清除只置空调试报文且保留公开场景/审计/关联/统计、重复清除与并发写入 |
 | `admin/api-keys.test.ts` | 一次性 `pwk_` 明文与 SHA-256 存储、Session-only 管理边界（TypeBox、Bearer 不能管理密钥）、撤销立即生效且保留元数据、Bearer 只覆盖 inspection 读取（config view、models、global/group prompts、invocation prompts/replay-preflight/media）与 invocation list/get/replay（其它审计、写端点与未知路由 403）、Authorization 存在时不回退 Cookie、replay 端点接受 `global_prompt`/`group_prompt`、切片 `before_send_id` 与临时 `provider`/`model`/`thinking_level`（每层 prompt 65536 字符上限、`global_prompt` 不能为空、`system_prompt` 拒绝、body 上限 1 MiB）、engine 错误映射与失败脱敏、malformed Origin 返回 400 而非 500 且 Origin 只守写 |
 | `admin/inspection.test.ts` | 配置与 prompt 检查视图是显式脱敏投影（key 与 Session 共用、不改配置、不调用模型）：config view 只回 Provider header 名称与 Chat 的 `group_prompt_configured`，Secret、路径与 prompt 正文不出现在响应；`allow_reply_message_multiple_times` 完整回显（省略时不出现、写入后原样返回）；`prompts/global\|group` 回 `scope`、`prompt` 与 `core_read_only`，`source=active\|file` 互不代替；Chat 迁移后 `chat_id` 与 `configured_chat_id` 可分辨；非法 source、重复参数、path 参数与越界或重复 chat/id 返回 400，未配置 chat 404，未鉴权 401，未知路由与写请求 403；invocation prompts 与 replay-preflight 经密钥脱敏且不发模型请求；媒体内容在鉴权后按 `variant` 读取，未知媒体 404、越界 id 400，original 字节保真并以 attachment + nosniff 提供 |
 | `admin/invocation-media.test.ts` | 快照授权媒体列表与字节读取：只列快照显式授权、属于同一 Conversation 且指向快照 revision 的媒体，不泄露 file ID、Telegram JSON 或 Telegram message ID，size 不能精确往返时为 null；快照不可解析或缺 ID 为 409 `snapshot_invalid`、未知为 404；original 透传白名单 MIME、preview 仅 photo/sticker 且走共享规范化管线；授权与超限检查先于下载；同一进程单飞（429 `media_busy`，元数据列表不占槽位）；20 MiB 上限映射 413，60 秒读取预算在下载或读回检查点映射 504，请求中止 499，上游失败 502；getFile 挂起时中止立即释放槽位（后续读取再次进入而非 429），超时后槽位与临时目录释放且可再次成功读取；退出时以 `rm` 有界重试清理目录，确定性 mock 验证瞬时失败吸收、持续失败返回 500 `media_cleanup_failed`（优先于成功/失败读取、不泄漏原始错误或路径）且单飞槽位释放；真实 Windows 文件锁重试尚需实测 |
@@ -353,10 +353,11 @@ pnpm run admin:build        # 前置：E2E 驱动已构建的 dist（真实静�
 pnpm run admin:test:e2e     # Playwright 冒烟套件（apps/admin-next/e2e/**/*.e2e.ts）；先确保锁定版本的 Chromium headless shell 已装
 ```
 
-浏览器层只保留冒烟，用来证明登录路径可用、每条路由在生产构建产物与生产 CSP 下能渲染且不报错、不发写请求；它不判断界面文案、布局或交互体验。套件只有三个 spec：
+浏览器层只保留冒烟，用来证明登录路径可用、每条路由在生产构建产物与生产 CSP 下能渲染且不报错、不发写请求，以及开发者开关打开时 Agentation 工具栏能在同样条件下加载；它不判断界面文案、布局或交互体验。套件只有四个 spec：
 
 - `00-auth.e2e.ts`：走一遍登录路径——全新实例用一次性 web 码建出 `admin` 并登录一次，密码登录，错误密码留在登录表单内，会话被撤销后回到登录表单。元素只按稳定属性定位（`autocomplete`、`type="submit"`、`data-testid`、`[data-route-error]`），结果经 session API 断言，不依赖可见文字或 locale。
 - `01-routes.e2e.ts`：由文件内的路由表为每个面板路由与深链接生成一条用例。每条都在生产构建产物与生产 CSP 下带着已登录会话加载，断言 `main` 已渲染且非空、页面上没有 `[data-route-error]`、没有 status ≥ 400 的 API 响应、没有发往 `/api/` 的写请求、没有跨源请求、没有 console error、没有未捕获的页面错误；不做文字断言。
+- `02-agentation.e2e.ts`：`developer.agentation` 关闭时已登录外壳不请求工具栏分块、页面上没有 `[data-feedback-toolbar]`；经 `PUT /api/developer` 打开后，同一外壳在生产 CSP 下只请求一次工具栏分块、工具栏根节点可见，且没有 console error（CSP 拒绝也算）、未捕获错误、写请求与跨源请求。`[data-feedback-toolbar]` 是库自带的标记，不含文案。文件结束时 `stopServer`，重复运行从关闭状态开始。
 - `30-dev-mock.e2e.ts`：`pnpm run admin:dev:mock` 的命令生命周期，使用固定的 127.0.0.1:5273，必须用 `pnpm run admin:test:e2e 30-dev-mock --workers=1` 单独运行，运行前停止占用该端口的开发服务器；不终止其它进程。它通过真实 Vite 页面验证命令打印的 `ADMIN_DEV_MOCK_CODE` 完成首次登录、测试数据列表、Vite 热更新客户端与 Origin 保护，并验证 stdin EOF、端口冲突、后端意外退出时的两端收尾；生成消息页截图与 `mock-dev-lifecycle` JSON 验收产物，保存在 `playwright.config.ts` 的 `outputDir`（系统临时目录下 `surowan-admin-e2e-results`）中。
 - **真实后端夹具**：每个 spec 文件由 `apps/admin-next/e2e/helpers.ts` 按需派生一个独立的 Node 子进程运行 `apps/admin-next/e2e/server.ts`，
   它创建临时目录 + 临时 SQLite，加载 `test/fixtures/admin-seed.ts` 的合成数据

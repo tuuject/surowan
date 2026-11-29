@@ -129,7 +129,7 @@ export type TelegramRuntimeConfig = Omit<TelegramSectionConfig, 'chats'> & {
   chats: Array<Omit<FileChat, 'instructions_file'> & { instructions: string }>;
 };
 export type RawConfig = Omit<FileConfig, 'agent' | 'vision' | 'telegram' | 'developer' | 'admin'> & {
-  developer: { record_model_payloads: boolean; record_agent_thinking: boolean };
+  developer: { record_model_payloads: boolean; record_agent_thinking: boolean; agentation: boolean };
   agent: AgentRuntimeConfig & { readonly system_prompt: string };
   vision: VisionRuntimeConfig;
   telegram: TelegramRuntimeConfig;
@@ -172,6 +172,7 @@ export function assembleRawConfig(
     developer: {
       record_model_payloads: fileConfig.developer?.record_model_payloads ?? false,
       record_agent_thinking: fileConfig.developer?.record_agent_thinking ?? false,
+      agentation: fileConfig.developer?.agentation ?? false,
     },
     agent: { ...resolveAgentSection(fileConfig.agent), system_prompt: systemPrompt },
     vision: resolveVisionSection(fileConfig.vision),
