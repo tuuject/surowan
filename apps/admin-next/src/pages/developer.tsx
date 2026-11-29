@@ -11,7 +11,7 @@ import { ConfirmDialog, ListPageHeader, SettingRow } from '@/components/business
 import { Panel } from '@/components/layout/panel';
 import { clearModelPayloads, type DeveloperSettings, updateDeveloperSettings } from '@/lib/api/config.ts';
 import { errorMessage } from '@/lib/errors';
-import { developerQuery } from '@/lib/queries';
+import { developerQuery, sessionQuery } from '@/lib/queries';
 import { useProviderWrite } from '@/lib/use-provider-write';
 
 /** The two independent switches the page mutates through the same PUT /developer endpoint. */
@@ -108,6 +108,7 @@ export default function DeveloperPage(): ReactElement {
         )}
       </Panel>
       {current === undefined ? null : <ModelsDevSource settings={current} />}
+      {current === undefined ? null : <AgentationReview settings={current} />}
       <Panel
         title={t('models.developer.historyTitle')}
         description={t('models.developer.historyDescription')}
@@ -226,6 +227,54 @@ function ModelsDevSource({ settings }: { readonly settings: DeveloperSettings })
           </Button>
         </div>
       </form>
+    </Panel>
+  );
+}
+
+/**
+ * The Agentation annotation toolbar. The shell mounts it from the session, so
+ * every write refreshes the session as well: the toolbar appears or goes away
+ * as soon as the running state changes, without reloading the page.
+ */
+function AgentationReview({ settings }: { readonly settings: DeveloperSettings }): ReactElement {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const write = useProviderWrite();
+  const save = useMutation({
+    mutationFn: (enabled: boolean) => updateDeveloperSettings({ agentation: enabled }, settings.revision),
+    onSuccess: (result) => {
+      queryClient.setQueryData(developerQuery.queryKey, result);
+      write.succeeded(result.apply);
+    },
+    onError: write.failed,
+    onSettled: () => {
+      // A failed apply may still have written the file; the session reports the running value either way.
+      void queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey });
+    },
+  });
+  return (
+    <Panel title={t('models.developer.agentationTitle')} description={t('models.developer.agentationDescription')}>
+      <div className={css({ display: 'flex', flexDirection: 'column', gap: '5' })}>
+        <SettingRow label={t('models.developer.agentationLabel')} hint={t('models.developer.agentationHint')}>
+          {({ id, describedBy }) => (
+            <Switch
+              id={id}
+              aria-describedby={describedBy}
+              checked={settings.agentation}
+              disabled={save.isPending}
+              onCheckedChange={(enabled) => save.mutate(enabled)}
+            />
+          )}
+        </SettingRow>
+        {settings.agentation !== settings.active_agentation ? (
+          <Alert tone="warning">
+            {t('models.developer.stateMismatch', {
+              status: settings.active_agentation ? t('common.on') : t('common.off'),
+            })}
+          </Alert>
+        ) : null}
+        {save.isError ? <Alert tone="error">{errorMessage(save.error)}</Alert> : null}
+      </div>
     </Panel>
   );
 }

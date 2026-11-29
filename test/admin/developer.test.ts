@@ -140,6 +140,77 @@ test('record_agent_thinking defaults to off and updates independently of payload
   expect(f.reloader.status().restartRequired).toEqual([]);
 });
 
+test('the Agentation switch defaults off, hot-applies and reaches only signed-in sessions', async () => {
+  const f = await fixture({ record_model_payloads: true });
+  const session = async (signedIn: boolean) =>
+    (await (signedIn ? f.call('/auth/session') : f.request('/auth/session'))).json() as Promise<{
+      authenticated: boolean;
+      agentation: boolean;
+    }>;
+
+  // Off by default: no field in the file and nothing in either session view.
+  const initial = await f.view();
+  expect(initial).toMatchObject({ agentation: false, active_agentation: false });
+  expect(await session(true)).toMatchObject({ authenticated: true, agentation: false });
+  expect(await session(false)).toMatchObject({ authenticated: false, agentation: false });
+
+  // The panel write touches only its own field and needs no restart.
+  const enabled = await f.call('/developer', {
+    method: 'PUT',
+    headers: { 'if-match': initial.revision },
+    body: JSON.stringify({ agentation: true }),
+  });
+  expect(enabled.status).toBe(200);
+  expect(await enabled.json()).toMatchObject({
+    agentation: true,
+    active_agentation: true,
+    record_model_payloads: true,
+    apply: { applied: ['developer.agentation'], restart_required: [] },
+  });
+  expect(JSON.parse(await readFile(f.path, 'utf8')).developer).toEqual({
+    record_model_payloads: true,
+    agentation: true,
+  });
+  expect(f.configStore.current().config.developer.agentation).toBe(true);
+
+  // Only a signed-in administrator is told to load the toolbar: an anonymous
+  // visitor (the sign-in page) learns nothing about developer switches.
+  expect(await session(true)).toMatchObject({ authenticated: true, agentation: true });
+  expect(await session(false)).toEqual({
+    authenticated: false,
+    username: null,
+    expires_at: null,
+    passkeys_enabled: false,
+    has_password: null,
+    official_docker_image: false,
+    agentation: false,
+  });
+
+  // A hand edit of the file is applied by the reloader like the other switches.
+  await writeConfigEdits(f.path, [{ path: ['developer', 'agentation'], value: undefined }]);
+  expect(await f.reloader.reloadFromFile()).toMatchObject({ ok: true, restartRequired: [] });
+  expect(await f.view()).toMatchObject({ agentation: false, active_agentation: false, record_model_payloads: true });
+  expect(await session(true)).toMatchObject({ agentation: false });
+
+  for (const body of [{ agentation: 'true' }, { agentation: null }]) {
+    const response = await f.call('/developer', {
+      method: 'PUT',
+      headers: { 'if-match': (await f.view()).revision },
+      body: JSON.stringify(body),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'invalid_body' });
+  }
+  const before = await readFile(f.path, 'utf8');
+  // The fixture file already carries a developer section; corrupt this field inside it.
+  expect(before).toContain('"record_model_payloads": true');
+  await writeFile(
+    f.path,
+    before.replace('"record_model_payloads": true', '"record_model_payloads": true, "agentation": "yes"'),
+  );
+  await expect(loadConfig(f.path)).rejects.toThrow('Invalid config');
+});
+
 test('Developer writes enforce authentication, origin, revision and boolean validation', async () => {
   const f = await fixture();
   for (const [route, method] of [

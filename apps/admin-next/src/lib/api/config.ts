@@ -44,6 +44,9 @@ export interface DeveloperSettings {
   readonly active_record_model_payloads: boolean;
   readonly record_agent_thinking: boolean;
   readonly active_record_agent_thinking: boolean;
+  /** Whether signed-in administrators load the Agentation annotation toolbar. */
+  readonly agentation: boolean;
+  readonly active_agentation: boolean;
   /** The catalog address the file names; `null` means `default_models_dev_url`. */
   readonly models_dev_url: string | null;
   readonly active_models_dev_url: string | null;
@@ -53,6 +56,7 @@ export interface DeveloperSettings {
 export interface DeveloperUpdate {
   readonly record_model_payloads?: boolean;
   readonly record_agent_thinking?: boolean;
+  readonly agentation?: boolean;
   /** `null` removes the address so lookups use models.dev again. */
   readonly models_dev_url?: string | null;
 }

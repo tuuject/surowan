@@ -9,7 +9,8 @@ export const TUNING_SPECS: readonly EndpointSpec[] = [
     command: 'developer show',
     method: 'GET',
     path: 'developer',
-    summary: 'Show the file and active values of the debug recording switches and the model metadata catalog address',
+    summary:
+      'Show the file and active values of the debug recording switches, the Agentation toolbar switch and the model metadata catalog address',
   },
   {
     command: 'developer update',
@@ -17,7 +18,8 @@ export const TUNING_SPECS: readonly EndpointSpec[] = [
     path: 'developer',
     body: true,
     revision: 'config',
-    summary: 'Save and hot-apply the debug recording switches and the model metadata catalog address (models_dev_url)',
+    summary:
+      'Save and hot-apply the debug recording switches, the Agentation toolbar switch (agentation) and the model metadata catalog address (models_dev_url)',
   },
   {
     command: 'developer clear-payloads',

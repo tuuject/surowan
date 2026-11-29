@@ -1,11 +1,14 @@
 ---
-title: Debug recording settings
-description: The two developer switches, their defaults, what each records, how the bulk clear behaves and how far the scope reaches.
+title: Developer settings
+description: The two debug recording switches and the Agentation UI review toolbar — defaults, what each records, the bulk clear, how changes apply and where the security boundary lies.
 ---
 
-# Debug recording settings
+# Developer settings
 
-The `developer` section holds two switches that record extra detail while you investigate a problem. They are independent, both optional, and off when omitted.
+The `developer` section holds three independent switches, all optional and off when omitted:
+
+- `record_model_payloads` and `record_agent_thinking` record extra detail while you investigate a problem; the sections from **Fields** to **Example** are about them.
+- `agentation` adds a UI review toolbar to the panel; see [UI review toolbar](#ui-review-toolbar-agentation).
 
 ```jsonc
 {
@@ -50,7 +53,7 @@ The clear does not run `VACUUM`; the database file does not necessarily shrink i
 
 ## Scope
 
-Both switches are global: every chat, both hosts (Telegram and the Playground) and every model. There is no per-chat version, and the payloads never enter a Conversation Context — they are audit data that only appears in the panel's tool session detail.
+Both recording switches are global: every chat, both hosts (Telegram and the Playground) and every model. There is no per-chat version, and the payloads never enter a Conversation Context — they are audit data that only appears in the panel's tool session detail.
 
 Thinking text stored by `record_agent_thinking` belongs to its Invocation's agent transcript and is pruned with that Invocation under `retention.online_days` (see [Data paths and retention](storage.md)).
 
@@ -68,10 +71,42 @@ Turn it on to reproduce one strange problem, then turn it off again:
 
 This enables payload recording only; `record_agent_thinking` keeps its default, off.
 
+## UI review toolbar (Agentation)
+
+With `agentation` on, a signed-in administrator sees the [Agentation](https://agentation.com) toolbar in a corner of every panel page: pick page elements, write what should change, then copy everything as structured Markdown and paste it to a coding agent. It ships in the production build, so you can review the UI/UX of a live instance directly, without a local dev server.
+
+```jsonc
+{
+  "developer": {
+    "agentation": true
+  }
+}
+```
+
+### How it takes effect
+
+Like the other switches it is hot: the **UI review** switch on the panel's **Developer** page writes the file and applies it at once, and the toolbar appears or goes away without reloading the page. After a hand edit, apply the file on the **Settings** page. Other open panel tabs catch up once you reload them.
+
+### Who sees it and where the data goes
+
+- Only signed-in administrators load it. The sign-in page never learns the switch and never downloads the toolbar code; with the switch off, no browser requests that code at all.
+- Notes live in this browser's `localStorage` (per page path, kept for 7 days by the toolbar). They are never written to the Surowan database or sent to any server. Signing out does not remove them; use **Clear all** in the toolbar when you are done.
+- The only way a note leaves the browser is when you copy it. The copied text carries the page path, element selectors, nearby text and some computed styles; if the page shows chat content or configuration, that can end up on your clipboard too, so look it over before pasting it elsewhere.
+- Webhooks and MCP sync in the toolbar's settings do not work: the panel CSP only allows same-origin connections, so the browser refuses any address entered there.
+
+### Limits
+
+- A production build has no React component names or source locations, so the copied notes locate elements by page path, selector and text; a coding agent usually finds the component by searching for the visible copy first.
+- The toolbar's **Pause animations** takes over the page's timers for a while; leave that mode when you are done. Turning the switch off also restores the timers before the toolbar unmounts.
+
+### License
+
+Agentation is not open source. It is licensed under PolyForm Shield 1.0.0: free to use, modify and distribute, but not to provide a product or service that competes with Agentation itself. The panel build ships its full license text (`licenses/agentation.txt`). The toolbar is a separate chunk of the panel build that browsers never load while the switch is off.
+
 ## Interactions
 
 - The lower half of the panel's **Developer** page edits `models_dev.api_url`, which is not part of this section; see [Model metadata catalog](models-dev.md).
 - Payloads add noticeable database size; capacity and backup size are covered in [Data paths and retention](storage.md).
 - How replay uses these payloads: [Invocation preflight and replay](../developer/replay.md).
 
-Types: [Debug recording field reference](fields-developer.md).
+Types: [Developer settings field reference](fields-developer.md).

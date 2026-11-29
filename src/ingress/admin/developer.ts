@@ -12,6 +12,7 @@ const settingsValidator = Compile(
     {
       record_model_payloads: Type.Optional(Type.Boolean()),
       record_agent_thinking: Type.Optional(Type.Boolean()),
+      agentation: Type.Optional(Type.Boolean()),
       models_dev_url: Type.Optional(Type.Union([Type.String({ minLength: 1, maxLength: 2048 }), Type.Null()])),
     },
     { additionalProperties: false },
@@ -21,6 +22,7 @@ const settingsValidator = Compile(
 export interface DeveloperBody {
   readonly record_model_payloads?: boolean;
   readonly record_agent_thinking?: boolean;
+  readonly agentation?: boolean;
   /** `null` removes the setting, so lookups fall back to models.dev. */
   readonly models_dev_url?: string | null;
 }
@@ -29,15 +31,19 @@ export function parseDeveloperSettings(value: unknown): DeveloperBody {
   if (!settingsValidator.Check(value)) {
     throw new AdminQueryError(
       'invalid_body',
-      'record_model_payloads and record_agent_thinking must be booleans; models_dev_url a URL string or null',
+      'record_model_payloads, record_agent_thinking and agentation must be booleans; models_dev_url a URL string or null',
     );
   }
   if (
     value.record_model_payloads === undefined &&
     value.record_agent_thinking === undefined &&
+    value.agentation === undefined &&
     value.models_dev_url === undefined
   ) {
-    throw new AdminQueryError('invalid_body', 'Provide record_model_payloads, record_agent_thinking or models_dev_url');
+    throw new AdminQueryError(
+      'invalid_body',
+      'Provide record_model_payloads, record_agent_thinking, agentation or models_dev_url',
+    );
   }
   return value;
 }

@@ -32,6 +32,8 @@ export function createTuningAdminHandler(deps: TuningAdminDeps) {
       active_record_model_payloads: configStore.current().config.developer.record_model_payloads,
       record_agent_thinking: loaded.config.developer.record_agent_thinking,
       active_record_agent_thinking: configStore.current().config.developer.record_agent_thinking,
+      agentation: loaded.config.developer.agentation,
+      active_agentation: configStore.current().config.developer.agentation,
       /** `null` means the file names no address and lookups use `default_models_dev_url`. */
       models_dev_url: loaded.config.models_dev?.api_url ?? null,
       active_models_dev_url: configStore.current().config.models_dev?.api_url ?? null,
@@ -64,6 +66,7 @@ export function createTuningAdminHandler(deps: TuningAdminDeps) {
       ...(body.record_agent_thinking === undefined
         ? []
         : [{ path: ['developer', 'record_agent_thinking'], value: body.record_agent_thinking }]),
+      ...(body.agentation === undefined ? [] : [{ path: ['developer', 'agentation'], value: body.agentation }]),
       ...(body.models_dev_url === undefined ? [] : [modelsDevUrlEdit(body.models_dev_url)]),
     ];
     const result = await reloader.writeAndApply(edits, revision);

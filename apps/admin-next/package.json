@@ -24,6 +24,7 @@
     "@tuuject/koi-tokens": "0.7.0",
     "@uiw/react-codemirror": "^4.25.12",
     "@uiw/react-json-view": "2.0.0-alpha.44",
+    "agentation": "3.1.2",
     "i18next": "^26.4.3",
     "re2js": "^2.9.0",
     "react": "^19.3.0",

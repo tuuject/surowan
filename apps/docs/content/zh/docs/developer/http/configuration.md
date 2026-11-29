@@ -142,7 +142,7 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 
 `GET /api/harness` 返回 `{revision, saved, active}`，覆盖可编辑的 `agent` 字段与全局主动回复默认。`PUT /api/harness` 收 `{values: {"<字段>": 值}}`。字段键是所在段下的点路径，例如 `daily_budget.max_tokens`、`max_concurrency`、`context_stop_ratio`、`history_messages`、`send_max_text_length`、`send_nudge_enabled`、`send_barrier_enabled`、`send_duplicate_guard_enabled`、`send_empty_text_strategy`、`send_empty_text_fallback_texts`、`context.retained_sends_target`、`context.hard_token_ratio`、`context.ref_ttl_hours`、`context.idle_grace_seconds`、`context.max_wall_clock_seconds`、`context.agent_cache_size`、`rate_limits.sends_per_window`、`rate_limits.window_seconds`、`rate_limits.turns_per_injection`，以及四个 `proactive_reply.*`。`GET /api/harness` 的 `saved` 会列出全部可编辑键，读它就行，不要硬编码这份清单。未知键是 `400 invalid_body`，`null` 去掉可选字段，响应会给出运行时实际解析出的值。
 
-`GET /api/developer` 显示调试记录开关与模型元数据目录地址。`PUT /api/developer` 保存 `record_model_payloads`、`record_agent_thinking` 与 `models_dev_url`（URL 字符串或 `null`，`null` 表示回退到 models.dev）。`DELETE /api/developer/model-payloads` 分批清除已存的请求与响应载荷（破坏性操作），并报告清了多少行。
+`GET /api/developer` 显示调试记录开关、Agentation 工具栏开关与模型元数据目录地址。`PUT /api/developer` 保存 `record_model_payloads`、`record_agent_thinking`、`agentation` 与 `models_dev_url`（URL 字符串或 `null`，`null` 表示回退到 models.dev）。`DELETE /api/developer/model-payloads` 分批清除已存的请求与响应载荷（破坏性操作），并报告清了多少行。
 
 ## 网络搜索
 

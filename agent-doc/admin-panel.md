@@ -36,6 +36,7 @@ Admin Panel 是随 `serve` 启动的本地审计与管理界面，覆盖 Tool Se
 - `POST /api/auth/credentials` 修改当前管理员用户名和密码，撤销该用户全部 Session（含当前）并签发新的 Cookie。
 - **一次性码登录**：能 SSH 到服务器的操作员运行 `surowan pairing create --web` 打印一个 `web` 用途的 `pwp_` 码，登录页「Sign in with a one-time code」把它交给 `POST /api/auth/pairing`（body 只有 `{ code }`，上限 1 KiB），换来与密码登录同属性的 Session Cookie。实现位于 `src/ingress/admin/clients/web-login.ts`，与 Agent 配对共用 `admin_pairings` 表、码格式、TTL 与 `pairing list|cancel`，区别见「已配对 Agent 客户端」的用途隔离。全新实例的首个管理员也走这条路，见本节第一条。码有 192 位随机量、最多活一小时且只能用一次，所以不走密码的失败计数与锁定，也不计入登录失败告警；查码、状态检查、消费与建 Session 在一个 immediate 事务里完成，并发领取只会得到一个 Session。错误码与 `/api/pairing/claim` 相同：`invalid_body`（形状不符，不查库）、`pairing_code_invalid`（未知、已取消，或是 `client` 用途的码）、`pairing_code_expired`、`pairing_code_used`（409）。被拒的尝试不会烧掉码。Session 通过 `AdminAuth.createVerifiedSession` 签发（Passkey 登录用同一个入口），会更新 `last_login_at`。
 - **官方镜像的命令提示**：`GET /api/auth/session` 带 `official_docker_image`，取值为 `process.env.SUROWAN_OFFICIAL_IMAGE === '1'`，每次请求现读。只有官方 `Dockerfile` 设置这个变量，这时一次性码表单直接显示 `docker compose exec -u surowan plasticwan node /app/src/cli.ts pairing create --config /config/config.jsonc --web`，并带复制按钮。其他部署（源码运行、自建镜像）只显示通用的 `pairing create --web` 提示：命令里的用户、路径和 compose service 名都是官方镜像与 `docker-compose.yml` 模板的，自建镜像不一定一致，所以不替它猜。这个字段对未登录访客可见，只透露「是官方镜像」，不含路径或配置。
+- **Agentation 开关**：`GET /api/auth/session` 带 `agentation`，取值为「本次请求已认证」且运行中配置的 `developer.agentation` 为真，每次请求现读。未登录访客恒得 `false`，登录页因此不会加载工具栏代码，也看不出开发者开关的状态。前端行为见 [Agentation 工具栏](#agentation-工具栏)。
 
 跨站防护：所有写方法（`POST`/`PUT`/`DELETE`）校验 `Origin`——缺失（CLI、非浏览器客户端）放行，解析失败返回 400 `bad_origin`，主机不匹配返回 403 `bad_origin`；`Origin` 不参与读方法校验，`GET` 携带任意 `Origin` 仍正常处理。审计路由只接受 `GET`，其它方法返回 405。配置了 `admin.public_url`（启用 Passkey）后，写端点的 Origin 校验从「与请求 Host 匹配」收紧为「与配置的 public origin **全等**」，见下一节。
 
@@ -478,11 +479,13 @@ SQLite `bigint` ID 在 JSON 中字符串化，Token/计数等小整数转 `numbe
 
 ## Developer 页
 
-Manage → Developer 独立管理调试选项与模型参数来源。`GET /developer` 返回 `revision`、文件值 `record_model_payloads` / `record_agent_thinking` 和运行值 `active_record_model_payloads` / `active_record_agent_thinking`；缺少整个 `developer` 节或其中的字段都等价于 `false`。另有 `models_dev_url` / `active_models_dev_url`（文件值与运行值，`null` 表示未配置）和 `default_models_dev_url`（`https://models.dev/api.json`）。读取与修改配置需要 `ConfigReloader`，不可用时返回 503 `developer_unavailable`。
+Manage → Developer 独立管理调试选项、Agentation 工具栏与模型参数来源。`GET /developer` 返回 `revision`、文件值 `record_model_payloads` / `record_agent_thinking` / `agentation` 和运行值 `active_record_model_payloads` / `active_record_agent_thinking` / `active_agentation`；缺少整个 `developer` 节或其中的字段都等价于 `false`。另有 `models_dev_url` / `active_models_dev_url`（文件值与运行值，`null` 表示未配置）和 `default_models_dev_url`（`https://models.dev/api.json`）。读取与修改配置需要 `ConfigReloader`，不可用时返回 503 `developer_unavailable`。
 
-`PUT /developer` 接受严格的 `{ record_model_payloads?: boolean; record_agent_thinking?: boolean; models_dev_url?: string | null }`，至少提供一个字段，只写请求里携带的字段（单项更新保留另一项的文件值）；`models_dev_url` 写 `models_dev.api_url`，`null` 删除整个 `models_dev` 节（它没有别的字段），非 HTTP(S) 或带凭据/fragment 的地址被配置校验拒绝（422 `config_invalid`）；必须带上述 revision 的 `If-Match`。通过 `ConfigReloader.writeAndApply` 保留 JSONC 注释、校验并原子写入，再热应用；revision、失败后文件/运行态分离等契约与其它配置端点一致。成功返回更新后的视图与 `apply`。页面立即保存开关，成功或失败后都刷新配置相关视图；应用失败时展示当前运行状态。
+`PUT /developer` 接受严格的 `{ record_model_payloads?: boolean; record_agent_thinking?: boolean; agentation?: boolean; models_dev_url?: string | null }`，至少提供一个字段，只写请求里携带的字段（单项更新保留另一项的文件值）；`models_dev_url` 写 `models_dev.api_url`，`null` 删除整个 `models_dev` 节（它没有别的字段），非 HTTP(S) 或带凭据/fragment 的地址被配置校验拒绝（422 `config_invalid`）；必须带上述 revision 的 `If-Match`。通过 `ConfigReloader.writeAndApply` 保留 JSONC 注释、校验并原子写入，再热应用；revision、失败后文件/运行态分离等契约与其它配置端点一致。成功返回更新后的视图与 `apply`。页面立即保存开关，成功或失败后都刷新配置相关视图；应用失败时展示当前运行状态。
 
 Developer 页最下方的「Model details source」面板编辑 `models_dev.api_url`：输入框留空即用默认地址（占位符显示），保存与 “Use the default” 都立即热应用，文件值与运行值不同时显示提示。Developer 页为两个开关（原始报文、Agent 思考文本 CoT）各展示一组文件值/运行值与不符提示；Agent 思考文本开关只影响 `agent_messages.thinking_text` 的落库（见 [data-layer.md](data-layer.md#冻结与重放边界)），不触碰模型调用报文快照与消息正文的记录。
+
+「UI review」面板只有 Agentation 开关（写 `developer.agentation`），位于「Model details source」与「Payload history」之间。保存后无论成败都失效 session query，工具栏随运行值在当前页挂上或卸下，不需要刷新；文件值与运行值不同时显示同款提示。
 
 `DELETE /developer/model-payloads` 需要登录和与其它写端点相同的 Origin 校验，但不依赖配置文件有效。页面必须先通过 `ConfirmDialog` 确认。后端固定清理开始时最大的 model call ID，按主键范围每批最多 100 行做集合更新，批次之间释放写锁并让出事件循环；不会把报文加载进 JS。仅将两列（`request_json` 与 `response_json`）置为 `NULL`，不删除 Invocation、model/tool call、Telegram 发送、关联、Token/cache usage、费用、状态或错误。成功返回 `{ cleared_model_calls }`，没有报文时为 0；同一进程已有清除操作时返回 409 `clear_in_progress`。中途失败时已完成的批次保留，可安全重试。
 
@@ -557,6 +560,18 @@ Manage → Harness tuning 编辑 `agent` 段里除 `provider`/`model`/`thinking_
 - 命中文件按扩展名设置 Content-Type，非 HTML 资源 `max-age=3600`。
 - 未命中时回退 `index.html`，支持前端路由深链接。
 - 所有响应带 `X-Content-Type-Options`、`Referrer-Policy`、`X-Frame-Options: DENY`；静态资源响应（含 HTML、JS、CSS）额外带 CSP（`default-src 'none'`，脚本仅 `'self'`），API JSON 响应不带 CSP。
+- CSP 的 `style-src 'unsafe-inline'` 是 Agentation 工具栏的硬依赖：它在运行时往自己的 shadow root 注入 `<style>`，且不支持 nonce；收紧这一项会让 `02-agentation.e2e.ts` 失败。`connect-src 'self'` 则是它的出网边界，见 [Agentation 工具栏](#agentation-工具栏)。
+
+## Agentation 工具栏
+
+[Agentation](https://agentation.com)（`agentation` 包，`apps/admin-next/package.json` 精确锁定版本）是给页面元素做标注、再复制成结构化 Markdown 交给 Coding Agent 的 React 工具栏。面板把它集成为正式构建里也能用的开发者工具，由 `developer.agentation` 控制，缺省关闭：
+
+- **加载路径**：`src/routes/__root.tsx` 在已认证外壳里按 session 的 `agentation` 渲染 `React.lazy` 包住的 `src/components/agentation-toolbar.tsx`；该模块静态引入 `agentation`，所以整个库只在独立分块 `assets/agentation-toolbar-*.js` 里，主入口只有一个动态 `import()`。开关关闭或未登录时浏览器不请求该分块。分块加载失败（例如重新部署后旧标签页里的哈希失效）只打 `console.warn` 并渲染空，不进路由错误边界。
+- **出网边界**：不传 `endpoint`（MCP 同步）与 `webhookUrl`；工具栏设置里手填的 webhook 也会被 CSP `connect-src 'self'` 拒绝，所以标注只能经剪贴板离开浏览器。库默认不向第三方发送数据，代码里只有指向 agentation.com 的文档链接。以后若要接 `agentation-mcp`，必须同时放宽 CSP 的 `connect-src`，属于安全边界变更。
+- **浏览器侧状态**：标注与工具栏设置存在 `localStorage`（`feedback-annotations-<路径>`，库内保留 7 天；`feedback-toolbar-*`），不进数据库、不随退出登录清除。复制内容含路径、选择器、附近文字与部分计算样式，可能带出页面上显示的聊天或配置内容。
+- **全局副作用**：工具栏挂载时把 `window.setTimeout` / `setInterval` / `requestAnimationFrame` 换成可冻结的包装（「Pause animations」用），未冻结时直接透传；卸载时先解冻。只在开关打开时发生。
+- **正式构建的局限**：库只在 `NODE_ENV === 'development'` 时读取 React 组件名与源码位置，正式构建里标注只有 DOM 路径、文字与样式；Panda 原子类与 `useId` 生成的 id 对定位帮助有限，Coding Agent 通常要按可见文案回查 locale 键再找组件。
+- **许可证**：PolyForm Shield 1.0.0，不是 OSI 开源许可：允许使用、修改、分发，禁止用它提供与 Agentation 或许可方含它的产品竞争的产品或服务；分发须附许可证、不得删除声明。`vite.config.ts` 的 `bundledLicenses` 插件把 `node_modules/agentation/LICENSE` 输出为 `dist/licenses/agentation.txt`，文件缺失时构建失败；Docker 镜像随 `apps/admin-next/dist` 一并分发它。升级 `agentation` 时重新核对许可证文本。
 
 ## 前端
 
@@ -577,6 +592,7 @@ pnpm run admin:test:e2e  # Playwright 浏览器冒烟：登录路径与逐路由
 | --- | --- |
 | `src/routes/**` | 文件路由（TanStack Router 官方 Vite 插件）：`__root.tsx` 是认证门（setup/login gate）与 Koi AppShell，其余文件对应一级页面与详情页；新增页面在这里加文件，`src/routeTree.gen.ts` 由构建自动生成 |
 | `src/lib/api/` | 类型化 fetch 封装（`core.ts` 含 `ApiError`），按 API 领域分模块 |
+| `src/components/agentation-toolbar.tsx` | Agentation 工具栏的懒加载入口（独立分块），见 [Agentation 工具栏](#agentation-工具栏) |
 | `src/lib/queries.ts` | TanStack Query option 工厂（八个审计/记忆列表是快照分页 `snapshotList`，Playground 时间线是 infinite query） |
 | `src/lib/format.ts` | 格式化与状态色映射 |
 | `src/lib/errors.ts` | `errorMessage()`：统一错误文本（`ApiError.code: message`） |

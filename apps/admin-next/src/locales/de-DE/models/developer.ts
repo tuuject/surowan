@@ -10,6 +10,11 @@ export const developer = {
   thinkingDescription:
     'Speichert das Denken des Modells separat, damit es im Transkript und in der Zeitlinie aufgeklappt werden kann. Braucht mehr Datenbankspeicher.',
   thinkingHint: 'Standardmäßig aus. Gilt für Modellantworten ab jetzt.',
+  agentationTitle: 'UI-Prüfung',
+  agentationDescription: 'Elemente des Panels markieren und die Notizen für einen Coding-Agenten kopieren.',
+  agentationLabel: 'Agentation-Werkzeugleiste anzeigen',
+  agentationHint:
+    'Standardmäßig aus. Nur angemeldete Administratoren sehen sie. Notizen bleiben in diesem Browser, bis sie kopiert werden.',
   stateMismatch:
     'Die Dateieinstellung weicht vom laufenden Zustand ab ({{status}}). Die Konfigurationsdatei auf der Seite „Einstellungen“ anwenden.',
   historyTitle: 'Verlauf der Nutzdaten',

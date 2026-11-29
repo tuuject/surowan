@@ -10,7 +10,8 @@ import { defineConfig } from '@playwright/test';
  * It is deliberately text-free: no spec asserts visible copy, an accessible name
  * or a layout, so UI wording and design work never edit a test. What remains is
  * the sign-in state machine (`00-auth`), one render smoke per panel route
- * (`01-routes`), and the `admin:dev:mock` launcher lifecycle (`30-dev-mock`).
+ * (`01-routes`), the Agentation toolbar chunk behind the developer switch
+ * (`02-agentation`), and the `admin:dev:mock` launcher lifecycle (`30-dev-mock`).
  *
  * - Every spec file gets its own freshly seeded `e2e/server.ts` process on a
  *   random loopback port (started by `e2e/helpers.ts`), so files share no

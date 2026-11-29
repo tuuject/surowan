@@ -9,6 +9,11 @@ export const developer = {
   thinkingDescription:
     'Saves the model thinking separately, so it can be expanded in the transcript and the timeline. Uses more database space.',
   thinkingHint: 'Off by default. Applies to model replies from now on.',
+  agentationTitle: 'UI review',
+  agentationDescription: 'Mark up panel elements and copy the notes for a coding agent.',
+  agentationLabel: 'Show the Agentation toolbar',
+  agentationHint:
+    'Off by default. Only signed-in administrators see it. Notes stay in this browser until you copy them.',
   stateMismatch:
     'The file setting differs from the running state ({{status}}). Apply the configuration file on the Settings page.',
   historyTitle: 'Payload history',

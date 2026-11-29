@@ -3,7 +3,7 @@ import { createRootRouteWithContext, type ErrorComponentProps, useNavigate } fro
 import { Button } from '@tuuject/koi-react/button';
 import { Spinner } from '@tuuject/koi-react/spinner';
 import { css } from '@tuuject/koi-react/styled-system/css';
-import type { ReactElement } from 'react';
+import { type ComponentType, lazy, type ReactElement, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from '@/components/app-shell/AppShell';
 import { logout } from '@/lib/api/auth.ts';
@@ -19,7 +19,20 @@ const UNAUTHENTICATED_SESSION: SessionState = {
   passkeys_enabled: false,
   has_password: null,
   official_docker_image: false,
+  agentation: false,
 };
+
+/**
+ * The annotation toolbar, fetched only once the session says the developer
+ * switch is on. A chunk that fails to load (a redeploy under an open tab)
+ * leaves the shell running without the toolbar instead of failing the page.
+ */
+const AgentationToolbar = lazy<ComponentType>(() =>
+  import('@/components/agentation-toolbar').catch((error: unknown) => {
+    console.warn('The Agentation toolbar failed to load', error);
+    return { default: () => null };
+  }),
+);
 
 interface RouterContext {
   readonly queryClient: QueryClient;
@@ -73,14 +86,20 @@ function AuthGate(): React.ReactNode {
     return <LoginForm passkeysEnabled={data.passkeys_enabled} officialDockerImage={data.official_docker_image} />;
   }
 
-  return <AdminShell username={data.username ?? 'admin'} />;
+  return <AdminShell username={data.username ?? 'admin'} agentation={data.agentation} />;
 }
 
 function isSessionQueryKey(queryKey: readonly unknown[]): boolean {
   return queryKey[0] === sessionQuery.queryKey[0];
 }
 
-function AdminShell({ username }: { readonly username: string }): ReactElement {
+function AdminShell({
+  username,
+  agentation,
+}: {
+  readonly username: string;
+  readonly agentation: boolean;
+}): ReactElement {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -113,7 +132,16 @@ function AdminShell({ username }: { readonly username: string }): ReactElement {
     },
   });
 
-  return <AppShell username={username} onSignOut={() => signOut.mutate()} />;
+  return (
+    <>
+      <AppShell username={username} onSignOut={() => signOut.mutate()} />
+      {agentation ? (
+        <Suspense fallback={null}>
+          <AgentationToolbar />
+        </Suspense>
+      ) : null}
+    </>
+  );
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { Orm } from '../../../store/store.ts';
 import { json, readCookie, readJsonObject } from '../http.ts';
@@ -44,6 +45,8 @@ export interface AdminAuthHandlerDeps {
   readonly passkeys: AdminPasskeys | undefined;
   readonly orm: Orm;
   readonly secrets: SecretStore | undefined;
+  /** The active configuration: the session reports the live developer UI switches. */
+  readonly configStore: RuntimeConfigurationStore;
 }
 
 /**
@@ -60,7 +63,7 @@ export type AdminAuthOutcome =
  * authorizes the rest, and API key management is session-only.
  */
 export function createAdminAuthHandler(deps: AdminAuthHandlerDeps) {
-  const { auth, passkeys, orm, secrets } = deps;
+  const { auth, passkeys, orm, secrets, configStore } = deps;
 
   const sessionCookie = (request: Request, url: URL, token: string): string => {
     const maxAge = Math.floor(auth.sessionTtlMs / 1000);
@@ -143,6 +146,9 @@ export function createAdminAuthHandler(deps: AdminAuthHandlerDeps) {
           // exact `docker compose exec` command for a sign-in code; any other
           // deployment gets the generic hint, since its layout is unknown.
           official_docker_image: process.env.SUROWAN_OFFICIAL_IMAGE === '1',
+          // Only a signed-in administrator is told to load the annotation
+          // toolbar; the sign-in page never learns the developer switch.
+          agentation: session !== null && configStore.current().config.developer.agentation,
         }),
       };
     }

@@ -217,6 +217,9 @@ export const ConfigSchema = Type.Object(
         {
           record_model_payloads: Type.Optional(Type.Boolean({ default: false })),
           record_agent_thinking: Type.Optional(Type.Boolean({ default: false })),
+          // Loads the Agentation annotation toolbar into the panel for signed-in
+          // administrators, so a production deployment can be reviewed in place.
+          agentation: Type.Optional(Type.Boolean({ default: false })),
         },
         Strict,
       ),

@@ -26,6 +26,8 @@ export interface SessionState {
   readonly has_password: boolean | null;
   /** Running the official Docker image, whose sign-in code command the login page can show verbatim. */
   readonly official_docker_image: boolean;
+  /** The live `developer.agentation` switch; always false while signed out. */
+  readonly agentation: boolean;
 }
 
 /**
