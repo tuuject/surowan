@@ -1,28 +1,36 @@
 {
   "version": 1,
   "skills": {
-    "open-code-review": {
-      "source": "alibaba/open-code-review",
-      "ref": "v1.13.2",
+    "tuu-agent-doc-antirot": {
+      "source": "tuuject/skills",
+      "ref": "v0.4.0",
       "sourceType": "github",
-      "skillPath": "skills/open-code-review/SKILL.md",
-      "computedHash": "d3a3a06ec51a1b1d8c4ff4cb5fbc963269446b1627178c1106c606868f5a4d29",
+      "skillPath": "skills/tuu-agent-doc-antirot/SKILL.md",
+      "computedHash": "38eaf995c50594c24d8d521eaa1648fef2943597835a6fb55a7db0a7bcf4bcd0",
       "via": "."
     },
-    "tuu-create-feature": {
+    "tuu-agent-doc-create": {
       "source": "tuuject/skills",
-      "ref": "v0.3.0",
+      "ref": "v0.4.0",
       "sourceType": "github",
-      "skillPath": "skills/tuu-create-feature/SKILL.md",
-      "computedHash": "fa42591a7e4e6a026989aa6e1df0ed7743a093385c783b910d8276751ebb805c",
+      "skillPath": "skills/tuu-agent-doc-create/SKILL.md",
+      "computedHash": "0de6639289b481d82ca1fb5654024244f5416613d9fa93f2ad8b29c808dfa953",
       "via": "."
     },
-    "tuu-review-design-prd": {
+    "tuu-write-devlog": {
       "source": "tuuject/skills",
-      "ref": "v0.3.0",
+      "ref": "v0.4.0",
       "sourceType": "github",
-      "skillPath": "skills/tuu-review-design-prd/SKILL.md",
-      "computedHash": "bfd693c9212bfd2c736741648edc472ab67b5f5c71b05479d3b4244de8dece11",
+      "skillPath": "skills/tuu-write-devlog/SKILL.md",
+      "computedHash": "fe72f62cb34b63d911728ecb1ab2db4924799939f0209f0be68d806411c21e2c",
+      "via": "."
+    },
+    "tuu-write-user-guide": {
+      "source": "tuuject/skills",
+      "ref": "v0.4.0",
+      "sourceType": "github",
+      "skillPath": "skills/tuu-write-user-guide/SKILL.md",
+      "computedHash": "52125f49c16a2bce6c11a6c0e710a5e67b0523fc8971405416a0a7a17c3aae35",
       "via": "."
     }
   }
