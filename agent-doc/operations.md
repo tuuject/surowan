@@ -390,7 +390,7 @@ node src/cli.ts backup --config dev-data/config.jsonc
 `.github/workflows/docker.yml` 在推送 `main`、`develop` 分支、`v*` tag 以及每个 pull request 上都运行 `verify` job；推送时构建 `linux/amd64` 与 `linux/arm64` 镜像，但只有 `main` 与 `v*` tag 登录并推送到 `ghcr.io/tuuject/surowan`：
 
 - `develop` 由 `docker-check` job 与 `verify` 并行构建，不登录、不推送、不建 release，只用来在进 `main` 前暴露 Dockerfile 与构建上下文问题；pull request 不跑 `docker-check`，`.github/workflows/docs.yml` 的 `image-smoke` 已在每个 PR 上构建同一镜像。`develop` 的 run 共用一个 concurrency 组，新推送会取消仍在跑的旧 run；PR 的 run 按 `refs/pull/<n>/merge` 分组，同一 PR 的新推送取消旧 run，不与分支或 tag 的 run 共组；`main` 与 `v*` 每个 run 各占一组，既不取消也不排队。
-- `main` 与 `v*` 由 `build` job 在 `verify` 通过后构建并推送。`main` 产出 `main` 与 `0.0.0-next-<UTC 时间戳>` tag，镜像推送成功后创建 `v0.0.0-next-<UTC 时间戳>` tag 与 GitHub Pre-release（`GITHUB_TOKEN` 推送的 tag 不会再触发 workflow），随后 `prune-next` job 对镜像 tag、git tag、Pre-release 三者的版本并集只保留最新 20 个（`KEEP`），超出的在三处一起删；删镜像用 `dataaxiom/ghcr-cleanup-action`（连同多架构子 manifest 与 attestation），要求 package 的 Manage Actions access 给本仓库 Admin 角色。`v*` 产出 `latest` 与 semver tag。
+- `main` 与 `v*` 由 `build` job 在 `verify` 通过后构建并推送。`main` 产出 `main` 与 `0.0.0-next-<UTC 时间戳>` tag，镜像推送成功后创建 `v0.0.0-next-<UTC 时间戳>` tag 与 GitHub Pre-release（`GITHUB_TOKEN` 推送的 tag 不会再触发 workflow），随后 `prune-next` job 对镜像 tag、git tag、Pre-release 三者的版本并集只保留最新 20 个（`KEEP`），超出的在三处一起删；删镜像用 `dataaxiom/ghcr-cleanup-action`（连同多架构子 manifest 与 attestation），要求 package 的 Manage Actions access 给本仓库 Admin 角色。与 `prune-next` 并行，`deploy` job 调用 `.github/workflows/deploy.yml` 把这次的 `main` 部署到生产，见[生产部署](#生产部署)。`v*` 产出 `latest` 与 semver tag，不部署。
 - 两个构建 job 共用 `type=gha,mode=max` 构建缓存。仓库默认分支是 `develop`，`main` 与 tag 能读到 `develop` 导出的缓存，所以 `docker-check` 虽不产出镜像也照样导出缓存。`setup-buildx-action` 设 `cleanup: false`：托管 runner 用完即弃，post 步骤删 builder 只白耗约半分钟。
 
 镜像结构（`Dockerfile`，三个阶段都基于 `node:24-bookworm-slim`）：
@@ -461,3 +461,52 @@ docker compose run --rm plasticwan backup --config /config/config.jsonc
 - 让反向代理与容器共享网络命名空间（`network_mode: "service:surowan"`），由它承担 TLS 与对外暴露。
 
 配置变更同样按白名单区分：白名单字段可在面板上应用，其余字段改完 `./config/config.jsonc` 后 `docker compose restart`，并比对新日志里的 `config_hash`（热应用则比对 `config_reloaded` 的 `active_hash`）。
+
+## 生产部署
+
+维护者的线上实例由 GitHub Actions 部署。每次推送 `main`，`.github/workflows/docker.yml` 的 `build` 把镜像推到 GHCR 后，`deploy` job 调用 `.github/workflows/deploy.yml`（run 里显示为 `deploy / production`），经 SSH 在生产主机执行 `cd <DEPLOY_PATH> && <DEPLOY_COMMAND>`。升级命令（例如服务器上的 `upgrade.sh`）不在仓库里，由运维自己维护，workflow 只看它的退出码。
+
+- `deploy.yml` 也接受 `workflow_dispatch`：`gh workflow run deploy.yml --ref main` 不重建镜像，只在生产上重跑升级命令。
+- 与 `npm.yml` 一样只在 `tuuject/surowan` 运行，fork 推送 `main` 不会尝试部署。
+- job 级 concurrency 组 `production-deploy` 不取消进行中的部署；排队中的旧部署会被更新的替换，因为升级命令拉的是最新的 `main` 镜像，只跑最新一次就够了。
+- 不 checkout 代码，不用第三方 action，`GITHUB_TOKEN` 没有任何权限；超时 30 分钟。
+
+配置都放在仓库 Settings → Environments 的 `production` environment，换主机、路径或命令都不用改代码：
+
+| 名称 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `DEPLOY_SSH_HOST` | variable | 是 | 主机名或 IP，不能以 `-` 开头 |
+| `DEPLOY_SSH_PORT` | variable | 否 | 默认 `22`，必须是数字 |
+| `DEPLOY_SSH_USER` | variable | 是 | 登录用户，不能以 `-` 开头 |
+| `DEPLOY_SSH_KNOWN_HOSTS` | variable | 是 | 主机公钥，known_hosts 格式；端口不是 22 时主机名写成 `[host]:port` |
+| `DEPLOY_PATH` | variable | 是 | 远端工作目录，由 workflow 加引号 |
+| `DEPLOY_COMMAND` | variable | 是 | 在该目录执行的 shell 命令，原样交给远端登录 shell |
+| `DEPLOY_SSH_KEY` | secret | 是 | 部署私钥，OpenSSH 格式、无口令 |
+
+缺任何必填项，job 以 `Production deploy is not configured` 失败并列出缺的名字；主机、用户或端口不合法时报 `Invalid deploy target`。私钥经环境变量交给 step 内的 ssh-agent，不写盘，step 结束时 agent 随之退出。主机密钥只认 `DEPLOY_SSH_KNOWN_HOSTS`（`StrictHostKeyChecking=yes`，不读 runner 的全局 known_hosts），不做首次信任：服务器换了主机密钥时部署失败，要先更新这个变量。
+
+environment 必须把部署分支限制为 `main`。有写权限的人可以在任意分支改 `deploy.yml` 再手动触发；只有分支限制能让 `production` 的 secret 不交给这种 run。首次配置在维护者本机执行：
+
+```bash
+# 专用部署密钥，不复用个人密钥；公钥加进服务器的 authorized_keys
+ssh-keygen -t ed25519 -N '' -C surowan-deploy -f ./surowan-deploy
+# 采集主机公钥，并与从可信渠道拿到的指纹核对（例如在服务器上 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub）
+ssh-keyscan -t ed25519 <host> > ./known_hosts && ssh-keygen -lf ./known_hosts
+
+gh api -X PUT repos/tuuject/surowan/environments/production --input - <<'JSON'
+{ "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true } }
+JSON
+gh api -X POST repos/tuuject/surowan/environments/production/deployment-branch-policies -f name=main -f type=branch
+
+gh variable set DEPLOY_SSH_HOST --env production --body '<host>'
+gh variable set DEPLOY_SSH_USER --env production --body '<user>'
+gh variable set DEPLOY_PATH --env production --body '<path>'
+gh variable set DEPLOY_COMMAND --env production --body './upgrade.sh'
+gh variable set DEPLOY_SSH_KNOWN_HOSTS --env production < ./known_hosts
+gh secret set DEPLOY_SSH_KEY --env production < ./surowan-deploy
+rm ./surowan-deploy ./known_hosts
+```
+
+服务器端可以在 `authorized_keys` 里用 `restrict,command="cd <path> && ./upgrade.sh" ssh-ed25519 …` 把这把密钥锁成只能执行升级命令。这样即使密钥泄露也只能触发升级；此时服务器忽略 workflow 发来的命令，以 `authorized_keys` 里写的为准。
+
+发布流程由仓库 Skill `surowan-dev-deploy-production` 驱动：确认 develop 的 CI 全绿，把同一个提交快进推到 `main`，盯 main 上的 workflow 到部署结束；失败时在新 worktree 修复并向 develop 提 PR。`main` 只接收 develop 的快进，不在 `main` 上直接提交，修复也一律经 develop，所以 main 永远等于某个跑过 CI 的 develop 提交。

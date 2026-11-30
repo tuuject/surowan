@@ -99,6 +99,7 @@ IM Host 边界按 `HostKind`（当前 `telegram` 与 `playground`）解耦：身
 | Skills、`read`/`execute` 原语与内部能力注册表 | [agent-doc/telegram-agent-flow.md](agent-doc/telegram-agent-flow.md) |
 | 离线产品知识烘焙、意图索引与事实约束 | [agent-doc/product-knowledge.md](agent-doc/product-knowledge.md) |
 | 本地运行、依赖、Docker 部署、诊断和故障处理 | [agent-doc/operations.md](agent-doc/operations.md) |
+| 发布到线上（develop 快进到 main、生产部署配置、失败修复） | [agent-doc/operations.md](agent-doc/operations.md#生产部署)、[skills/surowan-dev-deploy-production](skills/surowan-dev-deploy-production/SKILL.md) |
 | Admin Panel 认证、审计 API 与前端 | [agent-doc/admin-panel.md](agent-doc/admin-panel.md) |
 | Playground 虚拟房间、Hold/Release、房间 API 与 Telegram 停用状态 | [agent-doc/admin-panel.md](agent-doc/admin-panel.md#playground-页端点)、[agent-doc/operations.md](agent-doc/operations.md#telegram-停用)、[agent-doc/data-layer.md](agent-doc/data-layer.md#虚拟房间rooms--room_participants) |
 | 测试命令与真实验收矩阵 | [agent-doc/verification.md](agent-doc/verification.md) |
