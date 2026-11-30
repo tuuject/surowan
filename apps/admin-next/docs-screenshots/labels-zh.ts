@@ -294,8 +294,7 @@ export const ZH: DocsLabels = {
     previewTitle: '接下来的触发时间',
     modeCron: 'Cron',
     create: '创建',
-    firstWeekday: '周一',
-    lastWeekday: '周五',
+    weekdays: ['周一', '周二', '周三', '周四', '周五'],
   },
   mcp: {
     title: 'MCP 服务器',

@@ -296,8 +296,7 @@ export const EN: DocsLabels = {
     previewTitle: 'Next runs',
     modeCron: 'Cron',
     create: 'Create',
-    firstWeekday: 'Mon',
-    lastWeekday: 'Fri',
+    weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
   },
   mcp: {
     title: 'MCP servers',
