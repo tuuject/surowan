@@ -203,6 +203,6 @@ pnpm run docs:screenshots
 ## 提交
 
 ```txt
-cb1ea57c Add image output size and rework the generate workbench
-de3d1939 Refresh image workbench docs screenshots
+e2037fdf Add image output size and rework the generate workbench
+0def96c3 Refresh image workbench docs screenshots
 ```
