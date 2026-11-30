@@ -200,9 +200,9 @@ export const DOCS_SCENARIOS: readonly DocsScenario[] = [
   },
   {
     id: 'images/generate-workbench',
-    description: 'Image generation workbench with an inline reference and a prompt asset.',
+    description: 'Image generation workbench with an inline reference, a prompt asset and a resolution.',
     target:
-      'The editor holds a typed {{image:…}} token and the prompt asset is attached through its tag; the resolved prompt expands both.',
+      'The editor shows the reference image and the prompt asset as chips, 2K at 16:9 is chosen, and the resolved prompt expands both.',
     pages: ['guides/image-generation'],
   },
   {

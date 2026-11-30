@@ -277,6 +277,8 @@ export interface DocsLabels {
     readonly saveAndApply: string;
     readonly referenceLibrary: string;
     readonly generationModel: string;
+    readonly aspectRatio: string;
+    readonly outputSize: string;
     readonly assetName: string;
     readonly generate: string;
     readonly auditDetail: string;

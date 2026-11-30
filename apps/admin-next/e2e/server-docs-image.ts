@@ -85,6 +85,9 @@ export async function installDocsImageUpstream(): Promise<{ readonly illustratio
               supported_parameters: {
                 aspect_ratio: { type: 'enum', values: ['1:1', '16:9'] },
                 quality: { type: 'enum', values: ['auto'] },
+                // Explicit pixels, like the seeded model's `sizeControl: 'pixels'`, so
+                // 同步能力 on the docs fixture keeps the size field it already has.
+                size: { type: 'boolean' },
                 output_format: { type: 'enum', values: ['png'] },
                 input_references: { type: 'range', min: 0, max: 14 },
                 n: { type: 'range', min: 1, max: 1 },

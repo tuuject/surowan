@@ -11,7 +11,7 @@ import { decodeBase64Image, type ImageStore, MAX_IMAGE_BYTES } from '../image-st
 import type { ImageProviderAdapter, ProviderImage } from '../provider.ts';
 import { type Redactor, redactWith } from '../redactor.ts';
 import { generationAttempts, generations } from '../schema.ts';
-import { type ItemOutcome, roundVerdict, safeOutcome, type Semaphore, type WorkerLogger } from './support.ts';
+import { type ItemOutcome, roundVerdict, type Semaphore, safeOutcome, type WorkerLogger } from './support.ts';
 
 /**
  * The state one round of execution needs from the worker. `controllers`, `onFinished`,
@@ -196,6 +196,8 @@ async function executeItem(
       inputImages: references,
       aspectRatio: snapshot.authored.aspectRatio,
       resolution: snapshot.authored.resolution,
+      // Snapshots authored before the size intent existed have no field at all.
+      outputSize: snapshot.authored.outputSize ?? 'auto',
       extendedData: snapshot.authored.extendedData,
       timeoutMs: deps.providerTimeoutMs,
       signal,

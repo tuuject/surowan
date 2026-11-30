@@ -112,18 +112,20 @@ test('images/generate-workbench', async ({ page, docLocale }) => {
   await page.goto(await adminUrl('/image-generate'));
   await expect(page.getByRole('heading', { name: labels.images.generateTitle, level: 1 })).toBeVisible();
 
-  // The typed reference is the documented inline token; the prompt asset is
-  // attached through its own tag, exactly as an operator builds the request.
+  // The typed reference is the documented inline token; clicking the prompt
+  // asset's tag inserts its token too. Both render as chips in the editor.
   const promptField = page.getByLabel(labels.images.promptLabel, { exact: true });
   await promptField.fill(`${seed.images.promptPrefix}{{image:${reference.id}}}${seed.images.promptSuffix}`);
   await page.getByText(seed.images.promptAssetName, { exact: true }).click();
   await expect(page.getByText(seed.images.referenceName, { exact: true }).first()).toBeVisible();
 
-  // The panel's "Default (only model)" choice sends no model id and the
-  // workspace rejects that, so the shot documents the explicit selection.
+  // The seeded model takes pixel sizes, so the 分辨率 field lists tiers with the
+  // pixels the chosen ratio computes to.
   await page
     .getByRole('combobox', { name: labels.images.generationModel, exact: true })
     .selectOption({ label: seed.images.modelName });
+  await page.getByRole('combobox', { name: labels.images.aspectRatio, exact: true }).selectOption('16:9');
+  await page.getByRole('combobox', { name: labels.images.outputSize, exact: true }).selectOption('2K');
   await page.getByRole('button', { name: labels.images.resolvePreview, exact: true }).click();
   const resolved = page.getByText(labels.images.resolvedPrompt, { exact: true });
   await expect(resolved).toBeVisible();

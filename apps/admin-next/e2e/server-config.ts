@@ -273,6 +273,10 @@ export async function prepareConfig(options: {
                 maxOutputs: 1,
                 aspectRatios: ['auto', '1:1', '16:9'],
                 resolutionClasses: ['auto'],
+                // The docs screenshots need the 分辨率 field: a pixel model labels
+                // each size with the pixels that ratio computes to.
+                sizeControl: 'pixels',
+                outputSizes: ['auto', '1K', '2K', '4K'],
               },
             },
           ],

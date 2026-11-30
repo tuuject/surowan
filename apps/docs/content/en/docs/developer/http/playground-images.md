@@ -129,7 +129,8 @@ Both are catalog rows with a name, a description and a category; neither takes `
   "input_image_refs": ["…"],
   "model_id": "openrouter/some-image-model",
   "aspect_ratio": "3:2",
-  "resolution": "2k",
+  "resolution": "high",
+  "output_size": "2K",
   "output_count": 2,
   "extended_data": {},
   "idempotency_key": "gen-2026-11-20-1"
@@ -137,7 +138,8 @@ Both are catalog rows with a name, a description and a category; neither takes `
 ```
 
 - `prompt` is 1–32 000 characters; inline `{{image:<asset id>}}` references are how a picture joins the prompt as reference material, in order ("image 1", "image 2", …). `prompt_refs` and `input_image_refs` are the explicit forms of the same idea and merge into one ordered, de-duplicated list (at most 16).
-- `model_id`, `aspect_ratio`, `resolution` and `output_count` (1–10) are validated by the image core; the catalog's `image model list` is the place to discover valid ids and their supported ratios.
+- `model_id`, `aspect_ratio`, `resolution`, `output_size` and `output_count` (1–10) are validated by the image core; the catalog's `image model list` is the place to discover valid ids and their supported ratios.
+- `resolution` is the **quality** class (`auto`, `low`, `medium`, `high`); `output_size` is the **resolution** (the pixel volume of the frame), defaults to `auto` and takes `auto`, `512`, `768`, `1K`, `1.5K`, `2K`, `4K`. A tier the model does not declare is refused with `400 unsupported_capability`, without creating a record or billing anything; `auto` sends no size parameter at all.
 - `idempotency_key` is 1–128 characters of `[A-Za-z0-9._:-]`. Without it the server derives a per-second key from your username, so retrying is only safe when you send your own. A replay answers `{generation, replayed: true}` with `200` instead of `201`.
 - `POST /api/image/generations/resolve` runs the same validation and returns the snapshot the request *would* produce, without submitting it. It is a read (`read` grant) and the cheapest way to check a prompt.
 - `GET /api/image/generations/:id` returns the generation with its snapshot, attempts and outputs; `POST /api/image/generations/:id/retry` retries a settled one (billed, `idempotency_key` again). An unknown id is `404 not_found`, an archived asset `409 already_archived`.

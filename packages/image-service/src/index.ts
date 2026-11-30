@@ -23,6 +23,7 @@ export type {
   ListQuery,
   ModelCapability,
   ModelDefinition,
+  OutputSize,
   Page,
   PromptAsset,
   PublicModel,
@@ -30,24 +31,28 @@ export type {
   ResolutionClass,
   ResolvedInput,
   SafeError,
+  SizeControl,
 } from './contracts.ts';
 export {
   // Contracts
   aspectRatios,
   assertGenerationFitsCapability,
+  effectiveOutputSizes,
+  effectiveSizeControl,
   generationCreateSchema,
   generationScopes,
   generationSourceSchema,
-  idempotencyKeySchema,
   IMAGE_REFERENCE_LABEL,
-  KEYWORDS_LINE_MAX,
+  idempotencyKeySchema,
   imageCreateSchema,
   imageReferenceLabel,
   imageUpdateSchema,
+  KEYWORDS_LINE_MAX,
   listSchema,
   maxImageBytes,
   modelCapabilitySchema,
   modelDefinitionSchema,
+  outputSizes,
   promptBodySchema,
   promptCreateSchema,
   promptUpdateSchema,
@@ -56,6 +61,7 @@ export {
   removeReference,
   resolutionClasses,
   scanReferences,
+  sizeControls,
 } from './contracts.ts';
 export type { ImageCore, ImageCoreOptions } from './core.ts';
 export { createImageCore } from './core.ts';
@@ -100,4 +106,5 @@ export {
   prompts,
   safeInteger,
 } from './schema.ts';
+export { pixelSizeFor } from './size.ts';
 export { GenerationWorker } from './worker/index.ts';

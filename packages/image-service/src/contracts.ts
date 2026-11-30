@@ -112,16 +112,42 @@ export type AgentAssetSummary = {
 };
 
 /**
- * Public generation intent. The abstraction is intentionally lossy: these two
+ * Public generation intent. The abstraction is intentionally lossy: these three
  * enums are the only generation controls the core exposes, and every provider
- * adapter maps them onto its own vendor parameters. Provider-specific concepts
- * (seed, sampler, LoRA, arbitrary width/height, ...) stay with the adapter via
+ * adapter maps them onto its own vendor parameters. `aspectRatio` and the two
+ * size controls are distinct: `resolution` is a *quality* class (OpenRouter's
+ * `quality`), while `outputSize` is the *pixel volume* intent — a normalized
+ * tier that an adapter either forwards as a `resolution` enum or expands into
+ * explicit `size` pixels (`src/size.ts`). `sizeControl` on the model says which
+ * of those two shapes the endpoint accepts. Provider-specific concepts (seed,
+ * sampler, LoRA, arbitrary width/height, ...) stay with the adapter via
  * `extendedData` — never in this schema.
  */
 export const aspectRatios = ['auto', '1:1', '2:3', '3:2', '4:3', '3:4', '16:9', '9:16'] as const;
 export type AspectRatio = (typeof aspectRatios)[number];
 export const resolutionClasses = ['auto', 'low', 'medium', 'high'] as const;
 export type ResolutionClass = (typeof resolutionClasses)[number];
+
+/**
+ * The normalized output-size vocabulary shared by every adapter. `'auto'` omits
+ * the parameter entirely; the explicit tiers are stable names for pixel
+ * volumes, never vendor strings: `'8K'` and friends are deliberately absent
+ * because no configured host renders them.
+ */
+export const outputSizes = ['auto', '512', '768', '1K', '1.5K', '2K', '4K'] as const;
+export type OutputSize = (typeof outputSizes)[number];
+
+/**
+ * How one endpoint accepts `outputSize`: `none` ignores it, `resolution`
+ * forwards it as the vendor's normalized `resolution` enum, and `pixels`
+ * expands it into an explicit `size` ("WIDTHxHEIGHT") and therefore must not
+ * send `aspect_ratio` beside it.
+ */
+export const sizeControls = ['none', 'resolution', 'pixels'] as const;
+export type SizeControl = (typeof sizeControls)[number];
+
+/** The explicit tiers a `pixels` endpoint may advertise; providers derive the rest. */
+const pixelOutputSizes: ReadonlySet<string> = new Set(['1K', '2K', '4K']);
 
 /**
  * Provider-specific escape hatch. The core validates the container shape only:
@@ -137,9 +163,43 @@ export const modelCapabilitySchema = z
     maxOutputs: z.number().int().min(1).max(10),
     aspectRatios: z.array(z.enum(aspectRatios)).min(1),
     resolutionClasses: z.array(z.enum(resolutionClasses)).min(1),
+    /** Absent means `none`: the endpoint takes no size parameter at all. */
+    sizeControl: z.enum(sizeControls).optional(),
+    /** Absent means `['auto']`: only the implicit "let the provider decide" tier. */
+    outputSizes: z.array(z.enum(outputSizes)).min(1).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    const sizes = value.outputSizes;
+    if (sizes === undefined) {
+      return;
+    }
+    const control = value.sizeControl ?? 'none';
+    if (!sizes.includes('auto')) {
+      ctx.addIssue({ code: 'custom', message: "分辨率档位必须包含 'auto'" });
+    }
+    if (control === 'none' && sizes.length !== 1) {
+      ctx.addIssue({ code: 'custom', message: "不支持分辨率控制的模型只能声明 'auto'" });
+    }
+    if (control === 'pixels') {
+      for (const size of sizes) {
+        if (size !== 'auto' && !pixelOutputSizes.has(size)) {
+          ctx.addIssue({ code: 'custom', message: `显式像素模型不支持分辨率档位 ${size}` });
+        }
+      }
+    }
+  });
 export type ModelCapability = z.infer<typeof modelCapabilitySchema>;
+
+/** The declared control, defaulting to `none` when a legacy config omits it. */
+export function effectiveSizeControl(capabilities: ModelCapability): SizeControl {
+  return capabilities.sizeControl ?? 'none';
+}
+
+/** The declared tiers, defaulting to `['auto']` when a legacy config omits them. */
+export function effectiveOutputSizes(capabilities: ModelCapability): readonly OutputSize[] {
+  return capabilities.outputSizes ?? ['auto'];
+}
 export const modelDefinitionSchema = z
   .object({
     id: z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
@@ -165,6 +225,7 @@ export const generationCreateSchema = z
     modelId: z.string().min(1).max(80),
     aspectRatio: z.enum(aspectRatios).default('auto'),
     resolution: z.enum(resolutionClasses).default('auto'),
+    outputSize: z.enum(outputSizes).default('auto'),
     outputCount: z.number().int().min(1).max(10).default(1),
     /**
      * Explicit input images as asset ids. This is the intent-level form of
@@ -216,7 +277,7 @@ export type GenerationSnapshot = {
   imageAssets: ImageAsset[];
   model: ModelDefinition;
   configVersion: string;
-  requestSemantics: { adapterVersion: 1 | 2; calls: number; imagesPerCall: 1; appendedInstructions: string[] };
+  requestSemantics: { adapterVersion: 1 | 2 | 3; calls: number; imagesPerCall: 1; appendedInstructions: string[] };
 };
 export type GenerationStatus = 'queued' | 'running' | 'succeeded' | 'partial' | 'failed' | 'interrupted';
 export type AttemptStatus = 'running' | 'succeeded' | 'failed' | 'interrupted';
@@ -301,6 +362,9 @@ export function assertGenerationFitsCapability(model: ModelDefinition, input: Ge
     throw new Error(`模型不支持画面比例 ${input.aspectRatio}`);
   }
   if (!model.capabilities.resolutionClasses.includes(input.resolution)) {
-    throw new Error(`模型不支持分辨率档位 ${input.resolution}`);
+    throw new Error(`模型不支持质量档位 ${input.resolution}`);
+  }
+  if (input.outputSize !== 'auto' && !effectiveOutputSizes(model.capabilities).includes(input.outputSize)) {
+    throw new Error(`模型不支持分辨率 ${input.outputSize}`);
   }
 }

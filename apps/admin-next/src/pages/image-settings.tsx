@@ -10,6 +10,8 @@ import { CredentialsFields } from '@/components/image-settings/credentials-field
 import { ModelList } from '@/components/image-settings/model-list.tsx';
 import { ModelPicker } from '@/components/image-settings/model-picker.tsx';
 import { type EditableCredential, type EditableModel, toModelPayload } from '@/components/image-settings/shared.ts';
+import type { SyncResult } from '@/components/image-settings/sync.ts';
+import { SyncCapabilitiesButton } from '@/components/image-settings/sync-button.tsx';
 import { Panel } from '@/components/layout/panel';
 import type { ImageConfigView } from '@/lib/api/images.ts';
 import {
@@ -86,6 +88,11 @@ function ImageSettingsForm({ initial }: { initial: ImageConfigView }) {
     })),
   );
   const mergedDuplicates = initial.models.length - new Set(initial.models.map((model) => JSON.stringify(model))).size;
+  // Why the last 同步能力 skipped a row; cleared by the next sync or a reload.
+  const [syncNotes, setSyncNotes] = useState<ReadonlyMap<string, SyncResult>>(() => new Map());
+  // Reading capabilities rewrites the draft rows, so saving or editing them in
+  // that window would lose the merge: the fieldset and the save bar wait it out.
+  const [syncing, setSyncing] = useState(false);
   const [search, setSearch] = useState('');
   const [modelId, setModelId] = useState('');
   const [providerTag, setProviderTag] = useState('');
@@ -248,26 +255,36 @@ function ImageSettingsForm({ initial }: { initial: ImageConfigView }) {
         <Panel
           title={t('image.settings.modelsPanelTitle')}
           action={
-            <Button
-              variant="outline"
-              color="secondary"
-              iconStart={<RefreshIcon />}
-              disabled={save.isPending}
-              loading={catalog.isFetching}
-              loadingLabel={t('image.settings.fetchingModels')}
-              onClick={() => {
-                void catalog.refetch();
-                if (modelId) {
-                  void endpoints.refetch();
-                }
-              }}
-            >
-              {t('image.settings.refreshModels')}
-            </Button>
+            <>
+              <SyncCapabilitiesButton
+                models={models}
+                setModels={setModels}
+                onResults={(results) => setSyncNotes(new Map(results.map((result) => [result.key, result])))}
+                syncing={syncing}
+                onSyncingChange={setSyncing}
+                disabled={save.isPending}
+              />
+              <Button
+                variant="outline"
+                color="secondary"
+                iconStart={<RefreshIcon />}
+                disabled={save.isPending}
+                loading={catalog.isFetching}
+                loadingLabel={t('image.settings.fetchingModels')}
+                onClick={() => {
+                  void catalog.refetch();
+                  if (modelId) {
+                    void endpoints.refetch();
+                  }
+                }}
+              >
+                {t('image.settings.refreshModels')}
+              </Button>
+            </>
           }
         >
           <fieldset
-            disabled={save.isPending}
+            disabled={save.isPending || syncing}
             className={css({ minWidth: '0', display: 'flex', flexDirection: 'column', gap: '5' })}
           >
             <ModelPicker
@@ -294,7 +311,12 @@ function ImageSettingsForm({ initial }: { initial: ImageConfigView }) {
               canAdd={canAddModel}
               onAddModel={addModel}
             />
-            <ModelList models={models} setModels={setModels} mergedDuplicates={mergedDuplicates} />
+            <ModelList
+              models={models}
+              setModels={setModels}
+              mergedDuplicates={mergedDuplicates}
+              syncNotes={syncNotes}
+            />
           </fieldset>
         </Panel>
       )}
@@ -306,6 +328,7 @@ function ImageSettingsForm({ initial }: { initial: ImageConfigView }) {
         submitLabel={t('image.settings.saveAndApply')}
         submittingLabel={t('common.saving')}
         submitting={save.isPending}
+        submitDisabled={syncing}
         onSubmit={() => {
           if (validationError !== null) {
             toast.error(validationError);

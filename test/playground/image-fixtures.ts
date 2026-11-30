@@ -399,6 +399,7 @@ export function submitGeneration(f: Fixture, invocationId: bigint | null, toolCa
     modelId: undefined,
     aspectRatio: undefined,
     resolution: undefined,
+    outputSize: undefined,
     outputCount: undefined,
     inputMediaIds: [],
     libraryAssetIds: [],

@@ -16,6 +16,8 @@ export function ModelCapabilities({
     medium: t('image.settings.enumMedium'),
     high: t('image.settings.enumHigh'),
   };
+  // Only the tiers a user can pick: `auto` is the field's absence, not a size to name.
+  const outputSizes = (capabilities.outputSizes ?? []).filter((value) => value !== 'auto');
   return (
     // Inline meta keeps its items apart with a layout gap rather than a separator glyph.
     <div className={css({ textStyle: 'small', color: 'text-muted' })}>
@@ -40,6 +42,17 @@ export function ModelCapabilities({
             values: capabilities.resolutionClasses.map((value) => qualityNames[value] ?? value).join('、'),
           })}
         </span>
+        {(capabilities.sizeControl ?? 'none') === 'none' ? null : (
+          <span>
+            {t('image.settings.outputSizeLabel', {
+              values: outputSizes.length === 0 ? t('image.settings.enumAuto') : outputSizes.join('、'),
+            })}
+          </span>
+        )}
+        {capabilities.sizeControl === undefined ? (
+          // Saved before the size fields existed: only 同步能力 can tell what this endpoint takes.
+          <span>{t('image.settings.outputSizeUnsynchronized')}</span>
+        ) : null}
       </p>
     </div>
   );

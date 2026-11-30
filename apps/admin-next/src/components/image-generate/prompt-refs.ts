@@ -1,56 +1,61 @@
 /**
  * Prompt-reference helpers for the image workspace. The prompt text is the
- * single source of truth for which images a generation references: picking an
- * asset inserts its `{{image:<id>}}` token, and this module parses that text
- * back for rendering and removal. Malformed text never throws here — the
- * resolve preview and the server report it instead.
+ * single source of truth for which assets a generation references: picking an
+ * asset inserts its `{{prompt:<id>}}` or `{{image:<id>}}` token, and this module
+ * parses that text back for rendering and removal. Malformed text never throws
+ * here — the resolve preview and the server report it instead.
  */
 
-const REFERENCE = /\{\{(?:prompt|image):([0-9a-fA-F-]{36})\}\}/g;
+/** The two kinds of asset a prompt can reference; each scans its own tokens. */
+export type RefKind = 'prompt' | 'image';
 
-export interface ImageRefSpan {
+const REFERENCE = /\{\{(prompt|image):([0-9a-fA-F-]{36})\}\}/g;
+
+export interface RefSpan {
+  readonly kind: RefKind;
   readonly id: string;
   readonly start: number;
   readonly end: number;
 }
 
-/** Every `{{image:UUID}}` span in the text, in order; other tokens are skipped. */
-export function scanImageRefs(text: string): readonly ImageRefSpan[] {
-  const spans: ImageRefSpan[] = [];
+/** Every `{{prompt:<id>}}` / `{{image:<id>}}` span in the text, in order. */
+export function scanRefs(text: string): readonly RefSpan[] {
+  const spans: RefSpan[] = [];
   REFERENCE.lastIndex = 0;
   let match = REFERENCE.exec(text);
   while (match !== null) {
-    const id = match[1]?.toLowerCase();
-    if (match[0].startsWith('{{image:') && id !== undefined) {
-      spans.push({ id, start: match.index, end: REFERENCE.lastIndex });
+    const kind = match[1] === 'prompt' ? 'prompt' : 'image';
+    const id = match[2]?.toLowerCase();
+    if (id !== undefined) {
+      spans.push({ kind, id, start: match.index, end: REFERENCE.lastIndex });
     }
     match = REFERENCE.exec(text);
   }
   return spans;
 }
 
-/** Distinct referenced asset ids, in order of first appearance. */
-export function referencedAssetIds(text: string): readonly string[] {
+/** Distinct referenced ids of one kind, in order of first appearance. */
+export function referencedIds(text: string, kind: RefKind): readonly string[] {
   const ids: string[] = [];
-  for (const span of scanImageRefs(text)) {
-    if (!ids.includes(span.id)) {
+  for (const span of scanRefs(text)) {
+    if (span.kind === kind && !ids.includes(span.id)) {
       ids.push(span.id);
     }
   }
   return ids;
 }
 
-/** The token the picker inserts for one asset. */
-export function imageRefToken(id: string): string {
-  return `{{image:${id}}}`;
+/** The token the pickers insert for one asset. */
+export function refToken(kind: RefKind, id: string): string {
+  return `{{${kind}:${id}}}`;
 }
 
-/** Removes every `{{image:<id>}}` token from the text, from the end backwards. */
-export function removeImageRefTokens(text: string, id: string): string {
+/** Removes every token of one asset from the text, from the end backwards. */
+export function removeRefTokens(text: string, kind: RefKind, id: string): string {
   const target = id.toLowerCase();
   let result = text;
-  for (const span of [...scanImageRefs(text)].reverse()) {
-    if (span.id === target) {
+  for (const span of [...scanRefs(text)].reverse()) {
+    if (span.kind === kind && span.id === target) {
       result = result.slice(0, span.start) + result.slice(span.end);
     }
   }

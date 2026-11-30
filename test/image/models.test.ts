@@ -50,6 +50,8 @@ test('uses endpoint routing tags and supported capabilities to produce a valid c
     maxOutputs: 1,
     aspectRatios: ['auto', '1:1', '16:9'],
     resolutionClasses: ['auto', 'low', 'high'],
+    sizeControl: 'none',
+    outputSizes: ['auto'],
   });
   const model = modelDefinitionSchema.parse({
     id: endpoint.id,
@@ -65,6 +67,7 @@ test('uses endpoint routing tags and supported capabilities to produce a valid c
     prompt: 'landscape',
     aspectRatio: '16:9',
     resolution: 'high',
+    outputSize: 'auto',
     inputImages: [],
     credential: 'test-key',
     timeoutMs: 1000,
@@ -107,10 +110,113 @@ test('missing capabilities stay conservative and required inputs or vector-only 
     maxOutputs: 1,
     aspectRatios: ['auto'],
     resolutionClasses: ['auto'],
+    sizeControl: 'none',
+    outputSizes: ['auto'],
   });
   expect(endpoints[1]?.unavailableReason).toContain('参考图');
   expect(endpoints[2]?.unavailableReason).toContain('矢量图');
   expect(new Set(endpoints.map((entry) => entry.id)).size).toBe(3);
+});
+
+test('maps endpoint size controls onto the resolution or pixels vocabulary', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json({
+      id: modelId,
+      endpoints: [
+        {
+          provider_name: 'Google AI Studio',
+          provider_tag: 'google-ai-studio',
+          supported_parameters: {
+            aspect_ratio: { type: 'enum', values: ['1:1', '16:9'] },
+            resolution: { type: 'enum', values: ['1K', '2K', '4K'] },
+          },
+        },
+        {
+          provider_name: 'Seedream',
+          provider_tag: 'seedream',
+          supported_parameters: { resolution: { type: 'enum', values: ['1K', '1.5K', '2K'] } },
+        },
+        {
+          provider_name: 'Flux',
+          provider_tag: 'flux',
+          supported_parameters: { resolution: { type: 'enum', values: ['768', '1K', '1.5K', '2K', '4K'] } },
+        },
+        {
+          provider_name: 'Flash',
+          provider_tag: 'flash',
+          supported_parameters: { resolution: { type: 'enum', values: ['512', '1K', '2K', '4K'] } },
+        },
+        {
+          provider_name: 'Pixel provider',
+          provider_tag: 'pixels',
+          supported_parameters: { size: { type: 'boolean' } },
+        },
+        {
+          provider_name: 'Out of vocabulary',
+          provider_tag: 'out-of-vocabulary',
+          supported_parameters: { resolution: { type: 'enum', values: ['8K'] }, size: { type: 'boolean' } },
+        },
+        {
+          provider_name: 'Quality only',
+          provider_tag: 'quality-only',
+          supported_parameters: { quality: { type: 'enum', values: ['high'] } },
+        },
+        {
+          // An unexpected shape must not fail the whole catalog; presence is support.
+          provider_name: 'Odd size',
+          provider_tag: 'odd-size',
+          supported_parameters: { size: { type: 'enum', values: ['2048x2048'] } },
+        },
+      ],
+    }),
+  );
+  const endpoints = await listOpenRouterImageEndpoints(modelId);
+  const capabilitiesOf = (tag: string) => endpoints.find((entry) => entry.providerTag === tag)?.capabilities;
+  expect(capabilitiesOf('google-ai-studio')).toMatchObject({
+    sizeControl: 'resolution',
+    outputSizes: ['auto', '1K', '2K', '4K'],
+  });
+  expect(capabilitiesOf('seedream')).toMatchObject({
+    sizeControl: 'resolution',
+    outputSizes: ['auto', '1K', '1.5K', '2K'],
+  });
+  // Vocabulary order wins over upstream order, and '8K' is not ours to advertise.
+  expect(capabilitiesOf('flux')).toMatchObject({
+    sizeControl: 'resolution',
+    outputSizes: ['auto', '768', '1K', '1.5K', '2K', '4K'],
+  });
+  expect(capabilitiesOf('flash')).toMatchObject({
+    sizeControl: 'resolution',
+    outputSizes: ['auto', '512', '1K', '2K', '4K'],
+  });
+  expect(capabilitiesOf('pixels')).toMatchObject({
+    sizeControl: 'pixels',
+    outputSizes: ['auto', '1K', '2K', '4K'],
+  });
+  // A resolution enum with no listed vocabulary value falls through to size support.
+  expect(capabilitiesOf('out-of-vocabulary')).toMatchObject({
+    sizeControl: 'pixels',
+    outputSizes: ['auto', '1K', '2K', '4K'],
+  });
+  expect(capabilitiesOf('quality-only')).toMatchObject({ sizeControl: 'none', outputSizes: ['auto'] });
+  expect(capabilitiesOf('odd-size')).toMatchObject({
+    sizeControl: 'pixels',
+    outputSizes: ['auto', '1K', '2K', '4K'],
+  });
+  // Every emitted capability object is a valid model definition.
+  for (const entry of endpoints) {
+    expect(() =>
+      modelDefinitionSchema.parse({
+        id: entry.id,
+        name: 'Nano Banana',
+        provider: 'openrouter',
+        upstreamModel: modelId,
+        providerTag: entry.providerTag,
+        credentialRef: 'openrouter',
+        capabilities: entry.capabilities,
+      }),
+    ).not.toThrow();
+  }
 });
 
 test('rejects untrusted IDs, invalid metadata, oversized responses and upstream errors', async () => {

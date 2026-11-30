@@ -130,6 +130,12 @@ export const ImageSectionSchema = Type.Object(
               maxOutputs: Type.Integer({ minimum: 1, maximum: 10 }),
               aspectRatios: Type.Array(Type.String(), { minItems: 1 }),
               resolutionClasses: Type.Array(Type.String(), { minItems: 1 }),
+              // Optional so sections written before the size intent keep loading;
+              // the image-service contract owns the exact vocabulary and rules.
+              sizeControl: Type.Optional(
+                Type.Union([Type.Literal('none'), Type.Literal('resolution'), Type.Literal('pixels')]),
+              ),
+              outputSizes: Type.Optional(Type.Array(Type.String(), { minItems: 1 })),
             },
             { additionalProperties: false },
           ),

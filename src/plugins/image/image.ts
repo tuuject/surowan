@@ -40,6 +40,17 @@ export const ImageGenerateInputSchema = Type.Object(
     resolution: Type.Optional(
       Type.Union([Type.Literal('auto'), Type.Literal('low'), Type.Literal('medium'), Type.Literal('high')]),
     ),
+    output_size: Type.Optional(
+      Type.Union([
+        Type.Literal('auto'),
+        Type.Literal('512'),
+        Type.Literal('768'),
+        Type.Literal('1K'),
+        Type.Literal('1.5K'),
+        Type.Literal('2K'),
+        Type.Literal('4K'),
+      ]),
+    ),
     output_count: Type.Optional(Type.Number({ minimum: 1, maximum: 4 })),
     // img_… media references from this conversation only; never guess ids.
     input_image_refs: Type.Optional(Type.Array(Type.String({ minLength: 4, maxLength: 80 }), { maxItems: 16 })),
@@ -216,7 +227,7 @@ export function createImageGenerateTool(
     name: 'image_generate',
     label: 'Generate image',
     description:
-      'Submit an image generation request for this conversation. Use when the user asks for a picture, an illustration, or an image edit of media they shared. You MUST first call list_image_models to discover available ids, capabilities and administrator guidance. Choose the best fit for the request and write prompt (1-8000 chars) in the recommended style of that model; you SHOULD NOT copy the notes verbatim. Set model_id to the chosen id; it MAY be omitted only when exactly one model is configured. If a model is unavailable, refresh the directory; you MUST NOT silently fall back to a different model. aspect_ratio and resolution are coarse intent classes; extended_data is provider-specific and rarely needed. Reference images come from two channels, and both accept only ids you obtained in this conversation: input_image_refs takes img_ references visible in this conversation (from read_image or media the user shared), and library_image_refs takes asset ids returned by search_image_assets; you MUST NOT pass arbitrary, invented or foreign ids, and ids that were demoted or archived are rejected. You MAY also place a library asset inline in the prompt as {{image:<asset id>}}; every inline reference is rendered to the image model as the ordered label 图 N (first reference is 图 1), so write the sentence around it naturally. The call returns immediately with a generation id; the result arrives later as a task completion receipt. At most 3 generations submitted in this invocation MAY be in progress at once; each frees its slot when it settles, so revising a picture one round after another never runs out. After submitting, you MAY tell the user briefly that the request is running; when the receipt arrives, use send kind:image to deliver the pictures or explain the error.',
+      'Submit an image generation request for this conversation. Use when the user asks for a picture, an illustration, or an image edit of media they shared. You MUST first call list_image_models to discover available ids, capabilities and administrator guidance. Choose the best fit for the request and write prompt (1-8000 chars) in the recommended style of that model; you SHOULD NOT copy the notes verbatim. Set model_id to the chosen id; it MAY be omitted only when exactly one model is configured. If a model is unavailable, refresh the directory; you MUST NOT silently fall back to a different model. aspect_ratio and resolution are coarse intent classes, and resolution is quality only; output_size is the separate output resolution tier, which you SHOULD omit (auto) unless the user asks for a size or the request clearly needs one, and you MUST use only values the chosen model lists in capabilities.outputSizes from list_image_models (a model without sizeControl, or with none, accepts only auto). extended_data is provider-specific and rarely needed. Reference images come from two channels, and both accept only ids you obtained in this conversation: input_image_refs takes img_ references visible in this conversation (from read_image or media the user shared), and library_image_refs takes asset ids returned by search_image_assets; you MUST NOT pass arbitrary, invented or foreign ids, and ids that were demoted or archived are rejected. You MAY also place a library asset inline in the prompt as {{image:<asset id>}}; every inline reference is rendered to the image model as the ordered label 图 N (first reference is 图 1), so write the sentence around it naturally. The call returns immediately with a generation id; the result arrives later as a task completion receipt. At most 3 generations submitted in this invocation MAY be in progress at once; each frees its slot when it settles, so revising a picture one round after another never runs out. After submitting, you MAY tell the user briefly that the request is running; when the receipt arrives, use send kind:image to deliver the pictures or explain the error.',
     parameters: ImageGenerateInputSchema,
     executionMode: 'sequential',
     execute: async (toolCallId, input, signal) => {
@@ -274,6 +285,7 @@ export function createImageGenerateTool(
             modelId: input.model_id,
             aspectRatio: input.aspect_ratio,
             resolution: input.resolution,
+            outputSize: input.output_size,
             outputCount: input.output_count,
             inputMediaIds,
             libraryAssetIds,

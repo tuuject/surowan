@@ -34,7 +34,7 @@ function ReferenceImage({
             bg: 'surface-muted',
             color: 'text-muted',
             display: 'flex',
-            aspectRatio: 'square',
+            aspectRatio: '1',
             alignItems: 'center',
             justifyContent: 'center',
             borderRadius: 'xl',
@@ -67,7 +67,7 @@ function ReferenceImage({
             onError={() => setFailed(true)}
             className={css({
               bg: 'surface-muted',
-              aspectRatio: 'square',
+              aspectRatio: '1',
               width: '100%',
               borderRadius: 'xl',
               objectFit: 'contain',
@@ -113,6 +113,16 @@ function GenerationDetail({ id }: { readonly id: string }) {
   }
   const record = query.data;
   const settled = record.status !== 'queued' && record.status !== 'running';
+  const authored = record.snapshot.authored;
+  const outputSize = authored.outputSize === undefined || authored.outputSize === 'auto' ? null : authored.outputSize;
+  // The summary names the quality axis the way the form does; ratios and size tiers stay as submitted.
+  const qualityNames: Readonly<Record<string, string>> = {
+    auto: t('image.settings.enumAuto'),
+    low: t('image.settings.enumLow'),
+    medium: t('image.settings.enumMedium'),
+    high: t('image.settings.enumHigh'),
+  };
+  const quality = qualityNames[authored.resolution] ?? authored.resolution;
 
   return (
     <div className={css({ '& > * + *': { marginBlockStart: '6' } })}>
@@ -146,14 +156,17 @@ function GenerationDetail({ id }: { readonly id: string }) {
           <KvList
             items={[
               { label: t('image.detail.generationId'), value: <MonoValue value={record.id} /> },
-              { label: t('image.detail.model'), value: record.snapshot.authored.modelId },
+              { label: t('image.detail.model'), value: authored.modelId },
               {
-                label: t('image.detail.ratioQuality'),
-                value: `${record.snapshot.authored.aspectRatio} / ${record.snapshot.authored.resolution}`,
+                label: outputSize === null ? t('image.detail.ratioQuality') : t('image.detail.ratioSizeQuality'),
+                value:
+                  outputSize === null
+                    ? `${authored.aspectRatio} / ${quality}`
+                    : `${authored.aspectRatio} / ${quality} / ${outputSize}`,
               },
               {
                 label: t('image.detail.outputCount'),
-                value: `${record.outputs.length}/${record.snapshot.authored.outputCount}`,
+                value: `${record.outputs.length}/${authored.outputCount}`,
               },
               {
                 label: t('image.detail.source'),
@@ -208,7 +221,7 @@ function GenerationDetail({ id }: { readonly id: string }) {
                   className={css({
                     display: 'block',
                     bg: 'surface-muted',
-                    aspectRatio: 'square',
+                    aspectRatio: '1',
                     width: '100%',
                     borderRadius: 'xl',
                     objectFit: 'cover',
