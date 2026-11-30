@@ -7,6 +7,7 @@ import bookOpen from '@iconify-icons/fa7-solid/book-open';
 import brain from '@iconify-icons/fa7-solid/brain';
 import clock from '@iconify-icons/fa7-solid/clock';
 import clockRotateLeft from '@iconify-icons/fa7-solid/clock-rotate-left';
+import cloudArrowDown from '@iconify-icons/fa7-solid/cloud-arrow-down';
 import codeMerge from '@iconify-icons/fa7-solid/code-merge';
 import commentDots from '@iconify-icons/fa7-solid/comment-dots';
 import comments from '@iconify-icons/fa7-solid/comments';
@@ -28,7 +29,9 @@ import moon from '@iconify-icons/fa7-solid/moon';
 import paperPlane from '@iconify-icons/fa7-solid/paper-plane';
 import pen from '@iconify-icons/fa7-solid/pen';
 import play from '@iconify-icons/fa7-solid/play';
+import puzzlePiece from '@iconify-icons/fa7-solid/puzzle-piece';
 import rightFromBracket from '@iconify-icons/fa7-solid/right-from-bracket';
+import robot from '@iconify-icons/fa7-solid/robot';
 import rotateLeft from '@iconify-icons/fa7-solid/rotate-left';
 import scroll from '@iconify-icons/fa7-solid/scroll';
 import sliders from '@iconify-icons/fa7-solid/sliders';
@@ -37,10 +40,8 @@ import tableColumns from '@iconify-icons/fa7-solid/table-columns';
 import wandMagicSparkles from '@iconify-icons/fa7-solid/wand-magic-sparkles';
 import waveSquare from '@iconify-icons/fa7-solid/wave-square';
 import wrench from '@iconify-icons/fa7-solid/wrench';
-import puzzlePiece from '@iconify-icons/fa7-solid/puzzle-piece';
-import robot from '@iconify-icons/fa7-solid/robot';
-import { css } from '@tuuject/koi-react/styled-system/css';
 import { ArrowRightIcon, type BuiltinIconProps, ChevronRightIcon, Icon, type IconData } from '@tuuject/koi-react/icons';
+import { css } from '@tuuject/koi-react/styled-system/css';
 
 // Business icons from Font Awesome Free Solid, rendered by Koi's Icon in currentColor like Koi's own. Koi's
 // built-ins (close, check, chevrons, search, plus, trash, upload, external, info / warning / error) are imported
@@ -101,6 +102,8 @@ export const MoreIcon = icon(ellipsis);
 export const HealthIcon = icon(heartPulse);
 export const WrenchIcon = icon(wrench);
 export const RefreshIcon = icon(arrowsRotate);
+// Pulling the current capabilities down from the upstream catalog.
+export const SyncIcon = icon(cloudArrowDown);
 export const ResetIcon = icon(rotateLeft);
 export const DownloadIcon = icon(download);
 export const CopyIcon = icon(copy);

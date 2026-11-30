@@ -31,7 +31,7 @@ pnpm test test/telegram/ingestion.test.ts test/telegram/spoiler.test.ts test/tel
 pnpm test test/scheduler/scheduler.test.ts test/sleep.test.ts
 pnpm test test/context/store.test.ts test/context/gc.test.ts test/context/hot-inject.test.ts
 pnpm test test/context/send.test.ts test/send/reply.test.ts test/send/dedup.test.ts test/duplicate-send-guard.test.ts test/send/guard.test.ts test/cut/topic.test.ts
-pnpm test test/image/agent.test.ts test/image/agent-assets.test.ts test/image/delivery.test.ts test/image/delivery-runtime.test.ts test/image/delivery-file.test.ts test/media/original-file.test.ts
+pnpm test test/image/agent.test.ts test/image/agent-assets.test.ts test/image/agent-output-size.test.ts test/image/delivery.test.ts test/image/delivery-runtime.test.ts test/image/delivery-file.test.ts test/media/original-file.test.ts
 pnpm test test/image/config-reload.test.ts test/image/config-degrade.test.ts
 pnpm test test/agent/runtime.test.ts test/models/request-audit.test.ts test/runtime/config-snapshot.test.ts
 pnpm test test/providers.test.ts test/models/metadata.test.ts test/tool-schema.test.ts test/token-usage.test.ts test/reconcile-daily-token-usage.test.ts
@@ -39,6 +39,7 @@ pnpm test test/typing.test.ts
 pnpm test test/admin/developer.test.ts
 pnpm test test/admin/live-invocations.test.ts   # Invocation 实时变更流：鉴权面、SSE 头与事件、指纹覆盖（含模型请求/响应快照）、心跳、Session 撤销与复查抛错、stop/断开/首拍失败/读端不排空的定时器收尾、并发上限
 pnpm test apps/admin-next/src/lib/coalesced-refresh.test.ts   # 实时重取的合并：不取消在途请求、只补一次尾随、失败不卡死
+pnpm test apps/admin-next/src/components/image-settings/sync.test.ts   # 图片设置「同步能力」的合并：旧模型补齐尺寸能力、按供应商匹配端点、失败行保留旧能力
 pnpm test test/admin/api-keys.test.ts test/admin/api-keys-bearer.test.ts test/admin/mcp.test.ts test/admin/inspection.test.ts test/admin/invocation-media.test.ts
 pnpm test test/invocations/cli.test.ts test/cli/inspection.test.ts test/invocations/search.test.ts test/invocations/model-filter.test.ts test/cli/media.test.ts
 pnpm test test/cli/credentials.test.ts test/cli/login.test.ts test/cli/login-http.test.ts
@@ -88,6 +89,7 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `test/image/startup.test.ts` | 真实 `serve` 本地启动流程在首次 Telegram 调用前发布已保存图片配置，第二次启动自动恢复；缺失/结构错误/无法解析凭据仅禁用图片能力，启动日志与实际快照一致且不泄露凭据。Telegram 边界使用 mock，无外部连接 |
 | `test/image/agent.test.ts` | 图片插件桥：生成落定推进 long task 与回执、`send kind:image` 交付本 Conversation 已落定输出并审计 bot 消息与 `media`、跨 Conversation 拒绝、失败生成仍回执、重启后 `reconcile` 对账、能力开关、输入引用授权；模型目录只读、无凭据、热更新/禁用与取消审计、转义备注的完整字节预算分页、超大单项拒绝；显式模型选择钉住路由/提示词/回执、无效选择零生成；声明输出文件缺失时发送以 `image_generation_unavailable` 拒绝且不新增发送行 |
 | `test/image/agent-assets.test.ts` | Agent 素材库与提交闸门：`search_image_assets` 只返回已提升且未归档素材（文本查询四字段、`next_offset` 分页且接受自己广播的任何 offset、成功审计）、禁用会话拒绝审计、非法输入被 execute 网关拦下；`image_generate` 经 `library_image_refs` 或行内 `{{image:…}}` 引用私有/已归档/未知素材时在创建任何生成行、长任务或上游调用前以 `image_asset_unauthorized` 拒绝并审计、提升素材经新参数提交后进入有序输入列表（行内定序、显式排后）、管理员在搜索后或输入图转换等待期间降权的竞态都由 bridge 复查拒绝；`agentAssetLibrary` 全量收集所有分页（超过单页 30 条仍完整） |
+| `test/image/agent-output-size.test.ts` | Agent `image_generate` 的 `output_size`：显式档位在 `pixels` 模型上成为权威 `size` 像素且不带比例、在 `resolution` 模型上作为档位与比例同发、省略时请求体与改动前一致并快照 `auto`、模型未声明的档位在创建生成/任务/付费调用前拒绝并审计、词汇表外的字面量被 execute 网关按非法输入拦下 |
 | `test/image/asset-extract.test.ts` | 元数据提取预览端点：图像可读工具模型成功并写 `model_calls`（role `tool`）且不落盘、纯文本工具模型不发起调用返回 409 `tool_model_no_image_input` 并附可读图模型清单、一次性覆盖模型经注册表校验（未知/无图输入/级别不支持分别 400/422）且不落盘、非法模型输出按 error 审计、超宽建议（关键词上限推导前）直接拒绝而不是返回存不进去的建议、最大尺寸建议经面板同样的 `, ` 拼接后走真实更新端点保存成功、未知/已归档素材 404/409、无工具模型可继承 502、未登录 401、API key 仅 `all`（write+paid）放行、跨源写入 403 |
 | `test/schema/migrations-image-asset-visibility.test.ts` | 迁移 `065`：存量 `image_assets` 行升级后保持私有且无关键词、Drizzle 读写新列、迁移后新建行默认私有 |
 | `test/recurring-alarms/*.test.ts` | 循环闹钟：cron 方言白名单与拒绝项、IANA 时区、夏令时切换日、并集与日/星期「或」语义、`croner` 只被 local-monolith 引擎引用；定义校验与上限、revision 冲突与 `next_fire_at` 重算；同一周期只物化一次、错过合并与 30 分钟丢弃、`previous_pending`、目标暂停/移除/Topic 不在白名单只跳过、停用与删除抑制未领取投递、单宿主进程不触发他宿主、物化失败整体回滚并停泊、retention 保留未投递的触发记录；真实 Scheduler + AgentRuntime 下立即执行与定时触发注入同一个转义后的 `<admin_scheduled_task>`、payload 校验失败退回不可信回执、Telegram 绕过睡眠与预算而房间不绕过；Admin API 的 targets/preview/增改删/立即执行、API key 的 write+paid 门槛、跨源写入被拒 |
@@ -260,6 +262,7 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `prompts/markdown.test.ts` | HTML 注释剔除、纯注释行移除、跨行注释与未闭合注释保留 |
 | `tui-configure.test.ts` | `configure` 向导输出可被 `loadConfig` 接受、非法配置不落盘、会话期间被改过的文件不被覆盖、reasoning 选项按弱到强映射为 Pi thinking level、模型追加到配置的 API root、Provider `/models` 拉取鉴权校验与去重、serve takeover 参数的解析与拒绝、没有 agent 模型时各档仍可选 |
 | `apps/admin-next/src/lib/{i18n,model-manager,timeline}.test.ts` | Admin 前端纯函数：初始语言解析（存储优先、中文浏览器选 zh-CN、未知存储值与不可用存储回退到浏览器语言）、模型元数据表单转换（缺失 limit 不静默补默认值、tool-schema profile 往返）与 Invocation 时间线（损坏的 send 参数不抛错、非法时间戳仍稳定排序、事件 key 唯一） |
+| `apps/admin-next/src/components/image-settings/sync.test.ts` | 图片设置「同步能力」的合并：旧模型（无 `sizeControl`/`outputSizes`）从端点补齐、能力一致与仅顺序不同都不算改动、同一 upstream 的两个供应商各用自己端点、供应商消失/端点不可用/读取失败保留旧能力并报告原因、一个 upstream 失败不影响其它行、更新只替换能力、行序与结果一一对应 |
 
 跨模块改动完成后运行全部测试与 TypeScript 检查。最终验收前先冻结源码与测试树，禁止并发创建、编辑或删除临时 `*.test.ts` 探针：Vitest 的发现和加载分开进行，发现后删除会令整轮以缺模块失败；临时探针应在全量发现前移除，或放在 include 之外单独执行。
 

@@ -255,6 +255,7 @@ export async function submitFixtureWork(
     modelId: undefined,
     aspectRatio: undefined,
     resolution: undefined,
+    outputSize: undefined,
     outputCount: options.outputCount,
     inputMediaIds: [],
     libraryAssetIds: [],

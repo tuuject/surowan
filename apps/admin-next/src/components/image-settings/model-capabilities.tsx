@@ -49,6 +49,10 @@ export function ModelCapabilities({
             })}
           </span>
         )}
+        {capabilities.sizeControl === undefined ? (
+          // Saved before the size fields existed: only 同步能力 can tell what this endpoint takes.
+          <span>{t('image.settings.outputSizeUnsynchronized')}</span>
+        ) : null}
       </p>
     </div>
   );

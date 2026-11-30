@@ -25,6 +25,7 @@ export interface SubmitParams {
   readonly modelId: string | undefined;
   readonly aspectRatio: string | undefined;
   readonly resolution: string | undefined;
+  readonly outputSize: string | undefined;
   readonly outputCount: number | undefined;
   /** Conversation-authorized media references (img_…), resolved by the caller. */
   readonly inputMediaIds: readonly bigint[];
@@ -193,6 +194,7 @@ export function createSubmission(deps: SubmissionDeps) {
       modelId: params.modelId ?? singleModelId(),
       ...(params.aspectRatio === undefined ? {} : { aspectRatio: params.aspectRatio }),
       ...(params.resolution === undefined ? {} : { resolution: params.resolution }),
+      ...(params.outputSize === undefined ? {} : { outputSize: params.outputSize }),
       ...(params.outputCount === undefined ? {} : { outputCount: params.outputCount }),
       inputImages: inputAssetIds,
       ...(params.extendedData === undefined ? {} : { extendedData: params.extendedData }),

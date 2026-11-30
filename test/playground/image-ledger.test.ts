@@ -41,6 +41,7 @@ describe('playground image generation', () => {
         modelId: undefined,
         aspectRatio: undefined,
         resolution: undefined,
+        outputSize: undefined,
         outputCount: undefined,
         inputMediaIds: [],
         libraryAssetIds: [],

@@ -96,6 +96,7 @@ export interface ImagePluginBridge {
       modelId: string | undefined;
       aspectRatio: string | undefined;
       resolution: string | undefined;
+      outputSize: string | undefined;
       outputCount: number | undefined;
       inputMediaIds: readonly bigint[];
       /** Library asset ids from `search_image_assets`; re-checked on every use. */
