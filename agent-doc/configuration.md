@@ -437,7 +437,7 @@ participation 放行 = 未配置 participation || 处于活跃时段 || 更新�
 }
 ```
 
-可用 `api`：`openai-responses`、`openai-completions`、`anthropic-messages`、`google-generative-ai`。`google-generative-ai` 的 `base_url` 必须已经包含版本路径（例如 `https://generativelanguage.googleapis.com/v1beta`），Pi 不会再追加版本号。
+可用 `api`：`openai-responses`、`openai-completions`、`anthropic-messages`、`google-generative-ai`。`google-generative-ai` 的 `base_url` 必须已经包含版本路径（例如 `https://generativelanguage.googleapis.com/v1beta`），Pi 不会再追加版本号。`anthropic-messages` 相反：Anthropic SDK 会自行追加 `/v1/messages`，注册模型时会把模型 `baseUrl` 末尾连续的 `/v1`（可带末尾 `/`）剥掉作为兜底，避免 OpenRouter 这类 OpenAI 风格根路径被拼成 `/v1/v1/messages`；其它 adapter 不改写 `base_url`。
 
 Provider alias 必须匹配 `^[A-Za-z][A-Za-z0-9_-]{0,63}$`：它出现在 Admin API 的路径段和 reload 报告的 `providers.<alias>.*` 路径字符串里。
 
