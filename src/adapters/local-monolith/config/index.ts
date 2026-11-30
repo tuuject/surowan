@@ -85,10 +85,11 @@ async function resolvePrompts(
       ? ''
       : await readPromptFile(resolve(directory, systemPromptFile), 'agent.system_prompt_file', promptFiles);
   if (systemPromptFile !== undefined) {
-    if (systemPrompt.length === 0) {
+    const modelText = stripHtmlComments(systemPrompt);
+    if (modelText.length === 0) {
       throw new Error(`agent.system_prompt_file is empty or contains only HTML comments: ${systemPromptFile}`);
     }
-    validatePromptTemplate(systemPrompt, 'agent.system_prompt_file');
+    validatePromptTemplate(modelText, 'agent.system_prompt_file');
   }
   const instructionsByChatId = new Map<number, string>();
   for (const chat of fileConfig.telegram?.chats ?? []) {
@@ -100,7 +101,7 @@ async function resolvePrompts(
             `chat ${chat.id} instructions_file`,
             promptFiles,
           );
-    validatePromptTemplate(instructions, `chat ${chat.id} instructions_file`);
+    validatePromptTemplate(stripHtmlComments(instructions), `chat ${chat.id} instructions_file`);
     instructionsByChatId.set(chat.id, instructions);
   }
   return { promptFiles, config: assembleRawConfig(fileConfig, systemPrompt, instructionsByChatId) };
@@ -121,10 +122,10 @@ async function readPromptFile(path: string, label: string, sink: PromptFile[]): 
   if (raw.includes('\u0000')) {
     throw new Error(`${label} file ${path} contains a NUL character`);
   }
-  // The hash keeps covering the raw file, so a comment-only edit still changes
-  // config_hash; the prompt itself sees only the text outside HTML comments.
+  // The configuration keeps the file's HTML comments so the panel edits and
+  // versions the prompt as written; only agent prompt composition strips them.
   sink.push({ content: raw });
-  return stripHtmlComments(raw);
+  return raw;
 }
 
 export async function assertConfigPermissions(configPath: string): Promise<void> {

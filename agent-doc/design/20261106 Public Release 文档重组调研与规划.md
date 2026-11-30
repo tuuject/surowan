@@ -116,7 +116,7 @@ Telegram 接入页同时承载首次接入、自适应消息批次、贴纸集�
 | 接入 Telegram | BotFather 建 Bot，在 **Telegram** 页设置 Token（写入 Keychain），在 **Chats** 添加允许的 Chat（或用管理员命令 `/allowlist`） | 连接正常，允许的消息入库并产生预期运行 |
 | 调优 | 按费用、参与频率（含 `ask_only`、自适应批次时间、Decisions 入场闸门先 `shadow` 再 `enforce`）和回复表现调整；可在运行详情做 **批改（Reviews）** 导出交给 Coding Agent，或在失败后按需 **Resume** 续跑 | 用审计、闸门判断记录、批改记录和用量比较，不只看保存成功 |
 
-依据：[Provider 新建与模型选择 E2E](../../apps/admin-next/e2e/08-models-adding.e2e.ts)、[Telegram Token 处理](../../src/ingress/admin/telegram.ts)、[Prompt 文件创建](../../src/ingress/admin/prompts.ts)、[配对与客户端 CLI](../../src/ingress/admin/clients/cli.ts)。
+依据：[Provider 新建与模型选择 E2E](../../apps/admin-next/e2e/08-models-adding.e2e.ts)、[Telegram Token 处理](../../src/ingress/admin/telegram.ts)、[Prompt 文件创建](../../src/ingress/admin/prompts/index.ts)、[配对与客户端 CLI](../../src/ingress/admin/clients/cli.ts)。
 
 实施阶段应增加完整的新手流程验收，验证空部署配置经 `pairing create --web` 首次登录到第一次 Playground 输出能够连贯完成。本轮没有执行该验收。
 

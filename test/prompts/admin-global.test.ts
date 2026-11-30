@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
+import { hashPromptContent } from '../../src/store/prompt-versions.ts';
 import { fixture, login, post, put, readJson, request } from './admin-fixtures.ts';
 
 test('prompt save applies the next invocation, records versions, diffs and restores', async () => {
@@ -142,7 +143,59 @@ test('prompt routes only answer under the prompts namespace', async () => {
   }
 });
 
-test('a hand-edited prompt file becomes a version on the next apply, comment-only edits do not', async () => {
+test('a panel save keeps HTML comments in the file, the editor view and the version history', async () => {
+  const { store, server, configStore, directory } = await fixture();
+  try {
+    const cookie = await login(store, server);
+    const view = await readJson(
+      await server.handle(request('/api/prompts/global?source=file', { headers: { cookie } })),
+    );
+    const annotated = '# Persona\n<!-- Why: operators read this file too -->\nStay kind.\n';
+    const saved = await readJson(
+      await server.handle(put('/api/prompts/global', { prompt: annotated }, cookie, view.content_hash)),
+    );
+    expect(saved).toMatchObject({ status: 'saved', context_rebuild: true });
+    expect(saved.version).toMatchObject({ seq: '2', source: 'panel', content_chars: annotated.length });
+    expect(await readFile(join(directory, 'agent-system-prompt.md'), 'utf8')).toBe(annotated);
+
+    // Reopening the editor shows the comment again, and its hash pins the
+    // annotated text the next save has to match.
+    for (const source of ['file', 'active']) {
+      const reopened = await readJson(
+        await server.handle(request(`/api/prompts/global?source=${source}`, { headers: { cookie } })),
+      );
+      expect(reopened).toMatchObject({ prompt: annotated, content_hash: hashPromptContent(annotated) });
+    }
+    expect(configStore.current().config.agent.system_prompt).toBe(annotated);
+    const detail = await readJson(
+      await server.handle(request(`/api/prompts/versions/${saved.version.id}`, { headers: { cookie } })),
+    );
+    expect(detail.content).toBe(annotated);
+
+    // Only the comment changes: the file and history follow, but the prompt the
+    // agent sees is the same, so nothing has to rebuild.
+    const reworded = '# Persona\n<!-- Why: the panel keeps this note -->\nStay kind.\n';
+    const commentOnly = await readJson(
+      await server.handle(put('/api/prompts/global', { prompt: reworded }, cookie, hashPromptContent(annotated))),
+    );
+    expect(commentOnly).toMatchObject({ status: 'saved', affected_running: 0, context_rebuild: false });
+    expect(commentOnly.version).toMatchObject({ seq: '3', source: 'panel' });
+    expect(await readFile(join(directory, 'agent-system-prompt.md'), 'utf8')).toBe(reworded);
+
+    // Restoring the first annotated version brings its comment back.
+    const restored = await readJson(
+      await server.handle(
+        post(`/api/prompts/versions/${saved.version.id}/restore`, {}, cookie, hashPromptContent(reworded)),
+      ),
+    );
+    expect(restored).toMatchObject({ status: 'saved', version: { seq: '4', source: 'rollback' } });
+    expect(await readFile(join(directory, 'agent-system-prompt.md'), 'utf8')).toBe(annotated);
+  } finally {
+    store.close();
+  }
+});
+
+test('a hand-edited prompt file becomes a version on the next apply, comment-only edits included', async () => {
   const { store, server, directory } = await fixture();
   try {
     const cookie = await login(store, server);
@@ -154,13 +207,17 @@ test('a hand-edited prompt file becomes a version on the next apply, comment-onl
     expect(versions.items).toHaveLength(2);
     expect(versions.items[0]).toMatchObject({ seq: '2', source: 'external', created_by: null });
 
-    // A comment-only edit changes the file bytes but not the prompt text.
+    // A comment is part of the file the panel edits, so history keeps it too.
     await writeFile(join(directory, 'agent-system-prompt.md'), '<!-- note -->Hand edited.');
     expect((await server.handle(post('/api/config/apply', {}, cookie))).status).toBe(200);
     versions = await readJson(
       await server.handle(request('/api/prompts/versions?scope=global', { headers: { cookie } })),
     );
-    expect(versions.items).toHaveLength(2);
+    expect(versions.items).toHaveLength(3);
+    const detail = await readJson(
+      await server.handle(request(`/api/prompts/versions/${versions.items[0].id}`, { headers: { cookie } })),
+    );
+    expect(detail).toMatchObject({ seq: '3', source: 'external', content: '<!-- note -->Hand edited.' });
   } finally {
     store.close();
   }

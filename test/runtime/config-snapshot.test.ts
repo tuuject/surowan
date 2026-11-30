@@ -2,7 +2,14 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createModels, fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai';
+import {
+  createModels,
+  type FauxResponseFactory,
+  fauxAssistantMessage,
+  fauxProvider,
+  fauxToolCall,
+  getCurrentSystemPrompt,
+} from '@earendil-works/pi-ai';
 import type { Update } from 'grammy/types';
 import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
 import { ConversationRuntime } from '../../src/orchestration/conversation-runtime.ts';
@@ -373,6 +380,44 @@ describe('configuration snapshots', () => {
       expect(assistantTranscript(after)).toContain('second answer');
       expect(Math.min(...after.map((row) => Number(row.seq)))).toBe(1);
       expect(contextHash(fixture.store)).not.toBe(hashBefore);
+    } finally {
+      fixture.store.close();
+    }
+  }, 30_000);
+
+  test('the agent sees prompt files without HTML comments, and a comment-only edit keeps the Context', async () => {
+    const fixture = await setup();
+    const faux = fauxAgent();
+    const systemPrompts: string[] = [];
+    const answer = (text: string) => (context: Parameters<FauxResponseFactory>[0]) => {
+      systemPrompts.push(getCurrentSystemPrompt(context.messages));
+      return fauxAssistantMessage(text);
+    };
+    const { runtime, registry } = fixture.runtimeWith(faux);
+    try {
+      const annotated = withAgent(fixture.config, {
+        systemPrompt: '# Persona\n<!-- Why: {{ agent.api_key }} stays out of the prompt -->\nStay kind.',
+      });
+      faux.setResponses([answer('first answer')]);
+      await runOnce(fixture, runtime, snapshotOf(annotated, registry, 'first'), 1, 10, 'first');
+      expect(systemPrompts[0]).toContain('# Persona\nStay kind.');
+      expect(systemPrompts[0]).not.toContain('<!--');
+      expect(systemPrompts[0]).not.toContain('stays out of the prompt');
+      const hashBefore = contextHash(fixture.store);
+
+      // Only the note changes: the composed prompt is byte-identical, so the
+      // canonical history written under it survives.
+      const reworded = withAgent(fixture.config, {
+        systemPrompt: '# Persona\n<!-- Why: a reworded operator note -->\nStay kind.',
+      });
+      faux.setResponses([answer('second answer')]);
+      await runOnce(fixture, runtime, snapshotOf(reworded, registry, 'second'), 2, 11, 'second');
+      expect(systemPrompts[1]).toBe(systemPrompts[0]);
+      expect(contextHash(fixture.store)).toBe(hashBefore);
+      const after = contextRows(fixture.store);
+      expect(assistantTranscript(after)).toContain('first answer');
+      expect(assistantTranscript(after)).toContain('second answer');
+      expect(after.map((row) => row.payload_json).join('\n')).not.toContain('operator note');
     } finally {
       fixture.store.close();
     }

@@ -1,5 +1,6 @@
 import type { DecisionGateConfig, RawConfig } from '../../platform/config/index.ts';
 import type { ConfigController } from '../../platform/config/write.ts';
+import { stripHtmlComments } from '../../platform/prompt-markdown.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import { configuredTelegramChat } from './chat-ref.ts';
@@ -121,7 +122,8 @@ export function configurationView(config: RawConfig) {
         provider: chat.provider,
         model: chat.model,
         thinking_level: chat.thinking_level,
-        group_prompt_configured: chat.instructions.length > 0,
+        // A file of nothing but comments gives the agent no group layer.
+        group_prompt_configured: stripHtmlComments(chat.instructions).length > 0,
       })),
       admins: config.telegram.admins?.map((id) => BigInt(id).toString()),
       sticker_sets: config.telegram.sticker_sets,

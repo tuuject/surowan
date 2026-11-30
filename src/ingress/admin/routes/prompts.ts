@@ -9,22 +9,17 @@ import { REPLAY_BODY_MAX_BYTES, json, readJsonObject, requiredRevision } from '.
 import { parseId } from '../audit/shared.ts';
 import { redactInspection } from '../config-inspection.ts';
 import { CONFIG_WRITE_STATUS } from '../config-file.ts';
+import { type PromptSaveResult, restorePromptVersion, savePromptVersion } from '../prompts/index.ts';
 import {
-  cancelPromptRunningInvocations,
-  type PromptSaveResult,
   parsePromptCancelBody,
   parsePromptChatParam,
   parsePromptDiffQuery,
   parsePromptRestoreBody,
   parsePromptSaveBody,
   parsePromptVersionsQuery,
-  promptDiffView,
-  promptVersionContentView,
-  promptVersionsView,
-  promptVersionView,
-  restorePromptVersion,
-  savePromptVersion,
-} from '../prompts.ts';
+} from '../prompts/requests.ts';
+import { cancelPromptRunningInvocations } from '../prompts/running.ts';
+import { promptDiffView, promptVersionContentView, promptVersionsView, promptVersionView } from '../prompts/views.ts';
 
 export interface PromptsAdminDeps {
   readonly store: BusinessStore;
@@ -67,9 +62,9 @@ export function createPromptsAdminHandler(deps: PromptsAdminDeps) {
       file_hash: outcome.result.status.fileHash,
       // Running invocations still on the old prompt; cancel them explicitly.
       affected_running: outcome.affectedRunning,
-      // The changed stable prompt rebuilds the affected Conversation Contexts
-      // on their next run.
-      context_rebuild: true,
+      // A changed agent prompt rebuilds the affected Conversation Contexts on
+      // their next run; a comment-only edit leaves the composed prompt as is.
+      context_rebuild: outcome.agentPromptChanged,
     });
   };
 

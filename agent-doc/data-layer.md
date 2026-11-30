@@ -243,7 +243,7 @@ Reply 去重也复用 `host_sends`：以 `conversation_id` + `request_json.reply
 
 ### Prompt 版本（迁移 031）
 
-`prompt_versions` 保存两层可编辑 Prompt（全局 `agent.system_prompt_file` 与每个配置 Chat 的 `instructions_file`）的内容历史，每行是一次记录：面板保存（`panel`）、恢复（`rollback`）、启动加载或显式配置应用拾取的手改文件（`external`）。`content` 是去 HTML 注释后的模板（模型看到的那份），`content_hash` 是它的 SHA-256；`chat_id` 全局为 `0`、群级为配置 Chat ID，CHECK 保证两者一致，唯一索引 `(scope, chat_id, seq)` 因此对全局也成立，`seq` 在每个 scope 内单调递增。内容与上一条版本相同则不记录；恢复不删历史，而是追加一条 `rollback`。每个 scope 只保留最近 100 条，按 `seq` 修剪（`PROMPT_VERSIONS_RETAINED`，见 [src/store/prompt-versions.ts](../src/store/prompt-versions.ts)），且**不**随 `retention.online_days` 清理——Prompt 历史是配置，不是会话数据。写端点与版本语义见 [admin-panel.md](admin-panel.md#prompts-页端点)。
+`prompt_versions` 保存两层可编辑 Prompt（全局 `agent.system_prompt_file` 与每个配置 Chat 的 `instructions_file`）的内容历史，每行是一次记录：面板保存（`panel`）、恢复（`rollback`）、启动加载或显式配置应用拾取的手改文件（`external`）。`content` 是 Prompt 文件原文（含 HTML 注释，注释只在组装 Agent system prompt 时剥离），`content_hash` 是它的 SHA-256；迁移前记录的旧版本存的是去注释文本；`chat_id` 全局为 `0`、群级为配置 Chat ID，CHECK 保证两者一致，唯一索引 `(scope, chat_id, seq)` 因此对全局也成立，`seq` 在每个 scope 内单调递增。内容与上一条版本相同则不记录；恢复不删历史，而是追加一条 `rollback`。每个 scope 只保留最近 100 条，按 `seq` 修剪（`PROMPT_VERSIONS_RETAINED`，见 [src/store/prompt-versions.ts](../src/store/prompt-versions.ts)），且**不**随 `retention.online_days` 清理——Prompt 历史是配置，不是会话数据。写端点与版本语义见 [admin-panel.md](admin-panel.md#prompts-页端点)。
 
 ### MCP 与 Admin
 

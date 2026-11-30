@@ -210,7 +210,7 @@ describe('configuration', () => {
     await expect(loadConfig(configPath)).rejects.toThrow('Invalid JSONC');
   });
 
-  test('strips HTML comments from prompt files', async () => {
+  test('keeps HTML comments in the loaded prompt text', async () => {
     const { directory, configPath } = await fixture();
     await writeTestConfig(
       directory,
@@ -220,29 +220,28 @@ describe('configuration', () => {
       'private<!-- and keep quiet -->',
     );
     const loaded = await loadConfig(configPath);
-    expect(loaded.config.agent!.system_prompt).toBe('# Persona\nStay kind.\n');
-    expect(loaded.config.telegram.chats[0]?.instructions).toBe('private');
+    // Comments leave the text only when the agent prompt is composed.
+    expect(loaded.config.agent!.system_prompt).toBe(
+      '# Persona\n<!-- Why this rule exists: operators read the file too -->\nStay kind.\n',
+    );
+    expect(loaded.config.telegram.chats[0]?.instructions).toBe('private<!-- and keep quiet -->');
   });
 
   test('ignores template expressions inside prompt annotations', async () => {
     const { directory, configPath } = await fixture();
-    await writeTestConfig(
-      directory,
-      configPath,
-      testConfigJsonc(directory),
-      'You run as {{ agent.model }}.<!-- {{ agent.api_key }} is an annotation, not a template -->',
-    );
+    const prompt = 'You run as {{ agent.model }}.<!-- {{ agent.api_key }} is an annotation, not a template -->';
+    await writeTestConfig(directory, configPath, testConfigJsonc(directory), prompt);
     const loaded = await loadConfig(configPath);
-    expect(loaded.config.agent!.system_prompt).toBe('You run as {{ agent.model }}.');
+    expect(loaded.config.agent!.system_prompt).toBe(prompt);
   });
 
-  test('a comment-only prompt edit still changes the config hash', async () => {
+  test('a comment-only prompt edit changes the loaded text and the config hash', async () => {
     const { directory, configPath } = await fixture();
     await writeTestConfig(directory, configPath, testConfigJsonc(directory), '# Persona\nStay kind.\n');
     const plain = await loadConfig(configPath);
     await writeTestConfig(directory, configPath, testConfigJsonc(directory), '# Persona\n<!-- note -->\nStay kind.\n');
     const annotated = await loadConfig(configPath);
-    expect(annotated.config.agent!.system_prompt).toBe(plain.config.agent!.system_prompt);
+    expect(annotated.config.agent!.system_prompt).toBe('# Persona\n<!-- note -->\nStay kind.\n');
     expect(annotated.hash).not.toBe(plain.hash);
   });
 
