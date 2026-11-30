@@ -1,20 +1,27 @@
+import { effectiveSizeControl } from './contracts.ts';
 import { AppError } from './errors.ts';
 import type { ImageProviderAdapter, ProviderImage, ProviderInvocation } from './provider.ts';
+import { pixelSizeFor } from './size.ts';
 
 /**
  * OpenRouter adapter: the first provider plugin over the lossy core API.
- * Verified 2026-10-03: POST https://openrouter.ai/api/v1/images with
- * { model, prompt, n, aspect_ratio?, quality?, input_references?, provider?, <extended> }.
+ * Verified 2026-10-03 against POST https://openrouter.ai/api/v1/images with
+ * { model, prompt, n, aspect_ratio?, quality?, resolution?, size?, input_references?, provider?, <extended> }.
  *
- * Intent mapping (the core's aspectRatio/resolution are classes, not pixels):
+ * Intent mapping (the core's aspectRatio/resolution/outputSize are classes, not pixels):
  *   aspectRatio -> aspect_ratio; ratios the vendor does not offer must not be routed here —
  *   models declare supported ratios in their capabilities and the core rejects
  *   the rest before a paid call. resolution -> quality ('auto' passthrough).
+ *   outputSize -> the endpoint's `sizeControl`: 'resolution' forwards the
+ *   normalized tier as `resolution` beside aspect_ratio, 'pixels' expands it
+ *   into an explicit `size` and sends no aspect_ratio at all (the vendor treats
+ *   explicit pixels as authoritative and rejects a mismatched ratio).
  * extendedData entries are merged into the body top level: this adapter treats
  * them as extra OpenAI image parameters and never lets them shadow reserved keys.
  */
 export const OPENROUTER_IMAGES_ENDPOINT = 'https://openrouter.ai/api/v1/images';
-export const ADAPTER_VERSION = 2 as const;
+/** 3 adds `resolution`/`size` request semantics for the output-size intent. */
+export const ADAPTER_VERSION = 3 as const;
 
 export const ADAPTER_ID = 'openrouter' as const;
 
@@ -25,6 +32,7 @@ const RESERVED_BODY_KEYS = new Set([
   'n',
   'size',
   'aspect_ratio',
+  'resolution',
   'quality',
   'input_references',
   'provider',
@@ -37,8 +45,20 @@ export function buildImageRequestBody(invocation: ProviderInvocation): Record<st
     n: 1,
     provider: { only: [invocation.model.providerTag], allow_fallbacks: false },
   };
-  if (invocation.aspectRatio !== 'auto') {
-    body.aspect_ratio = invocation.aspectRatio;
+  const sizeControl = effectiveSizeControl(invocation.model.capabilities);
+  if (sizeControl === 'pixels' && invocation.outputSize !== 'auto') {
+    // Explicit pixels are authoritative: a mismatched aspect_ratio would be a 400.
+    const pixels = pixelSizeFor(invocation.outputSize, invocation.aspectRatio);
+    if (pixels !== null) {
+      body.size = `${pixels.width}x${pixels.height}`;
+    }
+  } else {
+    if (invocation.aspectRatio !== 'auto') {
+      body.aspect_ratio = invocation.aspectRatio;
+    }
+    if (sizeControl === 'resolution' && invocation.outputSize !== 'auto') {
+      body.resolution = invocation.outputSize;
+    }
   }
   if (invocation.resolution !== 'auto') {
     body.quality = invocation.resolution;

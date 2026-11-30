@@ -161,7 +161,7 @@ test('能力声明覆盖意图档位，不支持图片输入时不能声明输�
         model,
         generationCreateSchema.parse({ authoredPrompt: 'd', modelId: 'model', resolution: 'high' }),
       ),
-    /分辨率/,
+    /质量档位/,
   );
   assert.throws(
     () =>
@@ -176,4 +176,97 @@ test('能力声明覆盖意图档位，不支持图片输入时不能声明输�
     assert.ok(!aspectRatios.includes(banned as never));
     assert.ok(!resolutionClasses.includes(banned as never));
   }
+});
+test('分辨率档位意图：默认 auto，能力声明缺省即 none，声明必须自洽', () => {
+  const base = {
+    id: 'model',
+    name: 'Model',
+    provider: 'openrouter',
+    upstreamModel: 'openai/gpt-image-1',
+    credentialRef: 'openrouter',
+    providerTag: 'openai',
+  };
+  const legacy = modelDefinitionSchema.parse({
+    ...base,
+    capabilities: {
+      imageInput: false,
+      maxInputImages: 0,
+      maxOutputs: 1,
+      aspectRatios: ['auto'],
+      resolutionClasses: ['auto'],
+    },
+  });
+  // Existing configuration on disk keeps every field it had and gains nothing.
+  assert.equal(legacy.capabilities.sizeControl, undefined);
+  assert.equal(legacy.capabilities.outputSizes, undefined);
+  assert.equal(generationCreateSchema.parse({ authoredPrompt: 'd', modelId: 'model' }).outputSize, 'auto');
+  assert.equal(
+    generationCreateSchema.parse({ authoredPrompt: 'd', modelId: 'model', outputSize: '2K' }).outputSize,
+    '2K',
+  );
+  assert.throws(() => generationCreateSchema.parse({ authoredPrompt: 'd', modelId: 'model', outputSize: '8K' }));
+
+  const withCapabilities = (capabilities: Record<string, unknown>) => () =>
+    modelDefinitionSchema.parse({
+      ...base,
+      capabilities: {
+        imageInput: false,
+        maxInputImages: 0,
+        maxOutputs: 1,
+        aspectRatios: ['auto'],
+        resolutionClasses: ['auto'],
+        ...capabilities,
+      },
+    });
+  assert.doesNotThrow(withCapabilities({ sizeControl: 'resolution', outputSizes: ['auto', '1K', '2K'] }));
+  assert.doesNotThrow(withCapabilities({ sizeControl: 'pixels', outputSizes: ['auto', '1K', '2K', '4K'] }));
+  assert.doesNotThrow(withCapabilities({ sizeControl: 'none', outputSizes: ['auto'] }));
+  assert.doesNotThrow(withCapabilities({ sizeControl: 'pixels' }));
+  // 'auto' is always advertised, a none control has nothing else to advertise,
+  // explicit pixels stay inside the coarse vocabulary, and '8K' is not ours.
+  assert.throws(withCapabilities({ sizeControl: 'pixels', outputSizes: ['1K'] }));
+  assert.throws(withCapabilities({ sizeControl: 'none', outputSizes: ['auto', '1K'] }));
+  assert.throws(withCapabilities({ outputSizes: ['auto', '1K'] }));
+  assert.throws(withCapabilities({ sizeControl: 'pixels', outputSizes: ['auto', '512'] }));
+  assert.throws(withCapabilities({ sizeControl: 'pixels', outputSizes: ['auto', '1.5K'] }));
+  assert.throws(withCapabilities({ outputSizes: [] }));
+  assert.throws(withCapabilities({ outputSizes: ['auto', '8K'] }));
+  assert.throws(withCapabilities({ sizeControl: 'tiers' }));
+
+  // The intent is checked against the effective capability before any paid call.
+  const pixels = modelDefinitionSchema.parse({
+    ...base,
+    capabilities: {
+      imageInput: false,
+      maxInputImages: 0,
+      maxOutputs: 1,
+      aspectRatios: ['auto'],
+      resolutionClasses: ['auto'],
+      sizeControl: 'pixels',
+      outputSizes: ['auto', '1K', '2K'],
+    },
+  });
+  assert.doesNotThrow(() =>
+    assertGenerationFitsCapability(
+      pixels,
+      generationCreateSchema.parse({ authoredPrompt: 'd', modelId: 'model', outputSize: '2K' }),
+    ),
+  );
+  assert.throws(
+    () =>
+      assertGenerationFitsCapability(
+        pixels,
+        generationCreateSchema.parse({ authoredPrompt: 'd', modelId: 'model', outputSize: '4K' }),
+      ),
+    /模型不支持分辨率 4K/,
+  );
+  // A legacy model has only the implicit auto tier.
+  assert.throws(
+    () =>
+      assertGenerationFitsCapability(
+        legacy,
+        generationCreateSchema.parse({ authoredPrompt: 'd', modelId: 'model', outputSize: '1K' }),
+      ),
+    /模型不支持分辨率 1K/,
+  );
 });

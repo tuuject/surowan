@@ -15,11 +15,11 @@ Without an `image` section in `config.jsonc`, image generation is disabled: the 
 
 1. Tick **Enable image generation**.
 2. **Key source**: reuse a saved OpenRouter credential (for example the one you already stored on the Providers page) or enter a new API key. Leave an existing credential empty to keep it.
-3. Search and select a model in **OpenRouter image model**, choose a **Provider**, and choose **Add selected model**. The model name, internal ID, routing tag, reference-image limit, output limit, aspect ratios and quality levels are filled in for you.
+3. Search and select a model in **OpenRouter image model**, choose a **Provider**, and choose **Add selected model**. The model name, internal ID, routing tag, reference-image limit, output limit, aspect ratios, quality levels and resolution tiers are filled in for you.
 4. Every model card has a **Usage & prompt notes** field (up to 1000 characters) for the styles and prompt conventions this model suits. It is guidance for the chat agent, **never sent upstream**. Leave it empty for no preference, and never put a key in it.
 5. Choose **Save and apply**. It takes effect immediately, with no restart.
 
-What a model can actually do (ratios, quality tiers and so on) is limited to what the chosen provider advertises and what Surowan supports. Models that require a reference image, or that only output SVG, cannot be added yet, and the page says why. A failed catalogue fetch never clears the models you already configured.
+What a model can actually do (ratios, quality levels, resolution tiers and so on) is limited to what the chosen provider advertises and what Surowan supports. Models that require a reference image, or that only output SVG, cannot be added yet, and the page says why. A failed catalogue fetch never clears the models you already configured.
 
 A few behaviours:
 
@@ -90,11 +90,12 @@ For ordinary chat photos and stickers, see [Image understanding](vision.md#origi
 
 ![The image workbench with an inline asset reference in the prompt](__DOCS_BASE__/screenshots/images/generate-workbench.en.light.png)
 
-1. Write the prompt, or insert assets at the caret. References come from three places: the recent strip, the whole library searchable under **More**, or a new upload on this page.
-2. Picking an asset inserts `{{image:<asset id>}}`. The **Referenced images** row next to the box adds and removes entries as you type; removing one deletes every reference to that asset.
-3. Prompt assets (`{{prompt:…}}`) still expand in place. At submit time each `{{image:…}}` is replaced in place by an ordered label, `图 1`, `图 2` and so on (literally "image 1"), and that order is the order the pictures reach the image model.
+1. Write the prompt, or insert assets at the caret. Reference images sit in the left column: the 8 most recent thumbnails in a 4×2 grid, with **More** (search the whole library) and **Upload reference image** below them. Prompt assets sit in the right column. The columns sit side by side on wide screens and stack on narrow ones.
+2. Picking a reference image inserts `{{image:<asset id>}}`; picking a prompt asset inserts `{{prompt:<asset id>}}`. Both land at the caret, or at the end when there is none. Each reference shows up in the box as a chip (**Prompt:** name, **图 N:** name); deleting the chip deletes the reference.
+3. Below the box, the assets this run uses are listed in order: a **Referenced images** row of thumbnails with names and the number each picture will get, then **Referenced prompt assets**, each with its name and body and an **Expand**/**Collapse** toggle for a long body. The remove button on either row deletes every reference to that asset. On submit each `{{image:…}}` becomes a `图 1`, `图 2` label in place, and that order is the order the pictures reach the image model.
 4. **Resolve preview** shows the final prompt and costs nothing.
-5. Pick a model, aspect ratio, quality and count, then submit. Outputs appear under **This run's outputs**. Every submit is a new, billed generation.
+5. Pick a model, aspect ratio, resolution, quality and count. Only the values the selected model supports are offered: a model without resolution support has no **Resolution** field, and a quality field appears only when there is more than **Auto**. A model that works in tiers shows the pixels each tier produces, for example `2K (2736 × 1536)`, and the numbers follow the aspect ratio. The model field preselects the first configured model.
+6. Choose **Generate**; outputs appear under **This run's outputs**. Every submit is a new, billed generation.
 
 **Image generations** is the audit list:
 

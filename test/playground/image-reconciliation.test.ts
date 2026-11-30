@@ -179,6 +179,7 @@ describe('playground image generation', () => {
       modelId: 'gpt-image-1',
       aspectRatio: 'auto' as const,
       resolution: 'auto' as const,
+      outputSize: 'auto' as const,
       outputCount: 1,
       inputImages: [] as string[],
     });

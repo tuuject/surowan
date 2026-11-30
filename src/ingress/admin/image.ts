@@ -113,6 +113,7 @@ export function createImageAdminHandler(deps: ImageAdminDeps) {
       modelId: typeof raw.model_id === 'string' ? raw.model_id : '',
       aspectRatio: typeof raw.aspect_ratio === 'string' ? raw.aspect_ratio : 'auto',
       resolution: typeof raw.resolution === 'string' ? raw.resolution : 'auto',
+      outputSize: typeof raw.output_size === 'string' ? raw.output_size : 'auto',
       outputCount: typeof raw.output_count === 'number' ? raw.output_count : 1,
       inputImages:
         promptRefs.length === 0 && !Array.isArray(raw.input_image_refs)

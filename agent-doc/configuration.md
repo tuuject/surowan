@@ -563,7 +563,9 @@ Agent 不再配置 `max_output_tokens`：每次请求的输出上限直接使用
           "maxInputImages": 4,
           "maxOutputs": 4,
           "aspectRatios": ["1:1", "3:4", "4:3", "9:16", "16:9"],
-          "resolutionClasses": ["low", "medium", "high"]
+          "resolutionClasses": ["low", "medium", "high"],
+          "sizeControl": "pixels",
+          "outputSizes": ["auto", "1K", "2K", "4K"]
         }
       }
     ]
@@ -574,7 +576,8 @@ Agent 不再配置 `max_output_tokens`：每次请求的输出上限直接使用
 字段语义：
 
 - `credentials`: 凭据名 → SecretRef，与 Provider 的 SecretRef 同一机制（明文只能进 keychain，文件里写 `{jar}` / `{env}` / `{command}` 引用）。Admin 设置页保存时，提交的新密钥或选用的条目写入 keychain，文件只留条目名；条目不会随段删除被回收，孤儿等显式清理。
-- `models[]`: 可路由的生图模型，上限 64 个。`id` 是模型在 Admin 下拉与 Agent 工具参数里的标识；`credentialRef` 必须指向 `credentials` 里的条目；`provider`/`providerTag` 描述经哪个 Provider 连接与上游打标；`upstreamModel` 是上游真实模型 ID。`description` 可选（最长 1000 字符，可空）：该模型路由的独立备注，说明它适用的画风/任务与提示词风格。备注只作为 Agent 选型与编写提示词的指导——系统不自动拼接备注原文、不把它作为独立字段发送给生图上游、也不能覆盖任何工具授权；Agent 经只读的 `list_image_models` 能力读取（见 [telegram-agent-flow.md](telegram-agent-flow.md#image-生成)），Admin「图片设置」的模型卡片可直接编辑并随保存热应用。`capabilities` 由 image-service 包在准备快照时做能力契约校验（host schema 只做结构校验）：`imageInput` 决定能否携带参考图，`maxInputImages`/`maxOutputs` 约束参考图数量与单次输出数，`aspectRatios`/`resolutionClasses` 是参数白名单——模型接受的取值必须列在这里，否则该次提交在参数校验阶段就被拒绝。
+- `models[]`: 可路由的生图模型，上限 64 个。`id` 是模型在 Admin 下拉与 Agent 工具参数里的标识；`credentialRef` 必须指向 `credentials` 里的条目；`provider`/`providerTag` 描述经哪个 Provider 连接与上游打标；`upstreamModel` 是上游真实模型 ID。`description` 可选（最长 1000 字符，可空）：该模型路由的独立备注，说明它适用的画风/任务与提示词风格。备注只作为 Agent 选型与编写提示词的指导——系统不自动拼接备注原文、不把它作为独立字段发送给生图上游、也不能覆盖任何工具授权；Agent 经只读的 `list_image_models` 能力读取（见 [telegram-agent-flow.md](telegram-agent-flow.md#image-生成)），Admin「图片设置」的模型卡片可直接编辑并随保存热应用。`capabilities` 由 image-service 包在准备快照时做能力契约校验（host schema 只做结构校验）：`imageInput` 决定能否携带参考图，`maxInputImages`/`maxOutputs` 约束参考图数量与单次输出数，`aspectRatios`/`resolutionClasses`/`outputSizes` 是参数白名单——模型接受的取值必须列在这里，否则该次提交在参数校验阶段以 `unsupported_capability` 拒绝（不创建记录、不计费）。`resolutionClasses` 是**质量**（映射上游 `quality`），`outputSizes` 才是**分辨率**（画面像素体积），两者互不影响。
+- `capabilities.sizeControl`（可选，缺省 `none`）/ `capabilities.outputSizes`（可选，缺省 `["auto"]`）：分辨率意图与端点形状。`resolution` 把档位作为上游 `resolution` 枚举与比例一同发送；`pixels` 用 `pixelSizeFor`（`packages/image-service/src/size.ts`）把档位与比例算成 `宽x高` 作为上游 `size`，此时**不**发比例；`none` 不发任何尺寸参数。`outputSizes` 必须含 `auto`，显式档位取自 `auto`、`512`、`768`、`1K`、`1.5K`、`2K`、`4K`：`none` 只能声明 `["auto"]`，`pixels` 只能用 `auto`/`1K`/`2K`/`4K`，上游列出的 `8K` 之类不在词汇表内、永不请求。面板按供应商端点自动填（映射规则见 [admin-panel.md](admin-panel.md#图片设置与模型目录)），手写同样生效；缺这两个字段的旧配置按 `none` 与 `["auto"]` 运行，照常生成但没有分辨率选项。
 - **软校验降级**：`loadConfig` 对 `image` 段单独校验，结构不合法的段被剥离（记录 warning），进程以「图片生成禁用」状态启动——坏掉的 image 段永远不会阻止 bot 上线，管理员随后经 Admin 面板修复或启用。剥离信息记录在 `LoadedConfig.warnings`，Admin 配置状态页可见。
 - 图片快照随每次 reload 原子发布：reload 重新解析 `credentials` 的 SecretRef 并重建快照，同一轮生成的凭据在轮次开始时固定（轮次中途轮换密钥不影响进行中的生成）；运行中的生成不受 reload 影响，下一次提交才用新配置。
 - 原始生成图与参考图存放在 `<data_dir>/images`，按 SQLite 中的资产行索引；`backup` 把该目录快照为备份文件旁的 `<备份名>.images/`（best-effort：目录缺失就跳过，拷贝失败只记日志不中断备份；SQLite 快照与目录拷贝之间没有跨库原子性）。

@@ -1,12 +1,12 @@
-import type { AspectRatio, ModelDefinition, ResolutionClass } from './contracts.ts';
+import type { AspectRatio, ModelDefinition, OutputSize, ResolutionClass } from './contracts.ts';
 import type { AllowedMime } from './image-store.ts';
 
 /**
  * The seam between the core and provider plugins. The core assembles one
  * invocation per output item from the frozen snapshot and knows nothing about
- * how the adapter maps it onto a vendor API: aspectRatio/resolution are intent
- * classes, `extendedData` is interpreted solely by the adapter, and results are
- * normalized back into `ProviderImage`.
+ * how the adapter maps it onto a vendor API: aspectRatio/resolution/outputSize
+ * are intent classes, `extendedData` is interpreted solely by the adapter, and
+ * results are normalized back into `ProviderImage`.
  */
 export type ProviderInvocation = {
   model: ModelDefinition;
@@ -15,7 +15,10 @@ export type ProviderInvocation = {
   /** Reference images already verified and re-encoded by the core. */
   inputImages: Array<{ mime: AllowedMime; base64: string }>;
   aspectRatio: AspectRatio;
+  /** Quality class, mapped to the vendor's `quality` parameter. */
   resolution: ResolutionClass;
+  /** Pixel-volume intent, mapped per the model's `sizeControl`. */
+  outputSize: OutputSize;
   /** Opaque adapter-owned payload; the core never inspects it. */
   extendedData: Record<string, unknown> | undefined;
   /** Milliseconds before the call is abandoned as an uncertain (interrupted) call. */

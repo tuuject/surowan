@@ -129,7 +129,8 @@ curl -sS -X POST http://127.0.0.1:8787/api/playground/rooms/7/releases \
   "input_image_refs": ["…"],
   "model_id": "openrouter/some-image-model",
   "aspect_ratio": "3:2",
-  "resolution": "2k",
+  "resolution": "high",
+  "output_size": "2K",
   "output_count": 2,
   "extended_data": {},
   "idempotency_key": "gen-2026-11-20-1"
@@ -137,7 +138,8 @@ curl -sS -X POST http://127.0.0.1:8787/api/playground/rooms/7/releases \
 ```
 
 - `prompt` 为 1–32000 字符，内联 `{{image:<素材 ID>}}` 引用就是让图片按顺序成为参考素材（「图 1」「图 2」…）。`prompt_refs` 与 `input_image_refs` 是同一想法的显式形式，会和内联引用合并成一个有序、去重的列表（最多 16 项）。
-- `model_id`、`aspect_ratio`、`resolution` 与 `output_count`（1–10）由图片核心校验，合法 ID 与它支持的画幅去接口目录里的 `image model list` 查。
+- `model_id`、`aspect_ratio`、`resolution`、`output_size` 与 `output_count`（1–10）由图片核心校验，合法 ID 与它支持的画幅去接口目录里的 `image model list` 查。
+- `resolution` 是**质量**档（`auto`、`low`、`medium`、`high`），`output_size` 是**分辨率**（画面像素体积），默认 `auto`，取值 `auto`、`512`、`768`、`1K`、`1.5K`、`2K`、`4K`。模型没声明该档位时提交被拒绝（`400 unsupported_capability`），不创建记录也不计费；`auto` 表示不发任何尺寸参数。
 - `idempotency_key` 是 1–128 个 `[A-Za-z0-9._:-]` 字符。不传时服务器按用户名加当前秒派生一个键，所以只有自己带键时重试才是安全的。重放返回 `{generation, replayed: true}`，状态 `200` 而不是 `201`。
 - `POST /api/image/generations/resolve` 走同样的校验，返回这次请求**将会**产生的快照，但不提交。它只需要读授权，是检查提示词最便宜的方式。
 - `GET /api/image/generations/:id` 返回这次生成、它的快照、尝试与输出。`POST /api/image/generations/:id/retry` 重试一次已结算的生成（计费，同样要 `idempotency_key`）。未知 ID 是 `404 not_found`，素材已归档是 `409 already_archived`。

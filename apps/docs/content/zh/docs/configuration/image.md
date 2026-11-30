@@ -44,7 +44,21 @@ description: image 段的凭据、模型目录与能力声明，域校验失败�
 | `models[].capabilities.maxInputImages` | 每次生成的参考图上限，0–16。 |
 | `models[].capabilities.maxOutputs` | 每次生成的输出张数上限，1–10。模型调用 `image_generate` 时一次最多要 4 张。 |
 | `models[].capabilities.aspectRatios` | 允许的比例，非空，取值来自 `auto`、`1:1`、`2:3`、`3:2`、`4:3`、`3:4`、`16:9`、`9:16`。 |
-| `models[].capabilities.resolutionClasses` | 允许的清晰度档位，非空，取值来自 `auto`、`low`、`medium`、`high`。 |
+| `models[].capabilities.resolutionClasses` | 允许的**质量**档位，非空，取值来自 `auto`、`low`、`medium`、`high`。它映射到上游的 `quality`，不是分辨率。 |
+| `models[].capabilities.sizeControl` | 可选，说明这个端点怎么收分辨率：`resolution`（档位原样作为上游 `resolution` 枚举）、`pixels`（按档位与比例算出像素 `size`）、`none`（不发尺寸参数）。省略等于 `none`。 |
+| `models[].capabilities.outputSizes` | 可选，该模型可用的**分辨率**档位，非空且必须包含 `auto`，取值来自 `auto`、`512`、`768`、`1K`、`1.5K`、`2K`、`4K`。省略等于 `["auto"]`（没有可选档位）。`none` 只能声明 `["auto"]`，`pixels` 只能声明 `auto`、`1K`、`2K`、`4K`。 |
+
+### 质量与分辨率
+
+`resolutionClasses` 与 `outputSizes` 是两根独立的轴：前者是画质（映射到上游 `quality`），后者是画面像素体积。模型只支持其中一个时，另一个在面板里就不出现。`sizeControl` 说明端点接受哪种形状的分辨率：
+
+- `resolution`：档位原样作为上游的 `resolution` 枚举发送，比例照常一起发。
+- `pixels`：档位与比例先算成 `宽 × 高` 像素，作为上游的 `size` 发送，此时不再发比例——显式像素已经决定了画面形状。
+- `none`：不发送任何尺寸参数。
+
+省略 `sizeControl` 等于 `none`，省略 `outputSizes` 等于 `["auto"]`。上游列出但不在上面词汇表里的档位（例如 `8K`）永远不会被请求。
+
+在「图片设置」里从 OpenRouter 目录添加模型时，这两项由供应商端点自动填好：端点声明了 `resolution` 枚举就记成 `resolution` 并取交集，只声明了 `size` 就记成 `pixels`（`auto`、`1K`、`2K`、`4K`），都没有则记成 `none`。本次改动之前保存的模型没有这两个字段，加载后按 `none` 与 `["auto"]` 处理：它们照常生成，只是「图片生成」页不出现分辨率选项。要让它们支持分辨率，从模型列表里删掉再从目录重新添加一次（模型卡片的编辑只改用途备注），或者直接在 `config.jsonc` 里手写这两项。
 
 `description` 只进入模型可见的模型目录（`list_image_models` 的结果），系统不会把它拼进发给上游的提示词，也不会作为单独字段发送。别在这里写密钥。
 
@@ -53,7 +67,7 @@ description: image 段的凭据、模型目录与能力声明，域校验失败�
 `image` 段是整份配置里唯一被**软校验**的段：
 
 - **结构不合法**（缺字段、类型不对、枚举外取值、条目名不合规）：加载时**剔除整段并记一条警告**，进程照常启动，只是图片生成关闭。警告文本是 `image generation disabled: the "image" section is invalid and was ignored (...)`，在 `config_warnings` 日志里能看到。改好或删掉这段就会恢复。
-- **结构合法但领域不合法**（重复的模型 ID、`credentialRef` 指向不存在的条目、`imageInput: false` 却声明了参考图上限、比例或清晰度不在枚举内、`provider` 不是 `openrouter`）：
+- **结构合法但领域不合法**（重复的模型 ID、`credentialRef` 指向不存在的条目、`imageInput: false` 却声明了参考图上限、比例或质量档位不在枚举内、`outputSizes` 不含 `auto`、`sizeControl: none` 却声明了显式档位、`pixels` 模型声明了 `512`/`768`/`1.5K`、`provider` 不是 `openrouter`）：
   - 启动时：记 `image_service_warning` 日志，图片生成保持关闭，Bot 照常运行。
   - 面板应用配置时：整个应用失败（`config_invalid` 或 `secret_unresolved`），旧配置与旧快照继续生效。
 
@@ -81,7 +95,9 @@ description: image 段的凭据、模型目录与能力声明，域校验失败�
           "maxInputImages": 4,
           "maxOutputs": 4,
           "aspectRatios": ["auto", "1:1", "3:4", "4:3", "16:9", "9:16"],
-          "resolutionClasses": ["auto", "low", "medium", "high"]
+          "resolutionClasses": ["auto", "low", "medium", "high"],
+          "sizeControl": "pixels",
+          "outputSizes": ["auto", "1K", "2K", "4K"]
         }
       }
     ]

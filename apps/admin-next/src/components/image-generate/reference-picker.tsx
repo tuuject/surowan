@@ -73,11 +73,23 @@ export function ReferencePicker({ onPick }: { readonly onPick: (asset: PickedAss
   return (
     <div className={css({ display: 'flex', flexDirection: 'column', gap: '2' })}>
       <h3 className={css({ margin: '0', textStyle: 'label' })}>{t('image.generate.referenceImages')}</h3>
+      {(recent.data?.items.length ?? 0) === 0 ? null : (
+        <div
+          className={css({
+            display: 'grid',
+            gap: '2',
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            // Four ~106px tiles on a wide card; the phone keeps the full column width.
+            maxWidth: '28rem',
+          })}
+        >
+          {recent.data?.items.slice(0, RECENT_COUNT).map((asset) => (
+            <RecentThumb key={asset.id} asset={asset} onPick={pick} />
+          ))}
+        </div>
+      )}
       <div className={css({ display: 'flex', flexWrap: 'wrap', gap: '2' })}>
-        {recent.data?.items.slice(0, RECENT_COUNT).map((asset) => (
-          <RecentThumb key={asset.id} asset={asset} onPick={pick} />
-        ))}
-        <Button variant="outline" color="secondary" iconStart={<SearchIcon />} onClick={() => setMoreOpen(true)}>
+        <Button variant="solid" color="secondary" iconStart={<SearchIcon />} onClick={() => setMoreOpen(true)}>
           {t('image.generate.moreAssets')}
         </Button>
         <input
@@ -94,7 +106,7 @@ export function ReferencePicker({ onPick }: { readonly onPick: (asset: PickedAss
           }}
         />
         <Button
-          variant="outline"
+          variant="solid"
           color="secondary"
           iconStart={<UploadIcon />}
           loading={upload.isPending}
@@ -132,6 +144,8 @@ function RecentThumb({
       title={label}
       aria-label={label}
       className={css({
+        display: 'block',
+        width: '100%',
         padding: '0',
         border: 'none',
         bg: 'transparent',
@@ -152,8 +166,8 @@ function RecentThumb({
         className={css({
           display: 'block',
           bg: 'surface-muted',
-          height: 'control-lg',
-          width: 'control-lg',
+          aspectRatio: '1',
+          width: '100%',
           borderRadius: 'lg',
           objectFit: 'cover',
         })}
@@ -267,7 +281,7 @@ function LibraryDialog({
                 className={css({
                   display: 'block',
                   bg: 'surface-muted',
-                  aspectRatio: 'square',
+                  aspectRatio: '1',
                   width: '100%',
                   borderRadius: 'lg',
                   objectFit: 'cover',

@@ -8,6 +8,7 @@ import type { ModelApplySummary } from './models.ts';
 export interface ImageModelInfo {
   readonly id: string;
   readonly name: string;
+  readonly capabilities: ImageModelCapabilities;
 }
 
 export interface ImageStatus {
@@ -79,6 +80,8 @@ export interface ImageGenerationRecord {
       readonly aspectRatio: string;
       readonly resolution: string;
       readonly outputCount: number;
+      /** Absent on records written before the size parameter existed. */
+      readonly outputSize?: string;
     };
     readonly resolvedPrompt: string;
     readonly finalPrompt: string;
@@ -103,14 +106,28 @@ export interface ImageSubmitInput {
   readonly model_id?: string | undefined;
   readonly aspect_ratio?: string | undefined;
   readonly resolution?: string | undefined;
+  /** `auto`, a resolution tier (`1K`) or a fixed edge (`512`); the model's capabilities say which. */
+  readonly output_size?: string | undefined;
   readonly output_count?: number | undefined;
-  readonly prompt_refs?: readonly string[] | undefined;
   readonly input_image_refs?: readonly string[] | undefined;
   readonly idempotency_key?: string | undefined;
 }
 
 export function getImageStatus(): Promise<ImageStatus> {
   return call<ImageStatus>('/image/status');
+}
+
+export interface ImageModelCapabilities {
+  imageInput: boolean;
+  maxInputImages: number;
+  maxOutputs: number;
+  aspectRatios: string[];
+  /** The QUALITY axis: `auto`/`low`/`medium`/`high`. */
+  resolutionClasses: string[];
+  /** How the endpoint takes an output size; absent means it takes none. */
+  sizeControl?: 'none' | 'resolution' | 'pixels';
+  /** Size tiers the endpoint accepts; absent means only `auto`. */
+  outputSizes?: string[];
 }
 
 export interface ImageModelConfig {
@@ -125,13 +142,7 @@ export interface ImageModelConfig {
    * Never sent to the upstream image provider.
    */
   description?: string;
-  capabilities: {
-    imageInput: boolean;
-    maxInputImages: number;
-    maxOutputs: number;
-    aspectRatios: string[];
-    resolutionClasses: string[];
-  };
+  capabilities: ImageModelCapabilities;
 }
 
 export interface ImageConfigView {
@@ -177,6 +188,10 @@ export function listImagePrompts(
     params.set('offset', String(filters.offset));
   }
   return call(`/image/prompts?${params.toString()}`);
+}
+
+export function getImagePrompt(id: string): Promise<ImagePromptAsset> {
+  return call(`/image/prompts/${encodeURIComponent(id)}`);
 }
 
 export function createImagePrompt(body: {

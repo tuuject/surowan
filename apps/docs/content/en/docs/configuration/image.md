@@ -44,7 +44,21 @@ The whole section is hot — enabling, disabling, swapping models and rotating c
 | `models[].capabilities.maxInputImages` | Reference images per generation, 0–16. |
 | `models[].capabilities.maxOutputs` | Images per generation, 1–10. One `image_generate` call asks for at most 4. |
 | `models[].capabilities.aspectRatios` | Allowed ratios, non-empty, from `auto`, `1:1`, `2:3`, `3:2`, `4:3`, `3:4`, `16:9`, `9:16`. |
-| `models[].capabilities.resolutionClasses` | Allowed quality classes, non-empty, from `auto`, `low`, `medium`, `high`. |
+| `models[].capabilities.resolutionClasses` | Allowed **quality** classes, non-empty, from `auto`, `low`, `medium`, `high`. They map to the upstream `quality` parameter and are not a resolution. |
+| `models[].capabilities.sizeControl` | Optional. How the endpoint takes a resolution: `resolution` (the tier rides as the upstream `resolution` enum), `pixels` (the tier and ratio become an explicit pixel `size`) or `none` (no size parameter at all). Absent means `none`. |
+| `models[].capabilities.outputSizes` | Optional. The **resolution** tiers this model accepts, non-empty and containing `auto`, from `auto`, `512`, `768`, `1K`, `1.5K`, `2K`, `4K`. Absent means `["auto"]` (no tier to pick). `none` may only declare `["auto"]`; `pixels` may only declare `auto`, `1K`, `2K`, `4K`. |
+
+### Quality versus resolution
+
+`resolutionClasses` and `outputSizes` are independent axes: the first is picture quality (upstream `quality`), the second is the pixel volume of the frame. When a model supports only one of them, the panel simply does not offer the other. `sizeControl` says which shape of resolution the endpoint takes:
+
+- `resolution`: the tier is sent as the upstream `resolution` enum, alongside the aspect ratio as usual.
+- `pixels`: the tier and ratio are first turned into `width × height` pixels and sent as the upstream `size`; the aspect ratio is not sent then, because explicit pixels already decide the shape.
+- `none`: no size parameter is sent at all.
+
+An absent `sizeControl` means `none`; an absent `outputSizes` means `["auto"]`. Tiers the upstream lists but this vocabulary does not cover (such as `8K`) are never requested.
+
+When a model is added from the OpenRouter catalog on **Image settings**, both fields are filled in from the provider endpoint: an endpoint that declares a `resolution` enum becomes `resolution` with the intersection, one that only declares `size` becomes `pixels` (`auto`, `1K`, `2K`, `4K`), and neither becomes `none`. Models saved before this change carry neither field, so they load as `none` and `["auto"]`: they still generate, only the **Image generation** page shows no resolution option for them. To give one a resolution, remove it from the model list and add it from the catalog again (editing a model card only changes its usage note), or write the two fields by hand in `config.jsonc`.
 
 `description` only reaches the model-visible catalog (`list_image_models`). The runtime never concatenates it into the prompt sent upstream and never sends it as a separate field. Do not put keys in it.
 
@@ -53,7 +67,7 @@ The whole section is hot — enabling, disabling, swapping models and rotating c
 `image` is the only section that is **soft-validated**:
 
 - **Structurally invalid** (missing fields, wrong types, values outside an enumeration, a bad entry name): the loader **strips the whole section and records a warning**. The process still starts, with image generation off. The warning reads `image generation disabled: the "image" section is invalid and was ignored (...)` and shows up in the `config_warnings` log line. Fix or delete the section to recover.
-- **Structurally valid but domain-invalid** (duplicate model id, a `credentialRef` that names no entry, `imageInput: false` with a non-zero reference-image limit, a ratio or quality class outside the enumeration, a `provider` other than `openrouter`):
+- **Structurally valid but domain-invalid** (duplicate model id, a `credentialRef` that names no entry, `imageInput: false` with a non-zero reference-image limit, a ratio or quality class outside the enumeration, `outputSizes` without `auto`, `sizeControl: none` with an explicit tier, a `pixels` model declaring `512`/`768`/`1.5K`, a `provider` other than `openrouter`):
   - at startup: an `image_service_warning` log line, image generation stays off, the bot keeps running;
   - when applying a configuration from the panel: the whole apply fails (`config_invalid` or `secret_unresolved`) and the previous configuration and snapshot stay active.
 
@@ -81,7 +95,9 @@ A broken `image` section can never stop the service from starting.
           "maxInputImages": 4,
           "maxOutputs": 4,
           "aspectRatios": ["auto", "1:1", "3:4", "4:3", "16:9", "9:16"],
-          "resolutionClasses": ["auto", "low", "medium", "high"]
+          "resolutionClasses": ["auto", "low", "medium", "high"],
+          "sizeControl": "pixels",
+          "outputSizes": ["auto", "1K", "2K", "4K"]
         }
       }
     ]

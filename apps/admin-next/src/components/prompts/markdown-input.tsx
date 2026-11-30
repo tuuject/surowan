@@ -2,6 +2,7 @@ import { Field as BaseField } from '@base-ui/react/field';
 import { markdown } from '@codemirror/lang-markdown';
 import { EditorView } from '@codemirror/view';
 import { css } from '@tuuject/koi-react/styled-system/css';
+import type { Extension } from '@uiw/react-codemirror';
 import CodeMirror from '@uiw/react-codemirror';
 import { type ComponentProps, type Ref, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { useTheme } from '@/components/themes/theme-provider';
@@ -25,6 +26,8 @@ type MarkdownInputProps = Pick<
   readonly minHeight?: string;
   /** Receives the insertion handle; picking a reference inserts at the caret. */
   readonly insertRef?: Ref<MarkdownInsertHandle | null> | undefined;
+  /** Extra editor extensions, appended after markdown; the input stays unaware of what they draw. */
+  readonly extensions?: readonly Extension[] | undefined;
 };
 
 // `perLineTextDirection`: each line's first strong character decides its direction, so an Arabic
@@ -45,6 +48,7 @@ function MarkdownControl({
   minHeight = '160px',
   disabled,
   insertRef,
+  extensions: extraExtensions,
   'aria-label': label,
   'aria-labelledby': labelledBy,
   'aria-describedby': describedBy,
@@ -95,6 +99,7 @@ function MarkdownControl({
   const extensions = useMemo(
     () => [
       ...markdownExtensions,
+      ...(extraExtensions ?? []),
       EditorView.contentAttributes.of({
         id: id ?? '',
         'aria-label': label ?? '',
@@ -105,7 +110,7 @@ function MarkdownControl({
         spellcheck: 'false',
       }),
     ],
-    [id, label, labelledBy, describedBy, invalid],
+    [id, label, labelledBy, describedBy, invalid, extraExtensions],
   );
   return (
     <CodeMirror
@@ -149,7 +154,15 @@ function MarkdownControl({
   );
 }
 
-export function MarkdownInput({ value, onChange, placeholder, minHeight, insertRef, ...props }: MarkdownInputProps) {
+export function MarkdownInput({
+  value,
+  onChange,
+  placeholder,
+  minHeight,
+  insertRef,
+  extensions,
+  ...props
+}: MarkdownInputProps) {
   return (
     <BaseField.Control
       {...props}
@@ -162,6 +175,7 @@ export function MarkdownInput({ value, onChange, placeholder, minHeight, insertR
           {...(placeholder === undefined ? {} : { placeholder })}
           {...(minHeight === undefined ? {} : { minHeight })}
           {...(insertRef === undefined ? {} : { insertRef })}
+          {...(extensions === undefined ? {} : { extensions })}
         />
       )}
     />

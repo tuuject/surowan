@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { aspectRatios, type ModelCapability, resolutionClasses } from '@surowan/image-service';
+import {
+  aspectRatios,
+  type ModelCapability,
+  outputSizes,
+  resolutionClasses,
+  type SizeControl,
+} from '@surowan/image-service';
 import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
 import { readBoundedText } from './provider-models.ts';
@@ -19,6 +25,11 @@ const Parameters = Type.Object({
   output_format: Type.Optional(EnumParameter),
   input_references: Type.Optional(RangeParameter),
   n: Type.Optional(RangeParameter),
+  // Normalized size tiers, provider derives pixels and combines them with aspect_ratio.
+  resolution: Type.Optional(EnumParameter),
+  // Presence means explicit "WIDTHxHEIGHT" pixels are accepted; the shape is not
+  // guaranteed, so it stays unknown and an unexpected payload never fails the catalog.
+  size: Type.Optional(Type.Unknown()),
 });
 const catalogValidator = Compile(
   Type.Object({
@@ -76,6 +87,29 @@ export async function listOpenRouterImageModels() {
   ].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * How one endpoint accepts the pixel-volume intent. A `resolution` enum wins
+ * when at least one of its values is in our vocabulary (upstream also lists
+ * tiers like '8K' that we never request); otherwise explicit `size` support
+ * means pixels, and neither means the endpoint only takes aspect_ratio/quality.
+ */
+function sizeCapability(parameters: Static<typeof Parameters>): {
+  sizeControl: SizeControl;
+  outputSizes: ModelCapability['outputSizes'];
+} {
+  const resolution = parameters.resolution?.values;
+  if (resolution !== undefined) {
+    const listed = outputSizes.filter((size) => size !== 'auto' && resolution.includes(size));
+    if (listed.length > 0) {
+      return { sizeControl: 'resolution', outputSizes: ['auto', ...listed] };
+    }
+  }
+  if (parameters.size !== undefined) {
+    return { sizeControl: 'pixels', outputSizes: ['auto', '1K', '2K', '4K'] };
+  }
+  return { sizeControl: 'none', outputSizes: ['auto'] };
+}
+
 function capabilities(parameters: Static<typeof Parameters>): ModelCapability {
   const maxInputImages = Math.min(16, parameters.input_references?.max ?? 0);
   return {
@@ -87,6 +121,7 @@ function capabilities(parameters: Static<typeof Parameters>): ModelCapability {
     resolutionClasses: resolutionClasses.filter(
       (level) => level === 'auto' || parameters.quality?.values.includes(level),
     ),
+    ...sizeCapability(parameters),
   };
 }
 

@@ -1,26 +1,34 @@
-import { useQuery } from '@tanstack/react-query';
 import { css } from '@tuuject/koi-react/styled-system/css';
-import { CloseIcon } from '@tuuject/koi-react/icons';
 import { useTranslation } from 'react-i18next';
-import { getImageAsset, imageUrl } from '@/lib/api/images.ts';
-import { referencedAssetIds } from './prompt-refs.ts';
+import { imageUrl } from '@/lib/api/images.ts';
+import { RemoveRefButton } from './remove-ref-button.tsx';
 
 /**
- * The referenced-image strip, derived from the prompt text alone: one entry per
- * distinct referenced asset, in order of first appearance, with the number the
- * image model will see (`图 N`). Removing an entry removes every token of that
- * asset from the text, so the text stays the single source of truth.
+ * The referenced-image strip, derived from the prompt text by the page: one
+ * entry per distinct referenced asset, in order of first appearance, with the
+ * number the image model will see (`图 N`). Removing an entry removes every
+ * token of that asset from the text, so the text stays the single source of
+ * truth. The page resolves the names because the editor's chips need the same
+ * lookups.
  */
+
+export interface ImageRefEntry {
+  readonly id: string;
+  /** 1-based, in order of first appearance in the text. */
+  readonly ordinal: number;
+  readonly name: string | undefined;
+  readonly missing: boolean;
+}
+
 export function ReferencedStrip({
-  prompt,
+  entries,
   onRemove,
 }: {
-  readonly prompt: string;
+  readonly entries: readonly ImageRefEntry[];
   readonly onRemove: (id: string) => void;
 }) {
   const { t } = useTranslation();
-  const ids = referencedAssetIds(prompt);
-  if (ids.length === 0) {
+  if (entries.length === 0) {
     return null;
   }
   return (
@@ -30,8 +38,8 @@ export function ReferencedStrip({
         aria-label={t('image.generate.referencedImages')}
         className={css({ display: 'flex', flexWrap: 'wrap', gap: '2', margin: '0', padding: '0', listStyle: 'none' })}
       >
-        {ids.map((id, index) => (
-          <ReferencedEntry key={id} id={id} ordinal={index + 1} onRemove={onRemove} />
+        {entries.map((entry) => (
+          <ReferencedEntry key={entry.id} entry={entry} onRemove={onRemove} />
         ))}
       </ul>
     </div>
@@ -39,26 +47,17 @@ export function ReferencedStrip({
 }
 
 function ReferencedEntry({
-  id,
-  ordinal,
+  entry,
   onRemove,
 }: {
-  readonly id: string;
-  readonly ordinal: number;
+  readonly entry: ImageRefEntry;
   readonly onRemove: (id: string) => void;
 }) {
   const { t } = useTranslation();
-  const asset = useQuery({
-    queryKey: ['image-asset', id],
-    queryFn: () => getImageAsset(id),
-    retry: false,
-    staleTime: 30_000,
-  });
-  // The metadata loads per entry: a loading line first, and the "missing"
-  // label only once the lookup actually failed.
-  const title = asset.isError
+  // A loading line first; the "missing" label only once the lookup actually failed.
+  const title = entry.missing
     ? t('image.generate.referencedMissing')
-    : (asset.data?.name ?? t('image.generate.referencedLoading'));
+    : (entry.name ?? t('image.generate.referencedLoading'));
   return (
     <li
       className={css({
@@ -72,7 +71,7 @@ function ReferencedEntry({
       })}
     >
       <img
-        src={imageUrl(id)}
+        src={imageUrl(entry.id)}
         alt={title}
         className={css({
           bg: 'surface-muted',
@@ -85,35 +84,13 @@ function ReferencedEntry({
       <div className={css({ display: 'flex', flexDirection: 'column', minWidth: '0' })}>
         <span className={css({ textStyle: 'label', truncate: true })}>{title}</span>
         <span className={css({ textStyle: 'small', color: 'text-muted' })}>
-          {t('image.generate.referencedOrdinal', { ordinal })}
+          {t('image.generate.referencedOrdinal', { ordinal: entry.ordinal })}
         </span>
       </div>
-      <button
-        type="button"
-        aria-label={t('image.generate.removeReference', { name: title })}
-        className={css({
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: 'control-sm',
-          width: 'control-sm',
-          padding: '0',
-          border: 'none',
-          bg: 'transparent',
-          color: 'text-muted',
-          borderRadius: 'lg',
-          cursor: 'pointer',
-          transitionProperty: 'outline-color',
-          transitionDuration: 'fast',
-          outline: '2px solid transparent',
-          outlineOffset: '2px',
-          _hover: { outlineColor: 'action', color: 'text' },
-          _focusVisible: { outlineColor: 'focus-ring' },
-        })}
-        onClick={() => onRemove(id)}
-      >
-        <CloseIcon />
-      </button>
+      <RemoveRefButton
+        label={t('image.generate.removeReference', { name: title })}
+        onClick={() => onRemove(entry.id)}
+      />
     </li>
   );
 }

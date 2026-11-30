@@ -102,7 +102,11 @@
           "maxInputImages": 4,
           "maxOutputs": 4,
           "aspectRatios": ["auto", "1:1", "3:4", "4:3", "9:16", "16:9"],
-          "resolutionClasses": ["auto", "low", "medium", "high"]
+          "resolutionClasses": ["auto", "low", "medium", "high"],
+          // 可选：分辨率（画面像素体积）怎么发。"resolution" 把档位作为上游 resolution 枚举；"pixels" 按档位与比例算出像素 size；省略等于 "none"，不发任何尺寸参数。
+          "sizeControl": "pixels",
+          // 可选：可用分辨率档位，必须含 "auto"；省略等于 ["auto"]（面板不显示分辨率选项）。"pixels" 模型只能用 auto/1K/2K/4K。
+          "outputSizes": ["auto", "1K", "2K", "4K"]
         }
       }
     ]
