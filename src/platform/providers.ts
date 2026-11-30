@@ -345,12 +345,13 @@ function providerModels(
     }
   }
   return models.map((model) => {
+    const api = apiFor(model);
     const built: Model<Api> = {
       id: model.id,
       name: model.name ?? model.id,
-      api: apiFor(model),
+      api,
       provider: alias,
-      baseUrl,
+      baseUrl: normalizeModelBaseUrl(api, baseUrl),
       ...(modelHeaders !== undefined && Object.keys(modelHeaders).length > 0 ? { headers: modelHeaders } : {}),
       reasoning: model.reasoning,
       input: [...model.input],
@@ -370,6 +371,13 @@ function providerModels(
     const compat = model.compat === undefined ? undefined : mapCompat(model.compat);
     return compat === undefined ? built : { ...built, compat };
   });
+}
+
+function normalizeModelBaseUrl(api: Api, baseUrl: string): string {
+  if (api !== 'anthropic-messages') {
+    return baseUrl;
+  }
+  return baseUrl.replace(/(?:\/v1)+\/?$/, '');
 }
 
 /** The one place that turns the file's snake_case compat into Pi's camelCase. */

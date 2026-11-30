@@ -10,7 +10,14 @@ import { keychainPath } from '../src/platform/keychain.ts';
 import { buildModelRegistry, configuredAgentModels } from '../src/platform/providers.ts';
 import { SecretStore } from '../src/platform/secrets.ts';
 import { supportedThinkingLevels } from '../src/platform/thinking-levels.ts';
-import { type FixtureConfig, testConfigJsonc, writeTestConfig, writeTestKeychain } from './helpers.ts';
+import {
+  type FixtureConfig,
+  startFixtureServer,
+  stopFixtureServer,
+  testConfigJsonc,
+  writeTestConfig,
+  writeTestKeychain,
+} from './helpers.ts';
 
 const directories: string[] = [];
 
@@ -149,6 +156,76 @@ describe('model registry', () => {
     // Automatic compat detection keys off the provider id, so the alias must not
     // reach the request.
     expect(observed).toBe('deepseek');
+  });
+
+  test('strips a trailing v1 before the Anthropic SDK appends its messages version', async () => {
+    let observedPath: string | null = null;
+    const fixture = await startFixtureServer((request) => {
+      observedPath = new URL(request.url).pathname;
+      const events = [
+        {
+          type: 'message_start',
+          message: {
+            id: 'msg_1',
+            type: 'message',
+            role: 'assistant',
+            model: 'agent-model',
+            content: [],
+            stop_reason: null,
+            usage: { input_tokens: 1, output_tokens: 1 },
+          },
+        },
+        { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+        { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'hi' } },
+        { type: 'content_block_stop', index: 0 },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } },
+        { type: 'message_stop' },
+      ];
+      const body = events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('');
+      return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+    });
+    const source = findBuiltinProvider('openrouter');
+    if (source === undefined) {
+      throw new Error('Expected Pi to ship the openrouter provider');
+    }
+    const originalBaseUrl = source.baseUrl;
+    Object.assign(source, { baseUrl: `http://127.0.0.1:${fixture.port}/v1` });
+    try {
+      const loaded = await loadFixture((draft) => {
+        draft.providers.gateway = {
+          kind: 'builtin',
+          provider: 'openrouter',
+          api_key: { jar: 'builtin' },
+          models: [
+            {
+              id: 'anthropic/claude-haiku-5.5',
+              name: 'Claude Haiku',
+              reasoning: false,
+              input: ['text'],
+              context_window: 128_000,
+              max_tokens: 8_192,
+              cost: { input: 0, output: 0, cache_read: 0, cache_write: 0 },
+            },
+          ],
+        };
+        draft.agent!.provider = 'gateway';
+        draft.agent!.model = 'anthropic/claude-haiku-5.5';
+        draft.agent!.thinking_level = 'off';
+      });
+      const registry = await buildModelRegistry(loaded.config, null, new SecretStore(keychainPath(loaded.configPath)));
+      const model = registry.models.getModel('gateway', 'anthropic/claude-haiku-5.5');
+      if (model === undefined) {
+        throw new Error('Expected the OpenRouter model to be registered');
+      }
+      const message = await registry.models.completeSimple(model, {
+        messages: [{ role: 'user', content: 'hello', timestamp: 0 }],
+      });
+      expect(message.errorMessage).toBeUndefined();
+      expect(observedPath).toBe('/v1/messages');
+    } finally {
+      Object.assign(source, { baseUrl: originalBaseUrl });
+      await stopFixtureServer(fixture.server);
+    }
   });
 
   test('keeps a provider whose connection is unchanged and re-resolves no secret', async () => {
