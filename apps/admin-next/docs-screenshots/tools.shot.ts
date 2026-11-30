@@ -92,17 +92,36 @@ test('tools/recurring-alarm', async ({ page, docLocale }) => {
   await dialog.getByLabel(labels.alarms.fieldPrompt, { exact: true }).fill(seed.alarm.prompt);
 
   // Cron is the schedule form that can say "weekdays at 09:30" exactly; the
-  // preview lists the runs the cron engine computed.
+  // preview lists the runs the cron engine computed from the current clock, so
+  // which weekday fires first depends on when the run happens. The assertion
+  // therefore names no weekday: five consecutive firings of a Mon–Fri rule are
+  // always Monday to Friday, in order, whichever one comes first.
   await dialog.getByRole('radio', { name: labels.alarms.modeCron, exact: true }).check();
   await dialog.getByRole('textbox', { name: labels.alarms.modeCron, exact: true }).fill('30 9 * * 1-5');
   const preview = dialog.getByLabel(labels.alarms.previewTitle, { exact: true });
   await expect(preview.locator('li')).toHaveCount(5);
-  // The cron says weekdays at 09:30; every computed run must be one of them.
+  // The preview re-queries as the rule is typed and keeps the previous rows
+  // until the answer arrives, so wait for every row to be the cron's 09:30 run
+  // before reading the list: `allInnerTexts` does not retry.
   for (const run of await preview.locator('li').all()) {
     await expect(run).toContainText('09:30');
   }
-  await expect(preview.locator('li').first()).toContainText(labels.alarms.firstWeekday);
-  await expect(preview.locator('li').nth(4)).toContainText(labels.alarms.lastWeekday);
+  const weekdays = labels.alarms.weekdays;
+  const covered = new Set<string>();
+  let previous = '';
+  for (const run of await preview.locator('li').allInnerTexts()) {
+    // Each run names exactly one weekday, and comes after the one before it.
+    const named = weekdays.filter((weekday) => run.includes(weekday));
+    expect(named, `${run} names one weekday`).toHaveLength(1);
+    for (const weekday of named) {
+      covered.add(weekday);
+    }
+    const stamp = /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.exec(run)?.[0] ?? '';
+    expect(stamp > previous, `${run} follows ${previous}`).toBe(true);
+    previous = stamp;
+  }
+  // Five consecutive firings of a Mon–Fri cron cover Monday to Friday once.
+  expect([...covered].sort()).toEqual([...weekdays].sort());
 
   await captureScreenshot(page, docLocale, 'tools/recurring-alarm', dialog);
 });

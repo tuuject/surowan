@@ -301,8 +301,12 @@ export interface DocsLabels {
     readonly previewTitle: string;
     readonly modeCron: string;
     readonly create: string;
-    readonly firstWeekday: string;
-    readonly lastWeekday: string;
+    /**
+     * Monday to Friday in the preview's own words: the panel formats each run
+     * with `Intl.DateTimeFormat(language, { weekday: 'short' })`, not with a
+     * catalog string, so these are that formatter's output per locale.
+     */
+    readonly weekdays: readonly string[];
   };
   readonly mcp: {
     readonly title: string;
