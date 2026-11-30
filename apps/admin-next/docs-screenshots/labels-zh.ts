@@ -268,6 +268,8 @@ export const ZH: DocsLabels = {
     saveAndApply: '保存并应用',
     referenceLibrary: '参考图库',
     generationModel: '模型',
+    aspectRatio: '比例',
+    outputSize: '分辨率',
     assetName: '名称',
     generate: '生成',
     auditDetail: '审计详情',

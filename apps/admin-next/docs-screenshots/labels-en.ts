@@ -270,6 +270,8 @@ export const EN: DocsLabels = {
     saveAndApply: 'Save and apply',
     referenceLibrary: 'Reference-image library',
     generationModel: 'Model',
+    aspectRatio: 'Aspect ratio',
+    outputSize: 'Resolution',
     assetName: 'Name',
     generate: 'Generate',
     auditDetail: 'Audit detail',
