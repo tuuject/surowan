@@ -125,7 +125,7 @@ export function createMemberProfileTool(
             // The profile itself is still worth reporting: a picture this
             // process cannot accept is a missing avatar, not a failed read.
             abort.throwIfAborted();
-            if (error instanceof LocalAssetRejected) {
+            if (error instanceof LocalAssetRejected || error instanceof ToolError) {
               avatarNote = `unavailable (${error.message})`;
             } else {
               avatarNote = 'unavailable';

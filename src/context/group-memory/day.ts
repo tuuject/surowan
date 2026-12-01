@@ -8,6 +8,7 @@
  * machine's timezone is never consulted.
  */
 
+import { ToolError } from '../../platform/tool-error.ts';
 import { THIRTY_HOUR_DAY_START_HOUR, type ThirtyHourClock } from './index.ts';
 
 const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -49,14 +50,14 @@ export function chatLocalDay(iso: string, timezone: string): string {
 export function parseDay(day: string): string {
   const match = DAY_PATTERN.exec(day);
   if (match === null) {
-    throw new Error(`Invalid day: ${day}`);
+    throw new ToolError(`Invalid day: ${day}`);
   }
   const year = Number(match[1]);
   const month = Number(match[2]);
   const date = Number(match[3]);
   const check = new Date(Date.UTC(year, month - 1, date));
   if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== date) {
-    throw new Error(`Invalid day: ${day}`);
+    throw new ToolError(`Invalid day: ${day}`);
   }
   return day;
 }
