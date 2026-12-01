@@ -164,6 +164,14 @@ jobs:
           --generate-notes
           --notes "Docker image: \`$IMAGE\`"
 
+  # Main deploys once its image is in GHCR. The target host, path, command and
+  # SSH key come from the production environment, which deploy.yml's job reads
+  # directly, so no caller secrets are passed down.
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/deploy.yml
+
   # Each main push leaves an image tag, a git tag and a pre-release for the same
   # 0.0.0-next-* version. Keep the newest KEEP versions across the union of all
   # three, so a version missing from one place still ages out of the others.

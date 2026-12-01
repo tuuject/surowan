@@ -22,7 +22,9 @@ GitHub Actions 会跑同一组检查；提交前按改动范围自己跑过，�
 
 依赖变更必须同步提交 `pnpm-lock.yaml`：每个 workflow 都用 `pnpm install --frozen-lockfile`。本页其余检查（`git diff --check`、`actionlint`、`check-config`、`doctor`、服务冒烟与真实 Telegram 验收等）不在 workflow 里执行，仍需按范围人工完成。
 
-npm 发布 workflow 可另用 `actionlint .github/workflows/npm.yml` 静态检查。actionlint 1.7.12 尚不识别 GitHub 已支持的 [`concurrency.queue: max`](https://docs.github.com/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs)；该版本须人工核对 queue，并用 `-ignore 'unexpected key "queue" for "concurrency" section'` 仅忽略这一条旧 Schema 误报。dry-run 不能替代真实 OIDC、npm 权限与版本冲突验证。
+`docker.yml` 在 `main` 上 `build` 之后还有 `deploy` job 部署生产，它不做验证，见[运维：生产部署](operations.md#生产部署)。
+
+npm 发布 workflow 可另用 `actionlint .github/workflows/npm.yml` 静态检查，部署相关的改动同样用 `actionlint .github/workflows/docker.yml .github/workflows/deploy.yml`。actionlint 1.7.12 尚不识别 GitHub 已支持的 [`concurrency.queue: max`](https://docs.github.com/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs)；该版本须人工核对 queue，并用 `-ignore 'unexpected key "queue" for "concurrency" section'` 仅忽略这一条旧 Schema 误报。dry-run 不能替代真实 OIDC、npm 权限与版本冲突验证。
 
 按改动范围可先运行目标测试：
 

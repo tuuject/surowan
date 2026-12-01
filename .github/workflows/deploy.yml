@@ -1,0 +1,78 @@
+name: Deploy
+
+# Runs the upgrade command on the production host over SSH. docker.yml calls it
+# after a main push has built and pushed the image; workflow_dispatch redeploys
+# without rebuilding. Everything host-specific lives in the `production`
+# environment, so moving the server or changing the command needs no code
+# change. Restrict that environment's deployment branches to main: its secrets
+# are what keeps a workflow edited on another branch away from the server.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  production:
+    if: github.repository == 'tuuject/surowan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    # One deploy at a time. A newer pending deploy replaces an older pending one,
+    # which is what we want: the upgrade command pulls the newest main image.
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Run upgrade command
+        env:
+          DEPLOY_SSH_HOST: ${{ vars.DEPLOY_SSH_HOST }}
+          DEPLOY_SSH_PORT: ${{ vars.DEPLOY_SSH_PORT || '22' }}
+          DEPLOY_SSH_USER: ${{ vars.DEPLOY_SSH_USER }}
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          DEPLOY_COMMAND: ${{ vars.DEPLOY_COMMAND }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          missing=()
+          for name in DEPLOY_SSH_HOST DEPLOY_SSH_USER DEPLOY_SSH_KNOWN_HOSTS DEPLOY_PATH DEPLOY_COMMAND; do
+            [ -n "${!name}" ] || missing+=("vars.$name")
+          done
+          [ -n "$DEPLOY_SSH_KEY" ] || missing+=("secrets.DEPLOY_SSH_KEY")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error title=Production deploy is not configured::Set ${missing[*]} in the production environment."
+            exit 1
+          fi
+          if [[ "$DEPLOY_SSH_HOST" == -* || "$DEPLOY_SSH_USER" == -* || ! "$DEPLOY_SSH_PORT" =~ ^[0-9]+$ ]]; then
+            echo "::error title=Invalid deploy target::DEPLOY_SSH_HOST and DEPLOY_SSH_USER must not start with '-', and DEPLOY_SSH_PORT must be a number."
+            exit 1
+          fi
+
+          # The host key is pinned from the environment; never trust on first use.
+          known_hosts="$RUNNER_TEMP/deploy_known_hosts"
+          printf '%s\n' "$DEPLOY_SSH_KNOWN_HOSTS" > "$known_hosts"
+
+          # The key goes from the environment into an agent and never touches disk.
+          eval "$(ssh-agent -s)" > /dev/null
+          trap 'ssh-agent -k > /dev/null' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' | ssh-add -q -
+
+          # Single-quote the path for the remote POSIX shell; the command is
+          # passed through as written, since it is meant to be a shell command.
+          quoted_path="'${DEPLOY_PATH//\'/\'\\\'\'}'"
+          echo "Deploying $GITHUB_SHA: cd $DEPLOY_PATH && $DEPLOY_COMMAND"
+          ssh \
+            -p "$DEPLOY_SSH_PORT" \
+            -l "$DEPLOY_SSH_USER" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null \
+            -o ConnectTimeout=30 \
+            -o ServerAliveInterval=30 \
+            -o ServerAliveCountMax=6 \
+            "$DEPLOY_SSH_HOST" \
+            "cd $quoted_path && $DEPLOY_COMMAND"
