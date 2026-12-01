@@ -471,19 +471,19 @@ docker compose run --rm plasticwan backup --config /config/config.jsonc
 - job 级 concurrency 组 `production-deploy` 不取消进行中的部署；排队中的旧部署会被更新的替换，因为升级命令拉的是最新的 `main` 镜像，只跑最新一次就够了。
 - 不 checkout 代码，不用第三方 action，`GITHUB_TOKEN` 没有任何权限；超时 30 分钟。
 
-配置都放在仓库 Settings → Environments 的 `production` environment，换主机、路径或命令都不用改代码：
+配置都放在仓库 Settings → Environments 的 `production` environment，换主机、路径或命令都不用改代码。全部是 environment **secret**，不用 variable：仓库公开，run 日志任何人都能看；step 开头会原样打印 env 块，variable 的值以明文出现，只有 secret 会被替换成 `***`。
 
-| 名称 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `DEPLOY_SSH_HOST` | variable | 是 | 主机名或 IP，不能以 `-` 开头 |
-| `DEPLOY_SSH_PORT` | variable | 否 | 默认 `22`，必须是数字 |
-| `DEPLOY_SSH_USER` | variable | 是 | 登录用户，不能以 `-` 开头 |
-| `DEPLOY_SSH_KNOWN_HOSTS` | variable | 是 | 主机公钥，known_hosts 格式；端口不是 22 时主机名写成 `[host]:port` |
-| `DEPLOY_PATH` | variable | 是 | 远端工作目录，由 workflow 加引号 |
-| `DEPLOY_COMMAND` | variable | 是 | 在该目录执行的 shell 命令，原样交给远端登录 shell |
-| `DEPLOY_SSH_KEY` | secret | 是 | 部署私钥，OpenSSH 格式、无口令 |
+| Secret | 必填 | 说明 |
+| --- | --- | --- |
+| `DEPLOY_SSH_HOST` | 是 | 主机名或 IP，不能以 `-` 开头 |
+| `DEPLOY_SSH_PORT` | 否 | 默认 `22`，必须是数字 |
+| `DEPLOY_SSH_USER` | 是 | 登录用户，不能以 `-` 开头 |
+| `DEPLOY_SSH_KNOWN_HOSTS` | 是 | 主机公钥，known_hosts 格式；端口不是 22 时主机名写成 `[host]:port` |
+| `DEPLOY_PATH` | 是 | 远端工作目录，由 workflow 加引号 |
+| `DEPLOY_COMMAND` | 是 | 在该目录执行的 shell 命令，原样交给远端登录 shell |
+| `DEPLOY_SSH_KEY` | 是 | 部署私钥，OpenSSH 格式、无口令 |
 
-缺任何必填项，job 以 `Production deploy is not configured` 失败并列出缺的名字；主机、用户或端口不合法时报 `Invalid deploy target`。私钥经环境变量交给 step 内的 ssh-agent，不写盘，step 结束时 agent 随之退出。主机密钥只认 `DEPLOY_SSH_KNOWN_HOSTS`（`StrictHostKeyChecking=yes`，不读 runner 的全局 known_hosts），不做首次信任：服务器换了主机密钥时部署失败，要先更新这个变量。
+缺任何必填项，job 以 `Production deploy is not configured` 失败并列出缺的名字；主机、用户或端口不合法时报 `Invalid deploy target`。同名的 variable 不会被读取，配错类型的表现就是这条报错。日志里任何与这些 secret 相同的文本都会显示成 `***`，包括升级命令输出里出现的主机地址；值很短（例如用户名）时，日志里别处的同样字样也会被遮住。私钥经环境变量交给 step 内的 ssh-agent，不写盘，step 结束时 agent 随之退出。主机密钥只认 `DEPLOY_SSH_KNOWN_HOSTS`（`StrictHostKeyChecking=yes`，不读 runner 的全局 known_hosts），不做首次信任：服务器换了主机密钥时部署失败，要先更新这个 secret。
 
 environment 必须把部署分支限制为 `main`。有写权限的人可以在任意分支改 `deploy.yml` 再手动触发；只有分支限制能让 `production` 的 secret 不交给这种 run。首次配置在维护者本机执行：
 
@@ -498,11 +498,12 @@ gh api -X PUT repos/tuuject/surowan/environments/production --input - <<'JSON'
 JSON
 gh api -X POST repos/tuuject/surowan/environments/production/deployment-branch-policies -f name=main -f type=branch
 
-gh variable set DEPLOY_SSH_HOST --env production --body '<host>'
-gh variable set DEPLOY_SSH_USER --env production --body '<user>'
-gh variable set DEPLOY_PATH --env production --body '<path>'
-gh variable set DEPLOY_COMMAND --env production --body './upgrade.sh'
-gh variable set DEPLOY_SSH_KNOWN_HOSTS --env production < ./known_hosts
+# 不带 --body 时 gh 交互式读取值，主机和路径不会留在 shell 历史里
+gh secret set DEPLOY_SSH_HOST --env production
+gh secret set DEPLOY_SSH_USER --env production
+gh secret set DEPLOY_PATH --env production
+gh secret set DEPLOY_COMMAND --env production
+gh secret set DEPLOY_SSH_KNOWN_HOSTS --env production < ./known_hosts
 gh secret set DEPLOY_SSH_KEY --env production < ./surowan-deploy
 rm ./surowan-deploy ./known_hosts
 ```
