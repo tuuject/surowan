@@ -1,4 +1,5 @@
 import { type GenerationActor, generationCreateSchema, scanReferences } from '@surowan/image-service';
+import { ToolError } from '../../platform/tool-error.ts';
 import type { LongTaskService } from '../../store/long-tasks/index.ts';
 import { TaskQuotaError } from '../../store/long-tasks/quota.ts';
 import type { ImageCoreHandle } from './index.ts';
@@ -62,7 +63,7 @@ export function agentActor(conversationId: bigint): GenerationActor {
  * not usable: unknown, not promoted, or archived since the search. The tool
  * audits the rejection; the submit path throws this before creating anything.
  */
-export class AgentAssetUnavailableError extends Error {
+export class AgentAssetUnavailableError extends ToolError {
   readonly code = 'image_asset_unauthorized';
 
   constructor(id: string) {
@@ -119,7 +120,7 @@ export function createSubmission(deps: SubmissionDeps) {
     }
     const { base64, mime } = await prepareInputImage(mediaId, signal);
     if (mime !== 'image/png' && mime !== 'image/jpeg' && mime !== 'image/webp') {
-      throw new Error(`Media type ${mime} is not supported as generation input`);
+      throw new ToolError(`Media type ${mime} is not supported as generation input`);
     }
     const asset = await core.images.create({
       name: `输入图 media-${mediaId.toString()}`,
@@ -140,10 +141,10 @@ export function createSubmission(deps: SubmissionDeps) {
     // Everything that would spend money is refused before anything is created:
     // no generation row, no long task, no converted input asset, no file.
     if (!enabledFor(params.conversationId)) {
-      throw new Error('image generation is disabled');
+      throw new ToolError('image generation is disabled');
     }
     if (params.inputMediaIds.length + params.libraryAssetIds.length > MAX_INPUT_REFS) {
-      throw new Error(`at most ${MAX_INPUT_REFS} input images are accepted`);
+      throw new ToolError(`at most ${MAX_INPUT_REFS} input images are accepted`);
     }
     // The tool pre-checks promotion, but the assets are global and an admin may
     // archive or demote one between the search and this submit, so every
@@ -176,7 +177,7 @@ export function createSubmission(deps: SubmissionDeps) {
     // Preparing inputs awaits, and the switch may close meanwhile. Only a
     // generation created before it closed is accepted work; this one is not yet.
     if (inputAssetIds.length > 0 && !enabledFor(params.conversationId)) {
-      throw new Error('image generation is disabled');
+      throw new ToolError('image generation is disabled');
     }
     inputAssetIds.push(...params.libraryAssetIds);
     // The conversion awaits while an admin may demote or archive a promoted
@@ -189,7 +190,7 @@ export function createSubmission(deps: SubmissionDeps) {
       }
     }
 
-    const parsed = generationCreateSchema.parse({
+    const parsed = generationCreateSchema.safeParse({
       authoredPrompt: params.authoredPrompt,
       modelId: params.modelId ?? singleModelId(),
       ...(params.aspectRatio === undefined ? {} : { aspectRatio: params.aspectRatio }),
@@ -199,7 +200,10 @@ export function createSubmission(deps: SubmissionDeps) {
       inputImages: inputAssetIds,
       ...(params.extendedData === undefined ? {} : { extendedData: params.extendedData }),
     });
-    const { generation, replayed } = core.generations.create(parsed, actor, idempotencyKey);
+    if (!parsed.success) {
+      throw new ToolError(parsed.error.message);
+    }
+    const { generation, replayed } = core.generations.create(parsed.data, actor, idempotencyKey);
 
     if (!replayed) {
       tasks.taskScope('image', params.conversationId, params.invocationId).create(
@@ -227,7 +231,7 @@ export function createSubmission(deps: SubmissionDeps) {
     const snapshot = core.config.current();
     const models = snapshot.models;
     if (models.length !== 1) {
-      throw new Error(
+      throw new ToolError(
         models.length === 0
           ? 'no image models are configured'
           : `multiple image models are configured (${models.map((model) => model.id).join(', ')}); model_id is required`,

@@ -125,9 +125,9 @@ test('a delivered generation is replayed as a no-op when its receipt is answered
   expect(sendRequest.generation_id).toBe(GENERATION_ID);
   expect(sendRequest.asset_ids).toEqual([ASSET_ID]);
   const sendCalls = querySendToolCalls(f.store);
-  expect(sendCalls.map(({ tool_call_id, state, side_effect }) => ({ tool_call_id, state, side_effect }))).toEqual([
-    { tool_call_id: 'call-send-1', state: 'success', side_effect: 1n },
-    { tool_call_id: 'call-send-2', state: 'success', side_effect: 0n },
+  expect(sendCalls).toMatchObject([
+    { provider_tool_call_id: 'call-send-1', state: 'success', side_effect: 1n },
+    { provider_tool_call_id: 'call-send-2', state: 'success', side_effect: 0n },
   ]);
   expect(sendCalls[0]!.result_text ?? '').toContain(String(FIRST_PHOTO_MESSAGE_ID));
   expect(sendCalls[1]!.result_text ?? '').toMatch(ALREADY_DELIVERED);
@@ -220,11 +220,11 @@ test('a delivered generation is replayed as a no-op when its receipt is answered
     { state: 'completed', sends_used: 1n },
   ]);
   const allCalls = querySendToolCalls(f.store);
-  expect(allCalls.map(({ tool_call_id, state, side_effect }) => ({ tool_call_id, state, side_effect }))).toEqual([
-    { tool_call_id: 'call-send-1', state: 'success', side_effect: 1n },
-    { tool_call_id: 'call-send-2', state: 'success', side_effect: 0n },
-    { tool_call_id: 'call-send-3', state: 'success', side_effect: 0n },
-    { tool_call_id: 'call-send-4', state: 'success', side_effect: 1n },
+  expect(allCalls).toMatchObject([
+    { provider_tool_call_id: 'call-send-1', state: 'success', side_effect: 1n },
+    { provider_tool_call_id: 'call-send-2', state: 'success', side_effect: 0n },
+    { provider_tool_call_id: 'call-send-3', state: 'success', side_effect: 0n },
+    { provider_tool_call_id: 'call-send-4', state: 'success', side_effect: 1n },
   ]);
   expect(allCalls[2]!.result_text ?? '').toMatch(ALREADY_DELIVERED);
   expect(allCalls[3]!.result_text ?? '').toContain(String(RESENT_PHOTO_MESSAGE_ID));
@@ -242,6 +242,7 @@ test('a delivered generation is replayed as a no-op when its receipt is answered
     message.role === 'toolResult' && message.toolName === 'send' ? [{ seq, message }] : [],
   );
   expect(allResults).toHaveLength(4);
+  expect(allResults.map(({ message }) => message.toolCallId)).toEqual(allCalls.map((call) => call.tool_call_id));
   expect(textOf(allResults[2]!.message.content)).toMatch(ALREADY_DELIVERED);
   expect(textOf(allResults[3]!.message.content)).toContain(`Sent Telegram message ${RESENT_PHOTO_MESSAGE_ID}`);
   expect(detailsOf(allResults[3]!.message)).toMatchObject({

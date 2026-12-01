@@ -61,17 +61,19 @@ test('runtime reloads MCP pixels from disk after cache recreation and preserves 
     return invocationId;
   };
   let imageData: string[] = [];
+  let runtimeCallId: string | undefined;
   faux.setResponses([
     fauxAssistantMessage(fauxToolCall('local__images', { error: true }, { id: 'runtime_image_call' }), {
       stopReason: 'toolUse',
     }),
     (context) => {
-      const result = context.messages.find(
-        (message) => message.role === 'toolResult' && message.toolCallId === 'runtime_image_call',
+      const result = context.messages.findLast(
+        (message) => message.role === 'toolResult' && message.toolName === 'local__images',
       );
       if (result?.role !== 'toolResult') {
         throw new Error('Missing MCP result');
       }
+      runtimeCallId = result.toolCallId;
       expect(result.isError).toBe(true);
       imageData = result.content.filter((block) => block.type === 'image').map((block) => block.data);
       expect(imageData).toHaveLength(2);
@@ -102,7 +104,13 @@ test('runtime reloads MCP pixels from disk after cache recreation and preserves 
     f.store.orm.get<{ tool_call_id: string }>(
       sql`SELECT tool_call_id FROM agent_messages WHERE role = 'tool_result' ORDER BY id DESC LIMIT 1`,
     )?.tool_call_id,
-  ).toBe('runtime_image_call');
+  ).toBe(runtimeCallId);
+  expect(
+    f.store.orm.get(sql`SELECT tool_call_id, provider_tool_call_id FROM tool_calls WHERE invocation_id = ${firstId}`),
+  ).toEqual({
+    tool_call_id: runtimeCallId,
+    provider_tool_call_id: 'runtime_image_call',
+  });
   await f.manager.stop();
   await f.server.stop();
   f.store.close();
@@ -111,7 +119,7 @@ test('runtime reloads MCP pixels from disk after cache recreation and preserves 
     faux.setResponses([
       (context) => {
         const result = context.messages.find(
-          (message) => message.role === 'toolResult' && message.toolCallId === 'runtime_image_call',
+          (message) => message.role === 'toolResult' && message.toolCallId === runtimeCallId,
         );
         if (result?.role !== 'toolResult') {
           throw new Error('Restart lost the result');

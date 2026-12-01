@@ -91,6 +91,8 @@ export class MemoBlobStore {
       readonly assertWritable?: () => void;
     },
   ): Promise<{ readonly blob: MemoBlob; readonly created: boolean }> {
+    // MediaService gives save_memo_image nonempty JPEG or PNG output within
+    // this byte limit, so a failure here is a caller contract violation.
     const extension = EXTENSIONS[input.mime];
     if (extension === undefined) {
       throw new Error('Memo blobs only accept JPEG or PNG images');

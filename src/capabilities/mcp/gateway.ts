@@ -14,6 +14,7 @@
  * everything that reads MCP audit by tool name (the cutover's unknown-outcome
  * list, the panel) sees the same rows either way.
  */
+import { INTERNAL_TOOL_ERROR_CODE, ToolError } from '../../platform/tool-error.ts';
 import type { AgentTool, AgentToolResult } from '@earendil-works/pi-agent-core';
 import { and, eq } from 'drizzle-orm';
 import Type from 'typebox';
@@ -111,7 +112,7 @@ export function createMcpGatewayTool(
       false,
       errorCode,
     );
-    throw new Error(message);
+    throw new ToolError(message);
   };
 
   /** search and help write nothing outside this row; they only read the resolved set. */
@@ -236,7 +237,7 @@ async function callTool(
       !definition.policy.readOnly,
       'invalid_arguments',
     );
-    throw new Error(
+    throw new ToolError(
       `mcp.call input does not match the schema of ${definition.exposedName}; read it with action help first`,
     );
   }
@@ -289,12 +290,13 @@ async function callTool(
       .from(toolCalls)
       .where(and(eq(toolCalls.invocationId, context.invocationId), eq(toolCalls.toolCallId, innerId)))
       .get();
+    const fallbackError = error instanceof ToolError ? 'mcp_call_failed' : INTERNAL_TOOL_ERROR_CODE;
     finishToolCall(
       callDeps.store.orm,
       auditId,
       inner?.state === 'outcome_unknown' ? 'outcome_unknown' : 'error',
       null,
-      inner?.errorCode ?? (signal?.aborted === true ? 'aborted' : 'mcp_call_failed'),
+      inner?.errorCode ?? (signal?.aborted === true ? 'aborted' : fallbackError),
       { startedAt, pendingOnly: true },
     );
     throw error;

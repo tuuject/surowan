@@ -1,11 +1,22 @@
+import { writeFile } from 'node:fs/promises';
+import { fauxAssistantMessage, fauxProvider, fauxToolCall, type ToolResultMessage } from '@earendil-works/pi-ai';
 import { imageSchema } from '@surowan/image-service';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
+import { MediaTooLargeError } from '../../src/capabilities/media/download.ts';
+import { MediaService } from '../../src/capabilities/media/index.ts';
 import { createImageBridge } from '../../src/image/bridge/index.ts';
+import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
+import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import { KeyedSemaphore } from '../../src/platform/concurrency.ts';
+import { SecretStore } from '../../src/platform/secrets.ts';
+import { emptySystemResources } from '../../src/platform/system-resources.ts';
 import imagePlugin from '../../src/plugins/image/index.ts';
-import type { ImagePluginBridge } from '../../src/plugins/plugin.ts';
-import { taskReceipts } from '../../src/store/schema/index.ts';
+import { type ImagePluginBridge, loadPlugins } from '../../src/plugins/plugin.ts';
+import { longTasks, taskReceipts, toolCalls } from '../../src/store/schema/index.ts';
+import { fauxRegistry, testConfigStore, testTelegramRuntime } from '../helpers.ts';
 import {
   installImageAgentHooks,
   fixture,
@@ -136,6 +147,144 @@ test('unauthorized input media references are rejected before any submission', a
     ),
   ).rejects.toThrow(/not authorized/);
 });
+
+const sticker = {
+  file_id: 'sticker',
+  file_unique_id: 'sticker-unique',
+  type: 'regular',
+  width: 32,
+  height: 16,
+  is_animated: false,
+  is_video: false,
+} as const;
+const photo = { file_id: 'photo', file_unique_id: 'photo-unique', width: 32, height: 16 };
+
+test.each([
+  { case: 'a sticker', media: { sticker }, reason: 'Media is unavailable as generation input', downloads: 0 },
+  {
+    case: 'a photo with oversized metadata',
+    media: { photo: [{ ...photo, file_size: 21 * 1024 * 1024 }] },
+    reason: 'Telegram media exceeds 20 MB',
+    downloads: 0,
+  },
+  { case: 'an oversized download', media: { photo: [photo] }, reason: 'Telegram media exceeds 20 MB', downloads: 1 },
+  {
+    case: 'an unsupported image format',
+    media: { photo: [photo] },
+    reason: 'Unsupported image format',
+    downloads: 1,
+    downloadedImage: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64'),
+  },
+])(
+  'image_generate reports why $case cannot be used',
+  async ({ media: attachment, reason, downloads, downloadedImage }) => {
+    const f = await fixture();
+    const faux = fauxProvider({
+      provider: 'agent',
+      models: [{ id: 'agent-model', input: ['text'], contextWindow: 200_000, maxTokens: 32_768 }],
+    });
+    const configStore = await testConfigStore(f.loaded, fauxRegistry(faux));
+    const secrets = new SecretStore();
+    const download = vi.fn(async (_fileId: string, destination: string) => {
+      if (downloadedImage === undefined) {
+        throw new MediaTooLargeError();
+      }
+      await writeFile(destination, downloadedImage);
+    });
+    const media = new MediaService({
+      store: f.store,
+      configStore,
+      secrets,
+      downloaders: { telegram: { download } },
+      modelGate: new KeyedSemaphore(),
+    });
+    const bridge = createImageBridge({
+      service: f.service,
+      store: f.store,
+      tasks: f.tasks,
+      prepareInputImage: (mediaId, signal) => media.prepareInputImage(mediaId, signal),
+    });
+    onTestFinished(() => bridge.stop());
+    const plugins = loadPlugins([imagePlugin], { image: bridge });
+    const runtime = new AgentRuntime({
+      store: f.store,
+      configStore,
+      secrets,
+      ...testTelegramRuntime({
+        sendMessage: async () => {
+          throw new Error('Image generation should not send a message');
+        },
+        sendSticker: async () => {
+          throw new Error('Image generation should not send a sticker');
+        },
+      }),
+      bot: { id: 999n, displayName: 'Surowan', username: null },
+      systemResources: emptySystemResources(),
+      capabilityTools: (context, deadline, capabilities) =>
+        plugins.capabilities(f.store, f.loaded.config, context, deadline, f.tasks, capabilities.resolveMedia),
+    });
+    const received = new Date();
+    const sender = {
+      date: Math.floor(received.getTime() / 1_000),
+      chat: { id: 123456789, type: 'private', first_name: 'Owner' },
+      from: { id: 42, is_bot: false, first_name: 'Alice' },
+    } as const;
+    const ingestion = new TelegramIngestion(f.store, configStore, { id: 999 });
+    ingestion.ingest({ update_id: 10, message: { ...sender, message_id: 10, ...attachment } }, received);
+    // A sticker alone does not open a bucket with the default settings.
+    ingestion.ingest({ update_id: 11, message: { ...sender, message_id: 11, text: 'Paint this' } }, received);
+    const scheduler = new BucketScheduler(f.store, configStore, async () => ({ state: 'completed', reason: 'done' }));
+    const [invocationId] = scheduler.processDue(new Date(received.getTime() + 15_000));
+    if (invocationId === undefined) {
+      throw new Error('Expected a due invocation');
+    }
+    let result: ToolResultMessage | undefined;
+    faux.setResponses([
+      ({ messages }) => {
+        const ref = JSON.stringify(messages).match(/img_[a-f0-9]{32}/)?.[0];
+        if (ref === undefined) {
+          throw new Error('Expected an input image reference');
+        }
+        return fauxAssistantMessage(
+          fauxToolCall('execute', {
+            action: 'call',
+            tool: 'image_generate',
+            input: { prompt: 'Paint this', input_image_refs: [ref] },
+          }),
+          { stopReason: 'toolUse' },
+        );
+      },
+      ({ messages }) => {
+        result = messages.findLast((message) => message.role === 'toolResult');
+        return fauxAssistantMessage('');
+      },
+    ]);
+    expect(await runtime.run(invocationId, configStore.beginInvocation(), new AbortController().signal)).toEqual({
+      state: 'completed',
+      reason: 'completed',
+    });
+    expect(result).toMatchObject({
+      role: 'toolResult',
+      isError: true,
+      content: [{ type: 'text', text: `execute.call image_generate failed: ${reason}` }],
+    });
+    expect(download).toHaveBeenCalledTimes(downloads);
+    expect(
+      f.store.orm
+        .select({ name: toolCalls.toolName, state: toolCalls.state, error: toolCalls.errorCode })
+        .from(toolCalls)
+        .where(eq(toolCalls.invocationId, invocationId))
+        .orderBy(toolCalls.id)
+        .all(),
+    ).toEqual([
+      { name: 'execute', state: 'error', error: 'capability_error' },
+      { name: 'image_generate', state: 'error', error: 'image_generate_error' },
+    ]);
+    expect(f.store.orm.select({ id: longTasks.id }).from(longTasks).all()).toEqual([]);
+    expect(f.calls).toEqual([]);
+    expect(drizzle(f.store.db, { schema: imageSchema }).select().from(imageSchema.generations).all()).toEqual([]);
+  },
+);
 
 test('input media references become intent-level input images', async () => {
   const fixtureRef = await fixture();

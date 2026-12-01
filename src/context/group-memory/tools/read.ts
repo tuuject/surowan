@@ -1,3 +1,4 @@
+import { ToolError } from '../../../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { resolveChatConfig } from '../../../platform/config/index.ts';
 import { finishToolCall, startToolCall } from '../../../store/store.ts';
@@ -78,7 +79,7 @@ function createSearchTool(
           hostChatId: env.context.hostChatId,
         });
         if (chat?.group_memory?.enabled !== true) {
-          throw new Error('Group memory is disabled for this Chat');
+          throw new ToolError('Group memory is disabled for this Chat');
         }
         const day = input.date === undefined ? undefined : parseDay(input.date);
         const clock = chat.group_memory.thirty_hour_clock ?? 'off';
@@ -140,13 +141,13 @@ function createReadMessagesTool(
             hostChatId: env.context.hostChatId,
           })?.group_memory?.enabled !== true
         ) {
-          throw new Error('Group memory is disabled for this Chat');
+          throw new ToolError('Group memory is disabled for this Chat');
         }
         if (input.first_message_id > input.last_message_id) {
-          throw new Error('first_message_id must not be greater than last_message_id');
+          throw new ToolError('first_message_id must not be greater than last_message_id');
         }
         if (input.last_message_id - input.first_message_id > GROUP_MEMORY_READ_MAX_SPAN) {
-          throw new Error(`The range is too wide; request at most ${GROUP_MEMORY_READ_MAX_SPAN} message ids`);
+          throw new ToolError(`The range is too wide; request at most ${GROUP_MEMORY_READ_MAX_SPAN} message ids`);
         }
         const limit = input.limit ?? GROUP_MEMORY_READ_MAX_MESSAGES;
         const loaded = loadMessagesInRange(

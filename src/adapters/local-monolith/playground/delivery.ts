@@ -331,8 +331,7 @@ export function createPlaygroundDelivery(deps: PlaygroundDeliveryDeps): ImDelive
         if (error instanceof LocalAssetRejected) {
           return rejected('permanent', 'media_rejected', error.message);
         }
-        const message = error instanceof Error ? error.message : String(error);
-        return rejected('transient', 'room_write_failed', `the room could not record the message: ${message}`);
+        return rejected('transient', 'room_write_failed', 'the room could not record the message');
       }
     },
   };

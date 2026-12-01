@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import Type from 'typebox';
 import { hostExecutionProfile, policyScopeChatId } from '../../platform/host-profile.ts';
 import type { CapabilityRefResolver, InvocationContext } from '../../platform/invocation-context.ts';
+import { ToolError } from '../../platform/tool-error.ts';
 import { finishToolCall, rejectToolCall, startToolCall } from '../../store/store.ts';
 import type { MemoBlobStore } from '../../context/memo-pad/blobs.ts';
 import { parseMemoBlobUri } from '../../context/memo-pad/index.ts';
@@ -47,7 +48,7 @@ export function createReadImageTool(
           false,
           'image_ref_not_authorized',
         );
-        throw new Error("image_ref is not visible in this conversation context or this Chat's memory");
+        throw new ToolError("image_ref is not visible in this conversation context or this Chat's memory");
       }
       const run = deps.visionRun();
       if (run === undefined) {
@@ -60,7 +61,7 @@ export function createReadImageTool(
           false,
           'vision_unconfigured',
         );
-        throw new Error('Image analysis is unavailable: no vision model is configured');
+        throw new ToolError('Image analysis is unavailable: no vision model is configured');
       }
       const toolId = startToolCall(
         deps.store.orm,
@@ -127,7 +128,7 @@ export function createReadImageTool(
       } catch {
         const code = combinedSignal.aborted ? 'vision_timeout' : 'vision_error';
         finishToolCall(deps.store.orm, toolId, 'error', null, code);
-        throw new Error(code === 'vision_timeout' ? 'Image analysis timed out' : 'Image analysis failed');
+        throw new ToolError(code === 'vision_timeout' ? 'Image analysis timed out' : 'Image analysis failed');
       }
     },
   };

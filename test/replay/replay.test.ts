@@ -142,6 +142,41 @@ test('a scene replay runs the historical public chat under the current config wi
   expect(f.rows()).toEqual(before);
 });
 
+test('replay pairs distinct runtime IDs when one response repeats a provider ID', async () => {
+  const f = await fixture();
+  let assistantIds: string[] = [];
+  let resultIds: string[] = [];
+  f.faux.setResponses([
+    fauxAssistantMessage(
+      [
+        fauxToolCall('send', { text: 'first replay send' }, { id: 'send:1' }),
+        fauxToolCall('send', { text: 'second replay send' }, { id: 'send:1' }),
+      ],
+      { stopReason: 'toolUse' },
+    ),
+    ({ messages }) => {
+      assistantIds = messages.flatMap((message) =>
+        message.role === 'assistant'
+          ? message.content.flatMap((block) => (block.type === 'toolCall' ? [block.id] : []))
+          : [],
+      );
+      resultIds = messages.flatMap((message) => (message.role === 'toolResult' ? [message.toolCallId] : []));
+      return fauxAssistantMessage('');
+    },
+  ]);
+  const before = f.rows();
+  const replay = await f.run();
+  expect(replay.error).toBeNull();
+  expect(replay.tool_calls.map((call) => call.is_error)).toEqual([false, false]);
+  const ids = replay.tool_calls.map((call) => call.tool_call_id);
+  expect(new Set(ids).size).toBe(2);
+  expect(ids).toEqual([expect.stringMatching(/^[A-Za-z0-9_-]{1,40}$/), expect.stringMatching(/^[A-Za-z0-9_-]{1,40}$/)]);
+  expect(assistantIds).toEqual(ids);
+  expect(resultIds).toEqual(ids);
+  expect(replay.outputs.map((output) => output.tool_call_id)).toEqual(ids);
+  expect(f.rows()).toEqual(before);
+});
+
 test.each([undefined, false, true])(
   'replay uses the current reply policy (%s) in both descriptions and execution',
   async (allow) => {

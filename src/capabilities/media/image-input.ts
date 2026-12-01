@@ -6,10 +6,11 @@ import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { type HostKind, parseHostKind, unreachableHostKind } from '../../platform/im-host/identity.ts';
 import type { DirectImage } from '../../platform/invocation-context.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
+import { ToolError } from '../../platform/tool-error.ts';
 import { media as mediaTable } from '../../store/schema/index.ts';
 import type { BusinessStore, Orm } from '../../store/store.ts';
 import type { LocalAssetResolver } from './index.ts';
-import type { MediaDownloader } from './download.ts';
+import { type MediaDownloader, MediaTooLargeError } from './download.ts';
 import { MAX_DOWNLOAD_BYTES, type NormalizedImage, normalizeImage, prepareMediaImage } from './image.ts';
 
 /**
@@ -94,10 +95,12 @@ export async function prepareImageBytes(
 ): Promise<{ readonly base64: string; readonly mime: string }> {
   const media = selectMediaRow(deps.store.orm, mediaId);
   if (media === undefined || (media.kind === 'sticker' && !allowSticker)) {
-    throw new Error(allowSticker ? 'Media is unavailable as scene input' : 'Media is unavailable as generation input');
+    throw new ToolError(
+      allowSticker ? 'Media is unavailable as scene input' : 'Media is unavailable as generation input',
+    );
   }
   if (media.fileSize !== null && media.fileSize > BigInt(MAX_DOWNLOAD_BYTES)) {
-    throw new Error('Telegram media exceeds 20 MB');
+    throw new MediaTooLargeError();
   }
   const temporaryDirectory = await createWorkDirectory(deps.configStore, 'gen-input-');
   try {
@@ -178,7 +181,7 @@ export async function prepareRowImage(
       const assetId = media.localAssetId ?? null;
       const asset = assetId === null ? null : (deps.localAssets?.resolve(assetId) ?? null);
       if (asset === null) {
-        throw new Error('Room media is unavailable');
+        throw new ToolError('Room media is unavailable');
       }
       return prepareMediaImage(media, inputPath, directory, deps.downloaders[hostKind], signal, {
         path: asset.path,

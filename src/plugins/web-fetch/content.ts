@@ -1,6 +1,7 @@
 import { Defuddle } from 'defuddle/node';
 import { MAX_DOWNLOAD_BYTES } from '../../capabilities/media/image.ts';
 import { LocalAssetRejected } from '../../capabilities/media/local-assets.ts';
+import { ToolError } from '../../platform/tool-error.ts';
 import type { ToolImageReference } from '../../platform/tool-images.ts';
 import { WebFetchError } from './shared.ts';
 import { parseUrl, readBody } from './transport.ts';
@@ -49,10 +50,8 @@ export async function storeFetchedImage(
     if (error instanceof LocalAssetRejected) {
       throw new WebFetchError(`image_${error.reason}`, error.message);
     }
-    throw new WebFetchError(
-      'image_processing_failed',
-      `Image could not be decoded: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    const detail = error instanceof ToolError ? `: ${error.message}` : '';
+    throw new WebFetchError('image_processing_failed', `Image could not be decoded${detail}`);
   }
 }
 

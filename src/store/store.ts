@@ -3,6 +3,7 @@ import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 import type { RawConfig } from '../platform/config/index.ts';
 import type * as schema from './schema/index.ts';
 import { chatPause, toolCalls } from './schema/index.ts';
+import { providerToolCallId } from './tool-call-origin.ts';
 
 /** Synchronous, schema-aware SQLite query surface; no native driver leaks into business code. */
 export type Orm = BaseSQLiteDatabase<'sync', SqliteRunResult, typeof schema>;
@@ -154,6 +155,7 @@ export function startToolCall(
     .values({
       invocationId,
       toolCallId,
+      providerToolCallId: providerToolCallId(invocationId, toolCallId),
       toolName,
       argumentsJson,
       state: 'pending',
@@ -185,6 +187,7 @@ export function rejectToolCall(
     .values({
       invocationId,
       toolCallId,
+      providerToolCallId: providerToolCallId(invocationId, toolCallId),
       toolName,
       argumentsJson,
       state: 'error',

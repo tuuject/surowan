@@ -6,6 +6,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Static } from 'typebox';
 import { hostSends, invocations, toolCalls } from '../../store/schema/index.ts';
+import { providerToolCallId } from '../../store/tool-call-origin.ts';
 import type { SendInputSchema, SendToolInput } from './index.ts';
 import type { FileSendSource } from './files.ts';
 import { recentSendCount } from './guards.ts';
@@ -80,6 +81,7 @@ export function claimSend(
       .values({
         invocationId: environment.context.invocationId,
         toolCallId,
+        providerToolCallId: providerToolCallId(environment.context.invocationId, toolCallId),
         toolName: 'send',
         argumentsJson: JSON.stringify(send),
         state: 'pending',

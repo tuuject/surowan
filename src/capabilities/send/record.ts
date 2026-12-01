@@ -17,6 +17,7 @@ import {
   toolCalls,
 } from '../../store/schema/index.ts';
 import { rejectToolCall } from '../../store/store.ts';
+import { providerToolCallId } from '../../store/tool-call-origin.ts';
 import type { SendToolInput } from './index.ts';
 import type { SendToolEnvironment } from './support.ts';
 
@@ -190,6 +191,7 @@ export function recordSilentSend(
     .values({
       invocationId: environment.context.invocationId,
       toolCallId,
+      providerToolCallId: providerToolCallId(environment.context.invocationId, toolCallId),
       toolName: 'send',
       argumentsJson: JSON.stringify(input),
       state: 'success',
@@ -217,6 +219,7 @@ export function recordReplayedSend(
     .values({
       invocationId: environment.context.invocationId,
       toolCallId,
+      providerToolCallId: providerToolCallId(environment.context.invocationId, toolCallId),
       toolName: 'send',
       argumentsJson: JSON.stringify(send),
       state: 'success',

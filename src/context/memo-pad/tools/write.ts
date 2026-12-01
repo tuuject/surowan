@@ -1,3 +1,4 @@
+import { ToolError } from '../../../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { finishToolCall, rejectToolCall, startToolCall } from '../../../store/store.ts';
 import { AddMemoInputSchema, DeleteMemoInputSchema, UpdateMemoInputSchema } from '../index.ts';
@@ -34,7 +35,7 @@ function createAddTool(
           true,
           'chat_removed',
         );
-        throw new Error('This Chat is no longer configured; memory writes are refused');
+        throw new ToolError('This Chat is no longer configured; memory writes are refused');
       }
       const toolId = startToolCall(
         env.store.orm,
@@ -97,7 +98,7 @@ function createUpdateTool(
           true,
           'chat_removed',
         );
-        throw new Error('This Chat is no longer configured; memory writes are refused');
+        throw new ToolError('This Chat is no longer configured; memory writes are refused');
       }
       const existing = env.memoPad.get(input.id, env.context.internalChatId);
       if (existing === undefined || (existing.expiresAt !== null && Date.parse(existing.expiresAt) <= Date.now())) {
@@ -110,7 +111,7 @@ function createUpdateTool(
           true,
           'memo_not_found',
         );
-        throw new Error('Memory not found in this Chat');
+        throw new ToolError('Memory not found in this Chat');
       }
       if (!env.context.memoReads.isRead(existing.id, existing.updatedAt)) {
         rejectToolCall(
@@ -122,7 +123,7 @@ function createUpdateTool(
           true,
           'memo_not_read',
         );
-        throw new Error(
+        throw new ToolError(
           'Read this memory with read_memory before modifying it; if it changed since you read it, read it again',
         );
       }
@@ -142,7 +143,7 @@ function createUpdateTool(
         });
         if (updated === undefined) {
           finishToolCall(env.store.orm, toolId, 'error', null, 'memo_not_found');
-          throw new Error('Memory not found in this Chat');
+          throw new ToolError('Memory not found in this Chat');
         }
         env.context.memoReads.forget(existing.id);
         if (input.detail !== undefined && input.detail !== existing.detail) {
@@ -196,7 +197,7 @@ function createDeleteTool(
           true,
           'chat_removed',
         );
-        throw new Error('This Chat is no longer configured; memory writes are refused');
+        throw new ToolError('This Chat is no longer configured; memory writes are refused');
       }
       const toolId = startToolCall(
         env.store.orm,

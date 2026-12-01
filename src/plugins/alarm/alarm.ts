@@ -1,3 +1,4 @@
+import { ToolError } from '../../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import Type, { type Static } from 'typebox';
 import { Compile } from 'typebox/compile';
@@ -63,26 +64,26 @@ export function createAlarmTool(scope: InvocationScope): AgentTool<typeof AlarmI
       const argumentsJson = JSON.stringify(input);
       if (!alarmInputValidator.Check(input)) {
         scope.audit.reject(toolCallId, 'alarm', argumentsJson, true, 'alarm_input_invalid');
-        throw new Error('alarm input is invalid');
+        throw new ToolError('alarm input is invalid');
       }
       const targetUserId = parseTelegramUserId(input.target_user_id);
       if (targetUserId === null) {
         scope.audit.reject(toolCallId, 'alarm', argumentsJson, true, 'alarm_target_invalid');
-        throw new Error('alarm target_user_id is not a valid Telegram user id');
+        throw new ToolError('alarm target_user_id is not a valid Telegram user id');
       }
       const sender = scope.context.visibleSenders.get(targetUserId.toString());
       if (sender === undefined) {
         scope.audit.reject(toolCallId, 'alarm', argumentsJson, true, 'alarm_target_not_authorized');
-        throw new Error('alarm target user is not visible in this invocation');
+        throw new ToolError('alarm target user is not visible in this invocation');
       }
       if (scope.context.callerUserId === null) {
         scope.audit.reject(toolCallId, 'alarm', argumentsJson, true, 'alarm_caller_not_available');
-        throw new Error('alarm is unavailable because the current caller identity is not reliably known');
+        throw new ToolError('alarm is unavailable because the current caller identity is not reliably known');
       }
       const parsed = parseAlarmDatetime(input.datetime, now);
       if (!parsed.ok) {
         scope.audit.reject(toolCallId, 'alarm', argumentsJson, true, parsed.code);
-        throw new Error('alarm datetime is invalid');
+        throw new ToolError('alarm datetime is invalid');
       }
       const audit = scope.audit.start(toolCallId, 'alarm', argumentsJson, true);
       try {
@@ -111,7 +112,7 @@ export function createAlarmTool(scope: InvocationScope): AgentTool<typeof AlarmI
           (error.name === 'TaskQuotaError' || error.message === 'Task quota exceeded for this invocation');
         audit.fail(quota ? 'alarm_quota_exceeded' : 'alarm_error');
         if (quota) {
-          throw new Error(`alarm quota of ${ALARM_MAX_PER_INVOCATION} per invocation reached`);
+          throw new ToolError(`alarm quota of ${ALARM_MAX_PER_INVOCATION} per invocation reached`);
         }
         throw error;
       }
@@ -133,7 +134,7 @@ export function createListAlarmTool(
       const argumentsJson = JSON.stringify(input);
       if (scope.context.callerUserId === null) {
         scope.audit.reject(toolCallId, 'list_alarm', argumentsJson, false, 'alarm_caller_not_available');
-        throw new Error('list_alarm is unavailable because the current caller identity is not reliably known');
+        throw new ToolError('list_alarm is unavailable because the current caller identity is not reliably known');
       }
       const audit = scope.audit.start(toolCallId, 'list_alarm', argumentsJson, false);
       try {
@@ -174,18 +175,18 @@ export function createDeleteAlarmTool(
       const argumentsJson = JSON.stringify(input);
       if (scope.context.callerUserId === null) {
         scope.audit.reject(toolCallId, 'delete_alarm', argumentsJson, true, 'alarm_caller_not_available');
-        throw new Error('delete_alarm is unavailable because the current caller identity is not reliably known');
+        throw new ToolError('delete_alarm is unavailable because the current caller identity is not reliably known');
       }
       const taskId = parseTelegramUserId(input.id);
       if (taskId === null) {
         scope.audit.reject(toolCallId, 'delete_alarm', argumentsJson, true, 'alarm_not_found');
-        throw new Error('alarm not found');
+        throw new ToolError('alarm not found');
       }
       const audit = scope.audit.start(toolCallId, 'delete_alarm', argumentsJson, true);
       try {
         if (!scope.tasks.cancel(taskId, { cancelledBy: 'agent', reason: DELETE_REASON_USER_REQUEST }, now)) {
           audit.fail('alarm_not_found');
-          throw new Error('alarm not found');
+          throw new ToolError('alarm not found');
         }
         const cancelledAt = now.toISOString();
         audit.succeed(`alarm_id=${taskId.toString()} state=cancelled cancelled_at=${cancelledAt}`);

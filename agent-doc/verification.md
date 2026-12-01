@@ -184,9 +184,11 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `media/media.test.ts` | 图片标准化、缓存和 Vision reasoning、换 vision 模型后按新 `analysis_version` 重新分析；下载客户端把 content-length 与流式超限统一类型化为 `MediaTooLargeError`，并在 `getFile` 挂起时立即中止而迟到响应不写文件 |
 | `media/member-profile.test.ts` | `read_member_profile` 的两端：Telegram 侧读本 Conversation 里出现过的成员（`standing`/`custom_title`、私聊 `bio`、最大尺寸头像转成工具图片并提供标记），未出现过的 uid 在任何 Bot API 调用前被拒绝；隐藏资料/`getChatMember` 无权限只降级字段不失败；头像无法规范化时报告 `unavailable (...)` 而不是整体失败；房间侧只给显示名、角色、加入时间与裸 `member_<n>` 形式，跨房间 id 与不存在的 id 都返回未找到 |
 | `agent/runtime-member-profile.test.ts` | 真实 Invocation 里原语进入模型注册表、头像在 provider 请求中成为 image block、canonical history 只留 `toolImages` 引用不留 base64；没有资料读取器的宿主仍保留该原语，调用时返回 `profile_unavailable` |
+| `agent/runtime-tool-call-ids.test.ts` | 真实 runtime 内同一 provider ID 跨 turn 和 Invocation 复用时，审计、canonical 配对、Context 引用与下轮请求一致；SQLite 工具审计写入失败时模型只见稳定错误文案，日志可按调用 ID 排查；预期的发送拒绝和能力错误沿用原文 |
 | `agent/runtime-web-fetch-image.test.ts` | 真实 Invocation 里模型经 `execute` 读网页、按 Markdown 图片链接带 `referer` 取图：provider 请求里该结果是「封套 + 标签 + image block」，canonical history 的 execute `details.toolImages` 只留引用、封套文本不含标记，外层与内层 `tool_calls` 都写 `result_content_json`，资产归属本 Chat |
 | `schema/migrations-tool-images.test.ts` | `051` 把 050 写下的 `details.mcpImages` 与 `[MCP image …]` 就地改写成 `toolImages`/`[image …]`，升级后旧工具结果仍可解码、审计行同步改写 |
 | `schema/migrations-group-memory-lanes.test.ts` | `054` 把旧水位行迁成空闲 live lane（运行中的认领清掉、退避保留）、摘要原样保留且上限变为 200、backfill 必须有终点、外键完整 |
+| `image/agent.test.ts` | 真实 Invocation 经 `execute.call image_generate` 拒绝贴纸、元数据或下载字节超限及不支持的图片格式，Faux Provider 在下一轮收到对应原因；核对内外层审计并确认未创建任务或发起生图请求 |
 | `media/original-file.test.ts` | `readOriginalFile`：下载字节原样交出（不归一化）、保留 document 文件名、拒绝 Sticker、下载临时目录不留残留 |
 | `stickers.test.ts` | Set 同步、结构化视觉 Tool Call、索引、搜索、发送 |
 | `sticker-sets.test.ts` | 对账：改名保留同一行与索引、昵称互换与复用已删除 Set 的昵称、名称大小写不敏感、删除后贴纸退出目录与搜索但保留分析、重新添加时缺搜索行的贴纸回到 `pending`、拉取期间被删除的 Set 丢弃结果；目录按 Set 分行带转义备注、备注无法伪造标签、改备注后目录变化 |
@@ -203,7 +205,7 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `web-fetch/address.test.ts` | 有界不可信文本结果与审计、公网 IPv4 放行与 IPv4 映射字面量拒绝、私网/合成地址拒绝（含跳转目标）、fake-ip 网段默认拒绝且需 `allow_proxy_synthetic_addresses` 开启、6to4/Teredo 过渡地址拒绝、`dangerously_allow_all_ip_addresses` 从配置到插件生效并放行私网/环回/跳转目标但仍拒绝非默认端口 |
 | `web-fetch/charset.test.ts` | 非 UTF-8 文本按 Content-Type `charset`（含引号与别名）、HTML `<meta>` 预扫描（`http-equiv` 形式、超过 1024 字节的声明、注释与其它标签属性里的诱饵不算、`utf-16` 当 UTF-8、未知头部标签跳过）与 XML 声明解码，BOM 优先于头部、头部优先于页面；已声明编码的坏字节替换为 U+FFFD，未声明且非 UTF-8 仍记 `invalid_text_encoding`；解码后按 UTF-8 结果预算截断、读取上限切开的半个字符（UTF-8/UTF-16）丢弃而非报错或替换 |
 | `web-fetch/content.test.ts` | 默认 `Accept` 优先 `text/markdown` 且站点 Markdown 原样返回、`raw` 与 `accept_markdown: false` 不声明 Markdown、HTML 默认转 Markdown（正文在 32 KiB 之后仍保留、去导航/脚本，图片保留为绝对链接）、`raw` 返回原始 HTML、Markdown 按 UTF-8 边界截断、转换不发任何网络请求 |
-| `web-fetch/images.test.ts` | 能看图时 Markdown 带 `Images:` 提示且内联 `data:` 图片剔除；图片响应存成本 Chat 工具图片（标记 + `toolImages` + 审计 `result_content_json`，不含字节）、`referer` 去 fragment 后随每一跳发送、无存储时图片按二进制拒绝、GIF/伪装 HTML/超 20 MiB（声明或实际）/非法 referer 各自的失败码且不留资产、插件 scope 只把图片存进本 Invocation 的 Chat |
+| `web-fetch/images.test.ts` | 能看图时 Markdown 带 `Images:` 提示且内联 `data:` 图片剔除；图片响应存成本 Chat 工具图片（标记 + `toolImages` + 审计 `result_content_json`，不含字节）、`referer` 去 fragment 后随每一跳发送、无存储时图片按二进制拒绝、GIF/伪装 HTML/超 20 MiB（声明或实际）/非法 referer 各自的失败码且不留资产、图片转换异常记 `image_processing_failed` 并隐藏解码器细节、插件 scope 只把图片存进本 Invocation 的 Chat |
 | `operations.test.ts` | 审计行 Retention、聊天记录保留、备份轮换、Scheduler 关闭 |
 | `admin/admin.test.ts` | 无网页建号（匿名 `auth/setup` 401、不建账号）、首个管理员由一次性码登录、登录、登录锁定（不受 `X-Forwarded-For` 与用户名轮换影响、并发失败计数、过期后重新计数）、请求体按字节流式限长、HTTPS 下 Cookie 带 `Secure`、Session、只读审计 API（含 Conversation Context 列表/详情与写入尝试被拒）、静态托管 |
 | `admin/passkeys.test.ts` | 显式 public origin 开关、真实 P-256/CBOR WebAuthn 注册/登录、Origin/RP/UV/用户句柄与挑战绑定、过期/复用/伪造拒绝、多 key 与密码守卫、异步撤权与计数器竞态、恢复清理、旧 RP 安全、迁移保留用户/Session/外键 |
@@ -236,6 +238,7 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `group-memory/recovery.test.ts` | 子进程在首次或修复请求中退出，重开数据库后批次审计保留实际调用数与消息范围 |
 | `group-memory/persistence-failures.test.ts` | 提交与成功/失败审计异常不重置调用数；摘要、游标与成功批次审计原子提交，失败不留下已提交却标错的摘要 |
 | `admin/group-memory.test.ts` | 群聊记忆列表鉴权、Chat/Day/摘要/keyset 过滤、summary 修改、删除、原文区间读取与非法 id/摘要拒绝；整理进度的 lane 游标、待整理计数、backfill 终点、24 小时批次统计与最近失败原因，批次列表过滤与非法 state 拒绝，关闭后从进度中消失 |
+| `group-memory/tool-errors.test.ts` | Faux Provider 请求不存在的日历日期时收到 `search_group_memory` 的原始校验文案，并产生 `group_memory_search_error` 审计行 |
 | `group-memory/tools.test.ts` | `search_group_memory` 日期/范围展示、关键词零命中的放宽检索提示（有/无日期、命中与无关键词时不出现）、30 小时制三种取值的带日期搜索（06:00 两侧边界、Chat 时区、首条原文缺失时按归档日期、他 Chat 同 id 消息不影响归属、Chat 换时区后按首条消息时间而非归档日期归属、按时间顺序、热应用、不带日期不受影响、结果说明覆盖时段）、`read_group_messages` 回放与越界/过宽拒绝、审计行、未启用时工具缺失 |
 | `group-memory/retention.test.ts` | 在线保留完全不删除 Message/Revision/Media，含未被任何记忆覆盖的旧消息 |
 | `memo/store.test.ts` | Chat 隔离、短期 TTL 与永久条目、搜索（关键词与半数阈值、大小写、日期范围、排序与 limit）、更新（`ttl_seconds` 与 `null` 提升为永久）、删除幂等、过期清理 |

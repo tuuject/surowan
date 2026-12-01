@@ -71,6 +71,7 @@ export const toolCalls = sqliteTable(
       .notNull()
       .references(() => invocations.id, { onDelete: 'cascade' }),
     toolCallId: text('tool_call_id').notNull().unique(),
+    providerToolCallId: text('provider_tool_call_id'),
     toolName: text('tool_name').notNull(),
     argumentsJson: text('arguments_json').notNull(),
     resultText: text('result_text'),

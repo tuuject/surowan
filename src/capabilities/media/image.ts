@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
 import { pickEnv, readBoundedOutput, spawnProcess } from '../../platform/subprocess.ts';
+import { ToolError } from '../../platform/tool-error.ts';
 import type { MediaDownloader } from './download.ts';
 
 export const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
@@ -128,7 +129,7 @@ export async function prepareMediaImage(
     );
     const duration = Number.parseFloat(durationText.trim());
     if (!Number.isFinite(duration) || duration <= 0) {
-      throw new Error('ffprobe returned an invalid sticker duration');
+      throw new ToolError('ffprobe returned an invalid sticker duration');
     }
     await runExternal(
       [
@@ -156,10 +157,10 @@ export async function prepareMediaImage(
   try {
     metadata = JSON.parse(new TextDecoder().decode(gunzipSync(compressed, { maxOutputLength: MAX_TGS_JSON_BYTES })));
   } catch {
-    throw new Error('Animated sticker TGS metadata is invalid or larger than 8 MiB');
+    throw new ToolError('Animated sticker TGS metadata is invalid or larger than 8 MiB');
   }
   if (!tgsMetadataValidator.Check(metadata) || metadata.op <= metadata.ip) {
-    throw new Error('Animated sticker frame range is invalid');
+    throw new ToolError('Animated sticker frame range is invalid');
   }
   const frame = Math.floor((metadata.ip + metadata.op) / 2);
   await runExternal(createLottieCommand([inputPath, outputPath, '--frame', String(frame)]), false, signal);
@@ -228,19 +229,19 @@ export async function normalizeImage(
   const input = await readFile(inputPath, { signal });
   signal.throwIfAborted();
   if (input.byteLength > MAX_DOWNLOAD_BYTES) {
-    throw new Error('Image input exceeds 20 MB');
+    throw new ToolError('Image input exceeds 20 MB');
   }
   const source = sharp(input, { failOn: 'error', limitInputPixels: MAX_DECODED_PIXELS });
   const metadata = await source.metadata();
   signal.throwIfAborted();
   if (metadata.format === undefined || !(metadata.format in ALLOWED_IMAGE_FORMATS)) {
-    throw new Error('Unsupported image format');
+    throw new ToolError('Unsupported image format');
   }
   if (metadata.width === undefined || metadata.height === undefined) {
-    throw new Error('Image dimensions are unavailable');
+    throw new ToolError('Image dimensions are unavailable');
   }
   if (metadata.width * metadata.height > MAX_DECODED_PIXELS) {
-    throw new Error('Decoded image exceeds pixel limit');
+    throw new ToolError('Decoded image exceeds pixel limit');
   }
   const transparent = metadata.hasAlpha === true;
   const outputPath = join(directory, transparent ? 'normalized.png' : 'normalized.jpg');
@@ -255,7 +256,7 @@ export async function normalizeImage(
     : await pipeline.jpeg({ quality: 85, mozjpeg: true }).toBuffer({ resolveWithObject: true });
   signal.throwIfAborted();
   if (output.data.byteLength > MAX_NORMALIZED_BYTES) {
-    throw new Error('Normalized image exceeds output limit');
+    throw new ToolError('Normalized image exceeds output limit');
   }
   await writeFile(outputPath, output.data);
   signal.throwIfAborted();

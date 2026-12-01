@@ -111,16 +111,20 @@ describe('playground image generation', () => {
     expect((await runInvocation(f, invocationId)).state).toBe('completed');
 
     const audited = f.store.orm
-      .select({ toolCallId: toolCalls.toolCallId, state: toolCalls.state, errorCode: toolCalls.errorCode })
+      .select({
+        providerToolCallId: toolCalls.providerToolCallId,
+        state: toolCalls.state,
+        errorCode: toolCalls.errorCode,
+      })
       .from(toolCalls)
       .where(eq(toolCalls.toolName, 'read'))
-      .all()
-      .sort((left, right) => left.toolCallId.localeCompare(right.toolCallId));
+      .orderBy(toolCalls.id)
+      .all();
     expect(audited).toEqual([
-      { toolCallId: 'read-0', state: 'error', errorCode: 'resource_not_found' },
-      { toolCallId: 'read-1', state: 'error', errorCode: 'resource_not_found' },
-      { toolCallId: 'read-2', state: 'error', errorCode: 'resource_not_found' },
-      { toolCallId: 'read-3', state: 'success', errorCode: null },
+      { providerToolCallId: 'read-0', state: 'error', errorCode: 'resource_not_found' },
+      { providerToolCallId: 'read-1', state: 'error', errorCode: 'resource_not_found' },
+      { providerToolCallId: 'read-2', state: 'error', errorCode: 'resource_not_found' },
+      { providerToolCallId: 'read-3', state: 'success', errorCode: null },
     ]);
   });
 });

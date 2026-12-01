@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect } from 'vitest';
 import { createExecuteTool } from '../../src/capabilities/execute-tool.ts';
 import { createImageBridge } from '../../src/image/bridge/index.ts';
 import { createImageService } from '../../src/image/service.ts';
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
@@ -53,6 +53,7 @@ export function installImageAgentHooks(): void {
 export type ProviderCall = { headers: Record<string, string>; body: unknown };
 
 export type ImageAgentFixture = {
+  loaded: LoadedConfig;
   store: SqliteStore;
   service: ReturnType<typeof createImageService>;
   bridge: ReturnType<typeof createImageBridge>;
@@ -216,7 +217,7 @@ export async function fixture(plan: readonly boolean[] = [], hold?: ProviderHold
     agentAssets: (query) => bridge.agentAssets(query),
     agentAsset: (id) => bridge.agentAsset(id),
   };
-  return { store, service, bridge, pluginBridge, tasks, calls };
+  return { loaded, store, service, bridge, pluginBridge, tasks, calls };
 }
 
 export function generationIdOf(payload: unknown): string | undefined {

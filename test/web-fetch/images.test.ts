@@ -23,6 +23,30 @@ function imageStoreFor(fixed: Fixture) {
     ingestToolImage(assets, fixed.context.internalChatId, bytes, signal);
 }
 
+test('web_fetch audits image conversion failures without exposing decoder details', async () => {
+  const { store, context } = await fixture();
+  try {
+    const rawError = 'decoder failed with exit code 2';
+    const tool = createWebFetchTool({
+      audit: createToolAudit(store, context.invocationId),
+      invocationDeadline: Date.now() + 30_000,
+      resolveHostname: async () => [{ address: '203.0.114.10', family: 4 }],
+      requestResolved: async () => new Response(await pngBytes(1, 1), { headers: { 'content-type': 'image/png' } }),
+      storeImage: async () => {
+        throw new Error(rawError);
+      },
+    });
+    const result = tool.execute('web-decode', { url: 'https://img.example/undecodable.png' });
+    await expect.soft(result).rejects.toHaveProperty('message', 'web_fetch failed: Image could not be decoded');
+    await expect.soft(result).rejects.not.toThrow(rawError);
+    expect(store.db.prepare('SELECT state, error_code FROM tool_calls').all()).toEqual([
+      { state: 'error', error_code: 'image_processing_failed' },
+    ]);
+  } finally {
+    store.close();
+  }
+});
+
 test('web_fetch keeps page images as absolute links, hints at viewing them and drops inline data images', async () => {
   const fixed = await fixture();
   const { store, context } = fixed;

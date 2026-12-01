@@ -9,6 +9,7 @@ import {
   readDailyTokenBudget,
 } from '../../store/sleep.ts';
 import type { InvocationConfigSnapshot } from '../../platform/runtime-config.ts';
+import { withToolCallOrigins } from '../../store/tool-call-origin.ts';
 import { estimateTextTokens } from '../../platform/token-estimate.ts';
 import { capabilitiesFor } from './support.ts';
 import type { RunScope, RunState, RuntimeServices } from './types.ts';
@@ -188,8 +189,10 @@ export async function runInvocation(
   };
   const run = createAgentRun(scope, zzzExposed);
   const round = createRoundControl(scope, run);
-  bindRequestHooks(scope, run);
-  bindTurnHooks(scope, run, round);
-  const unsubscribe = subscribeRunEvents(scope, run, round);
-  return executeRun(scope, run, round, unsubscribe);
+  return withToolCallOrigins(invocationId, (recordOrigin) => {
+    bindRequestHooks(scope, run, recordOrigin);
+    bindTurnHooks(scope, run, round);
+    const unsubscribe = subscribeRunEvents(scope, run, round);
+    return executeRun(scope, run, round, unsubscribe);
+  });
 }

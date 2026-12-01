@@ -93,8 +93,8 @@ test('a web image fetched through execute reaches the provider as pixels and sta
       { stopReason: 'toolUse' },
     ),
     (context) => {
-      const page = context.messages.find(
-        (message) => message.role === 'toolResult' && message.toolCallId === 'page_call',
+      const page = context.messages.findLast(
+        (message) => message.role === 'toolResult' && message.toolName === 'execute',
       );
       if (page?.role !== 'toolResult') {
         throw new Error('Missing page result');
@@ -110,8 +110,8 @@ test('a web image fetched through execute reaches the provider as pixels and sta
       );
     },
     (context) => {
-      const image = context.messages.find(
-        (message) => message.role === 'toolResult' && message.toolCallId === 'image_call',
+      const image = context.messages.findLast(
+        (message) => message.role === 'toolResult' && message.toolName === 'execute',
       );
       if (image?.role !== 'toolResult') {
         throw new Error('Missing image result');
@@ -178,7 +178,7 @@ test('a web image fetched through execute reaches the provider as pixels and sta
   expect(JSON.parse(resultText(imageResult)).text).toContain('Format: image attached below');
   expect(imageResult.content[1]).toEqual({
     type: 'text',
-    text: 'Tool result image 1 from execute (tool_call_id: image_call)',
+    text: `Tool result image 1 from execute (tool_call_id: ${imageResult.toolCallId})`,
   });
   expect(imageResult.content[2]).toMatchObject({ type: 'image', mimeType: 'image/jpeg' });
 
@@ -200,14 +200,19 @@ test('a web image fetched through execute reaches the provider as pixels and sta
   expect(persisted.content[1]).toEqual({ type: 'text', text: toolImageMarker(assetId) });
   expect(JSON.parse(persisted.content[0]?.text ?? '{}').text).not.toContain(toolImageMarker(assetId));
   expect(stored[1]?.payload_json).not.toContain('/9j/');
-  const rows = store.orm.all<{ tool_call_id: string; state: string; result_content_json: string | null }>(
-    sql`SELECT tool_call_id, state, result_content_json FROM tool_calls ORDER BY id`,
-  );
-  expect(rows.map((row) => [row.tool_call_id, row.state, row.result_content_json === null])).toEqual([
-    ['page_call', 'success', true],
-    ['page_call:web_fetch', 'success', true],
-    ['image_call', 'success', false],
-    ['image_call:web_fetch', 'success', false],
+  const rows = store.orm.all<{
+    tool_call_id: string;
+    provider_tool_call_id: string | null;
+    state: string;
+    result_content_json: string | null;
+  }>(sql`SELECT tool_call_id, provider_tool_call_id, state, result_content_json FROM tool_calls ORDER BY id`);
+  expect(
+    rows.map((row) => [row.tool_call_id, row.provider_tool_call_id, row.state, row.result_content_json === null]),
+  ).toEqual([
+    [pageResult.toolCallId, 'page_call', 'success', true],
+    [`${pageResult.toolCallId}:web_fetch`, null, 'success', true],
+    [imageResult.toolCallId, 'image_call', 'success', false],
+    [`${imageResult.toolCallId}:web_fetch`, null, 'success', false],
   ]);
   const chat = store.orm.get<{ id: bigint }>(
     sql`SELECT id FROM chats WHERE host_kind = 'telegram' AND host_chat_id = ${BigInt(CHAT_ID)}`,

@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { eq } from 'drizzle-orm';
 import type { Static } from 'typebox';
 import type { ImDeliveredMessage } from '../../platform/im-host/delivery.ts';
+import { INTERNAL_TOOL_ERROR_CODE, INTERNAL_TOOL_ERROR_TEXT, ToolError } from '../../platform/tool-error.ts';
 import { hostSends, toolCalls } from '../../store/schema/index.ts';
 import { prepareSend, type PreparedSend } from './deliver.ts';
 import { markSendFailed, recordOutgoingMessage } from './record.ts';
@@ -111,7 +112,7 @@ async function publishSend(
         ? failure.code
         : signal?.aborted
           ? 'aborted'
-          : 'send_error';
+          : INTERNAL_TOOL_ERROR_CODE;
     // The host's description is what tells the model how to fix the send
     // (an unescaped markup character, a reply target that is gone); the
     // status code alone leaves it nothing to correct. Only host-reported
@@ -121,11 +122,16 @@ async function publishSend(
       (failure.reason === 'permanent' || failure.reason === 'transient' || failure.reason === 'rate_limited');
     const reason = held
       ? SEND_BARRIER_TEXT
-      : `${unknown ? 'Telegram send outcome is unknown' : `Telegram send failed: ${errorCode}`}${
-          hostReported ? ` (${failure.description})` : ''
-        }`;
+      : errorCode === INTERNAL_TOOL_ERROR_CODE
+        ? INTERNAL_TOOL_ERROR_TEXT
+        : `${unknown ? 'Telegram send outcome is unknown' : `Telegram send failed: ${errorCode}`}${
+            hostReported ? ` (${failure.description})` : ''
+          }`;
     markSendFailed(environment, { toolId, sendId, errorCode, unknown, reason, startedAt });
-    throw new Error(reason);
+    if (errorCode === INTERNAL_TOOL_ERROR_CODE) {
+      throw error;
+    }
+    throw new ToolError(reason);
   }
   if (mention !== null && completion !== null) {
     mentionedTasks.add(completion.taskId);

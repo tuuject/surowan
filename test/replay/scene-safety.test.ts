@@ -1,7 +1,7 @@
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
 import { eq } from 'drizzle-orm';
 import Type from 'typebox';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { invocationGateKey } from '../../src/platform/invocation-policy.ts';
 import { media } from '../../src/store/schema/index.ts';
 import { HISTORY_MEDIA, definition, fixture, messageText, sceneRegistry } from './fixtures.ts';
@@ -82,7 +82,7 @@ test('scene image reads and reply targets are isolated, with text-only and reten
   expect(await f.run()).toMatchObject({ error: null });
 });
 
-test('failed scene image loading degrades to a redacted tool error without production writes', async () => {
+test('failed scene image loading reports a safe tool error and redacted diagnostics', async () => {
   const f = await fixture({
     images: true,
     definitions: () => ({
@@ -94,6 +94,9 @@ test('failed scene image loading degrades to a redacted tool error without produ
     },
   });
   f.secrets.remember('replay-secret-fixture');
+  const logger = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => logger.mockRestore());
+  let nextRequest = '';
   f.faux.setResponses([
     (context) =>
       fauxAssistantMessage(
@@ -104,14 +107,21 @@ test('failed scene image loading degrades to a redacted tool error without produ
         }),
         { stopReason: 'toolUse' },
       ),
-    fauxAssistantMessage('cannot see the image'),
+    (context) => {
+      nextRequest = messageText(context);
+      return fauxAssistantMessage('cannot see the image');
+    },
   ]);
   const before = f.rows();
   const result = await f.run();
   expect(result.error).toBeNull();
   expect(result.tool_calls[0]?.is_error).toBe(true);
-  expect(JSON.stringify(result.tool_calls)).toContain('download failed');
+  expect(JSON.stringify(result.tool_calls)).toContain('Tool execution failed due to an internal error.');
+  expect(nextRequest).toContain('Tool execution failed due to an internal error.');
+  expect(nextRequest).not.toContain('download failed');
   expect(JSON.stringify(result)).not.toContain('replay-secret-fixture');
+  expect(logger).toHaveBeenCalledWith(expect.stringContaining('download failed with [REDACTED]'));
+  expect(JSON.stringify(logger.mock.calls)).not.toContain('replay-secret-fixture');
   expect(f.rows()).toEqual(before);
 });
 

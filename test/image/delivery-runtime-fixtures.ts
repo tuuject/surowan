@@ -252,6 +252,7 @@ export function querySendToolCalls(store: SqliteStore) {
       [],
       {
         tool_call_id: string;
+        provider_tool_call_id: string | null;
         invocation_id: bigint;
         state: string;
         side_effect: bigint;
@@ -259,7 +260,7 @@ export function querySendToolCalls(store: SqliteStore) {
         error_code: string | null;
       }
     >(
-      "SELECT tool_call_id, invocation_id, state, side_effect, result_text, error_code FROM tool_calls WHERE tool_name = 'send' ORDER BY id",
+      "SELECT tool_call_id, provider_tool_call_id, invocation_id, state, side_effect, result_text, error_code FROM tool_calls WHERE tool_name = 'send' ORDER BY id",
     )
     .all();
 }

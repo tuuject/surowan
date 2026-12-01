@@ -117,7 +117,7 @@ test('the avatar reaches the provider as an image and stays a reference on disk'
       const tools = getCurrentTools(context.messages).map((tool) => tool.name);
       expect(tools).toContain('read_member_profile');
       const result = context.messages.find(
-        (message) => message.role === 'toolResult' && message.toolCallId === 'profile_call',
+        (message) => message.role === 'toolResult' && message.toolName === 'read_member_profile',
       );
       if (result?.role !== 'toolResult') {
         throw new Error('Missing profile result');

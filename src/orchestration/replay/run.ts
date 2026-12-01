@@ -17,6 +17,9 @@ import type { SecretStore } from '../../platform/secrets.ts';
 import { estimateTextTokens } from '../../platform/token-estimate.ts';
 import { applyToolSchemaKeywords } from '../../platform/tool-schema.ts';
 import { RepeatedToolFailure } from '../repeated-tool-failure.ts';
+import { RuntimeToolCallStream } from '../tool-call-stream.ts';
+import { guardToolExecution } from '../tool-execution.ts';
+import { ToolError } from '../../platform/tool-error.ts';
 import type { ReplayPromptOverrides } from './index.ts';
 import { createReplayTools } from './tools.ts';
 import { PREFLIGHT_FIDELITY, sceneMetadata } from './preflight.ts';
@@ -139,19 +142,19 @@ export async function runReplay(
           readImage: async (ref: string, imageSignal: AbortSignal) => {
             const mediaId = scene.mediaRefs.get(ref);
             if (mediaId === undefined) {
-              throw new Error('image_ref is not visible in this scene');
+              throw new ToolError('image_ref is not visible in this scene');
             }
             return await imageLoader(mediaId, AbortSignal.any([signal, imageSignal]));
           },
         }),
   });
+  const replayId = randomUUID();
   const tools = applyToolSchemaKeywords(
     capture.tools,
     configuredToolSchemaKeywords(config, settings.provider, settings.model),
-  );
+  ).map((tool) => guardToolExecution(tool, secrets, { replay_id: replayId }));
   const maxTurns = Math.min(MAX_TURNS, config.agent.rate_limits.turns_per_injection);
   const wallClockSeconds = Math.min(MAX_WALL_CLOCK_SECONDS, config.agent.context.max_wall_clock_seconds);
-  const replayId = randomUUID();
   const startedAt = new Date();
   const timeout = AbortSignal.timeout(wallClockSeconds * 1_000);
   const signal = AbortSignal.any([requestSignal, shutdownSignal, timeout]);
@@ -217,13 +220,14 @@ export async function runReplay(
       try {
         signal.throwIfAborted();
         turns += 1;
-        const stream = snapshot.models.streamSimple(streamModel, context, {
+        const providerStream = snapshot.models.streamSimple(streamModel, context, {
           ...options,
           signal: options?.signal === undefined ? signal : AbortSignal.any([signal, options.signal]),
           maxTokens: streamModel.maxTokens,
           maxRetries: 0,
           maxRetryDelayMs: 0,
         });
+        const stream = new RuntimeToolCallStream(providerStream);
         void stream
           .result()
           .finally(release)

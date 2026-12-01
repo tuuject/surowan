@@ -1,3 +1,4 @@
+import { ToolError } from '../../../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { finishToolCall, rejectToolCall, startToolCall } from '../../../store/store.ts';
 import { SaveMemoImageInputSchema, memoBlobUri } from '../index.ts';
@@ -31,7 +32,7 @@ export function createSaveMemoImageTool(
           true,
           'chat_removed',
         );
-        throw new Error('This Chat is no longer configured; memory writes are refused');
+        throw new ToolError('This Chat is no longer configured; memory writes are refused');
       }
       const mediaId = env.capabilities.resolveMedia(input.image_ref);
       if (mediaId === undefined) {
@@ -44,7 +45,7 @@ export function createSaveMemoImageTool(
           true,
           'image_ref_not_authorized',
         );
-        throw new Error('image_ref is not visible in this conversation context');
+        throw new ToolError('image_ref is not visible in this conversation context');
       }
       const toolId = startToolCall(
         env.store.orm,
@@ -57,7 +58,7 @@ export function createSaveMemoImageTool(
       const assertWritable = (): void => {
         signal?.throwIfAborted();
         if (memoChatRemoved(env)) {
-          throw new Error('This Chat is no longer configured; memory writes are refused');
+          throw new ToolError('This Chat is no longer configured; memory writes are refused');
         }
       };
       try {

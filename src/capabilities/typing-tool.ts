@@ -1,3 +1,4 @@
+import { ToolError } from '../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import Type from 'typebox';
 
@@ -32,7 +33,7 @@ export function createTyping(
     parameters: Type.Object({}, { additionalProperties: false }),
     execute: async (_id, _input, toolSignal) => {
       if (signal.aborted || toolSignal?.aborted) {
-        throw new Error('Typing cancelled');
+        throw new ToolError('Typing cancelled');
       }
       if (!started) {
         activity.start(target, 'until_stop');
