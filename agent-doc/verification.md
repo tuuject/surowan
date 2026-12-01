@@ -39,6 +39,7 @@ pnpm test test/agent/runtime.test.ts test/models/request-audit.test.ts test/runt
 pnpm test test/providers.test.ts test/models/metadata.test.ts test/tool-schema.test.ts test/token-usage.test.ts test/reconcile-daily-token-usage.test.ts
 pnpm test test/typing.test.ts
 pnpm test test/admin/developer.test.ts
+pnpm test test/mouthpiece test/schema/migrations-mouthpiece.test.ts   # 嘴替草稿：Prompt 组成与块转义、审计行与零业务副作用、校验与权限、模型侧失败/超时/中止、MCP 与路由表、迁移 069
 pnpm test test/admin/live-invocations.test.ts   # Invocation 实时变更流：鉴权面、SSE 头与事件、指纹覆盖（含模型请求/响应快照）、心跳、Session 撤销与复查抛错、stop/断开/首拍失败/读端不排空的定时器收尾、并发上限
 pnpm test apps/admin-next/src/lib/coalesced-refresh.test.ts   # 实时重取的合并：不取消在途请求、只补一次尾随、失败不卡死
 pnpm test apps/admin-next/src/components/image-settings/sync.test.ts   # 图片设置「同步能力」的合并：旧模型补齐尺寸能力、按供应商匹配端点、失败行保留旧能力
@@ -266,6 +267,8 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `prompts/template.test.ts` | Prompt 模板白名单变量渲染、未知与格式错误表达式拒绝、运行时 prefix 不渲染且全局人格先于 Chat 指令、两层最终渲染为空时省略人格分区、组装时只剥离 global/group 两层的注释（prefix 原样）、覆盖按原文返回且注释里的模板表达式不参与校验、 NUL/BOM/未知变量/超长/空 global 拒绝 |
 | `prompts/markdown.test.ts` | HTML 注释剔除、纯注释行移除、跨行注释与未闭合注释保留 |
 | `tui-configure.test.ts` | `configure` 向导输出可被 `loadConfig` 接受、非法配置不落盘、会话期间被改过的文件不被覆盖、reasoning 选项按弱到强映射为 Pi thinking level、模型追加到配置的 API root、Provider `/models` 拉取鉴权校验与去重、serve takeover 参数的解析与拒绝、没有 agent 模型时各档仍可选 |
+| `mouthpiece/{drafts,guards,model-failures,surface}.test.ts` | 嘴替草稿走真实 `AdminServer` + `SqliteStore` + Faux Provider。`drafts`：Faux 实际收到的 system prompt 含嘴替框架与渲染后的全局人格（HTML 注释已去、模板变量已填）、不含 core protocol/capabilities/product knowledge/人格分区标题；意思在 `<owner_intent>`、材料在 `<untrusted_reference>`，含闭合标签或伪造块的文本解码后与提交逐字相等且标签各只出现一次；不带工具；用全局 agent 模型与 thinking 级别（Chat 覆盖与 Tool Model 不参与）；成功与失败各落一行 `role = 'mouthpiece'` 的 `model_calls`（无 Invocation、Token 与响应一致、`request_json`/`response_json` 为空，即使开了报文记录），除 `model_calls` 外每张表行数不变、`conversation_contexts` 行不变；没有 `telegram` 段时可用；草稿经脱敏。`guards`：缺失/空白/超长/多余字段/非 JSON 的 body 为 400 且不调用模型、不写审计，最坏转义的合法请求可通过、超限 413；无凭据 401、缺 `execute_paid_operations` 的 key 403、跨源 403、`GET`/`PUT` 405，Session、同源、`read_paid` 与 `all` key 成功。`model-failures`：全局 agent 模型未配置或未注册为 409 且无审计行；Provider 抛错、`error`/`length`/`toolUse`、空输出各自的稳定错误码与已关闭的审计行，错误详情脱敏，截断仍保留用量；客户端断开中止 Provider 调用，120 秒超时在适配器无视取消时仍落审计，3 个在途上限与 Admin 停止时的中止和排空。`surface`：路由表行为 `paid` + `confirm`，MCP 工具 `surowan_mouthpiece_draft` 无 `confirm` 或权限不足时不发起调用，确认后返回草稿 |
+| `schema/migrations-mouthpiece.test.ts` | 迁移 069：从 068 形态的 `model_calls`（含挂 Invocation 的行与其它每种 role 的独立行）升级后逐列不变，索引与对 `invocations` 的级联仍在，`mouthpiece` 可写入，未知 role 与未知 state 仍被 CHECK 拒绝 |
 | `apps/admin-next/src/lib/{i18n,model-manager,timeline}.test.ts` | Admin 前端纯函数：初始语言解析（存储优先、中文浏览器选 zh-CN、未知存储值与不可用存储回退到浏览器语言）、模型元数据表单转换（缺失 limit 不静默补默认值、tool-schema profile 往返）与 Invocation 时间线（损坏的 send 参数不抛错、非法时间戳仍稳定排序、事件 key 唯一） |
 | `apps/admin-next/src/components/image-settings/sync.test.ts` | 图片设置「同步能力」的合并：旧模型（无 `sizeControl`/`outputSizes`）从端点补齐、能力一致与仅顺序不同都不算改动、同一 upstream 的两个供应商各用自己端点、供应商消失/端点不可用/读取失败保留旧能力并报告原因、一个 upstream 失败不影响其它行、更新只替换能力、行序与结果一一对应 |
 

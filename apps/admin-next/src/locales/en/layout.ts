@@ -78,6 +78,7 @@ export const layout = {
     imageGenerations: 'Image generations',
     imageAssets: 'Image assets',
     playground: 'Playground',
+    mouthpiece: 'Mouthpiece',
     alarms: 'Alarms',
     recurringAlarms: 'Recurring alarms',
     memories: 'Memories',

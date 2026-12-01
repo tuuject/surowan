@@ -30,6 +30,7 @@ import { Route as McpServersRouteImport } from './routes/mcp-servers'
 import { Route as MemoriesRouteImport } from './routes/memories'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as ModelsRouteImport } from './routes/models'
+import { Route as MouthpieceRouteImport } from './routes/mouthpiece'
 import { Route as PlaygroundRouteImport } from './routes/playground'
 import { Route as PreferencesRouteImport } from './routes/preferences'
 import { Route as PromptsRouteImport } from './routes/prompts'
@@ -151,6 +152,11 @@ const ModelsRoute = ModelsRouteImport.update({
   path: '/models',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MouthpieceRoute = MouthpieceRouteImport.update({
+  id: '/mouthpiece',
+  path: '/mouthpiece',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PlaygroundRoute = PlaygroundRouteImport.update({
   id: '/playground',
   path: '/playground',
@@ -250,6 +256,7 @@ export interface FileRoutesByFullPath {
   '/memories': typeof MemoriesRoute
   '/messages': typeof MessagesRoute
   '/models': typeof ModelsRoute
+  '/mouthpiece': typeof MouthpieceRoute
   '/playground': typeof PlaygroundRoute
   '/preferences': typeof PreferencesRoute
   '/prompts': typeof PromptsRoute
@@ -288,6 +295,7 @@ export interface FileRoutesByTo {
   '/memories': typeof MemoriesRoute
   '/messages': typeof MessagesRoute
   '/models': typeof ModelsRoute
+  '/mouthpiece': typeof MouthpieceRoute
   '/playground': typeof PlaygroundRoute
   '/preferences': typeof PreferencesRoute
   '/prompts': typeof PromptsRoute
@@ -327,6 +335,7 @@ export interface FileRoutesById {
   '/memories': typeof MemoriesRoute
   '/messages': typeof MessagesRoute
   '/models': typeof ModelsRoute
+  '/mouthpiece': typeof MouthpieceRoute
   '/playground': typeof PlaygroundRoute
   '/preferences': typeof PreferencesRoute
   '/prompts': typeof PromptsRoute
@@ -367,6 +376,7 @@ export interface FileRouteTypes {
     | '/memories'
     | '/messages'
     | '/models'
+    | '/mouthpiece'
     | '/playground'
     | '/preferences'
     | '/prompts'
@@ -405,6 +415,7 @@ export interface FileRouteTypes {
     | '/memories'
     | '/messages'
     | '/models'
+    | '/mouthpiece'
     | '/playground'
     | '/preferences'
     | '/prompts'
@@ -443,6 +454,7 @@ export interface FileRouteTypes {
     | '/memories'
     | '/messages'
     | '/models'
+    | '/mouthpiece'
     | '/playground'
     | '/preferences'
     | '/prompts'
@@ -482,6 +494,7 @@ export interface RootRouteChildren {
   MemoriesRoute: typeof MemoriesRoute
   MessagesRoute: typeof MessagesRoute
   ModelsRoute: typeof ModelsRoute
+  MouthpieceRoute: typeof MouthpieceRoute
   PlaygroundRoute: typeof PlaygroundRoute
   PreferencesRoute: typeof PreferencesRoute
   PromptsRoute: typeof PromptsRoute
@@ -648,6 +661,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ModelsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mouthpiece': {
+      id: '/mouthpiece'
+      path: '/mouthpiece'
+      fullPath: '/mouthpiece'
+      preLoaderRoute: typeof MouthpieceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/playground': {
       id: '/playground'
       path: '/playground'
@@ -778,6 +798,7 @@ const rootRouteChildren: RootRouteChildren = {
   MemoriesRoute: MemoriesRoute,
   MessagesRoute: MessagesRoute,
   ModelsRoute: ModelsRoute,
+  MouthpieceRoute: MouthpieceRoute,
   PlaygroundRoute: PlaygroundRoute,
   PreferencesRoute: PreferencesRoute,
   PromptsRoute: PromptsRoute,

@@ -25,8 +25,10 @@ test('migration 030 drops only legacy replay payloads; retention prunes audit ro
       // are still pending. Everything else - including 033 and 035..038 - is
       // applied here, in version order: the seed helper below writes the
       // current schema, which 037 and 038 shape, and 038 drops the index that
-      // 033 created, so 033 cannot be left pending either.
-      if (version >= 30 && version < 35 && version !== 33) {
+      // 033 created, so 033 cannot be left pending either. 069 rebuilds
+      // `model_calls` from the shape 034 leaves behind, so it stays pending
+      // with them and runs after 034, as it does on a real upgrade.
+      if ((version >= 30 && version < 35 && version !== 33) || version === 69) {
         continue;
       }
       const text = await readFile(join(migrationDirectory, file), 'utf8');
@@ -58,7 +60,7 @@ test('migration 030 drops only legacy replay payloads; retention prunes audit ro
     store = undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       store = await SqliteStore.open(config);
-      expect(store.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 68n });
+      expect(store.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 69n });
       expect(store.db.prepare('PRAGMA table_info(model_calls)').all()).not.toEqual(
         expect.arrayContaining([expect.objectContaining({ name: 'replay_input_json' })]),
       );

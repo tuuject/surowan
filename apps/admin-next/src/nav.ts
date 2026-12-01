@@ -19,6 +19,7 @@ export type NavTo =
   | '/contexts'
   | '/messages'
   | '/playground'
+  | '/mouthpiece'
   | '/memories'
   | '/group-memories'
   | '/dictionary'
@@ -85,6 +86,7 @@ export const NAV_GROUPS: readonly NavGroupDefinition[] = [
       { titleKey: 'contexts', to: '/contexts' },
       { titleKey: 'messages', to: '/messages' },
       { titleKey: 'playground', to: '/playground' },
+      { titleKey: 'mouthpiece', to: '/mouthpiece' },
     ],
   },
   {

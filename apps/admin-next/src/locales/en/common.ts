@@ -111,6 +111,7 @@ export const common = {
     vision_sticker: 'Sticker indexing',
     doctor: 'Health check',
     tool: 'Tool model',
+    mouthpiece: 'Mouthpiece',
     user: 'User',
     assistant: 'Assistant',
     toolResult: 'Tool result',

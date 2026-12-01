@@ -105,6 +105,7 @@ export const common: Catalog<typeof commonEn> = {
     vision_sticker: 'Sticker-Indexierung',
     doctor: 'Zustandsprüfung',
     tool: 'Tool-Modell',
+    mouthpiece: 'Sprachrohr',
     user: 'Benutzer',
     assistant: 'Assistent',
     toolResult: 'Tool-Ergebnis',

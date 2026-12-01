@@ -4,7 +4,8 @@
  * It answers `/v1/models` (discovery must never reach the network and the
  * key/header assertions only hold when the request lands here) and
  * `/v1/chat/completions` (health checks and the dictionary merge share it; each
- * caller's request is identified by the model id it asks for).
+ * caller's request is identified by the model id it asks for). A mouthpiece
+ * draft runs on the agent model and is recognised by its system prompt.
  */
 import type { ServerType } from '@hono/node-server';
 import { startFixtureServer } from '../../../test/helpers.ts';
@@ -189,6 +190,70 @@ function docsAssetExtractionReply(body: Record<string, unknown>): string | null 
   return JSON.stringify({ name: seed.images.extractedName, keywords: [...seed.images.extractedKeywords] });
 }
 
+/** The opening line of the mouthpiece framing, which is enough to recognise a draft request. */
+const MOUTHPIECE_PROMPT_OPENING = '# Mouthpiece draft';
+/**
+ * Typing this into the page's intent field makes the upstream fail, so the
+ * mock panel can show the failed state. Only the operator's own block is read:
+ * pasted reference material must not be able to fail the draft.
+ */
+const MOUTHPIECE_FAIL_MARKER = 'mock:fail';
+const OWNER_INTENT_BLOCK = /<owner_intent>\n([\s\S]*?)\n<\/owner_intent>/;
+const MOUTHPIECE_DRAFTS = {
+  zh: '咱没有腿喵🥺\n不过要是主人抱着平板来，窝就在屏幕上乖乖陪你们逛（）',
+  en: "I don't have legs, you know.\nBut if my owner carries the tablet over, I'll be right there on the screen with you.",
+} as const;
+
+function messageText(message: unknown): string {
+  const content = (message as { content?: unknown } | null)?.content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        const text = (part as { text?: unknown } | null)?.text;
+        return typeof text === 'string' ? text : '';
+      })
+      .join('');
+  }
+  return typeof content === 'string' ? content : JSON.stringify(content ?? '');
+}
+
+/** The decoded `<owner_intent>` block, or `''`; block content is one JSON string with `<`/`>` escaped. */
+function ownerIntent(user: string): string {
+  const literal = OWNER_INTENT_BLOCK.exec(user)?.[1];
+  if (literal === undefined) {
+    return '';
+  }
+  try {
+    const decoded: unknown = JSON.parse(literal);
+    return typeof decoded === 'string' ? decoded : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * A mouthpiece draft is a plain completion on the agent model, recognised by
+ * its system prompt alone. The canned draft follows the request's language;
+ * `null` means the request is some other job.
+ */
+function mouthpieceReply(body: Record<string, unknown>): { readonly draft: string } | 'fail' | null {
+  const messages = Array.isArray(body.messages) ? body.messages : [];
+  const role = (message: unknown): unknown => (message as { role?: unknown } | null)?.role;
+  // Reasoning models receive the system prompt under the `developer` role.
+  const system = messages.filter((message) => role(message) === 'system' || role(message) === 'developer');
+  if (!system.some((message) => messageText(message).includes(MOUTHPIECE_PROMPT_OPENING))) {
+    return null;
+  }
+  const user = messages
+    .filter((message) => role(message) === 'user')
+    .map(messageText)
+    .join('\n');
+  if (ownerIntent(user).includes(MOUTHPIECE_FAIL_MARKER)) {
+    return 'fail';
+  }
+  return { draft: /[\u3400-\u9fff]/.test(user) ? MOUTHPIECE_DRAFTS.zh : MOUTHPIECE_DRAFTS.en };
+}
+
 /** The extract call streams like every other completion here; the JSON arrives as the delta. */
 function completionStream(model: string, content: string): Response {
   const body = healthSseChunks(model, content).join('');
@@ -281,6 +346,13 @@ async function handleHealthCompletions(request: Request): Promise<Response> {
   const extraction = docsAssetExtractionReply(body);
   if (extraction !== null) {
     return completionStream(String(body.model), extraction);
+  }
+  const mouthpiece = mouthpieceReply(body);
+  if (mouthpiece === 'fail') {
+    return Response.json({ error: { message: 'fixture upstream failure' } }, { status: 500 });
+  }
+  if (mouthpiece !== null) {
+    return completionStream(String(body.model), mouthpiece.draft);
   }
   const validationError = validateHealthRequest(body);
   if (validationError !== null) {

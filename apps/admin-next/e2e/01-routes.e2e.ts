@@ -49,6 +49,7 @@ const ROUTES: readonly RouteCase[] = [
   { path: '/group-memories' },
   { path: '/dictionary' },
   { path: '/reviews' },
+  { path: '/mouthpiece' },
   { path: '/search-settings' },
   { path: '/prompts' },
   { path: '/admins' },

@@ -105,6 +105,7 @@ export const common: typeof commonEn = {
     vision_sticker: '贴纸索引',
     doctor: '健康检查',
     tool: '工具模型',
+    mouthpiece: '嘴替',
     user: '用户',
     assistant: '助手',
     toolResult: '工具结果',
