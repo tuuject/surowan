@@ -52,9 +52,9 @@ export const HARNESS_GROUPS: readonly HarnessGroup[] = [
   {
     id: 'rateLimits',
     fields: [
-      { key: 'rate_limits.sends_per_window', kind: 'integer', min: 1, max: 100 },
-      { key: 'rate_limits.window_seconds', kind: 'integer', min: 1, max: 86_400 },
-      { key: 'rate_limits.turns_per_injection', kind: 'integer', min: 1, max: 100 },
+      { key: 'rate_limits.sends_per_window', kind: 'integer', min: 1 },
+      { key: 'rate_limits.window_seconds', kind: 'integer', min: 1 },
+      { key: 'rate_limits.turns_per_injection', kind: 'integer', min: 1 },
     ],
   },
   {
@@ -63,10 +63,10 @@ export const HARNESS_GROUPS: readonly HarnessGroup[] = [
       { key: 'context.retained_sends_target', kind: 'integer', min: 1 },
       { key: 'context.retained_sends_max', kind: 'integer', min: 2 },
       { key: 'context.hard_token_ratio', kind: 'ratio', exclusiveMin: 0, max: 0.8 },
-      { key: 'context.ref_ttl_hours', kind: 'integer', min: 1, max: 720 },
+      { key: 'context.ref_ttl_hours', kind: 'integer', min: 1 },
       { key: 'context.idle_grace_seconds', kind: 'integer', min: 0, max: 3_600 },
       { key: 'context.max_wall_clock_seconds', kind: 'integer', min: 1, max: 86_400 },
-      { key: 'context.agent_cache_size', kind: 'integer', min: 1, max: 1_024 },
+      { key: 'context.agent_cache_size', kind: 'integer', min: 1 },
     ],
   },
   {
@@ -75,7 +75,7 @@ export const HARNESS_GROUPS: readonly HarnessGroup[] = [
       { key: 'proactive_reply.enabled', kind: 'boolean' },
       { key: 'proactive_reply.base_probability', kind: 'ratio', min: 0, max: 1 },
       { key: 'proactive_reply.increment', kind: 'ratio', min: 0, max: 1 },
-      { key: 'proactive_reply.hard_pity', kind: 'integer', min: 1, max: 100 },
+      { key: 'proactive_reply.hard_pity', kind: 'integer', min: 1 },
     ],
   },
 ];

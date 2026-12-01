@@ -112,6 +112,51 @@ test('a write hot-applies every changed field, including the ones that used to n
   expect(file?.provider).toBe(f.loaded.fileConfig.agent!.provider);
 });
 
+test('rate limits, ref TTL, agent cache and hard pity accept values above their former caps', async () => {
+  const f = await fixture();
+  // Each value is past the old maximum (100, 86_400, 100, 720, 1_024, 100).
+  const raised = {
+    'rate_limits.sends_per_window': 1_000,
+    'rate_limits.window_seconds': 172_800,
+    'rate_limits.turns_per_injection': 500,
+    'context.ref_ttl_hours': 8_760,
+    'context.agent_cache_size': 4_096,
+    'proactive_reply.hard_pity': 1_000,
+  };
+  const response = await f.update(raised, (await f.view()).revision);
+  expect(response.status).toBe(200);
+  const body = (await response.json()) as HarnessSettings & { apply: { applied: string[] } };
+  expect(body.apply.applied).toEqual(
+    expect.arrayContaining([
+      'agent.rate_limits.sends_per_window',
+      'agent.rate_limits.window_seconds',
+      'agent.rate_limits.turns_per_injection',
+      'agent.context.ref_ttl_hours',
+      'agent.context.agent_cache_size',
+      'telegram.proactive_reply',
+    ]),
+  );
+  expect(body.saved).toMatchObject(raised);
+  expect(body.active).toEqual(body.saved);
+  const active = f.configStore.current().config;
+  expect(active.agent.rate_limits).toEqual({
+    sends_per_window: 1_000,
+    window_seconds: 172_800,
+    turns_per_injection: 500,
+  });
+  expect(active.agent.context).toMatchObject({ ref_ttl_hours: 8_760, agent_cache_size: 4_096 });
+  expect(resolveProactiveReply({ proactive_reply: active.telegram?.proactive_reply }).hard_pity).toBe(1_000);
+  // The file written to disk must load again on the next start.
+  const reloaded = await loadConfig(f.path);
+  expect(reloaded.fileConfig.agent?.rate_limits).toEqual({
+    sends_per_window: 1_000,
+    window_seconds: 172_800,
+    turns_per_injection: 500,
+  });
+  expect(reloaded.fileConfig.agent?.context).toMatchObject({ ref_ttl_hours: 8_760, agent_cache_size: 4_096 });
+  expect(reloaded.fileConfig.telegram?.proactive_reply?.hard_pity).toBe(1_000);
+});
+
 test('the empty-text strategy and fallback list are written, hot-applied and compared by content', async () => {
   const f = await fixture();
   const response = await f.update(
@@ -230,6 +275,10 @@ test.each([
   [{ provider: 'other' }, 'invalid_body'],
   [{ 'context.ref_ttl_hours': 0 }, 'invalid_harness_value'],
   [{ 'context.ref_ttl_hours': 1.5 }, 'invalid_harness_value'],
+  [{ 'context.agent_cache_size': 0 }, 'invalid_harness_value'],
+  [{ 'rate_limits.sends_per_window': 0 }, 'invalid_harness_value'],
+  [{ 'rate_limits.window_seconds': 0 }, 'invalid_harness_value'],
+  [{ 'rate_limits.turns_per_injection': 0 }, 'invalid_harness_value'],
   [{ context_stop_ratio: 0.9 }, 'invalid_harness_value'],
   [{ send_nudge_enabled: 'yes' }, 'invalid_harness_value'],
   [{ send_empty_text_strategy: 'sometimes' }, 'invalid_harness_value'],

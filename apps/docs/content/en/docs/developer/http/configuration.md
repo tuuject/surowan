@@ -115,7 +115,7 @@ Details that the field names do not show:
 - `participation.active_windows` is a whole replacement: `null` removes the override (inherit the global schedule), `[]` makes the Chat trigger-only. A window is `{start, end, days?}` with `HH:MM` (`end` also accepts `24:00`) and `days` as ISO weekdays 1–7. An empty window is refused, and a private Chat cannot configure participation at all.
 - `ask_only: true` restricts the Chat to `/ask`: new batches are zero-length and leave no attention window. `null` removes the override.
 - `decision-gate` accepts only `enabled`, `mode`, `threshold`, `history_messages`, `pending_messages` and `instructions`; `null` removes one, and removing all of them inherits the global section. `api_key`, `model`, `base_url` and `timeout_ms` are global only, and a private Chat cannot configure the gate.
-- `proactive-reply` with `mode: "custom"` requires all three numbers: `base_probability` and `increment` in 0–1, `hard_pity` an integer 1–100.
+- `proactive-reply` with `mode: "custom"` requires all three numbers: `base_probability` and `increment` in 0–1, `hard_pity` an integer of at least 1.
 - `mcp` with `mode: "explicit"` needs at least one binding and at most 64. The whole candidate file is validated, so an unknown alias or a tool the server does not expose is answered here with the configuration's own rule instead of by a failed apply.
 - `group-memory` takes `enabled`, an optional `idle_minutes` (1–1440, `null` removes) and an optional `thirty_hour_clock` of `off`, `non_overlapping` or `overlapping`.
 

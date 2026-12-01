@@ -135,7 +135,7 @@ export const chats: typeof chatsEn = {
   proactiveBase: '第一次被选中的机会（%）',
   proactiveIncrement: '每次未命中后增加（%）',
   proactivePity: '最多连续尝试次数（到达后必定命中）',
-  proactiveInvalid: '请填写 0–100 的百分比，并把最多尝试次数设为 1–100 的整数。',
+  proactiveInvalid: '请填写 0–100 的百分比，并把最多尝试次数设为不小于 1 的整数。',
   proactiveGlobalSummary: '首次 {{base}}%，每次未命中 +{{increment}}%，最多 {{pity}} 次必定命中',
   proactiveOffSummary: '关闭',
   proactiveInheritSummary: '跟随全局（{{summary}}）',

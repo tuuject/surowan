@@ -150,8 +150,7 @@ function ProactiveReplyForm({
       step < 0 ||
       step > 1 ||
       !Number.isInteger(hardPity) ||
-      hardPity < 1 ||
-      hardPity > 100
+      hardPity < 1
     ) {
       setValidation(t('pages.chats.proactiveInvalid'));
       return;
@@ -229,7 +228,6 @@ function ProactiveReplyForm({
               <Input
                 type="number"
                 min={1}
-                max={100}
                 step={1}
                 value={pity}
                 onChange={(event) => setPity(event.target.value)}

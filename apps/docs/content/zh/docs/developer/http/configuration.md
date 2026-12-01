@@ -115,7 +115,7 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 - `participation.active_windows` 是整体替换，`null` 去掉覆盖（继承全局时段），`[]` 让该 Chat 只在被直接触发时活动。窗口形如 `{start, end, days?}`，时间是 `HH:MM`（`end` 也接受 `24:00`），`days` 是 ISO 星期 1–7。空窗口被拒，私聊根本不能配置参与设置。
 - `ask_only: true` 把该 Chat 限制成只能 `/ask`，新桶长度为 0，且不留注意力窗口，`null` 去掉覆盖。
 - `decision-gate` 只接受 `enabled`、`mode`、`threshold`、`history_messages`、`pending_messages` 与 `instructions`，`null` 去掉其中一项，全部去掉即继承全局段。`api_key`、`model`、`base_url`、`timeout_ms` 只能全局设置，私聊不能配置闸门。
-- `proactive-reply` 的 `mode: "custom"` 必须给全三个数：`base_probability` 与 `increment` 在 0–1，`hard_pity` 是 1–100 的整数。
+- `proactive-reply` 的 `mode: "custom"` 必须给全三个数：`base_probability` 与 `increment` 在 0–1，`hard_pity` 是不小于 1 的整数。
 - `mcp` 的 `mode: "explicit"` 至少一条、最多 64 条绑定。整个候选文件都要通过校验，所以未知别名或服务器没有暴露的工具，会在这里按配置自己的规则被拒，而不是等到应用失败。
 - `group-memory` 接受 `enabled`、可选的 `idle_minutes`（1–1440，`null` 去掉）与可选的 `thirty_hour_clock`（`off`、`non_overlapping`、`overlapping`）。
 

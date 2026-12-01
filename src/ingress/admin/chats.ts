@@ -33,7 +33,7 @@ const ProactiveReplyBodySchema = Type.Union([
       mode: Type.Literal('custom'),
       base_probability: ProbabilitySchema,
       increment: ProbabilitySchema,
-      hard_pity: Type.Integer({ minimum: 1, maximum: 100 }),
+      hard_pity: Type.Integer({ minimum: 1 }),
     },
     { additionalProperties: false },
   ),

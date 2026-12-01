@@ -144,7 +144,7 @@ export const chats: CompleteCatalog<typeof chatsEn> = {
   proactiveBase: 'الاحتمال في المحاولة الأولى (%)',
   proactiveIncrement: 'الزيادة بعد كل إخفاق (%)',
   proactivePity: 'أقصى عدد محاولات (نجاح مضمون في هذه المحاولة)',
-  proactiveInvalid: 'أدخل نسبًا مئوية بين 0 و100، وعددًا صحيحًا من 1 إلى 100 لأقصى عدد محاولات.',
+  proactiveInvalid: 'أدخل نسبًا مئوية بين 0 و100، وعددًا صحيحًا لا يقل عن 1 لأقصى عدد محاولات.',
   proactiveGlobalSummary: '{{base}}% أولًا، و+{{increment}}% لكل إخفاق، ونجاح مضمون في المحاولة {{pity}}',
   proactiveOffSummary: 'معطّل',
   proactiveInheritSummary: 'يتبع العام ({{summary}})',

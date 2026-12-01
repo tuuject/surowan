@@ -138,7 +138,7 @@ export const chats = {
   proactiveBase: 'Chance on the first try (%)',
   proactiveIncrement: 'Increase after each miss (%)',
   proactivePity: 'Maximum tries (guaranteed hit at this try)',
-  proactiveInvalid: 'Enter percentages between 0 and 100, and a whole number from 1 to 100 for the maximum tries.',
+  proactiveInvalid: 'Enter percentages between 0 and 100, and a whole number of at least 1 for the maximum tries.',
   proactiveGlobalSummary: '{{base}}% first, +{{increment}}% per miss, guaranteed by try {{pity}}',
   proactiveOffSummary: 'Off',
   proactiveInheritSummary: 'Follows global ({{summary}})',
