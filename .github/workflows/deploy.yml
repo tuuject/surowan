@@ -4,8 +4,10 @@ name: Deploy
 # after a main push has built and pushed the image; workflow_dispatch redeploys
 # without rebuilding. Everything host-specific lives in the `production`
 # environment, so moving the server or changing the command needs no code
-# change. Restrict that environment's deployment branches to main: its secrets
-# are what keeps a workflow edited on another branch away from the server.
+# change. All of it is read as secrets, not variables: this repository's run
+# logs are public, a step prints its env block, and only secrets are masked.
+# Restrict that environment's deployment branches to main: its secrets are
+# what keeps a workflow edited on another branch away from the server.
 on:
   workflow_call:
   workflow_dispatch:
@@ -26,22 +28,21 @@ jobs:
     steps:
       - name: Run upgrade command
         env:
-          DEPLOY_SSH_HOST: ${{ vars.DEPLOY_SSH_HOST }}
-          DEPLOY_SSH_PORT: ${{ vars.DEPLOY_SSH_PORT || '22' }}
-          DEPLOY_SSH_USER: ${{ vars.DEPLOY_SSH_USER }}
-          DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
-          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
-          DEPLOY_COMMAND: ${{ vars.DEPLOY_COMMAND }}
+          DEPLOY_SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+          DEPLOY_SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT || '22' }}
+          DEPLOY_SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_COMMAND: ${{ secrets.DEPLOY_COMMAND }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         shell: bash
         run: |
           set -euo pipefail
 
           missing=()
-          for name in DEPLOY_SSH_HOST DEPLOY_SSH_USER DEPLOY_SSH_KNOWN_HOSTS DEPLOY_PATH DEPLOY_COMMAND; do
-            [ -n "${!name}" ] || missing+=("vars.$name")
+          for name in DEPLOY_SSH_HOST DEPLOY_SSH_USER DEPLOY_SSH_KNOWN_HOSTS DEPLOY_PATH DEPLOY_COMMAND DEPLOY_SSH_KEY; do
+            [ -n "${!name}" ] || missing+=("secrets.$name")
           done
-          [ -n "$DEPLOY_SSH_KEY" ] || missing+=("secrets.DEPLOY_SSH_KEY")
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::error title=Production deploy is not configured::Set ${missing[*]} in the production environment."
             exit 1
@@ -63,7 +64,7 @@ jobs:
           # Single-quote the path for the remote POSIX shell; the command is
           # passed through as written, since it is meant to be a shell command.
           quoted_path="'${DEPLOY_PATH//\'/\'\\\'\'}'"
-          echo "Deploying $GITHUB_SHA: cd $DEPLOY_PATH && $DEPLOY_COMMAND"
+          echo "Deploying $GITHUB_SHA"
           ssh \
             -p "$DEPLOY_SSH_PORT" \
             -l "$DEPLOY_SSH_USER" \

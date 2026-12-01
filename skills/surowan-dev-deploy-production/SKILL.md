@@ -11,7 +11,7 @@ description: 把 tuuject/surowan 的 develop 发布到线上：确认 develop �
 
 不在授权内，需要时停下来问：`--force` 推 `main`、在 `main` 上直接提交、合并任何 PR、改 GitHub 的 environment / variable / secret、SSH 登录生产服务器、回滚线上。
 
-`main` 只接收 develop 的快进，永远等于某个 develop 提交，所以 develop 上跑过的 CI 结论对 main 的同一个提交成立。部署配置（`production` environment 的变量与 secret）见仓库 `agent-doc/operations.md` 的「生产部署」一节，本 skill 只读不改。
+`main` 只接收 develop 的快进，永远等于某个 develop 提交，所以 develop 上跑过的 CI 结论对 main 的同一个提交成立。部署配置（`production` environment 的 secret，全部不用 variable）见仓库 `agent-doc/operations.md` 的「生产部署」一节，本 skill 只读不改。
 
 ## 开始前
 
@@ -72,6 +72,8 @@ skills/surowan-dev-deploy-production/scripts/wait-runs.sh main $DEV
 - 这次的 pre-release tag（`gh release list --repo tuuject/surowan --limit 1`），Admin Panel 左下角的版本号应该变成它；
 - 升级命令输出的末尾：`gh run view <Docker run id> --repo tuuject/surowan --json jobs --jq '.jobs[] | select(.name | endswith("production")) | .databaseId'` 拿到 job id，再 `gh run view --repo tuuject/surowan --job <job id> --log | tail -n 30`。
 
+仓库是公开的，部署 job 的日志任何人都能看。汇报前用 `grep -c 'DEPLOY_[A-Z_]*: \*\*\*'` 数一下那份日志 env 块里被遮住的 `DEPLOY_*`（设了 `DEPLOY_SSH_PORT` 是 7 个，否则 6 个，端口默认值 `22` 不遮）。少了说明有值以明文出现，通常是被建成了 variable：立刻告诉用户，建议删掉这个 run 的日志（`gh api -X DELETE repos/tuuject/surowan/actions/runs/<run id>/logs`，用户同意后执行）。不要把日志里的配置值抄进回复。
+
 ## 失败处理
 
 先看哪个 job、为什么失败：
@@ -84,7 +86,7 @@ gh run view <run id> --repo tuuject/surowan --log-failed | tail -n 200
 | --- | --- | --- |
 | `verify`、Documentation、`image-smoke` | 测试、lint、构建失败。同一个 SHA 在 develop 上通过过，多半是不稳定测试或「时间炸弹」（见 AGENTS.md 测试规范） | 在修复 worktree 里本地复现。复现不了、且日志显示是网络下载失败、runner 中断这类瞬时故障时，重跑一次 `gh run rerun <run id> --repo tuuject/surowan --failed`，再回到第 4 步。能复现或重跑后仍失败就走[修复流程](#修复流程) |
 | `build` | Dockerfile 或依赖问题；GHCR 推送 5xx；package 权限 | 代码问题走修复流程；GHCR 5xx 可重跑一次；权限问题交还用户 |
-| `deploy / production` 报 `Production deploy is not configured` 或 `Invalid deploy target` | `production` environment 缺变量、secret，或值不合法 | 交还用户，附上报错里列出的名字，配置表在 `agent-doc/operations.md` 的「生产部署」 |
+| `deploy / production` 报 `Production deploy is not configured` 或 `Invalid deploy target` | `production` environment 缺 secret（建成同名 variable 也算缺，workflow 只读 secret），或值不合法 | 交还用户，附上报错里列出的名字，配置表在 `agent-doc/operations.md` 的「生产部署」 |
 | `deploy / production` 报 `Host key verification failed`、`Permission denied (publickey)`、连接超时 | 服务器换了主机密钥、部署公钥未授权、网络不通 | 交还用户。不要建议关闭主机密钥校验或改用首次信任 |
 | `deploy / production` 的升级命令非零退出 | 服务器上的升级脚本失败：拉镜像失败、新容器起不来、迁移报错等 | 读日志里升级命令的输出。是新版本自身的问题（启动或迁移报错指向本次代码）就走修复流程；磁盘、Docker、网络这类服务器问题交还用户。两种情况都告诉用户线上可能停在升级到一半的状态 |
 | `deploy / production` 被取消 | 更新的 main 推送接管了部署 | 报告即可，改盯新提交的 run |
