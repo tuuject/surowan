@@ -50,7 +50,7 @@ export const ProactiveReplySchema = Type.Object(
     base_probability: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
     increment: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
     // The attempt that is guaranteed to hit, counted from 1.
-    hard_pity: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
+    hard_pity: Type.Optional(Type.Integer({ minimum: 1 })),
   },
   Strict,
 );
@@ -154,18 +154,18 @@ export const AgentContextSectionSchema = Type.Object(
     retained_sends_target: Type.Optional(Type.Integer({ minimum: 1 })),
     retained_sends_max: Type.Optional(Type.Integer({ minimum: 2 })),
     hard_token_ratio: Type.Optional(Type.Number({ exclusiveMinimum: 0, maximum: 0.8 })),
-    ref_ttl_hours: Type.Optional(Type.Integer({ minimum: 1, maximum: 720 })),
+    ref_ttl_hours: Type.Optional(Type.Integer({ minimum: 1 })),
     idle_grace_seconds: Type.Optional(Type.Integer({ minimum: 0, maximum: 3_600 })),
     max_wall_clock_seconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 86_400 })),
-    agent_cache_size: Type.Optional(Type.Integer({ minimum: 1, maximum: 1_024 })),
+    agent_cache_size: Type.Optional(Type.Integer({ minimum: 1 })),
   },
   Strict,
 );
 export const AgentRateLimitsSectionSchema = Type.Object(
   {
-    sends_per_window: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
-    window_seconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 86_400 })),
-    turns_per_injection: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
+    sends_per_window: Type.Optional(Type.Integer({ minimum: 1 })),
+    window_seconds: Type.Optional(Type.Integer({ minimum: 1 })),
+    turns_per_injection: Type.Optional(Type.Integer({ minimum: 1 })),
   },
   Strict,
 );

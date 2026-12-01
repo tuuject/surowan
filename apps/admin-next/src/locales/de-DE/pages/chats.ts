@@ -146,8 +146,7 @@ export const chats: Catalog<typeof chatsEn> = {
   proactiveBase: 'Chance beim ersten Versuch (%)',
   proactiveIncrement: 'Erhöhung nach jedem Fehlversuch (%)',
   proactivePity: 'Maximale Versuche (garantierter Treffer bei diesem Versuch)',
-  proactiveInvalid:
-    'Prozentwerte zwischen 0 und 100 eingeben und für die maximalen Versuche eine ganze Zahl von 1 bis 100.',
+  proactiveInvalid: 'Prozentwerte zwischen 0 und 100 eingeben und für die maximalen Versuche eine ganze Zahl ab 1.',
   proactiveGlobalSummary: '{{base}} % zuerst, +{{increment}} % pro Fehlversuch, garantiert bei Versuch {{pity}}',
   proactiveOffSummary: 'Aus',
   proactiveInheritSummary: 'Folgt global ({{summary}})',

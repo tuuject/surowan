@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { readFile } from 'node:fs/promises';
 
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { fixture } from './chats-fixtures.ts';
 
 test('proactive reply edits reject private chats, invalid values and stale revisions', async () => {
@@ -54,4 +55,18 @@ test('an unconfigured agent identity is reported as explicit nulls', async () =>
   const chat = view.items.find((item) => item.id === '-100100');
   expect(chat?.saved?.effective).toEqual(unconfigured);
   expect(chat?.active?.effective).toEqual(unconfigured);
+});
+
+test('a custom hard pity above the former cap of 100 is saved, applied and reloads', async () => {
+  const f = await fixture();
+  const { revision } = await f.view();
+  const custom = { base_probability: 0.2, increment: 0.1, hard_pity: 1_000 };
+  const response = await f.write('/chats/-100100/proactive-reply', 'PUT', { mode: 'custom', ...custom }, revision);
+  expect(response.status).toBe(200);
+  const chat = (await f.view()).items.find((item) => item.id === '-100100');
+  expect(chat?.saved?.effective_proactive_reply).toEqual({ enabled: true, ...custom });
+  expect(chat?.active?.effective_proactive_reply).toEqual({ enabled: true, ...custom });
+  const reloaded = await loadConfig(f.path);
+  const saved = reloaded.fileConfig.telegram?.chats?.find((item) => String(item.id) === '-100100');
+  expect(saved?.proactive_reply).toEqual({ enabled: true, ...custom });
 });
