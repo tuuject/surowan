@@ -10,6 +10,23 @@ name: Deploy
 # what keeps a workflow edited on another branch away from the server.
 on:
   workflow_call:
+    # docker.yml passes these by name. Not required here, so a missing one
+    # reaches the step below and is reported by name with the others.
+    secrets:
+      DEPLOY_SSH_HOST:
+        required: false
+      DEPLOY_SSH_PORT:
+        required: false
+      DEPLOY_SSH_USER:
+        required: false
+      DEPLOY_SSH_KNOWN_HOSTS:
+        required: false
+      DEPLOY_PATH:
+        required: false
+      DEPLOY_COMMAND:
+        required: false
+      DEPLOY_SSH_KEY:
+        required: false
   workflow_dispatch:
 
 permissions: {}
