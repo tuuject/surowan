@@ -35,7 +35,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
-    "@hono/node-server": "^2.1.4",
+    "@hono/node-server": "^2.1.11",
     "@pandacss/dev": "~2.1.2",
     "@pandacss/preset-base": "~2.1.2",
     "@playwright/test": "^1.64.0",
