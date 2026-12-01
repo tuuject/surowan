@@ -9,6 +9,7 @@ import {
   renderDocSpaceList,
 } from '../platform/doc-spaces.ts';
 import type { InvocationContext } from '../platform/invocation-context.ts';
+import { ToolError } from '../platform/tool-error.ts';
 import type { BusinessStore } from '../store/store.ts';
 import { finishToolCall, startToolCall } from '../store/store.ts';
 
@@ -103,11 +104,10 @@ function createListDocumentsTool(
       } catch (error) {
         const code = error instanceof DocSpaceError ? error.code : 'document_error';
         finishToolCall(options.store.orm, auditId, 'error', null, code, { startedAt, pendingOnly: true });
-        throw new Error(
-          error instanceof DocSpaceError
-            ? `list_documents failed: ${error.code} (${error.message})`
-            : `list_documents failed: ${code}`,
-        );
+        if (error instanceof DocSpaceError) {
+          throw new ToolError(`list_documents failed: ${error.code} (${error.message})`);
+        }
+        throw error;
       }
     },
   };
@@ -142,11 +142,10 @@ function createReadDocumentTool(
       } catch (error) {
         const code = error instanceof DocSpaceError ? error.code : 'document_error';
         finishToolCall(options.store.orm, auditId, 'error', null, code, { startedAt, pendingOnly: true });
-        throw new Error(
-          error instanceof DocSpaceError
-            ? `read_document failed: ${error.code} (${error.message})`
-            : `read_document failed: ${code}`,
-        );
+        if (error instanceof DocSpaceError) {
+          throw new ToolError(`read_document failed: ${error.code} (${error.message})`);
+        }
+        throw error;
       }
     },
   };

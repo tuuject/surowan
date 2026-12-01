@@ -1,3 +1,4 @@
+import { ToolError } from '../../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { ImageContent } from '@earendil-works/pi-ai';
 import type { AgentAssetSummary, PublicModel } from '@surowan/image-service';
@@ -219,7 +220,7 @@ function replayReadTool(
           details: { uri: resource.uri, truncated: resource.truncated },
         };
       } catch (error) {
-        throw new Error(
+        throw new ToolError(
           error instanceof SystemResourceError
             ? `read failed: ${error.code} (${error.message})`
             : 'read failed: read_error',
@@ -269,7 +270,7 @@ function replayReadMemoryTool(definition: ReplayToolDefinition, state: ReplaySta
       state.dispatches.push({ tool_call_id: toolCallId, tool_name: 'read_memory', mode: 'synthetic' });
       const entry = state.memories.get(input.id);
       if (entry === undefined || !isMemoActive(entry)) {
-        throw new Error('Memory not found in this Chat');
+        throw new ToolError('Memory not found in this Chat');
       }
       state.memoryReads.add(input.id);
       return {

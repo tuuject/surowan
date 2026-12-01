@@ -4,6 +4,8 @@ import { loadToolImages, projectCompletionsToolImages } from '../../capabilities
 import { SEND_TOOL_NAMES } from '../../capabilities/send/index.ts';
 import { invocations } from '../../store/schema/index.ts';
 import { activeSleepUntil, isDailyTokenBudgetReached, isLowDailyTokenBudget } from '../../store/sleep.ts';
+import { type RecordToolCallOrigin, RuntimeToolCallStream } from '../tool-call-stream.ts';
+import { modelToolError } from '../tool-execution.ts';
 import {
   failModelCall,
   finishModelCall,
@@ -17,7 +19,7 @@ import { markBucketInjected, persistMessage } from './transcript.ts';
 import type { AgentRun, RoundControl, RunScope } from './types.ts';
 
 /** Binds the model-call and tool-call hooks; both close over this run's state. */
-export function bindRequestHooks(scope: RunScope, run: AgentRun): void {
+export function bindRequestHooks(scope: RunScope, run: AgentRun, recordOrigin: RecordToolCallOrigin): void {
   const services = scope.services;
   const { identity, invocationId, deadline, signal, snapshot, state, profile, dailyBudget, bypassDailyBudget } = scope;
   const { agent } = run;
@@ -54,7 +56,7 @@ export function bindRequestHooks(scope: RunScope, run: AgentRun): void {
         },
       });
       const messages = streamModel.api === 'openai-completions' ? projectCompletionsToolImages(hydrated) : hydrated;
-      const stream = snapshot.models.streamSimple(
+      const providerStream = snapshot.models.streamSimple(
         streamModel,
         { ...modelContext, messages },
         {
@@ -79,6 +81,7 @@ export function bindRequestHooks(scope: RunScope, run: AgentRun): void {
           },
         },
       );
+      const stream = new RuntimeToolCallStream(providerStream, recordOrigin);
       void stream
         .result()
         .then(
@@ -105,27 +108,37 @@ export function bindRequestHooks(scope: RunScope, run: AgentRun): void {
     }
   };
   agent.beforeToolCall = async ({ toolCall }) => {
-    if (
-      toolCall.name !== 'zzz' &&
-      profile.sleep &&
-      !bypassDailyBudget() &&
-      (state.sleepRequested || activeSleepUntil(services.store.orm) !== null)
-    ) {
-      return { block: true, reason: 'The bot is sleeping', terminate: true };
+    try {
+      if (
+        toolCall.name !== 'zzz' &&
+        profile.sleep &&
+        !bypassDailyBudget() &&
+        (state.sleepRequested || activeSleepUntil(services.store.orm) !== null)
+      ) {
+        return { block: true, reason: 'The bot is sleeping', terminate: true };
+      }
+      if (toolCall.name === 'zzz' && (bypassDailyBudget() || !isLowDailyTokenBudget(dailyBudget()))) {
+        return { block: true, reason: 'You are no longer sleepy' };
+      }
+      // Audit-only counter: there is no per-invocation tool-call cap. Runaway
+      // loops stay bounded by the per-injection turn budget, the wall clock,
+      // the context stop ratio, and the daily token budget.
+      state.toolCalls += 1;
+      services.store.orm
+        .update(invocations)
+        .set({ toolCallsUsed: BigInt(state.toolCalls) })
+        .where(eq(invocations.id, invocationId))
+        .run();
+      return undefined;
+    } catch (error) {
+      throw modelToolError(
+        error,
+        services.secrets,
+        { invocation_id: invocationId.toString() },
+        toolCall.name,
+        toolCall.id,
+      );
     }
-    if (toolCall.name === 'zzz' && (bypassDailyBudget() || !isLowDailyTokenBudget(dailyBudget()))) {
-      return { block: true, reason: 'You are no longer sleepy' };
-    }
-    // Audit-only counter: there is no per-invocation tool-call cap. Runaway
-    // loops stay bounded by the per-injection turn budget, the wall clock,
-    // the context stop ratio, and the daily token budget.
-    state.toolCalls += 1;
-    services.store.orm
-      .update(invocations)
-      .set({ toolCallsUsed: BigInt(state.toolCalls) })
-      .where(eq(invocations.id, invocationId))
-      .run();
-    return undefined;
   };
 }
 

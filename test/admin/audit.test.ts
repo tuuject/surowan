@@ -112,11 +112,18 @@ test('audit routes expose tool sessions, messages and sticker cache', async () =
 
     const detail = await readJson(await server.handle(request(`/api/invocations/${invocationId}`, { headers })));
     expect(detail.tool_calls[0]).toMatchObject({
+      tool_call_id: 'call-1',
+      provider_tool_call_id: null,
       tool_name: 'send',
       state: 'success',
       side_effect: true,
       duration_ms: 42,
     });
+    store.db.prepare('UPDATE tool_calls SET provider_tool_call_id = ? WHERE id = ?').run('send:1', toolRow.id);
+    const withProviderId = await readJson(
+      await server.handle(request(`/api/invocations/${invocationId}`, { headers })),
+    );
+    expect(withProviderId.tool_calls[0]).toMatchObject({ tool_call_id: 'call-1', provider_tool_call_id: 'send:1' });
     expect(detail.tool_registry).toHaveLength(2);
     expect(detail.tool_registry[0]).toMatchObject({ name: 'send', label: 'Send to Telegram' });
     expect(detail.tool_registry[1]?.description).toBe('Save a short-term note');

@@ -5,6 +5,7 @@
  * delivers.
  */
 
+import { ToolError } from '../../platform/tool-error.ts';
 import type { Static } from 'typebox';
 import { sameConversation, toConversationId, type ImConversationRef } from '../../platform/im-host/identity.ts';
 import type { ImDeliveryTarget } from '../../platform/im-host/policy.ts';
@@ -63,7 +64,7 @@ export async function prepareSend(
   const narrowed = narrowSendInput(input);
   if ('problem' in narrowed) {
     recordRejectedSend(environment, toolCallId, input, 'send_input_invalid');
-    throw new Error(`send input does not match its kind: ${narrowed.problem}`);
+    throw new ToolError(`send input does not match its kind: ${narrowed.problem}`);
   }
   const { send } = narrowed;
   const replyTarget =
@@ -72,7 +73,7 @@ export async function prepareSend(
       : environment.capabilities.resolveReplyTarget(send.reply_to_message_id);
   if (send.reply_to_message_id !== undefined && replyTarget === undefined) {
     recordRejectedSend(environment, toolCallId, input, 'reply_not_visible');
-    throw new Error('reply_to_message_id is not visible in this conversation context');
+    throw new ToolError('reply_to_message_id is not visible in this conversation context');
   }
   const targetConversationId = replyTarget?.conversationId ?? environment.context.conversationId;
   const targetThreadId = replyTarget?.threadId ?? environment.context.threadId;
@@ -97,7 +98,7 @@ export async function prepareSend(
     !environment.host.delivery.crossConversationTargets
   ) {
     recordRejectedSend(environment, toolCallId, input, 'reply_target_other_room');
-    throw new Error('reply_to_message_id belongs to another conversation this host cannot reach');
+    throw new ToolError('reply_to_message_id belongs to another conversation this host cannot reach');
   }
   const target: ImDeliveryTarget = {
     conversation: targetConversation,
@@ -125,20 +126,20 @@ export async function prepareSend(
     // at what it will actually put on the wire, prefix included.
     if (environment.maxTextLength !== undefined && composedText.length > environment.maxTextLength) {
       recordRejectedSend(environment, toolCallId, input, 'send_text_too_long');
-      throw new Error(
+      throw new ToolError(
         `text length ${composedText.length} exceeds the configured limit of ${environment.maxTextLength} characters`,
       );
     }
     if (environment.disallowBlankLines && /\n[ \t]*\n/.test(composedText)) {
       recordRejectedSend(environment, toolCallId, input, 'send_blank_lines');
-      throw new Error('text must not contain blank lines; separate paragraphs with single newlines');
+      throw new ToolError('text must not contain blank lines; separate paragraphs with single newlines');
     }
   }
   const stickerFileId =
     send.kind === 'sticker' ? environment.capabilities.resolveStickerRef(send.sticker_ref) : undefined;
   if (send.kind === 'sticker' && stickerFileId === undefined) {
     recordRejectedSend(environment, toolCallId, input, 'sticker_ref_not_authorized');
-    throw new Error('sticker_ref is not authorized in this conversation context');
+    throw new ToolError('sticker_ref is not authorized in this conversation context');
   }
   let resolvedPictures: ReturnType<NonNullable<SendToolEnvironment['imageGeneration']>['resolve']>;
   try {
@@ -148,22 +149,22 @@ export async function prepareSend(
         : undefined;
   } catch {
     recordRejectedSend(environment, toolCallId, input, 'image_generation_unavailable');
-    throw new Error('image_generation_unavailable: generated output files could not be read');
+    throw new ToolError('image_generation_unavailable: generated output files could not be read');
   }
   let generationPictures = send.kind === 'image' ? (resolvedPictures === undefined ? [] : resolvedPictures) : undefined;
   if (send.kind === 'image' && resolvedPictures === undefined) {
     recordRejectedSend(environment, toolCallId, input, 'image_generation_not_authorized');
-    throw new Error(
+    throw new ToolError(
       'image_generation_id does not name a finished generation of this conversation; use ids from tool results or receipts here',
     );
   }
   if (send.kind === 'image' && (generationPictures?.length ?? 0) === 0) {
     recordRejectedSend(environment, toolCallId, input, 'image_generation_no_outputs');
-    throw new Error('that generation produced no pictures to send');
+    throw new ToolError('that generation produced no pictures to send');
   }
   if ((send.kind === 'image' || send.kind === 'file') && (send.text?.length ?? 0) > 1024) {
     recordRejectedSend(environment, toolCallId, input, 'send_caption_too_long');
-    throw new Error(`${send.kind} caption must not exceed 1024 characters`);
+    throw new ToolError(`${send.kind} caption must not exceed 1024 characters`);
   }
   // Reading a file may download it, so every check below runs after the wait,
   // the barrier included.
@@ -172,7 +173,7 @@ export async function prepareSend(
     const source = await resolveFileSource(environment, send, signal);
     if ('errorCode' in source) {
       recordRejectedSend(environment, toolCallId, input, source.errorCode);
-      throw new Error(source.message);
+      throw new ToolError(source.message);
     }
     fileSource = source;
   }
@@ -181,19 +182,19 @@ export async function prepareSend(
   if (signal?.aborted === true || Date.now() >= environment.deadline) {
     const errorCode = signal?.aborted === true ? 'aborted' : 'deadline_exceeded';
     recordRejectedSend(environment, toolCallId, input, errorCode);
-    throw new Error(`Not sent: ${errorCode}`);
+    throw new ToolError(`Not sent: ${errorCode}`);
   }
   if (send.kind === 'image' && generationPictures !== undefined) {
     if (send.resend === true && (completion !== null || environment.context.callerUserId === null)) {
       recordRejectedSend(environment, toolCallId, input, 'image_resend_requires_user');
-      throw new Error('resend:true requires an explicit new user request, not a completion receipt');
+      throw new ToolError('resend:true requires an explicit new user request, not a completion receipt');
     }
     const delivery = imageDeliveryState(environment.store.orm, targetConversationId, send.image_generation_id);
     // A prior uncertain attempt is not permission to try again, even when a
     // model asks for a resend. The user must resolve that outcome first.
     if (delivery.unknownAssets || generationPictures.some((picture) => delivery.uncertain.has(picture.assetId))) {
       recordRejectedSend(environment, toolCallId, input, 'image_delivery_unknown');
-      throw new Error('An earlier image delivery is pending or has an unknown outcome; do not resend blindly');
+      throw new ToolError('An earlier image delivery is pending or has an unknown outcome; do not resend blindly');
     }
     if (send.resend !== true) {
       const messageIds = [
@@ -226,7 +227,7 @@ export async function prepareSend(
   if (isDuplicateSend(environment, send)) {
     recordRejectedSend(environment, toolCallId, input, 'send_duplicate');
     environment.duplicateSendGuard?.onRejected();
-    throw new Error(SEND_DUPLICATE_TEXT);
+    throw new ToolError(SEND_DUPLICATE_TEXT);
   }
   // The reply policy's "do not bypass a rejection by omitting or changing
   // reply_to_message_id" is enforced: rejected content stays unsendable for
@@ -234,27 +235,27 @@ export async function prepareSend(
   if (wasRejectedByReplyPolicy(environment, send)) {
     recordRejectedSend(environment, toolCallId, input, 'send_bypass');
     environment.duplicateSendGuard?.onRejected();
-    throw new Error(SEND_BYPASS_TEXT);
+    throw new ToolError(SEND_BYPASS_TEXT);
   }
   if (repeatsLastSend(environment, send)) {
     recordRejectedSend(environment, toolCallId, input, 'send_duplicate');
     environment.duplicateSendGuard?.onRejected();
-    throw new Error(SEND_REPEAT_TEXT);
+    throw new ToolError(SEND_REPEAT_TEXT);
   }
   // Reject known duplicates before spending the barrier. The barrier commits
   // bucket attachments before queueing them in memory, so it must run outside
   // the send transaction: a later audit failure must not undo those attachments.
   const duplicate = rejectDuplicateReply(environment, toolCallId, input, send, targetConversationId);
   if (duplicate !== undefined) {
-    throw new Error(duplicate.error);
+    throw new ToolError(duplicate.error);
   }
   if (barrier && environment.holdForNewMessages?.() === true) {
     recordRejectedSend(environment, toolCallId, input, 'send_barrier');
-    throw new Error(SEND_BARRIER_TEXT);
+    throw new ToolError(SEND_BARRIER_TEXT);
   }
   const pending = claimSend(environment, toolCallId, input, send, targetConversationId, generationPictures, fileSource);
   if ('error' in pending) {
-    throw new Error(pending.error);
+    throw new ToolError(pending.error);
   }
   return {
     kind: 'ready',

@@ -1,6 +1,7 @@
 import type { AgentTool, AgentToolResult } from '@earendil-works/pi-agent-core';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
+import { INTERNAL_TOOL_ERROR_CODE, ToolError } from '../platform/tool-error.ts';
 import { type ToolImageReference, toolImageMarker, toolImageReferences } from '../platform/tool-images.ts';
 import { searchQuery, searchScore, spacedName } from '../platform/text-search.ts';
 import { safeJson, truncateUtf8 } from '../platform/truncate.ts';
@@ -122,7 +123,7 @@ export function createExecuteTool(
       const parsed = parseExecuteRequest(input);
       if ('error' in parsed) {
         rejectExecute(options, toolCallId, input, 'invalid_arguments');
-        throw new Error(parsed.error);
+        throw new ToolError(parsed.error);
       }
       const request = parsed.request;
       if (request.action === 'search') {
@@ -186,7 +187,7 @@ function executeHelp(
   const target = registered.get(toolName);
   if (target === undefined) {
     rejectExecute(options, toolCallId, { action: 'help', tool: toolName }, unknownCapabilityCode(toolName));
-    throw new Error(unknownCapabilityMessage(toolName));
+    throw new ToolError(unknownCapabilityMessage(toolName));
   }
   const audit = options.audit.start(toolCallId, 'execute', JSON.stringify({ action: 'help', tool: toolName }), false);
   const payload = {
@@ -215,7 +216,7 @@ async function executeCall(
   const target = registered.get(toolName);
   if (target === undefined) {
     rejectExecute(options, toolCallId, { action: 'call', tool: toolName }, unknownCapabilityCode(toolName));
-    throw new Error(unknownCapabilityMessage(toolName));
+    throw new ToolError(unknownCapabilityMessage(toolName));
   }
   const inputMaxBytes = target.entry.inputMaxBytes ?? INPUT_MAX_BYTES;
   if (
@@ -225,18 +226,20 @@ async function executeCall(
     Buffer.byteLength(JSON.stringify(callInput)) > inputMaxBytes
   ) {
     rejectExecute(options, toolCallId, { action: 'call', tool: toolName, input: callInput }, 'arguments_too_large');
-    throw new Error(`execute.call input exceeds ${inputMaxBytes / 1_024} KiB`);
+    throw new ToolError(`execute.call input exceeds ${inputMaxBytes / 1_024} KiB`);
   }
   if (!target.validator.Check(callInput)) {
     rejectExecute(options, toolCallId, { action: 'call', tool: toolName, input: callInput }, 'invalid_arguments');
-    throw new Error(`execute.call input does not match the schema of ${toolName}`);
+    throw new ToolError(`execute.call input does not match the schema of ${toolName}`);
   }
   const audit = options.audit.start(toolCallId, 'execute', argumentsJson, target.entry.sideEffect);
   try {
     // Capabilities are not required to honour the signal (alarm ignores it), so
     // a call queued before the run was cancelled must stop here, before any side
     // effect, and be audited as aborted.
-    signal?.throwIfAborted();
+    if (signal?.aborted === true) {
+      throw new ToolError('This operation was aborted');
+    }
     const result = await target.entry.tool.execute(`${toolCallId}:${toolName}`, callInput, signal);
     // Text payload: bounded and truncated. Reference payload: conversation-scoped
     // tokens from details.refs. Pictures: the runtime-minted tool images the
@@ -268,10 +271,12 @@ async function executeCall(
     audit.succeed(text, images.length === 0 ? undefined : { resultContentJson: JSON.stringify({ content, details }) });
     return { content, details };
   } catch (error) {
-    const code = signal?.aborted === true ? 'aborted' : 'capability_error';
-    audit.fail(code);
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`execute.call ${toolName} failed: ${message}`);
+    const expected = error instanceof ToolError;
+    audit.fail(signal?.aborted === true ? 'aborted' : expected ? 'capability_error' : INTERNAL_TOOL_ERROR_CODE);
+    if (expected) {
+      throw new ToolError(`execute.call ${toolName} failed: ${error.message}`, { cause: error.cause });
+    }
+    throw error;
   }
 }
 

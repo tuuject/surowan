@@ -3,6 +3,7 @@
  * configuration checks they run before recording a synthesized send.
  */
 
+import { ToolError } from '../../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { Static } from 'typebox';
 import { SEND_REPLY_MAX_PARTS, type SendInputSchema } from '../../capabilities/send/index.ts';
@@ -24,7 +25,7 @@ export function replaySendTool(definition: ReplayToolDefinition, state: ReplaySt
     execute: async (toolCallId, params, signal) => {
       signal?.throwIfAborted();
       if (!SendInputValidator.Check(params)) {
-        throw new Error('send input does not match the tool schema');
+        throw new ToolError('send input does not match the tool schema');
       }
       const strategy = effectiveEmptyTextStrategy(state.options);
       if (strategy === 'silent_success' && isMissingTextSend(params)) {
@@ -66,7 +67,7 @@ export function replaySendReplyTool(definition: ReplayToolDefinition, state: Rep
     execute: async (toolCallId, params, signal) => {
       signal?.throwIfAborted();
       if (!SendReplyInputValidator.Check(params)) {
-        throw new Error(`send_reply input does not match the tool schema (2 to ${SEND_REPLY_MAX_PARTS} parts)`);
+        throw new ToolError(`send_reply input does not match the tool schema (2 to ${SEND_REPLY_MAX_PARTS} parts)`);
       }
       const replyTo = typeof params.reply_to_message_id === 'string' ? params.reply_to_message_id : undefined;
       const strategy = effectiveEmptyTextStrategy(state.options);
@@ -127,14 +128,14 @@ export function replaySendReplyTool(definition: ReplayToolDefinition, state: Rep
 function checkReplaySend(input: Static<typeof SendInputSchema>, state: ReplayState, label: string): void {
   const narrowed = narrowSendInput(input);
   if ('problem' in narrowed) {
-    throw new Error(`${label} input does not match its kind: ${narrowed.problem}`);
+    throw new ToolError(`${label} input does not match its kind: ${narrowed.problem}`);
   }
   if (typeof input.text === 'string') {
     if (input.text.length > (state.options.maxTextLength ?? 4_096)) {
-      throw new Error(`${label} text exceeds the current configured length limit`);
+      throw new ToolError(`${label} text exceeds the current configured length limit`);
     }
     if (state.options.disallowBlankLines === true && /\n\s*\n/.test(input.text)) {
-      throw new Error(`${label} text contains blank lines disallowed by current configuration`);
+      throw new ToolError(`${label} text contains blank lines disallowed by current configuration`);
     }
   }
   if (
@@ -142,7 +143,7 @@ function checkReplaySend(input: Static<typeof SendInputSchema>, state: ReplaySta
     state.options.replyMessageIds !== undefined &&
     !state.options.replyMessageIds.has(input.reply_to_message_id)
   ) {
-    throw new Error('reply_to_message_id is not visible in this scene');
+    throw new ToolError('reply_to_message_id is not visible in this scene');
   }
 }
 
@@ -169,7 +170,7 @@ function checkReplayNotDuplicate(inputs: readonly Static<typeof SendInputSchema>
         state.burnedContentKeys.add(burned);
       }
       guard.onRejected();
-      throw new Error('Not sent: send_duplicate. This exact message was already published in this scene.');
+      throw new ToolError('Not sent: send_duplicate. This exact message was already published in this scene.');
     }
     sent.add(key);
   }
@@ -194,7 +195,7 @@ function checkReplayNotRepeatingPrevious(inputs: readonly Static<typeof SendInpu
         state.burnedContentKeys.add(key);
       }
       guard.onRejected();
-      throw new Error('Not sent: send_duplicate. The message right before it already published this content.');
+      throw new ToolError('Not sent: send_duplicate. The message right before it already published this content.');
     }
     previous = key;
   }
@@ -228,7 +229,7 @@ function checkReplayNotBypassed(inputs: readonly Static<typeof SendInputSchema>[
     const key = replayContentKey(input);
     if (key !== null && state.burnedContentKeys.has(key)) {
       state.options.duplicateSendGuard?.onRejected();
-      throw new Error(
+      throw new ToolError(
         'Not sent: send_bypass. This exact message was already rejected by the reply policy in this scene.',
       );
     }
@@ -245,7 +246,7 @@ function checkReplayReplyUnused(input: Record<string, unknown>, state: ReplaySta
     if (key !== null) {
       state.burnedContentKeys.add(key);
     }
-    throw new Error('Not sent: reply_already_sent. This message has already been replied to in this scene.');
+    throw new ToolError('Not sent: reply_already_sent. This message has already been replied to in this scene.');
   }
 }
 

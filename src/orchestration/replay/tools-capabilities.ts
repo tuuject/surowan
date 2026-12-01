@@ -4,6 +4,7 @@
  * image surface.
  */
 
+import { ToolError } from '../../platform/tool-error.ts';
 import { randomUUID } from 'node:crypto';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { capability, type ExecutableCapability } from '../../capabilities/execute-tool.ts';
@@ -36,7 +37,7 @@ export function replayZzzTool(definition: ReplayToolDefinition, dispatches: Repl
     execute: async (toolCallId, params, signal) => {
       signal?.throwIfAborted();
       if (!ZzzInputValidator.Check(params)) {
-        throw new Error('zzz input does not match the tool schema');
+        throw new ToolError('zzz input does not match the tool schema');
       }
       dispatches.push({ tool_call_id: toolCallId, tool_name: 'zzz', mode: 'synthetic' });
       const now = new Date();
@@ -90,7 +91,7 @@ export function replayBlockedTool(definition: ReplayToolDefinition, dispatches: 
     execute: async (toolCallId, _params, signal) => {
       signal?.throwIfAborted();
       dispatches.push({ tool_call_id: toolCallId, tool_name: definition.name, mode: 'blocked' });
-      throw new Error(`scene test blocks tool ${definition.name}: no production executor is wired`);
+      throw new ToolError(`scene test blocks tool ${definition.name}: no production executor is wired`);
     },
   };
 }
@@ -116,7 +117,7 @@ export function replayCapability(definition: ReplayToolDefinition, state: Replay
         execute: async (id, params, signal) => {
           const input = params as { image_ref?: unknown };
           if (typeof input.image_ref !== 'string') {
-            throw new Error('read_image input does not match the tool schema');
+            throw new ToolError('read_image input does not match the tool schema');
           }
           signal?.throwIfAborted();
           const image =
@@ -204,10 +205,10 @@ function replayUpdateMemoTool(definition: ReplayToolDefinition, state: ReplaySta
       const existing = state.memories.get(input.id);
       const now = new Date();
       if (existing === undefined || !isMemoActive(existing, now)) {
-        throw new Error('Memory not found in this Chat');
+        throw new ToolError('Memory not found in this Chat');
       }
       if (!state.memoryReads.has(input.id)) {
-        throw new Error('Read this memory with read_memory before modifying it');
+        throw new ToolError('Read this memory with read_memory before modifying it');
       }
       const expiresAt =
         input.ttl_seconds === undefined
@@ -269,7 +270,7 @@ function replaySaveMemoImageTool(
       signal?.throwIfAborted();
       const input = checkedInput(SaveMemoImageInputValidator, params, 'save_memo_image');
       if (!input.image_ref.startsWith('img_')) {
-        throw new Error('image_ref is not visible in this conversation context');
+        throw new ToolError('image_ref is not visible in this conversation context');
       }
       const image = await readImage(input.image_ref, signal ?? new AbortController().signal);
       signal?.throwIfAborted();
@@ -291,7 +292,7 @@ function replayAlarmTool(definition: ReplayToolDefinition, state: ReplayState): 
       const input = checkedInput(AlarmInputValidator, params, 'alarm');
       const scheduledAt = new Date(input.datetime);
       if (Number.isNaN(scheduledAt.getTime())) {
-        throw new Error('alarm datetime is invalid');
+        throw new ToolError('alarm datetime is invalid');
       }
       const scheduledIso = scheduledAt.toISOString();
       state.nextAlarmId += 1n;
@@ -332,7 +333,7 @@ function replayDeleteAlarmTool(definition: ReplayToolDefinition, state: ReplaySt
       signal?.throwIfAborted();
       const input = checkedInput(DeleteAlarmInputValidator, params, 'delete_alarm');
       if (!state.alarms.delete(input.id)) {
-        throw new Error('alarm not found');
+        throw new ToolError('alarm not found');
       }
       const cancelledAt = new Date().toISOString();
       return {
@@ -424,7 +425,7 @@ function replayBlockedCapability(definition: ReplayToolDefinition): ExecutableCa
       ...replayToolBase(definition),
       execute: async (_toolCallId, _params, signal) => {
         signal?.throwIfAborted();
-        throw new Error(`replay blocks capability ${definition.name}: no production executor is wired`);
+        throw new ToolError(`replay blocks capability ${definition.name}: no production executor is wired`);
       },
     },
     false,
@@ -473,7 +474,7 @@ function recordExecuteDispatch(
 
 export function checkedInput<T>(validator: { Check(value: unknown): value is T }, value: unknown, toolName: string): T {
   if (!validator.Check(value)) {
-    throw new Error(`${toolName} input does not match the tool schema`);
+    throw new ToolError(`${toolName} input does not match the tool schema`);
   }
   return value;
 }

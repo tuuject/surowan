@@ -1,3 +1,4 @@
+import { ToolError } from '../../../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { finishToolCall, startToolCall } from '../../../store/store.ts';
 import { type MemoEntry, ReadMemoryInputSchema, SearchMemoryInputSchema } from '../index.ts';
@@ -66,7 +67,7 @@ function createReadTool(env: MemoReadEnvironment): AgentTool<typeof ReadMemoryIn
         const entry = env.memoPad.get(input.id, env.context.internalChatId);
         if (entry === undefined || (entry.expiresAt !== null && Date.parse(entry.expiresAt) <= Date.now())) {
           finishToolCall(env.store.orm, toolId, 'error', null, 'memo_not_found');
-          throw new Error('Memory not found in this Chat');
+          throw new ToolError('Memory not found in this Chat');
         }
         env.context.memoReads.markRead(entry.id, entry.updatedAt);
         finishToolCall(env.store.orm, toolId, 'success', `memory_id=${entry.id}`, null);

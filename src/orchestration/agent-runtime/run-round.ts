@@ -1,6 +1,7 @@
 import type { AgentContext, AgentMessage } from '@earendil-works/pi-agent-core';
 import { isLowDailyTokenBudget } from '../../store/sleep.ts';
 import { estimateTextTokens } from '../../platform/token-estimate.ts';
+import { guardToolExecution } from '../tool-execution.ts';
 import {
   deferCollectingBucket,
   estimateToolDefinitionTokens,
@@ -173,7 +174,7 @@ export function createRoundControl(scope: RunScope, run: AgentRun): RoundControl
     run.zzzExposed = shouldExposeZzz;
     const nextTools = (turnContext.tools ?? tools).filter((tool) => tool.name !== 'zzz');
     if (shouldExposeZzz && zzz !== undefined) {
-      nextTools.push(zzz);
+      nextTools.push(guardToolExecution(zzz, services.secrets, { invocation_id: invocationId.toString() }));
       logZzzExposure(invocationId, scopeChatId(identity), budget);
       state.estimatedInputTokens += estimateToolDefinitionTokens(zzz);
     }

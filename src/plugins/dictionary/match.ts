@@ -1,3 +1,4 @@
+import { ToolError } from '../../platform/tool-error.ts';
 import type { DictionaryDraft } from './tools.ts';
 
 export const DICTIONARY_TERM_MAX_LENGTH = 200;
@@ -6,7 +7,7 @@ export const DICTIONARY_ALIAS_MAX_LENGTH = 200;
 export const DICTIONARY_MAX_ALIASES = 50;
 
 /** Validation/dispatch failure with a stable code the API and tools report. */
-export class DictionaryError extends Error {
+export class DictionaryError extends ToolError {
   readonly code: string;
 
   constructor(code: string, message: string) {

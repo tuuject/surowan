@@ -184,6 +184,7 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `media/media.test.ts` | 图片标准化、缓存和 Vision reasoning、换 vision 模型后按新 `analysis_version` 重新分析；下载客户端把 content-length 与流式超限统一类型化为 `MediaTooLargeError`，并在 `getFile` 挂起时立即中止而迟到响应不写文件 |
 | `media/member-profile.test.ts` | `read_member_profile` 的两端：Telegram 侧读本 Conversation 里出现过的成员（`standing`/`custom_title`、私聊 `bio`、最大尺寸头像转成工具图片并提供标记），未出现过的 uid 在任何 Bot API 调用前被拒绝；隐藏资料/`getChatMember` 无权限只降级字段不失败；头像无法规范化时报告 `unavailable (...)` 而不是整体失败；房间侧只给显示名、角色、加入时间与裸 `member_<n>` 形式，跨房间 id 与不存在的 id 都返回未找到 |
 | `agent/runtime-member-profile.test.ts` | 真实 Invocation 里原语进入模型注册表、头像在 provider 请求中成为 image block、canonical history 只留 `toolImages` 引用不留 base64；没有资料读取器的宿主仍保留该原语，调用时返回 `profile_unavailable` |
+| `agent/runtime-tool-call-ids.test.ts` | 真实 runtime 内同一 provider ID 跨 turn 和 Invocation 复用时，审计、canonical 配对、Context 引用与下轮请求一致；SQLite 工具审计写入失败时模型只见稳定错误文案，日志可按调用 ID 排查；预期的发送拒绝和能力错误沿用原文 |
 | `agent/runtime-web-fetch-image.test.ts` | 真实 Invocation 里模型经 `execute` 读网页、按 Markdown 图片链接带 `referer` 取图：provider 请求里该结果是「封套 + 标签 + image block」，canonical history 的 execute `details.toolImages` 只留引用、封套文本不含标记，外层与内层 `tool_calls` 都写 `result_content_json`，资产归属本 Chat |
 | `schema/migrations-tool-images.test.ts` | `051` 把 050 写下的 `details.mcpImages` 与 `[MCP image …]` 就地改写成 `toolImages`/`[image …]`，升级后旧工具结果仍可解码、审计行同步改写 |
 | `schema/migrations-group-memory-lanes.test.ts` | `054` 把旧水位行迁成空闲 live lane（运行中的认领清掉、退避保留）、摘要原样保留且上限变为 200、backfill 必须有终点、外键完整 |

@@ -178,6 +178,7 @@ T+94   若期间再没有新 Bucket 到期，空闲等待耗尽，I 结束
 - 只有 `user`、`assistant`、`toolResult` 三种 role 进入 canonical history，写入时机是 `message_end`；每条记录产出它的 `invocation_id`。
 - 过滤：`stopReason` 为 `error`/`aborted` 的 assistant 消息不写入，内容全空的 assistant 消息不写入（Pi 的 provider 层会静默丢弃它们或在失败时 push 一条空 assistant）。
 - 完整 `AgentMessage` JSON 入库（含 `toolCallId`、`toolName`、`arguments`、thinking signature），因此可原样回放；内联图片块不入库，历史图片靠 `img_` 引用按需 `read_image`。
+- 生产和重放在 provider 流交给 Pi 之前为每个新调用分配 `surowan_` 加 32 位十六进制 UUID 的 ID。Partial 事件和终态共用它，后续请求、canonical history、工具结果和审计都按该 ID 配对。顶层审计行另外保存 `provider_tool_call_id`，供排查上游行为。
 - 编解码必须对 Provider 能产出的任何消息成对成立：`usage` 是原样抄写 Provider 的报告，因此宽松接受未知计数（OpenRouter 的 `reasoning`、Anthropic 的 `cacheWrite1h` 拆分）；`content` 块与消息信封是逐字段投影，仍严格校验。**一行解不开不只是坏行**：它的整段保留窗口都无法播种，该 Conversation 之后每次 Invocation 都会在第一次模型调用之前失败，直到有人手动清历史——因此解码器只在真正缺字段时报错，运行时的异常也必须落日志（见下）。
 - `agent_messages` 表继续保存摊平的文本审计，供面板阅读；`context_messages` 才是可回放的 canonical history。
 
@@ -346,6 +347,8 @@ Invocation 结束时 Agent 实例可以留在 `ConversationRuntime` 缓存里供
 运行时抛出的异常（播种 canonical history 失败等）由 Scheduler 记为 `state = failed`、`completion_reason = invocation_error`，异常消息与堆栈以 `agent_invocation_error` 日志落盘——`completion_reason` 是 outcome 词表而不是错误类名，只有日志里才有“为什么”。同一条异常会把该 Invocation 消费的 Bucket 一起置为 `failed`，不会留下悬空的运行中 Bucket。`invocation_error` 意味着代码或存储层出问题，`model_error` 才是 Provider 侧问题。
 
 限制来自配置：全局每日 Token 预算、`agent.rate_limits`（`turns_per_injection`、`sends_per_window`/`window_seconds`）、`agent.context.max_wall_clock_seconds` 与全局并发（`tool_calls_used` 仅作审计统计，不再按次数终止）。除该全局 Token 预算外没有其它每日配额：Chat 不限每日 Invocation 数，MCP Tool 不限每日调用数。模型调用与 Tool Call 分别写入审计；`execute` 每次调用有自己的 `tool_calls` 行，dispatch 到的内部能力还会各自再写一行，因此一次 `execute.call` 在审计里是两条可关联记录（外层 `tool_call_id` 与内层 `<id>:<tool>`）。`add_memo`/`update_memo`/`delete_memo`/`save_memo_image` 是持久化副作用，按 Chat 隔离；`send` 仍是模型驱动的 Telegram 输出的唯一边界。
+
+工具执行边界把意外异常转成稳定的工具失败文案，并在 `tool_execution_failed` 日志记录调用 ID、工具名称和经 SecretStore 脱敏的异常。工具主动给出的拒绝和失败提示沿用原文。
 
 ## Skills 与受控能力调用
 

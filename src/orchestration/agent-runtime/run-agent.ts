@@ -19,6 +19,7 @@ import { scopeChatId } from './observability.ts';
 import { createCachedAgent, estimateInputTokens, lastStickerCatalog } from './transcript.ts';
 import type { CachedConversationAgent } from '../conversation-runtime.ts';
 import { attachBucketToInvocation } from '../invocation-queue/index.ts';
+import { guardToolExecution } from '../tool-execution.ts';
 
 /**
  * Opens the run: binds the tool set, resolves the cached agent for this
@@ -141,7 +142,10 @@ export function createAgentRun(scope: RunScope, zzzExposed: boolean): AgentRun {
         state.consecutiveSilentSends = outcome === 'silent' ? state.consecutiveSilentSends + 1 : 0;
       },
     );
-  const tools = applyToolSchemaKeywords(buildToolsFor(contextState, zzzExposed), toolSchemaKeywords);
+  const auditRun = { invocation_id: invocationId.toString() };
+  const tools = applyToolSchemaKeywords(buildToolsFor(contextState, zzzExposed), toolSchemaKeywords).map((tool) =>
+    guardToolExecution(tool, services.secrets, auditRun),
+  );
   validateToolRegistry(tools, model.contextWindow);
   const toolDefinitionCharacters = estimateToolRegistryCharacters(tools);
   const toolDefinitionTokens = estimateToolRegistryTokens(tools);

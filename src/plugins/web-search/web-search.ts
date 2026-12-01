@@ -2,6 +2,7 @@ import type { AgentTool } from '@earendil-works/pi-agent-core';
 import Type from 'typebox';
 import type { RawConfig } from '../../platform/config/index.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
+import { INTERNAL_TOOL_ERROR_CODE, ToolError } from '../../platform/tool-error.ts';
 import { resolveSearchEngines, type ResolvedSearchEngine, type SearchProviderRule } from '../../platform/web-search.ts';
 import type { ToolAudit } from '../../store/tool-audit.ts';
 import { WebSearchError } from './errors.ts';
@@ -160,7 +161,7 @@ export function createWebSearchTool(
           },
         };
       } catch (error) {
-        const code = error instanceof WebSearchError ? error.code : 'network_error';
+        const code = error instanceof WebSearchError ? error.code : INTERNAL_TOOL_ERROR_CODE;
         if (record === undefined) {
           options.audit.reject(
             toolCallId,
@@ -176,10 +177,12 @@ export function createWebSearchTool(
         } else {
           record.fail(code);
         }
-        // A transport error can echo request headers, so the credential is
-        // scrubbed before the message reaches the model.
-        const message = error instanceof Error ? error.message : String(error);
-        throw new Error(`web_search failed: ${options.secrets?.redact(message) ?? message}`);
+        if (error instanceof WebSearchError) {
+          // Transport errors can echo request headers.
+          const message = options.secrets?.redact(error.message) ?? error.message;
+          throw new ToolError(`web_search failed: ${message}`);
+        }
+        throw error;
       }
     },
   };

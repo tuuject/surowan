@@ -1,4 +1,5 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
+import { ToolError } from '../platform/tool-error.ts';
 import Type from 'typebox';
 import type { InvocationContext } from '../platform/invocation-context.ts';
 import { SystemResourceError, type SystemResources } from '../platform/system-resources.ts';
@@ -92,11 +93,10 @@ export function createReadTool(
       } catch (error) {
         const code = error instanceof SystemResourceError ? error.code : 'read_error';
         finishToolCall(options.store.orm, auditId, 'error', null, code, { startedAt, pendingOnly: true });
-        throw new Error(
-          error instanceof SystemResourceError
-            ? `read failed: ${error.code} (${error.message})`
-            : `read failed: ${code}`,
-        );
+        if (error instanceof SystemResourceError) {
+          throw new ToolError(`read failed: ${error.code} (${error.message})`);
+        }
+        throw error;
       }
     },
   };

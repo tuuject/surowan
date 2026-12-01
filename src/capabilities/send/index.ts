@@ -1,6 +1,7 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { eq } from 'drizzle-orm';
 import Type from 'typebox';
+import { INTERNAL_TOOL_ERROR_CODE, INTERNAL_TOOL_ERROR_TEXT, ToolError } from '../../platform/tool-error.ts';
 import { toolCalls } from '../../store/schema/index.ts';
 import { finishToolCall, startToolCall } from '../../store/store.ts';
 import { recentSendCount } from './guards.ts';
@@ -159,7 +160,7 @@ export function createSendReplyTool(
       const outgoingNumbers = parts.flatMap((_part, index) => (skipped.has(index) ? [] : [index + 1]));
       const reject = (errorCode: string, message: string): never => {
         recordRejectedSend(environment, toolCallId, input, errorCode, 'send_reply');
-        throw new Error(`Nothing was sent: ${message}`);
+        throw new ToolError(`Nothing was sent: ${message}`);
       };
       if (input.parts.length < 2 || input.parts.length > SEND_REPLY_MAX_PARTS) {
         reject('send_input_invalid', `send_reply takes 2 to ${SEND_REPLY_MAX_PARTS} parts; use send for one message`);
@@ -230,25 +231,32 @@ export function createSendReplyTool(
             .from(toolCalls)
             .where(eq(toolCalls.toolCallId, partCallId))
             .get();
+          const expected = error instanceof ToolError;
           finishToolCall(
             environment.store.orm,
             auditId,
             'error',
             sent.length === 0 ? null : sentMessagesResult(environment.host, sent),
-            failed?.errorCode ?? 'send_error',
+            failed?.errorCode ?? (expected ? 'send_error' : INTERNAL_TOOL_ERROR_CODE),
             { startedAt },
           );
-          const reason = error instanceof Error ? error.message : String(error);
           if (sent.length === 0) {
-            throw new Error(`Nothing was sent: part ${index + 1} failed. ${reason}`);
+            if (expected) {
+              throw new ToolError(`Nothing was sent: part ${index + 1} failed. ${error.message}`, {
+                cause: error.cause,
+              });
+            }
+            throw error;
           }
+          const reason = expected ? error.message : INTERNAL_TOOL_ERROR_TEXT;
           // A silent part before this one published nothing, so name only
           // the parts that really went out.
           const publishedParts =
             sentNumbers.length === index ? `Parts 1-${index} were` : `Part(s) ${sentNumbers.join(', ')} were`;
           const rest = input.parts.length - index - 1;
-          throw new Error(
+          throw new ToolError(
             `${publishedParts} published as Telegram messages ${sent.join(', ')}; do not send them again. Part ${index + 1} failed: ${reason}${rest > 0 ? ` The remaining ${rest} part(s) were not attempted.` : ''}`,
+            { cause: expected ? error.cause : error },
           );
         }
       }

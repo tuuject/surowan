@@ -1,3 +1,4 @@
+import { ToolError } from '../../platform/tool-error.ts';
 import { setTimeout as delay } from 'node:timers/promises';
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import type { InvocationContext } from '../../platform/invocation-context.ts';
@@ -43,16 +44,16 @@ export async function executeMcpTool(
 ): Promise<McpToolResult> {
   if (invocationDeadline <= Date.now()) {
     recordRejectedCall(deps.store, context.invocationId, toolCallId, definition, input, 'invocation_timeout');
-    throw new Error('Invocation deadline reached before MCP tool call');
+    throw new ToolError('Invocation deadline reached before MCP tool call');
   }
   if (!definition.validator.Check(input)) {
     recordRejectedCall(deps.store, context.invocationId, toolCallId, definition, input, 'invalid_arguments');
-    throw new Error('MCP tool arguments do not match the configured schema');
+    throw new ToolError('MCP tool arguments do not match the configured schema');
   }
   const argumentsJson = JSON.stringify(input);
   if (Buffer.byteLength(argumentsJson) > ARGUMENT_MAX_BYTES) {
     recordRejectedCall(deps.store, context.invocationId, toolCallId, definition, input, 'arguments_too_large');
-    throw new Error('MCP tool arguments exceed 32 KiB');
+    throw new ToolError('MCP tool arguments exceed 32 KiB');
   }
   // A call goes to the instance that handed out this definition. A stopped or
   // replaced instance may still be held by a run that outlived its fence; that
@@ -61,14 +62,16 @@ export async function executeMcpTool(
   const server = definition.server;
   if (!deps.isCurrent(server)) {
     recordRejectedCall(deps.store, context.invocationId, toolCallId, definition, input, 'server_replaced');
-    throw new Error(`MCP server ${definition.serverAlias} was replaced; call ${definition.originalName} again`);
+    throw new ToolError(`MCP server ${definition.serverAlias} was replaced; call ${definition.originalName} again`);
   }
   if (server.state !== 'ready' || server.client === undefined) {
     // A definite refusal like `server_replaced`: nothing was sent, so the
     // audit is `error`, not `outcome_unknown`, and the refusal itself must
     // not degrade or re-arm a server that is already retrying.
     recordRejectedCall(deps.store, context.invocationId, toolCallId, definition, input, 'server_unavailable');
-    throw new Error(`MCP server ${definition.serverAlias} is unavailable; call ${definition.originalName} again later`);
+    throw new ToolError(
+      `MCP server ${definition.serverAlias} is unavailable; call ${definition.originalName} again later`,
+    );
   }
   const auditId = startToolCall(
     deps.store.orm,
@@ -87,7 +90,7 @@ export async function executeMcpTool(
       startedAt,
       pendingOnly: true,
     });
-    throw new Error('MCP tool call aborted before request');
+    throw new ToolError('MCP tool call aborted before request');
   }
   let received = false;
   try {
@@ -140,7 +143,9 @@ export async function executeMcpTool(
         startedAt,
         pendingOnly: true,
       });
-      throw new Error('MCP tool executed, but its result could not be processed; do not repeat side effects');
+      throw new ToolError('MCP tool executed, but its result could not be processed; do not repeat side effects', {
+        cause: error,
+      });
     }
     if (error instanceof McpTransportUnavailableError) {
       // The server dropped while this call waited on the semaphore (or lost
@@ -150,7 +155,7 @@ export async function executeMcpTool(
         startedAt,
         pendingOnly: true,
       });
-      throw new Error(
+      throw new ToolError(
         `MCP server ${definition.serverAlias} is unavailable; call ${definition.originalName} again later`,
       );
     }
@@ -174,7 +179,7 @@ export async function executeMcpTool(
       deps.setState(server, 'degraded', errorCode, error);
       deps.scheduleReconnect(server);
     }
-    throw new Error(`MCP tool ${definition.exposedName} failed: ${errorCode}`);
+    throw new ToolError(`MCP tool ${definition.exposedName} failed: ${errorCode}`);
   } finally {
     release();
   }

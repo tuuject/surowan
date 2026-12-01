@@ -1,6 +1,7 @@
+import { ToolError } from '../../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { AgentAssetSummary, PublicModel } from '@surowan/image-service';
-import { scanReferences } from '@surowan/image-service';
+import { AppError, scanReferences } from '@surowan/image-service';
 import Type from 'typebox';
 import { Compile } from 'typebox/compile';
 import type { InvocationScope } from '../plugin.ts';
@@ -83,7 +84,7 @@ export function imageModelPage(models: readonly PublicModel[], offset = 0) {
       return result;
     }
     if (page.length <= 1) {
-      throw new Error('Image model metadata is too large to list; shorten its name, route or capabilities');
+      throw new ToolError('Image model metadata is too large to list; shorten its name, route or capabilities');
     }
     page.pop();
   }
@@ -107,11 +108,11 @@ export function createListImageModelsTool(
       const argumentsJson = JSON.stringify(input);
       if (!listInputValidator.Check(input)) {
         scope.audit.reject(toolCallId, 'list_image_models', argumentsJson, false, 'list_image_models_input_invalid');
-        throw new Error('list_image_models input is invalid');
+        throw new ToolError('list_image_models input is invalid');
       }
       if (!bridge.enabledFor(scope.context.conversationId)) {
         scope.audit.reject(toolCallId, 'list_image_models', argumentsJson, false, 'image_generation_disabled');
-        throw new Error('image generation is not enabled');
+        throw new ToolError('image generation is not enabled');
       }
       const audit = scope.audit.start(toolCallId, 'list_image_models', argumentsJson, false);
       try {
@@ -162,7 +163,7 @@ export function agentAssetPage(
       return result;
     }
     if (page.length <= 1) {
-      throw new Error('Image asset metadata is too large to list; shorten its name, description or keywords');
+      throw new ToolError('Image asset metadata is too large to list; shorten its name, description or keywords');
     }
     page = page.slice(0, page.length - 1);
   }
@@ -192,11 +193,11 @@ export function createSearchImageAssetsTool(
           false,
           'search_image_assets_input_invalid',
         );
-        throw new Error('search_image_assets input is invalid');
+        throw new ToolError('search_image_assets input is invalid');
       }
       if (!bridge.enabledFor(scope.context.conversationId)) {
         scope.audit.reject(toolCallId, 'search_image_assets', argumentsJson, false, 'image_generation_disabled');
-        throw new Error('image generation is not enabled');
+        throw new ToolError('image generation is not enabled');
       }
       const audit = scope.audit.start(toolCallId, 'search_image_assets', argumentsJson, false);
       try {
@@ -234,18 +235,18 @@ export function createImageGenerateTool(
       const argumentsJson = JSON.stringify(input);
       if (!inputValidator.Check(input)) {
         scope.audit.reject(toolCallId, 'image_generate', argumentsJson, true, 'image_generate_input_invalid');
-        throw new Error('image_generate input is invalid');
+        throw new ToolError('image_generate input is invalid');
       }
       if (bridge === undefined || !bridge.enabledFor(scope.context.conversationId)) {
         scope.audit.reject(toolCallId, 'image_generate', argumentsJson, true, 'image_generation_disabled');
-        throw new Error('image generation is not enabled');
+        throw new ToolError('image generation is not enabled');
       }
       const inputMediaIds: bigint[] = [];
       for (const ref of input.input_image_refs ?? []) {
         const mediaId = scope.resolveMedia?.(ref);
         if (mediaId === undefined) {
           scope.audit.reject(toolCallId, 'image_generate', argumentsJson, true, 'image_input_ref_unauthorized');
-          throw new Error(`input image reference ${ref} is not authorized in this conversation`);
+          throw new ToolError(`input image reference ${ref} is not authorized in this conversation`);
         }
         inputMediaIds.push(mediaId);
       }
@@ -257,7 +258,7 @@ export function createImageGenerateTool(
         const assetId = id.toLowerCase();
         if (bridge.agentAsset(assetId) === null) {
           scope.audit.reject(toolCallId, 'image_generate', argumentsJson, true, 'image_asset_unauthorized');
-          throw new Error(`library image asset ${assetId} is not available to the agent`);
+          throw new ToolError(`library image asset ${assetId} is not available to the agent`);
         }
         libraryAssetIds.push(assetId);
       }
@@ -271,7 +272,7 @@ export function createImageGenerateTool(
       for (const reference of inlineReferences) {
         if (reference.kind === 'image' && bridge.agentAsset(reference.id) === null) {
           scope.audit.reject(toolCallId, 'image_generate', argumentsJson, true, 'image_asset_unauthorized');
-          throw new Error(`library image asset ${reference.id} is not available to the agent`);
+          throw new ToolError(`library image asset ${reference.id} is not available to the agent`);
         }
       }
       const audit = scope.audit.start(toolCallId, 'image_generate', argumentsJson, true);
@@ -314,9 +315,12 @@ export function createImageGenerateTool(
         const quota = error instanceof Error && error.name === 'TaskQuotaError';
         audit.fail(quota ? 'image_generate_quota_exceeded' : 'image_generate_error');
         if (quota) {
-          throw new Error(
+          throw new ToolError(
             `${IMAGE_GENERATE_MAX_IN_PROGRESS} image generations from this invocation are still in progress. This is a limit on parallel work, not a used-up quota, and it frees as soon as one of them settles. Nothing was submitted or queued for this request: finish this turn, and when a completion receipt arrives, call image_generate again for it yourself. You MAY tell the user it will follow once a current picture finishes; you MUST NOT say the quota is used up or that image generation is unavailable.`,
           );
+        }
+        if (error instanceof AppError) {
+          throw new ToolError(error.message);
         }
         throw error;
       }

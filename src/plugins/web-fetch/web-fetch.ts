@@ -1,5 +1,6 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import Type from 'typebox';
+import { INTERNAL_TOOL_ERROR_CODE, ToolError } from '../../platform/tool-error.ts';
 import { type ToolImageReference, toolImageMarker } from '../../platform/tool-images.ts';
 import type { ToolAudit } from '../../store/tool-audit.ts';
 import { type AddressPolicy, defaultResolveHostname, type ResolveHostname } from './address.ts';
@@ -194,8 +195,11 @@ export function createWebFetchTool(
         };
       } catch (error) {
         const failure = normalizeError(error, outerSignal, timeoutSignal);
-        audit.fail(failure.code);
-        throw new Error(`web_fetch failed: ${failure.message}`);
+        audit.fail(failure?.code ?? INTERNAL_TOOL_ERROR_CODE);
+        if (failure !== undefined) {
+          throw new ToolError(`web_fetch failed: ${failure.message}`);
+        }
+        throw error;
       }
     },
   };
@@ -210,7 +214,7 @@ function normalizeError(
   error: unknown,
   outerSignal: AbortSignal | undefined,
   timeoutSignal: AbortSignal,
-): WebFetchError {
+): WebFetchError | undefined {
   if (error instanceof WebFetchError) {
     return error;
   }
@@ -220,5 +224,5 @@ function normalizeError(
   if (timeoutSignal.aborted) {
     return new WebFetchError('timeout', 'Request timed out');
   }
-  return new WebFetchError('network_error', error instanceof Error ? error.message : String(error));
+  return undefined;
 }

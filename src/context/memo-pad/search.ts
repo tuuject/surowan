@@ -1,3 +1,4 @@
+import { ToolError } from '../../platform/tool-error.ts';
 import { MEMO_SEARCH_DEFAULT_LIMIT, MEMO_SEARCH_MAX_LIMIT, type MemoEntry } from './index.ts';
 
 export interface SearchMemoInput {
@@ -22,7 +23,7 @@ export function searchMemoEntries<T extends SearchableMemo>(
   const from = input.from === undefined ? undefined : parsedDateBound(input.from, 'from');
   const to = input.to === undefined ? undefined : parsedDateBound(input.to, 'to');
   if (from !== undefined && to !== undefined && from > to) {
-    throw new Error('from must not be later than to');
+    throw new ToolError('from must not be later than to');
   }
   const keywords = [...new Set((input.keywords ?? []).map((keyword) => keyword.trim().toLowerCase()).filter(Boolean))];
   return entries
@@ -52,7 +53,7 @@ function parsedDateBound(value: string, field: 'from' | 'to'): string {
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
   const parsed = new Date(dateOnly && field === 'to' ? `${value}T23:59:59.999Z` : value);
   if (Number.isNaN(parsed.getTime())) {
-    throw new Error(`${field} is not a valid date`);
+    throw new ToolError(`${field} is not a valid date`);
   }
   return parsed.toISOString();
 }

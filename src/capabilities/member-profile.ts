@@ -5,7 +5,9 @@ import { hostExecutionProfile } from '../platform/host-profile.ts';
 import type { ImConversationRef } from '../platform/im-host/identity.ts';
 import type { ImMemberProfiles } from '../platform/im-host/profiles.ts';
 import type { InvocationContext } from '../platform/invocation-context.ts';
+import { ToolError } from '../platform/tool-error.ts';
 import { type ToolImageReference, toolImageMarker } from '../platform/tool-images.ts';
+import { LocalAssetRejected } from './media/local-assets.ts';
 import type { BusinessStore } from '../store/store.ts';
 import { finishToolCall, rejectToolCall, startToolCall } from '../store/store.ts';
 
@@ -74,7 +76,7 @@ export function createMemberProfileTool(
           false,
           'invalid_arguments',
         );
-        throw new Error('read_member_profile input does not match the tool schema');
+        throw new ToolError('read_member_profile input does not match the tool schema');
       }
       const profiles = options.profiles();
       if (profiles === undefined) {
@@ -87,7 +89,7 @@ export function createMemberProfileTool(
           false,
           'profile_unavailable',
         );
-        throw new Error('Member profiles are unavailable because this host is not connected');
+        throw new ToolError('Member profiles are unavailable because this host is not connected');
       }
       const auditId = startToolCall(
         store.orm,
@@ -123,7 +125,19 @@ export function createMemberProfileTool(
             // The profile itself is still worth reporting: a picture this
             // process cannot accept is a missing avatar, not a failed read.
             abort.throwIfAborted();
-            avatarNote = `unavailable (${error instanceof Error ? error.message : String(error)})`;
+            if (error instanceof LocalAssetRejected) {
+              avatarNote = `unavailable (${error.message})`;
+            } else {
+              avatarNote = 'unavailable';
+              console.error(
+                JSON.stringify({
+                  event: 'member_profile_avatar_storage_failed',
+                  invocation_id: context.invocationId.toString(),
+                  tool_call_id: toolCallId,
+                  at: new Date().toISOString(),
+                }),
+              );
+            }
           }
         }
         const text = JSON.stringify({
@@ -159,11 +173,10 @@ export function createMemberProfileTool(
           startedAt,
           pendingOnly: true,
         });
-        throw new Error(
-          aborted
-            ? 'read_member_profile was aborted'
-            : `read_member_profile failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        if (aborted) {
+          throw new ToolError('read_member_profile was aborted');
+        }
+        throw error;
       }
     },
   };

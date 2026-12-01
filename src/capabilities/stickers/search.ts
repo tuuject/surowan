@@ -1,4 +1,5 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
+import { ToolError } from '../../platform/tool-error.ts';
 import { and, eq, sql } from 'drizzle-orm';
 import Type from 'typebox';
 import type { CapabilityRefResolver, InvocationContext } from '../../platform/invocation-context.ts';
@@ -80,7 +81,7 @@ export function createStickerSearchTool(
                   .where(and(eq(stickerSets.alias, input.set), eq(stickerSets.configured, true)))
                   .get()?.id;
           if (input.set !== undefined && setId === undefined) {
-            throw new Error('Unknown or disabled sticker set alias');
+            throw new ToolError('Unknown or disabled sticker set alias');
           }
           rows = searchIndex(orm, input.query, setId, input.limit ?? 5);
         }
@@ -107,7 +108,7 @@ export function createStickerSearchTool(
         };
       } catch (error) {
         finishToolCall(orm, toolId, 'error', null, 'sticker_search_error', { startedAt: started });
-        throw new Error(error instanceof Error ? error.message : 'Sticker search failed');
+        throw error;
       }
     },
   };

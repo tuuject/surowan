@@ -48,6 +48,7 @@ export function getInvocation(orm: Orm, id: bigint): Record<string, unknown> | n
     .select({
       id: toolCalls.id,
       toolCallId: toolCalls.toolCallId,
+      providerToolCallId: toolCalls.providerToolCallId,
       toolName: toolCalls.toolName,
       argumentsJson: toolCalls.argumentsJson,
       resultText: toolCalls.resultText,
@@ -178,6 +179,7 @@ export function getInvocation(orm: Orm, id: bigint): Record<string, unknown> | n
     tool_calls: toolCallRows.map((row) => ({
       id: row.id.toString(),
       tool_call_id: row.toolCallId,
+      provider_tool_call_id: row.providerToolCallId,
       tool_name: row.toolName,
       arguments_json: row.argumentsJson,
       result_text: row.resultText,

@@ -49,10 +49,7 @@ export async function storeFetchedImage(
     if (error instanceof LocalAssetRejected) {
       throw new WebFetchError(`image_${error.reason}`, error.message);
     }
-    throw new WebFetchError(
-      'image_processing_failed',
-      `Image could not be decoded: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    throw error;
   }
 }
 
