@@ -1,7 +1,10 @@
+import { createHash } from 'node:crypto';
 import {
+  AppError,
   type GenerationActor,
   generationCreateSchema,
   imageCreateSchema,
+  IMAGE_PREVIEW_VERSION,
   imageUpdateSchema,
   listSchema,
   promptCreateSchema,
@@ -9,6 +12,7 @@ import {
 } from '@surowan/image-service';
 import type { ImageBridge } from '../../image/bridge/index.ts';
 import type { ImageService } from '../../image/service.ts';
+import { AsyncSemaphore } from '../../platform/concurrency.ts';
 
 /**
  * The Admin panel's image API: workspace (submit/resolve with an admin actor),
@@ -33,7 +37,14 @@ export interface ImageAdminContext {
 
 export type ImageAdminResponse =
   | { readonly kind: 'json'; readonly status: number; readonly body: unknown }
-  | { readonly kind: 'content'; readonly status: number; readonly bytes: Uint8Array; readonly mime: string };
+  | { readonly kind: 'not-modified'; readonly status: 304; readonly etag: string }
+  | {
+      readonly kind: 'content';
+      readonly status: number;
+      readonly bytes: Uint8Array;
+      readonly mime: string;
+      readonly etag?: string;
+    };
 
 export function adminActor(username: string): GenerationActor {
   return {
@@ -91,6 +102,57 @@ function errorResponse(error: unknown): ImageAdminResponse {
     return { kind: 'json', status: mapped.status, body: { error: mapped.code, message: mapped.message } };
   }
   return { kind: 'json', status: 500, body: { error: 'image_internal', message: '图片功能内部错误' } };
+}
+
+const previewSlots = new AsyncSemaphore(4);
+
+function matchesPreviewTag(header: string | null, etag: string): boolean {
+  // GET revalidation compares entity tags weakly; a quoted tag may contain a comma.
+  return (
+    header !== null &&
+    (header.trim() === '*' ||
+      [...header.matchAll(/(?:^|,)\s*(?:W\/)?("[^"]*")\s*(?=,|$)/g)].some((match) => match[1] === etag))
+  );
+}
+
+async function imagePreview(
+  images: ImageService['core']['images'],
+  id: string,
+  request: Request,
+): Promise<ImageAdminResponse> {
+  try {
+    const encode = await images.preparePreview(id);
+    const digest = createHash('sha256')
+      .update(JSON.stringify([id, 'preview', IMAGE_PREVIEW_VERSION]))
+      .digest('hex');
+    const etag = `"${digest}"`;
+    if (matchesPreviewTag(request.headers.get('if-none-match'), etag)) {
+      return { kind: 'not-modified', status: 304, etag };
+    }
+    const release = await previewSlots.acquire(request.signal);
+    try {
+      request.signal.throwIfAborted();
+      const bytes = await encode();
+      request.signal.throwIfAborted();
+      return { kind: 'content', status: 200, bytes, mime: 'image/webp', etag };
+    } finally {
+      // Sharp cannot be interrupted; keep the slot until encoding actually ends.
+      release();
+    }
+  } catch (error) {
+    if (request.signal.aborted) {
+      return { kind: 'json', status: 499, body: { error: 'image_preview_aborted', message: '图片预览请求已取消' } };
+    }
+    if (error instanceof AppError) {
+      if (error.code === 'not_found' || error.code === 'image_file_missing') {
+        return { kind: 'json', status: 404, body: { error: 'not_found', message: '图片不存在' } };
+      }
+      if (error.code === 'image_preview_failed') {
+        return { kind: 'json', status: 500, body: { error: error.code, message: error.message } };
+      }
+    }
+    throw error;
+  }
 }
 
 /** Prompt/generation bodies stay small; uploads carry a base64 payload. */
@@ -218,9 +280,17 @@ export function createImageAdminHandler(deps: ImageAdminDeps) {
         }
       }
       if (id !== undefined && action === 'content' && method === 'GET') {
+        const variants = url.searchParams.getAll('variant');
+        const variant = variants[0] ?? 'original';
+        if (variants.length > 1 || (variant !== 'original' && variant !== 'preview')) {
+          return { kind: 'json', status: 400, body: { error: 'invalid_query', message: '图片版本不合法' } };
+        }
+        if (variant === 'preview') {
+          return await imagePreview(core.images, id, request);
+        }
         try {
           const { asset, bytes } = core.images.readContent(id);
-          return { kind: 'content', status: 200, bytes: new Uint8Array(bytes), mime: asset.mime };
+          return { kind: 'content', status: 200, bytes, mime: asset.mime };
         } catch {
           return { kind: 'json', status: 404, body: { error: 'not_found', message: '图片不存在' } };
         }

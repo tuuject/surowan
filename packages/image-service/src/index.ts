@@ -3,11 +3,20 @@
  * import from here; the core has no knowledge of hosts, HTTP or Telegram.
  */
 
-export { createImageService, createPromptService, toAgentAssetSummary, toImageAsset, toPromptAsset } from './assets.ts';
+export {
+  createImageService,
+  createPromptService,
+  toAgentAssetSummary,
+  toAgentPromptSummary,
+  toImageAsset,
+  toPromptAsset,
+} from './assets.ts';
 export type { ImageConfigHandle, ImageConfigSnapshot } from './config.ts';
 export { createImageConfigSnapshot, ImageConfigStore } from './config.ts';
 export type {
   AgentAssetSummary,
+  AgentPromptAsset,
+  AgentPromptSummary,
   AspectRatio,
   AttemptStatus,
   ErrorResponse,
@@ -35,6 +44,7 @@ export type {
 } from './contracts.ts';
 export {
   // Contracts
+  AGENT_PROMPT_PREVIEW_LENGTH,
   aspectRatios,
   assertGenerationFitsCapability,
   effectiveOutputSizes,
@@ -50,6 +60,7 @@ export {
   KEYWORDS_LINE_MAX,
   listSchema,
   maxImageBytes,
+  MAX_PROMPT_LENGTH,
   modelCapabilitySchema,
   modelDefinitionSchema,
   outputSizes,
@@ -85,7 +96,7 @@ export {
   firstError,
 } from './generations.ts';
 export type { AllowedMime, StoredImage, VerifiedImage } from './image-store.ts';
-export { decodeBase64Image, ImageStore, MAX_IMAGE_BYTES } from './image-store.ts';
+export { decodeBase64Image, IMAGE_PREVIEW_VERSION, ImageStore, MAX_IMAGE_BYTES } from './image-store.ts';
 export {
   ADAPTER_ID,
   ADAPTER_VERSION,
@@ -96,7 +107,7 @@ export {
 } from './openrouter.ts';
 export type { ImageProviderAdapter, ProviderImage, ProviderInvocation } from './provider.ts';
 export { Redactor, redactWith } from './redactor.ts';
-export { resolveSnapshot } from './resolve.ts';
+export { expandPrompt, resolveSnapshot } from './resolve.ts';
 export {
   generationAttempts,
   generations,

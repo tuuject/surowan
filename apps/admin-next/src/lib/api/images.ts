@@ -22,6 +22,7 @@ export interface ImagePromptAsset {
   readonly body: string;
   readonly description: string;
   readonly category: string;
+  readonly agentVisible: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -205,7 +206,7 @@ export function createImagePrompt(body: {
 
 export function updateImagePrompt(
   id: string,
-  body: { name?: string; body?: string; description?: string; category?: string },
+  body: { name?: string; body?: string; description?: string; category?: string; agentVisible?: boolean },
 ): Promise<ImagePromptAsset> {
   return call(`/image/prompts/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) });
 }
@@ -312,8 +313,9 @@ export function archiveImageAsset(id: string): Promise<{ status: string }> {
   return call(`/image/images/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-export function imageUrl(assetId: string): string {
-  return `/api/image/images/${encodeURIComponent(assetId)}/content`;
+export function imageUrl(assetId: string, variant: 'original' | 'preview' = 'original'): string {
+  const content = `/api/image/images/${encodeURIComponent(assetId)}/content`;
+  return variant === 'preview' ? `${content}?variant=preview` : content;
 }
 
 export function listImageGenerations(

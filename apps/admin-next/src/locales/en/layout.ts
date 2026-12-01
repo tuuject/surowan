@@ -13,6 +13,9 @@ export const layout = {
   useSidebar: 'Switch to sidebar navigation',
   useHorizontalNav: 'Switch to horizontal navigation',
   userMenu: 'User menu',
+  breadcrumbs: {
+    imageGenerationDetails: 'Task details',
+  },
   routeError: {
     description: 'This page could not be shown. Reload to try again.',
   },

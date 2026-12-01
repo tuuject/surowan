@@ -5,7 +5,12 @@
 
 import { randomUUID } from 'node:crypto';
 import { Agent } from '@earendil-works/pi-agent-core';
-import { type AgentAssetSummary, modelDefinitionSchema, type PublicModel } from '@surowan/image-service';
+import {
+  type AgentAssetSummary,
+  type AgentPromptAsset,
+  modelDefinitionSchema,
+  type PublicModel,
+} from '@surowan/image-service';
 
 import { estimateMessageTokens } from '../../context/codec.ts';
 import { composeAgentPrompt, PromptOverrideError, preparePromptOverride } from '../../platform/agent-prompt.ts';
@@ -66,6 +71,7 @@ export interface ReplayRunDeps extends ReplayPrepareDeps {
    * run, never mid-run.
    */
   readonly agentImageAssets?: () => readonly AgentAssetSummary[];
+  readonly agentPromptAssets?: () => readonly AgentPromptAsset[];
 }
 
 /** Validate the core contract without resolving secrets or calling a provider. */
@@ -125,6 +131,9 @@ export async function runReplay(
   const capture = createReplayTools(registry, systemResources, {
     imageModels: publicImageModels(config),
     imageAssets: deps.agentImageAssets?.() ?? [],
+    promptAssets: registry.capabilities.some((entry) => entry.name === 'search_prompt_assets')
+      ? (deps.agentPromptAssets?.() ?? [])
+      : [],
     ...(config.agent.send_max_text_length === undefined ? {} : { maxTextLength: config.agent.send_max_text_length }),
     disallowBlankLines: config.agent.send_disallow_blank_lines === true,
     allowReplyMessageMultipleTimes: config.agent.allow_reply_message_multiple_times === true,

@@ -1,4 +1,4 @@
-import type { AgentAssetSummary, Page, PublicModel } from '@surowan/image-service';
+import type { AgentAssetSummary, AgentPromptSummary, Page, PublicModel } from '@surowan/image-service';
 import { basename } from 'node:path';
 import type { ExecutableCapability } from '../capabilities/execute-tool.ts';
 import type { ContextInjector } from '../context/injector.ts';
@@ -119,6 +119,8 @@ export interface ImagePluginBridge {
   agentAssets(query: { q: string; limit: number; offset: number }): Page<AgentAssetSummary>;
   /** One agent-usable asset, or null when private, archived or unknown. */
   agentAsset(id: string): AgentAssetSummary | null;
+  agentPromptAssets(query: { q: string; limit: number; offset: number }): Page<AgentPromptSummary>;
+  isAgentPromptVisible(id: string): boolean;
 }
 
 export interface InvocationScope {

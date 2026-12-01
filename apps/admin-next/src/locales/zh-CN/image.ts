@@ -120,6 +120,12 @@ export const image: typeof imageEn = {
     enumMedium: '中',
     enumHigh: '高',
   },
+  gallery: {
+    view: '视图',
+    listView: '列表视图',
+    gridView: '网格视图',
+    previewUnavailable: '图片无法预览',
+  },
   assets: {
     title: '生图素材',
     createdToast: '素材已创建',
@@ -139,9 +145,6 @@ export const image: typeof imageEn = {
     tabImages: '图片',
     emptyPrompts: '暂无提示词素材',
     emptyImages: '暂无图片',
-    rename: '重命名',
-    renamedToast: '已重命名',
-    renameTitle: '重命名 {{name}}',
     edit: '编辑',
     editTitle: '编辑 {{name}}',
     save: '保存',

@@ -71,6 +71,7 @@ export const SYNTHETIC_CAPABILITIES: ReadonlySet<string> = new Set([
   'image_generate',
   'list_image_models',
   'search_image_assets',
+  'search_prompt_assets',
   'typing',
 ]);
 

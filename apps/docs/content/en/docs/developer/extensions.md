@@ -93,7 +93,7 @@ The plugin list is the compile-time constant `src/plugins/builtin.ts`, loaded id
 | `web-search` | telegram, playground | `web-search` | `web_search` | `web_search` is not disabled and at least one engine is enabled |
 | `tavily` / `brave` / `exa` / `firecrawl` / `deepseek` / `searxng` / `youcom` | — | — | — (contributes an engine to `web-search.providers`) | with `web-search` |
 | `web-fetch` | telegram, playground | `web-fetch` | `web_fetch` | always |
-| `image` | telegram, playground | `image-generation` | `image_generate`, `list_image_models`, `search_image_assets` | the process wired an image bridge and this conversation enabled generation |
+| `image` | telegram, playground | `image-generation` | `image_generate`, `list_image_models`, `search_image_assets`, `search_prompt_assets` | the process wired an image bridge and this conversation enabled generation |
 | `alarm` | telegram | `alarms` | `alarm`, `list_alarm`, `delete_alarm` | always |
 | `dictionary` | telegram | `dictionary` | `lookup_dictionary`, `add_dictionary_entry`, `update_dictionary_entry` | always; it also injects dictionary context per batch |
 

@@ -1,7 +1,12 @@
 import { join } from 'node:path';
 import { capability } from '../../capabilities/execute-tool.ts';
 import { definePlugin } from '../plugin.ts';
-import { createImageGenerateTool, createListImageModelsTool, createSearchImageAssetsTool } from './image.ts';
+import {
+  createImageGenerateTool,
+  createListImageModelsTool,
+  createSearchImageAssetsTool,
+  createSearchPromptAssetsTool,
+} from './image.ts';
 
 /**
  * Image generation. Contributes nothing unless the host wired an image bridge
@@ -23,6 +28,7 @@ export default definePlugin({
       capability(createImageGenerateTool(scope), true),
       capability(createListImageModelsTool(scope), false),
       capability(createSearchImageAssetsTool(scope), false),
+      capability(createSearchPromptAssetsTool(scope), false),
     ];
   },
 });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import type { GenerationInput } from '../src/contracts.ts';
-import { generationCreateSchema } from '../src/contracts.ts';
+import { generationCreateSchema, MAX_PROMPT_LENGTH } from '../src/contracts.ts';
 import { createTestCore, defaultModel, fakeProvider, parseInput, pngBytes, publishDefaultConfig } from './helpers.ts';
 
 test('resolve expands prompt references in place and orders images by first appearance', async () => {
@@ -62,6 +62,31 @@ test('resolve expands prompt references in place and orders images by first appe
     });
     assert.equal(snapshot.configVersion.length, 32);
     assert.equal(provider.calls.length, 0, 'resolve 不产生上游调用');
+  } finally {
+    await run.cleanup();
+  }
+});
+
+test('resolution stops loading templates as soon as repeated occurrences exceed the expanded length limit', async () => {
+  const provider = fakeProvider();
+  const run = await createTestCore({ providerFetch: provider.fetchImpl });
+  try {
+    publishDefaultConfig(run.config);
+    const large = run.core.prompts.create({
+      name: '长模板',
+      body: '水'.repeat(MAX_PROMPT_LENGTH),
+      description: '',
+      category: '',
+    });
+    const last = run.core.prompts.create({ name: '短模板', body: '风景', description: '', category: '' });
+    const lookup = vi.spyOn(run.core.prompts, 'get');
+    const input = parseInput({
+      authoredPrompt: `{{prompt:${large.id}}}{{prompt:${large.id}}}{{prompt:${last.id}}}`,
+      modelId: 'gpt-image-1',
+    });
+    assert.throws(() => run.core.generations.resolve(input), { code: 'prompt_too_long' });
+    assert.deepEqual(lookup.mock.calls, [[large.id]]);
+    assert.deepEqual(provider.calls, []);
   } finally {
     await run.cleanup();
   }

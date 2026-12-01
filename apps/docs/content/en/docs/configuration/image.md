@@ -5,7 +5,7 @@ description: Credentials, model catalog and capabilities of the image section, t
 
 # Image generation settings
 
-The `image` section defines a catalog of image generation models and the upstream credentials they use. Without this section image generation is off: the model never sees `image_generate`, `list_image_models` or `search_image_assets`, and the panel cannot submit a generation.
+The `image` section defines a catalog of image generation models and the upstream credentials they use. Without this section image generation is off: the agent cannot generate pictures or look up models and shared assets, and the panel cannot submit a generation.
 
 Generation goes straight to the upstream service through the bundled OpenRouter adapter. It does not use a chat model connection from `providers`; the keys in `credentials` are upstream keys (OpenRouter, for example), separate from the chat model keys.
 

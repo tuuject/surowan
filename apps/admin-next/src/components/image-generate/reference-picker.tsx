@@ -8,7 +8,8 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListFooter, useOffsetPagination } from '@/components/business';
 import type { ImageAssetInfo } from '@/lib/api/images.ts';
-import { imageUrl, listImageAssets, uploadImageAsset } from '@/lib/api/images.ts';
+import { ImageThumbnail } from '@/components/image-gallery/thumbnail.tsx';
+import { listImageAssets, uploadImageAsset } from '@/lib/api/images.ts';
 import { errorMessage } from '@/lib/errors';
 import { toast } from '@/lib/toast.ts';
 
@@ -160,8 +161,8 @@ function RecentThumb({
       })}
       onClick={() => onPick(asset)}
     >
-      <img
-        src={imageUrl(asset.id)}
+      <ImageThumbnail
+        assetId={asset.id}
         alt={asset.name}
         className={css({
           display: 'block',
@@ -275,8 +276,8 @@ function LibraryDialog({
               })}
               onClick={() => onPick(asset)}
             >
-              <img
-                src={imageUrl(asset.id)}
+              <ImageThumbnail
+                assetId={asset.id}
                 alt=""
                 className={css({
                   display: 'block',

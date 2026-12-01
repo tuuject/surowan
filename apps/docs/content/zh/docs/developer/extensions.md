@@ -93,7 +93,7 @@ Skill 与能力的文案都只有英文源码，没有本地化版本，模型�
 | `web-search` | telegram, playground | `web-search` | `web_search` | `web_search` 未关闭，且至少有一个启用引擎 |
 | `tavily` / `brave` / `exa` / `firecrawl` / `deepseek` / `searxng` / `youcom` | — | — | —（向 `web-search.providers` 贡献引擎） | 随 `web-search` |
 | `web-fetch` | telegram, playground | `web-fetch` | `web_fetch` | 总是 |
-| `image` | telegram, playground | `image-generation` | `image_generate`、`list_image_models`、`search_image_assets` | 进程接了生图桥，且该会话开了生图 |
+| `image` | telegram, playground | `image-generation` | `image_generate`、`list_image_models`、`search_image_assets`、`search_prompt_assets` | 进程接了生图桥，且该会话开了生图 |
 | `alarm` | telegram | `alarms` | `alarm`、`list_alarm`、`delete_alarm` | 总是 |
 | `dictionary` | telegram | `dictionary` | `lookup_dictionary`、`add_dictionary_entry`、`update_dictionary_entry` | 总是；另有每批注入的辞典上下文 |
 

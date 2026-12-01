@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, statSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { inputError, storageFailure } from './errors.ts';
@@ -53,6 +53,24 @@ export function decodeBase64Image(value: string): Buffer {
   return buffer;
 }
 
+// Bump when the rendition changes so caches never revalidate against old bytes.
+export const IMAGE_PREVIEW_VERSION = 1;
+const PREVIEW_EDGE = 640;
+// Same decoded-pixel budget as the host's media normalizer.
+const MAX_PREVIEW_INPUT_PIXELS = 40_000_000;
+
+async function checkPreviewFile(filePath: string): Promise<void> {
+  const file = await stat(filePath).catch((error: unknown) => {
+    if (error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) {
+      throw storageFailure('image_file_missing', '图片文件不可读取');
+    }
+    throw storageFailure('image_preview_failed', '无法生成图片预览');
+  });
+  if (!file.isFile()) {
+    throw storageFailure('image_file_missing', '图片文件不可读取');
+  }
+}
+
 export type ImageStoreOptions = { dir: string };
 
 /**
@@ -86,6 +104,25 @@ export class ImageStore {
     } catch {
       throw storageFailure('image_file_missing', '图片文件不可读取');
     }
+  }
+
+  /** Validate existence before a conditional reply, without opening or decoding the original. */
+  async preparePreview(fileName: string): Promise<() => Promise<Buffer>> {
+    const filePath = this.pathFor(fileName);
+    await checkPreviewFile(filePath);
+    return async () => {
+      try {
+        return await sharp(filePath, { failOn: 'error', limitInputPixels: MAX_PREVIEW_INPUT_PIXELS })
+          .autoOrient()
+          .resize({ width: PREVIEW_EDGE, height: PREVIEW_EDGE, fit: 'inside', withoutEnlargement: true })
+          .webp()
+          .toBuffer();
+      } catch {
+        // A file can disappear while waiting for a conversion slot. Only absence is a 404.
+        await checkPreviewFile(filePath);
+        throw storageFailure('image_preview_failed', '无法生成图片预览');
+      }
+    };
   }
 
   /** Verifies bytes with sharp; only PNG/JPEG/WebP with real dimensions are accepted. */

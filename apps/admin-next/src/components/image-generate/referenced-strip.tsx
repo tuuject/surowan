@@ -1,6 +1,6 @@
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { useTranslation } from 'react-i18next';
-import { imageUrl } from '@/lib/api/images.ts';
+import { ImageThumbnail } from '@/components/image-gallery/thumbnail.tsx';
 import { RemoveRefButton } from './remove-ref-button.tsx';
 
 /**
@@ -70,8 +70,8 @@ function ReferencedEntry({
         padding: '2',
       })}
     >
-      <img
-        src={imageUrl(entry.id)}
+      <ImageThumbnail
+        assetId={entry.id}
         alt={title}
         className={css({
           bg: 'surface-muted',
