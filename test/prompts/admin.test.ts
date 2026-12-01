@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { unifiedPromptDiff } from '../../src/ingress/admin/prompt-diff.ts';
+import { unifiedPromptDiff } from '../../src/ingress/admin/prompts/diff.ts';
 import { recordPromptVersion } from '../../src/store/prompt-versions.ts';
 import { fixture } from './admin-fixtures.ts';
 

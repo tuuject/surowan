@@ -5,8 +5,9 @@
  * spending model context on it. Text outside comments is preserved verbatim,
  * except that a line carrying nothing but an annotation disappears with it.
  *
- * The configuration loader still hashes the raw file, so a comment-only edit
- * remains visible in the config hash.
+ * Everything before composition keeps the annotations: the loaded
+ * configuration, the panel editor, prompt versions and the config hash all see
+ * the file as written.
  */
 
 const HTML_COMMENT_PATTERN = /<!--[\s\S]*?-->/g;

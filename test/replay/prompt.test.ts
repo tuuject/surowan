@@ -177,6 +177,27 @@ test('prompt overrides reject unknown templates, NUL, BOM, oversize and emptied 
     },
   ]);
   expect(await f.run({ global_prompt: 'Replacement\n<!-- operator note -->' })).toMatchObject({ error: null });
+
+  // The editable layers come back as authored, comments included; the model
+  // still only sees the stripped text.
+  const current = f.configStore.current();
+  f.configStore.publish({
+    ...current,
+    config: {
+      ...current.config,
+      agent: { ...current.config.agent, system_prompt: 'Annotated\n<!-- operator note -->' },
+    },
+  });
+  expect(f.runner.prompts(f.seed.invocationA)).toMatchObject({ global_prompt: 'Annotated\n<!-- operator note -->' });
+  f.faux.setResponses([
+    (context) => {
+      expect(getCurrentSystemPrompt(context.messages)).toBe(
+        composeAgentPrompt({ ...stable.promptLayers, global: 'Annotated' }, stable.templateValues),
+      );
+      return fauxAssistantMessage('annotated');
+    },
+  ]);
+  expect(await f.run()).toMatchObject({ error: null });
 });
 
 test('a scene replays with recording off, without any model call, after developer payload clearing', async () => {

@@ -128,6 +128,11 @@ export type AdminRuntimeConfig = Omit<FileConfig['admin'], 'enabled'> & { readon
 export type TelegramRuntimeConfig = Omit<TelegramSectionConfig, 'chats'> & {
   chats: Array<Omit<FileChat, 'instructions_file'> & { instructions: string }>;
 };
+/**
+ * `agent.system_prompt` and each chat's `instructions` hold the prompt files as
+ * written, HTML comments included; `composeAgentPrompt` strips the comments
+ * when it builds the agent's system prompt.
+ */
 export type RawConfig = Omit<FileConfig, 'agent' | 'vision' | 'telegram' | 'developer' | 'admin'> & {
   developer: { record_model_payloads: boolean; record_agent_thinking: boolean; agentation: boolean };
   agent: AgentRuntimeConfig & { readonly system_prompt: string };

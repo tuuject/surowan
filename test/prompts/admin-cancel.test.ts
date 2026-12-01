@@ -4,6 +4,7 @@ import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { attachBucketToInvocation } from '../../src/orchestration/invocation-queue/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import { hashPromptContent } from '../../src/store/prompt-versions.ts';
 import { sleep } from '../helpers.ts';
 import { fixture, login, post, put, readJson, request } from './admin-fixtures.ts';
 
@@ -87,12 +88,26 @@ test('saving a prompt reports affected runs and the scoped cancel stops only tho
     const view = await readJson(
       await server.handle(request('/api/prompts/group?chat=123456789&source=file', { headers: { cookie } })),
     );
-    const saved = await readJson(
+    // A comment-only save publishes a new config hash, but the running
+    // invocation's prompt is unchanged, so it is not reported as affected.
+    const annotated = await readJson(
       await server.handle(
-        put('/api/prompts/group?chat=123456789', { prompt: 'new group prompt' }, cookie, view.content_hash),
+        put('/api/prompts/group?chat=123456789', { prompt: 'private<!-- note -->' }, cookie, view.content_hash),
       ),
     );
-    expect(saved).toMatchObject({ status: 'saved', affected_running: 1 });
+    expect(annotated).toMatchObject({ status: 'saved', affected_running: 0, context_rebuild: false });
+
+    const saved = await readJson(
+      await server.handle(
+        put(
+          '/api/prompts/group?chat=123456789',
+          { prompt: 'new group prompt' },
+          cookie,
+          hashPromptContent('private<!-- note -->'),
+        ),
+      ),
+    );
+    expect(saved).toMatchObject({ status: 'saved', affected_running: 1, context_rebuild: true });
 
     const canceled = await server.handle(
       post('/api/prompts/cancel-running', { scope: 'group', chat_id: '123456789' }, cookie),
