@@ -165,12 +165,22 @@ jobs:
           --notes "Docker image: \`$IMAGE\`"
 
   # Main deploys once its image is in GHCR. The target host, path, command and
-  # SSH key come from the production environment, which deploy.yml's job reads
-  # directly, so no caller secrets are passed down.
+  # SSH key are secrets of the production environment that deploy.yml's job
+  # selects, but a called workflow only sees the secrets its caller passes:
+  # anything left out silently reads as an empty string. Pass each by name
+  # rather than `inherit`, so deploy.yml gets nothing beyond these.
   deploy:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/deploy.yml
+    secrets:
+      DEPLOY_SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+      DEPLOY_SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
+      DEPLOY_SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+      DEPLOY_SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      DEPLOY_COMMAND: ${{ secrets.DEPLOY_COMMAND }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
 
   # Each main push leaves an image tag, a git tag and a pre-release for the same
   # 0.0.0-next-* version. Keep the newest KEEP versions across the union of all

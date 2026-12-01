@@ -86,7 +86,7 @@ gh run view <run id> --repo tuuject/surowan --log-failed | tail -n 200
 | --- | --- | --- |
 | `verify`、Documentation、`image-smoke` | 测试、lint、构建失败。同一个 SHA 在 develop 上通过过，多半是不稳定测试或「时间炸弹」（见 AGENTS.md 测试规范） | 在修复 worktree 里本地复现。复现不了、且日志显示是网络下载失败、runner 中断这类瞬时故障时，重跑一次 `gh run rerun <run id> --repo tuuject/surowan --failed`，再回到第 4 步。能复现或重跑后仍失败就走[修复流程](#修复流程) |
 | `build` | Dockerfile 或依赖问题；GHCR 推送 5xx；package 权限 | 代码问题走修复流程；GHCR 5xx 可重跑一次；权限问题交还用户 |
-| `deploy / production` 报 `Production deploy is not configured` 或 `Invalid deploy target` | `production` environment 缺 secret（建成同名 variable 也算缺，workflow 只读 secret），或值不合法 | 交还用户，附上报错里列出的名字，配置表在 `agent-doc/operations.md` 的「生产部署」 |
+| `deploy / production` 报 `Production deploy is not configured` 或 `Invalid deploy target` | `production` environment 缺 secret（建成同名 variable 也算缺，workflow 只读 secret），或值不合法；也可能是 `docker.yml` 没把这个 secret 传给 `deploy.yml` | 先查 environment 里的 secret 名单（`gh api repos/tuuject/surowan/environments/production/secrets --jq '.secrets[].name'`）。名单齐全却在 main 推送时报缺，对照 `docker.yml` 的 `deploy` job 的 `secrets` 列表，漏传就走修复流程；名单不全或值不合法时交还用户，附上报错里列出的名字，配置表在 `agent-doc/operations.md` 的「生产部署」 |
 | `deploy / production` 报 `Host key verification failed`、`Permission denied (publickey)`、连接超时 | 服务器换了主机密钥、部署公钥未授权、网络不通 | 交还用户。不要建议关闭主机密钥校验或改用首次信任 |
 | `deploy / production` 的升级命令非零退出 | 服务器上的升级脚本失败：拉镜像失败、新容器起不来、迁移报错等 | 读日志里升级命令的输出。是新版本自身的问题（启动或迁移报错指向本次代码）就走修复流程；磁盘、Docker、网络这类服务器问题交还用户。两种情况都告诉用户线上可能停在升级到一半的状态 |
 | `deploy / production` 被取消 | 更新的 main 推送接管了部署 | 报告即可，改盯新提交的 run |

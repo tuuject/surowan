@@ -466,6 +466,7 @@ docker compose run --rm plasticwan backup --config /config/config.jsonc
 
 维护者的线上实例由 GitHub Actions 部署。每次推送 `main`，`.github/workflows/docker.yml` 的 `build` 把镜像推到 GHCR 后，`deploy` job 调用 `.github/workflows/deploy.yml`（run 里显示为 `deploy / production`），经 SSH 在生产主机执行 `cd <DEPLOY_PATH> && <DEPLOY_COMMAND>`。升级命令（例如服务器上的 `upgrade.sh`）不在仓库里，由运维自己维护，workflow 只看它的退出码。
 
+- 被调用的 workflow 只看得到调用方传下去的 secret，没传的读成空串且不报错，即使它的 job 声明了 `environment: production`。所以 `docker.yml` 的 `deploy` job 把七个 `DEPLOY_*` secret 按名字逐个传下去，`deploy.yml` 的 `on.workflow_call.secrets` 声明同一份清单。新增部署 secret 时，`deploy.yml` 的 `env`、`workflow_call.secrets` 和 `docker.yml` 的 `secrets` 三处都要加。不用 `secrets: inherit`，免得把仓库其他 secret 也交给部署 job。
 - `deploy.yml` 也接受 `workflow_dispatch`：`gh workflow run deploy.yml --ref main` 不重建镜像，只在生产上重跑升级命令。
 - 与 `npm.yml` 一样只在 `tuuject/surowan` 运行，fork 推送 `main` 不会尝试部署。
 - job 级 concurrency 组 `production-deploy` 不取消进行中的部署；排队中的旧部署会被更新的替换，因为升级命令拉的是最新的 `main` 镜像，只跑最新一次就够了。
