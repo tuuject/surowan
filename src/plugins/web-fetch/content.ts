@@ -50,10 +50,8 @@ export async function storeFetchedImage(
     if (error instanceof LocalAssetRejected) {
       throw new WebFetchError(`image_${error.reason}`, error.message);
     }
-    if (error instanceof ToolError) {
-      throw new WebFetchError('image_processing_failed', `Image could not be decoded: ${error.message}`);
-    }
-    throw error;
+    const detail = error instanceof ToolError ? `: ${error.message}` : '';
+    throw new WebFetchError('image_processing_failed', `Image could not be decoded${detail}`);
   }
 }
 
