@@ -2,10 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
-
-const ADMIN_API_TARGET = process.env.ADMIN_API_TARGET ?? 'http://127.0.0.1:8787';
-const API_TARGET_ORIGIN = new URL(ADMIN_API_TARGET).origin;
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 // Only the two local dev origins may have their Origin rewritten to the API
 // target. Anything else is left untouched so the backend origin check rejects
@@ -32,39 +29,45 @@ function bundledLicenses(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [
-    // Must come before react() so the generated route files are transformed by it.
-    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
-    react(),
-    bundledLicenses(),
-  ],
-  resolve: {
-    // Keep the `@/` alias from tsconfig.json available in the dev server;
-    // Vite needs the mapping here.
-    alias: { '@': path.resolve(import.meta.dirname, 'src') },
-  },
-  server: {
-    port: 5273,
-    // The API only accepts this origin; on another port every write is refused.
-    strictPort: true,
-    host: '127.0.0.1',
-    proxy: {
-      // `/api/` with the slash: a bare `/api` prefix also swallows the
-      // `/api-keys` page route and serves the backend's 404 instead of the SPA.
-      '/api/': {
-        target: ADMIN_API_TARGET,
-        // Forward the request with the target's host so Host and Origin agree.
-        changeOrigin: true,
-        configure: (proxy) => {
-          proxy.on('proxyReq', (proxyReq, req) => {
-            const origin = req.headers.origin;
-            if (origin !== undefined && ALLOWED_ORIGINS.includes(origin)) {
-              proxyReq.setHeader('origin', API_TARGET_ORIGIN);
-            }
-          });
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, import.meta.dirname, 'ADMIN_API_TARGET');
+  const adminApiTarget = env.ADMIN_API_TARGET ?? 'http://127.0.0.1:8787';
+  const apiTargetOrigin = new URL(adminApiTarget).origin;
+
+  return {
+    plugins: [
+      // Must come before react() so the generated route files are transformed by it.
+      tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+      react(),
+      bundledLicenses(),
+    ],
+    resolve: {
+      // Keep the `@/` alias from tsconfig.json available in the dev server;
+      // Vite needs the mapping here.
+      alias: { '@': path.resolve(import.meta.dirname, 'src') },
+    },
+    server: {
+      port: 5273,
+      // The API only accepts this origin; on another port every write is refused.
+      strictPort: true,
+      host: '127.0.0.1',
+      proxy: {
+        // `/api/` with the slash: a bare `/api` prefix also swallows the
+        // `/api-keys` page route and serves the backend's 404 instead of the SPA.
+        '/api/': {
+          target: adminApiTarget,
+          // Forward the request with the target's host so Host and Origin agree.
+          changeOrigin: true,
+          configure: (proxy) => {
+            proxy.on('proxyReq', (proxyReq, req) => {
+              const origin = req.headers.origin;
+              if (origin !== undefined && ALLOWED_ORIGINS.includes(origin)) {
+                proxyReq.setHeader('origin', apiTargetOrigin);
+              }
+            });
+          },
         },
       },
     },
-  },
+  };
 });
