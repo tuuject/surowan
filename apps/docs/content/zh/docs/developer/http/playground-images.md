@@ -101,11 +101,11 @@ curl -sS -X POST http://127.0.0.1:8787/api/playground/rooms/7/releases \
 | `GET /api/image/prompts?q=&limit=&offset=` | — |
 | `GET /api/image/prompts/:id` | — |
 | `POST /api/image/prompts` | `{name, body, description?, category?}` |
-| `PUT /api/image/prompts/:id` | `{name, body, description, category}` 中任意几项 |
+| `PUT /api/image/prompts/:id` | `{name, body, description, category, agentVisible}` 中任意几项 |
 | `DELETE /api/image/prompts/:id` | —（归档） |
 | `GET /api/image/images?q=&limit=&offset=` | — |
 | `GET /api/image/images/:id` | — |
-| `GET /api/image/images/:id/content` | —（字节） |
+| `GET /api/image/images/:id/content` | 可选查询参数 `variant=original` 或 `preview`（字节） |
 | `POST /api/image/images` | `{name, base64, mime, description?, category?}` |
 | `PUT /api/image/images/:id` | `{name, description, category, keywords, agentVisible}` 中任意几项 |
 | `POST /api/image/images/:id/extract` | `{}` 或 `{model: {provider, model, thinking_level}}` |
@@ -113,8 +113,9 @@ curl -sS -X POST http://127.0.0.1:8787/api/playground/rooms/7/releases \
 
 - 提示词 `body` 为 1–32000 字符，且不能含 `{{…}}` 引用分隔符，素材之间不能递归引用。
 - `q` 按文本过滤，`limit` 默认 30（1–100），`offset` 默认 0，列表是 `{items, total, limit, offset}`。
+- 读取图片需认证。`variant=preview` 返回不超过 640 × 640 像素的 WebP，原图较小时不放大。响应带强 `ETag`、`Cache-Control: private, no-cache` 和 `Vary: Cookie, Authorization`。每次都需认证；`If-None-Match` 命中时返回 `304`，不做转换。原图缺失返回 `404`；转换失败或输入超过 4000 万像素返回 `500 image_preview_failed`。省略参数或传 `variant=original` 返回原图，响应带 `private, no-store`。参数值不合法或重复时返回 `400 invalid_query`。
 - 图片上传是 `{name, base64, mime}`，`mime` 取 `image/png`、`image/jpeg` 或 `image/webp`，解码后最多 20 MiB。
-- `PUT /api/image/images/:id` 接受 `keywords`（单行文本）与 `agentVisible`。打开 `agentVisible` 就是允许聊天 Agent 跨会话找到它并当参考图用，这是管理员的决定，所以默认关闭。
+- 两个更新端点都接受布尔值 `agentVisible`，默认关闭。打开后，聊天 Agent 能在各会话中查找并使用未归档的素材；管理员仍可提交包含私有提示词素材的生成。参考图更新也接受 `keywords`（单行文本）。
 - `extract` 是计费的一半，让一个能读图的模型看这张素材，提出名称与关键词。它不写任何东西，面板只是拿回复填编辑框，真正保存走 `PUT`。它需要 `write+paid`。默认模型是 Tool Model，`{model: {provider, model, thinking_level}}` 只覆盖这一次，并按实时注册表校验（`400 unknown_model`、`400 not_image_capable`、`422 unsupported_thinking_level`）。Tool Model 读不了图时返回 `409 tool_model_no_image_input` 并附上可读图的模型列表，供覆盖选择器使用。
 - 归档就是删除，`DELETE` 返回 `{status: "archived"}`，行与字节留到服务压缩存储时才清掉。
 
@@ -138,6 +139,7 @@ curl -sS -X POST http://127.0.0.1:8787/api/playground/rooms/7/releases \
 ```
 
 - `prompt` 为 1–32000 字符，内联 `{{image:<素材 ID>}}` 引用就是让图片按顺序成为参考素材（「图 1」「图 2」…）。`prompt_refs` 与 `input_image_refs` 是同一想法的显式形式，会和内联引用合并成一个有序、去重的列表（最多 16 项）。
+- 展开后的提示词最多 32000 字符。超出时返回 `400 prompt_too_long`，无生成记录。
 - `model_id`、`aspect_ratio`、`resolution`、`output_size` 与 `output_count`（1–10）由图片核心校验，合法 ID 与它支持的画幅去接口目录里的 `image model list` 查。
 - `resolution` 是**质量**档（`auto`、`low`、`medium`、`high`），`output_size` 是**分辨率**（画面像素体积），默认 `auto`，取值 `auto`、`512`、`768`、`1K`、`1.5K`、`2K`、`4K`。模型没声明该档位时提交被拒绝（`400 unsupported_capability`），不创建记录也不计费；`auto` 表示不发任何尺寸参数。
 - `idempotency_key` 是 1–128 个 `[A-Za-z0-9._:-]` 字符。不传时服务器按用户名加当前秒派生一个键，所以只有自己带键时重试才是安全的。重放返回 `{generation, replayed: true}`，状态 `200` 而不是 `201`。

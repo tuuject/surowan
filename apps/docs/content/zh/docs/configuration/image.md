@@ -5,7 +5,7 @@ description: image 段的凭据、模型目录与能力声明，域校验失败�
 
 # 图片生成配置
 
-`image` 段定义生图模型目录，以及这些模型使用的上游凭据。没有这一段，图片生成就是关闭的，模型看不到 `image_generate`、`list_image_models`、`search_image_assets`，面板也提交不了生成。
+`image` 段定义生图模型目录，以及这些模型使用的上游凭据。没有这一段，图片生成就是关闭的，Agent 不能生成图片或查找模型与共享素材，面板也不能提交生成。
 
 生图走内置的 OpenRouter adapter 直连上游，不经过 `providers` 里的聊天模型连接。`credentials` 里的密钥就是上游服务（如 OpenRouter）的密钥，和聊天模型的密钥互不相干。
 

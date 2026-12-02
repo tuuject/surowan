@@ -33,13 +33,13 @@ pnpm test test/telegram/ingestion.test.ts test/telegram/spoiler.test.ts test/tel
 pnpm test test/scheduler/scheduler.test.ts test/sleep.test.ts
 pnpm test test/context/store.test.ts test/context/gc.test.ts test/context/hot-inject.test.ts
 pnpm test test/context/send.test.ts test/send/reply.test.ts test/send/dedup.test.ts test/duplicate-send-guard.test.ts test/send/guard.test.ts test/cut/topic.test.ts
-pnpm test test/image/agent.test.ts test/image/agent-assets.test.ts test/image/agent-output-size.test.ts test/image/delivery.test.ts test/image/delivery-runtime.test.ts test/image/delivery-file.test.ts test/media/original-file.test.ts
+pnpm test test/image/agent.test.ts test/image/agent-assets.test.ts test/image/agent-prompts.test.ts test/image/agent-output-size.test.ts test/image/delivery.test.ts test/image/delivery-runtime.test.ts test/image/delivery-file.test.ts test/media/original-file.test.ts
 pnpm test test/image/config-reload.test.ts test/image/config-degrade.test.ts
 pnpm test test/agent/runtime.test.ts test/models/request-audit.test.ts test/runtime/config-snapshot.test.ts
 pnpm test test/providers.test.ts test/models/metadata.test.ts test/tool-schema.test.ts test/token-usage.test.ts test/reconcile-daily-token-usage.test.ts
 pnpm test test/typing.test.ts
 pnpm test test/admin/developer.test.ts
-pnpm test test/mouthpiece test/schema/migrations-mouthpiece.test.ts   # 嘴替草稿：Prompt 组成与块转义、审计行与零业务副作用、校验与权限、模型侧失败/超时/中止、MCP 与路由表、迁移 069
+pnpm test test/mouthpiece test/schema/migrations-mouthpiece.test.ts   # 嘴替草稿：Prompt 组成与块转义、审计行与零业务副作用、校验与权限、模型侧失败/超时/中止、MCP 与路由表、迁移 070
 pnpm test test/admin/live-invocations.test.ts   # Invocation 实时变更流：鉴权面、SSE 头与事件、指纹覆盖（含模型请求/响应快照）、心跳、Session 撤销与复查抛错、stop/断开/首拍失败/读端不排空的定时器收尾、并发上限
 pnpm test apps/admin-next/src/lib/coalesced-refresh.test.ts   # 实时重取的合并：不取消在途请求、只补一次尾随、失败不卡死
 pnpm test apps/admin-next/src/components/image-settings/sync.test.ts   # 图片设置「同步能力」的合并：旧模型补齐尺寸能力、按供应商匹配端点、失败行保留旧能力
@@ -52,14 +52,14 @@ pnpm test test/docs/spaces.test.ts test/manual-pack.test.ts
 pnpm test test/docs/config-fields.test.ts test/docs/lifecycle.test.ts test/docs/redirects.test.ts
 pnpm test test/docs/interface-catalog.test.ts test/docs/interface-catalog-labels.test.ts
 pnpm test test/docs/screenshot-assets.test.ts test/docs/screenshot-references.test.ts
-pnpm test test/replay/replay.test.ts test/scene/context.test.ts test/scene/slice.test.ts test/scene/retention.test.ts test/replay/tools.test.ts test/replay/http.test.ts
+pnpm test test/replay/replay.test.ts test/replay/prompt-assets.test.ts test/scene/context.test.ts test/scene/slice.test.ts test/scene/retention.test.ts test/replay/tools.test.ts test/replay/http.test.ts
 pnpm test test/skills.test.ts test/system-resources.test.ts test/plugins.test.ts
 pnpm test test/media/media.test.ts test/stickers.test.ts
 pnpm test test/mcp.test.ts test/web-fetch test/web-search
 pnpm test test/mcp/progressive.test.ts test/mcp/progressive-limits.test.ts test/admin/mcp-servers-presentation.test.ts test/skills/execute-search.test.ts   # MCP 渐进式暴露、mcp 网关、描述起草与共享中文分词搜索
 pnpm test test/plugins.test.ts   # 插件依赖、扩展点与贡献冲突
-pnpm test test/operations.test.ts test/foundation/foundation.test.ts test/schema/schema.test.ts test/schema/migrations-image-asset-visibility.test.ts test/load-env.test.ts
-pnpm test packages/image-service/test test/image/service-store.test.ts test/image/models.test.ts test/image/admin.test.ts test/image/admin-server.test.ts test/image/asset-extract.test.ts
+pnpm test test/operations.test.ts test/foundation/foundation.test.ts test/schema/schema.test.ts test/schema/migrations-image-asset-visibility.test.ts test/schema/migrations-image-prompt-visibility.test.ts test/load-env.test.ts
+pnpm test packages/image-service/test test/image/service-store.test.ts test/image/models.test.ts test/image/admin.test.ts test/image/admin-server.test.ts test/admin/image-prompts.test.ts test/admin/image-preview.test.ts test/image/asset-extract.test.ts
 pnpm test test/admin/admin.test.ts test/admin/passkeys.test.ts test/admin/recovery.test.ts test/admin/providers.test.ts test/admin/chats.test.ts test/prompts/admin.test.ts test/models/switch.test.ts
 pnpm test test/bot-commands/commands.test.ts
 pnpm test test/config/diff.test.ts test/config/reload.test.ts test/chat/model-runtime.test.ts
@@ -92,9 +92,13 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `test/image/startup.test.ts` | 真实 `serve` 本地启动流程在首次 Telegram 调用前发布已保存图片配置，第二次启动自动恢复；缺失/结构错误/无法解析凭据仅禁用图片能力，启动日志与实际快照一致且不泄露凭据。Telegram 边界使用 mock，无外部连接 |
 | `test/image/agent.test.ts` | 图片插件桥：生成落定推进 long task 与回执、`send kind:image` 交付本 Conversation 已落定输出并审计 bot 消息与 `media`、跨 Conversation 拒绝、失败生成仍回执、重启后 `reconcile` 对账、能力开关、输入引用授权；模型目录只读、无凭据、热更新/禁用与取消审计、转义备注的完整字节预算分页、超大单项拒绝；显式模型选择钉住路由/提示词/回执、无效选择零生成；声明输出文件缺失时发送以 `image_generation_unavailable` 拒绝且不新增发送行 |
 | `test/image/agent-assets.test.ts` | Agent 素材库与提交闸门：`search_image_assets` 只返回已提升且未归档素材（文本查询四字段、`next_offset` 分页且接受自己广播的任何 offset、成功审计）、禁用会话拒绝审计、非法输入被 execute 网关拦下；`image_generate` 经 `library_image_refs` 或行内 `{{image:…}}` 引用私有/已归档/未知素材时在创建任何生成行、长任务或上游调用前以 `image_asset_unauthorized` 拒绝并审计、提升素材经新参数提交后进入有序输入列表（行内定序、显式排后）、管理员在搜索后或输入图转换等待期间降权的竞态都由 bridge 复查拒绝；`agentAssetLibrary` 全量收集所有分页（超过单页 30 条仍完整） |
+| `test/image/agent-prompts.test.ts` | 提示词素材搜索的授权、字面匹配、分页、字节预算与审计；行内引用展开冻结，私有、未知、归档及提交过程中被降权的素材在写入任务或计费前拒绝并审计；最长正文可返回预览并继续翻页；超限展开在转换输入图片前拒绝，转换期间模板增长也会在提交时拒绝并审计 |
+| `test/admin/image-prompts.test.ts` | 真实 AdminServer 提示词创建默认私有、同源更新正文和 Agent 可用标志、跨源或非法标志不落盘、私有素材仍能用于管理员提交、展开上限在预检和提交生效且恰好 32000 字符可提交 |
+| `test/admin/image-preview.test.ts` | 真实 AdminServer 的原图与缩略图读取：非法参数、WebP 尺寸上限、不放大、强 ETag 复验（304 不解码，凭据撤销或文件缺失均不返回 304）、超像素预算和解码失败不当作 404、原图字节与响应头保持一致 |
 | `test/image/agent-output-size.test.ts` | Agent `image_generate` 的 `output_size`：显式档位在 `pixels` 模型上成为权威 `size` 像素且不带比例、在 `resolution` 模型上作为档位与比例同发、省略时请求体与改动前一致并快照 `auto`、模型未声明的档位在创建生成/任务/付费调用前拒绝并审计、词汇表外的字面量被 execute 网关按非法输入拦下 |
 | `test/image/asset-extract.test.ts` | 元数据提取预览端点：图像可读工具模型成功并写 `model_calls`（role `tool`）且不落盘、纯文本工具模型不发起调用返回 409 `tool_model_no_image_input` 并附可读图模型清单、一次性覆盖模型经注册表校验（未知/无图输入/级别不支持分别 400/422）且不落盘、非法模型输出按 error 审计、超宽建议（关键词上限推导前）直接拒绝而不是返回存不进去的建议、最大尺寸建议经面板同样的 `, ` 拼接后走真实更新端点保存成功、未知/已归档素材 404/409、无工具模型可继承 502、未登录 401、API key 仅 `all`（write+paid）放行、跨源写入 403 |
 | `test/schema/migrations-image-asset-visibility.test.ts` | 迁移 `065`：存量 `image_assets` 行升级后保持私有且无关键词、Drizzle 读写新列、迁移后新建行默认私有 |
+| `test/schema/migrations-image-prompt-visibility.test.ts` | 迁移 `069`：保留旧提示词，升级和新行默认私有 |
 | `test/recurring-alarms/*.test.ts` | 循环闹钟：cron 方言白名单与拒绝项、IANA 时区、夏令时切换日、并集与日/星期「或」语义、`croner` 只被 local-monolith 引擎引用；定义校验与上限、revision 冲突与 `next_fire_at` 重算；同一周期只物化一次、错过合并与 30 分钟丢弃、`previous_pending`、目标暂停/移除/Topic 不在白名单只跳过、停用与删除抑制未领取投递、单宿主进程不触发他宿主、物化失败整体回滚并停泊、retention 保留未投递的触发记录；真实 Scheduler + AgentRuntime 下立即执行与定时触发注入同一个转义后的 `<admin_scheduled_task>`、payload 校验失败退回不可信回执、Telegram 绕过睡眠与预算而房间不绕过；Admin API 的 targets/preview/增改删/立即执行、API key 的 write+paid 门槛、跨源写入被拒 |
 | `load-env.test.ts` | CLI `.env.local`/`.env` 加载语义：内置 `.env` 解析（含 BOM）、真实环境变量 > `.env.local` > `.env` 优先级 |
 | `schema/schema.test.ts` | Drizzle 层 bigint 主键返回、STRICT 与 CHECK 约束、better-sqlite3 IMMEDIATE 事务回滚、`sql` 模板绑定与 FTS5 查询；Invocation 审计索引的新建/升级、分页统计与查询计划；图片交付台账旧库升级、已知/未知资产回填与查询索引；Reply 查重索引新建/升级及既有重复审计保留 |
@@ -181,6 +185,7 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `replay/tools.test.ts` | 当前定义下合成 send（同一重放场景内 Reply 去重、重复发送守卫与拒后内容烧毁（`send_bypass`，含 `send_reply` 组内重复、原样重发已发出 Reply 同样烧毁、未开启时照常合成）、各场景独立；配置开启 `allow_reply_message_multiple_times` 时同目标可多次回复但仍校验场景可见性）与内存 Memo Pad/Alarm、`list_image_models` 内存分页（带 description、无凭据、offset 越界拒绝）、生图假回执、zzz 不写状态、当前只读 system 资源、MCP/未知能力阻断、execute search/help/call 共用校验、abort 不 dispatch、无生产执行器 |
 | `replay/replay.test.ts` | 历史公开场景 + 当前 prompt/模型/工具、当前 Reply 策略的省略/关闭/开启同时影响描述与执行、`list_image_models` 回放当前图片目录且无凭据无付费调用、录制关闭与调试报文清除后仍可用、全表无写入、两层覆盖与模板边界、scene-local 图片读取和 reply 校验、图片错误脱敏/文本模型降级、来源守卫、共享模型闸门/单飞、取消与模型错误、context/turn/tool/trace/wall-clock 预算、参数键与 dispatch 脱敏、合成 sleep 终止 |
 | `replay/prompt.test.ts` | 当前配置的 global/group 分层覆盖；新增首个 global 人格或清空唯一 group 人格时，临时覆盖与保存同样配置后发送给模型的 system prompt 完全一致，且重放不改数据库状态；可编辑层按原文（含 HTML 注释）返回，发给模型的仍是去注释文本 |
+| `replay/prompt-assets.test.ts` | 重放按启动时的提示词素材快照匹配完整正文，和线上分页及预览一致，不读私有或归档条目，注册表没有能力时不取快照，拒绝超出安全整数范围的 offset，无生产写入 |
 | `replay/http.test.ts` | CLI 子进程 → 回环 AdminServer → ReplayRunner → Faux Provider 真实 HTTP 链路，当前 prompt/模型与分层覆盖、合成 send/记忆/Alarm、MCP 阻断、preflight 与 active prompts 免费只读、切片 preflight/replay（`before_send_id` 在查询与 body 的校验：0/溢出/重复/未知参数 400、非法目标 409；窗口输入一次注入且生产表不变；缺少 `--confirm-paid` 时模型调用为零、连密钥使用时间都不更新）、keyword+公开消息时间搜索经 key 与 Session 结果一致、生产表不变（密钥使用时间除外）、无场景 409/非零退出、撤销 key 401 |
 | `media/media.test.ts` | 图片标准化、缓存和 Vision reasoning、换 vision 模型后按新 `analysis_version` 重新分析；下载客户端把 content-length 与流式超限统一类型化为 `MediaTooLargeError`，并在 `getFile` 挂起时立即中止而迟到响应不写文件 |
 | `media/member-profile.test.ts` | `read_member_profile` 的两端：Telegram 侧读本 Conversation 里出现过的成员（`standing`/`custom_title`、私聊 `bio`、最大尺寸头像转成工具图片并提供标记），未出现过的 uid 在任何 Bot API 调用前被拒绝；隐藏资料/`getChatMember` 无权限只降级字段不失败；头像无法规范化时报告 `unavailable (...)` 而不是整体失败；房间侧只给显示名、角色、加入时间与裸 `member_<n>` 形式，跨房间 id 与不存在的 id 都返回未找到 |
@@ -268,7 +273,7 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `prompts/markdown.test.ts` | HTML 注释剔除、纯注释行移除、跨行注释与未闭合注释保留 |
 | `tui-configure.test.ts` | `configure` 向导输出可被 `loadConfig` 接受、非法配置不落盘、会话期间被改过的文件不被覆盖、reasoning 选项按弱到强映射为 Pi thinking level、模型追加到配置的 API root、Provider `/models` 拉取鉴权校验与去重、serve takeover 参数的解析与拒绝、没有 agent 模型时各档仍可选 |
 | `mouthpiece/{drafts,guards,model-failures,surface}.test.ts` | 嘴替草稿走真实 `AdminServer` + `SqliteStore` + Faux Provider。`drafts`：Faux 实际收到的 system prompt 含嘴替框架与渲染后的全局人格（HTML 注释已去、模板变量已填）、不含 core protocol/capabilities/product knowledge/人格分区标题；意思在 `<owner_intent>`、材料在 `<untrusted_reference>`，含闭合标签或伪造块的文本解码后与提交逐字相等且标签各只出现一次；不带工具；用全局 agent 模型与 thinking 级别（Chat 覆盖与 Tool Model 不参与）；成功与失败各落一行 `role = 'mouthpiece'` 的 `model_calls`（无 Invocation、Token 与响应一致、`request_json`/`response_json` 为空，即使开了报文记录），除 `model_calls` 外每张表行数不变、`conversation_contexts` 行不变；没有 `telegram` 段时可用；草稿经脱敏。`guards`：缺失/空白/超长/多余字段/非 JSON 的 body 为 400 且不调用模型、不写审计，最坏转义的合法请求可通过、超限 413；无凭据 401、缺 `execute_paid_operations` 的 key 403、跨源 403、`GET`/`PUT` 405，Session、同源、`read_paid` 与 `all` key 成功。`model-failures`：全局 agent 模型未配置或未注册为 409 且无审计行；Provider 抛错、`error`/`length`/`toolUse`、空输出各自的稳定错误码与已关闭的审计行，错误详情脱敏，截断仍保留用量；客户端断开中止 Provider 调用，120 秒超时在适配器无视取消时仍落审计，3 个在途上限与 Admin 停止时的中止和排空。`surface`：路由表行为 `paid` + `confirm`，MCP 工具 `surowan_mouthpiece_draft` 无 `confirm` 或权限不足时不发起调用，确认后返回草稿 |
-| `schema/migrations-mouthpiece.test.ts` | 迁移 069：从 068 形态的 `model_calls`（含挂 Invocation 的行与其它每种 role 的独立行）升级后逐列不变，索引与对 `invocations` 的级联仍在，`mouthpiece` 可写入，未知 role 与未知 state 仍被 CHECK 拒绝 |
+| `schema/migrations-mouthpiece.test.ts` | 迁移 070：从 069 形态的 `model_calls`（含挂 Invocation 的行与其它每种 role 的独立行）升级后逐列不变，索引与对 `invocations` 的级联仍在，`mouthpiece` 可写入，未知 role 与未知 state 仍被 CHECK 拒绝 |
 | `apps/admin-next/src/lib/{i18n,model-manager,timeline}.test.ts` | Admin 前端纯函数：初始语言解析（存储优先、中文浏览器选 zh-CN、未知存储值与不可用存储回退到浏览器语言）、模型元数据表单转换（缺失 limit 不静默补默认值、tool-schema profile 往返）与 Invocation 时间线（损坏的 send 参数不抛错、非法时间戳仍稳定排序、事件 key 唯一） |
 | `apps/admin-next/src/components/image-settings/sync.test.ts` | 图片设置「同步能力」的合并：旧模型（无 `sizeControl`/`outputSizes`）从端点补齐、能力一致与仅顺序不同都不算改动、同一 upstream 的两个供应商各用自己端点、供应商消失/端点不可用/读取失败保留旧能力并报告原因、一个 upstream 失败不影响其它行、更新只替换能力、行序与结果一一对应 |
 

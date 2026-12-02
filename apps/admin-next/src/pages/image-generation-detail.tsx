@@ -5,9 +5,10 @@ import { Button } from '@tuuject/koi-react/button';
 import { Empty } from '@tuuject/koi-react/empty';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { Tag } from '@tuuject/koi-react/tag';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KvList, ListPageHeader, MonoValue, StateBadge, TimeText } from '@/components/business';
+import { KvList, MonoValue, StateBadge, TimeText } from '@/components/business';
+import { GalleryPlaceholder } from '@/components/image-gallery/grid.tsx';
+import { ImageThumbnail } from '@/components/image-gallery/thumbnail.tsx';
 import { RefreshIcon } from '@/components/icons';
 import { Panel } from '@/components/layout/panel';
 import { getImageGeneration, imageUrl, retryImageGeneration } from '@/lib/api/images.ts';
@@ -23,58 +24,38 @@ function ReferenceImage({
   readonly asset: { readonly id: string; readonly name: string };
   readonly index: number;
 }) {
-  const [failed, setFailed] = useState(false);
   const { t } = useTranslation();
   return (
     <figure className={css({ minWidth: '0', '& > :not(:last-child)': { marginBlockEnd: '2' } })}>
-      {failed ? (
-        <div
+      <a
+        href={imageUrl(asset.id)}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t('image.detail.viewOriginal', { name: asset.name })}
+        className={css({
+          _focusVisible: {
+            outlineColor: 'focus-ring',
+            outlineWidth: '2px',
+            outlineStyle: 'solid',
+            outlineOffset: '2px',
+          },
+          display: 'block',
+          borderRadius: 'xl',
+        })}
+      >
+        <ImageThumbnail
+          assetId={asset.id}
+          alt={asset.name}
           className={css({
-            textStyle: 'body',
             bg: 'surface-muted',
-            color: 'text-muted',
-            display: 'flex',
             aspectRatio: '1',
-            alignItems: 'center',
-            justifyContent: 'center',
+            width: '100%',
             borderRadius: 'xl',
-            padding: '4',
-            textAlign: 'center',
+            objectFit: 'contain',
           })}
-        >
-          {t('image.detail.imageLoadFailed')}
-        </div>
-      ) : (
-        <a
-          href={imageUrl(asset.id)}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={t('image.detail.viewOriginal', { name: asset.name })}
-          className={css({
-            _focusVisible: {
-              outlineColor: 'focus-ring',
-              outlineWidth: '2px',
-              outlineStyle: 'solid',
-              outlineOffset: '2px',
-            },
-            display: 'block',
-            borderRadius: 'xl',
-          })}
-        >
-          <img
-            src={imageUrl(asset.id)}
-            alt={asset.name}
-            onError={() => setFailed(true)}
-            className={css({
-              bg: 'surface-muted',
-              aspectRatio: '1',
-              width: '100%',
-              borderRadius: 'xl',
-              objectFit: 'contain',
-            })}
-          />
-        </a>
-      )}
+          failure={<GalleryPlaceholder>{t('image.detail.imageLoadFailed')}</GalleryPlaceholder>}
+        />
+      </a>
       <figcaption className={css({ textStyle: 'small', color: 'text-muted', overflowWrap: 'anywhere' })}>
         {index + 1}. {asset.name}
       </figcaption>
@@ -126,24 +107,20 @@ function GenerationDetail({ id }: { readonly id: string }) {
 
   return (
     <div className={css({ '& > * + *': { marginBlockStart: '6' } })}>
-      <ListPageHeader
-        title={`${record.id.slice(0, 8)}…`}
-        description={<StateBadge state={record.status} />}
-        actions={
-          settled ? (
-            <Button
-              variant="outline"
-              color="secondary"
-              iconStart={<RefreshIcon />}
-              loading={retry.isPending}
-              loadingLabel={t('common.submitting')}
-              onClick={() => retry.mutate()}
-            >
-              {t('common.retry')}
-            </Button>
-          ) : null
-        }
-      />
+      {settled ? (
+        <div className={css({ display: 'flex', justifyContent: 'flex-end' })}>
+          <Button
+            variant="outline"
+            color="secondary"
+            iconStart={<RefreshIcon />}
+            loading={retry.isPending}
+            loadingLabel={t('common.submitting')}
+            onClick={() => retry.mutate()}
+          >
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : null}
       <div
         className={css({
           display: 'grid',
@@ -156,6 +133,7 @@ function GenerationDetail({ id }: { readonly id: string }) {
           <KvList
             items={[
               { label: t('image.detail.generationId'), value: <MonoValue value={record.id} /> },
+              { label: t('image.generations.columnStatus'), value: <StateBadge state={record.status} /> },
               { label: t('image.detail.model'), value: authored.modelId },
               {
                 label: outputSize === null ? t('image.detail.ratioQuality') : t('image.detail.ratioSizeQuality'),
@@ -214,9 +192,16 @@ function GenerationDetail({ id }: { readonly id: string }) {
             })}
           >
             {record.outputs.map((output) => (
-              <a key={output.id} href={imageUrl(output.id)} target="_blank" rel="noreferrer">
-                <img
-                  src={imageUrl(output.id)}
+              <a
+                key={output.id}
+                href={imageUrl(output.id)}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={t('image.detail.viewOriginal', { name: output.name })}
+              >
+                <ImageThumbnail
+                  assetId={output.id}
+                  failure={<GalleryPlaceholder>{t('image.detail.imageLoadFailed')}</GalleryPlaceholder>}
                   alt={output.name}
                   className={css({
                     display: 'block',

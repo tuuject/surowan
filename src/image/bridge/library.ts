@@ -1,10 +1,9 @@
-import { type AgentAssetSummary, listSchema, type Page } from '@surowan/image-service';
+import { type AgentAssetSummary, type AgentPromptSummary, listSchema, type Page } from '@surowan/image-service';
 import type { ImageCoreHandle } from './index.ts';
 
 /**
  * The agent-facing asset library: the promoted, non-archived projection in
- * text form. Permissions always resolve through `getAgentVisible` (one id,
- * one check); the paged and full reads exist for discovery, not authorization.
+ * text form. Permissions are checked by ID; paged and full reads are for discovery, not authorization.
  */
 
 /** Page size for full-library reads; one page more than the list API's max. */
@@ -27,6 +26,10 @@ export function createLibrary(deps: LibraryDeps) {
     return core.images.getAgentVisible(id);
   }
 
+  function agentPromptAssets(query: { q: string; limit: number; offset: number }): Page<AgentPromptSummary> {
+    return core.prompts.listAgentVisible(listSchema.parse(query));
+  }
+
   /**
    * Every promoted, non-archived asset, all pages collected. The paged reads
    * stay bounded; this full projection exists for consumers that filter the
@@ -46,5 +49,12 @@ export function createLibrary(deps: LibraryDeps) {
     }
   }
 
-  return { agentAssets, agentAsset, agentAssetLibrary };
+  return {
+    agentAssets,
+    agentAsset,
+    agentPromptAssets,
+    isAgentPromptVisible: core.prompts.isAgentVisible,
+    agentAssetLibrary,
+    agentPromptLibrary: core.prompts.agentLibrary,
+  };
 }

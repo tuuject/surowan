@@ -12,6 +12,9 @@ export const layout: CompleteCatalog<typeof layoutEn> = {
   useSidebar: 'التبديل إلى التنقل الشريطي',
   useHorizontalNav: 'التبديل إلى التنقل الأفقي',
   userMenu: 'قائمة المستخدم',
+  breadcrumbs: {
+    imageGenerationDetails: 'تفاصيل المهمة',
+  },
   routeError: {
     description: 'تعذّر عرض هذه الصفحة. أعد التحميل للمحاولة مرة أخرى.',
   },

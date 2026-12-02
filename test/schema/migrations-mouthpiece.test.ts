@@ -9,7 +9,7 @@ const COLUMNS =
   'id, invocation_id, media_analysis_id, role, provider, model, attempt, state, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, total_tokens, cost, duration_ms, error_code, created_at, finished_at, tools_json, error_detail, request_json, response_json';
 
 /** The `model_calls` table exactly as migration 034 left it, before `mouthpiece` existed. */
-const VERSION_068_MODEL_CALLS = `
+const VERSION_069_MODEL_CALLS = `
   CREATE TABLE model_calls_old (
     id INTEGER PRIMARY KEY,
     invocation_id INTEGER REFERENCES invocations(id) ON DELETE CASCADE,
@@ -38,20 +38,20 @@ const VERSION_068_MODEL_CALLS = `
   DROP TABLE model_calls;
   ALTER TABLE model_calls_old RENAME TO model_calls;
   CREATE INDEX model_calls_invocation_idx ON model_calls(invocation_id);
-  DELETE FROM schema_migrations WHERE version = 69;
+  DELETE FROM schema_migrations WHERE version = 70;
 `;
 
 const INSERT_ROLE =
   "INSERT INTO model_calls (role, provider, model, attempt, state, created_at) VALUES (?, 'agent', 'agent-model', 1, 'pending', '2026-01-02T00:00:00.000Z')";
 
 /**
- * Migration 069 rebuilds `model_calls` to admit the `mouthpiece` role. A
+ * Migration 070 rebuilds `model_calls` to admit the `mouthpiece` role. A
  * rebuild can lose rows, columns, the invocation index or the cascade from
  * `invocations`, and the real runner applies it with foreign keys on. So the
- * upgrade starts from a version-068 table holding the seeded invocation calls
+ * upgrade starts from a version-069 table holding the seeded invocation calls
  * plus one standalone row of every other role, with every column in use.
  */
-test('migration 069 admits the mouthpiece role and keeps every existing model call', async () => {
+test('migration 070 admits the mouthpiece role and keeps every existing model call', async () => {
   const { store, loaded } = await openStore();
   const seed = seedAdminFixture(store);
   store.db.exec(`
@@ -65,8 +65,8 @@ test('migration 069 admits the mouthpiece role and keeps every existing model ca
       (90014, NULL, NULL, 'tool', 'agent', 'agent-model', 1, 'pending', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
        '2026-01-01T00:00:06.000Z', NULL, '[]', NULL, NULL, NULL);
   `);
-  store.db.exec(VERSION_068_MODEL_CALLS);
-  // The version-068 constraint is the reason for the migration.
+  store.db.exec(VERSION_069_MODEL_CALLS);
+  // The version-069 constraint is the reason for the migration.
   expect(() => store.db.prepare(INSERT_ROLE).run('mouthpiece')).toThrow(/CHECK/);
   const before = store.db.prepare(`SELECT ${COLUMNS} FROM model_calls ORDER BY id`).all();
   const ofInvocation = store.db
@@ -79,7 +79,7 @@ test('migration 069 admits the mouthpiece role and keeps every existing model ca
   const reopened = await SqliteStore.open(loaded.config);
   try {
     expect(reopened.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({
-      version: 69n,
+      version: 70n,
     });
     expect(reopened.db.prepare(`SELECT ${COLUMNS} FROM model_calls ORDER BY id`).all()).toEqual(before);
     expect(reopened.db.prepare("SELECT name FROM sqlite_master WHERE name = 'model_calls_new'").get()).toBeUndefined();

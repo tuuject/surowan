@@ -18,10 +18,12 @@ const categorySchema = z.string().trim().max(80);
  */
 export const KEYWORDS_LINE_MAX = 500;
 const keywordsSchema = z.string().max(KEYWORDS_LINE_MAX);
+export const MAX_PROMPT_LENGTH = 32_000;
+export const AGENT_PROMPT_PREVIEW_LENGTH = 600;
 export const promptBodySchema = z
   .string()
   .min(1)
-  .max(32000)
+  .max(MAX_PROMPT_LENGTH)
   .refine((value) => !value.includes('{{') && !value.includes('}}'), 'Prompt 素材不支持递归引用或引用分隔符');
 export const promptCreateSchema = z
   .object({
@@ -37,6 +39,7 @@ export const promptUpdateSchema = z
     body: promptBodySchema.optional(),
     description: descriptionSchema.optional(),
     category: categorySchema.optional(),
+    agentVisible: z.boolean().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, '至少修改一个字段');
@@ -78,6 +81,8 @@ export type PromptAsset = {
   body: string;
   description: string;
   category: string;
+  /** Whether the agent may discover and use this prompt; promotion is an admin action. */
+  agentVisible: boolean;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -101,6 +106,12 @@ export type ImageAsset = {
   updatedAt: string;
   deletedAt: string | null;
 };
+
+/** Internal snapshot entry, with the complete text for literal search. */
+export type AgentPromptAsset = Pick<PromptAsset, 'id' | 'name' | 'description' | 'category' | 'body'>;
+
+/** A template the agent may use, with a bounded preview of its body. */
+export type AgentPromptSummary = AgentPromptAsset & { body_truncated: boolean; body_length: number };
 
 /** What the agent sees of one library asset: text metadata only, never bytes. */
 export type AgentAssetSummary = {
@@ -221,7 +232,7 @@ export type ModelDefinition = z.infer<typeof modelDefinitionSchema>;
 export type PublicModel = Omit<ModelDefinition, 'credentialRef'>;
 export const generationCreateSchema = z
   .object({
-    authoredPrompt: z.string().min(1).max(32000),
+    authoredPrompt: z.string().min(1).max(MAX_PROMPT_LENGTH),
     modelId: z.string().min(1).max(80),
     aspectRatio: z.enum(aspectRatios).default('auto'),
     resolution: z.enum(resolutionClasses).default('auto'),
@@ -273,7 +284,7 @@ export type GenerationSnapshot = {
   authored: GenerationInput;
   resolvedPrompt: string;
   finalPrompt: string;
-  promptAssets: PromptAsset[];
+  promptAssets: Omit<PromptAsset, 'agentVisible'>[];
   imageAssets: ImageAsset[];
   model: ModelDefinition;
   configVersion: string;

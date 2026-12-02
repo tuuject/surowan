@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { and, count, desc, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
-import type { AgentAssetSummary, ImageAsset, ListQuery, Page, PromptAsset } from './contracts.ts';
+import { AGENT_PROMPT_PREVIEW_LENGTH } from './contracts.ts';
+import type {
+  AgentAssetSummary,
+  AgentPromptAsset,
+  AgentPromptSummary,
+  ImageAsset,
+  ListQuery,
+  Page,
+  PromptAsset,
+} from './contracts.ts';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { ImageDatabase } from './db.ts';
 import { conflict, inputError, notFound, storageFailure } from './errors.ts';
@@ -35,11 +44,15 @@ function imageAssetSearch(q: string): SQL | undefined {
       );
 }
 
-/** Search over the prompt asset's three text fields; empty queries match all. */
-function promptAssetSearch(q: string): SQL | undefined {
+function promptAssetSearch(q: string, includeBody = false): SQL | undefined {
   return q.length === 0
     ? undefined
-    : or(likeLiteral(prompts.name, q), likeLiteral(prompts.description, q), likeLiteral(prompts.category, q));
+    : or(
+        likeLiteral(prompts.name, q),
+        likeLiteral(prompts.description, q),
+        likeLiteral(prompts.category, q),
+        includeBody ? likeLiteral(prompts.body, q) : undefined,
+      );
 }
 
 type PromptRow = typeof prompts.$inferSelect;
@@ -52,9 +65,24 @@ export function toPromptAsset(row: PromptRow): PromptAsset {
     body: row.body,
     description: row.description,
     category: row.category,
+    agentVisible: row.agentVisible,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     deletedAt: row.deletedAt,
+  };
+}
+
+export function toAgentPromptSummary({ id, name, description, category, body }: AgentPromptAsset): AgentPromptSummary {
+  // Keep the preview within one execute result even when JSON escaping expands the payload.
+  const preview = body.slice(0, AGENT_PROMPT_PREVIEW_LENGTH).replace(/[\uD800-\uDBFF]$/u, '');
+  return {
+    id,
+    name,
+    description,
+    category,
+    body: preview,
+    body_truncated: preview.length < body.length,
+    body_length: body.length,
   };
 }
 
@@ -102,10 +130,10 @@ export type PromptService = ReturnType<typeof createPromptService>;
 export function createPromptService(deps: { db: ImageDatabase }) {
   const { db } = deps;
 
-  function list(query: ListQuery): Page<PromptAsset> {
-    const status = isNull(prompts.deletedAt);
-    const search: SQL | undefined = promptAssetSearch(query.q);
-    const where = search === undefined ? status : and(status, search);
+  const active = isNull(prompts.deletedAt);
+  const agentVisible = and(active, eq(prompts.agentVisible, true));
+
+  function listRows(query: ListQuery, where: SQL | undefined): Page<PromptRow> {
     const total = db.select({ value: count() }).from(prompts).where(where).get()?.value ?? 0;
     const rows = db
       .select()
@@ -115,7 +143,43 @@ export function createPromptService(deps: { db: ImageDatabase }) {
       .limit(query.limit)
       .offset(query.offset)
       .all();
-    return { items: rows.map(toPromptAsset), total, limit: query.limit, offset: query.offset };
+    return { items: rows, total, limit: query.limit, offset: query.offset };
+  }
+
+  function list(query: ListQuery): Page<PromptAsset> {
+    const page = listRows(query, and(active, promptAssetSearch(query.q)));
+    return { ...page, items: page.items.map(toPromptAsset) };
+  }
+
+  function listAgentVisible(query: ListQuery): Page<AgentPromptSummary> {
+    const page = listRows(query, and(agentVisible, promptAssetSearch(query.q, true)));
+    return { ...page, items: page.items.map(toAgentPromptSummary) };
+  }
+
+  /** Capture all shared templates at once so replay can search their full text in memory. */
+  function agentLibrary(): AgentPromptAsset[] {
+    return db
+      .select({
+        id: prompts.id,
+        name: prompts.name,
+        description: prompts.description,
+        category: prompts.category,
+        body: prompts.body,
+      })
+      .from(prompts)
+      .where(agentVisible)
+      .orderBy(desc(prompts.createdAt), desc(prompts.id))
+      .all();
+  }
+
+  function isAgentVisible(id: string): boolean {
+    return (
+      db
+        .select({ id: prompts.id })
+        .from(prompts)
+        .where(and(eq(prompts.id, id), agentVisible))
+        .get() !== undefined
+    );
   }
 
   /** Archived assets stay readable so accepted generations keep their provenance. */
@@ -142,6 +206,7 @@ export function createPromptService(deps: { db: ImageDatabase }) {
       body: input.body,
       description: input.description,
       category: input.category,
+      agentVisible: false,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -157,6 +222,7 @@ export function createPromptService(deps: { db: ImageDatabase }) {
       body?: string | undefined;
       description?: string | undefined;
       category?: string | undefined;
+      agentVisible?: boolean | undefined;
     },
   ): PromptAsset {
     const row = db.select().from(prompts).where(eq(prompts.id, id)).get();
@@ -176,6 +242,7 @@ export function createPromptService(deps: { db: ImageDatabase }) {
       body: patch.body ?? row.body,
       description: patch.description ?? row.description,
       category: patch.category ?? row.category,
+      agentVisible: patch.agentVisible ?? row.agentVisible,
       updatedAt: now,
     };
     db.update(prompts).set(next).where(eq(prompts.id, id)).run();
@@ -195,7 +262,7 @@ export function createPromptService(deps: { db: ImageDatabase }) {
     return toPromptAsset(row);
   }
 
-  return { list, get, getActive, create, update, remove };
+  return { list, get, getActive, create, update, remove, listAgentVisible, isAgentVisible, agentLibrary };
 }
 
 export type ImageService = ReturnType<typeof createImageService>;
@@ -348,6 +415,14 @@ export function createImageService(deps: { db: ImageDatabase; store: ImageStore 
     return { asset, bytes: store.read(row.fileName) };
   }
 
+  async function preparePreview(id: string): Promise<() => Promise<Buffer>> {
+    const row = db.select({ fileName: images.fileName }).from(images).where(eq(images.id, id)).get();
+    if (row === undefined) {
+      throw notFound('图片素材不存在');
+    }
+    return await store.preparePreview(row.fileName);
+  }
+
   function toBase64(id: string): { asset: ImageAsset; base64: string } {
     const { asset, bytes } = readContent(id);
     return { asset, base64: bytes.toString('base64') };
@@ -398,6 +473,7 @@ export function createImageService(deps: { db: ImageDatabase; store: ImageStore 
     update,
     remove,
     readContent,
+    preparePreview,
     toBase64,
     listByGeneration,
     listAgentVisible,

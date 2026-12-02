@@ -179,7 +179,7 @@ async function call(
   if (response.kind === 'content') {
     return { status: response.status, body: null, bytes: response.bytes };
   }
-  return { status: response.status, body: response.body };
+  return { status: response.status, body: response.kind === 'json' ? response.body : null };
 }
 
 async function readBody(request: Request, maxBytes?: number): Promise<Record<string, unknown>> {

@@ -122,6 +122,12 @@ export const image = {
     enumMedium: 'Medium',
     enumHigh: 'High',
   },
+  gallery: {
+    view: 'View',
+    listView: 'List view',
+    gridView: 'Grid view',
+    previewUnavailable: 'Preview unavailable',
+  },
   assets: {
     title: 'Image assets',
     createdToast: 'Asset created',
@@ -146,9 +152,6 @@ export const image = {
     tabImages: 'Images',
     emptyPrompts: 'No prompt assets',
     emptyImages: 'No images',
-    rename: 'Rename',
-    renamedToast: 'Renamed',
-    renameTitle: 'Rename {{name}}',
     edit: 'Edit',
     editTitle: 'Edit {{name}}',
     save: 'Save',

@@ -25,6 +25,7 @@ import { createSubmission } from './submission.ts';
 export interface ImageCoreHandle {
   readonly generations: ImageService['core']['generations'];
   readonly images: ImageService['core']['images'];
+  readonly prompts: ImageService['core']['prompts'];
   readonly config: ImageService['core']['config'];
 }
 
@@ -129,7 +130,10 @@ export function createImageBridge(options: ImageBridgeOptions) {
     modelList: () => core.config.publicModels(),
     agentAssets: library.agentAssets,
     agentAsset: library.agentAsset,
+    agentPromptAssets: library.agentPromptAssets,
+    isAgentPromptVisible: library.isAgentPromptVisible,
     agentAssetLibrary: library.agentAssetLibrary,
+    agentPromptLibrary: library.agentPromptLibrary,
   };
 }
 

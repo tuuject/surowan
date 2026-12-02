@@ -1,12 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '@tuuject/koi-react/button';
 import { Dialog } from '@tuuject/koi-react/dialog';
+import { Field } from '@tuuject/koi-react/field';
 import { Input } from '@tuuject/koi-react/input';
 import { css } from '@tuuject/koi-react/styled-system/css';
+import { Switch } from '@tuuject/koi-react/switch';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SettingRow } from '@/components/business';
 import { MarkdownInput } from '@/components/prompts/markdown-input';
-import { createImagePrompt, updateImagePrompt } from '@/lib/api/images.ts';
+import { createImagePrompt, type ImagePromptAsset, updateImagePrompt } from '@/lib/api/images.ts';
 import { errorMessage } from '@/lib/errors';
 import { toast } from '@/lib/toast.ts';
 
@@ -79,59 +82,96 @@ export function PromptCreateDialog({ open, onDone }: { readonly open: boolean; r
   );
 }
 
-/** One prompt asset to rename; kept through the exit fade like the create dialog. */
-export function PromptRenameDialog({
+export function PromptEditDialog({
   target,
-  onDone,
+  onClose,
+  onSaved,
 }: {
-  readonly target: { readonly id: string; readonly name: string } | null;
-  readonly onDone: () => void;
+  readonly target: ImagePromptAsset | null;
+  readonly onClose: () => void;
+  readonly onSaved: (id: string) => void;
 }) {
   const { t } = useTranslation();
+  const [wasOpen, setWasOpen] = useState(false);
+  const [initial, setInitial] = useState<ImagePromptAsset | null>(null);
   const [name, setName] = useState('');
-  const [lastTarget, setLastTarget] = useState(target);
-  if (target !== null && lastTarget !== target) {
-    setLastTarget(target);
-    setName(target.name);
+  const [body, setBody] = useState('');
+  const [agentVisible, setAgentVisible] = useState(false);
+  const open = target !== null;
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (target !== null) {
+      // Keep the baseline while closing so the exit animation still has content.
+      setInitial(target);
+      setName(target.name);
+      setBody(target.body);
+      setAgentVisible(target.agentVisible);
+    }
   }
-  const rename = useMutation({
-    mutationFn: async (nextName: string) => {
-      if (lastTarget === null) {
-        return;
-      }
-      await updateImagePrompt(lastTarget.id, { name: nextName });
-    },
-    onSuccess: () => {
-      toast.success(t('image.assets.renamedToast'));
-      onDone();
+
+  const save = useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: Parameters<typeof updateImagePrompt>[1] }) =>
+      updateImagePrompt(id, patch),
+    onSuccess: (asset) => {
+      toast.success(t('image.assets.savedToast'));
+      onSaved(asset.id);
     },
     onError: (error) => {
       toast.error(errorMessage(error));
     },
   });
+
+  const bodyChanged = body !== initial?.body;
+
+  function handleSave() {
+    if (initial === null) {
+      return;
+    }
+    // An unchanged visibility switch must never overwrite another admin's change.
+    const patch = {
+      ...(name.trim() === initial.name ? {} : { name: name.trim() }),
+      ...(bodyChanged ? { body } : {}),
+      ...(agentVisible === initial.agentVisible ? {} : { agentVisible }),
+    };
+    if (Object.keys(patch).length === 0) {
+      onClose();
+    } else {
+      save.mutate({ id: initial.id, patch });
+    }
+  }
+
   return (
     <Dialog
-      open={target !== null}
-      onOpenChange={(next) => !next && !rename.isPending && onDone()}
-      title={lastTarget === null ? '' : t('image.assets.renameTitle', { name: lastTarget.name })}
+      open={open}
+      onOpenChange={(next) => !next && !save.isPending && onClose()}
+      title={initial === null ? '' : t('image.assets.editTitle', { name: initial.name })}
       footer={
         <>
-          <Button variant="ghost" color="secondary" onClick={onDone} disabled={rename.isPending}>
+          <Button variant="ghost" color="secondary" onClick={onClose} disabled={save.isPending}>
             {t('common.cancel')}
           </Button>
-          <Button onClick={() => rename.mutate(name)} disabled={rename.isPending || name.trim() === ''}>
-            {rename.isPending ? t('common.submitting') : t('image.assets.rename')}
+          <Button
+            onClick={handleSave}
+            disabled={save.isPending || name.trim() === '' || (bodyChanged && body.trim() === '')}
+          >
+            {save.isPending ? t('common.submitting') : t('image.assets.save')}
           </Button>
         </>
       }
     >
-      <Input
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        placeholder={t('image.assets.namePlaceholder')}
-        aria-label={t('image.assets.namePlaceholder')}
-        dir="auto"
-      />
+      <div className={css({ display: 'flex', flexDirection: 'column', gap: '4' })}>
+        <Field label={t('image.assets.columnName')}>
+          <Input value={name} onChange={(event) => setName(event.target.value)} disabled={save.isPending} dir="auto" />
+        </Field>
+        <Field label={t('image.generations.columnPrompt')}>
+          <MarkdownInput value={body} onChange={setBody} minHeight="112px" disabled={save.isPending} />
+        </Field>
+        <SettingRow label={t('image.assets.agentVisible')}>
+          {({ id }) => (
+            <Switch id={id} checked={agentVisible} onCheckedChange={setAgentVisible} disabled={save.isPending} />
+          )}
+        </SettingRow>
+      </div>
     </Dialog>
   );
 }

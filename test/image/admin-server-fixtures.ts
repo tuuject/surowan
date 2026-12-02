@@ -62,6 +62,7 @@ export function installAdminServerHooks(): void {
 
 export interface Fixture {
   readonly server: AdminServer;
+  readonly store: SqliteStore;
   readonly cookie: string;
   readonly configPath: string;
   revision(): Promise<string>;
@@ -151,6 +152,7 @@ export async function fixture(
   expect(setup.status).toBe(200);
   return {
     server,
+    store,
     cookie,
     configPath,
     revision: async () => {

@@ -10,6 +10,9 @@ export const layout: typeof layoutEn = {
   useSidebar: '切换到侧边导航',
   useHorizontalNav: '切换到水平导航',
   userMenu: '用户菜单',
+  breadcrumbs: {
+    imageGenerationDetails: '任务详情',
+  },
   routeError: {
     description: '这个页面暂时无法显示，请刷新重试。',
   },

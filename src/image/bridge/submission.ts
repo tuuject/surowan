@@ -1,4 +1,4 @@
-import { type GenerationActor, generationCreateSchema, scanReferences } from '@surowan/image-service';
+import { expandPrompt, type GenerationActor, generationCreateSchema, scanReferences } from '@surowan/image-service';
 import { ToolError } from '../../platform/tool-error.ts';
 import type { LongTaskService } from '../../store/long-tasks/index.ts';
 import { TaskQuotaError } from '../../store/long-tasks/quota.ts';
@@ -58,36 +58,31 @@ export function agentActor(conversationId: bigint): GenerationActor {
   };
 }
 
-/**
- * A library asset the agent reached (explicit list or inline `{{image:…}}`) is
- * not usable: unknown, not promoted, or archived since the search. The tool
- * audits the rejection; the submit path throws this before creating anything.
- */
+/** The tool audits this when an asset is unknown, private or archived at submission. */
 export class AgentAssetUnavailableError extends ToolError {
-  readonly code = 'image_asset_unauthorized';
+  readonly code: 'image_asset_unauthorized' | 'prompt_asset_unauthorized';
 
-  constructor(id: string) {
-    super(`library image asset ${id} is not available to the agent`);
+  constructor(id: string, kind: 'image' | 'prompt') {
+    super(`library ${kind} asset ${id} is not available to the agent`);
     this.name = 'AgentAssetUnavailableError';
+    this.code = `${kind}_asset_unauthorized`;
   }
 }
 
-/**
- * Every library asset the agent reaches through one submit: the explicit ids
- * plus the inline `{{image:…}}` references of the prompt. Malformed reference
- * syntax is not diagnosed here — the submission resolve reports it with its
- * own error code — this only yields the ids that must pass the promotion check.
- */
-function agentReachedAssetIds(authoredPrompt: string, libraryAssetIds: readonly string[]): string[] {
-  let inline: string[] = [];
+function reachedLibraryAssets(authoredPrompt: string, libraryAssetIds: readonly string[]) {
+  const images = new Set(libraryAssetIds);
+  const prompts = new Set<string>();
+  let references: ReturnType<typeof scanReferences>;
   try {
-    inline = scanReferences(authoredPrompt)
-      .filter((reference) => reference.kind === 'image')
-      .map((reference) => reference.id);
+    references = scanReferences(authoredPrompt);
   } catch {
-    inline = [];
+    // The core reports malformed reference syntax when it resolves the prompt.
+    references = [];
   }
-  return [...new Set([...libraryAssetIds, ...inline])];
+  for (const { kind, id } of references) {
+    (kind === 'image' ? images : prompts).add(id);
+  }
+  return { images, prompts };
 }
 
 export interface SubmissionDeps {
@@ -134,6 +129,19 @@ export function createSubmission(deps: SubmissionDeps) {
     return asset.id;
   }
 
+  function assertAgentAssets(assets: ReturnType<typeof reachedLibraryAssets>): void {
+    for (const id of assets.images) {
+      if (core.images.getAgentVisible(id) === null) {
+        throw new AgentAssetUnavailableError(id, 'image');
+      }
+    }
+    for (const id of assets.prompts) {
+      if (!core.prompts.isAgentVisible(id)) {
+        throw new AgentAssetUnavailableError(id, 'prompt');
+      }
+    }
+  }
+
   async function submit(
     params: SubmitParams,
     signal: AbortSignal = new AbortController().signal,
@@ -149,11 +157,8 @@ export function createSubmission(deps: SubmissionDeps) {
     // The tool pre-checks promotion, but the assets are global and an admin may
     // archive or demote one between the search and this submit, so every
     // reached id is re-checked here: the fast refusal before any await.
-    for (const id of agentReachedAssetIds(params.authoredPrompt, params.libraryAssetIds)) {
-      if (core.images.getAgentVisible(id) === null) {
-        throw new AgentAssetUnavailableError(id);
-      }
-    }
+    const assets = reachedLibraryAssets(params.authoredPrompt, params.libraryAssetIds);
+    assertAgentAssets(assets);
     const actor = agentActor(params.conversationId);
     const idempotencyKey = `tool:${params.toolCallId}`;
     // A replay of an accepted call returns its generation without creating
@@ -163,12 +168,18 @@ export function createSubmission(deps: SubmissionDeps) {
     // generation would start a paid call even though the tool call was
     // refused. Tools of one invocation run sequentially, so between this check
     // and that create the in-progress count can only fall as rounds settle.
+    const replay = core.generations.createKeyUsed(actor, idempotencyKey);
     if (
       params.invocationId !== null &&
-      !core.generations.createKeyUsed(actor, idempotencyKey) &&
+      !replay &&
       tasks.atInvocationQuota('image', params.invocationId, IMAGE_INVOCATION_QUOTA)
     ) {
       throw new TaskQuotaError();
+    }
+    if (!replay && params.inputMediaIds.length > 0) {
+      // Reject an oversized expansion before materializing any conversation media. The core repeats the
+      // check at create time because an admin can change a template while conversion awaits.
+      expandPrompt(params.authoredPrompt, core.prompts);
     }
     const inputAssetIds: string[] = [];
     for (const mediaId of params.inputMediaIds) {
@@ -184,11 +195,7 @@ export function createSubmission(deps: SubmissionDeps) {
     // asset; the early look above refuses fast, but this second look — taken
     // immediately before the synchronous create that owns the paid call — is
     // the gate that decides.
-    for (const id of agentReachedAssetIds(params.authoredPrompt, params.libraryAssetIds)) {
-      if (core.images.getAgentVisible(id) === null) {
-        throw new AgentAssetUnavailableError(id);
-      }
-    }
+    assertAgentAssets(assets);
 
     const parsed = generationCreateSchema.safeParse({
       authoredPrompt: params.authoredPrompt,

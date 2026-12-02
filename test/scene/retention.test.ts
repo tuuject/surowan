@@ -19,16 +19,19 @@ test('migration 030 drops only legacy replay payloads; retention prunes audit ro
     const { config } = await loadConfig(configPath);
     store = await SqliteStore.open(config, false);
     const migrationDirectory = join(import.meta.dirname, '../../src/store/migrations');
+    // The newest migration on disk, whether this loop applies it or leaves it pending.
+    let latestVersion = 0;
     for (const file of (await readdir(migrationDirectory)).filter((name) => /^\d{3}_.*\.sql$/.test(name)).sort()) {
       const version = Number(file.slice(0, 3));
+      latestVersion = Math.max(latestVersion, version);
       // Build a database where the migrations under test (030, 031, 032, 034)
       // are still pending. Everything else - including 033 and 035..038 - is
       // applied here, in version order: the seed helper below writes the
       // current schema, which 037 and 038 shape, and 038 drops the index that
-      // 033 created, so 033 cannot be left pending either. 069 rebuilds
+      // 033 created, so 033 cannot be left pending either. 070 rebuilds
       // `model_calls` from the shape 034 leaves behind, so it stays pending
       // with them and runs after 034, as it does on a real upgrade.
-      if ((version >= 30 && version < 35 && version !== 33) || version === 69) {
+      if ((version >= 30 && version < 35 && version !== 33) || version === 70) {
         continue;
       }
       const text = await readFile(join(migrationDirectory, file), 'utf8');
@@ -55,12 +58,16 @@ test('migration 030 drops only legacy replay payloads; retention prunes audit ro
       snapshots: store!.db.prepare('SELECT * FROM invocation_messages ORDER BY invocation_id, sequence_no').all(),
     });
     const before = preserved();
-    expect(store.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 68n });
+    const migratedThrough = store.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get();
     store.close();
     store = undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       store = await SqliteStore.open(config);
-      expect(store.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 69n });
+      // Opening applies everything left pending, including 070, which is
+      // newer than anything the loop above applied.
+      expect(store.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({
+        version: BigInt(latestVersion),
+      });
       expect(store.db.prepare('PRAGMA table_info(model_calls)').all()).not.toEqual(
         expect.arrayContaining([expect.objectContaining({ name: 'replay_input_json' })]),
       );
@@ -72,9 +79,9 @@ test('migration 030 drops only legacy replay payloads; retention prunes audit ro
         const backup = new Database(join(config.paths.backups, backups[0]!), { readonly: true, fileMustExist: true });
         try {
           backup.defaultSafeIntegers(true);
-          expect(backup.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({
-            version: 68n,
-          });
+          expect(backup.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual(
+            migratedThrough,
+          );
           expect(backup.prepare('SELECT replay_input_json FROM model_calls LIMIT 1').get()).toEqual({
             replay_input_json: '{"version":2,"obsolete":true}',
           });

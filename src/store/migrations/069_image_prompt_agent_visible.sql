@@ -1,0 +1,1 @@
+ALTER TABLE image_prompts ADD COLUMN agent_visible INTEGER NOT NULL DEFAULT 0;
