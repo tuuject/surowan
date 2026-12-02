@@ -39,7 +39,7 @@ function blockContent(text: string): string {
 
 ### 3. 审计与迁移
 
-每次已发起的调用写一行 `model_calls`，角色是新增的 `mouthpiece`，不关联 Invocation。`model_calls.role` 有 CHECK 约束，迁移 `src/store/migrations/069_mouthpiece_model_calls.sql` 重建表把新角色加进去，`src/store/schema/agent-loop.ts:40` 同步，做法与把 `tool` 加进约束的迁移 034 相同。
+每次已发起的调用写一行 `model_calls`，角色是新增的 `mouthpiece`，不关联 Invocation。`model_calls.role` 有 CHECK 约束，迁移 `src/store/migrations/070_mouthpiece_model_calls.sql` 重建表把新角色加进去，`src/store/schema/agent-loop.ts:40` 同步，做法与把 `tool` 加进约束的迁移 034 相同。
 
 运行时自己不保存意思、材料和草稿：`request_json` / `response_json` 恒为空，打开 `developer.record_model_payloads` 也一样。失败行的 `error_detail` 是经 `SecretStore.redact` 的上游错误消息，由供应商撰写，与其它 `model_calls` 行的做法相同。
 
@@ -72,7 +72,7 @@ function blockContent(text: string): string {
 - `test/mouthpiece/guards.test.ts`：请求体校验、无凭据、API key 缺少 `execute_paid_operations`、`Origin` 不合法。
 - `test/mouthpiece/model-failures.test.ts`：agent 模型未配置、Provider 抛错、非正常 stop reason、空输出、客户端断开、超时、并发上限与 Admin 停止时的收尾，以及失败行的错误码。
 - `test/mouthpiece/surface.test.ts`：路由表行、CLI 与 MCP 工具描述。
-- `test/schema/migrations-mouthpiece.test.ts`：从 068 形态升级后约束接受 `mouthpiece`，存量行不变。
+- `test/schema/migrations-mouthpiece.test.ts`：从 069 形态升级后约束接受 `mouthpiece`，存量行不变。
 
 变基到 `origin/develop`（`da4a80a7`）之后，在最终提交上运行：
 
@@ -83,6 +83,16 @@ pnpm run lint            # 退出码 0
 pnpm run admin:build     # 退出码 0
 pnpm run admin:test:e2e  # 48 passed
 git diff --check         # 退出码 0
+```
+
+开 PR 之后 `develop` 合入了图片提示词可见性的改动（`6de9bdbf`），它也用了迁移编号 069，并和本分支改了 `test/scene/retention.test.ts` 的同一行。合并 `develop` 时把嘴替的迁移改为 070，版本断言随之更新；`retention.test.ts` 改为从迁移目录算出最新版本号。合并后重新运行：
+
+```bash
+pnpm test                # 516 个文件、2731 个用例全部通过
+pnpm run check           # 退出码 0
+pnpm run lint            # 退出码 0
+pnpm run admin:build     # 退出码 0
+pnpm run admin:test:e2e  # 48 passed
 ```
 
 变基之前另外跑过 `pnpm run docs:build` 与 `pnpm run docs:verify`（`DOCS_BASE_PATH=/` 与 `/surowan/` 各一遍），全部通过，`apps/docs` 无改动；变基只带入了依赖升级，这两条没有重跑。
@@ -102,4 +112,5 @@ Open Code Review 审过未提交的改动，给出 27 条意见。逐条核对�
 
 ```txt
 7b0acf21 Add mouthpiece drafts
+a1596602 Merge develop into tcdw/verbatim-proxy-speech
 ```
