@@ -99,7 +99,7 @@ export function RunDetails({
       </div>
 
       <section aria-labelledby="playground-process-heading" className={css({ minWidth: '0' })}>
-        <h3 id="playground-process-heading" className={css({ margin: '0', marginBlockEnd: '1', textStyle: 'label' })}>
+        <h3 id="playground-process-heading" className={css({ margin: '0', marginBlockEnd: '2', textStyle: 'label' })}>
           {t('playground.inspector.process')}
         </h3>
         <div className={css({ borderTopWidth: '1px', borderColor: 'divider' })}>

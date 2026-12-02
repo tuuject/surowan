@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import { useTextDirection } from '@/components/app-direction';
 import { SettingsIcon } from '@/components/icons';
 import type { PlaygroundParticipant, PlaygroundRoom } from '@/lib/api/playground.ts';
-import { MemberAvatar } from './member-avatar.tsx';
 
 interface RoomRailProps {
   readonly rooms: readonly PlaygroundRoom[];
@@ -230,7 +229,6 @@ export function RoomRail({
                       : null;
                   const content = (
                     <>
-                      <MemberAvatar id={member.id} name={member.name} isBot={member.is_bot} />
                       <span dir="auto" className={css({ minWidth: '0', truncate: true })}>
                         {member.name}
                       </span>
@@ -244,7 +242,7 @@ export function RoomRail({
                   return (
                     <li key={member.id}>
                       {member.is_bot ? (
-                        <div className={css({ display: 'flex', alignItems: 'center', gap: '2', paddingInline: '2' })}>
+                        <div className={css({ display: 'flex', alignItems: 'center', gap: '2', paddingInline: '4', h: '36px' })}>
                           {content}
                         </div>
                       ) : (

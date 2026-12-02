@@ -11,7 +11,6 @@ import { useTextDirection } from '@/components/app-direction';
 import { SendIcon } from '@/components/icons';
 import { playgroundAssetUrl, type PlaygroundParticipant } from '@/lib/api/playground.ts';
 import { SUPPORTED_IMAGE_TYPES } from './shared.tsx';
-import { MemberAvatar } from './member-avatar.tsx';
 
 const ADD_MEMBER = 'add-member';
 
@@ -106,7 +105,6 @@ export function Composer({
       current: member.id === sender.id,
       label: (
         <span className={css({ display: 'flex', alignItems: 'center', gap: '2' })}>
-          <MemberAvatar id={member.id} name={member.name} isBot={false} />
           <span dir="auto">{member.name}</span>
           {member.role === 'admin' ? (
             <span className={css({ marginInlineStart: 'auto', textStyle: 'small', color: 'text-muted' })}>
@@ -159,7 +157,6 @@ export function Composer({
               iconEnd={<ChevronDownIcon />}
               className={SENDER_CHIP}
             >
-              <MemberAvatar id={sender.id} name={sender.name} isBot={false} />
               <span dir="auto" className={css({ maxWidth: '160px', truncate: true })}>
                 {sender.name}
               </span>
@@ -303,7 +300,6 @@ export function Composer({
         <IconButton
           label={t('playground.composer.attach')}
           icon={uploading ? <Spinner size="sm" label={t('playground.composer.uploading')} /> : <UploadIcon />}
-          variant="outline"
           color="secondary"
           disabled={locked || uploading}
           onClick={() => document.getElementById(fileInputId)?.click()}
