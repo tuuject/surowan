@@ -46,6 +46,13 @@ export interface RoomMember {
   readonly senderId: bigint;
   readonly name: string;
   readonly role: 'member' | 'admin';
+  /**
+   * Whether this participant is the room's bot identity rather than somebody
+   * the operator created. The bot is a room participant like any other, so
+   * without this the panel offers it as a sender and the submit fails with
+   * `unknown_sender`.
+   */
+  readonly isBot: boolean;
 }
 
 export interface SubmitMedia {
@@ -168,6 +175,16 @@ export interface TimelineEntry {
   readonly inputState: string | null;
   /** `pending` / `success` / `error` / `outcome_unknown` for bot output. */
   readonly sendState: string | null;
+  /**
+   * For bot output, the run whose `send` published this message; null for
+   * inputs and when the send ledger no longer names a message.
+   */
+  readonly invocationId: bigint | null;
+  /**
+   * The Release that admitted this input, from its `playground_inputs` row;
+   * null for bot output, held inputs and expired inputs.
+   */
+  readonly releaseId: bigint | null;
   readonly media: readonly TimelineMedia[];
 }
 
@@ -202,9 +219,17 @@ export interface ReleaseSend {
   readonly kind: string;
   readonly state: string;
   readonly messageId: bigint | null;
+  /** Room sequence number of the published message; null when there is none. */
+  readonly messageSeq: bigint | null;
   readonly errorCode: string | null;
   readonly createdAt: string;
   readonly finishedAt: string | null;
+}
+
+/** One invocation of a room, with the sends that run produced. */
+export interface RoomInvocationDetail {
+  readonly invocation: RoomInvocationSummary;
+  readonly sends: readonly ReleaseSend[];
 }
 
 export interface ReleaseDetail {
@@ -214,6 +239,8 @@ export interface ReleaseDetail {
     readonly throughSeq: bigint;
     readonly bucketId: bigint | null;
     readonly invocationId: bigint | null;
+    /** How many held inputs this Release sealed; 0 for an empty Release. */
+    readonly inputCount: number;
     readonly createdAt: string;
   };
   readonly attempts: readonly RoomInvocationSummary[];
@@ -413,11 +440,11 @@ export class PlaygroundStore {
   }
 
   /**
-   * One invocation of this room, or undefined when that run belongs elsewhere.
-   * A nested id is checked against the room it was asked through, never by
-   * primary key alone.
+   * One invocation of this room with its sends, or undefined when that run
+   * belongs elsewhere. A nested id is checked against the room it was asked
+   * through, never by primary key alone.
    */
-  roomInvocation(chatId: bigint, invocationId: bigint): RoomInvocationSummary | undefined {
+  roomInvocation(chatId: bigint, invocationId: bigint): RoomInvocationDetail | undefined {
     return roomInvocation(this.#deps, chatId, invocationId);
   }
 

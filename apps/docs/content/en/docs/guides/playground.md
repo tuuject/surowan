@@ -1,6 +1,6 @@
 ---
 title: Try personas and tools in the Playground
-description: Create a room, hold messages, release them into a real run, and tell replies, deliberate silence and failures apart — plus what does not apply in a room.
+description: Create a room, choose who speaks, release waiting messages into a real run, and tell replies, deliberate silence and failures apart — plus what does not apply in a room.
 ---
 
 # Try personas and tools in the Playground
@@ -9,42 +9,48 @@ The Playground is the panel's built-in sandbox. What you type in a room is handl
 
 A room is not a mock: releasing messages really calls the model, and really costs money. If you want to save spend, do not release.
 
-## 1. Rooms and identities
+## 1. Rooms and members
 
-1. **Playground → New room**, give it a name, and optionally a few **initial identities** (comma separated). A new room holds messages and has image generation off.
-2. Each room has its own identity list; names may repeat, which is how you simulate two people with the same name. Identities are members or admins, which only changes the label — it grants no command permissions.
-3. Below the timeline, pick a sender in **Sending as**, write a message and choose **Send**. You can reply to a specific message; the model sees the same quote relationship as in a real chat.
+1. Next to **Rooms** in the left rail, choose **+** to create a room: give it a name and optionally a few **initial members**. Separate names with commas; each name becomes its own member.
+2. **Members** lists the room's people. Admins and the bot carry a small label; ordinary members do not. Names may repeat, which is how you simulate two people with the same name. Roles only change the label — they grant no command permissions.
+3. Choose who speaks by clicking a member, or with the avatar button above the message box. The bot never appears in that list.
+4. Press **Enter** to send and **Shift+Enter** for a new line. Hover a message (the actions stay visible on touch) to choose **Reply** or **View run**; once you reply, the quoted message shows above the message box.
 
 A message can carry up to four images, 10 MiB each, JPEG / PNG / WebP only.
 
-## 2. Hold and release
+## 2. Waiting for release, and releasing
 
-Rooms have no "send and it runs" mode: new messages wait in the hold queue and start no model call.
+Rooms have no "send and it runs" mode: new messages wait for release and start no model call.
 
-- **Release N**: seals the pending messages into one batch and queues exactly one real run for it. With nothing pending, releasing only turns the hold off and runs nothing.
-- **Hold new messages**: turns the hold back on, so later input queues again.
+- The status beside the room name shows **Running**, **Queued**, **N waiting for release** or **Idle**, in that priority. The colour always comes with the word.
+- **Release N** seals the waiting messages into one batch, queues exactly one real run for it and bills only that batch. With nothing waiting, the button is disabled.
 - Input is handled in arrival order; a room runs one invocation at a time, and a later batch waits for the one in flight.
-- The room header shows the revision, the hold state and how many messages wait; `queued` and `running` below it count the queue and the active run.
 
-![The Playground with messages held and not yet run](__DOCS_BASE__/screenshots/playground/hold-pending.en.light.png)
+![The Playground with two messages waiting for release and an empty run inspector](__DOCS_BASE__/screenshots/playground/hold-pending.en.light.png)
 
-## 3. Read the timeline and the runs
+## 3. Read the timeline and the run inspector
 
-Every timeline message carries a state badge: **Held**, **Released**, **Succeeded**, **Failed**, **Expired**. The bot's output appears as room messages, and a reply names the sequence it answers.
+The timeline only marks messages that need attention: **Waiting for release**, **Expired**, **Sending**, **Send failed**, **Outcome unknown**. Released inputs and successful sends carry no badge. The bot's output appears as room messages, and a reply quotes the message it answers.
 
-The **Runs** list records each release: `queued`, `running`, `completed`, `failed`, `aborted`, `outcome unknown`, with token usage, cost and an **Audit** link. Audit opens the same invocation detail page a Telegram chat uses, showing tool calls, model requests, room sends and the frozen context.
+The **Run inspector** on the right follows the room's newest run by default; use the picker to switch, or choose **Back to latest** to stop pinning. It shows:
+
+- **Token usage**, plus cost, duration and tool calls.
+- **Process**, in three parts: **Message release** (when it was released, the message it covered through, how many inputs it carried), **Agent run** (state, start and finish times, completion reason or error code), and **Message sends** (kind, state and **Jump to message** for each send).
+- When a run ends without sending, Message sends says "The run ended without sending a message." That is the model's choice, not a failure.
+- **Open full run record** at the bottom opens the same invocation detail page a Telegram chat uses, showing tool calls, model requests, room sends and the frozen context.
+- **View run** on a message jumps straight to the run that sent it or released it.
+
+![After a release: room output, the run inspector and the full-record entry](__DOCS_BASE__/screenshots/playground/release-result.en.light.png)
 
 Three outcomes are different things:
 
 - **A reply**: the bot's message appears in the timeline and the run is usually `completed`.
-- **Deliberate silence**: the run ends but says it finished without posting anything. That is the model's decision, not a failure.
-- **A failure or abort**: expand the run for the error. `Outcome unknown` means a process interruption left the result unclear — check the timeline and audit before retrying blindly.
-
-![After a release: room output, run state and the audit entry](__DOCS_BASE__/screenshots/playground/release-result.en.light.png)
+- **Deliberate silence**: the run ends and the process says it finished without sending anything. That is a normal result, not a failure.
+- **A failure or abort**: expand **Agent run** for the error. `Outcome unknown` means a process interruption left the result unclear — check the timeline and the full record before retrying blindly.
 
 ## 4. Retry, and how it differs from Resume
 
-A failed or aborted run offers **Retry this run**, on narrow conditions:
+A failed or aborted run offers **Retry this run** under **Agent run**, on narrow conditions:
 
 - Only `failed` or `aborted` attempts can be retried; `outcome unknown`, completed and queued ones are refused.
 - That attempt must have had **zero side effects**: no message sent, no tool call, no model call, and nothing written into the conversation context yet.
@@ -54,10 +60,10 @@ The page states the reason when a retry is refused. A failed run in a real chat 
 
 ## 5. The image generation cost boundary
 
-Each room has its own **Image generation** switch, off by default. Turning it on lets that room's model call the image service for real, **which costs money**; the page records who turned it on and when.
+The image generation switch lives in **Room settings** at the bottom of the rail, off by default. Turning it on lets that room's model call the image service for real, **which costs money**; the settings record who changed it last and when.
 
 - The switch does not check the global image configuration: with no valid `image` section, turning it on still produces no images.
-- Turning it off only blocks new submissions; generations already accepted finish and their receipts still return to the room.
+- Turning it off only blocks new image requests; generations already accepted finish and their receipts still return to the room.
 - It has nothing to do with cost outside the room; the image setup itself is in [Image generation](image-generation.md).
 
 ## 6. A trial target for recurring alarms
@@ -81,6 +87,6 @@ Room messages, runs and audit data follow `retention.online_days`; local image a
 ## 8. Common misunderstandings
 
 - **A room is not a mock**: releasing is a real model call, billed like a real chat.
-- **Hold is not pause**: it only parks new input; it does not cancel a queued run or stop a generation already started.
+- **Waiting for release is not pause**: it only parks new input; it does not cancel a queued run or stop a generation already started.
 - **"Outcome unknown" is not a failure**: an interruption during a send may have left real side effects; check before deciding.
-- **A room is not a group**: its identities never appear in a real chat, and no @, topic or sticker happens here.
+- **A room is not a group**: its members never appear in a real chat, and no @, topic or sticker happens here.

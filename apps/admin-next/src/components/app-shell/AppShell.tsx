@@ -1,4 +1,4 @@
-import { Outlet } from '@tanstack/react-router';
+import { Outlet, useMatches } from '@tanstack/react-router';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { useCloseMobileNavOnDesktop } from '@/hooks/use-close-mobile-nav-on-desktop';
 import { useMediaQuery } from '@/hooks/use-media-query';
@@ -25,6 +25,16 @@ import { Topbar } from './Topbar';
 import { TopNav } from './TopNav';
 
 /**
+ * Route-level shell contract. A page opts out of the scrollable, padded main
+ * column only when it owns the full viewport below the app header.
+ */
+declare module '@tanstack/react-router' {
+  interface StaticDataRouteOption {
+    fullBleed?: boolean;
+  }
+}
+
+/**
  * The authenticated app chrome: a drawer below md, the sticky sidebar at md
  * and up, a sticky header and the routed content. Safe-area and title-bar
  * reservations stay in CSS so an installed PWA or a desktop shell can set them
@@ -41,6 +51,9 @@ export function AppShell({ username, onSignOut }: { readonly username: string; r
   // An open drawer and its backdrop cover the header: the header stops dragging the window so a click there
   // reaches the backdrop and closes the drawer.
   const drawerOverHeader = open && !desktop;
+  const fullBleed = useMatches({
+    select: (matches) => matches[matches.length - 1]?.staticData.fullBleed === true,
+  });
 
   return (
     <div
@@ -109,8 +122,31 @@ export function AppShell({ username, onSignOut }: { readonly username: string; r
                 paddingInlineEnd: `max(token(spacing.6), calc(${SAFE_RIGHT} - ${COLUMN_OFFSET}))`,
               },
             },
+            '&[data-full-bleed=true]': {
+              display: 'flex',
+              flexDirection: 'column',
+              flex: '1 1 auto',
+              width: '100%',
+              maxWidth: 'none',
+              height: 'calc(100dvh - var(--app-header-offset) - 1px)',
+              minHeight: '0',
+              marginInline: '0',
+              paddingBlockStart: '0',
+              paddingBlockEnd: SAFE_BOTTOM,
+              paddingInlineStart: SAFE_LEFT,
+              paddingInlineEnd: SAFE_RIGHT,
+              overflowX: 'hidden',
+              overflowY: 'auto',
+              md: {
+                paddingBlockStart: '0',
+                paddingBlockEnd: SAFE_BOTTOM,
+                paddingInlineStart: SAFE_LEFT,
+                paddingInlineEnd: SAFE_RIGHT,
+              },
+            },
           })}
-          data-narrow={navLayout === 'horizontal' || undefined}
+          data-full-bleed={fullBleed ? 'true' : undefined}
+          data-narrow={fullBleed ? undefined : navLayout === 'horizontal' || undefined}
         >
           <Outlet />
         </main>

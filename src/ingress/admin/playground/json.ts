@@ -4,7 +4,13 @@
  */
 import { LocalAssetRejected } from '../../../capabilities/media/local-assets.ts';
 import { parsePageParam } from '../audit/shared.ts';
-import type { RoomInvocationSummary, RoomMember, RoomState, RoomStatus } from '../../../store/playground/index.ts';
+import type {
+  ReleaseSend,
+  RoomInvocationSummary,
+  RoomMember,
+  RoomState,
+  RoomStatus,
+} from '../../../store/playground/index.ts';
 import type { PlaygroundAdminResponse } from './index.ts';
 import { MAX_ID, PlaygroundAdminError, STATUS_BY_CODE } from './schemas.ts';
 import { PlaygroundError } from '../../../store/playground/shared.ts';
@@ -38,7 +44,25 @@ export function roomJson(room: RoomJsonInput) {
 }
 
 export function memberJson(member: RoomMember) {
-  return { id: member.senderId.toString(), name: member.name, role: member.role };
+  return { id: member.senderId.toString(), name: member.name, role: member.role, is_bot: member.isBot };
+}
+
+/**
+ * One send ledger row. The room sequence of the message it published lets the
+ * panel jump to that message; it is null for a send that published none.
+ */
+export function sendJson(send: ReleaseSend) {
+  return {
+    id: send.id.toString(),
+    invocation_id: send.invocationId.toString(),
+    kind: send.kind,
+    state: send.state,
+    message_id: send.messageId?.toString() ?? null,
+    message_seq: send.messageSeq?.toString() ?? null,
+    error_code: send.errorCode,
+    created_at: send.createdAt,
+    finished_at: send.finishedAt,
+  };
 }
 
 export function invocationJson(invocation: RoomInvocationSummary) {

@@ -27,6 +27,7 @@ import {
   playgroundErrorResponse,
   roomJson,
   roomStatusJson,
+  sendJson,
 } from './json.ts';
 import {
   capabilitiesValidator,
@@ -197,6 +198,8 @@ export function createPlaygroundAdminHandler(deps: PlaygroundAdminDeps) {
               reply_to_seq: entry.replyToSeq?.toString() ?? null,
               input_state: entry.inputState,
               send_state: entry.sendState,
+              invocation_id: entry.invocationId?.toString() ?? null,
+              release_id: entry.releaseId?.toString() ?? null,
               media: entry.media.map((item) => ({
                 media_id: item.id.toString(),
                 kind: item.kind,
@@ -293,19 +296,11 @@ export function createPlaygroundAdminHandler(deps: PlaygroundAdminDeps) {
               through_seq: detail.release.throughSeq.toString(),
               bucket_id: detail.release.bucketId?.toString() ?? null,
               invocation_id: detail.release.invocationId?.toString() ?? null,
+              input_count: detail.release.inputCount,
               created_at: detail.release.createdAt,
             },
             attempts: detail.attempts.map(invocationJson),
-            sends: detail.sends.map((send) => ({
-              id: send.id.toString(),
-              invocation_id: send.invocationId.toString(),
-              kind: send.kind,
-              state: send.state,
-              message_id: send.messageId?.toString() ?? null,
-              error_code: send.errorCode,
-              created_at: send.createdAt,
-              finished_at: send.finishedAt,
-            })),
+            sends: detail.sends.map(sendJson),
           });
         }
         if (releaseId !== undefined && action === 'retry' && method === 'POST') {
@@ -412,7 +407,7 @@ export function createPlaygroundAdminHandler(deps: PlaygroundAdminDeps) {
         if (found === undefined) {
           throw new PlaygroundAdminError('not_found', `invocation ${nestedId} does not belong to this room`, 404);
         }
-        return jsonOk({ invocation: invocationJson(found) });
+        return jsonOk({ invocation: invocationJson(found.invocation), sends: found.sends.map(sendJson) });
       }
 
       return jsonOk({ error: 'not_found', message: 'Unknown playground route' }, 404);

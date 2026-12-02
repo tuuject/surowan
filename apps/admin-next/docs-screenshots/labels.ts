@@ -161,16 +161,17 @@ export interface DocsLabels {
   readonly playground: {
     readonly title: string;
     readonly roomsHeading: string;
-    readonly holdOn: string;
     readonly pending: (count: number) => string;
     readonly release: (count: number) => string;
-    readonly runsHeading: string;
+    readonly inspectorHeading: string;
     readonly runsEmpty: string;
     readonly audit: string;
     readonly composer: string;
     readonly send: string;
     readonly timelineHeading: string;
     readonly completed: string;
+    readonly held: string;
+    readonly roomSettings: string;
   };
   readonly tuning: {
     readonly gate: {

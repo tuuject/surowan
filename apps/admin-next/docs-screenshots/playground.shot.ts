@@ -30,19 +30,21 @@ test('playground/hold-pending', async ({ page, docLocale }) => {
   // The second seeded room is untouched by the release scenario below.
   const room = await seededRoom(1);
   await page.goto(await adminUrl(`/playground?room=${room.id}`));
-  await expect(page.getByRole('region', { name: room.title, exact: true })).toBeVisible();
-  await expect(page.getByText(labels.playground.holdOn, { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: room.title, level: 2 })).toBeVisible();
+  await expect(page.getByText(labels.playground.pending(1), { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(labels.playground.held, { exact: true }).first()).toBeVisible();
 
   // One more message through the real composer: two pending, still no run.
   await page.getByRole('textbox', { name: labels.playground.composer, exact: true }).fill(seed.playground.followUp);
   await page.getByRole('button', { name: labels.playground.send, exact: true }).click();
   await expect(page.getByText(labels.playground.pending(2), { exact: true }).first()).toBeVisible();
   // The counter and the timeline poll independently: wait for the message itself.
-  const timeline = page.getByRole('region', { name: labels.playground.timelineHeading, exact: true });
+  const timeline = page.getByRole('list', { name: labels.playground.timelineHeading, exact: true });
   await expect(timeline.getByText(seed.playground.followUp, { exact: true })).toBeVisible();
+  await expect(page.getByText(labels.playground.held, { exact: true })).toHaveCount(2);
 
-  const runs = page.getByRole('region', { name: labels.playground.runsHeading, exact: true });
-  await expect(runs.getByText(labels.playground.runsEmpty, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: labels.playground.inspectorHeading, exact: true })).toBeVisible();
+  await expect(page.getByText(labels.playground.runsEmpty, { exact: true }).first()).toBeVisible();
 
   await captureScreenshot(page, docLocale, 'playground/hold-pending');
 });
@@ -59,22 +61,14 @@ test('playground/release-result', async ({ page, docLocale }) => {
   });
 
   await page.goto(await adminUrl(`/playground?room=${room.id}`));
-  await expect(page.getByRole('region', { name: room.title, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: room.title, level: 2 })).toBeVisible();
   await page.getByRole('button', { name: labels.playground.release(1), exact: true }).click();
 
-  // The reply is the run's output; the audit link is the run's record.
-  const timeline = page.getByRole('region', { name: labels.playground.timelineHeading, exact: true });
+  // The reply is the run's output; the inspector then shows the finished run.
+  const timeline = page.getByRole('list', { name: labels.playground.timelineHeading, exact: true });
   await expect(timeline.getByText(seed.playground.reply, { exact: true })).toBeVisible({ timeout: 30_000 });
-  const runs = page.getByRole('region', { name: labels.playground.runsHeading, exact: true });
-  // The Audit link also exists on a run that is still queued or running; the
-  // completed badge on the same row is what makes it the result shot.
-  const run = runs
-    .locator('li')
-    .filter({ has: page.getByText(labels.playground.completed, { exact: true }) })
-    .first();
-  await expect(run).toBeVisible({ timeout: 30_000 });
-  await expect(run.getByRole('link', { name: labels.playground.audit, exact: true })).toBeVisible();
-  // Scroll so the shot holds both halves of the result: the timeline with the
-  // reply and the run card with its Audit link.
-  await captureScreenshot(page, docLocale, 'playground/release-result', 'viewport', { scrollTo: runs });
+  await expect(page.getByText(labels.playground.completed, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('link', { name: labels.playground.audit, exact: true })).toBeVisible();
+
+  await captureScreenshot(page, docLocale, 'playground/release-result');
 });

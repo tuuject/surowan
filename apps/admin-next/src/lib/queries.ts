@@ -6,6 +6,7 @@ import { getChats } from './api/chats.ts';
 import { getConfigStatus, getDeveloperSettings, getHarnessSettings } from './api/config.ts';
 import { getDecisionGate } from './api/decision-gate.ts';
 import { getConversationContext, listConversationContexts } from './api/contexts.ts';
+import { ApiError } from './api/core.ts';
 import type { ListFilters, Page } from './api/core.ts';
 import type { DictionaryScope } from './api/dictionary.ts';
 import { getDictionarySettings, listDictionary, listDictionaryChats } from './api/dictionary.ts';
@@ -16,6 +17,7 @@ import { getMcpServers } from './api/mcp-servers.ts';
 import { listMemories, listMemoryChats } from './api/memories.ts';
 import { getMessage, listMessages } from './api/messages.ts';
 import {
+  getPlaygroundInvocation,
   getPlaygroundRelease,
   getPlaygroundRoom,
   listPlaygroundInvocations,
@@ -424,6 +426,27 @@ export function playgroundInvocationsQuery(roomId: string, limit: number, offset
     queryFn: () => listPlaygroundInvocations(roomId, limit, offset),
     enabled: roomId.length > 0,
     refetchInterval: 2_000,
+  });
+}
+
+export function playgroundInvocationQuery(roomId: string, invocationId: string) {
+  return queryOptions({
+    queryKey: ['playground-invocation', roomId, invocationId],
+    queryFn: () => getPlaygroundInvocation(roomId, invocationId),
+    enabled: roomId.length > 0 && invocationId.length > 0,
+    // Keep retrying a transient failure; only a completed run or a 404 (the run
+    // is not in this room) is final.
+    refetchInterval: (query) => {
+      const state = query.state.data?.invocation.state;
+      if (state === 'queued' || state === 'running') {
+        return 2_000;
+      }
+      if (state !== undefined) {
+        return false;
+      }
+      const error = query.state.error;
+      return error instanceof ApiError && error.status === 404 ? false : 2_000;
+    },
   });
 }
 

@@ -51,9 +51,9 @@ Keep it this short on purpose: get the behaviour right first, then add detail. T
 
 No Telegram needed. Open **Playground**:
 
-1. Choose **New room**, give it a name and a few **initial identities** (comma separated, e.g. "Lin, Aran"). A new room holds messages by default and has image generation off.
-2. Pick a sender in **Sending as** below the timeline, write something a real person would write, and choose **Send**.
-3. Send a few messages in the same scene, then choose **Release N** to hand that batch to the model.
+1. Choose **+** next to **Rooms** in the left rail, give the room a name and optionally a few **initial members** (comma separated, e.g. "Lin, Aran"). A new room holds incoming messages and has image generation off.
+2. Click a member under **Members**, or use the avatar button above the message box, then write something a real person would write and press **Enter** (or choose **Send**).
+3. Send a few messages in the same scene, then choose **Release N** at the top of the page to hand that batch to the model.
 
 Three kinds of scene are worth rehearsing:
 
@@ -63,11 +63,11 @@ Three kinds of scene are worth rehearsing:
 
 ![The persona answering a test scene in the Playground](__DOCS_BASE__/screenshots/first-persona/playground-scene.en.light.png)
 
-Every release leaves a **Runs** entry with token usage and an **Audit** link. Three outcomes are different things:
+Every release leaves a record in the **Run inspector** on the right, with token usage and an **Open full run record** link. Three outcomes are different things:
 
 - **A reply**: the bot's message appears in the timeline.
-- **Deliberate silence**: the run ends and says it finished without posting anything. That is a normal result, not a failure.
-- **A failure**: the run failed or was aborted; expand it for the error.
+- **Deliberate silence**: the run ends and **Message sends** says it finished without sending anything. That is a normal result, not a failure.
+- **A failure**: the run failed or was aborted; expand **Agent run** for the error.
 
 ## 5. Find what is off, then revise
 
