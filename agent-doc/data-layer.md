@@ -275,6 +275,8 @@ Admin 侧的 `admin_users`/`admin_sessions` 语义见 [admin-panel.md](admin-pan
 - `image_assets.source = 'generation'` 的行通过 `generation_id + output_index` 关联产出它的生成轮次；输出项级审计在 `image_generation_attempts`（唯一键 `generation_id + round + item_index`）。
 - 迁移 `065` 给 `image_assets` 加两列：`keywords`（≤500 字符的搜索标签行，管理员可编辑；列表与 Agent 搜索按子串匹配，`_`、`%`、`\` 是普通字符——共享的 LIKE 谓词带显式 `ESCAPE`）与 `agent_visible`（0/1，Agent 可见开关）。存量行与所有创建路径（面板上传、生成输出、Agent 输入图转换）默认 `0` 与空关键词——把素材提升为 Agent 可调用只能走管理员的更新端点（Admin/CLI/MCP），Agent 侧没有改可见性或元数据的工具；归档的素材即时退出 Agent 的素材搜索。提取接口的关键词条数/长度上限（12 条、每条按行宽推导）从这个 500 字符上限导出，模型的建议拼成一行后必然可存。
 
+- 迁移 `069` 给 `image_prompts` 加 `agent_visible INTEGER NOT NULL DEFAULT 0`。存量与新建提示词均为私有，只能由管理员通过更新端点（Admin/CLI/MCP）开放给 Agent。Agent 查询同时要求未归档，按名称、描述、分类和正文做字面子串匹配；生成快照仍冻结当时的正文，不记录这个开关。
+
 ## 保留清理
 
 `purgeExpiredData` 由 `serve` 在启动时调用一次、之后每 24 小时调用一次（读取当前发布的 `retention.online_days`，失败只记结构化日志不中断进程），`backup` 也在备份前调用它。清理仅删除已完成终态和不再被活跃引用的数据：

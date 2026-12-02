@@ -1,4 +1,4 @@
-import type { AgentAssetSummary } from '@surowan/image-service';
+import type { AgentAssetSummary, AgentPromptAsset } from '@surowan/image-service';
 import type { ImageContent, ModelThinkingLevel } from '@earendil-works/pi-ai';
 import type { KeyedSemaphore } from '../../platform/concurrency.ts';
 import type { RawConfig } from '../../platform/config/index.ts';
@@ -39,6 +39,7 @@ interface ReplayOptions {
    * the run starts, like every other replay input.
    */
   readonly agentImageAssets?: () => readonly AgentAssetSummary[];
+  readonly agentPromptAssets?: () => readonly AgentPromptAsset[];
 }
 
 /** Prompt and model overrides for one scene test; absent means the current layer or Chat settings are kept. */

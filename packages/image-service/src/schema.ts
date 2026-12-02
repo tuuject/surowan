@@ -32,6 +32,7 @@ export const prompts = sqliteTable(
     body: text('body').notNull(),
     description: text('description').notNull().default(''),
     category: text('category').notNull().default(''),
+    agentVisible: integer('agent_visible', { mode: 'boolean' }).notNull().default(false),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
     deletedAt: text('deleted_at'),

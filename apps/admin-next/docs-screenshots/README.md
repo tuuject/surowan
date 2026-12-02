@@ -146,6 +146,29 @@ file.
   creation times, random key prefixes). That churn is accepted; images are not
   pixel-gated. Names, ids and the manifest are stable.
 
+## Local image page comparisons
+
+For local image UI acceptance without publishing docs assets, run:
+
+```sh
+E2E_SEED_LOCALE=zh-CN pnpm run admin:dev:mock
+# In a separate terminal:
+node apps/admin-next/docs-screenshots/image-admin-qa.mjs before http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-image-qa
+# Restart the mock on the edited revision and use its newly printed backend port:
+node apps/admin-next/docs-screenshots/image-admin-qa.mjs after http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-image-qa
+```
+
+Pass the frontend and backend URLs printed by the mock server. Use the same
+local fixture and viewport matrix for both revisions. This captures both image
+asset tabs, generation history and task details at 1440 × 1000 and 390 × 844 in
+light and dark. The after run also captures both grids and prompt editing.
+Files go to `<output>/before/` or `<output>/after/` (default output is
+`surowan-image-qa` in the system temp directory). Optionally pass a UI locale
+(e.g. `ar`) and a Koi palette (e.g. `rose`) after the output directory.
+Set `IMAGE_QA_FORCE_PREVIEW_FAILURE=1` on an after run to fail one fixture
+thumbnail and capture the original-image fallback. Use a separate output
+directory if keeping both runs.
+
 ## What the screenshots do not prove
 
 They show the real panel rendering real `AdminServer` data for a fixture

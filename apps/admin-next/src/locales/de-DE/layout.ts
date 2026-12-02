@@ -12,6 +12,9 @@ export const layout: Catalog<typeof layoutEn> = {
   useSidebar: 'Zur Seitenleisten-Navigation wechseln',
   useHorizontalNav: 'Zur horizontalen Navigation wechseln',
   userMenu: 'Benutzermenü',
+  breadcrumbs: {
+    imageGenerationDetails: 'Aufgabendetails',
+  },
   routeError: {
     description: 'Diese Seite konnte nicht angezeigt werden. Zum erneuten Versuch neu laden.',
   },

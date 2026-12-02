@@ -101,11 +101,11 @@ Both are catalog rows with a name, a description and a category; neither takes `
 | `GET /api/image/prompts?q=&limit=&offset=` | — |
 | `GET /api/image/prompts/:id` | — |
 | `POST /api/image/prompts` | `{name, body, description?, category?}` |
-| `PUT /api/image/prompts/:id` | any of `{name, body, description, category}` |
+| `PUT /api/image/prompts/:id` | any of `{name, body, description, category, agentVisible}` |
 | `DELETE /api/image/prompts/:id` | — (archives) |
 | `GET /api/image/images?q=&limit=&offset=` | — |
 | `GET /api/image/images/:id` | — |
-| `GET /api/image/images/:id/content` | — (bytes) |
+| `GET /api/image/images/:id/content` | Optional query parameter `variant=original` or `preview` (bytes) |
 | `POST /api/image/images` | `{name, base64, mime, description?, category?}` |
 | `PUT /api/image/images/:id` | any of `{name, description, category, keywords, agentVisible}` |
 | `POST /api/image/images/:id/extract` | `{}` or `{model: {provider, model, thinking_level}}` |
@@ -113,8 +113,9 @@ Both are catalog rows with a name, a description and a category; neither takes `
 
 - A prompt `body` is 1–32 000 characters and must not contain the `{{…}}` reference delimiters — a prompt asset cannot reference another asset.
 - `q` filters by text, `limit` defaults to 30 (1–100) and `offset` to 0; the listing is `{items, total, limit, offset}`.
+- The content endpoint requires authentication. With `variant=preview` it returns WebP scaled to fit within 640 × 640 pixels without enlarging the original. The response has a strong `ETag`, `Cache-Control: private, no-cache`, and `Vary: Cookie, Authorization`. Every revalidation requires authentication; a matching `If-None-Match` returns `304` without converting the original. Missing files return `404`; failed conversion or an input above 40 million pixels returns `500 image_preview_failed`. With no variant or `variant=original` the original is returned with `private, no-store`. Invalid or repeated variants return `400 invalid_query`.
 - An image upload is `{name, base64, mime}` with `mime` one of `image/png`, `image/jpeg` or `image/webp`; the decoded picture may be at most 20 MiB.
-- `PUT /api/image/images/:id` accepts `keywords` (a single line of text) and `agentVisible`. Turning `agentVisible` on is what lets the chat agent find and use the asset as a reference picture across conversations; it is an admin decision, so it is not on by default.
+- Both update endpoints accept the boolean `agentVisible`, off by default. Enabling it makes a non-archived asset available to the chat agent across conversations. Private prompt assets are still usable in administrator submissions. The image update also accepts `keywords` (a single line of text).
 - `extract` is the paid half: an image-capable model looks at the asset and proposes a name and keywords. It writes nothing — the panel fills its edit dialog and you save through `PUT`. It needs `write+paid`. Its default model is the tool model; `{model: {provider, model, thinking_level}}` overrides once, validated against the live registry (`400 unknown_model`, `400 not_image_capable`, `422 unsupported_thinking_level`). When the tool model cannot read images the route answers `409 tool_model_no_image_input` with the image-capable models attached, which is exactly the list the override picker needs.
 - Archiving is the delete: `DELETE` answers `{status: "archived"}` and the row keeps its bytes until the service compacts storage.
 
@@ -138,6 +139,7 @@ Both are catalog rows with a name, a description and a category; neither takes `
 ```
 
 - `prompt` is 1–32 000 characters; inline `{{image:<asset id>}}` references are how a picture joins the prompt as reference material, in order ("image 1", "image 2", …). `prompt_refs` and `input_image_refs` are the explicit forms of the same idea and merge into one ordered, de-duplicated list (at most 16).
+- The expanded prompt may contain at most 32,000 characters. A longer expansion returns `400 prompt_too_long` before creating a generation.
 - `model_id`, `aspect_ratio`, `resolution`, `output_size` and `output_count` (1–10) are validated by the image core; the catalog's `image model list` is the place to discover valid ids and their supported ratios.
 - `resolution` is the **quality** class (`auto`, `low`, `medium`, `high`); `output_size` is the **resolution** (the pixel volume of the frame), defaults to `auto` and takes `auto`, `512`, `768`, `1K`, `1.5K`, `2K`, `4K`. A tier the model does not declare is refused with `400 unsupported_capability`, without creating a record or billing anything; `auto` sends no size parameter at all.
 - `idempotency_key` is 1–128 characters of `[A-Za-z0-9._:-]`. Without it the server derives a per-second key from your username, so retrying is only safe when you send your own. A replay answers `{generation, replayed: true}` with `200` instead of `201`.

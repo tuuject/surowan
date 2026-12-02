@@ -1,7 +1,7 @@
 import { ToolError } from '../../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { ImageContent } from '@earendil-works/pi-ai';
-import type { AgentAssetSummary, PublicModel } from '@surowan/image-service';
+import type { AgentAssetSummary, AgentPromptAsset, PublicModel } from '@surowan/image-service';
 import { createExecuteTool } from '../../capabilities/execute-tool.ts';
 import type { EmptyTextSendStrategy } from '../../capabilities/send/support.ts';
 import { isMemoActive, searchMemoEntries } from '../../context/memo-pad/search.ts';
@@ -28,12 +28,9 @@ import {
  * (`synthetic`), served from readonly system resources or scene-authorized
  * image bytes (`live_read`), or refused (`blocked`). Production executors for
  * web fetching, sticker search, Vision, unknown capabilities, unknown
- * top-level tools, and MCP tools are all deny-by-default. `list_image_models`
- * and `search_image_assets` are synthetic: they page the runner-provided
- * current model directory (`imageModels`, already stripped of credentials) and
- * the current agent-visible asset list (`imageAssets`, already projected to
- * text) in memory, exactly like `list_alarm` pages its in-memory overlay; they
- * never touch the image bridge.
+ * top-level tools, and MCP tools are all deny-by-default. The image model
+ * directory and both asset searches page credential-free snapshots taken at
+ * the start of the run. Only a bounded preview of each prompt reaches the model.
  */
 
 export type ReplayDispatchMode = 'synthetic' | 'live_read' | 'blocked';
@@ -54,6 +51,8 @@ export interface ReplayToolOptions {
   readonly imageModels?: readonly PublicModel[];
   /** The current agent-visible asset library (text projection); absent means empty. */
   readonly imageAssets?: readonly AgentAssetSummary[];
+  /** Shared prompt templates at replay start, including their text for matching. */
+  readonly promptAssets?: readonly AgentPromptAsset[];
   readonly maxTextLength?: number;
   readonly disallowBlankLines?: boolean;
   readonly allowReplyMessageMultipleTimes?: boolean;

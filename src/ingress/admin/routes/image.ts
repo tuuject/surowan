@@ -26,6 +26,10 @@ import {
 
 export type ImageAdminHandler = ReturnType<typeof createImageAdminHandler>;
 
+function previewCacheHeaders(etag: string): Record<string, string> {
+  return { 'cache-control': 'private, no-cache', vary: 'Cookie, Authorization', etag };
+}
+
 export interface ImageAdminRoutesDeps {
   /** The generation surface; absent when the host runs without image services. */
   readonly image: ImageAdminHandler | undefined;
@@ -311,10 +315,18 @@ export function createImageAdminRoutes(deps: ImageAdminRoutesDeps) {
         (maxBytes) => readJsonObject(request, maxBytes),
         async (body) => await applyImageConfig(body, requiredRevision(request) ?? '', caller),
       );
+      if (response.kind === 'not-modified') {
+        return new Response(null, { status: response.status, headers: previewCacheHeaders(response.etag) });
+      }
       if (response.kind === 'content') {
         return new Response(new Uint8Array(response.bytes), {
           status: response.status,
-          headers: { 'content-type': response.mime, 'cache-control': 'private, no-store' },
+          headers: {
+            'content-type': response.mime,
+            ...(response.etag === undefined
+              ? { 'cache-control': 'private, no-store' }
+              : previewCacheHeaders(response.etag)),
+          },
         });
       }
       return json(response.body, response.status);

@@ -16,6 +16,7 @@ import { refChips } from '@/components/image-generate/ref-chips.tsx';
 import { ReferencePicker } from '@/components/image-generate/reference-picker.tsx';
 import { type PromptRefEntry, ReferencedPrompts } from '@/components/image-generate/referenced-prompts.tsx';
 import { type ImageRefEntry, ReferencedStrip } from '@/components/image-generate/referenced-strip.tsx';
+import { ImageThumbnail } from '@/components/image-gallery/thumbnail.tsx';
 import { MarkdownInput, type MarkdownInsertHandle } from '@/components/prompts/markdown-input';
 import { AppLink } from '@/components/router-links';
 import type { ImageGenerationRecord } from '@/lib/api/images.ts';
@@ -76,8 +77,8 @@ function OutputGrid({ generation }: { readonly generation: ImageGenerationRecord
           rel="noreferrer"
           className={css({ display: 'block' })}
         >
-          <img
-            src={imageUrl(output.id)}
+          <ImageThumbnail
+            assetId={output.id}
             alt={output.name}
             className={css({
               bg: 'surface-muted',

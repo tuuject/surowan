@@ -216,6 +216,8 @@ export async function fixture(plan: readonly boolean[] = [], hold?: ProviderHold
     modelList: () => bridge.modelList(),
     agentAssets: (query) => bridge.agentAssets(query),
     agentAsset: (id) => bridge.agentAsset(id),
+    agentPromptAssets: (query) => bridge.agentPromptAssets(query),
+    isAgentPromptVisible: (id) => bridge.isAgentPromptVisible(id),
   };
   return { loaded, store, service, bridge, pluginBridge, tasks, calls };
 }

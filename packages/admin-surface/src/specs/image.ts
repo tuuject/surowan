@@ -66,7 +66,7 @@ export const IMAGE_SPECS: readonly EndpointSpec[] = [
     path: 'image/prompts/:id',
     positional: [{ name: 'id', kind: 'text' }],
     body: true,
-    summary: 'Update a prompt asset',
+    summary: 'Update a prompt asset name, body, description, category or agent visibility (agentVisible)',
   },
   {
     command: 'image prompt archive',
@@ -95,8 +95,9 @@ export const IMAGE_SPECS: readonly EndpointSpec[] = [
     method: 'GET',
     path: 'image/images/:id/content',
     positional: [{ name: 'id', kind: 'text' }],
+    params: ['variant'],
     response: 'binary',
-    summary: 'Download the bytes of one image asset',
+    summary: 'Download an image asset as original bytes or a bounded WebP preview (variant=preview)',
   },
   {
     command: 'image asset upload',

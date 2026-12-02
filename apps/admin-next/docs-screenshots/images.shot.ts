@@ -184,9 +184,9 @@ test('images/image-assets', async ({ page, docLocale }) => {
   await page.goto(await adminUrl('/image-assets'));
   await expect(page.getByRole('heading', { name: labels.images.assetsTitle, level: 1 })).toBeVisible();
   await page.getByRole('button', { name: labels.images.tabImages, exact: true }).click();
-  const row = page.locator('table tbody tr').filter({ hasText: seed.images.referenceName });
-  await expect(row).toBeVisible();
-  await row.getByRole('button', { name: labels.common.edit, exact: true }).click();
+  const image = page.getByRole('main').getByRole('listitem').filter({ hasText: seed.images.referenceName });
+  await expect(image).toBeVisible();
+  await image.getByRole('button', { name: labels.common.edit, exact: true }).click();
 
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();

@@ -7,10 +7,11 @@
 import { ToolError } from '../../platform/tool-error.ts';
 import { randomUUID } from 'node:crypto';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
+import { listSchema, toAgentPromptSummary } from '@surowan/image-service';
 import { capability, type ExecutableCapability } from '../../capabilities/execute-tool.ts';
 import { MEMO_WRITE_INPUT_MAX_BYTES, newMemoBlobId, newMemoId } from '../../context/memo-pad/index.ts';
 import { isMemoActive } from '../../context/memo-pad/search.ts';
-import { agentAssetPage, imageModelPage } from '../../plugins/image/image.ts';
+import { agentAssetPage, imageModelPage, PROMPT_ASSET_OVERSIZED } from '../../plugins/image/image.ts';
 import type { ReplayDispatch, ReplayState, ReplayToolDefinition } from './tools.ts';
 import {
   AddMemoInputValidator,
@@ -158,8 +159,8 @@ export function replayCapability(definition: ReplayToolDefinition, state: Replay
   if (definition.name === 'list_image_models') {
     return capability(replayListImageModelsTool(definition, state), false);
   }
-  if (definition.name === 'search_image_assets') {
-    return capability(replaySearchImageAssetsTool(definition, state), false);
+  if (definition.name === 'search_image_assets' || definition.name === 'search_prompt_assets') {
+    return capability(replaySearchAssetsTool(definition, state), false);
   }
   return replayBlockedCapability(definition);
 }
@@ -366,36 +367,44 @@ function replayImageGenerateTool(definition: ReplayToolDefinition): AgentTool {
   };
 }
 
-/**
- * Pages the runner-provided agent-visible asset list in memory: no bridge, no
- * library query, no bytes — the projection is made before the list reaches
- * replay. An absent list is an explicit empty library, mirroring the
- * production store when nothing is promoted.
- */
-function replaySearchImageAssetsTool(definition: ReplayToolDefinition, state: ReplayState): AgentTool {
+/** SQLite's LIKE folds ASCII letters only. */
+function foldAscii(text: string): string {
+  return text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+}
+
+function replaySearchAssetsTool(definition: ReplayToolDefinition, state: ReplayState): AgentTool {
+  const prompts = definition.name === 'search_prompt_assets';
+  const assets = prompts ? (state.options.promptAssets ?? []) : (state.options.imageAssets ?? []);
+  const normalize = prompts ? foldAscii : (text: string) => text.toLowerCase();
   return {
     ...replayToolBase(definition),
     execute: async (_toolCallId, params, signal) => {
       signal?.throwIfAborted();
-      const input = checkedInput(SearchImageAssetsInputValidator, params, 'search_image_assets');
-      const query = (input.q ?? '').trim().toLowerCase();
-      const all = state.options.imageAssets ?? [];
-      // The production store matches name, description, category and keywords
-      // case-insensitively; the synthetic scene mirrors that over the
-      // runner-provided text projection.
+      const input = checkedInput(SearchImageAssetsInputValidator, params, definition.name);
+      // Prompt search shares the live bridge's safe-integer bounds.
+      const { q, offset } = prompts
+        ? listSchema.parse(input)
+        : { q: (input.q ?? '').trim(), offset: input.offset ?? 0 };
+      const query = normalize(q);
       const filtered =
-        query.length === 0
-          ? all
-          : all.filter((entry) =>
-              [entry.name, entry.description, entry.category, entry.keywords].some((field) =>
-                field.toLowerCase().includes(query),
+        query === ''
+          ? assets
+          : assets.filter((asset) =>
+              [asset.name, asset.description, asset.category, 'body' in asset ? asset.body : asset.keywords].some(
+                (field) => normalize(field).includes(query),
               ),
             );
-      const page = agentAssetPage((offset) => {
-        return { items: filtered.slice(offset, offset + 4), total: filtered.length };
-      }, input.offset ?? 0);
-      const text = JSON.stringify(page);
-      return { content: [{ type: 'text' as const, text }], details: page };
+      const page = agentAssetPage(
+        (offset, limit) => ({
+          items: filtered
+            .slice(offset, offset + limit)
+            .map((asset) => ('body' in asset ? toAgentPromptSummary(asset) : asset)),
+          total: filtered.length,
+        }),
+        offset,
+        prompts ? PROMPT_ASSET_OVERSIZED : undefined,
+      );
+      return { content: [{ type: 'text' as const, text: JSON.stringify(page) }], details: page };
     },
   };
 }

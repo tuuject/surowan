@@ -127,6 +127,12 @@ export const image: Catalog<typeof imageEn> = {
     enumMedium: 'Mittel',
     enumHigh: 'Hoch',
   },
+  gallery: {
+    view: 'Ansicht',
+    listView: 'Listenansicht',
+    gridView: 'Rasteransicht',
+    previewUnavailable: 'Vorschau nicht verfügbar',
+  },
   assets: {
     title: 'Bildmaterialien',
     createdToast: 'Material angelegt',
@@ -146,9 +152,6 @@ export const image: Catalog<typeof imageEn> = {
     tabImages: 'Bilder',
     emptyPrompts: 'Keine Prompt-Materialien',
     emptyImages: 'Keine Bilder',
-    rename: 'Umbenennen',
-    renamedToast: 'Umbenannt',
-    renameTitle: '{{name}} umbenennen',
     edit: 'Bearbeiten',
     editTitle: '{{name}} bearbeiten',
     save: 'Speichern',

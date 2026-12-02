@@ -58,16 +58,11 @@ Writing the section by hand works too; fields are in [Image generation settings]
 
 ## Generating in chat
 
-Once enabled, just ask in the conversation: "draw a neon street in the rain", or "repaint that photo as a watercolour". Ask for a size when you need one, for example "make it 2K": the model picks a tier the chosen model supports, and leaves the size to the upstream provider when you do not ask. The model's actual flow is:
-
-1. `list_image_models` to read the current model catalogue (capabilities and notes), plus `search_image_assets` when a known character, style or motif is involved. Neither call costs anything.
-2. `image_generate` to submit the intent: prompt, model, aspect ratio, quality, resolution, output count and optional reference images. It returns a generation id right away.
-3. Generation runs in the background (usually seconds to tens of seconds); when it finishes, the model is notified.
-4. The model delivers the generation's undelivered outputs with `send` and `kind: image`: a single picture is sent as a photo, several become an album, with an optional caption.
+Once enabled, ask in the conversation: "draw a neon street in the rain" or "repaint that photo as a watercolour". You can ask for a size, such as "make it 2K", or name an asset your administrator shared, such as "use the Soft Watercolour prompt". The finished pictures arrive in the conversation, as an album if there is more than one.
 
 Boundaries worth knowing:
 
-- **Reference images come from exactly two channels**: `img_` references visible in this conversation, or library assets promoted with "the agent may use this asset". The second channel is judged by text only (name, description, category, keywords) because the model never sees the picture. Cross-conversation, expired or invented references are refused, and every submission re-checks that the asset is still visible and not archived.
+- **You can use pictures from the current conversation or from the shared image library.** Private and archived images and prompt assets are not available in chat.
 - **At most 3 generations in progress at once per invocation.** Each finished generation frees its slot, so asking for one revision after another never runs out; a fourth request sent while three are still running waits until one of them finishes. Resuming a failed run does not redo a generation it already submitted, and does not bill again; clicking Generate again, or having the model submit again, creates a new billed generation.
 - **Delivered pictures are not re-delivered by default**: the same output of the same generation is not sent twice because of a repeated call or a late receipt.
 - **Asking for the original file** is covered below.
@@ -98,19 +93,19 @@ For ordinary chat photos and stickers, see [Image understanding](vision.md#origi
 5. Pick a model, aspect ratio, resolution, quality and count. Only the values the selected model supports are offered: a model without resolution support has no **Resolution** field, and a quality field appears only when there is more than **Auto**. A model that works in tiers shows the pixels each tier produces, for example `2K (2736 × 1536)`, and the numbers follow the aspect ratio. The model field preselects the first configured model.
 6. Choose **Generate**; outputs appear under **This run's outputs**. Every submit is a new, billed generation.
 
-**Image generations** is the audit list:
+**Generation history** shows your generation records:
 
 ![A completed image generation record](__DOCS_BASE__/screenshots/images/generation-record.en.light.png)
 
-Clicking a generation id opens its own detail page (or navigate to `/image-generations/<id>`): status, model, submission source (an admin or a specific conversation), each attempt's upstream request and usage, the final prompt, the output images and any error. Reference images are shown in the order they were submitted, keep the name they had then, and open at full size; an archived asset is still viewable, and a cleaned-up original says so. Failed generations can be retried with **Retry**.
+The default grid shows the first image from each task, or its status if there is no image yet. Choose **List view** in the toolbar to switch to a table. Select a task in the grid or a generation ID in the list to open **Task details**. The summary shows the status, model and submission time; below it you can see the outputs, reference images and final prompt. For a failed task, choose **Retry** at the top.
 
 **Image assets** holds prompt assets and the reference-image library:
 
 ![Image assets with the agent-visibility toggle and AI extraction](__DOCS_BASE__/screenshots/images/image-assets.en.light.png)
 
-- Generated pictures enter the library automatically; reference images can be uploaded (up to 20 MiB each), edited and archived.
-- The edit dialog changes the name, description, category and keywords (one line, up to 500 characters, comma separated) and toggles **Agent can use this asset**.
-- That toggle is **off by default**. Turning it on puts the asset into every conversation's asset search, so chat agents can find it and use it as a reference image. This is the only way to make an asset usable across conversations.
+- The **Images** tab shows large previews by default. Choose **List view** to switch to a table. Finished pictures enter the library automatically, and you can upload reference images (up to 20 MiB each). Choose **Edit** to change an image's name, description, category or keywords. You can also archive images you no longer use.
+- On the **Prompt assets** tab, choose **Edit** to change the name and prompt text.
+- Both kinds of assets start **Private**. Turn on **Agent can use this asset** and save to let the agent find it in chat and use it as a reference image or insert the prompt text. Private assets are still available to administrators on the **Image generation** page.
 - **Suggest with AI** asks the tool model to look at the picture and propose a name and keywords. It is a **billed** call, and it only fills the form: nothing is stored until you save. When the tool model cannot read images, the panel explains why, links to the tool model settings, and lets you pick an image-capable model for this one extraction (the choice is not saved).
 - Saving submits only the fields you changed, so another admin's edit while the dialog was open is not silently overwritten.
 - Archived assets disappear from the pickers and from the agent's search results; generations that already referenced them are unaffected.

@@ -114,6 +114,8 @@ test('the plugin contributes image_generate only when the bridge is enabled', ()
     modelList: () => [],
     agentAssets: () => ({ items: [], total: 0, limit: 4, offset: 0 }),
     agentAsset: () => null,
+    agentPromptAssets: () => ({ items: [], total: 0, limit: 4, offset: 0 }),
+    isAgentPromptVisible: () => false,
   });
   expect(imagePlugin.capabilities?.(disabledScope) ?? []).toHaveLength(0);
 
@@ -124,14 +126,17 @@ test('the plugin contributes image_generate only when the bridge is enabled', ()
     modelList: () => [],
     agentAssets: () => ({ items: [], total: 0, limit: 4, offset: 0 }),
     agentAsset: () => null,
+    agentPromptAssets: () => ({ items: [], total: 0, limit: 4, offset: 0 }),
+    isAgentPromptVisible: () => false,
   });
   const enabled = imagePlugin.capabilities?.(enabledScope) ?? [];
   expect(enabled.map((entry) => entry.tool.name)).toEqual([
     'image_generate',
     'list_image_models',
     'search_image_assets',
+    'search_prompt_assets',
   ]);
-  expect(enabled.map((entry) => entry.sideEffect)).toEqual([true, false, false]);
+  expect(enabled.map((entry) => entry.sideEffect)).toEqual([true, false, false, false]);
 });
 
 test('unauthorized input media references are rejected before any submission', async () => {

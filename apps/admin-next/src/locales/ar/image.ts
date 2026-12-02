@@ -148,6 +148,12 @@ export const image: CompleteCatalog<typeof imageEn> = {
     enumMedium: 'متوسطة',
     enumHigh: 'عالية',
   },
+  gallery: {
+    view: 'العرض',
+    listView: 'عرض القائمة',
+    gridView: 'عرض الشبكة',
+    previewUnavailable: 'المعاينة غير متاحة',
+  },
   assets: {
     title: 'مواد الصور',
     createdToast: 'أُنشئت المادة',
@@ -167,9 +173,6 @@ export const image: CompleteCatalog<typeof imageEn> = {
     tabImages: 'الصور',
     emptyPrompts: 'لا مواد توجيه',
     emptyImages: 'لا صور',
-    rename: 'إعادة تسمية',
-    renamedToast: 'أُعيد التسمية',
-    renameTitle: 'إعادة تسمية {{name}}',
     edit: 'تحرير',
     editTitle: 'تحرير {{name}}',
     save: 'حفظ',

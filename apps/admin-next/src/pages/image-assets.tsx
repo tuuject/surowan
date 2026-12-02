@@ -3,10 +3,13 @@ import { Alert } from '@tuuject/koi-react/alert';
 import { Badge } from '@tuuject/koi-react/badge';
 import { Button } from '@tuuject/koi-react/button';
 import { css } from '@tuuject/koi-react/styled-system/css';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AssetEditDialog } from '@/components/image-assets/asset-edit-dialog.tsx';
-import { PromptCreateDialog, PromptRenameDialog } from '@/components/image-assets/prompt-dialogs.tsx';
+import { PromptCreateDialog, PromptEditDialog } from '@/components/image-assets/prompt-dialogs.tsx';
+import { GalleryImage, ImageGrid } from '@/components/image-gallery/grid.tsx';
+import { ImageThumbnail } from '@/components/image-gallery/thumbnail.tsx';
+import { GalleryViewSwitch, useGalleryView } from '@/components/image-gallery/view-switch.tsx';
 import {
   type ColumnSpec,
   ConfirmDialog,
@@ -19,12 +22,12 @@ import {
   useOffsetPagination,
 } from '@/components/business';
 import { AppLink } from '@/components/router-links';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import type { ImageAssetInfo, ImagePromptAsset } from '@/lib/api/images.ts';
 import {
   archiveImageAsset,
   archiveImagePrompt,
   getImageStatus,
-  imageUrl,
   listImageAssets,
   listImagePrompts,
   uploadImageAsset as uploadAsset,
@@ -36,18 +39,30 @@ import { toast } from '@/lib/toast.ts';
 
 type AssetTarget = { readonly kind: 'prompt' | 'image'; readonly id: string; readonly name: string };
 
+function AgentVisibilityBadge({ visible }: { readonly visible: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Badge tone={visible ? 'primary' : 'neutral'}>
+      {t(visible ? 'image.assets.visibilityUsable' : 'image.assets.visibilityPrivate')}
+    </Badge>
+  );
+}
+
 export default function ImageAssetsPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'prompts' | 'images'>('prompts');
   const [creating, setCreating] = useState(false);
-  const [renaming, setRenaming] = useState<{ readonly id: string; readonly name: string } | null>(null);
+  const [editingPrompt, setEditingPrompt] = useState<ImagePromptAsset | null>(null);
   const [editing, setEditing] = useState<ImageAssetInfo | null>(null);
   const [archiving, setArchiving] = useState<AssetTarget | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const promptPagination = useOffsetPagination('prompts');
   const assetPagination = useOffsetPagination('images');
+  const { view, changeView } = useGalleryView('image-assets');
+  // Keep the prompt name, sharing state and actions at hand on phones.
+  const compact = !useMediaQuery('(min-width: 768px)');
   const status = useQuery({ queryKey: ['image-status'], queryFn: getImageStatus, staleTime: 10_000 });
   const prompts = useQuery({
     queryKey: ['image-assets', 'prompts', promptPagination.pageSize, promptPagination.offset],
@@ -61,16 +76,12 @@ export default function ImageAssetsPage() {
   });
   const promptPageCount = promptPagination.pageCount(prompts.data?.total);
   const assetPageCount = assetPagination.pageCount(assets.data?.total);
-  useEffect(() => {
-    if (prompts.data !== undefined && !prompts.isPlaceholderData && promptPagination.page > promptPageCount) {
-      promptPagination.onPageChange(promptPageCount);
-    }
-  }, [promptPageCount, promptPagination, prompts.data, prompts.isPlaceholderData]);
-  useEffect(() => {
-    if (assets.data !== undefined && !assets.isPlaceholderData && assetPagination.page > assetPageCount) {
-      assetPagination.onPageChange(assetPageCount);
-    }
-  }, [assetPageCount, assetPagination, assets.data, assets.isPlaceholderData]);
+  if (prompts.data !== undefined && !prompts.isPlaceholderData && promptPagination.page > promptPageCount) {
+    promptPagination.onPageChange(promptPageCount);
+  }
+  if (assets.data !== undefined && !assets.isPlaceholderData && assetPagination.page > assetPageCount) {
+    assetPagination.onPageChange(assetPageCount);
+  }
 
   const archive = useMutation({
     mutationFn: async () => {
@@ -112,28 +123,67 @@ export default function ImageAssetsPage() {
     },
   });
 
+  function imageActions(row: ImageAssetInfo, size: 'sm' | 'md') {
+    return (
+      <>
+        <Button size={size} variant="ghost" color="secondary" onClick={() => setEditing(row)}>
+          {t('image.assets.edit')}
+        </Button>
+        <Button
+          size={size}
+          variant="ghost"
+          color="secondary"
+          onClick={() => setArchiving({ kind: 'image', id: row.id, name: row.name })}
+        >
+          {t('image.assets.archive')}
+        </Button>
+      </>
+    );
+  }
+
+  const visibilityColumn: ColumnSpec<Pick<ImageAssetInfo, 'agentVisible'>> = {
+    key: 'agentVisible',
+    title: t('image.assets.columnAgentVisible'),
+    width: 112,
+    render: (row) => <AgentVisibilityBadge visible={row.agentVisible} />,
+  };
+
   const promptColumns: readonly ColumnSpec<ImagePromptAsset>[] = [
     {
       key: 'name',
       title: t('image.assets.columnName'),
-      render: (row) => <span className={css({ textStyle: 'label' })}>{row.name}</span>,
+      render: (row) => (
+        <span dir="auto" className={css({ textStyle: 'label', whiteSpace: 'normal', overflowWrap: 'anywhere' })}>
+          {row.name}
+        </span>
+      ),
     },
-    { key: 'category', title: t('image.assets.columnCategory'), render: (row) => row.category },
-    { key: 'updated', title: t('image.assets.columnUpdated'), render: (row) => <TimeText value={row.updatedAt} /> },
+    ...(compact
+      ? []
+      : [
+          { key: 'category', title: t('image.assets.columnCategory'), render: (row: ImagePromptAsset) => row.category },
+        ]),
+    visibilityColumn,
+    ...(compact
+      ? []
+      : [
+          {
+            key: 'updated',
+            title: t('image.assets.columnUpdated'),
+            width: 184,
+            render: (row: ImagePromptAsset) => <TimeText value={row.updatedAt} />,
+          },
+        ]),
     {
       key: 'actions',
       title: t('pages.apiKeys.actions'),
       align: 'right',
       paddingBlock: 'none',
+      width: compact ? 128 : 192,
       render: (row) => (
-        <RowActions>
-          <Button
-            size="sm"
-            variant="ghost"
-            color="secondary"
-            onClick={() => setRenaming({ id: row.id, name: row.name })}
-          >
-            {t('image.assets.rename')}
+        <div className={css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', marginInlineEnd: '-2' })}>
+          <Button size="sm" variant="ghost" color="secondary" onClick={() => setEditingPrompt(row)}>
+            {t('image.assets.edit')}
           </Button>
           <Button
             size="sm"
@@ -143,7 +193,7 @@ export default function ImageAssetsPage() {
           >
             {t('image.assets.archive')}
           </Button>
-        </RowActions>
+        </div>
       ),
     },
   ];
@@ -151,10 +201,12 @@ export default function ImageAssetsPage() {
     {
       key: 'preview',
       title: t('image.assets.columnPreview'),
+      width: 80,
       render: (row) => (
-        <img
-          src={imageUrl(row.id)}
+        <ImageThumbnail
+          assetId={row.id}
           alt={row.name}
+          loading="lazy"
           className={css({
             bg: 'surface-muted',
             height: '40px',
@@ -179,38 +231,21 @@ export default function ImageAssetsPage() {
         </span>
       ),
     },
+    visibilityColumn,
+    { key: 'source', title: t('image.assets.columnSource'), width: 112, render: (row) => row.source },
     {
-      key: 'agentVisible',
-      title: t('image.assets.columnAgentVisible'),
-      render: (row) =>
-        row.agentVisible ? (
-          <Badge tone="primary">{t('image.assets.visibilityUsable')}</Badge>
-        ) : (
-          <Badge>{t('image.assets.visibilityPrivate')}</Badge>
-        ),
+      key: 'created',
+      title: t('image.assets.columnCreated'),
+      width: 184,
+      render: (row) => <TimeText value={row.createdAt} />,
     },
-    { key: 'source', title: t('image.assets.columnSource'), render: (row) => row.source },
-    { key: 'created', title: t('image.assets.columnCreated'), render: (row) => <TimeText value={row.createdAt} /> },
     {
       key: 'actions',
       title: t('pages.apiKeys.actions'),
       align: 'right',
       paddingBlock: 'none',
-      render: (row) => (
-        <RowActions>
-          <Button size="sm" variant="ghost" color="secondary" onClick={() => setEditing(row)}>
-            {t('image.assets.edit')}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            color="secondary"
-            onClick={() => setArchiving({ kind: 'image', id: row.id, name: row.name })}
-          >
-            {t('image.assets.archive')}
-          </Button>
-        </RowActions>
-      ),
+      width: 192,
+      render: (row) => <RowActions>{imageActions(row, 'sm')}</RowActions>,
     },
   ];
 
@@ -230,29 +265,28 @@ export default function ImageAssetsPage() {
     <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
       <ListPageHeader title={t('image.assets.title')} />
       <ListToolbar
-        trailing={
-          <div className={css({ display: 'flex', gap: '1' })}>
-            <Button
-              variant={tab === 'prompts' ? 'soft' : 'ghost'}
-              color="secondary"
-              aria-pressed={tab === 'prompts'}
-              onClick={() => setTab('prompts')}
-            >
-              {t('image.assets.tabPrompts')}
-            </Button>
-            <Button
-              variant={tab === 'images' ? 'soft' : 'ghost'}
-              color="secondary"
-              aria-pressed={tab === 'images'}
-              onClick={() => setTab('images')}
-            >
-              {t('image.assets.tabImages')}
-            </Button>
-          </div>
-        }
+        trailing={tab === 'images' ? <GalleryViewSwitch view={view} onChange={changeView} /> : null}
         onRefresh={() => void (tab === 'prompts' ? prompts.refetch() : assets.refetch())}
         refreshing={tab === 'prompts' ? prompts.isRefetching : assets.isRefetching}
       >
+        <div className={css({ display: 'flex', gap: '1' })}>
+          <Button
+            variant={tab === 'prompts' ? 'soft' : 'ghost'}
+            color="secondary"
+            aria-pressed={tab === 'prompts'}
+            onClick={() => setTab('prompts')}
+          >
+            {t('image.assets.tabPrompts')}
+          </Button>
+          <Button
+            variant={tab === 'images' ? 'soft' : 'ghost'}
+            color="secondary"
+            aria-pressed={tab === 'images'}
+            onClick={() => setTab('images')}
+          >
+            {t('image.assets.tabImages')}
+          </Button>
+        </div>
         {tab === 'images' ? (
           <>
             <input
@@ -295,10 +329,12 @@ export default function ImageAssetsPage() {
         }}
       />
 
-      <PromptRenameDialog
-        target={renaming}
-        onDone={() => {
-          setRenaming(null);
+      <PromptEditDialog
+        target={editingPrompt}
+        onClose={() => setEditingPrompt(null)}
+        onSaved={(id) => {
+          setEditingPrompt(null);
+          queryClient.invalidateQueries({ queryKey: ['image-prompt', id], exact: true });
           queryClient.invalidateQueries({ queryKey: ['image-assets'] });
           queryClient.invalidateQueries({ queryKey: ['image-prompts-picker'] });
         }}
@@ -332,6 +368,7 @@ export default function ImageAssetsPage() {
               data={prompts.data?.items ?? []}
               rowKey={(row) => row.id}
               loading={prompts.isPending || prompts.isPlaceholderData}
+              minWidth={compact ? 320 : 720}
               emptyText={t('image.assets.emptyPrompts')}
             />
             <ListFooter
@@ -345,14 +382,56 @@ export default function ImageAssetsPage() {
         ) : null}
         {tab === 'images' && (assets.isPending || assets.data !== undefined) ? (
           <>
-            <TableShell
-              columns={assetColumns}
-              data={assets.data?.items ?? []}
-              rowKey={(row) => row.id}
-              loading={assets.isPending || assets.isPlaceholderData}
-              emptyText={t('image.assets.emptyImages')}
-            />
+            {view === 'grid' ? (
+              <ImageGrid
+                items={assets.data?.items ?? []}
+                loading={assets.isPending || assets.isPlaceholderData}
+                emptyText={t('image.assets.emptyImages')}
+                renderItem={(row) => (
+                  <>
+                    <figure>
+                      <GalleryImage assetId={row.id} alt={row.description} />
+                      <figcaption
+                        dir="auto"
+                        className={css({
+                          textStyle: 'small',
+                          color: 'text-muted',
+                          overflowWrap: 'anywhere',
+                          marginBlockStart: '2',
+                        })}
+                      >
+                        {row.name}
+                      </figcaption>
+                    </figure>
+                    <div
+                      className={css({
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        marginBlockStart: '1',
+                      })}
+                    >
+                      <AgentVisibilityBadge visible={row.agentVisible} />
+                      <div className={css({ display: 'flex', flexWrap: 'wrap', marginInlineStart: 'auto' })}>
+                        {imageActions(row, 'md')}
+                      </div>
+                    </div>
+                  </>
+                )}
+              />
+            ) : (
+              <TableShell
+                columns={assetColumns}
+                data={assets.data?.items ?? []}
+                rowKey={(row) => row.id}
+                loading={assets.isPending || assets.isPlaceholderData}
+                minWidth={880}
+                emptyText={t('image.assets.emptyImages')}
+              />
+            )}
             <ListFooter
+              inset={view === 'list'}
               count={assets.data?.total ?? 0}
               page={assetPagination.page}
               pageCount={assetPageCount}
