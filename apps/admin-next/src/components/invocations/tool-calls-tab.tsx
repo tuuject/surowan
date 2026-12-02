@@ -58,6 +58,10 @@ export function ToolCallsTab({ invocation }: { readonly invocation: InvocationDe
             paddingInline: '1',
             paddingBlock: '1',
             fontFamily: 'mono',
+            // A real tool name is longer than the column at the table's minimum
+            // width: wrap it instead of letting the fixed cell ellipsize it.
+            whiteSpace: 'normal',
+            overflowWrap: 'anywhere',
           })}
         >
           {row.tool_name}
@@ -67,44 +71,54 @@ export function ToolCallsTab({ invocation }: { readonly invocation: InvocationDe
     {
       key: 'call-id',
       title: t('invocations.invocationDetail.toolColumns.callId'),
-      render: (row) => <MonoValue value={row.tool_call_id} />,
+      render: (row) => <MonoValue value={row.tool_call_id} className={css({ whiteSpace: 'normal' })} />,
     },
     {
       key: 'state',
       title: t('invocations.invocationDetail.toolColumns.state'),
+      width: 132,
       render: (row) => <StateBadge state={row.state} />,
     },
     {
       key: 'side-effect',
       title: t('invocations.invocationDetail.toolColumns.sideEffect'),
+      width: 148,
       render: (row) => <YesNoBadge value={row.side_effect} />,
-    },
-    {
-      key: 'error',
-      title: t('invocations.invocationDetail.toolColumns.error'),
-      render: (row) => <TextValue value={row.error_code} />,
     },
     {
       key: 'duration',
       title: t('invocations.invocationDetail.toolColumns.duration'),
       align: 'right',
+      width: 100,
       render: (row) => formatDuration(row.duration_ms),
     },
     {
       key: 'created',
       title: t('invocations.invocationDetail.toolColumns.created'),
+      width: 184,
       render: (row) => <TimeText value={row.created_at} />,
     },
   ];
   return (
     <TabContent count={invocation.tool_calls.length} message={t('invocations.invocationDetail.emptyToolCalls')}>
       <AuditRecords
-        summaryKeys={['tool', 'call-id']}
+        summaryKeys={['tool', 'created']}
         columns={TOOL_CALL_COLUMNS}
         data={invocation.tool_calls}
         rowKey={(row) => row.id}
+        // A real tool name or provider call id wraps to two lines at this width,
+        // not into an ellipsis.
+        minTableWidth={970}
         expandedRender={(row) => (
           <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '3' } })}>
+            <KvList
+              items={[
+                {
+                  label: t('invocations.invocationDetail.toolColumns.error'),
+                  value: <TextValue value={row.error_code} />,
+                },
+              ]}
+            />
             {row.tool_name === 'send' ? <SendArgumentsSummary argumentsJson={row.arguments_json} /> : null}
             <div>
               <p className={css({ textStyle: 'small', color: 'text-muted', marginBlockEnd: '1' })}>

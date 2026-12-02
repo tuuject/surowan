@@ -15,32 +15,42 @@ export function SendsTab({ invocation }: { readonly invocation: InvocationDetail
     {
       key: 'state',
       title: t('invocations.invocationDetail.sendColumns.state'),
+      width: 132,
       render: (row) => <StateBadge state={row.state} />,
     },
     room
       ? {
           key: 'message',
           title: t('invocations.invocationDetail.sendColumns.roomMessage'),
-          render: (row) => <TextValue value={row.room_seq === null ? null : `#${row.room_seq}`} />,
+          width: 144,
+          render: (row) => (
+            <TextValue
+              value={row.room_seq === null ? null : `#${row.room_seq}`}
+              className={css({ whiteSpace: 'normal' })}
+            />
+          ),
         }
       : {
           key: 'message',
           title: t('invocations.invocationDetail.sendColumns.telegramMessage'),
-          render: (row) => <TextValue value={row.telegram_message_id} />,
+          width: 144,
+          render: (row) => <TextValue value={row.telegram_message_id} className={css({ whiteSpace: 'normal' })} />,
         },
     {
       key: 'tool-call',
       title: t('invocations.invocationDetail.sendColumns.toolCall'),
-      render: (row) => <MonoValue value={row.tool_call_id} />,
+      width: 176,
+      render: (row) => <MonoValue value={row.tool_call_id} className={css({ whiteSpace: 'normal' })} />,
     },
     {
       key: 'error',
       title: t('invocations.invocationDetail.sendColumns.error'),
-      render: (row) => <TextValue value={row.error_code} />,
+      render: (row) => <TextValue value={row.error_code} className={css({ whiteSpace: 'normal' })} />,
     },
     {
       key: 'created',
       title: t('invocations.invocationDetail.sendColumns.created'),
+      width: 184,
       render: (row) => <TimeText value={row.created_at} />,
     },
   ];
@@ -56,6 +66,8 @@ export function SendsTab({ invocation }: { readonly invocation: InvocationDetail
         columns={SEND_COLUMNS}
         data={invocation.telegram_sends}
         rowKey={(row) => row.id}
+        // The error code is free text beside a fixed timestamp; both need a full line.
+        minTableWidth={960}
         expandedRender={(row) => (
           <div>
             <p className={css({ textStyle: 'small', color: 'text-muted', marginBlockEnd: '1' })}>
