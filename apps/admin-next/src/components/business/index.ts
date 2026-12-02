@@ -8,6 +8,7 @@
 export { TechText } from './bidi-text';
 export { type ChartDatum, ChartPanel, type ChartSeries, TimeSeriesChart } from './chart-card';
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog';
+export { CopyableIdentity, IdentityText } from './copyable-identity';
 export { CopyableValue } from './copyable-value';
 export { useCursorPages } from './cursor-pages';
 export { DetailError, type DetailErrorProps, DetailSkeleton } from './detail-state';
