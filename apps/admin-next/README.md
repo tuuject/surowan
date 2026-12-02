@@ -198,10 +198,12 @@ Models 页只给 Current models 摘要保留 Card，Provider 导航、Connection
 
 - `TableShell<T>({ columns, data, rowKey, expandedRender?, isExpandable?, emptyText?,
   emptyDescription?, emptyAction?, minWidth?, layout?, caption?, loading?, skeletonRows?,
-  selection?, activeRowKey? })`，基于 Koi `Table`；横向滚动由 Table 自带，行展开是本地
-  state（chevron 列）。
+  selection?, activeRowKey?, rowAlign? })`，基于 Koi `Table`；横向滚动由 Table 自带，行展开是本地
+  state（chevron 列，按钮两侧各留 8px，固定布局的单元格裁切溢出，否则会切掉按下涟漪与焦点环）。
+- `rowAlign: 'top'` 给多行堆叠的行用：所有单元格顶对齐，chevron 列保留上下内边距，
+  按钮与左右文字同一条顶线，涟漪不碰行的上沿；默认 `'middle'` 居中。
 - `ColumnSpec<T>`：`{ key, title, align?, width?, paddingBlock?, skeleton?, className?,
-  render(row) }`；图标按钮列用 `paddingBlock: 'none'`。
+  render(row) }`；居中行的图标按钮列用 `paddingBlock: 'none'`，顶对齐的行不要用。
 - `selection` 渲染首列 Koi Checkbox（全选 + 每行），`activeRowKey` 给当前行选中底色与
   `aria-current`。无跳页、无排序。
 

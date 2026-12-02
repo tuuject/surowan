@@ -33,9 +33,9 @@ export interface ChatRowMenuProps {
 }
 
 /**
- * The row's "More actions" menu: per-Chat settings for groups, the MCP binding
- * for every Chat, dated quick links into the audit pages, and removal last,
- * apart from everything else and in the error color.
+ * The row's "More actions" menu: per-Chat settings (the group-only editors,
+ * then the MCP binding every Chat has), dated quick links into the audit pages,
+ * and removal last, apart from everything else and in the error color.
  */
 export function ChatRowMenu({
   row,
@@ -80,11 +80,11 @@ export function ChatRowMenu({
         <IconButton variant="ghost" color="secondary" label={t('pages.chats.moreActions')} icon={<MoreIcon />} />
       }
       items={[
-        ...(row.id.startsWith('-')
-          ? [
-              {
-                label: t('pages.chats.settingsGroup'),
-                items: [
+        {
+          label: t('pages.chats.settingsGroup'),
+          items: [
+            ...(row.id.startsWith('-')
+              ? [
                   {
                     value: 'active-hours',
                     label: t('pages.chats.editActiveHours'),
@@ -109,16 +109,15 @@ export function ChatRowMenu({
                     icon: <LibraryIcon />,
                     onSelect: () => onGroupMemory(row),
                   },
-                ],
-              },
-              'separator' as const,
-            ]
-          : []),
-        {
-          value: 'mcp',
-          label: t('pages.chats.editMcp'),
-          icon: <PuzzleIcon />,
-          onSelect: () => onMcp(row),
+                ]
+              : []),
+            {
+              value: 'mcp',
+              label: t('pages.chats.editMcp'),
+              icon: <PuzzleIcon />,
+              onSelect: () => onMcp(row),
+            },
+          ],
         },
         {
           label: t('pages.chats.quickLinks'),

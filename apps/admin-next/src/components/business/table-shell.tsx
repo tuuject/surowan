@@ -70,6 +70,11 @@ export interface TableShellProps<T> {
   readonly selection?: TableSelection<T>;
   /** The row the rest of the page is showing (a master-detail pick): filled like a selected row. */
   readonly activeRowKey?: string | null;
+  /**
+   * `top` for rows of stacked, multi-line cells: every cell starts at the row's
+   * top padding, the details toggle included, instead of centring on the row.
+   */
+  readonly rowAlign?: 'middle' | 'top';
 }
 
 const ALIGN = { left: 'start', center: 'center', right: 'end' } as const;
@@ -85,6 +90,15 @@ const skeletonClass = css({ display: 'inline-block', maxWidth: '100%', verticalA
  * not fit wraps as "Suc-ceeded" rather than "Succeede / d".
  */
 const cellClass = css({ hyphens: 'auto' });
+
+const topRowsClass = css({ '& > tbody > tr > td': { verticalAlign: 'top' } });
+
+/**
+ * The 36px toggle sits 8px in from both sides of its 52px column: fixed-layout
+ * cells clip their overflow, and the default 16px sides would leave no room
+ * for the button's 6px press ripple or its focus ring on the far side.
+ */
+const toggleCellClass = css({ paddingInline: '2' });
 
 const headerClass = css({
   // A translated label wraps at spaces first, then hyphenates (the document `lang`
@@ -117,6 +131,7 @@ export function TableShell<T>({
   skeletonRows = 6,
   selection,
   activeRowKey = null,
+  rowAlign = 'middle',
 }: TableShellProps<T>): ReactElement {
   const { t } = useTranslation();
   const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(new Set());
@@ -145,7 +160,7 @@ export function TableShell<T>({
     <Table
       aria-busy={loading || undefined}
       layout={layout}
-      {...(className === undefined ? {} : { className })}
+      className={cx(rowAlign === 'top' ? topRowsClass : undefined, className)}
       {...(minWidth === undefined ? {} : { style: { minWidth } })}
     >
       {caption === undefined ? null : <TableCaption>{caption}</TableCaption>}
@@ -226,7 +241,13 @@ export function TableShell<T>({
                     </TableCell>
                   )}
                   {hasExpand ? (
-                    <TableCell paddingBlock="none">
+                    // A centred toggle drops the block padding so a one-line row stays 48px; a
+                    // top-aligned one keeps it, so the button lines up with the text beside it
+                    // and its ripple clears the row's top edge.
+                    <TableCell
+                      className={toggleCellClass}
+                      {...(rowAlign === 'top' ? {} : { paddingBlock: 'none' as const })}
+                    >
                       {expandable ? (
                         <IconButton
                           variant="ghost"

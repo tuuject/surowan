@@ -88,7 +88,7 @@ export const chats: typeof chatsEn = {
   editGroupMemory: '编辑群聊记忆',
   groupMemoryTitle: '群聊记忆',
   colMcp: 'MCP 工具',
-  editMcp: 'MCP 服务器',
+  editMcp: '编辑 MCP 服务器',
   mcpTitle: '该会话的 MCP 服务器',
   mcpInherit: '继承全部服务器',
   mcpInheritHint: '不写绑定；该会话获得全部已配置服务器及其自身设置。',

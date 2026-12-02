@@ -95,7 +95,7 @@ export const chats: CompleteCatalog<typeof chatsEn> = {
   editGroupMemory: 'تعديل ذاكرة المجموعة',
   groupMemoryTitle: 'ذاكرة المجموعة',
   colMcp: 'أدوات MCP',
-  editMcp: 'خوادم MCP',
+  editMcp: 'تعديل خوادم MCP',
   mcpTitle: 'خوادم MCP لهذه الدردشة',
   mcpInherit: 'وراثة كل خادم',
   mcpInheritHint: 'لا يُكتب أي ربط؛ تحصل الدردشة على كل الخوادم المُهيّأة بإعداداتها الخاصة.',
