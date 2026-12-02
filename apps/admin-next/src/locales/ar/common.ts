@@ -105,6 +105,7 @@ export const common: CompleteCatalog<typeof commonEn> = {
     vision_sticker: 'فهرسة الملصقات',
     doctor: 'فحص الحالة',
     tool: 'نموذج الأدوات',
+    mouthpiece: 'الناطق بالنيابة',
     user: 'المستخدم',
     assistant: 'المساعد',
     toolResult: 'نتيجة الأداة',

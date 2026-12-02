@@ -266,6 +266,7 @@ const PAGE_TABLE = [
           'image generation retry',
         ],
       },
+      { id: 'mouthpiece', commands: ['mouthpiece draft'] },
     ],
   },
   {

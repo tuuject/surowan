@@ -108,6 +108,7 @@ export class AdminServer {
   readonly #secrets: SecretStore | undefined;
   readonly #healthAbort = new AbortController();
   readonly #healthChecks = new Set<Promise<unknown>>();
+  readonly #mouthpieceDrafts = new Set<Promise<unknown>>();
   readonly #routes: AdminRoutes;
   readonly #mcp: McpEndpoint;
   #server: ServerType | undefined;
@@ -133,6 +134,7 @@ export class AdminServer {
         ...(options.shutdownSignal === undefined ? [] : [options.shutdownSignal]),
       ]),
       healthChecks: this.#healthChecks,
+      mouthpieceDrafts: this.#mouthpieceDrafts,
       warnings,
       payloadClear: {
         current: () => this.#payloadClear,
@@ -205,7 +207,7 @@ export class AdminServer {
     const server = this.#server;
     this.#server = undefined;
     this.#healthAbort.abort(new Error('Admin server is stopping'));
-    await Promise.allSettled(this.#healthChecks);
+    await Promise.allSettled([...this.#healthChecks, ...this.#mouthpieceDrafts]);
     await this.#payloadClear?.catch(() => undefined);
     if (server === undefined) {
       return;
@@ -353,6 +355,7 @@ export class AdminServer {
     // `GET prompts/global` / `prompts/group` stay on the shared inspection
     // surface; this dispatch returns `undefined` for them.
     response ??= await routes.prompts.handle(request, url, segments, username);
+    response ??= await routes.mouthpiece.handle(request, segments);
     response ??= await routes.playground.handle(request, url, segments, username);
     response ??= await routes.image.handle(request, url, segments, username, caller);
     response ??= await routes.telegram.handle(request, segments, caller);

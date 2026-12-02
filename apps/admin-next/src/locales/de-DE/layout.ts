@@ -79,6 +79,7 @@ export const layout: Catalog<typeof layoutEn> = {
     imageGenerations: 'Bildgenerierungen',
     imageAssets: 'Bildmaterialien',
     playground: 'Playground',
+    mouthpiece: 'Sprachrohr',
     alarms: 'Alarme',
     recurringAlarms: 'Wiederkehrende Alarme',
     memories: 'Notizen',

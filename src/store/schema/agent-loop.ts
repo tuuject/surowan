@@ -35,7 +35,10 @@ export const modelCalls = sqliteTable(
   },
   (t) => [
     index('model_calls_invocation_idx').on(t.invocationId),
-    check('model_calls_role_check', sql`role IN ('agent', 'vision_chat', 'vision_sticker', 'doctor', 'tool')`),
+    check(
+      'model_calls_role_check',
+      sql`role IN ('agent', 'vision_chat', 'vision_sticker', 'doctor', 'tool', 'mouthpiece')`,
+    ),
     check(
       'model_calls_state_check',
       sql`state IN ('pending', 'success', 'error', 'outcome_unknown', 'blocked_budget')`,

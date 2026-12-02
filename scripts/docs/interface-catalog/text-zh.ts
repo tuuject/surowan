@@ -91,6 +91,7 @@ export const textZh: CatalogText = {
     'image-config': '图片设置与模型',
     'image-assets': '提示词素材与生图素材',
     'image-generations': '生图记录',
+    mouthpiece: '嘴替草稿',
     public: '无需凭据',
     auth: '账号与 Passkey',
     'api-keys': 'API key',

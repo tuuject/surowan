@@ -7,6 +7,7 @@ import { DICTIONARY_SPECS } from './dictionary.ts';
 import { IMAGE_SPECS } from './image.ts';
 import { MEMORY_SPECS } from './memory.ts';
 import { MCP_SERVER_SPECS } from './mcp-servers.ts';
+import { MOUTHPIECE_SPECS } from './mouthpiece.ts';
 import { PLAYGROUND_SPECS } from './playground.ts';
 import { PROMPT_SPECS } from './prompts.ts';
 import { PROVIDER_SPECS } from './providers.ts';
@@ -36,6 +37,7 @@ export const ADMIN_SURFACE_SPECS: readonly EndpointSpec[] = [
   ...MCP_SERVER_SPECS,
   ...IMAGE_SPECS,
   ...MEMORY_SPECS,
+  ...MOUTHPIECE_SPECS,
   ...TELEGRAM_SPECS,
   ...STICKER_SET_SPECS,
   ...WARNING_SPECS,

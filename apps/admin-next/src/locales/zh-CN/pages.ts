@@ -7,6 +7,7 @@ import { chats } from './pages/chats.ts';
 import { groupMemories } from './pages/group-memories.ts';
 import { keychain } from './pages/keychain.ts';
 import { memories } from './pages/memories.ts';
+import { mouthpiece } from './pages/mouthpiece.ts';
 import { overview } from './pages/overview.ts';
 import { passkeys } from './pages/passkeys.ts';
 import { preferences } from './pages/preferences.ts';
@@ -24,6 +25,7 @@ export const pages: typeof pagesEn = {
   chats,
   stickers,
   memories,
+  mouthpiece,
   groupMemories,
   apiKeys,
   admins,

@@ -31,6 +31,7 @@ export const USAGE = `surowan-utils - Surowan Admin Panel 与 Admin API 工具�
   dictionary list|chats|create|update|delete|settings|import|export|merge
   tool-model set, search show|update, decision-gate show|update|decisions
   image status|config|model|prompt|asset|generation ...
+  mouthpiece draft
   memo list|chats|create|update|delete|blob content
   group-memory list|messages|update|delete
   telegram show|token, warning list|read|clear, bot-admin list|add|remove

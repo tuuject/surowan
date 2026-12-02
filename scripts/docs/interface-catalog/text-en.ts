@@ -100,6 +100,7 @@ export const textEn: CatalogText = {
     'image-config': 'Image settings and models',
     'image-assets': 'Prompt and image assets',
     'image-generations': 'Image generations',
+    mouthpiece: 'Mouthpiece drafts',
     public: 'Without a credential',
     auth: 'Account and passkeys',
     'api-keys': 'API keys',

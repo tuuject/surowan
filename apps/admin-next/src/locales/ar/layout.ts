@@ -79,6 +79,7 @@ export const layout: CompleteCatalog<typeof layoutEn> = {
     imageGenerations: 'عمليات توليد الصور',
     imageAssets: 'مواد الصور',
     playground: 'الملعب',
+    mouthpiece: 'الناطق بالنيابة',
     alarms: 'المنبهات',
     recurringAlarms: 'المنبهات المتكررة',
     memories: 'المذكرات',

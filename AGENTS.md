@@ -21,6 +21,7 @@ Surowan 是一个运行在 Telegram 私聊、群组、Supergroup 与 Forum Topic
 - 提供可选的群聊记忆：按 Chat 开启，sleeping 后台把安静或已结束本地日期的群聊整理成带 Telegram message-id 区间的事件摘要，模型按需用 `search_group_memory` / `read_group_messages` 两层回忆；原始消息不随在线保留窗口删除。
 - 提供可选的 Decisions 入场闸门：Bucket 到期、准备创建或 attach Invocation 之前，先问一个小的决策模型这批值不值得交给主模型；`enforce` 下不值得的批次以 `skipped_budget`/`decision_gate_dropped` 关闭、不启动 Invocation，`shadow` 只记录决策行。直接触发（`/ask`、@、回复 Bot、关键词）、私聊、追赶批次、任务回执、循环闹钟、面板恢复与房间不经过闸门。
 - 提供本地 Admin Panel，审计 Tool Session、消息、Sticker 视觉缓存与 Conversation Context，并管理 Memo Pad。
+- 提供嘴替草稿（mouthpiece）：管理员在 Admin Panel 给出自己的意思与可选的参考材料，全局 agent 模型按全局人格写成一条 Bot 口吻的话；只返回草稿，不发送、不创建 Invocation、不读写 Context 或 Memo，文本不落库，仅以 `role = 'mouthpiece'` 审计模型调用。
 - 审计与调度数据按必填的 `retention.online_days` 保留（项目按 30 天设计，代码无默认值）；聊天消息、Revision、Media 与 Conversation Context 不再随该窗口清理，只在删除 Chat/Conversation 或显式截断时移除；原始 Update 也不清理。Memo Pad 的长期条目是模型可维护的持久记忆，人工审核的稳定知识仍写在 `agents.md`。
 - `telegram` 段可选：不配置或没有 token 时 Telegram 停用，服务只提供 Admin Panel 与 Playground 虚拟房间；`admin` 必填，`admin.enabled` 省略即为 `true`。
 

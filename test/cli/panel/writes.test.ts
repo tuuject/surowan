@@ -89,6 +89,19 @@ describe('surowan-utils panel writes', () => {
       expect(health.code).toBe(2);
       expect(errorCode(health)).toBe('confirmation_required');
 
+      const draft = await runCli(['mouthpiece', 'draft', '--set', 'intent=Say hello for me', '--json'], fixture);
+      expect(draft.code).toBe(2);
+      expect(errorCode(draft)).toBe('confirmation_required');
+      // `--dry-run` shows the one request the command would send, without sending it.
+      const planned = await runCli(
+        ['mouthpiece', 'draft', '--set', 'intent=Say hello for me', '--set', 'material=hi', '--dry-run', '--json'],
+        fixture,
+      );
+      expect(planned.code, planned.stderr).toBe(0);
+      expect(planned.stdout).toContain('/api/mouthpiece/drafts');
+      expect(planned.stdout).toContain('Say hello for me');
+      expect(fixture.store.db.prepare('SELECT COUNT(*) AS n FROM model_calls').get()).toEqual({ n: 0n });
+
       // A null token deletes it; only the confirmed clear row may send that.
       for (const args of [
         ['telegram', 'token', '--set-json', 'token=null', '--json'],

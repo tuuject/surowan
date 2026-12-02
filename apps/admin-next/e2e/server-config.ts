@@ -64,6 +64,15 @@ export async function prepareConfig(options: {
         session_ttl_hours: 12,
         static_dir: staticDir.replaceAll('\\', '/'),
       };
+      // The agent model answers from the loopback upstream, so a mouthpiece
+      // draft (one plain completion on the global agent model) works in the
+      // mock panel and never leaves the machine.
+      const agentProvider = config.providers.agent;
+      if (agentProvider?.kind === 'custom') {
+        agentProvider.base_url = relayBaseUrl;
+        agentProvider.api = 'openai-completions';
+        agentProvider.api_key = { jar: 'e2e-relay' };
+      }
       // A builtin provider with a model list: Pi supplies the address and the
       // adapter, the file supplies the enabled models.
       config.providers[E2E_BUILTIN_ALIAS] = {

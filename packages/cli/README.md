@@ -93,6 +93,7 @@ surowan-utils chat delete -1009876543210 --yes --json
 surowan-utils telegram token clear --yes --json
 surowan-utils provider health-check --set provider=openrouter --set model=deepseek/deepseek-v4-flash-0731 --yes --json
 surowan-utils invocation replay 12345 --yes --json
+surowan-utils mouthpiece draft --set intent='周六我过去' --set material='这周末来玩吗？' --timeout-ms 150000 --yes --json   # 计费；只返回草稿，不发布
 
 # 先看清楚会发什么，再决定
 surowan-utils chat delete -1009876543210 --dry-run --json

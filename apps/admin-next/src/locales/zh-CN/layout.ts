@@ -76,6 +76,7 @@ export const layout: typeof layoutEn = {
     imageGenerations: '生图记录',
     imageAssets: '生图素材',
     playground: '虚拟群聊',
+    mouthpiece: '嘴替',
     alarms: '提醒',
     recurringAlarms: '循环闹钟',
     memories: '记忆',

@@ -31,6 +31,7 @@ import { createImageAdminRoutes } from './image.ts';
 import { createKeychainAdminRoutes } from './keychain.ts';
 import { createLiveAdminHandler } from './live.ts';
 import { createMemoryAdminHandler } from './memory.ts';
+import { createMouthpieceAdminHandler } from './mouthpiece.ts';
 import { createMcpServersAdminRoutes } from './mcp-servers.ts';
 import { createPlaygroundAdminRoutes } from './playground.ts';
 import { createPromptsAdminHandler } from './prompts.ts';
@@ -49,6 +50,8 @@ export interface AdminRoutesDeps {
   /** Aborted when admin stops; joined with the host's shutdown signal. */
   readonly healthSignal: AbortSignal;
   readonly healthChecks: Set<Promise<unknown>>;
+  /** Live in-flight mouthpiece drafts; `stop()` awaits them like the health checks. */
+  readonly mouthpieceDrafts: Set<Promise<unknown>>;
   /** Shared with the scheduler and login path; the panel may fall back to its own instance. */
   readonly warnings: WarningService;
   /** The in-flight model payload cleanup, shared with `stop()`. */
@@ -64,7 +67,8 @@ export interface AdminRoutesDeps {
  * back into `AdminServer`.
  */
 export function createAdminRoutes(deps: AdminRoutesDeps) {
-  const { options, auth, passkeys, healthSignal, healthChecks, payloadClear, staticDir, warnings } = deps;
+  const { options, auth, passkeys, healthSignal, healthChecks, mouthpieceDrafts, payloadClear, staticDir, warnings } =
+    deps;
   const reloader = options.configReloader;
   const secrets = options.secrets;
   const scheduler: BucketScheduler | undefined = options.scheduler;
@@ -166,6 +170,13 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       configReloader: reloader,
       secrets,
       scheduler,
+    }),
+    mouthpiece: createMouthpieceAdminHandler({
+      store: options.store,
+      configStore: options.configStore,
+      secrets,
+      stopSignal: healthSignal,
+      drafts: mouthpieceDrafts,
     }),
     playground: createPlaygroundAdminRoutes({ playground, scheduler }),
     image: createImageAdminRoutes({
