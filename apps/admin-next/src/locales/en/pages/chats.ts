@@ -89,7 +89,7 @@ export const chats = {
   editGroupMemory: 'Edit group memory',
   groupMemoryTitle: 'Group memory',
   colMcp: 'MCP tools',
-  editMcp: 'MCP servers',
+  editMcp: 'Edit MCP servers',
   mcpTitle: 'MCP servers for this Chat',
   mcpInherit: 'Inherit every server',
   mcpInheritHint: 'No binding is written; the Chat gets all configured servers with their own settings.',

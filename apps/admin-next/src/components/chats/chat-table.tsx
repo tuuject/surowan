@@ -17,9 +17,9 @@ import type { DecisionGateView } from '@/lib/api/decision-gate.ts';
 
 /**
  * Composite cells read top-down; centring them against a tall policy cell
- * scatters the row. The details toggle and the actions follow the first line.
+ * scatters the row, so every cell, the details toggle and the actions
+ * included, starts at the row's top padding.
  */
-const tableClass = css({ '& > tbody > tr > td': { verticalAlign: 'top' } });
 const topCell = css({ whiteSpace: 'normal' });
 
 /**
@@ -75,7 +75,8 @@ export function ChatTable({
       title: t('pages.chats.colActions'),
       align: 'right',
       width: 96,
-      paddingBlock: 'none',
+      // Unlike a one-line row's actions, these keep the block padding: rows are taller than
+      // the buttons anyway, and it keeps their ripple off the row's top edge.
       render: (row) => <ChatActions row={row} view={view} handlers={handlers} />,
     },
   ];
@@ -85,7 +86,7 @@ export function ChatTable({
       data={items}
       rowKey={(row) => row.id}
       expandedRender={(row) => <ChatSettingsDetails row={row} facts={facts} />}
-      className={tableClass}
+      rowAlign="top"
       emptyText={t('pages.chats.emptyChats')}
     />
   );

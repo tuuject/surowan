@@ -94,7 +94,7 @@ export const chats: Catalog<typeof chatsEn> = {
   editGroupMemory: 'Gruppengedächtnis bearbeiten',
   groupMemoryTitle: 'Gruppengedächtnis',
   colMcp: 'MCP-Werkzeuge',
-  editMcp: 'MCP-Server',
+  editMcp: 'MCP-Server bearbeiten',
   mcpTitle: 'MCP-Server für diesen Chat',
   mcpInherit: 'Jeden Server erben',
   mcpInheritHint:

@@ -30,7 +30,7 @@ Adding a remote **Streamable HTTP** MCP server takes five steps and needs no res
 4. Configure presentation and skills:
    - **Exposure**: **Direct** or **Progressive** (explained below). For progressive servers, write a clear **Description** (up to 1000 characters), or save first and use **Draft with tool model** once the server is **Ready**.
    - **Skills for the model**: controls whether the model may read skills published by this server (on by default).
-5. Save and wait a few seconds for the state to become **Ready** and **Advertised tools** to populate. To limit which chats can use it, open **Telegram → Chats** and set **MCP servers** on each chat.
+5. Save and wait a few seconds for the state to become **Ready** and **Advertised tools** to populate. To limit which chats can use it, open **Telegram → Chats** and use *More actions* → *Edit MCP servers* on each chat.
 
 Editing and removing:
 
@@ -112,7 +112,7 @@ Changes to `mcp.servers` and to each Chat's `mcp` need no restart: after you app
 
 Changing which tools a Chat may use (removing a binding, changing the tool list or a policy, or changing a server it reaches) **stops that Chat's running invocations, rebuilds their Context and then resumes each of them once**: the model sees the current history, is told that the operator changed the MCP configuration, and receives the names of MCP tools whose outcome is unknown, so it does not repeat side effects. Merely adding servers or widening a tool list does not interrupt running conversations. Changing only the exposure or description neither reconnects a server nor interrupts anything; it applies to the next run.
 
-Per-Chat binding lives behind the **MCP servers** entry on each row of the **Chats** page:
+Per-Chat binding lives behind *More actions* → *Edit MCP servers* on each row of the **Chats** page:
 
 - **Inherit everything** (no `mcp` field): every server, with its own settings.
 - **Off** (an empty array): this Chat has no MCP tools at all.

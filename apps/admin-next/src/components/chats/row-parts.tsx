@@ -21,7 +21,8 @@ import type { ChatEntry, ChatSettingsView, ChatsView } from '@/lib/api/chats.ts'
  * The pieces of one allowlisted Chat that the wide table and the narrow list
  * both show. Values a Chat inherits are quiet (muted, marked inherited); values
  * it sets itself keep the full text color, so differences between Chats stand
- * out when scanning down the list.
+ * out when scanning down the list. The model's name is the exception: it leads
+ * its cell, so only its inherited mark is quiet.
  */
 
 export interface ChatRowHandlers {
@@ -151,6 +152,8 @@ export function FactRows({
         '& > dt:not(:first-of-type), & > dd:not(:first-of-type)': { paddingBlockStart: '2' },
         '&::after': {
           content: 'attr(data-label-sizer)',
+          // Set like the labels, or a bold label would outgrow the column it sized.
+          textStyle: 'label',
           gridColumn: '1',
           whiteSpace: 'pre',
           height: '0',
@@ -161,7 +164,8 @@ export function FactRows({
     >
       {rows.map((row) => (
         <Fragment key={row.key}>
-          <dt className={css({ color: 'text-muted' })}>{row.label}</dt>
+          {/* Weight, not color alone: an inherited value is muted too, and must not read as another label. */}
+          <dt className={css({ textStyle: 'label', color: 'text-muted' })}>{row.label}</dt>
           <dd className={css({ margin: '0', minWidth: '0' })}>{row.value}</dd>
         </Fragment>
       ))}
@@ -204,7 +208,7 @@ export function ChatIdentity({
         })}
       >
         <MonoValue value={row.id} />
-        <span>{facts.typeLabel(row)}</span>
+        <ToneBadge tone="neutral">{facts.typeLabel(row)}</ToneBadge>
         {/* An unrestricted scope only says something about groups. */}
         {settings === null || topics === null || (topics.source !== 'chat' && !isGroupChat(row)) ? null : (
           <span className={topics.source === 'chat' ? css({ color: 'text' }) : undefined}>{topicsText(settings)}</span>
@@ -221,7 +225,12 @@ export function ChatIdentity({
   );
 }
 
-/** The model's name, then its provider and thinking effort; the full identifier sits in the full settings. */
+/**
+ * The model's name, then its provider and thinking effort; the full identifier
+ * sits in the full settings. The name leads the cell in full color even when
+ * inherited, where only its mark stays quiet: a muted name over a muted second
+ * line leaves the cell without a first line to read.
+ */
 export function ChatModelSummary({
   row,
   facts,
@@ -239,10 +248,7 @@ export function ChatModelSummary({
   const thinkingInherited = model.thinkingSource !== 'chat' && model.modelSource === 'chat';
   return (
     <div className={css({ minWidth: '0' })}>
-      <p
-        title={model.id}
-        className={cx(css({ margin: '0', overflowWrap: 'anywhere' }), model.modelSource === 'chat' ? undefined : quiet)}
-      >
+      <p title={model.id} className={css({ margin: '0', overflowWrap: 'anywhere' })}>
         <bdi>{model.name}</bdi>
         <InheritedMark source={model.modelSource} />
       </p>
