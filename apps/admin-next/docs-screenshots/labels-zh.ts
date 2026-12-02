@@ -152,16 +152,17 @@ export const ZH: DocsLabels = {
   playground: {
     title: '虚拟群聊',
     roomsHeading: '房间',
-    holdOn: '暂存中',
-    pending: (count) => `待处理 ${String(count)}`,
+    pending: (count) => `${String(count)} 条待放行`,
     release: (count) => `放行 ${String(count)} 条`,
-    runsHeading: '运行',
-    runsEmpty: '还没有运行。',
-    audit: '审计',
+    inspectorHeading: '运行检查器',
+    runsEmpty: '还没有运行',
+    audit: '查看完整运行记录',
     composer: '消息',
     send: '发送',
-    timelineHeading: '时间线',
+    timelineHeading: '消息',
     completed: '已完成',
+    held: '待放行',
+    roomSettings: '房间设置',
   },
   tuning: {
     gate: {

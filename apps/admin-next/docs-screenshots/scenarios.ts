@@ -53,7 +53,7 @@ export const DOCS_SCENARIOS: readonly DocsScenario[] = [
   {
     id: 'first-persona/playground-scene',
     description: 'Playground room where a persona answered a test scene.',
-    target: 'A held test scene was released and the scripted persona reply is in the timeline.',
+    target: 'The pending test scene was released and the scripted persona reply is in the timeline.',
     pages: ['guides/first-persona'],
   },
   {
@@ -77,15 +77,15 @@ export const DOCS_SCENARIOS: readonly DocsScenario[] = [
   },
   {
     id: 'playground/hold-pending',
-    description: 'Playground with Hold on and two pending messages.',
-    target: 'The room holds its input; the seeded message plus one typed here are pending, no run exists.',
+    description: 'Playground with two messages waiting for release.',
+    target: 'The room shows two held messages and its pending status; no run exists yet.',
     pages: ['guides/playground'],
   },
   {
     id: 'playground/release-result',
     description: 'Playground after a release: the reply and the completed run.',
     target:
-      'Releasing the hold ran the bot: the reply is in the timeline and the run card is completed with an Audit link.',
+      'Releasing the pending messages ran the bot: the reply is in the timeline and the inspector shows the completed run with its audit link.',
     pages: ['guides/playground'],
   },
   {

@@ -28,6 +28,8 @@ export interface PlaygroundParticipant {
   readonly id: string;
   readonly name: string;
   readonly role: 'member' | 'admin';
+  /** The room's own identity; it is listed among participants but never sends as a member. */
+  readonly is_bot: boolean;
 }
 
 export interface PlaygroundMedia {
@@ -55,6 +57,10 @@ export interface PlaygroundTimelineItem {
   readonly input_state: string | null;
   /** `pending` / `success` / `error` / `outcome_unknown` for bot output. */
   readonly send_state: string | null;
+  /** Bot output: the run that sent this message. */
+  readonly invocation_id: string | null;
+  /** Released input: the Release that admitted it. */
+  readonly release_id: string | null;
   readonly media: readonly PlaygroundMedia[];
 }
 
@@ -135,9 +141,17 @@ export interface PlaygroundSend {
   readonly kind: string;
   readonly state: string;
   readonly message_id: string | null;
+  /** Seq of the published room message, when the send created one. */
+  readonly message_seq: string | null;
   readonly error_code: string | null;
   readonly created_at: string;
   readonly finished_at: string | null;
+}
+
+/** One run with the sends it produced, read by the run inspector. */
+export interface PlaygroundInvocationDetail {
+  readonly invocation: PlaygroundInvocation;
+  readonly sends: readonly PlaygroundSend[];
 }
 
 export interface PlaygroundReleaseDetail {
@@ -145,6 +159,7 @@ export interface PlaygroundReleaseDetail {
     readonly id: string;
     readonly revision: string;
     readonly through_seq: string;
+    readonly input_count: number;
     readonly bucket_id: string | null;
     readonly invocation_id: string | null;
     readonly created_at: string;
@@ -231,14 +246,6 @@ export function submitPlaygroundMessage(
   return postJson<PlaygroundSubmitResult>(`/playground/rooms/${encodeURIComponent(roomId)}/messages`, body);
 }
 
-export function holdPlaygroundRoom(roomId: string): Promise<{ readonly room: PlaygroundRoom }> {
-  return call<{ readonly room: PlaygroundRoom }>(`/playground/rooms/${encodeURIComponent(roomId)}/hold`, {
-    method: 'PUT',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({}),
-  });
-}
-
 export function releasePlaygroundRoom(
   roomId: string,
   body: { readonly request_key: string; readonly revision: string; readonly through_seq: string },
@@ -287,6 +294,13 @@ export function listPlaygroundInvocations(
 ): Promise<{ readonly items: readonly PlaygroundInvocation[]; readonly total: number }> {
   return call<{ readonly items: readonly PlaygroundInvocation[]; readonly total: number }>(
     `/playground/rooms/${encodeURIComponent(roomId)}/invocations?limit=${String(limit)}&offset=${String(offset)}`,
+  );
+}
+
+/** One run of this room, with the sends it produced. */
+export function getPlaygroundInvocation(roomId: string, invocationId: string): Promise<PlaygroundInvocationDetail> {
+  return call<PlaygroundInvocationDetail>(
+    `/playground/rooms/${encodeURIComponent(roomId)}/invocations/${encodeURIComponent(invocationId)}`,
   );
 }
 

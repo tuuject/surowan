@@ -3,13 +3,21 @@
  * sends, and the invocation summaries with their usage and receipt state.
  */
 import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
-import type { ReleaseDetail, ReleaseSend, RoomInvocationSummary, TimelineEntry, TimelineMedia } from './index.ts';
+import type {
+  ReleaseDetail,
+  ReleaseSend,
+  RoomInvocationDetail,
+  RoomInvocationSummary,
+  TimelineEntry,
+  TimelineMedia,
+} from './index.ts';
 import {
   hostSends,
   invocations,
   media,
   messageRevisions,
   messages,
+  playgroundInputs,
   playgroundReleases,
   playgroundRetries,
   senders,
@@ -41,6 +49,13 @@ export function timeline(
       >`(SELECT m2.message_no FROM messages m2 WHERE m2.id = ${messages.localReplyToMessageId})`,
       inputState: sql<string | null>`(SELECT i.state FROM playground_inputs i WHERE i.message_id = ${messages.id})`,
       sendState: sql<string | null>`(SELECT hs.state FROM host_sends hs WHERE hs.message_id = ${messages.id})`,
+      // The run that published a bot message, read through the send ledger:
+      // a message the room published names its send, and that send names the
+      // tool call of the run. Inputs have neither, so both stay null.
+      invocationId: sql<
+        bigint | null
+      >`(SELECT tc.invocation_id FROM host_sends hs JOIN tool_calls tc ON tc.id = hs.tool_call_id WHERE hs.message_id = ${messages.id})`,
+      releaseId: sql<bigint | null>`(SELECT i.release_id FROM playground_inputs i WHERE i.message_id = ${messages.id})`,
     })
     .from(messages)
     .innerJoin(messageRevisions, eq(messageRevisions.id, messages.currentRevisionId))
@@ -78,6 +93,8 @@ export function timeline(
     replyToSeq: row.replyToSeq,
     inputState: row.inputState,
     sendState: row.sendState,
+    invocationId: row.invocationId,
+    releaseId: row.releaseId,
     media: mediaByMessage.get(row.messageId) ?? [],
   }));
   return { items, hasMore: rows.length > options.limit };
@@ -128,6 +145,14 @@ export function releaseDetail(deps: PlaygroundDeps, chatId: bigint, releaseId: b
   const invocationIds = [release.invocationId, ...retries.map((row) => row.invocationId)].filter(
     (id): id is bigint => id !== null,
   );
+  // Counted from the input rows, not from the timeline: retention only expires a
+  // still-held input and never deletes a released one, so a Release's count stays
+  // stable even after the message it sealed is gone.
+  const inputCount = deps.orm
+    .select({ count: sql<bigint>`count(*)` })
+    .from(playgroundInputs)
+    .where(and(eq(playgroundInputs.chatId, chatId), eq(playgroundInputs.releaseId, releaseId)))
+    .get();
   return {
     release: {
       id: release.id,
@@ -135,14 +160,19 @@ export function releaseDetail(deps: PlaygroundDeps, chatId: bigint, releaseId: b
       throughSeq: release.throughSeq,
       bucketId: release.bucketId,
       invocationId: release.invocationId,
+      inputCount: Number(inputCount?.count ?? 0n),
       createdAt: release.createdAt,
     },
     attempts: invocationIds.map((invocationId) => invocationSummaryOf(deps, invocationId)),
-    sends: releaseSends(deps, invocationIds),
+    sends: sendsOfInvocations(deps, invocationIds),
   };
 }
 
-function releaseSends(deps: PlaygroundDeps, invocationIds: readonly bigint[]): readonly ReleaseSend[] {
+/**
+ * The send ledger rows of these runs, oldest first. Shared by the Release detail
+ * and the single-invocation read so both report the same send shape.
+ */
+export function sendsOfInvocations(deps: PlaygroundDeps, invocationIds: readonly bigint[]): readonly ReleaseSend[] {
   if (invocationIds.length === 0) {
     return [];
   }
@@ -153,12 +183,15 @@ function releaseSends(deps: PlaygroundDeps, invocationIds: readonly bigint[]): r
       kind: hostSends.kind,
       state: hostSends.state,
       messageId: hostSends.messageId,
+      // Null once retention clears the link, and for a send with no message.
+      messageSeq: messages.messageNo,
       errorCode: hostSends.errorCode,
       createdAt: hostSends.createdAt,
       finishedAt: hostSends.finishedAt,
     })
     .from(hostSends)
     .innerJoin(toolCalls, eq(toolCalls.id, hostSends.toolCallId))
+    .leftJoin(messages, eq(messages.id, hostSends.messageId))
     .where(inArray(toolCalls.invocationId, [...invocationIds]))
     .orderBy(asc(hostSends.id))
     .all();
@@ -168,7 +201,7 @@ export function roomInvocation(
   deps: PlaygroundDeps,
   chatId: bigint,
   invocationId: bigint,
-): RoomInvocationSummary | undefined {
+): RoomInvocationDetail | undefined {
   const room = roomRow(deps, chatId);
   if (room === undefined) {
     throw new PlaygroundError('room_not_found', `room ${chatId} does not exist`);
@@ -178,7 +211,9 @@ export function roomInvocation(
     .from(invocations)
     .where(and(eq(invocations.id, invocationId), eq(invocations.conversationId, room.conversationId)))
     .get();
-  return row === undefined ? undefined : invocationSummaryOf(deps, row.id);
+  return row === undefined
+    ? undefined
+    : { invocation: invocationSummaryOf(deps, row.id), sends: sendsOfInvocations(deps, [row.id]) };
 }
 
 export function roomInvocations(

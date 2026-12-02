@@ -169,6 +169,33 @@ Set `IMAGE_QA_FORCE_PREVIEW_FAILURE=1` on an after run to fail one fixture
 thumbnail and capture the original-image fallback. Use a separate output
 directory if keeping both runs.
 
+## Local Playground page comparisons and demo recording
+
+The Playground has its own acceptance script, for comparing two revisions and
+for recording the main flow without publishing docs assets:
+
+```sh
+E2E_SEED_LOCALE=zh-CN pnpm run admin:dev:mock
+# In a separate terminal, with the two loopback URLs printed by the mock:
+node apps/admin-next/docs-screenshots/playground-qa.mjs before http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-playground-qa
+# Restart the mock on the edited revision and use its newly printed backend port:
+node apps/admin-next/docs-screenshots/playground-qa.mjs after http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-playground-qa
+node apps/admin-next/docs-screenshots/playground-qa.mjs record http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-playground-qa
+```
+
+`before` and `after` seed two rooms through the HTTP API and the fixture's
+`/playground-model`: one with two held messages and one with a completed run and
+its bot reply. They capture no room selected, held messages, the release result
+with the run inspector, room settings, and on the phone the rail and inspector
+drawers, at 1440 × 1000 and 390 × 844 in light and dark. Files go to
+`<output>/<phase>/` (default output is `surowan-playground-qa` in the system
+temp directory). `record` creates a fresh room, then drives adding a member,
+sending two messages, releasing, waiting for the reply, opening its run, jumping
+to the message and replying to it; it writes `playground-flow.webm` under
+`<output>/record/`. Optionally pass a UI locale (e.g. `ar`) and a Koi palette
+(e.g. `rose`) after the output directory; the script only talks to the two
+loopback origins and never touches the checkout.
+
 ## What the screenshots do not prove
 
 They show the real panel rendering real `AdminServer` data for a fixture

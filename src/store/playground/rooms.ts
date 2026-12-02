@@ -105,7 +105,12 @@ export function addParticipantWithKey(
         );
       }
       const member = deps.orm
-        .select({ senderId: roomParticipants.senderId, role: roomParticipants.role, name: senders.displayName })
+        .select({
+          senderId: roomParticipants.senderId,
+          role: roomParticipants.role,
+          name: senders.displayName,
+          isBot: senders.isBot,
+        })
         .from(roomParticipants)
         .innerJoin(senders, eq(senders.id, roomParticipants.senderId))
         .where(and(eq(roomParticipants.chatId, chatId), eq(roomParticipants.senderId, BigInt(existing.resultJson))))
@@ -114,7 +119,12 @@ export function addParticipantWithKey(
         throw new PlaygroundError('unknown_sender', `participant ${existing.resultJson} is gone from room ${chatId}`);
       }
       return {
-        member: { senderId: member.senderId, name: member.name, role: member.role === 'admin' ? 'admin' : 'member' },
+        member: {
+          senderId: member.senderId,
+          name: member.name,
+          role: member.role === 'admin' ? 'admin' : 'member',
+          isBot: member.isBot === true,
+        },
         replayed: true,
       };
     }
@@ -200,7 +210,7 @@ function createParticipantInside(
     throw new Error('failed to create room member');
   }
   deps.orm.insert(roomParticipants).values({ chatId, senderId: sender.id, role, joinedAt: now }).run();
-  return { senderId: sender.id, name, role };
+  return { senderId: sender.id, name, role, isBot: false };
 }
 
 export function members(deps: PlaygroundDeps, chatId: bigint): RoomMember[] {
@@ -208,7 +218,12 @@ export function members(deps: PlaygroundDeps, chatId: bigint): RoomMember[] {
     throw new PlaygroundError('room_not_found', `room ${chatId} does not exist`);
   }
   return deps.orm
-    .select({ senderId: roomParticipants.senderId, name: senders.displayName, role: roomParticipants.role })
+    .select({
+      senderId: roomParticipants.senderId,
+      name: senders.displayName,
+      role: roomParticipants.role,
+      isBot: senders.isBot,
+    })
     .from(roomParticipants)
     .innerJoin(senders, eq(senders.id, roomParticipants.senderId))
     .where(eq(roomParticipants.chatId, chatId))
@@ -218,5 +233,6 @@ export function members(deps: PlaygroundDeps, chatId: bigint): RoomMember[] {
       senderId: row.senderId,
       name: row.name,
       role: row.role === 'admin' ? 'admin' : 'member',
+      isBot: row.isBot === true,
     }));
 }

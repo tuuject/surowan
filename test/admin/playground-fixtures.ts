@@ -14,17 +14,21 @@ import { afterAll, expect } from 'vitest';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { and, eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { createPlaygroundHost } from '../../src/adapters/local-monolith/playground/index.ts';
 import { PlaygroundAssetStore } from '../../src/capabilities/media/local-assets.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { PlaygroundIngress } from '../../src/ingress/playground.ts';
+import { identityConversation } from '../../src/platform/im-host/identity.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { PlaygroundStore } from '../../src/store/playground/index.ts';
+import { conversations, hostSends, messages, toolCalls } from '../../src/store/schema/index.ts';
 import { testConfigJsonc, testConfigStore, trackTempDirectory, writeTestConfig } from '../helpers.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
 
@@ -155,7 +159,12 @@ export interface RoomPayload {
     readonly image_enabled_by: string | null;
     readonly pending: number;
   };
-  readonly participants: readonly { readonly id: string; readonly name: string; readonly role: string }[];
+  readonly participants: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly role: string;
+    readonly is_bot: boolean;
+  }[];
   readonly held: readonly { readonly input_id: string; readonly seq: string }[];
   readonly staged_assets: readonly { readonly asset_id: string }[];
   readonly releases: readonly { readonly id: string; readonly invocation_id: string | null }[];
@@ -202,6 +211,98 @@ export function release(f: Fixture, roomId: string, body: Record<string, unknown
 /** The room's latest admitted input sequence, which a Release must state. */
 export function latestSeq(state: RoomPayload): string {
   return state.room.latest_input_seq;
+}
+
+let reservedSends = 0;
+
+/**
+ * Publishes one bot reply through the real Playground host, the way a run's
+ * `send` does: the ledger row is reserved against that run's tool call, and the
+ * host writes the message, its revision and the room's bot identity in one
+ * transaction. Returns the room sequence the room took.
+ */
+export async function publishBotReply(
+  f: Fixture,
+  roomId: string,
+  invocationId: string,
+  text: string,
+): Promise<{ readonly seq: string; readonly messageId: string; readonly sendId: string }> {
+  const chatId = BigInt(roomId);
+  const conversation = f.store.orm
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(eq(conversations.chatId, chatId))
+    .get();
+  if (conversation === undefined) {
+    throw new Error(`room ${roomId} has no conversation`);
+  }
+  const stamp = new Date().toISOString();
+  reservedSends += 1;
+  const toolCall = f.store.orm
+    .insert(toolCalls)
+    .values({
+      invocationId: BigInt(invocationId),
+      toolCallId: `call-inspector-${reservedSends}`,
+      toolName: 'send',
+      argumentsJson: '{}',
+      state: 'pending',
+      sideEffect: true,
+      createdAt: stamp,
+    })
+    .returning({ id: toolCalls.id })
+    .get();
+  if (toolCall === undefined) {
+    throw new Error('tool_calls insert returned no row');
+  }
+  const send = f.store.orm
+    .insert(hostSends)
+    .values({
+      toolCallId: toolCall.id,
+      conversationId: conversation.id,
+      kind: 'text',
+      requestJson: JSON.stringify({ text }),
+      state: 'pending',
+      createdAt: stamp,
+    })
+    .returning({ id: hostSends.id })
+    .get();
+  if (send === undefined) {
+    throw new Error('host_sends insert returned no row');
+  }
+  const host = createPlaygroundHost({
+    store: f.store,
+    self: { displayName: 'Surowan' },
+    sendRate: () => ({ sendsPerWindow: 20, windowSeconds: 60 }),
+    now: () => new Date(),
+  });
+  const conversationRef = identityConversation(
+    { hostChatId: null, internalChatId: chatId, threadId: 0n, conversationId: conversation.id },
+    'playground',
+    'private',
+  );
+  const outcome = await host.delivery.deliver({
+    target: { conversation: conversationRef, policy: host.policy(conversationRef) },
+    parts: [{ kind: 'text', text }],
+    sendId: send.id,
+    signal: undefined,
+  });
+  if (outcome.kind !== 'delivered') {
+    throw new Error(`the room refused the bot reply: ${outcome.failure.code}`);
+  }
+  const published = outcome.messages[0];
+  if (published === undefined) {
+    throw new Error('the room published no message');
+  }
+  // The host reports the room sequence; the row id stays internal.
+  const row = f.store.orm
+    .select({ id: messages.id })
+    .from(messages)
+    .where(and(eq(messages.conversationId, conversation.id), eq(messages.messageNo, published.messageId)))
+    .get();
+  if (row === undefined) {
+    throw new Error('the published message has no row');
+  }
+  return { seq: published.messageId.toString(), messageId: row.id.toString(), sendId: send.id.toString() };
 }
 
 export async function uploadPicture(f: Fixture, roomId: string, shade: number): Promise<string> {

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generator": {
-    "commit": "c3b15dc88ef4",
+    "commit": "fd28877d9e5e",
     "playwright": "1.64.0",
     "chromium": "156.0.8078.4",
     "platform": "win32-x64",
@@ -78,7 +78,7 @@
     {
       "id": "first-persona/playground-scene",
       "description": "Playground room where a persona answered a test scene.",
-      "target": "A held test scene was released and the scripted persona reply is in the timeline.",
+      "target": "The pending test scene was released and the scripted persona reply is in the timeline.",
       "locales": [
         "zh-CN",
         "en"
@@ -126,8 +126,8 @@
     },
     {
       "id": "playground/hold-pending",
-      "description": "Playground with Hold on and two pending messages.",
-      "target": "The room holds its input; the seeded message plus one typed here are pending, no run exists.",
+      "description": "Playground with two messages waiting for release.",
+      "target": "The room shows two held messages and its pending status; no run exists yet.",
       "locales": [
         "zh-CN",
         "en"
@@ -139,7 +139,7 @@
     {
       "id": "playground/release-result",
       "description": "Playground after a release: the reply and the completed run.",
-      "target": "Releasing the hold ran the bot: the reply is in the timeline and the run card is completed with an Audit link.",
+      "target": "Releasing the pending messages ran the bot: the reply is in the timeline and the inspector shows the completed run with its audit link.",
       "locales": [
         "zh-CN",
         "en"

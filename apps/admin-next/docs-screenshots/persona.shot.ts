@@ -54,8 +54,8 @@ test('first-persona/playground-scene', async ({ page, docLocale }) => {
   });
 
   await page.goto(await adminUrl(`/playground?room=${room.id}`));
-  await expect(page.getByRole('region', { name: room.title, exact: true })).toBeVisible();
-  const timeline = page.getByRole('region', { name: labels.playground.timelineHeading, exact: true });
+  await expect(page.getByRole('heading', { name: room.title, level: 2 })).toBeVisible();
+  const timeline = page.getByRole('list', { name: labels.playground.timelineHeading, exact: true });
   await expect(timeline.getByText(seed.playground.rooms[0]?.message ?? '', { exact: true })).toBeVisible();
 
   // A release is the only way the room runs; the reply really arrives from the run.
