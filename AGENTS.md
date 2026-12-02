@@ -135,7 +135,7 @@ pnpm run manual:prepare
 pnpm run skills:sync
 ```
 
-逐条命令说明见 [agent-doc/operations.md](agent-doc/operations.md#开发命令)。图片页面改前改后可用 [本地截图脚本](apps/admin-next/docs-screenshots/README.md#local-image-page-comparisons)，产物保存在仓库外。
+逐条命令说明见 [agent-doc/operations.md](agent-doc/operations.md#开发命令)。图片页面改前改后可用 [本地截图脚本](apps/admin-next/docs-screenshots/README.md#local-image-page-comparisons)，虚拟群聊页面另有 [截图与录屏脚本](apps/admin-next/docs-screenshots/README.md#local-playground-page-comparisons-and-demo-recording)，产物保存在仓库外。
 
 ## Long-Running Process Rules
 
