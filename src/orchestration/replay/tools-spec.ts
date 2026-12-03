@@ -8,6 +8,7 @@
 
 import Type, { type TSchema } from 'typebox';
 import Compile from 'typebox/compile';
+import { EndInvocationInputSchema } from '../../capabilities/end-invocation-tool.ts';
 import { SendInputSchema, SendReplyInputSchema } from '../../capabilities/send/index.ts';
 import {
   AddMemoInputSchema,
@@ -41,6 +42,7 @@ export const ImageGenerateInputValidator = Compile(ImageGenerateInputSchema);
 export const ListImageModelsInputValidator = Compile(ListImageModelsInputSchema);
 export const SearchImageAssetsInputValidator = Compile(SearchImageAssetsInputSchema);
 export const ZzzInputValidator = Compile(Type.Object({}, { additionalProperties: false }));
+export const EndInvocationInputValidator = Compile(EndInvocationInputSchema);
 /**
  * Mirrors the current ReadInputSchema, which is module-private in
  * `capabilities/read-tool.ts`; the real path check is `SystemResources.resolve`.

@@ -71,6 +71,8 @@ export interface AgentRuntimeConfig extends AgentSettings {
   readonly send_disallow_blank_lines?: boolean;
   readonly send_nudge_enabled?: boolean;
   readonly send_barrier_enabled?: boolean;
+  /** Exposes the `end_invocation` primitive; absent means off. */
+  readonly end_invocation_enabled?: boolean;
   readonly allow_reply_message_multiple_times?: boolean;
   readonly send_duplicate_guard_enabled?: boolean;
   /** Always concrete after resolution: `reject` unless configured otherwise. */

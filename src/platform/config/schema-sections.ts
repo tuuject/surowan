@@ -197,6 +197,7 @@ export const AgentSectionSchema = Type.Object(
     ),
     send_nudge_enabled: Type.Optional(Type.Boolean()),
     send_barrier_enabled: Type.Optional(Type.Boolean()),
+    end_invocation_enabled: Type.Optional(Type.Boolean()),
     allow_reply_message_multiple_times: Type.Optional(Type.Boolean({ default: false })),
     send_duplicate_guard_enabled: Type.Optional(Type.Boolean({ default: true })),
     send_empty_text_strategy: Type.Optional(EmptyTextSendStrategySchema),

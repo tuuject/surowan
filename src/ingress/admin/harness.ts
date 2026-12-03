@@ -53,6 +53,7 @@ const HARNESS_FIELDS: readonly HarnessField[] = [
   field('send_disallow_blank_lines', agent.send_disallow_blank_lines, false),
   field('send_nudge_enabled', agent.send_nudge_enabled, false),
   field('send_barrier_enabled', agent.send_barrier_enabled, false),
+  field('end_invocation_enabled', agent.end_invocation_enabled, false),
   field('allow_reply_message_multiple_times', agent.allow_reply_message_multiple_times, false),
   field('send_duplicate_guard_enabled', agent.send_duplicate_guard_enabled, true),
   field('send_empty_text_strategy', agent.send_empty_text_strategy, AGENT_DEFAULTS.send_empty_text_strategy),

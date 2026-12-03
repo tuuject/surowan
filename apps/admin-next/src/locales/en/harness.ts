@@ -82,6 +82,11 @@ export const harness = {
       label: 'Wait for new messages',
       description: 'When new messages arrive before a send, let the model read them before replying.',
     },
+    end_invocation_enabled: {
+      label: 'Let the model end its run',
+      description:
+        'Gives the model an end_invocation tool to end the current run when it decides to go quiet, for example when told it talks too much. Later messages go through the participation rules again.',
+    },
     allow_reply_message_multiple_times: {
       label: 'Allow multiple replies to one message',
       description: 'Allow replying to the same message more than once. Budgets and rate limits still apply.',

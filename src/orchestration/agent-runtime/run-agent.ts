@@ -141,6 +141,9 @@ export function createAgentRun(scope: RunScope, zzzExposed: boolean): AgentRun {
       (outcome) => {
         state.consecutiveSilentSends = outcome === 'silent' ? state.consecutiveSilentSends + 1 : 0;
       },
+      () => {
+        state.endRequested = true;
+      },
     );
   const auditRun = { invocation_id: invocationId.toString() };
   const tools = applyToolSchemaKeywords(buildToolsFor(contextState, zzzExposed), toolSchemaKeywords).map((tool) =>

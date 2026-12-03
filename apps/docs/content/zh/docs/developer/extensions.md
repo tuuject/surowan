@@ -58,7 +58,7 @@ System Skills 是随 runtime 发布的只读文档包，由两处来源合并：
 | `help` | `tool` | 该能力的 `label`、`description` 与参数 Schema |
 | `call` | `tool` + `input` 对象 | `{ text, refs }` 信封；返回图片的能力在信封后附带图片 |
 
-- 直接暴露的原语**不能**经 `execute` 调用，包括 `read`、`send`、`send_reply`、`execute`、`zzz`、Memo 与群聊记忆的读取工具、`read_member_profile`、`mcp`，MCP 工具同样不能。
+- 直接暴露的原语**不能**经 `execute` 调用，包括 `read`、`send`、`send_reply`、`execute`、`zzz`、`end_invocation`、Memo 与群聊记忆的读取工具、`read_member_profile`、`mcp`，MCP 工具同样不能。
 - 参数按能力自己的 Schema 校验。单次 `call` 输入默认上限 32 KiB（Memo 写入类另有更小的上限），结果上限 32 KiB。
 - 能力可以声明「有副作用」，审计里区分这只是读取还是真的改了东西，计费类能力不自动重试。
 - 未注册的名字返回稳定错误码，不做模糊匹配。

@@ -13,6 +13,7 @@ import {
   replayCapability,
   replayExecuteTool,
   replayZzzTool,
+  replayEndInvocationTool,
 } from './tools-capabilities.ts';
 import { replaySendReplyTool, replaySendTool } from './tools-send.ts';
 import {
@@ -191,6 +192,9 @@ function replayTool(
   }
   if (definition.name === 'zzz') {
     return replayZzzTool(definition, state.dispatches);
+  }
+  if (definition.name === 'end_invocation') {
+    return replayEndInvocationTool(definition, state.dispatches);
   }
   if (definition.name === 'search_memory') {
     return replaySearchMemoryTool(definition, state);

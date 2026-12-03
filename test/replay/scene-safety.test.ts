@@ -245,6 +245,31 @@ test('successful sleep terminates the replay without producing a real sleep reco
   expect(f.rows()).toEqual(before);
 });
 
+test('end_invocation stops the replay after its turn, and the sends of that turn still count', async () => {
+  const f = await fixture({
+    definitions: () => ({ ...sceneRegistry(), tools: [...sceneRegistry().tools, definition('end_invocation')] }),
+  });
+  f.faux.setResponses([
+    fauxAssistantMessage(
+      [fauxToolCall('send', { kind: 'text', text: 'going quiet' }), fauxToolCall('end_invocation', {})],
+      { stopReason: 'toolUse' },
+    ),
+    fauxAssistantMessage('should never be requested'),
+  ]);
+  const before = f.rows();
+  const result = await f.run();
+  expect(result).toMatchObject({
+    error: null,
+    completion_reason: 'end_invocation',
+    usage: { model_calls: 1 },
+    send_count: 1,
+  });
+  expect(result.fidelity.dispatches).toContainEqual(
+    expect.objectContaining({ tool_name: 'end_invocation', mode: 'synthetic' }),
+  );
+  expect(f.rows()).toEqual(before);
+});
+
 test('an unchanged failing call repeated for three turns ends the replay like production', async () => {
   const f = await fixture();
   f.faux.setResponses(

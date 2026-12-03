@@ -43,6 +43,7 @@ export const HARNESS_GROUPS: readonly HarnessGroup[] = [
       { key: 'send_disallow_blank_lines', kind: 'boolean' },
       { key: 'send_nudge_enabled', kind: 'boolean' },
       { key: 'send_barrier_enabled', kind: 'boolean' },
+      { key: 'end_invocation_enabled', kind: 'boolean' },
       { key: 'allow_reply_message_multiple_times', kind: 'boolean' },
       { key: 'send_duplicate_guard_enabled', kind: 'boolean' },
       { key: 'send_empty_text_strategy', kind: 'select', options: ['reject', 'silent_success', 'random_text'] },

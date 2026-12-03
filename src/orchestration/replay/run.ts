@@ -267,6 +267,10 @@ export async function runReplay(
         completionReason = 'sleep';
         return { action: 'end' };
       }
+      if (turn.toolResults.some((result) => result.toolName === 'end_invocation' && !result.isError)) {
+        completionReason = 'end_invocation';
+        return { action: 'end' };
+      }
       if (duplicateSendRejections > DUPLICATE_SEND_REJECTION_LIMIT) {
         completionReason = 'duplicate_send';
         return { action: 'end' };

@@ -76,6 +76,7 @@ If all six pass, one explanation is left: the run happened and the model chose s
 - **Persona and per-chat rules.** The global persona lives in **Prompts** under the global scope; a chat's extra instructions live on the same page under *Chat <id>*. Prompt changes apply from the next run.
 - **Model and thinking effort.** Switching models changes the voice; **Models** assigns roles and effort levels.
 - **Send protection.** These are the "cannot say that" rules in the *Send behavior* group of **Harness tuning**: maximum text length, disallow blank lines, the empty-text strategy, the duplicate send guard, and allowing several replies to one message. A rejected send stays in the tool calls with an error code, which is faster than guessing.
+- **Talks too much and cannot stop.** A run takes in every batch that arrives during its idle grace, so a model in a bad state ends up answering each one. Turn on *Let the model end its run* in the *Send behavior* group of **Harness tuning**: when the model decides to go quiet, or is told it talks too much, it calls `end_invocation` to end the run, and later messages go through the participation rules again. Such a run shows `end_invocation` as its completion reason.
 - **Dictionary and memory.** Term explanations and past memories shape what it says. See [Manage memory and the dictionary](knowledge.md).
 
 ## Message batches: how long before the model sees a batch
@@ -192,7 +193,7 @@ Every field (including `api_key`, `base_url` and `model`) applies from the next 
 **Harness tuning** (`/harness`) edits the `agent` section of `config.jsonc` in five groups:
 
 - **Budget and concurrency**: daily token budget, max concurrent invocations, history messages, context stop ratio.
-- **Send behavior**: max text length, disallow blank lines, send reminder, wait for new messages, allow multiple replies to one message, duplicate send guard, empty-text strategy and fallback texts.
+- **Send behavior**: max text length, disallow blank lines, send reminder, wait for new messages, let the model end its run, allow multiple replies to one message, duplicate send guard, empty-text strategy and fallback texts.
 - **Rate limits**: sends per window, window length, turns per injection.
 - **Context**: retained sends target and maximum, hard token ratio, reference TTL, idle grace, maximum wall-clock time, in-memory cache size.
 - **Proactive replies**: the global defaults (below).
