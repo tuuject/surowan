@@ -59,6 +59,7 @@ The injection details explain the occasional "why did the bot forget what I just
 - `add_memo`, `update_memo`, `delete_memo` and `save_memo_image` show up in tool sessions as an `execute` tool call.
 - An update must be preceded by `read_memory` of the current revision. If the entry changed after that read (in the panel too), the write is refused and must be re-read. Deleting does not require a prior read.
 - The model can only read and write the current Chat's entries. Once the Chat is removed from the configuration, writes are refused.
+- When the model promises to continue later or remember an agreement, it writes the Memo Pad first, recording the concrete content or parameters, the requesting member, and the relevant message ids; `img_` refs expire, so a later continuation re-reads those message ids, or asks the user to resend once they are outside the reference window. Without a successful write, it does not tell the user it has remembered.
 
 ### Image attachments
 
@@ -144,6 +145,8 @@ The model decides when to recall, through three routes:
 1. `search_group_memory` by Chat-local date, keywords, or a limit. It returns summaries and message ranges only; summaries are never injected, so they cost no ordinary context. Only a Chat with group memory on has this tool.
 2. `read_group_messages` replays the raw messages of a range, either the range a summary cites or any known message ids. Ranges are inclusive and bounded: too wide a range is refused, and truncated results say to narrow it. Every Chat has this tool, with or without group memory.
 3. `search_member_messages` lists one member's raw messages in this Chat, newest first. The member token is the one in message headers (Telegram `uid:<id>`, a virtual room `member:member_<n>`); up to five keywords may be given (any one may match; literal substrings, case-insensitive for ASCII letters), plus Chat-local `since` / `until` dates. A returned message id can be passed to `read_group_messages` for its surroundings. Members on the ignore list return nothing.
+
+When the current task continues an earlier request, the model recovers the original discussion by member or message id first, and after one event matches it checks the neighbouring events of the same day instead of trusting a fragment left in Context.
 
 All three are shared by the Chat and its Topics; summaries and raw messages of other Chats are invisible. Pictures sent within the reference window (`agent.context.ref_ttl_hours`, default 72 hours) appear in raw-message results as `img_` refs usable by `read_image`, image generation or sending; each call issues at most 20, and older or excess pictures keep only their kind marker.
 

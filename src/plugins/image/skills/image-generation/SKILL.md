@@ -7,6 +7,8 @@ description: Choose an image model from list_image_models using its capabilities
 
 How to generate and deliver images in this conversation. The runtime-internal capability `image_generate` (invoke through `execute`, action `call`) submits a generation; `send` with `kind:"image"` delivers finished pictures.
 
+Before continuing an earlier generation or revision request, recover the original request first: `search_member_messages` for the requesting member's own words and pictures, `read_group_messages` around a known message id, and `search_memory`/`read_memory` for durable notes. Do not start from a fragment in retained history. If the reference picture is outside the context reference window, ask the user to resend it.
+
 ## If this capability is unavailable
 
 `image_generate` is only mounted when image generation is enabled on this runtime. If it is missing from the execute registry, image generation is disabled: tell the user you currently cannot create images, and you MUST NOT attempt workarounds.
