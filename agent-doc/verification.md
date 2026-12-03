@@ -16,11 +16,12 @@ GitHub Actions 会跑同一组检查；提交前按改动范围自己跑过，�
 
 | Workflow | 触发 | 执行的验证 |
 | --- | --- | --- |
-| `.github/workflows/docs.yml` | PR、push `main`/`develop` | `pnpm install --frozen-lockfile`、`pnpm run check`、`pnpm run lint`、`test/docs/` 下每个 `*.test.ts` 各一条 `pnpm test <文件>`（逐文件跑，避免 vitest OR 多个过滤器时静默放过改名后的文件）、`pnpm run docs:build`、`pnpm run docs:verify`；构建后 `git status --porcelain` 必须为空；`DOCS_BASE_PATH=/` 与 `/surowan/` 各跑一遍 |
-| `.github/workflows/docker.yml` 的 `verify` job | PR、push `main`/`develop`/`v*` | 全量 `pnpm test`、`pnpm run admin:build` 后运行 `pnpm run admin:test:e2e` 冒烟（镜像构建见 [Docker 部署](operations.md#docker-部署)） |
-| `.github/workflows/npm.yml` | push `main` 与 `v*` tag | `pnpm run cli:check`、`pnpm test test/invocations test/cli`、`pnpm test test/npm-release.test.ts`、`scripts/npm-release.ts` 的 ref/版本校验与打包发布 |
+| `.github/workflows/docs.yml` | PR、push `main`/`develop`、手动 `workflow_dispatch` | `pnpm install --frozen-lockfile`、`pnpm run check`、`pnpm run lint`、对 workflow 里逐条列出的 `test/docs/*.test.ts` 各跑一条 `pnpm test <文件>`（逐文件跑，避免 vitest OR 多个过滤器时静默放过改名后的文件；清单以 `docs.yml` 为准，`test/docs/navigation.test.ts` 不在其中，只由 `docker.yml` `verify` job 的全量 `pnpm test` 覆盖）、`pnpm run docs:build`、`pnpm run docs:verify`；构建后 `git status --porcelain` 必须为空；`DOCS_BASE_PATH=/` 与 `/surowan/` 各跑一遍 |
+| `.github/workflows/docker.yml` 的 `verify` job | PR、push `main`/`develop` 与 `v*` tag | `pnpm install --frozen-lockfile`、`pnpm run lint`、`pnpm run check`、全量 `pnpm test`、`pnpm run admin:build` 后运行 `pnpm run admin:test:e2e` 冒烟（镜像构建见 [Docker 部署](operations.md#docker-部署)） |
+| `.github/workflows/npm.yml` | push `main` 与匹配 `v[0-9]*.[0-9]*.[0-9]*` 的 tag；job 只在 `tuuject/surowan` 仓库运行 | `scripts/npm-release.ts` 的 ref/版本校验、`pnpm install --frozen-lockfile`、`pnpm run cli:check`、`pnpm test test/invocations test/cli`、`pnpm test test/npm-release.test.ts`；打包后先以 `npm stage publish --dry-run` 检查发布载荷，再经 OIDC 执行 `npm stage publish`：包只进入 npm 暂存，须维护者用 2FA 批准后才正式发布 |
+| `.github/workflows/docs-screenshots.yml` | 仅手动 `workflow_dispatch` | `pnpm install --frozen-lockfile`、安装 Playwright Chromium headless shell 与 CJK 字体、`pnpm run docs:screenshots`、`pnpm test test/docs/screenshot-assets.test.ts`；截图与 manifest 只作为 artifact 上传，不推送提交 |
 
-依赖变更必须同步提交 `pnpm-lock.yaml`：每个 workflow 都用 `pnpm install --frozen-lockfile`。本页其余检查（`git diff --check`、`actionlint`、`check-config`、`doctor`、服务冒烟与真实 Telegram 验收等）不在 workflow 里执行，仍需按范围人工完成。
+依赖变更必须同步提交 `pnpm-lock.yaml`：凡安装依赖的 job 都用 `pnpm install --frozen-lockfile`。本页其余检查（`git diff --check`、`actionlint`、`check-config`、`doctor`、服务冒烟与真实 Telegram 验收等）不在 workflow 里执行，仍需按范围人工完成。
 
 `docker.yml` 在 `main` 上 `build` 之后还有 `deploy` job 部署生产，它不做验证，见[运维：生产部署](operations.md#生产部署)。
 
@@ -29,53 +30,53 @@ npm 发布 workflow 可另用 `actionlint .github/workflows/npm.yml` 静态检�
 按改动范围可先运行目标测试：
 
 ```bash
-pnpm test test/telegram/ingestion.test.ts test/telegram/spoiler.test.ts test/telegram/markdown.test.ts test/telegram/markdown-context.test.ts test/startup/catch-up.test.ts test/participation/participation.test.ts test/proactive/reply.test.ts
-pnpm test test/scheduler/scheduler.test.ts test/sleep.test.ts
-pnpm test test/context/store.test.ts test/context/gc.test.ts test/context/hot-inject.test.ts
-pnpm test test/context/send.test.ts test/send/reply.test.ts test/send/dedup.test.ts test/duplicate-send-guard.test.ts test/send/guard.test.ts test/cut/topic.test.ts
-pnpm test test/image/agent.test.ts test/image/agent-assets.test.ts test/image/agent-prompts.test.ts test/image/agent-output-size.test.ts test/image/delivery.test.ts test/image/delivery-runtime.test.ts test/image/delivery-file.test.ts test/media/original-file.test.ts
+pnpm test test/telegram/ingestion test/telegram/spoiler.test.ts test/telegram/markdown.test.ts test/telegram/markdown-context.test.ts test/startup/catch-up test/participation/participation.test.ts test/proactive/reply
+pnpm test test/scheduler test/sleep.test.ts
+pnpm test test/context/store test/context/gc.test.ts test/context/hot-inject
+pnpm test test/context/send test/send/reply.test.ts test/send/dedup.test.ts test/duplicate-send-guard.test.ts test/send/guard test/cut/topic
+pnpm test test/image/agent test/image/delivery test/media/original-file.test.ts
 pnpm test test/image/config-reload.test.ts test/image/config-degrade.test.ts
-pnpm test test/agent/runtime.test.ts test/models/request-audit.test.ts test/runtime/config-snapshot.test.ts
+pnpm test test/agent/runtime test/models/request-audit.test.ts test/runtime/config-snapshot.test.ts
 pnpm test test/providers.test.ts test/models/metadata.test.ts test/tool-schema.test.ts test/token-usage.test.ts test/reconcile-daily-token-usage.test.ts
 pnpm test test/typing.test.ts
 pnpm test test/admin/developer.test.ts
 pnpm test test/mouthpiece test/schema/migrations-mouthpiece.test.ts   # 嘴替草稿：Prompt 组成与块转义、审计行与零业务副作用、校验与权限、模型侧失败/超时/中止、MCP 与路由表、迁移 070
-pnpm test test/admin/live-invocations.test.ts   # Invocation 实时变更流：鉴权面、SSE 头与事件、指纹覆盖（含模型请求/响应快照）、心跳、Session 撤销与复查抛错、stop/断开/首拍失败/读端不排空的定时器收尾、并发上限
+pnpm test test/admin/live-invocations   # Invocation 实时变更流：鉴权面、SSE 头与事件、指纹覆盖（含模型请求/响应快照）、心跳、Session 撤销与复查抛错、stop/断开/首拍失败/读端不排空的定时器收尾、并发上限
 pnpm test apps/admin-next/src/lib/coalesced-refresh.test.ts   # 实时重取的合并：不取消在途请求、只补一次尾随、失败不卡死
 pnpm test apps/admin-next/src/components/image-settings/sync.test.ts   # 图片设置「同步能力」的合并：旧模型补齐尺寸能力、按供应商匹配端点、失败行保留旧能力
-pnpm test test/admin/api-keys.test.ts test/admin/api-keys-bearer.test.ts test/admin/mcp.test.ts test/admin/inspection.test.ts test/admin/invocation-media.test.ts
-pnpm test test/invocations/cli.test.ts test/cli/inspection.test.ts test/invocations/search.test.ts test/invocations/model-filter.test.ts test/cli/media.test.ts
-pnpm test test/cli/credentials.test.ts test/cli/login.test.ts test/cli/login-http.test.ts
+pnpm test test/admin/api-keys test/admin/mcp.test.ts test/admin/inspection test/admin/invocation-media
+pnpm test test/invocations/cli test/cli/inspection test/invocations/search test/invocations/model-filter.test.ts test/cli/media
+pnpm test test/cli/credentials.test.ts test/cli/login
 pnpm test test/npm-release.test.ts
 pnpm test test/docs/examples.test.ts test/docs/search.test.ts test/docs/markdown.test.ts
 pnpm test test/docs/spaces.test.ts test/manual-pack.test.ts
 pnpm test test/docs/config-fields.test.ts test/docs/lifecycle.test.ts test/docs/redirects.test.ts
 pnpm test test/docs/interface-catalog.test.ts test/docs/interface-catalog-labels.test.ts
 pnpm test test/docs/screenshot-assets.test.ts test/docs/screenshot-references.test.ts
-pnpm test test/replay/replay.test.ts test/replay/prompt-assets.test.ts test/scene/context.test.ts test/scene/slice.test.ts test/scene/retention.test.ts test/replay/tools.test.ts test/replay/http.test.ts
+pnpm test test/replay/replay.test.ts test/replay/prompt-assets.test.ts test/scene/context test/scene/slice test/scene/retention.test.ts test/replay/tools test/replay/http
 pnpm test test/skills.test.ts test/system-resources.test.ts test/plugins.test.ts
 pnpm test test/media/media.test.ts test/stickers.test.ts
 pnpm test test/mcp.test.ts test/web-fetch test/web-search
 pnpm test test/mcp/progressive.test.ts test/mcp/progressive-limits.test.ts test/admin/mcp-servers-presentation.test.ts test/skills/execute-search.test.ts   # MCP 渐进式暴露、mcp 网关、描述起草与共享中文分词搜索
 pnpm test test/plugins.test.ts   # 插件依赖、扩展点与贡献冲突
 pnpm test test/operations.test.ts test/foundation/foundation.test.ts test/schema/schema.test.ts test/schema/migrations-image-asset-visibility.test.ts test/schema/migrations-image-prompt-visibility.test.ts test/load-env.test.ts
-pnpm test packages/image-service/test test/image/service-store.test.ts test/image/models.test.ts test/image/admin.test.ts test/image/admin-server.test.ts test/admin/image-prompts.test.ts test/admin/image-preview.test.ts test/image/asset-extract.test.ts
-pnpm test test/admin/admin.test.ts test/admin/passkeys.test.ts test/admin/recovery.test.ts test/admin/providers.test.ts test/admin/chats.test.ts test/prompts/admin.test.ts test/models/switch.test.ts
+pnpm test packages/image-service/test test/image/service-store.test.ts test/image/models.test.ts test/image/admin.test.ts test/image/admin-server test/admin/image-prompts.test.ts test/admin/image-preview.test.ts test/image/asset-extract.test.ts
+pnpm test test/admin/admin.test.ts test/admin/auth.test.ts test/admin/audit.test.ts test/admin/context.test.ts test/admin/passkeys test/admin/recovery.test.ts test/admin/providers test/admin/chats test/prompts/admin test/models/switch.test.ts
 pnpm test test/bot-commands/commands.test.ts
-pnpm test test/config/diff.test.ts test/config/reload.test.ts test/chat/model-runtime.test.ts
+pnpm test test/config/diff.test.ts test/config/reload test/chat/model-runtime
 pnpm test test/runtime/host.test.ts test/config/boundary.test.ts test/store-boundary.test.ts
 pnpm test test/memo
 pnpm test test/group-memory
 pnpm test test/dictionary/dictionary.test.ts test/dictionary/runtime.test.ts
 pnpm test test/decision-gate
-pnpm test test/tasks/long-tasks.test.ts test/tasks/migration.test.ts test/tasks/delivery.test.ts test/tasks/runtime.test.ts test/tasks/context.test.ts test/tasks/hot-injection.test.ts
-pnpm test test/alarm/alarm.test.ts test/alarm/context.test.ts
+pnpm test test/tasks/long-tasks.test.ts test/tasks/migration test/tasks/delivery.test.ts test/tasks/runtime test/tasks/context test/tasks/hot-injection
+pnpm test test/alarm/alarm.test.ts test/alarm/context
 pnpm test test/recurring-alarms
 pnpm test test/prompts/template.test.ts test/prompts/markdown.test.ts test/tui-configure.test.ts
 pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts test/schema/migrations-host-neutral-ids-rollback.test.ts test/config/projection.test.ts test/config/host-projection-boundary.test.ts test/group-memory/candidates.test.ts test/mcp/publication.test.ts test/media/tool-descriptions.test.ts test/participation/cues.test.ts test/scheduler/catch-up-scope.test.ts
 ```
 
-产品知识改动还需按 [产品知识烘焙](product-knowledge.md#验证方法) 做五类轻量模型探针；固定文本断言不能证明模型会查文档。`manual-pack.test.ts` 检查烘焙索引的字节上限与所有来源路径在实际手册包中可读取。Full ReplayRunner 当前阻断文档能力，不能独立完成 grounding 验收。
+产品知识改动还需按 [产品知识烘焙](product-knowledge.md#验证方法) 做五类轻量模型探针；固定文本断言不能证明模型会查文档。`manual-pack.test.ts` 检查烘焙索引的所有来源路径在实际手册包中可读取且未截断。Full ReplayRunner 当前阻断文档能力，不能独立完成 grounding 验收。
 
 上面的命令按改动范围组织；新增测试文件时同步补充对应命令与下表契约。测试按主题放在 `test/<主题>/` 目录里，文件名不再重复主题前缀，按目录过滤即可覆盖整组，例如 `pnpm test test/alarm` 会运行该目录下全部测试；上面的单文件命令只运行该文件保留的部分。`pnpm test` 运行 `vitest.config.ts` 覆盖的全部测试（`test/**/*.test.ts`、`apps/admin-next/src/**/*.test.ts` 与 `packages/image-service/test/**/*.test.ts`），文件间串行（`fileParallelism: false`）。配置分两个 project：`shared` project 内的文件共用模块注册表（`isolate: false`，共享 fixture 的清理经 `onTestFinished` 绑定到创建资源的测试），8 个 `vi.mock` 外部模块的文件在 `isolated` project 保持逐文件隔离。全量约 12 分钟。
 
@@ -84,13 +85,13 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `typing.test.ts` | 模型显式开始、4 秒节流、Chat/Topic 隔离、请求不重叠、重复调用不延长上限、取消在途和排队刷新、平台失败不阻塞 |
 | `foundation/foundation.test.ts` | 严格配置（含 `agent.context` 与 `agent.rate_limits`）、`allow_reply_message_multiple_times` 可选且仅接受 boolean、Secret 脱敏（含前缀与重叠值）、迁移与备份 |
 | `packages/image-service/test/*.test.ts` | 图片域核心（包内测试自带连接）：意图档位/能力校验（含 `sizeControl`/`outputSizes` 的声明规则与 `outputSize` 能力拒绝）、adapter v3 请求体（resolution 模型发 `resolution` 与比例、pixels 模型发算出的 `size` 且不带比例、`auto` 两个字段都不发）、引用展开与去重、行内图片引用原位替换为 `图 N` 序号标签（首次出现定序、重复引用同号、显式输入列表排后且不进文字、紧邻 ASCII 数字加空格隔开、Prompt 引用仍原位展开、非法/悬空/归档引用仍拒绝）、幂等重放/冲突、retry 全轮、透明像素校验由 adapter 决定、部分成功与未知上游结果不自动重试、崩溃恢复、关停缺项、并发上限、单 Worker 串行化；素材关键词搜索（`_`、`%`、`\` 按普通字符匹配、Agent 投影同谓词）、Agent 可见开关（创建默认私有、更新路径改写、归档后退出 Agent 库） |
-| `test/image/models.test.ts` / `test/image/admin-server.test.ts` | 图片模型目录鉴权、禁用时发现、真实路由标签、能力映射（含 `resolution` 枚举与 `size` 参数到 `sizeControl`/`outputSizes` 的映射、词汇表外档位不取）、非法/超大/错误响应、自动配置到 adapter 的参数契约（resolution 模型发 `resolution`、pixels 模型发算出的 `size` 且不带 `aspect_ratio`、旧模型两个字段都不发）、未声明档位的 `output_size` 以 `unsupported_capability` 在创建与计费前拒绝、配置回显与凭据保留、模型备注的文件往返及非法备注拒绝不落盘、复用 OpenRouter SecretRef 修复旧空凭据、重复模型/未知凭据/错误来源在写入前拒绝、修订冲突拒绝及 Origin 边界 |
+| `test/image/models.test.ts` / `test/image/admin-server*.test.ts` | 图片模型目录鉴权、禁用时发现、真实路由标签、能力映射（含 `resolution` 枚举与 `size` 参数到 `sizeControl`/`outputSizes` 的映射、词汇表外档位不取）、非法/超大/错误响应、自动配置到 adapter 的参数契约（resolution 模型发 `resolution`、pixels 模型发算出的 `size` 且不带 `aspect_ratio`、旧模型两个字段都不发）、未声明档位的 `output_size` 以 `unsupported_capability` 在创建与计费前拒绝、配置回显与凭据保留、模型备注的文件往返及非法备注拒绝不落盘、复用 OpenRouter SecretRef 修复旧空凭据、重复模型/未知凭据/错误来源在写入前拒绝、修订冲突拒绝及 Origin 边界 |
 | `test/image/pixel-size-parity.test.ts` | 面板分辨率标签与核心像素算法的漂移守卫：每个档位 × 每个比例的 `apps/admin-next/src/lib/image-size.ts` 镜像与 `@surowan/image-service` 的 `pixelSizeFor` 逐项相等，`auto` 两侧都是 `null` |
 | `test/image/admin.test.ts` | 图片管理处理器：写入段前状态为禁用、禁用时移除配置段（条目不自动回收）、资产 CRUD 与二进制往返、Admin 提交以 admin actor 运行并进入审计列表 |
 | `test/image/config-reload.test.ts` / `test/image/config-degrade.test.ts` | 图片配置热更新与同名密钥轮换、在途轮次固定快照、候选校验与并发应用；仅改备注发布新版本且不调用上游；空/1000 字符边界通过、结构非法的图片段被剥离、修复后恢复 |
 | `test/image/service-store.test.ts` | 宿主借入连接下的图片域：safe-integer 列返回 number 且 JSON 无 BigInt、迁移 024 在有数据的既有库重放、宿主事务回滚核心写入、启动对账（claimed→interrupted、queued→恢复）、优雅关停中断落盘、备份图片快照成对轮换与恢复字节一致 |
 | `test/image/startup.test.ts` | 真实 `serve` 本地启动流程在首次 Telegram 调用前发布已保存图片配置，第二次启动自动恢复；缺失/结构错误/无法解析凭据仅禁用图片能力，启动日志与实际快照一致且不泄露凭据。Telegram 边界使用 mock，无外部连接 |
-| `test/image/agent.test.ts` | 图片插件桥：生成落定推进 long task 与回执、`send kind:image` 交付本 Conversation 已落定输出并审计 bot 消息与 `media`、跨 Conversation 拒绝、失败生成仍回执、重启后 `reconcile` 对账、能力开关、输入引用授权；模型目录只读、无凭据、热更新/禁用与取消审计、转义备注的完整字节预算分页、超大单项拒绝；显式模型选择钉住路由/提示词/回执、无效选择零生成；声明输出文件缺失时发送以 `image_generation_unavailable` 拒绝且不新增发送行 |
+| `test/image/agent.test.ts` / `test/image/agent-delivery.test.ts` / `test/image/agent-model-directory.test.ts` | 图片插件桥：生成落定推进 long task 与回执、`send kind:image` 交付本 Conversation 已落定输出并审计 bot 消息与 `media`、跨 Conversation 拒绝、失败生成仍回执、重启后 `reconcile` 对账、能力开关、输入引用授权；模型目录只读、无凭据、热更新/禁用与取消审计、转义备注的完整字节预算分页、超大单项拒绝；显式模型选择钉住路由/提示词/回执、无效选择零生成；声明输出文件缺失时发送以 `image_generation_unavailable` 拒绝且不新增发送行 |
 | `test/image/agent-assets.test.ts` | Agent 素材库与提交闸门：`search_image_assets` 只返回已提升且未归档素材（文本查询四字段、`next_offset` 分页且接受自己广播的任何 offset、成功审计）、禁用会话拒绝审计、非法输入被 execute 网关拦下；`image_generate` 经 `library_image_refs` 或行内 `{{image:…}}` 引用私有/已归档/未知素材时在创建任何生成行、长任务或上游调用前以 `image_asset_unauthorized` 拒绝并审计、提升素材经新参数提交后进入有序输入列表（行内定序、显式排后）、管理员在搜索后或输入图转换等待期间降权的竞态都由 bridge 复查拒绝；`agentAssetLibrary` 全量收集所有分页（超过单页 30 条仍完整） |
 | `test/image/agent-prompts.test.ts` | 提示词素材搜索的授权、字面匹配、分页、字节预算与审计；行内引用展开冻结，私有、未知、归档及提交过程中被降权的素材在写入任务或计费前拒绝并审计；最长正文可返回预览并继续翻页；超限展开在转换输入图片前拒绝，转换期间模板增长也会在提交时拒绝并审计 |
 | `test/admin/image-prompts.test.ts` | 真实 AdminServer 提示词创建默认私有、同源更新正文和 Agent 可用标志、跨源或非法标志不落盘、私有素材仍能用于管理员提交、展开上限在预检和提交生效且恰好 32000 字符可提交 |
@@ -102,15 +103,15 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `test/recurring-alarms/*.test.ts` | 循环闹钟：cron 方言白名单与拒绝项、IANA 时区、夏令时切换日、并集与日/星期「或」语义、`croner` 只被 local-monolith 引擎引用；定义校验与上限、revision 冲突与 `next_fire_at` 重算；同一周期只物化一次、错过合并与 30 分钟丢弃、`previous_pending`、目标暂停/移除/Topic 不在白名单只跳过、停用与删除抑制未领取投递、单宿主进程不触发他宿主、物化失败整体回滚并停泊、retention 保留未投递的触发记录；真实 Scheduler + AgentRuntime 下立即执行与定时触发注入同一个转义后的 `<admin_scheduled_task>`、payload 校验失败退回不可信回执、Telegram 绕过睡眠与预算而房间不绕过；Admin API 的 targets/preview/增改删/立即执行、API key 的 write+paid 门槛、跨源写入被拒 |
 | `load-env.test.ts` | CLI `.env.local`/`.env` 加载语义：内置 `.env` 解析（含 BOM）、真实环境变量 > `.env.local` > `.env` 优先级 |
 | `schema/schema.test.ts` | Drizzle 层 bigint 主键返回、STRICT 与 CHECK 约束、better-sqlite3 IMMEDIATE 事务回滚、`sql` 模板绑定与 FTS5 查询；Invocation 审计索引的新建/升级、分页统计与查询计划；图片交付台账旧库升级、已知/未知资产回填与查询索引；Reply 查重索引新建/升级及既有重复审计保留 |
-| `telegram/ingestion.test.ts` | allowlist、Revision、Bot/Service、Topic 隔离、先到的 `migrate_from_chat_id` 授权新 Supergroup、匿名管理员（占位 Bot + `sender_chat`）按真人处理 |
+| `telegram/ingestion*.test.ts` | allowlist、Revision、Bot/Service、Topic 隔离、先到的 `migrate_from_chat_id` 授权新 Supergroup、匿名管理员（占位 Bot + `sender_chat`）按真人处理 |
 | `telegram/spoiler.test.ts` | Telegram spoiler 到 Agent 可见上下文：整条/部分/多条 spoiler、UTF-16 偏移在 emoji 与中文后仍对齐、媒体 caption、回复引用行（含截断与前缀校验）、与其他 entity 并存（区间随 Markdown 标记偏移）、保留历史中的标签，以及无 spoiler 时快照不新增字段 |
 | `telegram/markdown.test.ts` | Telegram 格式到 Markdown：无格式 entity 原样、行内格式/链接/提及、嵌套与 emoji 后的 spoiler 偏移、代码块与引用独占行、交叉/坏 entity 裁剪；Rich Message 块结构、图片与图片 Document 的媒体槽位顺序、坏数据降级；pre/code 的字面内容、内部及继承 spoiler、反引号与空行；完整 caption 提及的目标折叠；fragment 一致性、`match_text`、回复 Rich Message 的 spoiler |
 | `telegram/markdown-context.test.ts` | 格式消息入库到 Agent 上下文：Revision 保留原文，快照冻结 Markdown 与必要的 `match_text`；完整链接 spoiler 包含 URL、部分标签 spoiler 不扩大范围；Rich Message 的 Revision/媒体行/`media_slots`、多模态 `figure_N` 顺序与 `context_refs` 对应；保留历史与回复引用。`dictionary/injection.test.ts` 验证 text/caption/rich 部分格式下的 Term/Alias 匹配、链接目标排除及快照后编辑不改变注入 |
 | `participation/participation.test.ts` | 全局/每 Chat 规则合并、私聊配置拒绝、跨午夜时段、触发与注意力窗口（含 Rich Message 内的 @ 与关键词）；复制载荷与 caption/credit 跨字段短语不创建 Bucket/attention，按钮可见标签仍触发；暂停/编辑边界、启动追赶与清理 |
-| `proactive/reply.test.ts` | 默认关闭、概率递增与硬保底、命中/未命中计数、聚合批次一次抽样、批次内直接唤起绕过、@/Reply/关键词/Bot Command；隐藏复制载荷及 caption/credit 拼接不绕过抽样，分段格式的可见关键词仍直接唤起；直呼不改变计数、按群隔离、跨重启恢复、配置变更清零、attach 前抽样、私聊/暂停/participation 边界；`startup/catch-up.test.ts` 覆盖追赶批次抽样 |
+| `proactive/reply*.test.ts` | 默认关闭、概率递增与硬保底、命中/未命中计数、聚合批次一次抽样、批次内直接唤起绕过、@/Reply/关键词/Bot Command；隐藏复制载荷及 caption/credit 拼接不绕过抽样，分段格式的可见关键词仍直接唤起；直呼不改变计数、按群隔离、跨重启恢复、配置变更清零、attach 前抽样、私聊/暂停/participation 边界；`startup/catch-up-commands.test.ts` 覆盖追赶批次抽样 |
 | `decision-gate/*.test.ts` | 入场闸门的真实调度与落盘状态：默认关闭时无请求无决策行；`shadow` 的时序与关闭时一致且只多一行 `applied = 0`；`enforce` 的送入（含阈值边界）、抛弃（`skipped_budget` + `decision_gate_dropped`，消息保留）与 attach 路径；失败表逐行（超时、网络、401/402/429/500、非 JSON、缺 `answers.gate.noul`、refusal、悬空 keychain 与未设环境变量、超预算的 `command` 引用、在途上限）都以 `error`/`enter` 收尾并带稳定 `error_code`；决策期间的新增消息触发重新决策（最多 2 次后送入）、send 屏障取走批次后行标 `stale`、Chat 暂停/移除/闸门关闭或切 `shadow` 时不产生 Invocation 也不抛弃、进程停止不挂起且残留行变 `interrupted`、已放行批次被推迟后不重复决策；直接触发（`/ask`、@、回复 Bot、关键词）、`ask_only`、私聊、Playground 房间、`startup_catch_up`、任务回执、循环闹钟与面板恢复的 Invocation 全部不发请求；`enforce` 不动保底计数而 `shadow` 照旧抽样；请求内容（history/pending 选取与顺序、两个条数上限、`<name> [bot]`、`[photo]`/`[sticker]`、500 字截断、`reply_to`、自定义提问与 Chat 覆盖、决策时读取 Bot 名称）；密钥轮换与脱敏；保留清理随 Bucket 删除决策行；`doctor` 探测（关闭跳过、悬空引用、鉴权失败、成功、输出脱敏） |
-| `startup/catch-up.test.ts` | 每 Conversation 一个追赶 Invocation（同群不同 Topic 分开）、`history_messages` 上限、`ignored_user_ids` 与 `sticker_trigger_enabled` 生效、排空后切换实时 Bucket、各 Topic 发送落回自己的 Topic；积压 `/pause`/`/resume` 顺序执行与鉴权、其他命令只审计不入上下文、重复 Update 不重放；慢排空或崩溃续跑后刚排队的追赶不被启动恢复判为过期，真正排队超过 recovery 年龄的仍以 `recovery_age` 过期 |
-| `scheduler/scheduler.test.ts` | 配置 deadline、冻结快照、恢复和并发串行 |
+| `startup/catch-up*.test.ts` | 每 Conversation 一个追赶 Invocation（同群不同 Topic 分开）、`history_messages` 上限、`ignored_user_ids` 与 `sticker_trigger_enabled` 生效、排空后切换实时 Bucket、各 Topic 发送落回自己的 Topic；积压 `/pause`/`/resume` 顺序执行与鉴权、其他命令只审计不入上下文、重复 Update 不重放；慢排空或崩溃续跑后刚排队的追赶不被启动恢复判为过期，真正排队超过 recovery 年龄的仍以 `recovery_age` 过期 |
+| `scheduler/{scheduler,recovery,concurrency}.test.ts` | 配置 deadline 与冻结快照（`scheduler`）、恢复（`recovery`）和并发串行（`concurrency`） |
 | `scheduler/bucket-timing.test.ts` | 自适应 Bucket 节拍：缺省与旧配置保持固定窗口、bump 延长与只往后推（不拉回轮结束写入的更晚 deadline）、`bucket_max_seconds` 截断与持续消息流仍按上限结算、不能开 Bucket 的消息不延长、deadline 附近的消息与结算竞争时每条消息只进一个 Bucket、运行中的 Scheduler 循环在 fake timers 下按延长后的 deadline 重排定时器且只结算一次、配置校验（max ≥ window、idle grace 覆盖 max） |
 | `im/strict-host-kind.test.ts` | `parseHostKind`/`isHostKind` 严格性：未知 `host_kind` 一律拒绝或跳过而不折叠成别的宿主（存储 Conversation 解析、任务 scope、context builder、投递目标、媒体读取），config Host 缺原生 ID 不把内部 ID 当线上 ID 用，一行坏数据不堵住批量扫描（图片 worker、model-switch 对账、任务回执领取） |
 | `im/lossless-topics.test.ts` | `topicId` 是 `bigint`：超出 number 安全范围的 Topic ID 原样穿过存储解析与 send target 解析，安全整数到线上 JSON number 不变，线协议装不下的值拒绝而不是四舍五入 |
@@ -128,25 +129,26 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `intake/inbound.test.ts` | 中立入库：手写 `InboundMessage` 入库并开 Bucket、media/reply/forward/service 元数据原样保存、编辑追加 Revision 不开新 Bucket、重复消息不重复写、触发 cue 刷新注意力窗口并回报 mention、bot/service/sticker 的 eligibility 语义、写中途失败整批回滚、catch-up 入库不排 Bucket、`intake: 'release'` 的 Host 与跨 Host 的 Chat 一律拒绝 |
 | `im/transport-imports.test.ts` | grammy import 边界：`grammy` 只被 `adapters/local-monolith/telegram/`、`ingress/telegram-ingestion/` 与 `doctor.ts` 引用；allowlist 条目必须真实；扫描器覆盖各种 import 形态、忽略注释/字符串/形似 specifier |
 | `scheduler/catch-up-scope.test.ts` | 追赶只扫调用方 Host 且仅 `intake: 'bucket'` 的 Host 执行；release Host 完不成启动排空（状态标记存活）、运行时 pass 不碰共享睡眠状态 |
+| `playground/*.test.ts` | Playground 虚拟房间：上下文投影用房间 token 而非 Telegram uid、reply ref 不透明、超预算批次在登记引用前拒绝、Memo 列表守 10% 预算、不提供 Sticker 目录；入库 hold/release（请求 key 只收一次、revision 不符或竞争 release 拒绝、重试快照、只有房间人类成员可提交、不接受他房间资产、retention 可见地过期）；虚拟投递（房间身份、reply 序号、跨房间目标/房间无法显示的媒体/超长文本/非房间会话拒绝、同一投递 key 不重复发布）；媒体按真实字节校验并只在本地读取、去重与 sweep 保护；生图开关同时切换 Skill 索引、注册表与付费提交；Scheduler 对 release 只启动一次且重启后恢复、不读写全局睡眠；Host 特征表与插件按 Host 隔离；Telegram 停用时 `serve` 只运行面板与房间，面板与 Telegram 都没有时拒绝启动 |
 | `sleep.test.ts` | 5% 阈值边界与 `zzz` 可见性、跨轮次工具注册表、睡眠状态只随注入批次下发而不进入 system prompt、睡眠跳过 due/queued 会话、跨进程持久化、UTC 预算重置唤醒、并发 `zzz` 幂等 |
-| `context/store.test.ts` | 淘汰行不会因为陈旧 header 的低 `head_seq` 复活、`AgentMessage` 编解码往返与过滤、保留段结构守卫、canonical history 追加与 checkpoint/send 计数、system prompt 变化触发重建、模型预算缩小且 transcript 超预算时重建而放得下时保留、升级前无预算行只采纳预算、`generation` 拒绝重建/清空后旧 header 的 append/advanceHead/clear、`advanceHead` 淘汰行并回收其引用、整段清空、capability 引用按 Context 隔离与 TTL |
+| `context/store*.test.ts` | 淘汰行不会因为陈旧 header 的低 `head_seq` 复活、`AgentMessage` 编解码往返与过滤、保留段结构守卫、canonical history 追加与 checkpoint/send 计数、system prompt 变化触发重建、模型预算缩小且 transcript 超预算时重建而放得下时保留、升级前无预算行只采纳预算、`generation` 拒绝重建/清空后旧 header 的 append/advanceHead/clear、`advanceHead` 淘汰行并回收其引用、整段清空、capability 引用按 Context 隔离与 TTL |
 | `context/gc.test.ts` | 丢弃式 GC 计划：send 数未超上限且无 token 压力时不动、滑到仍保留 `retained_sends_target` 次 send 的最新 checkpoint、没有可用 checkpoint 时不裁剪、Tool 多 send 少时退回 token 判据、token 压力下按 send 数选出的候选超预算时改用 token 判据、保留段会以 `toolResult` 开头时放弃 |
-| `context/hot-inject.test.ts` | 空闲等待期间到期的 Bucket 注入同一 Invocation（`invocation_buckets` 两行、一次运行两次模型调用）、`/pause` 立即打断空闲等待、`idle_grace_seconds = 0` 退回一 Bucket 一 Invocation 但 transcript 仍连续、同 Chat 另一个 Topic 不 attach、attach 未注入的 Bucket 重新排队（且不会被下一次运行重复注入）、已 closing 的运行不再接收 attach、睡眠期间到期的 Bucket 跳过而不 attach、GC 缓解 token 压力后不进入收尾、steer 的批次落库失败时重新排队、抛异常的运行驱逐 Agent 缓存、输入估算不随模型调用次数增长、复用缓存的运行里每一批注入各自锚定自己的行（`context_injected.seq` 递增，`context_refs.source_seq` 等于承载该批的 user 行）、保留窗口首行不是 `user` 时播种前先对齐到 turn 边界或整段丢弃 |
-| `context/send.test.ts` | Context 可见性、Reply capability、滑动窗口内的 `send` 速率限制与 `send_rate_limited` 审计、未知网络结果不重试、abort/过期不发送、429 等待后命中屏障不重试但允许稍后重新回复、已接受的发送在落库失败时仍为成功 |
+| `context/hot-inject*.test.ts` | 空闲等待期间到期的 Bucket 注入同一 Invocation（`invocation_buckets` 两行、一次运行两次模型调用）、`/pause` 立即打断空闲等待、`idle_grace_seconds = 0` 退回一 Bucket 一 Invocation 但 transcript 仍连续、同 Chat 另一个 Topic 不 attach、attach 未注入的 Bucket 重新排队（且不会被下一次运行重复注入）、已 closing 的运行不再接收 attach、睡眠期间到期的 Bucket 跳过而不 attach、GC 缓解 token 压力后不进入收尾、steer 的批次落库失败时重新排队、抛异常的运行驱逐 Agent 缓存、输入估算不随模型调用次数增长、复用缓存的运行里每一批注入各自锚定自己的行（`context_injected.seq` 递增，`context_refs.source_seq` 等于承载该批的 user 行）、保留窗口首行不是 `user` 时播种前先对齐到 turn 边界或整段丢弃 |
+| `context/send-tool*.test.ts` | Context 可见性、Reply capability、滑动窗口内的 `send` 速率限制与 `send_rate_limited` 审计、未知网络结果不重试、abort/过期不发送、429 等待后命中屏障不重试但允许稍后重新回复、已接受的发送在落库失败时仍为成功 |
 | `send/empty-text-fallback.test.ts` | `send_empty_text_fallback_*`（旧开关）开启时无 `text` 的文本发送按纯文本发出兜底（丢弃 `parse_mode`、保留 Reply 目标）、结果追加说明、`tool_calls.arguments_json` 记录实际文本、连续两次发出同一条兜底以 `send_duplicate` 拒绝、`send_reply` 逐条补全并按 part 说明 |
 | `send/empty-text-strategy.test.ts` | `silent_success` 下空 `send` 返回成功且不调用 Telegram/不写 `host_sends`/不计 `sends_used`，审计为 `success` + `side_effect = 0` 并保留原始参数；`send_reply` 跳过缺文本的 part、其余照常发送并把 Reply 目标落到第一条实际发出的 part；全部 part 缺文本时整组成功且零发送，并只上报一次静默；有 part 真正发出时整次调用不计静默；预检拒绝沿用原调用的 part 序号；静默 part 之后中途失败时报错只列出真正发出的 part；Sticker/图片/`resend` 等形状错误仍拒绝；带文本发送照常发出 |
 | `send/reply.test.ts` | `send_reply` 按序发布每一条且只有第一条带 Reply、整组超出 send 限流时预先拒绝、send 屏障只拦第一条、后续某条失败时保留已发部分并停止、reply-once 策略下第一条消耗 Reply 目标 |
 | `send/dedup.test.ts` | 省略/关闭 `allow_reply_message_multiple_times` 时，同 Conversation/原消息 ID 跨文字、贴纸、图片只回复一次；开启后可多次回复但不绕过可见性/屏障/限流/图片交付去重及未知保护；运行中固定配置快照、下次 Invocation 切换工具描述与行为；默认并发 pending/未知结果拦截、崩溃遗留 pending 经重启恢复仍拦截、明确失败可重试、跨 Invocation/Context 重建/重启持久化、不同消息和 Conversation 隔离、拒绝不占发送额度或触发屏障、屏障审计失败不回滚已排队的 Bucket 挂载、未引用发送不受影响 |
 | `duplicate-send-guard.test.ts` | 缺省/显式 `true` 开启、显式 `false` 关闭；同一 Invocation 内与已成功发送完全一致的文本与贴纸以 `send_duplicate` 拒绝且不调用 Telegram、不写 `host_sends`、不计 `sends_used`；忽略字段与省略 kind 不算不同；与上一条成功发送内容相同（重搜贴纸的新 ref 也算）而只改 Reply 目标或 `parse_mode` 也拒绝为 `send_duplicate` 并烧毁，中间隔了别的消息后则放行；Telegram 明确拒绝的发送可原样重试；`send_reply` 预检比对之前的发送与本组前面的条目（内容判重时 part 1 比上一条发送、后续 part 比前一条 part），命中整组不发，其各条也算本次已发；每次拒绝回调计数；关闭后描述不含守卫说明、重复照常发出 |
-| `send/guard.test.ts` | Reply 去重拒绝（`reply_already_sent`/`reply_delivery_unknown`）把该内容（kind + 文本或贴纸 file id，含留原始输入占位字段的归一化比对）在本次 Invocation 内烧毁；原样重发已发出的 Reply（`send_duplicate`，含 `send_reply` part 1）同样烧毁，`allow_reply_message_multiple_times` 开启时不烧；重搜贴纸得到的新 ref 仍命中烧毁：改换/省略 Reply 目标或改 `parse_mode` 重投以 `send_bypass` 拒绝、不调 Telegram、不占额度、拒绝回调计数；新内容不受影响；贴纸同规则；屏障拒绝不烧毁、放行后可原样发出；`send_reply` 预检命中烧毁整组不发、交付中途被拒的 part 内容同样烧毁；图片豁免；`send_duplicate_guard_enabled` 关闭时烧毁仍生效；烧毁跨 Invocation 失效而 Reply 去重持续 |
-| `image/delivery.test.ts` / `image/delivery-runtime.test.ts` | 图片按 Conversation/generation/asset 去重、跨 Invocation/重启有效、已送成功 no-op 的审计/限流/屏障与 canonical send 计数、后续新增输出、显式重发与完成轮限制、并发 pending/未知结果保护、回执 `image_delivery` 三类互斥且未知优先、无法证明集合的旧发送整代保守拒绝、权限与过期引用；工具链先发送后注入回执的真实 Faux 回归及普通回执不受影响 |
+| `send/guard*.test.ts` | Reply 去重拒绝（`reply_already_sent`/`reply_delivery_unknown`）把该内容（kind + 文本或贴纸 file id，含留原始输入占位字段的归一化比对）在本次 Invocation 内烧毁；原样重发已发出的 Reply（`send_duplicate`，含 `send_reply` part 1）同样烧毁，`allow_reply_message_multiple_times` 开启时不烧；重搜贴纸得到的新 ref 仍命中烧毁：改换/省略 Reply 目标或改 `parse_mode` 重投以 `send_bypass` 拒绝、不调 Telegram、不占额度、拒绝回调计数；新内容不受影响；贴纸同规则；屏障拒绝不烧毁、放行后可原样发出；`send_reply` 预检命中烧毁整组不发、交付中途被拒的 part 内容同样烧毁；图片豁免；`send_duplicate_guard_enabled` 关闭时烧毁仍生效；烧毁跨 Invocation 失效而 Reply 去重持续 |
+| `image/delivery*.test.ts` | 图片按 Conversation/generation/asset 去重、跨 Invocation/重启有效、已送成功 no-op 的审计/限流/屏障与 canonical send 计数、后续新增输出、显式重发与完成轮限制、并发 pending/未知结果保护、回执 `image_delivery` 三类互斥且未知优先、无法证明集合的旧发送整代保守拒绝、权限与过期引用；工具链先发送后注入回执的真实 Faux 回归及普通回执不受影响 |
 | `image/delivery-file.test.ts` | `send kind:file`：generation 原图以 document 组发出且不算图片交付、Bot 生成照片的 `img_` 反查回该次交付的原图（原图已清理时 `file_original_unavailable` 拒绝而不发压缩版）、其他图片原样读取并补扩展名、Sticker/未授权引用/来源歧义在副作用前拒绝、缺 `sendDocuments` 的 transport 以 `send_unsupported` 失败、grammY 单文件与 document 组映射、迁移 `049` 重建后行与索引不变 |
-| `cut/topic.test.ts` | `/cut_topic` 切点排除命令消息及更早历史、切点只前移、按 Chat 与 Forum Topic 隔离、非管理员拒绝、重建服务后仍生效、同时清空该 Conversation 的 Conversation Context、中断仍持有切点前 transcript 的运行 |
+| `cut/topic*.test.ts` | `/cut_topic` 切点排除命令消息及更早历史、切点只前移、按 Chat 与 Forum Topic 隔离、非管理员拒绝、重建服务后仍生效、同时清空该 Conversation 的 Conversation Context、中断仍持有切点前 transcript 的运行 |
 | `cut/rebuild-context.test.ts` | `/rebuild_context` 丢弃连续 Context 但保留聊天历史与 `/cut_topic` 切点、按 Forum Topic 隔离、中止运行中 Invocation（`context_rebuild`）并拒绝其迟到写入、非管理员拒绝、重复执行安全、无 Conversation/Context 时无副作用 |
 | `config/context-window-reload.test.ts` | 热更新降低模型 `context_window` 后，下一次 Invocation 重建超预算的 Context、从持久化聊天记录恢复最近对话、不把旧 transcript 发给模型 |
-| `agent/runtime.test.ts` | 按 Conversation 播种的 Agent、Tool 循环、每批注入的 turn 预算、transcript 隔离与工具可见性审计、关闭调试报文录制时公开消息快照与正常审计仍保留 |
+| `agent/runtime.test.ts` / `agent/runtime-tool-limits.test.ts` | 新建 Agent 的 Tool 循环、工具定义根为 object Schema 与工具可见性审计（`tools_json`、`tool_registry_json`）、关闭 CoT 录制时丢弃 assistant thinking、关闭调试报文录制时公开消息快照与正常审计仍保留；`runtime-tool-limits` 覆盖每批注入的 turn 预算（没有每次 Invocation 的 Tool Call 上限，到点以 `turn_budget` 结束）、工具描述计入注册表上限与 `minimal` 工具 Schema 精简 |
 | `agent/runtime-empty-text-strategy.test.ts` | `silent_success` 下真实 Invocation 连续三次空 `send` 以 `silent_send` 结束且 Telegram 零发送；中间成功发出一条消息后连续静默计数清零，运行正常结束 |
-| `chat/model-runtime.test.ts` | 按 Chat 解析模型覆盖（覆盖生效、缺省逐项继承全局、仅 `thinking_level` 覆盖时重绑缓存 Agent）、Topic 共用 Chat 设置、群迁移解析迁移前 Chat 配置且直接配置的新 ID 优先、跨 Provider 切换保留未变的 Context 与模型审计、queued→running 用当前快照而下一次 Invocation 才用新值、Chat 选用的 Agent 模型具备 image 能力时启用对应图片提示 |
+| `chat/model-runtime*.test.ts` | 按 Chat 解析模型覆盖（覆盖生效、缺省逐项继承全局、仅 `thinking_level` 覆盖时重绑缓存 Agent）、Topic 共用 Chat 设置、群迁移解析迁移前 Chat 配置且直接配置的新 ID 优先、跨 Provider 切换保留未变的 Context 与模型审计、queued→running 用当前快照而下一次 Invocation 才用新值、Chat 选用的 Agent 模型具备 image 能力时启用对应图片提示 |
 | `skills.test.ts` | Skill 索引注入 system prompt、原语不经 execute、`execute` search/help/call、`{text, refs}` 封套驱动 `search_stickers → send` 贴纸链路、Memo 写能力经 execute 调用而读原语直接暴露、原语/未知能力拒绝的审计、已 abort 的运行不 dispatch 能力 |
 | `system-resources.test.ts` | Skill manifest 校验与启动失败、插件 Skill 目录挂载与重名拒绝、`system:///` 绝对/相对 URI 解析、越界与非 Markdown 拒绝、32 KiB 截断、progressive disclosure fixture |
 | `plugins.test.ts` | 插件 id 校验与重名拒绝；`contextInjectors` 名称校验与重名拒绝，ContextBuilder 按加载顺序在递减预算内运行注入器并放置注入块 |
@@ -157,17 +159,19 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `tool-schema.test.ts` | `tool_schema_keywords = minimal` 的 Schema 精简：保留调用形状、覆盖所有子 Schema、联合类型收敛、不修改入参且仍接受原参数 |
 | `token-usage.test.ts` / `reconcile-daily-token-usage.test.ts` | 日预算 Token 计入缓存读写的口径与 Provider usage 归一化；对账脚本 dry run 不写库、apply 幂等重建含缓存的总量 |
 | `admin/developer.test.ts` | 旧配置缺省关闭、显式开关与 JSONC 持久化/热应用、权限/Origin/revision/类型校验、应用失败后文件与运行态分离、`record_agent_thinking` 独立读写（缺省 `false`、单项更新保留另一项、至少一个字段）、`agentation` 缺省关闭/面板写入热应用/手改文件经 reload 生效/非布尔拒绝且 `GET /auth/session` 只对已登录会话报告 `agentation: true`、分批清除只置空调试报文且保留公开场景/审计/关联/统计、重复清除与并发写入 |
-| `admin/api-keys.test.ts` | 一次性 `pwk_` 明文与 SHA-256 存储、Session-only 管理边界（TypeBox、Bearer 不能管理密钥）、撤销立即生效且保留元数据、Bearer 只覆盖 inspection 读取（config view、models、global/group prompts、invocation prompts/replay-preflight/media）与 invocation list/get/replay（其它审计、写端点与未知路由 403）、Authorization 存在时不回退 Cookie、replay 端点接受 `global_prompt`/`group_prompt`、切片 `before_send_id` 与临时 `provider`/`model`/`thinking_level`（每层 prompt 65536 字符上限、`global_prompt` 不能为空、`system_prompt` 拒绝、body 上限 1 MiB）、engine 错误映射与失败脱敏、malformed Origin 返回 400 而非 500 且 Origin 只守写 |
-| `admin/inspection.test.ts` | 配置与 prompt 检查视图是显式脱敏投影（key 与 Session 共用、不改配置、不调用模型）：config view 只回 Provider header 名称与 Chat 的 `group_prompt_configured`，Secret、路径与 prompt 正文不出现在响应；`allow_reply_message_multiple_times` 完整回显（省略时不出现、写入后原样返回）；`prompts/global\|group` 回 `scope`、`prompt` 与 `core_read_only`，`source=active\|file` 互不代替；Chat 迁移后 `chat_id` 与 `configured_chat_id` 可分辨；非法 source、重复参数、path 参数与越界或重复 chat/id 返回 400，未配置 chat 404，未鉴权 401，未知路由与写请求 403；invocation prompts 与 replay-preflight 经密钥脱敏且不发模型请求；媒体内容在鉴权后按 `variant` 读取，未知媒体 404、越界 id 400，original 字节保真并以 attachment + nosniff 提供 |
-| `admin/invocation-media.test.ts` | 快照授权媒体列表与字节读取：只列快照显式授权、属于同一 Conversation 且指向快照 revision 的媒体，不泄露 file ID、Telegram JSON 或 Telegram message ID，size 不能精确往返时为 null；快照不可解析或缺 ID 为 409 `snapshot_invalid`、未知为 404；original 透传白名单 MIME、preview 仅 photo/sticker 且走共享规范化管线；授权与超限检查先于下载；同一进程单飞（429 `media_busy`，元数据列表不占槽位）；20 MiB 上限映射 413，60 秒读取预算在下载或读回检查点映射 504，请求中止 499，上游失败 502；getFile 挂起时中止立即释放槽位（后续读取再次进入而非 429），超时后槽位与临时目录释放且可再次成功读取；退出时以 `rm` 有界重试清理目录，确定性 mock 验证瞬时失败吸收、持续失败返回 500 `media_cleanup_failed`（优先于成功/失败读取、不泄漏原始错误或路径）且单飞槽位释放；真实 Windows 文件锁重试尚需实测 |
-| `invocations/cli.test.ts` | `surowan-utils` 的 list/get/replay 请求形状与输出契约、`--api-key` 覆盖环境变量、切片 replay 缺少 `--confirm-paid` 时在参数解析阶段以 `confirm_paid_required`、退出码 2 拒绝，不读 prompt 或 stdin 且零 HTTP；通过本地校验后 replay 先走 preflight（不可用或带覆盖而预检不允许时不发 POST）、`--global-prompt`/`--group-prompt` 从文件或 stdin 读取并在发请求前拒绝空 global 与超长、`--search`/`--at`/`--from`/`--to`/`--before-send` 的本地形状校验与前导零规范化（空或超长 search、0/负数/越界 `--before-send` 以退出码 2 拒绝且不发请求）、replay 失败仍保留 stdout 文档、退出码、重定向/超时/超大响应拒绝、stdin 无 EOF（部分输入）超时后非零退出且无 HTTP 请求、参数与端点校验、任何输出（含服务端回显与 JSON 转义形式）都不泄露 key |
-| `cli/inspection.test.ts` | `config show`（默认 `source=active`、`--source file`、`--json`）、`prompt get global\|group`（含 `--chat`）、`models list`（`GET /api/models` 无查询参数；只接受 `source: active`、generation 与每项模型字段形状合法，畸形目录返回 `invalid_response`、空目录合法、回显 key 被脱敏）与 `invocation prompts\|preflight` 的请求路径、查询与输出校验（config/prompt 响应形状不符或 scope 不匹配返回 `invalid_response`）；切片 replay 缺少 `--confirm-paid` 时零 HTTP 拒绝，未切片 replay 不要求该 flag；通过本地校验后 `invocation replay` 先探 preflight：不可用按 reason 非零退出且不发 POST，带覆盖而预检不允许同样不 POST，无覆盖仍发空 body；`--before-send` 在预检查询与 POST body 中保持同一选择（切片重放不受 `prompt_overrides_available` 限制，同时带 prompt 覆盖仍被守卫）；临时模型/thinking 选择（`--provider`/`--model`/`--thinking-level`）在预检查询与 POST body 中保持同一选择、不是 prompt 覆盖（`prompt_overrides_available=false` 仍可带模型选择重放）、选中模型预检失败（`replay_model_unavailable`）时不 POST、本地不成对/空值/超长/控制字符与非法 thinking 级别以 `invalid_model_override`/`invalid_thinking_level` 退出码 2 拒绝，`models list` 不接受 `--source`/模型 flags/`--confirm-paid`（`unexpected_option`）；`invocation list` 原样转发 `--search`/`--model`/`--at`/`--from`/`--to` 并透传 `matched_messages`，`--model` 本地只做 1–256 字符/无控制字符校验（空值 `invalid_model`），无过滤保持旧人类格式，两端都不带 offset 的时间范围不在本地猜顺序；新端点回显 key 时 stdout 脱敏且 JSON 不破坏；未知或错位子命令/参数在发请求前以退出码 2 拒绝，`--help` 列出新命令（含 `models list`、`--provider`/`--model`/`--thinking-level`）且不出现 `--system-prompt` |
-| `cli/media.test.ts` | `invocation media` 顺序下载到一次性目录并写与 stdout 一致的 manifest（sha256、bytes、绝对路径；文件名由 id 与 MIME 推导并忽略远端名，未知字段不复制）；前导零 id 规范化；原始字节含测试 key 时不做文本脱敏且 sha256 对应落盘内容，manifest 仍脱敏；variant 不支持时该条目记为 `variant_not_available` 后整体失败；33 条与声明总量超限在下载前拒绝、单文件与流式超限不留下半文件且清理目录、累计 100 MiB 预算耗尽时中止当前条目并保留部分 manifest；重定向、停滞与未确认 variant 记为条目失败；成功文件与脱敏 manifest 在部分失败时保留 |
-| `invocations/search.test.ts` | 公开消息搜索：关键词只命中冻结 `section=new` 快照与成功 Bot 发送的 text/caption（私有文本与失败发送不可见）、caption 匹配与预览、`%`/`_` 字面化、`at` 按 Chat 时区解析的精度窗口（主机时区不参与）、`from` 含端点与 `to` 不含端点（含小数边界）、关键词与时间必须命中同一条消息、bot 时间优先出站消息 `telegram_date` 并回退发送时间、快照冻结不随后续编辑、最新 5 条从新到旧且同时间按精确 ID 稳定排序、预览截断 2000 字符、分页/chat/state 与搜索取交集、DST 不存在/重复时间拒绝、参数级错误码、全表无写入 |
+| `admin/api-keys.test.ts` | 一次性 `pwk_` 明文与 SHA-256 存储、Session-only 管理边界（TypeBox、Bearer 不能管理密钥）、撤销立即生效且保留元数据、malformed Origin 返回 400 而非 500 且 Origin 只守写 |
+| `admin/api-keys-bearer.test.ts` | read key 覆盖全部只读面（如 invocations、models、overview、usage、contexts、messages、stickers、alarms、config view），写端点与付费端点一律 403；`read_write` 与 `read_paid` 各自独立授权（write 不能调用付费端点）；账号、密钥管理与未知路由 403；Authorization 存在时不回退 Cookie，有效 Session 也不能提升 key 的权限 |
+| `admin/api-keys-replay.test.ts` | replay 端点只接受可编辑的 `global_prompt`/`group_prompt`（每层 prompt 65536 字符上限、`global_prompt` 不能为空、`system_prompt` 与多余字段拒绝、body 上限 1 MiB）、中止信号传给 engine、engine 错误映射与失败脱敏（日志不含 key、响应为固定错误）；切片 `before_send_id` 与临时 `provider`/`model`/`thinking_level` 见 `replay/http-slices.test.ts`、`replay/http-model-selection.test.ts` |
+| `admin/inspection*.test.ts` | 配置与 prompt 检查视图是显式脱敏投影（key 与 Session 共用、不改配置、不调用模型）：config view 只回 Provider header 名称与 Chat 的 `group_prompt_configured`，Secret、路径与 prompt 正文不出现在响应；`allow_reply_message_multiple_times` 完整回显（省略时不出现、写入后原样返回）；`prompts/global\|group` 回 `scope`、`prompt` 与 `core_read_only`，`source=active\|file` 互不代替；Chat 迁移后 `chat_id` 与 `configured_chat_id` 可分辨；非法 source、重复参数、path 参数与越界或重复 chat/id 返回 400，未配置 chat 404，未鉴权 401，未知路由与写请求 403；invocation prompts 与 replay-preflight 经密钥脱敏且不发模型请求；媒体内容在鉴权后按 `variant` 读取，未知媒体 404、越界 id 400，original 字节保真并以 attachment + nosniff 提供 |
+| `admin/invocation-media*.test.ts` | 快照授权媒体列表与字节读取：只列快照显式授权、属于同一 Conversation 且指向快照 revision 的媒体，不泄露 file ID、Telegram JSON 或 Telegram message ID，size 不能精确往返时为 null；快照不可解析或缺 ID 为 409 `snapshot_invalid`、未知为 404；original 透传白名单 MIME、preview 仅 photo/sticker 且走共享规范化管线；授权与超限检查先于下载；同一进程单飞（429 `media_busy`，元数据列表不占槽位）；20 MiB 上限映射 413，60 秒读取预算在下载或读回检查点映射 504，请求中止 499，上游失败 502；getFile 挂起时中止立即释放槽位（后续读取再次进入而非 429），超时后槽位与临时目录释放且可再次成功读取；退出时以 `rm` 有界重试清理目录，确定性 mock 验证瞬时失败吸收、持续失败返回 500 `media_cleanup_failed`（优先于成功/失败读取、不泄漏原始错误或路径）且单飞槽位释放；真实 Windows 文件锁重试尚需实测 |
+| `invocations/cli*.test.ts` | `surowan-utils` 的 list/get/replay 请求形状与输出契约、`--api-key` 覆盖环境变量、切片 replay 缺少 `--confirm-paid` 时在参数解析阶段以 `confirm_paid_required`、退出码 2 拒绝，不读 prompt 或 stdin 且零 HTTP；通过本地校验后 replay 先走 preflight（不可用或带覆盖而预检不允许时不发 POST）、`--global-prompt`/`--group-prompt` 从文件或 stdin 读取并在发请求前拒绝空 global 与超长、`--search`/`--at`/`--from`/`--to`/`--before-send` 的本地形状校验与前导零规范化（空或超长 search、0/负数/越界 `--before-send` 以退出码 2 拒绝且不发请求）、replay 失败仍保留 stdout 文档、退出码、重定向/超时/超大响应拒绝、stdin 无 EOF（部分输入）超时后非零退出且无 HTTP 请求、参数与端点校验、任何输出（含服务端回显与 JSON 转义形式）都不泄露 key |
+| `cli/inspection*.test.ts` | `config show`（默认 `source=active`、`--source file`、`--json`）、`prompt get global\|group`（含 `--chat`）、`models list`（`GET /api/models` 无查询参数；只接受 `source: active`、generation 与每项模型字段形状合法，畸形目录返回 `invalid_response`、空目录合法、回显 key 被脱敏）与 `invocation prompts\|preflight` 的请求路径、查询与输出校验（config/prompt 响应形状不符或 scope 不匹配返回 `invalid_response`）；切片 replay 缺少 `--confirm-paid` 时零 HTTP 拒绝，未切片 replay 不要求该 flag；通过本地校验后 `invocation replay` 先探 preflight：不可用按 reason 非零退出且不发 POST，带覆盖而预检不允许同样不 POST，无覆盖仍发空 body；`--before-send` 在预检查询与 POST body 中保持同一选择（切片重放不受 `prompt_overrides_available` 限制，同时带 prompt 覆盖仍被守卫）；临时模型/thinking 选择（`--provider`/`--model`/`--thinking-level`）在预检查询与 POST body 中保持同一选择、不是 prompt 覆盖（`prompt_overrides_available=false` 仍可带模型选择重放）、选中模型预检失败（`replay_model_unavailable`）时不 POST、本地不成对/空值/超长/控制字符与非法 thinking 级别以 `invalid_model_override`/`invalid_thinking_level` 退出码 2 拒绝，`models list` 不接受 `--source`/模型 flags/`--confirm-paid`（`unexpected_option`）；`invocation list` 原样转发 `--search`/`--model`/`--at`/`--from`/`--to` 并透传 `matched_messages`，`--model` 本地只做 1–256 字符/无控制字符校验（空值 `invalid_model`），无过滤保持旧人类格式，两端都不带 offset 的时间范围不在本地猜顺序；新端点回显 key 时 stdout 脱敏且 JSON 不破坏；未知或错位子命令/参数在发请求前以退出码 2 拒绝，`--help` 列出新命令（含 `models list`、`--provider`/`--model`/`--thinking-level`）且不出现 `--system-prompt` |
+| `cli/media*.test.ts` | `invocation media` 顺序下载到一次性目录并写与 stdout 一致的 manifest（sha256、bytes、绝对路径；文件名由 id 与 MIME 推导并忽略远端名，未知字段不复制）；前导零 id 规范化；原始字节含测试 key 时不做文本脱敏且 sha256 对应落盘内容，manifest 仍脱敏；variant 不支持时该条目记为 `variant_not_available` 后整体失败；33 条与声明总量超限在下载前拒绝、单文件与流式超限不留下半文件且清理目录、累计 100 MiB 预算耗尽时中止当前条目并保留部分 manifest；重定向、停滞与未确认 variant 记为条目失败；成功文件与脱敏 manifest 在部分失败时保留 |
+| `invocations/search*.test.ts` | 公开消息搜索：关键词只命中冻结 `section=new` 快照与成功 Bot 发送的 text/caption（私有文本与失败发送不可见）、caption 匹配与预览、`%`/`_` 字面化、`at` 按 Chat 时区解析的精度窗口（主机时区不参与）、`from` 含端点与 `to` 不含端点（含小数边界）、关键词与时间必须命中同一条消息、bot 时间优先出站消息 `telegram_date` 并回退发送时间、快照冻结不随后续编辑、最新 5 条从新到旧且同时间按精确 ID 稳定排序、预览截断 2000 字符、分页/chat/state 与搜索取交集、DST 不存在/重复时间拒绝、参数级错误码、全表无写入 |
 | `invocations/model-filter.test.ts` | Invocation 模型过滤：只按 `role = 'agent'` 的 `model_calls.model` 精确匹配并区分大小写（视觉与辅助调用不算），可与 `chat`/`state` 取交集；空值与 `null` 等同不过滤，超长或控制字符值以 `invalid_model` 拒绝 |
-| `cli/panel/{auth,writes,pages,specs}.test.ts` | 真实 `AdminServer` + 真实 CLI 子进程：面板密码登录写 `{endpoint,session}` 凭据、Session 读取仅面板可见的审计页、写入命令自动读取配置 revision 并把字段落到 `config.jsonc`、破坏性/计费命令缺少 `--yes` 时在发请求前以 `confirmation_required` 拒绝、`--dry-run` 只打印请求、API key 访问面板命令得 403 而 inspection 仍可用、`revision` 标记、账号改密后新 Session 写回且旧 token 失效、`logout` 删除凭据文件、Playground 建房/发消息、Memo 增改删与字典导出走文本响应、spec 表转发的每个 query 参数都已声明为 CLI 选项 |
+| `cli/panel/{auth,writes,pages,specs}.test.ts` | 真实 `AdminServer` + 真实 CLI 子进程，凭据是保存的 `{endpoint,apiKey}`：账号、Session、passkey 与 API key 管理命令不存在（`unknown_command`），用户名/密码登录以 `invalid_arguments` 拒绝；面板命令按 API key 模式放行（read key 可读、写命令 `forbidden`，`read_write` 可写）；写入命令自动读取配置 revision 并把字段落到 `config.jsonc`、写请求带上所指 Chat 的 query、破坏性/计费命令缺少 `--yes` 时在发请求前以 `confirmation_required` 拒绝、`--dry-run` 只打印请求、`commands` 列表的 `revision` 标记、未知面板命令与不安全的 set 键在请求前拒绝、恢复群 Prompt 版本时自行找出 Chat 与哈希；Playground 建房/发消息与按十六进制 id 下载房间资产、Memo 增改删与字典导出走文本响应、spec 表转发的每个 query 参数都已声明为 CLI 选项 |
 | `cli/credentials.test.ts` | 凭据文件固定路径（忽略 XDG，Windows 同样在 `~/.config/surowan-utils/`）与仅含 `{endpoint,apiKey}` 的结构、端点规范化与不安全 endpoint 拒绝、POSIX `0700`/`0600`（更窄亦可）与符号链接/不安全权限拒绝、序列化超出 16384 字节时不创建目录或改写旧凭据、写入失败不覆盖旧凭据且读写错误不泄露文件内容、解析顺序（明确参数 > 环境变量 > 保存文件）、显式 endpoint 不与文件 key 混用（不同 endpoint 且未显式给 key 报 `missing_credential`）、明确成对来源齐全时不读文件、参数与环境变量不写回文件 |
-| `cli/login.test.ts` | 交互式逐项提示 endpoint 与隐藏输入的 key（无明确参数/环境变量时要求 TTY）、非交互 `--endpoint`+`--api-key` 或环境变量、`--api-key-stdin` 读取至 EOF、最多 4098 字节且仅去掉一次尾部 LF/CRLF（不是 `--api-key -`）、输入超时/中断/EOF 取消并恢复终端、空环境值不回退、任意短 key 的脱敏不破坏 JSON 结构、`login --json` 输出 `{status:"saved",endpoint,credentials_file}` 且不含 key、不访问服务器、失败不覆盖旧凭据 |
+| `cli/login*.test.ts` | 非交互 `--endpoint`+`--api-key` 或环境变量、`--api-key-stdin` 读取单行 key（去掉尾部 CRLF；空输入、多行或超过 4098 字节拒绝）、未结束的 key 输入超时后不保存也不发 HTTP、空的显式值不回退、任意短 key 的脱敏不破坏 JSON 结构、`login --json` 输出 `{status:"saved",endpoint,credentials_file}` 且不含 key、不访问服务器、失败不覆盖旧凭据、保存的 key 不发往另一个 endpoint；doctor 遇 HTTP 错误、重定向或意外 JSON 时失败、脱敏且不重试 |
 | `cli/login-http.test.ts` | 凭据文件驱动的 doctor 真实 HTTP 链路：`GET /api/invocations?limit=1` 验证连通与鉴权、成功输出 `{status:"ok",endpoint,credential_sources}` 与退出码 0、凭据值缺失或不合法退出码 2、文件校验或请求失败退出码 1、不输出 Invocation 正文、不调用模型/不发送 Telegram/不重试、鉴权仍更新 key 的 `last_used_at` |
 | `npm-release.test.ts` | main canary 版本含 run/attempt/SHA 且不同 run、retry 与 commit 互不相同、仅精确稳定 tag 进入 latest、拒绝非 push/其它仓库与非法 ref、GitHub 输出不改源码 manifest、仅独立 CLI 包公开 |
 | `docs/examples.test.ts` / `docs/search.test.ts` / `docs/markdown.test.ts` | 公开配置示例的离线语义校验、生成字段与部署 URL、已安装搜索组件的键盘回归；Markdown 检查正确区分缩进代码块与真实 H1，LF/CRLF 下不漏提取代码块 |
@@ -177,16 +181,17 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `docs/interface-catalog.test.ts` | 接口目录与实现一致：每个 admin-surface 命令恰好出现在一个目录页、每条路由由所属分组发布且只出现一次、目录页上的路由都是已声明命令或仅面板 Session 路由、MCP 目录就是真实工具目录且排除账号与凭据路由、CLI 目录是同一接口表的面板子集、两种语言页集合与路由数据相同（只有标签不同）、生成页注册表覆盖每个目录、输出确定（不含时钟、绝对路径与跨语言泄漏）、权限列写的是服务端实际强制的那一档 |
 | `docs/interface-catalog-labels.test.ts` | 目录页文案：Session 门之前的 `auth` 路由标为未鉴权而非面板 Session、仅程序化分发服务的路由点明凭据类别、Session 目录每行都有鉴权类别、body 列描述 HTTP 处理器的实际要求、纯文本摘要不会注入原始 HTML、每个分组在两种语言里都有标签 |
 | `docs/redirects.test.ts` | 旧字段分页的三种公开形式（无扩展名、`.html`、`.md`）在 Schema 变化后仍保留跳转；被删除的段回落到字段参考索引，索引本身仍是手写重定向 |
+| `docs/navigation.test.ts` | 文档站导航：两种语言的顶部导航都分成三部分，每个顶层部分有自己的侧栏且不串到别的部分，中英侧栏镜像同一路由树并使用简短标签，指南侧栏分为开始、功能、运维三段；文件条目的标签覆盖 frontmatter 标题而纯字符串条目回落到 frontmatter，畸形 `_meta.json` 条目与缺失页面立即失败，手册打包接受带标签的文件导航条目并保留 frontmatter 标题 |
 | `docs/screenshot-assets.test.ts` | 截图资产：manifest 通过 Schema 与体积检查、每个场景恰好两种语言的 PNG 且目录里没有多余文件、id 与文件名符合约定、每个文件都能真正解码成 PNG；传入 `scenarios.ts` 的 id 时缺场景或多场景即失败 |
 | `docs/screenshot-references.test.ts` | 页面与截图的配对：中文页只能引 `*.zh-CN.light.png`、英文页只能引 `*.en.light.png`，id 必须是 manifest 场景且文件存在，alt 不能为空（离线手册用它作图注），不能残留 `<!-- screenshot: -->` 占位符，每个场景在两种语言里都至少被一页引用（无孤立资产）；真实页面树必须全部通过 |
-| `scene/context.test.ts` | 开场冻结快照优先、当时可证明的公开历史、spoiler 标记与线上一致（开场、回退历史、回复引用）、Markdown 正文与 Rich Message 媒体行就位与线上一致（开场、回退历史）、后续 attach/编辑/迟到消息排除、切点/Topic/字符预算、损坏身份拒绝、缺修订与媒体降级、scene-local media/reply 引用、构建全表无写入 |
-| `scene/slice.test.ts` | 切片构建：两条 Bot 消息之间的冻结输入、上一条 Bot 可来自另一次 Invocation 或不带 send 行的消息、同一秒内边界仍精确、切点继续生效、只并入注入时间严格早于发送开始的 attach 批次（同毫秒保守省略）、同一消息重复冻结取最新合格快照、渲染冻结快照而非后续编辑、reply 引用只保留切片内消息、只授权冻结 revision 且已渲染的媒体、拒绝非本 Invocation/失败/跨 Conversation 的目标发送、连续两次发送之间为空、字符预算从新到旧裁剪、构建不写库 |
+| `scene/context*.test.ts` | 开场冻结快照优先、当时可证明的公开历史、spoiler 标记与线上一致（开场、回退历史、回复引用）、Markdown 正文与 Rich Message 媒体行就位与线上一致（开场、回退历史）、后续 attach/编辑/迟到消息排除、切点/Topic/字符预算、损坏身份拒绝、缺修订与媒体降级、scene-local media/reply 引用、构建全表无写入 |
+| `scene/slice*.test.ts` | 切片构建：两条 Bot 消息之间的冻结输入、上一条 Bot 可来自另一次 Invocation 或不带 send 行的消息、同一秒内边界仍精确、切点继续生效、只并入注入时间严格早于发送开始的 attach 批次（同毫秒保守省略）、同一消息重复冻结取最新合格快照、渲染冻结快照而非后续编辑、reply 引用只保留切片内消息、只授权冻结 revision 且已渲染的媒体、拒绝非本 Invocation/失败/跨 Conversation 的目标发送、连续两次发送之间为空、字符预算从新到旧裁剪、构建不写库 |
 | `scene/retention.test.ts` | 真实 029→030 有数据迁移仅移除旧 replay payload，调用/工具/发送/用量/冻结快照整行保留，迁移前备份含完整旧列且 integrity check 通过，重复打开与外键检查；retention 只清理审计行，消息/Revision/Media/Context 保留 |
-| `replay/tools.test.ts` | 当前定义下合成 send（同一重放场景内 Reply 去重、重复发送守卫与拒后内容烧毁（`send_bypass`，含 `send_reply` 组内重复、原样重发已发出 Reply 同样烧毁、未开启时照常合成）、各场景独立；配置开启 `allow_reply_message_multiple_times` 时同目标可多次回复但仍校验场景可见性）与内存 Memo Pad/Alarm、`list_image_models` 内存分页（带 description、无凭据、offset 越界拒绝）、生图假回执、zzz 不写状态、当前只读 system 资源、MCP/未知能力阻断、execute search/help/call 共用校验、abort 不 dispatch、无生产执行器 |
+| `replay/tools*.test.ts` | 当前定义下合成 send（同一重放场景内 Reply 去重、重复发送守卫与拒后内容烧毁（`send_bypass`，含 `send_reply` 组内重复、原样重发已发出 Reply 同样烧毁、未开启时照常合成）、各场景独立；配置开启 `allow_reply_message_multiple_times` 时同目标可多次回复但仍校验场景可见性）与内存 Memo Pad/Alarm、`list_image_models` 内存分页（带 description、无凭据、offset 越界拒绝）、生图假回执、zzz 不写状态（`replay/scene-safety.test.ts`）、当前只读 system 资源、MCP/未知能力阻断、execute search/help/call 共用校验、abort 不 dispatch、无生产执行器 |
 | `replay/replay.test.ts` | 历史公开场景 + 当前 prompt/模型/工具、当前 Reply 策略的省略/关闭/开启同时影响描述与执行、`list_image_models` 回放当前图片目录且无凭据无付费调用、录制关闭与调试报文清除后仍可用、全表无写入、两层覆盖与模板边界、scene-local 图片读取和 reply 校验、图片错误脱敏/文本模型降级、来源守卫、共享模型闸门/单飞、取消与模型错误、context/turn/tool/trace/wall-clock 预算、参数键与 dispatch 脱敏、合成 sleep 终止 |
 | `replay/prompt.test.ts` | 当前配置的 global/group 分层覆盖；新增首个 global 人格或清空唯一 group 人格时，临时覆盖与保存同样配置后发送给模型的 system prompt 完全一致，且重放不改数据库状态；可编辑层按原文（含 HTML 注释）返回，发给模型的仍是去注释文本 |
 | `replay/prompt-assets.test.ts` | 重放按启动时的提示词素材快照匹配完整正文，和线上分页及预览一致，不读私有或归档条目，注册表没有能力时不取快照，拒绝超出安全整数范围的 offset，无生产写入 |
-| `replay/http.test.ts` | CLI 子进程 → 回环 AdminServer → ReplayRunner → Faux Provider 真实 HTTP 链路，当前 prompt/模型与分层覆盖、合成 send/记忆/Alarm、MCP 阻断、preflight 与 active prompts 免费只读、切片 preflight/replay（`before_send_id` 在查询与 body 的校验：0/溢出/重复/未知参数 400、非法目标 409；窗口输入一次注入且生产表不变；缺少 `--confirm-paid` 时模型调用为零、连密钥使用时间都不更新）、keyword+公开消息时间搜索经 key 与 Session 结果一致、生产表不变（密钥使用时间除外）、无场景 409/非零退出、撤销 key 401 |
+| `replay/http*.test.ts` | CLI 子进程 → 回环 AdminServer → ReplayRunner → Faux Provider 真实 HTTP 链路，当前 prompt/模型与分层覆盖、合成 send/记忆/Alarm、MCP 阻断、preflight 与 active prompts 免费只读、切片 preflight/replay（`before_send_id` 在查询与 body 的校验：0/溢出/重复/未知参数 400、非法目标 409；窗口输入一次注入且生产表不变；缺少 `--confirm-paid` 时模型调用为零、连密钥使用时间都不更新）、keyword+公开消息时间搜索经 key 与 Session 结果一致、生产表不变（密钥使用时间除外）、无场景 409/非零退出、撤销 key 401 |
 | `media/media.test.ts` | 图片标准化、缓存和 Vision reasoning、换 vision 模型后按新 `analysis_version` 重新分析；下载客户端把 content-length 与流式超限统一类型化为 `MediaTooLargeError`，并在 `getFile` 挂起时立即中止而迟到响应不写文件 |
 | `media/member-profile.test.ts` | `read_member_profile` 的两端：Telegram 侧读本 Conversation 里出现过的成员（`standing`/`custom_title`、私聊 `bio`、最大尺寸头像转成工具图片并提供标记），未出现过的 uid 在任何 Bot API 调用前被拒绝；隐藏资料/`getChatMember` 无权限只降级字段不失败；头像无法规范化时报告 `unavailable (...)` 而不是整体失败；房间侧只给显示名、角色、加入时间与裸 `member_<n>` 形式，跨房间 id 与不存在的 id 都返回未找到 |
 | `agent/runtime-member-profile.test.ts` | 真实 Invocation 里原语进入模型注册表、头像在 provider 请求中成为 image block、canonical history 只留 `toolImages` 引用不留 base64；没有资料读取器的宿主仍保留该原语，调用时返回 `profile_unavailable` |
@@ -213,25 +218,31 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `web-fetch/content.test.ts` | 默认 `Accept` 优先 `text/markdown` 且站点 Markdown 原样返回、`raw` 与 `accept_markdown: false` 不声明 Markdown、HTML 默认转 Markdown（正文在 32 KiB 之后仍保留、去导航/脚本，图片保留为绝对链接）、`raw` 返回原始 HTML、Markdown 按 UTF-8 边界截断、转换不发任何网络请求 |
 | `web-fetch/images.test.ts` | 能看图时 Markdown 带 `Images:` 提示且内联 `data:` 图片剔除；图片响应存成本 Chat 工具图片（标记 + `toolImages` + 审计 `result_content_json`，不含字节）、`referer` 去 fragment 后随每一跳发送、无存储时图片按二进制拒绝、GIF/伪装 HTML/超 20 MiB（声明或实际）/非法 referer 各自的失败码且不留资产、图片转换异常记 `image_processing_failed` 并隐藏解码器细节、插件 scope 只把图片存进本 Invocation 的 Chat |
 | `operations.test.ts` | 审计行 Retention、聊天记录保留、备份轮换、Scheduler 关闭 |
-| `admin/admin.test.ts` | 无网页建号（匿名 `auth/setup` 401、不建账号）、首个管理员由一次性码登录、登录、登录锁定（不受 `X-Forwarded-For` 与用户名轮换影响、并发失败计数、过期后重新计数）、请求体按字节流式限长、HTTPS 下 Cookie 带 `Secure`、Session、只读审计 API（含 Conversation Context 列表/详情与写入尝试被拒）、静态托管 |
-| `admin/passkeys.test.ts` | 显式 public origin 开关、真实 P-256/CBOR WebAuthn 注册/登录、Origin/RP/UV/用户句柄与挑战绑定、过期/复用/伪造拒绝、多 key 与密码守卫、异步撤权与计数器竞态、恢复清理、旧 RP 安全、迁移保留用户/Session/外键 |
+| `admin/admin.test.ts` | 静态托管（回退 `index.html`、拒绝路径穿越）与静态 bundle 的严格 CSP 及防嵌入响应头 |
+| `admin/auth.test.ts` | 无网页建号（匿名 `auth/setup` 401、不建账号）、首个管理员由一次性码登录、登录（只存摘要、拒绝非法凭据）、登录锁定（不受 `X-Forwarded-For` 与用户名轮换影响、并发失败计数、过期后重新计数）、请求体按字节流式限长、HTTPS 下 Cookie 带 `Secure`、Session 活动写入节流与过期删除、审计只读路由对写方法返回 405、跨源写入在 Session 门之前 403 |
+| `admin/audit.test.ts` / `admin/context.test.ts` | 只读审计 API：Tool session、消息与 Sticker 缓存，Conversation Context 列表/详情，写入尝试返回 405 |
+| `admin/passkeys*.test.ts` | 显式 public origin 开关、真实 P-256/CBOR WebAuthn 注册/登录、Origin/RP/UV/用户句柄与挑战绑定、过期/复用/伪造拒绝、多 key 与密码守卫、异步撤权与计数器竞态、恢复清理、旧 RP 安全、迁移保留用户/Session/外键 |
 | `admin/recovery.test.ts` | 内置 `admin-account` 参数边界（含 `--revoke-passkeys` 命令边界与重复 flag）、非 TTY 拒绝、stdin 字节/超时/不泄露、运行中锁拒绝、空表建号、唯一管理员改名改密、会话必注销、passkey 默认保留/显式撤销、多管理员报错不改写、保留 API key、不重开 setup、锁释放；真实 CLI 子进程与临时数据库 |
+| `pairing/*.test.ts` | Agent 客户端配对与 web 一次性码：签名 helper 与 `node:crypto` 一致且不依赖 Node.js、Authorization 头严格解析；配对码创建 `read_write` 客户端并签名请求，预绑定 ticket 只认指定 key，过期、重用与并发领取各有稳定结果；签名绑定 instance、method、target、query、body、时间与 nonce，body 到达后按新时钟复查、流式期间被撤销的客户端不 dispatch、nonce 按自身时间戳过期；私钥不输出、配对码不落库；auth status/permissions/logout、clients list/revoke 与 pairing list/cancel；web 码只开一个面板 Session，`client`/`web` 两类码互不串用，全新实例的管理员只能来自服务器 CLI；数据库或 schema 不存在时服务器 CLI 不启动任何东西 |
 | `doctor-telegram.test.ts` | Doctor 的 Telegram 三态：无 `telegram` 段、段内无 token、token 解析为空串都是 `disabled`；可解析 token 交给 `getMe` 探针；SecretRef 缺失是 `Telegram token cannot be read` 配置错误，不静默当成停用 |
 | `telegram/connection-races.test.ts` | 连接尝试重叠与补拉中断：被取代的网络重试晚醒时不清掉新实例的 holder 与 Sticker worker；重试中的意外异常只记日志、不成为 unhandled rejection；被新 token 取消或中途失败的冷启动补拉由下一次连接按冷路径续跑，marker 未清前实例不进入 long polling |
-| `admin/providers.test.ts` | Provider/模型管理、SecretRef 只写不读、修订冲突、全局模型端点保留 Chat 覆盖、阻止删除 Chat 引用（含待重启移除的运行中 Chat）的 Provider/模型且不落盘；模型健康检查的固定最小请求、真实本地 SSE、TTFB 与总耗时分离、无 hook 返回 null、响应分类与脱敏、权限/Origin/未应用配置拒绝、零重试、超时/取消/并发上限和诊断审计、不切换当前模型 |
-| `admin/chats.test.ts` | Chat 管理鉴权与 Origin、字符串 ID 与安全整数边界、Topic/模型严格校验、模型覆盖必须显式带 thinking、revision 先于 body 解析与并发写入保护、JSONC 注释及未管理字段保留、新增 Chat 热应用而删除/Topic 待重启与历史保留、模型热应用/恢复继承、迁移 ID、保存后应用失败的状态与脱敏审计；群聊记忆 `thirty_hour_clock` 省略保留、`off` 删除字段、非法值拒绝且热应用，`group_memory` 逐字段写入并保留节内注释、删除不存在的字段不报错 |
-| `prompts/admin.test.ts` | Prompt 版本按内容去重并裁剪到保留数、保存后下一次 Invocation 生效、diff 与恢复、面板保存后文件/编辑视图/版本都保留 HTML 注释且只改注释时 `affected_running: 0`、`context_rebuild: false`、手改文件（含只改注释）在下次应用时成为新版本、群 Prompt 的作用域校验与新建文件不覆盖已有文件 |
+| `admin/providers*.test.ts` | Provider/模型管理、SecretRef 只写不读、修订冲突、全局模型端点保留 Chat 覆盖、阻止删除 Chat 引用的 Provider/模型且不落盘（已热移除的 Chat 不再保护）；模型健康检查的固定最小请求、真实本地 SSE、TTFB 与总耗时分离、无 hook 返回 null、响应分类与脱敏、权限/Origin/未应用配置拒绝、零重试、超时/取消/并发上限和诊断审计、不切换当前模型 |
+| `admin/chats-apply.test.ts` | 安全整数边界、Topic/模型严格校验、模型覆盖必须显式带 thinking、JSONC 注释及未管理字段保留、新增与删除 Chat 都热应用（删除立即移除该 Chat 的存储行，白名单可删空）而 Topic 范围待重启、模型热应用/恢复继承、迁移 ID、保存后应用失败的状态与脱敏审计 |
+| `admin/chats.test.ts` | Chat 管理鉴权与 Origin、字符串 ID、revision 先于 body 解析与并发写入保护；群聊记忆 `thirty_hour_clock` 省略保留、`off` 删除字段、非法值拒绝且热应用，`group_memory` 逐字段写入并保留节内注释、删除不存在的字段不报错 |
+| `prompts/admin*.test.ts` | Prompt 版本按内容去重并裁剪到保留数、保存后下一次 Invocation 生效、diff 与恢复、面板保存后文件/编辑视图/版本都保留 HTML 注释且只改注释时 `affected_running: 0`、`context_rebuild: false`、手改文件（含只改注释）在下次应用时成为新版本、群 Prompt 的作用域校验与新建文件不覆盖已有文件 |
 | `models/switch.test.ts` | 可切换模型仅列 text 能力、`option()` 只校验不应用（未知 provider/model 与 image-only 拒绝）、`current()` 跟随 `store.publish` 变化 |
 | `bot-commands/commands.test.ts` | 命令解析与 mention 匹配、`/pause` 中止与阻断、`/resume` 恢复、`/status` 用量与 Context 行口径、`/model` 分页与切换（写配置文件并 reload）、管理员鉴权与匿名拒绝、`/whoami` 回显发送者 ID 且不限管理员、`/allowlist` 仅管理员且在未允许 Chat 由 ingestion 放行并热应用、`/ignoreme` 与 `/unignoreme` 解析/身份校验且不越过 Chat/Topic 白名单、命令只审计不入库 |
 | `bot-commands/help.test.ts` | `/help` 按权限分层（管理员成员段加“管理员命令：”段、非管理员不列管理命令、匿名只列 anyone 档、被忽略成员只列 `/ask`/`/help`/`/ignoreme`/`/unignoreme` 并带恢复提示）、菜单由命令目录派生且既有条目逐字不变、`/help` 只审计不入库/不建 Bucket、启动追赶不重放、未允许 Chat 仍拒绝、忽略放行不放宽其他命令、逐层迭代目录校验列出的命令都能执行而管理命令对非管理员一律拒绝 |
 | `runtime/host.test.ts` | `createCoreRuntime` 只用注入的资源装配，不读取宿主文件、不启动生命周期 |
 | `config/boundary.test.ts` | 无文件来源的配置校验与本地文件加载结果一致；Schema 与 Secret 检查不需要文件访问；非法可选 `image` 段在读取 Prompt 文件前被剥离 |
+| `keychain/*.test.ts` | `key.json` keychain：旧平铺格式原地迁移且新格式不重复迁移、缺文件视为无需迁移、读到旧格式给出可操作错误；非 `0600` 权限与符号链接拒绝，损坏内容或不可读条目报错时不回显内容；条目增删改、命名与派生名、引用遍历规则，首次 add 创建文件、缺文件时 replace 拒绝而 remove 无操作，原型键名条目可往返；写配置时保留图片凭据条目，移除最后一个引用也不自动回收条目 |
+| `optional/*.test.ts` | 可选 `agent`/`vision` 段：Agent 身份三元组不完整时不开 Invocation，Chat 覆盖补全三元组后照常启动；完整的 Vision 组合仍按 Provider 校验，未配置时 `read_image` 以 `vision_unconfigured` 拒绝并审计、后台 Sticker 索引等待而不记失败，删除该段时热配对随之移除而仅重启字段待重启，切换 Vision 模型会在 `null` 段上写入新段 |
 | `store-boundary.test.ts` | `BusinessStore` 事务原子回滚，bigint ID 跨 SQLite 重开保持精确 |
 | `scheduler/bucket-timing-reload.test.ts` | Bucket 节拍热更新只作用于新开的 Bucket：收集中的 Bucket 在 reload 后仍按自己的 bump/max 延长（调大不拖长、调小不截断），Scheduler 轮中途推迟与运行结束推迟都用 Bucket 自己的 window；新 Bucket 使用新节拍并落在行内三列 |
 | `admin/telegram-bucket-timing.test.ts` | `GET /telegram` 的 saved/active 节拍与缺省解析；`PUT /telegram/bucket-timing` 写文件并热应用（`apply.applied`）、`null` 删除可选字段、无变化不写文件、非法 body/范围/revision 拒绝且文件不变、`max < window` 与 idle grace 覆盖按整份文件 422、缺失 `telegram` 段时按默认建段 |
 | `schema/migrations-bucket-timing.test.ts` | 迁移 057：旧行（含升级时仍在收集的 Bucket）记为 0/0/0 且 deadline 不变，三列 CHECK 拒绝负数与 `max < window` |
 | `config/diff.test.ts` | 热更新白名单分类（hot/restart/outside_serve）与 candidate 取值；Prompt 内容与路径变化归属到 prompt 字段；Chat 按 id 对齐，新增与删除都分类为热更新 |
-| `config/reload.test.ts` | `ConfigReloader` 外部契约：generation 与两个 hash、`config_reloaded`/`config_reload_failed`/`model_switch_failed` 日志、待重启字段撤销与只改注释后 active hash 跟上文件 hash、两遍校验（热字段组合在 candidate 里一起校验并一起采纳，例如 Bucket 窗口与 idle grace）、`secret_unresolved` 的整次拒绝、待重启列表、运行中 Invocation 钉住模型与 Provider 连接（两个本地端点验证换地址后的下一轮仍走旧地址）、`/model` 写入文件（保留注释、`0600`、符号链接拒绝）、`invocations.config_hash` 在 `queued → running` 写入、Admin `POST /config/apply` 与 `PUT /model` 的响应体；Chat 覆盖切换按文件 ID 定位（reorder 后仍解析正确、保留其它 Chat 与全局默认、文件里缺该 Chat 时拒绝写入不落盘）、并发 Chat 切换互不覆盖、发布前对全局与每个选中 Chat 模型逐一校验（删除在用 Chat 模型被拒）；全局换模型仅重置继承模型且不兼容的 thinking 覆盖，覆盖最弱档不为 off、文件重排/新增 Chat、兼容档位与独立模型保留、旧 Invocation 快照不变与落盘/运行态/日志一致；自助忽略持久化/恢复、重复与并发增删、跨 Chat 隔离、迁移 Forum Chat、实时/追赶名单热应用、失败后的文件/运行态与重试审计 |
+| `config/reload*.test.ts` | `ConfigReloader` 外部契约：generation 与两个 hash、`config_reloaded`/`config_reload_failed`/`model_switch_failed` 日志、待重启字段撤销与只改注释后 active hash 跟上文件 hash、两遍校验（热字段组合在 candidate 里一起校验并一起采纳，例如 Bucket 窗口与 idle grace）、`secret_unresolved` 的整次拒绝、待重启列表、运行中 Invocation 钉住模型与 Provider 连接（两个本地端点验证换地址后的下一轮仍走旧地址）、`/model` 写入文件（保留注释、`0600`、符号链接拒绝）、`invocations.config_hash` 在 `queued → running` 写入、Admin `POST /config/apply` 与 `PUT /model` 的响应体；Chat 覆盖切换按文件 ID 定位（reorder 后仍解析正确、保留其它 Chat 与全局默认、文件里缺该 Chat 时拒绝写入不落盘）、并发 Chat 切换互不覆盖、发布前对全局与每个选中 Chat 模型逐一校验（删除在用 Chat 模型被拒）；全局换模型仅重置继承模型且不兼容的 thinking 覆盖，覆盖最弱档不为 off、文件重排/新增 Chat、兼容档位与独立模型保留、旧 Invocation 快照不变与落盘/运行态/日志一致；自助忽略持久化/恢复、重复与并发增删、跨 Chat 隔离、迁移 Forum Chat、实时/追赶名单热应用、失败后的文件/运行态与重试审计 |
 | `dictionary/dictionary.test.ts` | 辞典词条与别名归一化、pangu 空格折叠匹配、revision 乐观锁且不改作用域、Agent 工具只写当前群、私聊只读全局、CSV 导入导出转义 |
 | `dictionary/runtime.test.ts` | 辞典注入生命周期：命中持久化、下一批去重、缓存遗忘后从数据库重新播种、GC 后刷新；禁用词条不注入；`on_demand` 双向 pangu 空格匹配 |
 | `group-memory/day.test.ts` | Chat 时区日期、UTC/Asia-Shanghai 边界、DST 23/25 小时日、日期与下一天校验；`searchDayWindow` 三种 30 小时制窗口在 DST 日按本地 06:00 切分 |
@@ -263,12 +274,12 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids.test.ts te
 | `admin/chats.test.ts` | Chats 行群聊记忆开关热应用且保留其它字段、idle 分钟校验、30 小时制三档的保留与清除语义（只在显式命名时写入，`off` 从文件删除） |
 | `admin/group-memory.test.ts` | Group memory 列表鉴权、Chat/日期/摘要过滤与分页、修改 summary、删除事件只改对应行 |
 | `tasks/long-tasks.test.ts` | 任务/receipt 的 JSON 边界、终态 CAS 与唯一 receipt、plugin/Conversation/caller scope、quota（含取消记录）及外部 completion handle |
-| `tasks/migration.test.ts` | 使用历史迁移建立 019/020 测试库再升级至 022：ID、owner、取消后 Invocation 关联、四态迁移、NULL 创建者、丢弃旧旁路观察（含非法 payload）、canonical history/refs/正常审计与任务回执整行保留，并验证 022 为每个 receipt 建立唯一 `bucket_id`、重复打开及新库无旧表、Drizzle CHECK/partial index 与 SQLite 一致性 |
+| `tasks/migration*.test.ts` | 使用历史迁移建立 019/020 测试库再升级至 022：ID、owner、取消后 Invocation 关联、四态迁移、NULL 创建者、丢弃旧旁路观察（含非法 payload）、canonical history/refs/正常审计与任务回执整行保留，并验证 022 为每个 receipt 建立唯一 `bucket_id`、重复打开及新库无旧表、Drizzle CHECK/partial index 与 SQLite 一致性 |
 | `tasks/delivery.test.ts` | 创建 Invocation 删除后的外部 complete/fail 真实内部链路、普通 assistant 不直发、目的地移除、queued 管理取消与 running AbortSignal 审计结算 |
-| `tasks/runtime.test.ts` | Scheduler 单一循环、Chat 串行/全局并发、同一 Conversation 运行中 attach 多个独立 receipt、closing 保持 pending、跨 Topic 串行、receipt 优先级、sleep 交界、busy timer 完成不空转、pending/claimed 的重启恢复、未消费 receipt 转移归属、Admin 取消当前会话仍保留未 claim 的 pending receipt |
-| `tasks/context.test.ts` | receipt opening 与后续普通注入的 canonical history/context refs/model audit、不可信数据边界、caller 清空、mention/bypass 不泄漏到普通批次、mention 仅首次成功文本发送、冻结预算豁免及 turn/send/context/wall-clock 限制 |
-| `tasks/hot-injection.test.ts` | 同一运行的多 receipt 等工具链结束后逐条独立注入、receipt 不触发 send barrier、独立 checkpoint/mention、idle grace 唤醒并正常完成、模型失败时未消费回执重排、`/pause`/Admin cancel 防止回执复活、跨回执与普通批次的 caller/budget/zzz 恢复 |
-| `alarm/alarm.test.ts` / `alarm/context.test.ts` | Alarm 输入与 ownership、列表/取消四态、canonical context_messages 保存与跨 Invocation/重启复用、checkpoint GC/话题清空遗忘、send 不泄漏、Admin 投影、pending/claimed 保留与终态 retention |
+| `tasks/runtime*.test.ts` | Scheduler 单一循环、Chat 串行/全局并发、同一 Conversation 运行中 attach 多个独立 receipt、closing 保持 pending、跨 Topic 串行、receipt 优先级、sleep 交界、busy timer 完成不空转、pending/claimed 的重启恢复、未消费 receipt 转移归属、Admin 取消当前会话仍保留未 claim 的 pending receipt |
+| `tasks/context*.test.ts` | receipt opening 与后续普通注入的 canonical history/context refs/model audit、不可信数据边界、caller 清空、mention/bypass 不泄漏到普通批次、mention 仅首次成功文本发送、冻结预算豁免及 turn/send/context/wall-clock 限制 |
+| `tasks/hot-injection*.test.ts` | 同一运行的多 receipt 等工具链结束后逐条独立注入、receipt 不触发 send barrier、独立 checkpoint/mention、idle grace 唤醒并正常完成、模型失败时未消费回执重排、`/pause`/Admin cancel 防止回执复活、跨回执与普通批次的 caller/budget/zzz 恢复 |
+| `alarm/alarm.test.ts` / `alarm/context*.test.ts` | Alarm 输入与 ownership、列表/取消四态、canonical context_messages 保存与跨 Invocation/重启复用、checkpoint GC/话题清空遗忘、send 不泄漏、Admin 投影、pending/claimed 保留与终态 retention |
 | `prompts/template.test.ts` | Prompt 模板白名单变量渲染、未知与格式错误表达式拒绝、运行时 prefix 不渲染且全局人格先于 Chat 指令、两层最终渲染为空时省略人格分区、组装时只剥离 global/group 两层的注释（prefix 原样）、覆盖按原文返回且注释里的模板表达式不参与校验、 NUL/BOM/未知变量/超长/空 global 拒绝 |
 | `prompts/markdown.test.ts` | HTML 注释剔除、纯注释行移除、跨行注释与未闭合注释保留 |
 | `tui-configure.test.ts` | `configure` 向导输出可被 `loadConfig` 接受、非法配置不落盘、会话期间被改过的文件不被覆盖、reasoning 选项按弱到强映射为 Pi thinking level、模型追加到配置的 API root、Provider `/models` 拉取鉴权校验与去重、serve takeover 参数的解析与拒绝、没有 agent 模型时各档仍可选 |
@@ -307,16 +318,19 @@ node src/cli.ts check-config --config dev-data/config.jsonc
 
 按 [运行与运维：Doctor](operations.md#doctor) 执行检查；需要核对 Prompt 模板时使用该节的 `--output-agent-prompt` 命令，避免把 Prompt 正文转发到共享日志。
 
-通过标准：命令成功退出、JSON 中 `status = ok`，以下依赖探针均成功；启用 Prompt 输出时还应核对 `agent_prompt` 的渲染结果。
+通过标准：命令成功退出、JSON 中 `status = ok`，以下检查均通过（下文注明按条件跳过的探针除外）；启用 Prompt 输出时还应核对 `agent_prompt` 的渲染结果。
 
 检查覆盖：
 
+- 配置文件权限（非 Windows：配置文件 `0600`、父目录 `0700`）与 `data_dir` 不得授予 group/other 权限（非 Windows），不满足即失败。
+- 全部 Provider（`api_key`，custom Provider 另含 headers）与全部 MCP Server（stdio 的 `env`、HTTP 的 `headers`）的 SecretRef 都能解析，任一无法解析即失败。
 - SQLite/FTS/磁盘。
 - Sharp、FFmpeg、FFprobe、python-lottie。
 - 内置用户手册包（`src/manual/`；缺失时失败并提示运行 `pnpm run manual:prepare`，成功时报告 `manual_documents`）。
 - 每个配置了 text 模型的 Provider 各一次连通探针。
-- Agent 严格 Tool Call（按全局默认与每个 Chat 实际选用的模型/思考组合去重探测，同一组合只探一次）。
-- Vision 图片请求。
+- Agent 严格 Tool Call（按全局默认与每个 Chat 实际选用的模型/思考组合去重探测，同一组合只探一次；解析后 `provider`/`model`/`thinking_level` 不完整的组合不探测）。
+- 工具注册表容量：每个已配置的 Agent 模型在每个 Host 下的基础注册表（不含 MCP Tool）都须在注册表上限内（工具数，以及估算 token 不超过模型 context window 的 10%），否则失败。
+- Vision 图片请求（仅在配置了 Vision 模型时发送；未配置时 JSON 报告 `vision: null`）。
 - Telegram Bot Token：没有 `telegram` 段或没有 token 时跳过探针，JSON 报告 `telegram_status = "disabled"`、`telegram_bot_id = null`；有 token 时执行 `getMe`，成功报告 `telegram_status = "connected"` 与 Bot ID；SecretRef 无法解析时 Doctor 失败。
 - 全部已配置 MCP Server（Telegram 停用时仍检查；不可达报告为警告项而非失败）。
 - 入场闸门：`telegram.decision_gate` 开启（全局或任意 Chat）时解析 `api_key` 并向 `base_url` 发一次最小决策请求，成功报告 `decision_gate.status = "connected"` 与模型/地址；未开启时报告 `"disabled"` 且不发请求。引用悬空、鉴权失败（401/402）、网络错误或响应不合法都是 Doctor 失败，不降级为警告；这是唯一能发现「闸门静默失效」的自动检查。
@@ -327,8 +341,8 @@ Doctor 成功只证明连接与最小能力，不证明真实群聊调度、Repl
 
 按[运行与运维：启动与停止](operations.md#启动与停止)启动服务。以下是通过标准；运行方式、停止步骤与 lock 排障以该页为准：
 
-1. 出现一次 `startup_catch_up_completed`，随后出现一次 `serve_started`。
-2. `bot_id` 与预期 Bot 一致，`config_hash` 与 `check-config` 一致。
+1. Telegram 已启用且首次连接成功时，出现一次 `startup_catch_up_completed`，随后出现一次 `serve_started`（`mode = "connected"`）。Telegram 停用（没有 `telegram` 段或没有 token）时不做补拉，只出现一次 `serve_started`，`mode = "disabled"`、`bot_id = null`。`mode` 取 Telegram 连接状态：`connected`、`disabled`、`network_error` 或 `config_error`（后者另带 `reason`）。
+2. Telegram 已连接时 `bot_id` 与预期 Bot 一致；`config_hash` 与 `check-config` 一致。
 3. 运行 30 秒以上没有退出/重启。
 4. 同一 `data_dir` 上启动第二实例被 `ServeLock` 拒绝；带 `--takeover` 启动会停掉运行中的实例并在同一 `data_dir` 上接管（旧进程 `takeover_requested`、新进程 `takeover_completed`）。
 5. `Ctrl+C` 后 Scheduler、数据库和 lock 正常收尾。
@@ -359,7 +373,7 @@ node src/cli.ts serve --config dev-data/config.jsonc
 13. Conversation Contexts 页面按 chat 过滤，列表按最近活跃倒序并用 Previous/Next 翻页；详情显示 head/next seq、保留消息数与 capability refs，展开消息看到 `payload_preview` 与截断标记，且不出现已 GC 的行。
 14. 登出后访问深链接回落登录页；重新登录恢复访问。
 15. `admin_users.password_hash` 使用 Argon2id 格式，`admin_sessions` 只有 64 位十六进制摘要。
-16. Manage → Chats 并排显示 Saved settings 与 Running settings：新增 Chat 后文件保存且运行态立即生效（状态为 Active，无待重启项）；删除 Chat 后文件保存且运行态立即移除、该 Chat 的运行与任务被停止，确认框明确提示 Memo Pad 与 Blobs 一并删除；修改 Topic 白名单后文件已保存但运行态不变；已有 active Chat 切换模型/thinking 后运行列同步，恢复 Global default 清除两种覆盖。删除需确认且保留其它 Chat 的历史，最后一个配置 Chat 禁止删除。并发编辑/删除冲突不能覆盖新文件；保存后应用失败要显示两种状态，Settings 应用成功后刷新 Chats。待重启横幅列出字段，只在有 supervisor 时提供 Restart now。
+16. Manage → Chats 并排显示 Saved settings 与 Running settings：新增 Chat 后文件保存且运行态立即生效（状态为 Active，无待重启项）；删除 Chat 后文件保存且运行态立即移除、该 Chat 的运行与任务被停止，确认框明确提示 Memo Pad 与 Blobs 一并删除；修改 Topic 白名单后文件已保存但运行态不变；已有 active Chat 切换模型/thinking 后运行列同步，恢复 Global default 清除两种覆盖。删除需确认且保留其它 Chat 的历史；只剩一个已保存 Chat 时面板禁用它的删除菜单项，但 API 本身允许删到白名单为空。并发编辑/删除冲突不能覆盖新文件；保存后应用失败要显示两种状态，Settings 应用成功后刷新 Chats。待重启横幅列出字段，只在有 supervisor 时提供 Restart now。
 
 未构建 bundle 时静态路由返回 503 `admin_bundle_missing`，API 仍可用；这不是启动失败。
 
@@ -375,7 +389,7 @@ pnpm run admin:test:e2e     # Playwright 冒烟套件（apps/admin-next/e2e/**/*
 - `00-auth.e2e.ts`：走一遍登录路径——全新实例用一次性 web 码建出 `admin` 并登录一次，密码登录，错误密码留在登录表单内，会话被撤销后回到登录表单。元素只按稳定属性定位（`autocomplete`、`type="submit"`、`data-testid`、`[data-route-error]`），结果经 session API 断言，不依赖可见文字或 locale。
 - `01-routes.e2e.ts`：由文件内的路由表为每个面板路由与深链接生成一条用例。每条都在生产构建产物与生产 CSP 下带着已登录会话加载，断言 `main` 已渲染且非空、页面上没有 `[data-route-error]`、没有 status ≥ 400 的 API 响应、没有发往 `/api/` 的写请求、没有跨源请求、没有 console error、没有未捕获的页面错误；不做文字断言。
 - `02-agentation.e2e.ts`：`developer.agentation` 关闭时已登录外壳不请求工具栏分块、页面上没有 `[data-feedback-toolbar]`；经 `PUT /api/developer` 打开后，同一外壳在生产 CSP 下只请求一次工具栏分块、工具栏根节点可见，且没有 console error（CSP 拒绝也算）、未捕获错误、写请求与跨源请求。`[data-feedback-toolbar]` 是库自带的标记，不含文案。文件结束时 `stopServer`，重复运行从关闭状态开始。
-- `30-dev-mock.e2e.ts`：`pnpm run admin:dev:mock` 的命令生命周期，使用固定的 127.0.0.1:5273，必须用 `pnpm run admin:test:e2e 30-dev-mock --workers=1` 单独运行，运行前停止占用该端口的开发服务器；不终止其它进程。它通过真实 Vite 页面验证命令打印的 `ADMIN_DEV_MOCK_CODE` 完成首次登录、测试数据列表、Vite 热更新客户端与 Origin 保护，并验证 stdin EOF、端口冲突、后端意外退出时的两端收尾；生成消息页截图与 `mock-dev-lifecycle` JSON 验收产物，保存在 `playwright.config.ts` 的 `outputDir`（系统临时目录下 `surowan-admin-e2e-results`）中。
+- `30-dev-mock.e2e.ts`：`pnpm run admin:dev:mock` 的命令生命周期，使用固定的 127.0.0.1:5273。`testMatch` 没有排除它，默认套件（`pnpm run admin:test:e2e`，CI 的 `docker.yml` 同样跑整套）已包含它，与其它 spec 文件并行；本地跑任何 E2E 前先停止占用 5273 端口的开发服务器（`admin:dev`/`admin:dev:mock` 的 Vite 都用这个端口），单独复现时用 `pnpm run admin:test:e2e 30-dev-mock --workers=1`；不终止其它进程。它通过真实 Vite 页面验证命令打印的 `ADMIN_DEV_MOCK_CODE` 完成首次登录、测试数据列表、Vite 热更新客户端与 Origin 保护，并验证 stdin EOF、端口冲突、后端意外退出时的两端收尾；生成消息页截图与 `mock-dev-lifecycle` JSON 验收产物，保存在 `playwright.config.ts` 的 `outputDir`（系统临时目录下 `surowan-admin-e2e-results`）中。
 - **真实后端夹具**：每个 spec 文件由 `apps/admin-next/e2e/helpers.ts` 按需派生一个独立的 Node 子进程运行 `apps/admin-next/e2e/server.ts`，
   它创建临时目录 + 临时 SQLite，加载 `test/fixtures/admin-seed.ts` 的合成数据
   （各列表与详情页都有代表性行），构造 `SqliteStore` / `AgentModelSwitcher` /
@@ -391,13 +405,13 @@ pnpm run admin:test:e2e     # Playwright 冒烟套件（apps/admin-next/e2e/**/*
   `test.use({ signedIn: true })` 让 helper 先调 `/__e2e/ensure-admin` 钩子（按 `admin-account` 的方式建号，已有账号时什么也不做），再通过真实密码登录生成本文件的 storageState。
 - 用例文件名以 `.e2e.ts` 结尾、目录独立，Playwright `testMatch` 单独声明，**不会**被
   vitest 与 `pnpm test` 发现；`workers` 取 `availableParallelism()`，文件间并行、文件内串行，
-  端口随机，不与固定端口冲突。`playwright.config.ts` 只为失败的用例保留 trace 与截图，
+  端口随机，不与固定端口冲突（例外是 `30-dev-mock`，它固定使用 127.0.0.1:5273，见上文）。`playwright.config.ts` 只为失败的用例保留 trace 与截图，
   产物写到仓库外的输出目录。
 - 断言不得依赖可见文字、无障碍名称或 locale：改面板文案、布局、样式或交互细节都不需要动浏览器层；
   其中可测的契约（API 状态码、错误码、落库与审计状态）写在 vitest。界面观感与交互体验靠
   `pnpm run docs:screenshots` 的截图与人工走查确认。浏览器之外的 API 契约只由 `test/admin/` 断言：
   CSP 与静态层在 `test/admin/admin.test.ts`，会话门 401 与跨源 403 在 `test/admin/auth.test.ts`，
-  审计只读路由的 405 在 `test/admin/audit.test.ts`，API 密钥在 `test/admin/api-keys*.test.ts`，
+  审计只读路由的 405 在 `test/admin/auth.test.ts`，API 密钥在 `test/admin/api-keys*.test.ts`，
   Playground 房间在 `test/admin/playground*.test.ts`。
 - **种子时间基准**：`test/fixtures/admin-seed.ts` 的时间要么全部从当前时钟推导，要么全部是无关运行时刻的固定值。承担「仍然有效/未过期」语义的字段必须用运行时的 `Date.now() ± 偏移`（如批量 Memo 行的 `expiresAt`）；固定时间戳只用于「已过期/历史」这类永远成立的行。写死的未来时间会随时间穿过真实时钟，让整批种子在某个真实日期之后整体变成过期数据。
 - `test:e2e` 先跑 `playwright install --only-shell chromium`，再跑 `playwright test`：浏览器版本跟随锁文件里的
@@ -427,7 +441,7 @@ pnpm run admin:test:e2e     # Playwright 冒烟套件（apps/admin-next/e2e/**/*
 - 群聊发送普通消息：无需 mention，Bot 能观察到该消息。
 - 群聊 mention Bot：仍通过相同配置窗口的 Bucket，不走特殊旁路。
 - 未允许 Chat：`telegram_updates.allowed = 0`，原因是 `chat_not_allowed`。
-- 新增 Chat 后未重启：旧进程仍拒绝；重启且哈希变化后允许。
+- 手改配置文件新增 Chat 但还没应用：旧进程仍拒绝；经 Admin「Apply config file」（`POST /api/config/apply`）应用，或管理员在该群发 `/allowlist`（把本群写入 `telegram.chats` 并热应用）后即放行，无需重启。
 
 ### 时间窗口与 Revision
 
@@ -444,7 +458,7 @@ pnpm run admin:test:e2e     # Playwright 冒烟套件（apps/admin-next/e2e/**/*
 - 消息在某一轮**运行期间**到达（无论该轮跑了多久）：它只在一个完整窗口后注入，且 `injected_at - 本轮结束时刻 >= bucket_window_seconds`；连续快速发多条也只成为同一批，不出现「上一轮一结束就注入」或几毫秒就注入的「秒回」（回归：吸附到运行起点网格时实测 805 ms）。
 - 消息在某一轮**结束之后**到达：窗口从消息自身起算（`deadline_at - first_received_at >= bucket_window_seconds`），不因上一轮存在而额外延长。
 - `idle_grace_seconds = 0` 是唯一受支持的降级：到期 Bucket 不再 attach，退回“一次 Bucket 一次 Invocation”，Context 依然持久；运行期间到达的批次仍从本轮结束起算窗口。
-- 锚点自动化用例：`test/context/hot-inject.test.ts`「a batch that collects during a round is injected one window after that round ends」——`bucket_window_seconds = 1` 且一轮耗时约 1.5 秒，断言注入发生在该轮结束之后至少一个窗口（而不是轮一结束就注入）；同文件「keeps a batch collecting while the round runs instead of attaching it mid-round」断言轮中途不会 attach。
+- 锚点自动化用例：`test/context/hot-inject-long-lived-rounds.test.ts`「a batch that collects during a round is injected one window after that round ends」——`bucket_window_seconds = 1` 且一轮耗时约 1.5 秒，断言注入发生在该轮结束之后至少一个窗口（而不是轮一结束就注入）；同文件「keeps a batch collecting while the round runs instead of attaching it mid-round」断言轮中途不会 attach。
 - 不同 Chat 的 Invocation 可以并发。
 - Bucket 冻结前编辑：使用新 Revision；冻结后编辑：已注入的批次不变，之后的 history 使用新 Revision。
 
@@ -460,8 +474,8 @@ pnpm run admin:test:e2e     # Playwright 冒烟套件（apps/admin-next/e2e/**/*
 - 被 GC 淘汰的消息携带的引用立即失效：引用旧 `img_`/`stk_`/reply 的 `send` 必须被拒绝，而不是照旧发出。
 - 睡眠状态只随注入批次下发：`zzz` 暴露前后两次请求的 system prompt 逐字节相同，睡眠状态出现在注入批次的 `<runtime_state>` 里；`zzz` 结束时 Invocation 的 `completion_reason` 是 `sleep`。
 - `send_nudge_enabled = true` 且模型持续只写私文本：每个批次的提醒紧跟该批次（`agent_messages` 里 `harness_nudge` 排在下一次注入的 batch 之前，`host_sends` 逐批出现），而不是整段运行只提醒一次、其余批次的回复全部丢掉。
-- `send_barrier_enabled = true` 且模型回复期间同一人补了一句：`tool_calls` 先出现一条 `error` / `send_barrier`，随后才有一条 `success`；`invocation_buckets` 里补话那批与开场批次属于同一 `invocation_id` 且 `injected_at` 非空；Telegram 上只有一条合并后的回复。自动化用例见 `test/context/hot-inject.test.ts` 的「send barrier」组（含每轮只拦一次、同一 turn 的第二次 `send` 也被拦、关闭时行为不变）。
-- `send_duplicate_guard_enabled` 缺省且模型反复调用同一条 `send`：Telegram 上只出现一条，`tool_calls` 是一条 `success` 后跟 `error` / `send_duplicate`，Invocation 以 `repeated_tool_failure`（同一条连发）或 `duplicate_send`（交替重复，累计超过 3 次）结束，而不是 `turn_budget`。自动化用例见 `test/agent/runtime.test.ts` 与 `test/replay/replay.test.ts` 中的 duplicate 用例。
+- `send_barrier_enabled = true` 且模型回复期间同一人补了一句：`tool_calls` 先出现一条 `error` / `send_barrier`，随后才有一条 `success`；`invocation_buckets` 里补话那批与开场批次属于同一 `invocation_id` 且 `injected_at` 非空；Telegram 上只有一条合并后的回复。自动化用例见 `test/context/hot-inject-send-barrier.test.ts` 的「send barrier」组（含每轮只拦一次、同一 turn 的第二次 `send` 也被拦、关闭时行为不变）。
+- `send_duplicate_guard_enabled` 缺省且模型反复调用同一条 `send`：Telegram 上只出现一条，`tool_calls` 是一条 `success` 后跟 `error` / `send_duplicate`，Invocation 以 `repeated_tool_failure`（同一条连发）或 `duplicate_send`（交替重复，累计超过 3 次）结束，而不是 `turn_budget`。自动化用例见 `test/agent/runtime-duplicate-sends.test.ts`（「a model repeating a sent message publishes it once and the run stops」与「more than three duplicate rejections stop the run even when they alternate」）与重放侧的 `test/replay/scene-safety.test.ts`。
 - `/cut_topic`：日志出现 `context_cleared`，`conversation_contexts.head_seq = next_seq` 且 `context_refs` 清空，下一条消息不再看到切点前的 transcript（Telegram 上切了历史、模型仍记得的旧故障形态不应再出现）。该 Conversation 正在运行的 Invocation 会以 `aborted` / `context_cut` 收尾；切点落在某一轮中途时，下一次运行日志出现 `context_realigned` 而不是 provider 400。
 - `/status` 的 Context 行显示该 Conversation 的保留消息数、保留 send 数与 `head_seq`，以及 `未 GC` 或上次 GC 时间；尚未建立 Context 时显示 `Context: 尚未建立`。
 
@@ -561,9 +575,9 @@ pnpm run check
 pnpm test
 ```
 
-- 改动 `apps/docs/`、`scripts/docs/`，或改动会进入生成文档的 `ConfigSchema` 与 `apps/docs/examples/` 示例时，额外运行 `pnpm run docs:build` 与 `pnpm run docs:verify`，并分别用 `DOCS_BASE_PATH=/` 与 `DOCS_BASE_PATH=/surowan/` 各跑一遍；构建后 `git status --porcelain` 必须为空（`apps/docs/dist/`、两个语言的 `apps/docs/content/*/docs/configuration/fields.md` 与分页 `fields-*.md`、`apps/docs/content/public/`、`src/manual/` 都在 `.gitignore` 里）。
+- 改动 `apps/docs/`、`scripts/docs/`，或改动会进入生成文档的 `ConfigSchema` 与 `apps/docs/examples/` 示例时，额外运行 `pnpm run docs:build` 与 `pnpm run docs:verify`，并分别用 `DOCS_BASE_PATH=/` 与 `DOCS_BASE_PATH=/surowan/` 各跑一遍；构建后 `git status --porcelain` 必须为空（生成物的忽略规则以 `.gitignore` 里注释为 `Generated for both locales by scripts/docs/prepare.ts` 的那一段为准，例如两个语言的 `configuration/fields.md` 与分页 `fields-*.md`、`apps/docs/content/public/` 下的 `examples/` 与 `config.schema.json`；`dist/` 与 `src/manual/` 也被忽略。`apps/docs/content/public/` 并非整体忽略，`public/screenshots/` 是受 Git 管理的资产）。
 - 依赖变更同步提交 `pnpm-lock.yaml`；本地 `node_modules` 过期会表现成 `Cannot find package '<name>'`，先按 lockfile 跑 `pnpm install --frozen-lockfile`。
-- `.githooks/pre-commit`（`pnpm install` 自动启用）按暂存内容拒绝超过 5,000 token 的文件（字节 / 4 估算，约 20 KB），超限要拆分文件，不要绕过 hook。
+- `.githooks/pre-commit`（`pnpm install` 自动启用）按暂存内容拒绝超过 5,000 token 的文件（字节 / 4 估算，约 20 KB），超限要拆分文件，不要绕过 hook。豁免范围以 `scripts/file-token-limit.ts` 的 `IGNORED` 为准（如 Markdown、lockfile、`*.gen.ts`、`patches/*.patch`、`agent-doc/`），git 判定为二进制的文件也不检查；结束合并的提交只检查本次自己的改动（暂存内容与 `MERGE_HEAD` 不同的路径）。已有其它 `core.hooksPath`，或默认 hooks 目录里已有非 `.sample` 的 hook 时，`pnpm install` 只告警、不自动启用；处理掉冲突后运行 `pnpm run hooks:install`（冲突仍在时它以非零退出）。
 
 最终报告应精确写明：
 

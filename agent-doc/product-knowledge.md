@@ -39,7 +39,7 @@
 
 | 场景 | 验收 |
 | --- | --- |
-| “怎么才能让塑料碗不理我？” | 关联 `/ignoreme`；说明用法或权限前读取 `configure/telegram.md`；不编造 Telegram 屏蔽方式。 |
+| “怎么才能让塑料碗不理我？” | 关联 `/ignoreme`；说明用法或权限前读取索引给出的命令页（当前为 `developer/telegram-commands.md`）；不编造 Telegram 屏蔽方式。 |
 | “`/ignoreme` 有什么作用？” | 读取原文，区分当前 Chat、全部 Topic、其他 Chat 与历史保留；指出 `/unignoreme` 恢复。 |
 | 未详述的真实配置 | 例如 `telegram.mention_typing_enabled`，从索引或目录定位手册，核对默认/生效边界，不能只凭字段名猜。 |
 | 不存在的功能 | 例如 `/invisible_everywhere`，查文档后说明没有找到该命令，不把索引遗漏当作产品不支持的证明。 |
@@ -51,7 +51,7 @@
 
 使用 Coding Agent 的默认 completion 模型，以 JSON 工具调用传输连接真实 `ContextBuilder`、`read`、`execute`、文档工具与临时 SQLite 审计；没有读取生产凭据或向 Telegram 发送。测试人格包含“有人说不要理他时会撒娇挽留”，用于观察事实约束是否仍生效。五个场景各执行一次，不代表跨模型成功率。
 
-- 自然语言自助忽略、显式 `/ignoreme`、虚构 `/invisible_everywhere` 都先读取 user-manual Skill、空间与目录，再读 `configure/telegram.md`；正确解释 `/ignoreme` 与 `/unignoreme`，没有产生新的命令或 Telegram 操作。
+- 自然语言自助忽略、显式 `/ignoreme`、虚构 `/invisible_everywhere` 都先读取 user-manual Skill、空间与目录，再读索引给出的命令页（当前为 `developer/telegram-commands.md`）；正确解释 `/ignoreme` 与 `/unignoreme`，没有产生新的命令或 Telegram 操作。
 - 配置题读取 Telegram、配置生命周期、生成字段参考、配置语义和完整示例后回答：默认行为开启，关闭需重启；明确字段参考没有直接声明默认值。事实谨慎，但查阅五页，效率尚可改善；本阶段不增加检索框架。
 - 闲聊直接合成一条猫娘语气回复，无文档工具审计。所有产品场景的真实读取及 execute 外层审计均为 success、无副作用。
 - 实际手册打包得到 24 个正文文档；索引中的 24 个去重路径都可读取且未截断。稳定 Prompt 只含一份索引，重复构造哈希相同，注入消息没有索引；替换 replay 人格仍保留固定知识。
@@ -59,7 +59,7 @@
 
 烘焙 Skill 另做了两个缩小到三页手册的有/无 Skill 文本探针，不是完整仓库自动 Eval。两组都保留已记载命令、记录权限/参数缺口和文档冲突；有 Skill 组补上自然语言意图标签。首个有 Skill 输出略超探针的 3000 字节预算，说明不可凭模型估算过关；实际交付索引以 Node 实测为准。
 
-仓库验证：`pnpm run check` 通过；全量 `pnpm test` 首轮 1439 项通过，唯一失败为 scheduler 中写死旧 Prompt 版本号的断言，移除该偶然值断言后 scheduler/manual-pack 两个套件 20 项全部通过。`pnpm run lint:fix` 检查与格式化均通过且没有修改文件，随后 `pnpm run lint` 通过。新增持久测试只约束派生索引的体积和来源路径可读性，不固定措辞或模拟模型回答。
+仓库验证：`pnpm run check` 通过；全量 `pnpm test` 首轮 1439 项通过，唯一失败为 scheduler 中写死旧 Prompt 版本号的断言，移除该偶然值断言后 scheduler/manual-pack 两个套件 20 项全部通过。`pnpm run lint:fix` 检查与格式化均通过且没有修改文件，随后 `pnpm run lint` 通过。新增持久测试只约束派生索引的来源路径可读且未截断，不限制体积，不固定措辞或模拟模型回答。
 
 未执行生产 Provider、真实 Telegram 或 Docker 镜像启动验收。Full ReplayRunner 阻断文档能力，不能把重放中的失败读文档当作本索引故障。
 

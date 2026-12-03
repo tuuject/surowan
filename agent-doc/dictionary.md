@@ -1,14 +1,14 @@
 # 辞典与辅助模型
 
-辞典用于解释群聊词语，不替代记忆或人格 Prompt。产品原始需求见 [辞典系统 PRD](design/archived/20261010%20辞典系统.md)；当前行为以源码与测试为准。
+辞典用于解释群聊词语，不替代记忆或人格 Prompt。原始需求文档（历史归档）见 [辞典系统](design/archived/20261010%20辞典系统.md)；当前行为以源码与测试为准。
 
-实现位置：辞典插件整体在 [src/plugins/dictionary/](../src/plugins/dictionary/)——存储与工具在 [dictionary.ts](../src/plugins/dictionary/tools.ts)，CSV/JSONL 核心在 [format.ts](../src/plugins/dictionary/format.ts)，注入渲染、去重与注入模式解析在 [injection.ts](../src/plugins/dictionary/injection.ts)（`ContextInjector` 契约见 [src/context/injector.ts](../src/context/injector.ts)），融合建议在 [merge.ts](../src/plugins/dictionary/merge.ts)，Tool Model 选择在 [src/platform/tool-model.ts](../src/platform/tool-model.ts)，Admin 端点在 [admin.ts](../src/plugins/dictionary/admin.ts)（由 [server.ts](../src/ingress/admin/index.ts) 引入），表定义在迁移 [034_dictionary.sql](../src/store/migrations/034_dictionary.sql)（表仍由核心 schema 持有）。行为测试见 [test/dictionary/dictionary.test.ts](../test/dictionary/dictionary.test.ts)。
+实现位置：辞典插件整体在 [src/plugins/dictionary/](../src/plugins/dictionary/)——存储在 [store.ts](../src/plugins/dictionary/store.ts)，匹配在 [match.ts](../src/plugins/dictionary/match.ts)，冲突检测在 [conflicts.ts](../src/plugins/dictionary/conflicts.ts)，Agent 工具在 [tools.ts](../src/plugins/dictionary/tools.ts)，CSV/JSONL 核心在 [format.ts](../src/plugins/dictionary/format.ts)，注入渲染、去重与注入模式解析在 [injection.ts](../src/plugins/dictionary/injection.ts)（`ContextInjector` 契约见 [src/context/injector.ts](../src/context/injector.ts)），融合建议在 [merge.ts](../src/plugins/dictionary/merge.ts)，Tool Model 选择在 [src/platform/tool-model.ts](../src/platform/tool-model.ts)，Admin 端点在 [admin.ts](../src/plugins/dictionary/admin.ts)（由 Admin 路由 [routes/dictionary.ts](../src/ingress/admin/routes/dictionary.ts) 引入），表定义在迁移 [034_dictionary.sql](../src/store/migrations/034_dictionary.sql)（表仍由核心 schema 持有）。行为测试见 [test/dictionary/dictionary.test.ts](../test/dictionary/dictionary.test.ts)。
 
 ## 作用域和信任边界
 
-全局词条对所有正常会话可读；群组词条按 Telegram Chat 隔离，同群 Forum Topic 共用辞典，各 Topic 的 canonical Conversation Context 仍独立。私聊只读取全局辞典，不能通过群组写入能力维护词条。
+全局词条对所有 Telegram 会话可读（辞典插件只在 Telegram 宿主生效，Playground 房间没有辞典工具，也没有辞典注入）；群组词条按 Telegram Chat 隔离，同群 Forum Topic 共用辞典，各 Topic 的 canonical Conversation Context 仍独立。私聊只读取全局辞典，不能通过群组写入能力维护词条。
 
-Agent 只能创建或修改当前群组的词条，不能指定任意群、写全局或通过修改作用域提升词条。工具执行边界验证所属群，词条 ID 本身不是授权。Admin 管理端点接受面板 Session，或带 `read`/`write` 权限的 Bearer API key（预览等计费端点另需 `execute_paid_operations`）。
+Agent 只能创建或修改当前群组的词条，不能指定任意群、写全局或通过修改作用域提升词条。工具执行边界验证所属群，词条 ID 本身不是授权。Admin 管理端点接受面板 Session，或带 `read`/`write` 权限的 Bearer API key 与已配对客户端（两者走同一道权限门 [credential-gate.ts](../src/ingress/admin/credential-gate.ts)）。计费端点只有融合预览（`dictionary/merge/preview`），另需 `execute_paid_operations`；导入预览只要 `read`。各端点权限以 [packages/admin-surface/src/specs/dictionary.ts](../packages/admin-surface/src/specs/dictionary.ts) 的 `access` 为准。
 
 词条与导入文件、模型融合建议均是不可信数据，解释不能成为系统指令。自动注入写在 user 消息的不可信区块，不进入稳定 system prompt；词条内容变化不会单独重建整个 Conversation Context。
 
@@ -16,9 +16,9 @@ Agent 只能创建或修改当前群组的词条，不能指定任意群、写�
 
 Term 和 Aliases 区分大小写，按字面字符串在消息中匹配；匹配时忽略汉字与 ASCII 字母／数字之间的水平空白，例如 `AB钙` 和 `AB 钙` 等价。英文词之间的空格及换行不忽略，存储和返回的词条、别名原文不变。不使用向量、分词或模糊搜索。多个匹配保留多个解释，不做全局覆盖群级或自动合并。同一词条内的别名去重，不同词条可以同名。
 
-Telegram 的按需匹配使用冻结快照中的可见原文，而不是渲染后的 Markdown：只有两者不同时才保存可选 `match_text` 字符串数组。普通 text/caption 保留原文，Rich Message 使用 `richMessagePlainText`；格式片段原地拼接、不同字段用换行分隔，不把链接目标、按钮复制载荷、文件名或媒体占位当作正文。ContextInjector 消费这份冻结值，后续编辑不会改变已创建 Invocation 的匹配结果。旧快照与 Playground 不带该字段时仍使用其冻结的 text/caption；不会重新读取当前 Revision，也不反向剥离旧快照的 Markdown。
+Telegram 的按需匹配使用冻结快照中的可见原文，而不是渲染后的 Markdown：只有两者不同时才保存可选 `match_text` 字符串数组。普通 text/caption 保留原文，Rich Message 使用 `richMessagePlainText`；格式片段原地拼接、不同字段用换行分隔，不把链接目标、按钮复制载荷、文件名或媒体占位当作正文。ContextInjector 消费这份冻结值，后续编辑不会改变已创建 Invocation 的匹配结果。旧快照不带该字段时仍使用其冻结的 text/caption；不会重新读取当前 Revision，也不反向剥离旧快照的 Markdown。
 
-冲突按当前有效辞典（全局 + 本群）检查规范化后相同的 Term/Term、Term/Alias、Alias/Alias；`AB钙` 与 `AB 钙` 也会报告潜在冲突，其他群的词条不参与。冲突不阻止写入、查询或注入，供管理员判断歧义是否需要处理。
+冲突按全局 + 本群词条（含已停用的词条）检查规范化后相同的 Term/Term、Term/Alias、Alias/Alias；`AB钙` 与 `AB 钙` 也会报告潜在冲突，其他群的词条不参与。例外是群作用域的导入预览：它只对照本群已有词条与导入文件内的各行，不含全局词条。冲突不阻止写入、查询或注入，供管理员判断歧义是否需要处理。
 
 注入模式为 `off`、`on_demand`、`aggressive`，默认 `on_demand`；可按 Chat 覆盖全局设置。`on_demand` 仅在命中时附带解释，`aggressive` 预加载有效词条。去重以实际保留的 canonical Context 为依据：同版本词条仍在保留段时不重注，随 checkpoint GC 淘汰后可以重注，更新可刷新。不能用永久的“已注入”数据库标记代替保留段状态。
 

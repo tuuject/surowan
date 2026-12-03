@@ -11,7 +11,7 @@
 - Provider API key
 - Telegram Bot Token（可选；没有它时 Telegram 停用，只运行 Admin Panel 与 Playground 虚拟房间）
 
-数据层使用 `better-sqlite3`（原生模块，随 `pnpm install` 安装）。官方为 Node LTS 提供预编译二进制；没有匹配的预编译包时会回退到本地源码编译，此时需要 `python3`、`make` 与 C++ 工具链（Docker 镜像内不编译：`pnpm-workspace.yaml` 拒绝 better-sqlite3 的构建脚本，生产安装又带 `--ignore-scripts`，只用随包发布的 prebuilds）。
+数据层使用 `better-sqlite3`（原生模块，随 `pnpm install` 安装），只用随包发布的 prebuilds：`pnpm-workspace.yaml` 的 `allowBuilds` 在仓库级禁用了它的构建脚本，本地检出与 Docker 构建同样适用，没有匹配当前平台的 prebuild 时不会自动从源码编译（Docker 的生产安装另外带 `--ignore-scripts`）。
 
 macOS（Homebrew）：
 
@@ -34,7 +34,7 @@ Linux/macOS 要求 `lottie_convert.py` 本身在服务 PATH 中（`pip --user` �
 ## 初始化开发环境
 
 ```bash
-cd ~/Projects/surowan
+# 在仓库根目录执行
 pnpm install
 
 # 生成 src/manual/（用户手册文档包，gitignored）：从 apps/docs/content/en/docs 打包（仅英文）
@@ -64,7 +64,7 @@ node src/cli.ts doctor --config dev-data/config.jsonc
 - `pnpm run skills:sync`：把 `skills/` 下的仓库 Skill 软链接进 `.agents/skills/`、`.claude/skills/`（均 gitignored），并按 `package.json` 的 `skills` 字段安装锁定版本的外部 Skill（哈希记入 `skills-lock.json`）。`pnpm install` 实际安装依赖时由 `postinstall` 自动执行（CI 与无 `.git` 时跳过，失败只警告）；只改了 `skills` 字段或新增仓库 Skill 时要手动运行。细节见 [Coding Agent Skills](#coding-agent-skills)。
 - `pnpm run check`：严格 TypeScript 检查（runtime/Admin/docs）；文档检查前会准备被忽略的版本元数据、字段参考和示例，不输出编译 JS。
 - `pnpm test`：运行全部行为测试。
-- `pnpm run lint` / `pnpm run lint:fix`：Biome 检查与格式校验；`lint` 只读、每个 workflow 都跑，`lint:fix` 写回文件后仍需重跑 `lint`。
+- `pnpm run lint` / `pnpm run lint:fix`：Biome 检查与格式校验；`lint` 只读，CI 中由 `docker.yml` 与 `docs.yml` 的 `verify` job 运行（`npm.yml`、`deploy.yml`、`docs-screenshots.yml` 不跑），`lint:fix` 写回文件后仍需重跑 `lint`。
 - `check-config`：只验证 JSONC Schema、语义与引用，输出配置哈希。
 - `doctor`：执行 SQLite/Sharp/FFmpeg/Lottie、Provider、Vision、全部已配置 MCP Server、入场闸门（闸门开启时）与（配置了 token 时）Telegram 的真实探针；MCP 不可达只报告为不可用项，不会让 doctor 失败。
 - `serve`：启动服务与 Telegram 连接（可用时）；启动时与运行期间每 24 小时各执行一次保留清理（`purgeExpiredData`，读取当前发布的 `retention.online_days`，失败只记日志不中断进程）。白名单字段（agent 模型、Prompt、预算与并发等，见 [configuration.md](configuration.md#运行时配置热更新)）可在运行中通过 Admin 的「应用配置文件」或 `/model` 应用，其余字段仍需重启。
@@ -78,7 +78,7 @@ node src/cli.ts doctor --config dev-data/config.jsonc
 
 ## Coding Agent Skills
 
-仓库根目录的 `skills/<name>/` 是开发本仓库时给 Coding Agent 用的官方 Skill，与 Bot 运行时的 System Skills（`src/system-resources/skills/`、插件目录下的 `skills/`）无关，也不进入镜像。外部使用者可以直接 `npx skills add tuuject/surowan`（或完整 GitHub URL，`--skill <name>` 只装其中一个）安装。
+仓库根目录的 `skills/<name>/` 是仓库发布的 Coding Agent Skill，有两类：`surowan-dev-*`（如 `surowan-dev-deploy-production`）供开发本仓库时使用；`surowan-mcp` 与 `surowan-utils` 供外部 Agent 分别经 MCP Server 与 `surowan-utils` CLI 操作已部署的实例。它们都与 Bot 运行时的 System Skills（`src/system-resources/skills/`、插件目录下的 `skills/`）无关。Docker 镜像会整份复制 `skills/`：AdminServer 的 `/mcp` 在运行时读取其中的 `skills/surowan-mcp` 并发布（`src/ingress/admin/mcp/index.ts` 的 `SKILL_ROOT`）。外部使用者可以直接 `npx skills add tuuject/surowan`（或完整 GitHub URL，`--skill <name>` 只装其中一个）安装。
 
 本地 checkout 由 `scripts/skills-sync.ts` 安装：`pnpm install` 实际安装依赖时作为 root `postinstall` 自动运行，也可以手动执行 `pnpm run skills:sync`。
 
@@ -127,18 +127,19 @@ Telegram 正常连接时先包含启动追赶完成，`mode` 为 `connected`、`
 
 人工前台运行使用 `Ctrl+C`。服务会：
 
-1. 停止 Telegram long polling。
-2. 停止 Admin Panel HTTP server。
+1. 停止 Telegram 连接：long polling、Sticker worker 与 Telegram 的 typing 循环随之停止（在此之前先停掉接管请求 watcher、警告服务与保留清理的定时器）。
+2. 停止 Admin Panel HTTP server（同一端口上的 `/mcp` 一并停止）。
 3. 最多等待 Scheduler 30 秒。
-4. 停止 @ 触发的 typing 循环。
-5. 停止 Image worker 与图片服务（它借用 SQLite 连接，必须在关库前落地中断标记）。
-6. 停止 Sticker worker 与 MCP。
-7. 关闭 SQLite。
-8. 删除 `serve.lock`，再回滚 `serve.lock.sqlite` 上的独占事务（内核随即释放互斥锁）。
+4. 停止群聊记忆的 sleeping worker。
+5. 清空 Telegram 与 Playground 两个宿主剩余的 typing 状态。
+6. 停止 Image worker 与图片服务（它借用 SQLite 连接，必须在关库前落地中断标记）。
+7. 停止 MCP Client。
+8. 关闭 SQLite。
+9. 删除 `serve.lock`，再回滚 `serve.lock.sqlite` 上的独占事务（内核随即释放互斥锁）。
 
 关闭流程是有预算的：第 3 步最多等 30 秒让进行中的 Invocation 自己收尾，到点后用 `shutdown` 中止剩下的工作并等它们落地，再走后面的关闭步骤。前台 `Ctrl+C` 会等满这段时间；容器部署必须让运行时也等得起——`docker-compose.yml` 模板用 `stop_grace_period: 45s`，而 Docker 默认的 10 秒会在排空途中 `SIGKILL`，那次 Invocation 只能在下一次启动被 `recover()` 记成 `process_restart`（`side_effect_started` 时是 `outcome_unknown`）。单个命令可以用 `docker compose down -t 60` 覆盖超时。
 
-不想等这份预算时，前台再按一次 `Ctrl+C`（或对进程再发一次 `SIGTERM`）会立即退出并跳过剩余收尾（信号监听一直保留到上面第 8 步结束，排空期间同样有效），日志 `shutdown_forced` 带信号名，退出码 130（`SIGINT`）/143（`SIGTERM`）；被跳过的 Invocation 同样留给下次启动的 `recover()` 按 `process_restart` 恢复。
+不想等这份预算时，前台再按一次 `Ctrl+C`（或对进程再发一次 `SIGTERM`）会立即退出并跳过剩余收尾（信号监听一直保留到上面第 9 步结束，排空期间同样有效），日志 `shutdown_forced` 带信号名，退出码 130（`SIGINT`）/143（`SIGTERM`）；被跳过的 Invocation 同样留给下次启动的 `recover()` 按 `process_restart` 恢复。
 
 不要启动第二份实例。单实例由 `ServeLock` 在 `data_dir` 的 `serve.lock.sqlite` 上持有的 SQLite `EXCLUSIVE` 事务保证：进程退出时内核自动释放它，崩溃、`SIGKILL`、容器重建都一样，所以不存在需要手工删除的陈旧锁。`serve.lock` 只记录持有者的 PID，供人和 `--takeover` 识别，进程不靠它判断实例是否存活。绕过锁会造成 Telegram long polling 竞争和未知副作用。需要替换运行中的实例时用下面的 `--takeover`。
 
@@ -148,7 +149,7 @@ Telegram 正常连接时先包含启动追赶完成，`mode` 为 `connected`、`
 node src/cli.ts serve --config dev-data/config.jsonc --takeover
 ```
 
-`--takeover` 用于本地调试时替换同一个 `data_dir` 上的实例。它先完成启动流程中不需要锁的那部分校验（配置权限、完整 `loadConfig`、Telegram token 来源解析），通过后向 `data_dir` 写一个 `serve.stop` 请求文件，再等待对方释放互斥锁，日志 `takeover_completed` 的 `stopped` 表示是否停掉了实例，`stopped_pid` 是被停实例的 PID（对方恰好处在拿锁后、写 PID 文件前，或已删 PID 文件、尚未放锁时为 `null`）。被接管的实例在轮询中看到请求后先记录 `takeover_requested`，然后走上面同一套优雅关闭流程（随后出现 `shutdown_requested`）。持有者刚启动时它的 watcher 会把已存在的请求当残留删掉，接管方等待期间发现请求文件消失会重新写入。互斥锁空闲时（含容器重建后留下 `serve.lock` 的情况）接管方直接返回，不会写请求也不会空等；残留的 PID 文件不在这里删（锁外删除可能误删刚拿到锁的新实例的文件），由下一次拿锁覆写。PID 文件只在持锁期间写入或删除：`ServeLock.release` 先删 PID 文件再放锁。
+`--takeover` 用于本地调试时替换同一个 `data_dir` 上的实例。它先完成启动流程中不需要锁的那部分工作（完整 `loadConfig`、配置权限、`key.json` 的 keychain 格式迁移；`admin.enabled` 为 `false` 时还会解析 Telegram token 来源，确认 Telegram 没有停用，默认路径下 token 不可读只表现为连接状态，不阻止接管），通过后向 `data_dir` 写一个 `serve.stop` 请求文件，再等待对方释放互斥锁，日志 `takeover_completed` 的 `stopped` 表示是否停掉了实例，`stopped_pid` 是被停实例的 PID（对方恰好处在拿锁后、写 PID 文件前，或已删 PID 文件、尚未放锁时为 `null`）。被接管的实例在轮询中看到请求后先记录 `takeover_requested`，然后走上面同一套优雅关闭流程（随后出现 `shutdown_requested`）。持有者刚启动时它的 watcher 会把已存在的请求当残留删掉，接管方等待期间发现请求文件消失会重新写入。互斥锁空闲时（含容器重建后留下 `serve.lock` 的情况）接管方直接返回，不会写请求也不会空等；残留的 PID 文件不在这里删（锁外删除可能误删刚拿到锁的新实例的文件），由下一次拿锁覆写。PID 文件只在持锁期间写入或删除：`ServeLock.release` 先删 PID 文件再放锁。
 
 请求是文件而不是信号：Windows 没有可捕获的 `SIGTERM`，只有目标进程自己能跑关闭流程。对方 60 秒内没有释放锁（进程卡住或被暂停）时接管方报错退出，不会强杀；这一步也不会误伤其它进程——写下的请求文件只有持有该 `data_dir` 锁的进程会读，接管方在返回前把它清掉，下次启动时残留的请求文件会被丢弃而不是照做。
 
@@ -161,7 +162,7 @@ node src/cli.ts serve --config dev-data/config.jsonc --takeover
 
 Admin Panel 的 Models / Chats 页在有字段等待重启时提供「立即重启」（`POST /api/restart`）。它不是 supervisor，只是请求当前进程优雅退出：走上面同一套关闭流程，然后以退出码 **75**（`EX_TEMPFAIL`，与崩溃区分）退出，由外部把进程重新拉起。重启期间 Admin 页面会断开，界面轮询等待服务恢复；这段时间收到的 Telegram 消息由启动补偿拉取。
 
-只有部署方声明了监督时这个端点才可用：环境变量 `PLASTICWAN_SUPERVISED=1` 未设置时端点返回 409 `restart_unsupported`，界面也不显示按钮。**声明的位置是部署，不是镜像**：`Dockerfile` 故意不设这个变量（镜像无法知道自己会不会带着重启策略跑），`docker-compose.yml` 模板在 `restart: unless-stopped` 旁边设好了；用 `docker run` 的话要自己同时给出 `--restart` 和 `-e PLASTICWAN_SUPERVISED=1`，systemd 则配合 `Restart=always`。Electron 版由主进程重启 server。裸机前台运行时不要设置它，否则退出后不会有人把 bot 拉起来。
+只有部署方声明了监督时这个端点才可用：环境变量 `PLASTICWAN_SUPERVISED=1` 未设置时端点返回 409 `restart_unsupported`，界面也不显示按钮。**声明的位置是部署，不是镜像**：`Dockerfile` 故意不设这个变量（镜像无法知道自己会不会带着重启策略跑），`docker-compose.yml` 模板在 `restart: unless-stopped` 旁边设好了；用 `docker run` 的话要自己同时给出 `--restart` 和 `-e PLASTICWAN_SUPERVISED=1`，systemd 则配合 `Restart=always`。裸机前台运行时不要设置它，否则退出后不会有人把 bot 拉起来。
 
 执行前会按启动流程校验磁盘上的配置（权限检查与完整 `loadConfig`）：配置无效时拒绝重启并返回 422，否则进程退出后起不来，bot 就停了。本期没有「上次可用配置」回退，启动期才失败的情况（SecretRef 解析失败、Pi 升级导致 builtin 模型消失等）仍然需要人工修复。
 
@@ -308,7 +309,7 @@ surowan-utils auth pair --endpoint http://127.0.0.1:8787 --code pwp_…
 surowan-utils doctor --json
 ```
 
-明文 HTTP 仍只能指向 loopback（`parseEndpoint` 的既有规则）；远程访问需要 HTTPS 或这条隧道。撤销时在服务器上运行 `surowan clients revoke <id>`，客户端本地的 `surowan-utils auth logout` 只删除本机文件。
+明文 HTTP 仍只能指向 loopback（`parseEndpoint` 的既有规则）；远程访问需要 HTTPS 或这条隧道。撤销时在服务器上运行 `node src/cli.ts clients revoke <client-id> --config <path>`（Docker 部署照上面的写法用 `docker compose exec -u surowan plasticwan node /app/src/cli.ts …`），客户端本地的 `surowan-utils auth logout` 只删除本机文件。
 
 ## 日志
 
@@ -353,9 +354,10 @@ surowan-utils doctor --json
 
 ### Serve lock
 
-- 正常停止后锁自动删除。
-- 服务启动会识别并修复已退出 PID 的 stale lock。
-- 锁存在时先确认 PID 与进程归属；不要在活动进程期间手动删除。
+- 存活只看 `serve.lock.sqlite` 上的 SQLite `EXCLUSIVE` 事务：持有进程一退出（含崩溃、`SIGKILL`）内核就释放它，不存在需要修复或手工删除的 stale lock。
+- 正常停止时 `ServeLock.release` 先删 `serve.lock`（PID 文件）再放锁；`serve.lock.sqlite` 文件本身会留在 `data_dir`，不影响下次启动。
+- `serve.lock` 只在拿锁失败（`SQLITE_BUSY`）时被读来拼报错，以及被 `--takeover` 读来报告 `stopped_pid`；残留的 PID 文件既不信任也不删除，下次拿锁时覆写。
+- 报 `Another serve process holds …` 说明确实有实例持有锁；要替换它用 `--takeover`，不要手动删锁文件或强杀进程。
 
 ### Admin Panel 打不开
 
@@ -389,20 +391,20 @@ node src/cli.ts backup --config dev-data/config.jsonc
 
 `.github/workflows/docker.yml` 在推送 `main`、`develop` 分支、`v*` tag 以及每个 pull request 上都运行 `verify` job；推送时构建 `linux/amd64` 与 `linux/arm64` 镜像，但只有 `main` 与 `v*` tag 登录并推送到 `ghcr.io/tuuject/surowan`：
 
-- `develop` 由 `docker-check` job 与 `verify` 并行构建，不登录、不推送、不建 release，只用来在进 `main` 前暴露 Dockerfile 与构建上下文问题；pull request 不跑 `docker-check`，`.github/workflows/docs.yml` 的 `image-smoke` 已在每个 PR 上构建同一镜像。`develop` 的 run 共用一个 concurrency 组，新推送会取消仍在跑的旧 run；PR 的 run 按 `refs/pull/<n>/merge` 分组，同一 PR 的新推送取消旧 run，不与分支或 tag 的 run 共组；`main` 与 `v*` 每个 run 各占一组，既不取消也不排队。
+- `develop` 由 `docker-check` job 与 `verify` 并行构建，不登录、不推送、不建 release，只用来在进 `main` 前暴露 Dockerfile 与构建上下文问题；`docker-check` 与 `build` 一样构建 `linux/amd64` 与 `linux/arm64` 多架构镜像。pull request 不跑 `docker-check`，由 `.github/workflows/docs.yml` 的 `image-smoke` 在每个 PR 上用同一个 `Dockerfile` 构建镜像，但只是 runner 自身架构的单架构构建。`develop` 的 run 共用一个 concurrency 组，新推送会取消仍在跑的旧 run；PR 的 run 按 `refs/pull/<n>/merge` 分组，同一 PR 的新推送取消旧 run，不与分支或 tag 的 run 共组；`main` 与 `v*` 每个 run 各占一组，既不取消也不排队。
 - `main` 与 `v*` 由 `build` job 在 `verify` 通过后构建并推送。`main` 产出 `main` 与 `0.0.0-next-<UTC 时间戳>` tag，镜像推送成功后创建 `v0.0.0-next-<UTC 时间戳>` tag 与 GitHub Pre-release（`GITHUB_TOKEN` 推送的 tag 不会再触发 workflow），随后 `prune-next` job 对镜像 tag、git tag、Pre-release 三者的版本并集只保留最新 20 个（`KEEP`），超出的在三处一起删；删镜像用 `dataaxiom/ghcr-cleanup-action`（连同多架构子 manifest 与 attestation），要求 package 的 Manage Actions access 给本仓库 Admin 角色。与 `prune-next` 并行，`deploy` job 调用 `.github/workflows/deploy.yml` 把这次的 `main` 部署到生产，见[生产部署](#生产部署)。`v*` 产出 `latest` 与 semver tag，不部署。
 - 两个构建 job 共用 `type=gha,mode=max` 构建缓存。仓库默认分支是 `develop`，`main` 与 tag 能读到 `develop` 导出的缓存，所以 `docker-check` 虽不产出镜像也照样导出缓存。`setup-buildx-action` 设 `cleanup: false`：托管 runner 用完即弃，post 步骤删 builder 只白耗约半分钟。
 
 镜像结构（`Dockerfile`，三个阶段都基于 `node:24-bookworm-slim`）：
 
 - assets 阶段以 `--platform=$BUILDPLATFORM` 在构建机自身架构上运行：先只复制 manifest、lockfile、patches 与 `scripts/skills-sync.ts`、`scripts/git-hooks.ts`（root `postinstall` 要用；构建上下文没有 `.git`，它们直接跳过），再 `pnpm install --frozen-lockfile` → `pnpm run admin:build`、`pnpm --filter @surowan/image-service build` 与 `pnpm --filter @surowan/admin-surface build` → `node scripts/manual-prepare.ts` 把用户手册 Markdown 打包到 `src/manual/`。这些产物都是与架构无关的 JS/Markdown；放在目标架构下跑时，arm64 要在 QEMU 里重做一遍，admin 构建比 amd64 慢约十倍。
-- builder 阶段按目标架构运行：先 `pnpm fetch --prod` 把生产依赖按 lockfile 预取进 pnpm store（该层输入只有根 `package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml` 与 `patches/`，源码变更而这些文件不变时整层命中缓存），再 `COPY . .` 复制源码、从 assets 取回 `apps/admin-next/dist/`、`packages/image-service/dist/`、`packages/admin-surface/dist/` 与 `src/manual/`，删掉 `apps/docs` 后以 `pnpm install --prod --frozen-lockfile --ignore-scripts --offline` 只从 store 链接 `node_modules`——`--offline` 保证不再下载；原生模块由 pnpm 按目标平台解析预编译包（better-sqlite3 自带 prebuilds 且构建脚本被 `pnpm-workspace.yaml` 拒绝）；`--ignore-scripts` 跳过 image-service 依赖 tsc 的 prepare，所以它的 `dist/` 必须先在 assets 构建；整个阶段不运行任何编译，故不预置 C 工具链。install 之前不存在 `packages/*/node_modules`（fetch 只写 store 与根 `node_modules/.pnpm`，而根 `node_modules` 被 `.dockerignore` 排除），宿主机 build context 里的依赖目录不会混进镜像。
+- builder 阶段按目标架构运行：先 `pnpm fetch --prod` 把生产依赖按 lockfile 预取进 pnpm store（该层输入只有根 `package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml` 与 `patches/`，源码变更而这些文件不变时整层命中缓存），再 `COPY . .` 复制源码、从 assets 取回 `apps/admin-next/dist/`、`packages/image-service/dist/`、`packages/admin-surface/dist/` 与 `src/manual/`，删掉 `apps/docs` 后以 `pnpm install --prod --frozen-lockfile --ignore-scripts --offline` 只从 store 链接 `node_modules`——`--offline` 保证不再下载；原生模块由 pnpm 按目标平台解析预编译包（better-sqlite3 自带 prebuilds 且构建脚本被 `pnpm-workspace.yaml` 拒绝）；`--ignore-scripts` 跳过 image-service 依赖 tsc 的 prepare，所以它的 `dist/` 必须先在 assets 构建；整个阶段不运行任何编译，故不预置 C 工具链。`.dockerignore` 只排除根 `node_modules`、`apps/admin-next/node_modules` 与 `apps/docs/node_modules`，不排除 `packages/*/node_modules`：干净检出（如 CI）里 install 之前不存在 `packages/*/node_modules`（fetch 只写 store 与根 `node_modules/.pnpm`）；本地已安装过依赖的检出里，这些目录会随 `COPY . .` 进入 builder 阶段。
 - runtime 阶段用 apt 装 `ffmpeg`（含 `ffprobe`）、`python3` 与 `gosu`，再 pip 装 `lottie`；因此**不需要**在宿主机准备任何媒体依赖。
 - runtime 阶段设置 `ENV SUROWAN_OFFICIAL_IMAGE=1`，用来标记官方镜像。Admin Panel 登录页据此显示 `docker compose exec … pairing create --web` 的完整命令；自建镜像没有这个标记，只显示通用提示，见 [admin-panel.md](admin-panel.md#认证)。
 - runtime 阶段接受 `SUROWAN_VERSION` build arg，用运行时自己的 `parseVersion` 推出 Channel，在 `/app/version` 写入 `Version: …` / `Channel: …`；版本号解析失败时构建直接失败，而不是让镜像静默回退到 Develop。Channel 不单独传参，所以不会出现「声明的 Channel 与版本格式不符、运行时拒绝整个文件」的情况（例如手动推送的 `v0.0.0-next-*` tag 会正确写成 Staging）。`docker.yml` 的 `main` 构建传 `v0.0.0-next-<UTC 时间戳>`，`v*` tag 构建传 tag 本身；没有 build arg 的本地 `docker build` 不生成该文件，运行时按 Git tag/commit 回退，最终回退到 `v0.0.0-develop`。Admin Panel 左下角显示这个版本号与 Channel。
-- 只复制 `src/`、`node_modules/`、`packages/image-service/` 的 `package.json`、`dist/` 与 `node_modules/`（经 workspace 符号链接解析）、`apps/admin-next/dist/` 和 `package.json`。`test/`、`agent-doc/`、`dev-data/` 被 `.dockerignore` 排除，镜像里没有这些目录。`apps/docs` 只保留 `content/en/docs` 与 `examples/` 作为手册源参与构建：`.dockerignore` 排除中文正文（`content/zh`）、站点首页与 `_nav.json`、文档站配置、主题与生成产物，assets 生成的 `src/manual/` 经 builder 随 `src/` 进入 runtime；builder 在剪枝前删除 `apps/docs`——残留的目录没有 `package.json`，`pnpm install --prod --frozen-lockfile` 会把它判为 lockfile 过期而失败；镜像不含 Rspress 或文档站目录，该隔离由 `.github/workflows/docs.yml` 的 image-smoke 断言。
+- runtime 阶段从 builder 复制 `src/`、`node_modules/`、`packages/image-service/` 的 `package.json`、`dist/` 与 `node_modules/`（经 workspace 符号链接解析）、`packages/admin-surface/` 的 `package.json` 与 `dist/`、整个 `skills/`（`/mcp` 运行时读取其中的 `surowan-mcp`）、`apps/admin-next/dist/` 和 `package.json`。`test/`、`agent-doc/`、`dev-data/` 被 `.dockerignore` 排除，镜像里没有这些目录。`apps/docs` 只保留 `content/en/docs` 与 `examples/` 作为手册源参与构建：`.dockerignore` 排除中文正文（`content/zh`）、站点首页与 `_nav.json`、文档站配置、主题与生成产物，assets 生成的 `src/manual/` 经 builder 随 `src/` 进入 runtime；builder 在剪枝前删除 `apps/docs`——残留的目录没有 `package.json`，`pnpm install --prod --frozen-lockfile` 会把它判为 lockfile 过期而失败；镜像不含 Rspress 或文档站目录，该隔离由 `.github/workflows/docs.yml` 的 image-smoke 断言。
 - Admin 前端已经构建进 `/app/apps/admin-next/dist`，与 `static_dir` 默认值一致，无需额外配置。
-- CI（`.github/workflows/docker.yml`）的 `verify` job 依次跑 `pnpm install --frozen-lockfile` → `pnpm run lint` → `pnpm run check` → `pnpm test` → `pnpm run admin:build` → `pnpm --filter surowan-admin-next exec playwright install --with-deps chromium` → `pnpm run admin:test:e2e`（浏览器冒烟）；`main` 与 `v*` 的 `build` job 等它通过后才构建并推送镜像，`develop` 的 `docker-check` 与它并行、只构建不推送。`.github/workflows/docs.yml` 的 `image-smoke` 在 PR 与每次推送时以单架构 `docker build` 构建镜像，并断言手册在镜像内、文档站与 Rspress 不在；同 workflow 的 `verify` job 在 PR 与 push `main`/`develop` 时跑 `pnpm run lint`、`pnpm run check`、`pnpm test test/docs/examples.test.ts test/docs/search.test.ts`、`pnpm run docs:build`、`pnpm run docs:verify`（`DOCS_BASE_PATH=/` 与 `/surowan/` 各一遍），并要求构建后 `git status --porcelain` 为空。`.github/workflows/npm.yml` 在发布前跑 `pnpm run cli:check`、`pnpm test test/invocations test/cli` 与 `pnpm test test/npm-release.test.ts`。全部 workflow 都用 `pnpm install --frozen-lockfile`；完整对照见[验证：CI 对齐](verification.md#ci-对齐)。
+- CI：`main` 与 `v*` 的 `build` job 等 `.github/workflows/docker.yml` 的 `verify` job 通过后才构建并推送镜像，`develop` 的 `docker-check` 与它并行、只构建不推送；各 workflow 实际执行的检查以 workflow 文件为准，对照见[验证：CI 对齐](verification.md#ci-对齐)。`.github/workflows/docs.yml` 的 `image-smoke` job 随该 workflow 在 pull request、推送 `main`/`develop` 与手动触发时运行：以 runner 自身架构的单次 `docker build` 构建镜像，再在容器里断言 `src/manual/` 的手册索引与若干页面在镜像内、`/app/apps/docs` 不存在、`@rspress/core` 无法解析。
 
 运行约定：
 
@@ -451,14 +453,14 @@ docker compose run --rm plasticwan doctor --config /config/config.jsonc
 docker compose run --rm plasticwan backup --config /config/config.jsonc
 ```
 
-注意：`serve` 是长期进程且受 `ServeLock` 约束，同一 `data_dir` 只能有一个实例。上面的一次性命令（`check-config`/`doctor`/`backup`）都不启动 `serve`，可以与运行中的容器共存；但**不要**用 `docker compose run` 再起一个 `serve`。例外是 `admin-account`：它要独占数据库，运行前必须先停止同 `data_dir` 的 Bot 容器（`docker compose stop surowan`），否则 `ServeLock` 会拒绝执行，见「[管理员账号与 Passkey](#管理员账号与-passkeyadmin-account)」。`pairing` 与 `clients` 相反，**必须**用 `docker compose exec -u surowan plasticwan node /app/src/cli.ts …` 对运行中的容器执行，不要用 `run --rm`，它们本来就要与 `serve` 共享同一个数据目录。`exec` 不经过 `docker-entrypoint.sh`：镜像里没有 `surowan` 可执行文件，要直接写 `node /app/src/cli.ts`；而且 `exec` 默认是 root，必须用 `-u surowan` 降权，否则 root 打开数据库可能留下 root 所有的 SQLite `-wal`/`-shm` 文件，之后以 `surowan` 用户运行的 `serve` 无法写库。
+注意：`serve` 是长期进程且受 `ServeLock` 约束，同一 `data_dir` 只能有一个实例。上面的一次性命令（`check-config`/`doctor`/`backup`）都不启动 `serve`，可以与运行中的容器共存；但**不要**用 `docker compose run` 再起一个 `serve`。例外是 `admin-account`：它要独占数据库，运行前必须先停止同 `data_dir` 的 Bot 容器（`docker compose stop plasticwan`），否则 `ServeLock` 会拒绝执行，见「[管理员账号与 Passkey](#管理员账号与-passkeyadmin-account)」。`pairing` 与 `clients` 相反，**必须**用 `docker compose exec -u surowan plasticwan node /app/src/cli.ts …` 对运行中的容器执行，不要用 `run --rm`，它们本来就要与 `serve` 共享同一个数据目录。`exec` 不经过 `docker-entrypoint.sh`：镜像里没有 `surowan` 可执行文件，要直接写 `node /app/src/cli.ts`；而且 `exec` 默认是 root，必须用 `-u surowan` 降权，否则 root 打开数据库可能留下 root 所有的 SQLite `-wal`/`-shm` 文件，之后以 `surowan` 用户运行的 `serve` 无法写库。
 
 镜像不自带定时备份。需要定期备份时，用宿主机 cron 等调度器定期执行上面的 `backup` 命令，例如每天一次。
 
 `admin.host` 不再限制回环。容器内绑定 `127.0.0.1` 时，Docker 的端口发布转发到容器在 bridge 网络上的地址、够不到 loopback，所以 `docker-compose.yml` 里的 `ports:` 默认是注释掉的；要在容器外直接访问面板，需把 `admin.host` 显式改为 `0.0.0.0` 再取消 `ports:` 注释——这会把面板暴露给宿主网络，TLS 与访问控制由运维承担。更稳妥的访问方式：
 
 - `docker compose exec plasticwan <客户端> http://127.0.0.1:8787/...`（镜像未显式安装 curl，先确认基础镜像里有没有）；
-- 让反向代理与容器共享网络命名空间（`network_mode: "service:surowan"`），由它承担 TLS 与对外暴露。
+- 让反向代理与容器共享网络命名空间（`network_mode: "service:plasticwan"`），由它承担 TLS 与对外暴露。
 
 配置变更同样按白名单区分：白名单字段可在面板上应用，其余字段改完 `./config/config.jsonc` 后 `docker compose restart`，并比对新日志里的 `config_hash`（热应用则比对 `config_reloaded` 的 `active_hash`）。
 

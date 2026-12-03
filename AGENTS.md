@@ -39,14 +39,14 @@ surowan/
 │   ├── orchestration/      # scheduler、invocation-queue、agent-runtime、conversation-runtime、bot-commands
 │   ├── plugins/            # 内置 Agent 插件：plugin（definePlugin/loadPlugins）、builtin 清单、web-fetch/、web-search/、image/、alarm/、dictionary/
 │   ├── capabilities/       # send/、read-tool、execute-tool、mcp、stickers、media/
-│   ├── context/            # context-builder、context-store、context-refs、context-gc、context-codec、context-injector、memo-pad/、group-memory/
+│   ├── context/            # builder/、store/、refs、gc、codec、injector、scene/（历史场景重建）、memo-pad/、group-memory/
 │   ├── store/              # BusinessStore 契约、schema、migrations/、long-tasks、invocation-snapshot、sleep、participation
 │   ├── platform/           # config、secrets、providers、system-resources、doc-spaces 等无业务依赖模块
 │   ├── manual/             # 构建期生成的用户手册包（gitignored，scripts/manual-prepare.ts；Agent 经 list_documents/read_document 读取）
 │   └── system-resources/   # 随 runtime 发布的 system:/// 只读资源树（System Skills）
 ├── test/                   # vitest 行为测试与 MCP fixture
 ├── scripts/                # 维护脚本与常驻工具（audit/、docs/、manual-prepare、skills-sync、git-hooks、file-token-limit、npm-release 等；直连 better-sqlite3，不属于业务层）
-├── skills/                 # 开发本仓库用的 Coding Agent Skill 源（不是 Bot 的 System Skill）；`npx skills add tuuject/surowan` 可直接安装
+├── skills/                 # Coding Agent Skill 源（不是 Bot 的 System Skill）：`surowan-dev-*` 用于开发本仓库，`surowan-mcp`/`surowan-utils` 供外部 Agent 操作实例（随镜像发布，`/mcp` 读取 `surowan-mcp`）；`npx skills add tuuject/surowan` 可直接安装
 ├── apps/admin-next/        # Vite + React + Koi (Panda CSS) Admin Panel 前端（纯静态 SPA）
 ├── apps/docs/              # Rspress 中文官网与用户指南（独立静态站）
 ├── packages/image-service/ # 私有图片生成核心包：有损意图 API、provider adapter 边界、领域测试
@@ -105,7 +105,7 @@ IM Host 边界按 `HostKind`（当前 `telegram` 与 `playground`）解耦：身
 | Playground 虚拟房间、Hold/Release、房间 API 与 Telegram 停用状态 | [agent-doc/admin-panel.md](agent-doc/admin-panel.md#playground-页端点)、[agent-doc/operations.md](agent-doc/operations.md#telegram-停用)、[agent-doc/data-layer.md](agent-doc/data-layer.md#虚拟房间rooms--room_participants) |
 | 测试命令与真实验收矩阵 | [agent-doc/verification.md](agent-doc/verification.md) |
 | 用户文档、首页、生成参考与静态站维护 | [apps/docs/README.md](apps/docs/README.md) |
-| 群聊记忆、sleeping 整理与按需回忆 | [agent-doc/telegram-agent-flow.md](agent-doc/telegram-agent-flow.md#群聊记忆sleeping)、[agent-doc/data-layer.md](agent-doc/data-layer.md#群聊记忆迁移-048) |
+| 群聊记忆、sleeping 整理与按需回忆 | [agent-doc/telegram-agent-flow.md](agent-doc/telegram-agent-flow.md#群聊记忆sleeping)、[agent-doc/data-layer.md](agent-doc/data-layer.md#群聊记忆迁移-048054) |
 | 审计某次 Invocation、排查 bot 为什么不回复 | [scripts/audit.ts](scripts/audit.ts) |
 
 历史资料的按需索引与读取边界见 [agent-doc/README.md](agent-doc/README.md#历史归档读取规则)。判断当前行为只看源码与上表主题文档，不以历史设计作为当前约束或待办。
@@ -147,7 +147,7 @@ pnpm run skills:sync
 - 源码必须是 Node type stripping 可擦除语法：禁 `enum`、`namespace`、构造器参数属性（`constructor(private x: T)`）与 `import x = require()`。`tsconfig.json` 的 `erasableSyntaxOnly` + `module: "nodenext"` 让 `pnpm check` 在评审时强制这条；Node type stripping 本身不读 tsconfig，只认可擦除语法。
 - 只用 Node.js 运行时 API；目录定位用 `import.meta.dirname`。
 - 2 空格缩进、分号、单引号、尾随逗号（`biome.json` 的 formatter 配置为准）；沿用现有文件格式。
-- `strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`、`noImplicitReturns` 必须保持通过。
+- 根 `tsconfig.json` 的 `strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes` 必须保持通过；`noImplicitReturns` 只在 `apps/admin-next` 与 `apps/docs` 的 tsconfig 中开启，同样保持通过。
 - `pnpm run lint` 需要保持通过，如果存在问题需要先使用 `pnpm run lint:fix` 进行自动修复，如果无法自动修复需要尝试进行手动修改。
 - 配置和外部响应在边界处使用 TypeBox 校验；不要把未经校验的 `unknown` 转成业务类型。
 - SQLite ID 使用 `bigint`；Telegram JSON 中需要字符串化的 ID 不得经过不安全 `number` 转换。
@@ -193,7 +193,7 @@ pnpm run skills:sync
 - 非 Windows 系统上，`serve` 与 `doctor` 都要求配置文件 `0600`、其父目录 `0700`；`data_dir` 不得授予 group/other 权限只由 `doctor` 检查（`serve` 仅在目录缺失时以 `0700` 创建）。
 - Admin Panel 密码只以 Argon2id hash 存储；Session Token 只存 SHA-256 摘要，Cookie 为 `HttpOnly` + `SameSite=Strict`。
 - Admin Panel 没有匿名建号端点：首个管理员只能来自服务器 shell，即 `pairing create --web` 建出的无密码 `admin`，或离线的 `admin-account`。不要恢复网页 setup，否则先扫到新实例的人就能抢先占用它。匿名接口与登录页也不得透露实例是否已有账号，新实例和已用实例必须看起来一样。一次性码分 `client` / `web` 两种用途，两个领取端点都只认自己那种码，不得互相串用。
-- 已配对 Agent 客户端的私钥只存在客户端 CLI（`client-key.pem`，0600），永不进入服务端、输出、参数或环境变量，也没有导出命令；每个请求用 Ed25519 签名，绑定 instance、method、target、body 摘要、时间戳与一次性 nonce，服务端用 WebCrypto 验证并持久化已用 nonce（重启后重放仍被拒）。配对码 `pwp_` 一次性、短期、默认 300 秒，数据库只存摘要；`POST /api/pairing/claim` 是唯一无需凭据的写端点，且 `/mcp` 仍只接受 Bearer key。
+- 已配对 Agent 客户端的私钥只存在客户端 CLI（`client-key.pem`，0600），永不进入服务端、输出、参数或环境变量，也没有导出命令；每个请求用 Ed25519 签名，绑定 instance、method、target、body 摘要、时间戳与一次性 nonce，服务端用 WebCrypto 验证并持久化已用 nonce（重启后重放仍被拒）。配对码 `pwp_` 一次性、短期、默认 300 秒，数据库只存摘要；除 `/auth/*` 的登录交换（login、pairing、logout 与 passkey 登录）外，`POST /api/pairing/claim` 是唯一无需凭据的写端点，且 `/mcp` 仍只接受 Bearer key。
 - 群聊记忆的读取工具只能按当前 `internalChatId` 返回本 Chat 的摘要与原文；`read_group_messages` 只接受合法 message-id 闭区间并限制宽度与条数，不跨 Chat、不按任意 chat id 解析。整理用的模型输出必须通过事件 Schema 与批次内 message-id 校验后才能落库。
 - Admin 审计 API 全部只读；写入只允许 [admin-panel.md](agent-doc/admin-panel.md#api) 白名单中的控制端点，且都校验 `Origin`。过滤参数经白名单校验并使用绑定参数，禁止拼接 SQL。
 - 宿主差异只允许出现在各 Host 自己的 adapter、`ingress/<host>-ingestion` 边缘与配置投影层内：core 不写 `'telegram'`/`'playground'` 字面量分支，按 Host 特征表（`src/platform/host-profile.ts`）或穷举 switch 分支；按宿主原生 ID（`host_chat_id`/`host_sender_type`/`host_sender_id`）反查一律经 `src/store/host-scope.ts` 限定 Host（`message_no` 只在内部 `chat_id` 内唯一，按它查询必须同时带内部 Chat ID）；业务代码直接读 `config.telegram`、在非边界文件 import `grammy` 都会被边界测试拒绝。

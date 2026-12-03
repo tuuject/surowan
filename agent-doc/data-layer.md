@@ -1,6 +1,6 @@
 # 数据层
 
-Surowan 使用单个 SQLite 数据库保存消息、调度状态、能力索引、预算与审计。`retention.online_days` 只约束审计与调度数据；聊天消息、Revision、Media、Conversation Context 与原始 Telegram Update 不做 30 天清理，只随 Chat/Conversation 删除或显式截断。
+Surowan 使用单个 SQLite 数据库保存消息、调度状态、能力索引、预算与审计。`retention.online_days` 只约束审计与调度数据；聊天消息、Revision、Media 与 Conversation Context 不做 30 天清理，只随 Chat/Conversation 删除或显式截断；原始 Telegram Update（`telegram_updates`）既不按在线窗口清理，也不随 Chat 删除，目前没有任何删除路径。
 
 ## 打开与迁移
 
@@ -22,7 +22,7 @@ Surowan 使用单个 SQLite 数据库保存消息、调度状态、能力索引�
 
 迁移 `037` 把共享 Message/Context 存储改成宿主中立：`chats`、`senders`、`messages` 新增 `host_kind`，Telegram 身份列（`telegram_chat_id`、`canonical_chat_id`、`telegram_type`、`telegram_id`、`telegram_message_id`）从无条件 `NOT NULL` 变成随 `host_kind` 取值的条件约束，并新增 `rooms`、`room_participants` 和 `invocation_messages.snapshot_format`。旧库升级只补 `host_kind = 'telegram'` 与快照的 format 标识，行 ID、消息树、revision、Context 与 Telegram DTO 一律不变；同一数据库因此可以同时容纳没有任何 Telegram ID 的虚拟房间与身份。
 
-迁移 `038` 把发送台账切成宿主中立：`telegram_sends` 改名为 `host_sends`，主键、外键、`state` 取值与 Telegram 响应元数据原样保留，去重索引改名为 `host_sends_reply_delivery_idx` / `host_sends_image_delivery_idx`，并新增可空的 `message_id` 指向虚拟宿主为该次发送落下的消息（`ON DELETE SET NULL`，保留期删掉消息时审计行仍在）。改名在开启外键约束的情况下直接 ALTER 完成，不需要重建表。
+迁移 `038` 把发送台账切成宿主中立：`telegram_sends` 改名为 `host_sends`，主键、外键、`state` 取值与 Telegram 响应元数据原样保留，去重索引改名为 `host_sends_reply_delivery_idx` / `host_sends_image_delivery_idx`，并新增可空的 `message_id` 指向虚拟宿主为该次发送落下的消息（`ON DELETE SET NULL`：消息行被删除时只置空该列，审计行仍在；消息本身不随在线窗口清理）。改名在开启外键约束的情况下直接 ALTER 完成，不需要重建表。
 
 迁移 `048` 建立群聊记忆：`group_memories` 保存 Chat 级、按本地日期组织的事件摘要与闭区间 Telegram message-id 范围；`group_memory_state` 每个 Chat 至多一行，保存已整理的 message-id 水位、`idle`/`running` 认领状态与失败退避。两张表都随 `chats` 级联删除，不参与在线保留窗口。原文本身也不再被在线保留清理，见「保留清理」。迁移 `054` 把 summary 上限放宽到 200 字符（重建 `group_memories`），把 `group_memory_state` 换成按 Chat 与通道（`live` / `backfill`）的 `group_memory_lanes`（原水位行迁成空闲的 live lane），并新增按批次的审计表 `group_memory_runs`；详见「群聊记忆」。
 
@@ -51,7 +51,7 @@ SQLite 无法用 `ALTER TABLE` 放宽 `NOT NULL`，只能重建表。`chats` 是
 3. 不修改已发布迁移。
 4. 更新依赖新字段的查询与测试。
 5. 验证从空数据库和旧版本数据库升级。
-6. 需要重建表的迁移按上文 `@rebuild-tables` 约定声明，不要自行开关 `foreign_keys`。
+6. 重建的表若被其它表外键引用（外键强制下 `DROP TABLE` 会触发子表的 ON DELETE 动作，或因 NO ACTION 子行直接报错），迁移必须按上文 `@rebuild-tables` 约定声明，不要自行开关 `foreign_keys`；没有表引用的表（如 `049` 的 `host_sends`、`070` 的 `model_calls`）可以在外键强制下直接重建，不需要声明。
 
 ## 查询层（Drizzle）
 
@@ -74,11 +74,11 @@ SQLite 无法用 `ALTER TABLE` 放宽 `NOT NULL`，只能重建表。`chats` 是
 
 ### 虚拟房间（`rooms` / `room_participants`）
 
-虚拟房间就是 `host_kind = 'playground'` 的 `chats` 行：没有 Telegram ID，`type` 只是会话形态标记（`PlaygroundStore.createRoom` 写 `group`；群类型判断只读 `host_kind`，不能从 ID 符号推断，`type` 也不参与 Telegram 的准入/暂停判断）。`rooms` 每行保存该房间的 `revision`（房间设置的乐观并发令牌）与 `next_seq`（本地消息序号高水位，只前进不回退，保证保留期清理掉旧行之后已释放批次仍可排序）；`hold` 是输入闸门（输入、Release 与能力设置都递增 `revision`，Bot 输出不递增）；`image_enabled` 是该房间的付费生图开关，默认关闭，迁移 `042` 为它补上 `image_enabled_by` / `image_enabled_at`（操作者与时间），三者一起构成可审计的能力状态。`room_participants` 记录身份归属，也是「没有 Telegram ID 的虚拟身份」唯一的存在形式。两者都随 `chats` 级联删除。身份修剪（`store.ts` 的 `prune`）保留仍属于某个房间的 sender，不能只按 `message_revisions` 引用判断。
+虚拟房间就是 `host_kind = 'playground'` 的 `chats` 行：没有 Telegram ID，`type` 只是会话形态标记（`PlaygroundStore.createRoom` 写 `group`；群类型判断只读 `host_kind`，不能从 ID 符号推断，`type` 也不参与 Telegram 的准入/暂停判断）。`rooms` 每行保存该房间的 `revision`（房间设置的乐观并发令牌）与 `next_seq`（本地消息序号高水位，只前进不回退，分配出去的序号永不复用，已释放批次因此始终可排序）；`hold` 是输入闸门（输入、Release 与能力设置都递增 `revision`，Bot 输出不递增）；`image_enabled` 是该房间的付费生图开关，默认关闭，迁移 `042` 为它补上 `image_enabled_by` / `image_enabled_at`（操作者与时间），三者一起构成可审计的能力状态。`room_participants` 记录身份归属，也是「没有 Telegram ID 的虚拟身份」唯一的存在形式。两者都随 `chats` 级联删除。`purgeExpiredData` 清理无引用 sender（`store.ts` 里的 `DELETE FROM senders`）时保留仍属于某个房间的 sender，不能只按 `message_revisions` 引用判断。
 
 房间消息对外只有一个编号：`messages.message_no`（房间序号；迁移 `064` 起与 Telegram 行共用这一列，Telegram 行存线上 message ID，两个身份同一地位）。模型看到的消息头、`reply_to_message_id`、`send` 结果与 `host_sends.response_json.message_id` 用的都是它；`messages.id` 只是存储行号，只出现在 `local_reply_to_message_id`、`host_sends.message_id` 这类外键里。Playground host 在投递时把序号解析成本房间的那一行，不存在的序号按 `reply_target_other_room` 拒绝，不会把行号当序号去匹配别的房间的消息。房间消息的 Revision `reply_to_message_id`（线上 message ID 列）一律为空，回复关系只在 `local_reply_to_message_id`。
 
-`playground_mutations`（迁移 `043`）是房间与身份的**创建幂等**记录：`kind` 为 `room`/`participant`，`room_chat_id` 为 0（建房本身，房间还不存在）或所属房间，`(kind, room_chat_id, request_key)` 唯一，`fingerprint` 区分「同 key 同内容」与「同 key 不同内容」，`result_json` 保存原结果（房间 id 或 sender id）。消息、Release 与重试各自有 `playground_inputs` / `playground_releases` / `playground_retries` 上的 key 列，不需要这张表。迁移 `044` 给 `playground_inputs.message_id` 补上部分索引：时间线逐条读取消息的输入状态、保留期清理按它置空，而这张账本的墓碑永久保留，两者都不能全表扫描。
+`playground_mutations`（迁移 `043`）是房间与身份的**创建幂等**记录：`kind` 为 `room`/`participant`，`room_chat_id` 为 0（建房本身，房间还不存在）或所属房间，`(kind, room_chat_id, request_key)` 唯一，`fingerprint` 区分「同 key 同内容」与「同 key 不同内容」，`result_json` 保存原结果（房间 id 或 sender id）。消息、Release 与重试各自有 `playground_inputs` / `playground_releases` / `playground_retries` 上的 key 列，不需要这张表。迁移 `044` 给 `playground_inputs.message_id` 补上部分索引：时间线逐条读取消息的输入状态、保留清理按它把消息已超出在线窗口的 held 输入标为 `expired`（不置空 `message_id`），而这张账本的墓碑永久保留，两者都不能全表扫描。
 
 房间图片有两份文件、两种生命周期，不能混为一谈：生成原件属于图片归档（`<data_dir>/images/`，随备份整体复制、不继承媒体 TTL、不由房间保留清理删除）；房间自己用的副本属于 `playground_assets`（`<data_dir>/images/playground/`，按 `(chat_id, sha256)` 内容去重，一条文件可以被多条 `media` 行共享）。MCP 工具结果图片也落在这张表与目录（表名、目录名与类名 `PlaygroundAssetStore` 为兼容存量安装保留，见「MCP 与 Admin」）。清理以引用为准：资产行超过 staging grace（迁移 `050` 起以 `COALESCE(last_used_at, created_at)` 计时，复用同一内容的资产会续期），且没有任何 `media` 行、`context_messages` 工具结果或 `tool_calls.result_content_json` 引用它时，才可以认领并删除文件。整批认领是一条 `DELETE ... RETURNING`，引用判断与删行在同一语句里，先删行再删文件，避免与并发上传或工具结果互相覆盖。清扫在服务启动、`backup` 前与 Playground 输入路径（每小时至多一次）执行。
 
@@ -94,9 +94,9 @@ SQLite 无法用 `ALTER TABLE` 放宽 `NOT NULL`，只能重建表。`chats` 是
 - 保留窗口是半开区间 `[head_seq, next_seq)`：`next_seq` 是下一个空位，`head_seq` 是第一条保留行；`context_messages` 以 `(context_id, seq)` 为主键，`seq` 只增不减，被丢弃的行不从编号里移除。
 - `send_count_total` 是该 context 累计的成功实发 `send` 次数（一次成功的 `send_reply` 无论几条都算一次），跨 Invocation 累计，`head_seq` 前移时不清零；图片去重返回的 `replayed:true` 只落 toolResult，不增加该计数。
 - `system_prompt_hash` 是稳定系统提示的 SHA-256。打开 context 时 hash 不一致按「重建」处理：删除该 context 的全部 `context_messages` 与 `context_refs`，`head_seq`/`next_seq` 复位为 1、`send_count_total` 归零、`active_invocation_id` 清空、`generation` 递增。
-- `context_window` / `max_output_tokens`（迁移 `052`，可空）记录构建该 transcript 时的模型预算。下一次打开时模型预算变了且保留 transcript 超过新预算，同样按重建处理；只更新预算或 transcript 仍放得下时保留历史。`NULL` 是升级前写入的旧行，首次打开只采纳当前预算，不丢弃历史。
+- `context_window` / `max_output_tokens`（迁移 `052`，可空）记录构建该 transcript 时的模型预算。下一次打开时模型预算变了且保留 transcript 超过新预算，同样按重建处理；只更新预算或 transcript 仍放得下时保留历史。`NULL` 是升级前写入的旧行，首次打开采纳当前预算并保留历史；但保留 transcript 已超过当前预算时同样按重建处理（reason 为 `context_window`）。
 - `generation`（迁移 `052`）是 canonical 重置代数，在 system prompt 重建、预算重建、`/cut_topic` 与 `/rebuild_context` 时递增。`append`、`advanceHead`、`clear` 在事务内核对 header 的 generation，旧运行持过期 header 的写入被 `StaleContextError` 拒绝；`touch` 静默跳过，避免 abort 信号落地前的迟到写入复活旧 transcript。
-- `active_invocation_id` 指向当前拥有该 context 的 running Invocation，运行结束时清空；Invocation 行本身被清理时置 `NULL`。
+- `active_invocation_id` 指向当前拥有该 context 的 running Invocation，运行结束时由 `src/orchestration/agent-runtime/run-finish.ts` 调 `clearActiveInvocation` 清空。库里的外键只有 `REFERENCES invocations(id)`（迁移 `017`，之后没有迁移重建该表），没有 ON DELETE 动作；Drizzle 映射里的 `onDelete: 'set null'` 不改变库中约束。删除 Invocation 前必须先清掉指向它的指针，`src/ingress/admin/chats.ts` 的 `deleteTelegramChatData` 就是先置空再删 Invocation。
 - `last_active_at` 在每次追加行与 `touch`（Invocation 开始/结束）时刷新；它不再用于 30 天保留清理，`last_gc_at` 记录最近一次 GC 时间。
 - `context_messages.payload_json` 保存**完整 AgentMessage JSON**（含 thinking 与 tool call 结构），可以直接解码重放，而不是从文本反推；`role` 只有 `user`/`assistant`/`toolResult`。
 - `agent_messages` 与 `context_messages` 的分工：前者是审计轨迹（每 Invocation 扁平展开、人可读、把 harness 提醒单独标成 `harness_nudge`，assistant 行在 `developer.record_agent_thinking` 开启时带单独的 `thinking_text` CoT 展示），后者是生产 Agent 跨 Invocation 续跑的来源（完整结构与 thinking、按 Conversation 保留），不是 Admin 场景重放输入；两者都由 `agent-runtime` 写入，互不替代。
@@ -176,7 +176,7 @@ Alarm 是 `plugin_id = 'alarm'` 的任务投影。`long_tasks.created_by_user_id
 - `day` 是 Chat `timezone` 下的 `YYYY-MM-DD`，`CHECK` 只校验形态；合法日历日由 [src/context/group-memory/day.ts](../src/context/group-memory/day.ts) 计算。一天可以有多条事件，批次上限是 120 条消息或 40000 字符（再按工具模型窗口收窄），超出部分在下一个批次继续。
 - `group_memory_lanes` 主键是 `(chat_id, lane)`：`live` 的 `through_message_id` 是已提交批次的最大 Telegram message id；`backfill` 另有 `until_message_id`（闭区间终点，`CHECK` 要求不小于游标，live 必须为 NULL），读完随提交删除。lane 行只在 Chat 的群聊记忆开启期间存在：开启时建 live lane，起点是当时最新的已存消息（不回填历史），关闭或 Chat 离开配置时删除全部 lane，所以重新开启会跳过关闭期间的消息。摘要、游标与成功批次审计在同一个 IMMEDIATE transaction 提交，失败时都不推进；提交还要求 `claimed_at` 仍等于认领时的值，lane 被删或重建后迟到的批次什么都不写。`state = 'running'` + `claimed_at` 是数据库认领；超过 30 分钟的认领由 `recoverStale()` 释放，失败写入 `next_attempt_at` 退避并累加 `consecutive_failures`，不会对同一批无限调用模型。两条 lane 的认领与退避互不影响。
 - 摘要范围可能不覆盖批次里的每一条消息（模型可以跳过寒暄与命令），但游标仍推进到批次末尾，避免噪声让同一批永久重试。区间允许重叠。
-- `group_memory_runs` 每个批次一行：lane、日期、读到的首尾 message id 与条数、`running`/`success`/`error`、事件数、模型调用数（含一次修复调用；每次请求前与 `model_calls` 准备行在同一事务写入，进程中断后仍保留）、`error_code` 与不含消息正文的 `error_detail`。它是审计行，`purgeExpiredData` 按 `retention.online_days` 删除已结束的行；进程启动时把上个进程留下的 `running` 行标为 `interrupted`。Admin 的整理进度面板与 `group-memory runs` 读它。
+- `group_memory_runs` 每个批次一行：lane、日期、读到的首尾 message id 与条数、`running`/`success`/`error`、事件数、模型调用数（含一次修复调用；每次请求前与 `model_calls` 准备行在同一事务写入，进程中断后仍保留）、`error_code` 与不含消息正文的 `error_detail`。它是审计行，`purgeExpiredData` 按 `retention.online_days` 删除已结束的行；进程启动时把上个进程留下的 `running` 行改为 `state = 'error'`、`error_code = 'interrupted'`。Admin 的整理进度面板与 `group-memory runs` 读它。
 - 原始消息的保留：`purgeExpiredData` 不再删除或匿名化 Message、Revision 与 Media；它们只在删除 Chat 时随 `chats` 级联清理。记忆行本身也没有 TTL。
 
 ### 注意力窗口
@@ -201,15 +201,15 @@ Alarm 是 `plugin_id = 'alarm'` 的任务投影。`long_tasks.created_by_user_id
 
 ### dictionary_entries（迁移 034）
 
-辞典词条表。作用域为 `global`（所有会话可读）或 `group`（归属一个 Telegram Chat，同群 Forum Topic 共用）：
+辞典词条表。作用域为 `global`（所有 Telegram 会话可读；辞典插件只在 Telegram 宿主生效，Playground 房间没有辞典工具，也没有辞典注入）或 `group`（归属一个 Telegram Chat，同群 Forum Topic 共用）：
 
 - `id` 是 `dic_` 前缀的独立主键；词条不依赖 `term`，因此同名/同别名可以共存，冲突检测是一次查询而不是约束。
 - `chat_id` 存的是 **Telegram chat ID**，不是 `chats.id`：一个群词条可以在 Bot 收到该群第一条消息之前就存在（例如刚加入 allowlist 的群）。`CHECK` 保证 `global` 无 `chat_id`、`group` 有 `chat_id`。
 - `aliases_json` 是去重后的字符串数组（`json_valid` 兜底）；`term` / `definition` 的长度有 `CHECK`，Tool Schema 与 Admin API 先校验。
-- `enabled` 为 0 的词条不参与查询与自动注入，但保留历史；`revision` 是词条自己的乐观锁 token，每次写入递增，Admin 的 `If-Match` 与 Agent 工具的读-改-写都用它。
-- 索引 `dictionary_entries_scope_idx`（scope, chat_id, id）与 `dictionary_entries_term_idx`（scope, chat_id, term）前者支撑按作用域列举；term/alias 匹配需要词边界规则，当前在 JS 中完成（`src/plugins/dictionary/tools.ts` 的 `dictionaryTextMatches`），不走 term 索引。
+- `enabled` 为 0 的词条不参与查询与自动注入，但保留历史；`revision` 是词条自己的乐观锁 token，每次写入递增，Admin 的 `If-Match` 用它防止旧表单覆盖并发修改。Agent 的 `update_dictionary_entry` 不接收 revision：它在同一次调用里读出词条后立刻以当时的 `revision` 写回，因此会覆盖模型看到该词条之后 Admin 做的修改。
+- 索引 `dictionary_entries_scope_idx`（scope, chat_id, id）与 `dictionary_entries_term_idx`（scope, chat_id, term）前者支撑按作用域列举；term/alias 匹配是区分大小写的字面子串，只折叠汉字与 ASCII 字母／数字交界处的水平空白（语义见 [dictionary.md](dictionary.md#匹配冲突和注入)），在 JS 中完成（`src/plugins/dictionary/match.ts` 的 `dictionaryTextMatches`），不走 term 索引。
 
-`purgeExpiredData` 不清理词条：辞典是人工维护的数据，不随在线保留窗口过期；删除只能经 Admin 或当前群的 Agent 写入。表由核心 schema 持有（`store/schema/` + 迁移 034），使用它的 `dictionary` 插件（[src/plugins/dictionary/](../src/plugins/dictionary/)）不自带表定义；把表迁进插件需要单独设计迁移排序、备份与保留。
+`purgeExpiredData` 不清理词条：辞典是人工维护的数据，不随在线保留窗口过期；删除只能经 Admin（单条删除 `deleteDictionaryEntry` 与融合确认时删除来源，都在 `src/plugins/dictionary/admin.ts`），Agent 工具只有查询、新增与修改。表由核心 schema 持有（`store/schema/` + 迁移 034），使用它的 `dictionary` 插件（[src/plugins/dictionary/](../src/plugins/dictionary/)）不自带表定义；把表迁进插件需要单独设计迁移排序、备份与保留。
 
 ### 系统警告（迁移 045）
 
@@ -231,7 +231,7 @@ Alarm 是 `plugin_id = 'alarm'` 的任务投影。`long_tasks.created_by_user_id
 
 Invocation 重放不录制或读取模型请求副本：它从 `invocation_messages` 的开场 Bucket 冻结快照与可证明在当时已入库的公开历史重建场景，使用当前配置的 prompt、模型与工具定义；不读取 `context_messages` 的私有推理或工具历史，也不复制跨 Invocation 的完整 Context。具体边界见 [admin-panel.md](admin-panel.md#invocation-重放) 与 [`scene/index.ts`](../src/context/scene/index.ts)。因此关闭调试录制或清除报文不影响场景重建，在线留存清理仍会使来源或媒体不可用。迁移 `030` 删除迁移 `029` 引入的旧 `model_calls.replay_input_json` 列及其历史内容，不转换为新快照；其余调用审计、工具/发送记录、用量与公开消息快照保留。沿用现有迁移前备份与事务，不启用新的常驻数据录制。Developer 清除端点只分批把 `model_calls.request_json` / `response_json` 置为 `NULL`，不删除行、不改变关联或 retention，也不触碰 `host_sends` 的同名字段；不执行 `VACUUM`，不修改旧备份。
 
-`side_effect_started` 和 `outcome_unknown` 用于阻止不可逆 Tool 的盲目重试。审计记录应保留稳定错误码；不要依赖解析自由文本错误。图片交付去重直接读这份发送台账：同一 Conversation 与 generation 下，只有 `success` 且带 `message_no` 的 `request_json.asset_ids` 算已交付；`pending`、`outcome_unknown` 按未决处理，已成功的旧发送若带 `asset_ids_unknown` 也不能证明具体交付集合，不能当作可重发。
+`side_effect_started` 和 `outcome_unknown` 用于阻止不可逆 Tool 的盲目重试。审计记录应保留稳定错误码；不要依赖解析自由文本错误。图片交付去重直接读这份发送台账：同一 Conversation 与 generation 下，只有 `success` 且记录了宿主原生消息号（Telegram 行取 `message_no`，房间行取 `response_json.message_id`，见 `src/store/image-delivery.ts`）的 `request_json.asset_ids` 算已交付；`pending`、`outcome_unknown` 按未决处理，已成功的旧发送若带 `asset_ids_unknown` 也不能证明具体交付集合，不能当作可重发。
 
 Reply 去重也复用 `host_sends`：以 `conversation_id` + `request_json.reply_to_message_id` 为键，`success`、`pending`、`outcome_unknown` 均阻止新的 Reply，明确 `error` 可再尝试。迁移 `033` 只为这三种状态建立非唯一表达式索引，不删除或改写既有重复发送；查重与 pending 占位在同一 IMMEDIATE 事务内完成，不新增独立台账。去重随发送审计的在线保留窗口清理，不受 Context GC/重建影响。`agent.allow_reply_message_multiple_times: true` 时整体跳过这一查重（不做查询、不拒绝，也不新增独立记录）；它只放开按消息的 Reply 去重，图片 generation/asset 交付去重与结果未知保护仍以 `request_json.asset_ids` / `asset_ids_unknown` 在 `host_sends` 上照常执行。
 
@@ -265,7 +265,7 @@ Admin 侧的 `admin_users`/`admin_sessions` 语义见 [admin-panel.md](admin-pan
 
 - SQLite 整数 ID 在 TypeScript 中使用 `bigint`。
 - Telegram Chat/Message ID 进入 JSON 快照时字符串化，避免超出 JavaScript 安全整数。
-- 允许的 `telegram_updates` 行保存完整 `raw_json`，且不再随在线窗口清理；被拒绝的行只保存 Chat 类型、接收时间与拒绝原因。
+- 允许的 `telegram_updates` 行保存完整 `raw_json`，且不再随在线窗口清理；被拒绝的行不保存 `raw_json`，只保存 `update_id`、Telegram `chat_id`、Chat 类型、接收时间与拒绝原因。
 - 读取 `snapshot_json`、`telegram_json`、`metadata_json` 时必须在使用前校验结构。
 
 ## 图片生成域（迁移 024）
@@ -281,13 +281,16 @@ Admin 侧的 `admin_users`/`admin_sessions` 语义见 [admin-panel.md](admin-pan
 
 ## 保留清理
 
-`purgeExpiredData` 由 `serve` 在启动时调用一次、之后每 24 小时调用一次（读取当前发布的 `retention.online_days`，失败只记结构化日志不中断进程），`backup` 也在备份前调用它。清理仅删除已完成终态和不再被活跃引用的数据：
+`purgeExpiredData` 由 `serve` 在启动时调用一次、之后每 24 小时调用一次（读取当前发布的 `retention.online_days`，失败只记结构化日志不中断进程），`backup` 也在备份前调用它。逐条语句以 `src/store/store.ts` 的 `purgeExpiredData` 为准；除了把超出窗口的 held 房间输入标为 `expired`，它只删除已完成终态和不再被活跃引用的数据：
 
 - 已过期的 `memo_pad_entries`（按自身 TTL，不参与在线保留窗口）；`purgeExpiredData` 删除的是行，`memo_blobs` 的行与文件由随后的 `MemoBlobStore.sweep()` 按引用清理（服务启动时也会执行一次）。
 - 已过期的 `conversation_attention` 注意力窗口行（窗口过期即无意义，不参与在线保留窗口）。
 - 终态 Invocation/Send/Bucket 等审计与调度行；`bucket_decisions` 没有独立的清理语句，随被删除的 `buckets` 行级联消失。
 - **聊天记录永不按在线窗口清理**：`messages`、`message_revisions` 与 `media` 只在 Chat 被显式删除时级联删除；`telegram_updates` 也不再按窗口清理。`purgeExpiredData` 不再删除或匿名化它们，因此 `read_group_messages` 始终能回溯。
-- 删除无引用 Sender、过期普通图片分析、无 `invocation_id` 的非 pending 模型调用（Doctor 与 Tool Model）与旧 `daily_usage` 日期。
+- 删除无引用 Sender、过期普通图片分析、所有无 `invocation_id` 的非 pending 模型调用（不分 `role`，如 `doctor`、`tool`、`vision_sticker`、`mouthpiece`）与旧 `daily_usage` 日期。
+- 删除已结束（非 `running`）且 `started_at` 早于窗口的 `group_memory_runs`。
+- 删除 `created_at` 早于窗口的 `recurring_alarm_firings`，但对应任务仍 waiting 或回执仍 `pending`/`claimed` 的行保留（见「循环闹钟」）。
+- 消息 `received_at` 早于窗口且仍为 `held` 的房间输入（`playground_inputs`）改为 `expired`：只改状态，不删行、不置空 `message_id`，消息本身也保留。
 - Sticker 长期视觉索引不按普通图片策略删除。
 - `long_tasks` 的 waiting 行及 pending/claimed `task_receipts` 永不因 online cutoff 删除；任务终态且 receipt 已 handled/suppressed 后才随在线窗口一起清理。
 - `context_refs` 中 `expires_at <= now` 的行（TTL 到期即删，与在线保留窗口无关）。
@@ -311,7 +314,7 @@ node src/cli.ts backup --config dev-data/config.jsonc
 4. 非 Windows 系统将临时文件设为 `0600`。
 5. 原子 rename 为 `surowan-<timestamp>-<uuid>.sqlite`。
 6. `<data_dir>/images` 存在时，整目录复制为旁路快照 `surowan-<timestamp>-<uuid>.images/`。原图与 Memo Blob（`images/memo-blobs/<chatId>/`）都是归档数据而非媒体缓存，不进 SQLite，因此备份必须成对携带；SQLite 快照与目录复制之间没有跨存储原子性，快照点之后提交的行可能引用晚于复制点的文件。
-7. 按修改时间保留 `retention.backup_copies` 份，SQLite 副本与其 `.images/` 快照成对轮换删除。
+7. 按修改时间保留 `retention.backup_copies` 份，SQLite 副本与其 `.images/` 快照成对轮换删除；这一步对备份目录里所有 `.sqlite` 统一计数，`pre-migration-*` 副本也占名额、也会被删（只有迁移时的轮换限定在 `pre-migration-*` 之间）。
 
 仓库不自带定时调度；定期备份由宿主机 cron 等外部调度运行，见[运维：Docker 部署](operations.md#docker-部署)。恢复或复制前应额外运行 `PRAGMA integrity_check`；当前备份命令不替代恢复演练。
 
