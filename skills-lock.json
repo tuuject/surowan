@@ -17,6 +17,22 @@
       "computedHash": "0de6639289b481d82ca1fb5654024244f5416613d9fa93f2ad8b29c808dfa953",
       "via": "."
     },
+    "tuu-create-feature": {
+      "source": "tuuject/skills",
+      "ref": "v0.4.0",
+      "sourceType": "github",
+      "skillPath": "skills/tuu-create-feature/SKILL.md",
+      "computedHash": "fa42591a7e4e6a026989aa6e1df0ed7743a093385c783b910d8276751ebb805c",
+      "via": "."
+    },
+    "tuu-review-design-prd": {
+      "source": "tuuject/skills",
+      "ref": "v0.4.0",
+      "sourceType": "github",
+      "skillPath": "skills/tuu-review-design-prd/SKILL.md",
+      "computedHash": "bfd693c9212bfd2c736741648edc472ab67b5f5c71b05479d3b4244de8dece11",
+      "via": "."
+    },
     "tuu-write-devlog": {
       "source": "tuuject/skills",
       "ref": "v0.4.0",

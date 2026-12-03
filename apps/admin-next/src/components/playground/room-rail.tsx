@@ -242,7 +242,15 @@ export function RoomRail({
                   return (
                     <li key={member.id}>
                       {member.is_bot ? (
-                        <div className={css({ display: 'flex', alignItems: 'center', gap: '2', paddingInline: '4', h: '36px' })}>
+                        <div
+                          className={css({
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '2',
+                            paddingInline: '4',
+                            h: '36px',
+                          })}
+                        >
                           {content}
                         </div>
                       ) : (
