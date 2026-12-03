@@ -2,7 +2,7 @@
 
 ## 进程组成
 
-Surowan 当前由 Local Monolith Adapter 运行成单进程 Node.js 服务。`src/adapters/local-monolith/runtime/index.ts` 负责装配以下组件：
+Surowan 当前由 Local Monolith Adapter 运行成单进程 Node.js 服务。`src/adapters/local-monolith/runtime/index.ts` 是组合根，只编排启动与关闭各阶段；组件实际在 `runtime/serve.ts`、`serve-run.ts` 与 `serve-run-admin.ts` 中构造。下图只列主要组件，共享服务的完整清单以 `runtime/serve.ts` 的 `ServeServices` 为准（例如图中没有的 `SleepingService`、`RecurringAlarmService` 与 Playground 宿主的 `PlaygroundIngress`/`PlaygroundStore`）：
 
 ```text
 Config + SecretStore
@@ -24,14 +24,14 @@ Config + SecretStore
         └─ ImageService（packages/image-service 核心；单 Worker 图片生成，原文件存 <data_dir>/images）
 ```
 
-启动顺序有语义：先加载并校验配置与权限，再取得单实例锁、迁移数据库、装配 Runtime 与宿主；Telegram 连接由连接管理器在 Runtime 就绪后启动，停用、网络异常或配置异常都只更新连接状态，不阻止进程继续启动；连接成功时同步 Sticker Set、排空 pending updates 并按 Conversation 创建 startup catch-up Invocation。最后启动 MCP Client、Scheduler 与 Admin Panel（同一 AdminServer 同时承载 `/api` 与 `/mcp`），然后等待关闭信号。启动时加载的配置是 active 配置的起点：运行期只有白名单字段可以被 `ConfigReloader` 应用到当前进程，其余字段仍要重启，见 [配置：运行时配置热更新](configuration.md#运行时配置热更新)。关闭时停止 Telegram 连接，先停 Admin Panel/MCP 再等待 Scheduler（最多 30 秒），随后停止 Image worker（在数据库连接关闭之前落地中断标记），停止 Sticker/MCP 服务，关闭数据库并释放锁。
+启动顺序有语义：先加载并校验配置与权限，再取得单实例锁、迁移数据库、装配 Runtime 与宿主；Telegram 连接由连接管理器在 Runtime 就绪后启动，停用、网络异常或配置异常都只更新连接状态，不阻止进程继续启动；连接成功时同步 Sticker Set、排空 pending updates 并按 Conversation 创建 startup catch-up Invocation。最后依次启动 MCP Client、Scheduler、群聊记忆的 sleeping worker 与 Admin Panel（同一 AdminServer 同时承载 `/api` 与 `/mcp`），然后等待关闭信号。启动时加载的配置是 active 配置的起点：运行期只有白名单字段可以被 `ConfigReloader` 应用到当前进程，其余字段仍要重启，见 [配置：运行时配置热更新](configuration.md#运行时配置热更新)。关闭时先停止 Telegram 连接（long polling、Sticker worker 与 Telegram 的 typing 随之停止），再停 Admin Panel（连同 `/mcp`），然后等待 Scheduler（最多 30 秒），停止群聊记忆的 sleeping worker 并清空各宿主的 typing 状态，随后停止 Image worker（在数据库连接关闭之前落地中断标记），停止 MCP Client，关闭数据库并释放锁。
 
 ## Runtime 与宿主边界
 
 `src/orchestration/runtime.ts` 的 `createCoreRuntime` 接收已经准备好的业务 Store、运行时配置、模型与工具工厂、SecretStore、只读 SystemResources 与一份「本进程能承载的宿主」映射（`hosts`：一个或两个 `ImHost`），统一创建 ConversationRuntime、AgentRuntime、LongTaskService 与 BucketScheduler。装配本身不读取配置或资源目录，不启动 Scheduler，也不取得进程锁；初始化、启动、停止和释放依赖由宿主负责。它复用原有调度和执行实现，不引入第二套 Bucket/Invocation 状态机。——映射里的键同时也是 Scheduler 的处理范围：它只 recover/due/launch/skip 这些宿主的 Invocation、Bucket 与回执，其它宿主的工作保持原样。`serve` 每个进程都同时绑定 telegram 与 playground 宿主；Telegram 停用、网络异常或配置异常时 Scheduler 只放行 Playground 工作，Telegram 的 Invocation、Bucket 与回执不 launch、不 claim、不跳过。唯一例外是 Scheduler 启动时的一次崩溃恢复：它按静态宿主范围收掉上个进程留下的 running/queued 工作（`process_restart`/`recovery_age`），否则死进程的 running 行会永远堵住该 Chat（见 [operations.md](operations.md#telegram-停用)）。`ImHost` 按 Conversation 的 `host_kind` 选择，缺项时投递明确失败而不是落到另一个平台上。
 
 - `src/store/store.ts` 的 `BusinessStore` 只暴露 ORM 与 IMMEDIATE transaction；业务查询与审计 helper 留在共享层。SQLite 打开、PRAGMA、迁移、备份、checkpoint/close 与 ServeLock 位于 `adapters/local-monolith/database.ts`。
-- `platform/config/index.ts` 保留配置类型，Schema、默认值解析与纯校验在 `platform/config/schema*.ts`、`platform/config/resolve.ts`、`platform/config/semantics.ts`、`platform/config/validate.ts`；`platform/runtime-config.ts` 管理源无关的快照发布。JSONC、权限、相对路径、Prompt 文件读取和配置写回/热重载归 `adapters/local-monolith/config/`。Bot 命令与 Admin Panel 只依赖 `platform/config/write.ts` 的契约（`BotCommandConfigWriter`、`ConfigController`、`ConfigEdit`/`secretEdit`），由 adapter 的 `ConfigReloader` 实现并在装配时注入；业务模块不导入 `adapters/local-monolith`，例外仅限宿主侧入口（`cli.ts`、`doctor.ts`、`tui/`、离线 `admin-account` 的 `ingress/admin/account.ts`）。
+- `platform/config/index.ts` 保留配置类型，Schema、默认值解析与纯校验在 `platform/config/schema*.ts`、`platform/config/resolve.ts`、`platform/config/semantics.ts`、`platform/config/validate.ts`；`platform/runtime-config.ts` 管理源无关的快照发布。JSONC、权限、相对路径、Prompt 文件读取和配置写回/热重载归 `adapters/local-monolith/config/`。Bot 命令与 Admin Panel 只依赖 `platform/config/write.ts` 的契约（`BotCommandConfigWriter`、`ConfigController`、`ConfigEdit`/`secretEdit`），由 adapter 的 `ConfigReloader` 实现并在装配时注入；业务模块不导入 `adapters/local-monolith`，例外仅限宿主侧入口（`cli.ts`、`doctor.ts`、`tui/`、离线 `admin-account` 的 `ingress/admin/account.ts`、`pairing`/`clients` 服务端 CLI 的 `ingress/admin/clients/cli.ts`）。
 - `platform/system-resources.ts` 定义只读资源契约和 URI 解析；目录扫描、Skill frontmatter 校验和文件读取由 `adapters/local-monolith/system-resources.ts` 的 FileSystemResources 承担。AgentRuntime 和 ReplayRunner 必须显式接收资源，不再隐式扫描目录。
 - `platform/recurring-schedule.ts` 定义循环闹钟的 cron 方言白名单、上限与 `RecurringScheduleEngine` 契约（纯函数，无 IO）；`adapters/local-monolith/recurring-schedule.ts` 用 croner 实现它，是全仓唯一引用 `croner` 的文件（`test/recurring-alarms/schedule.test.ts` 断言这一点），在 `runtime/serve.ts` 装配时注入 `RecurringAlarmService`。唤醒只依赖持久化的 `recurring_alarms.next_fire_at`，不依赖引擎：本地由 Scheduler 循环读它，换成别的宿主（例如 Cloudflare Durable Object alarm）时可以直接用同一列定时，只需另写一个引擎实现。方言在 platform 层固定，换引擎算出的时间不变。
 
@@ -50,7 +50,7 @@ IM Host 身份与能力按下面几层解耦，全部以 `HostKind` 为轴。`sr
 
 ### 新增一个 Host 的固定清单
 
-`HostKind` 仍只有 `telegram` 与 `playground` 两个值，本轮没有接入第三个 Host。将来接 Discord 类 Host 时按下面的固定清单走：每一项都由类型系统（`Record<HostKind, …>`、`never` 分派的穷举 `switch`）或边界测试强制，漏一处 `pnpm run check` / 对应边界测试就失败。
+`HostKind` 仍只有 `telegram` 与 `playground` 两个值，本轮没有接入第三个 Host。将来接 Discord 类 Host 时按下面的固定清单走。只有一部分由类型系统（`Record<HostKind, …>`、`never` 分派或不留 default 的穷举 `switch`）强制，漏了 `pnpm run check` 就失败：第 1 项 `HOST_KINDS` 是源头，第 2、4–7 项，第 3 项 `projection.ts` 与 `resolveBucketTiming` 的分支，第 8 项按 trait 的分派，第 9 项 `runtime/serve.ts` 里 `isHostReady` 的 switch。其余靠人工核对：第 3 项的配置 Schema 段；第 8 项的 `downloaders` 与第 9 项的 `hosts` map 都是 `Partial<Record<HostKind, …>>`，`runtime/serve.ts` 的 `servedHosts` 是手写数组，漏注册只会在运行期报错（`hostFor` 的 `no "<kind>" host is bound to this process`，或 `createCoreRuntime` 发现 `LongTaskService` 与 `hosts` 的宿主集合不一致）；第 10–13 项没有自动检查，现有边界测试只匹配 `telegram`/`playground` 字面量，不会发现新 Host 的遗漏。
 
 1. `src/platform/im-host/identity.ts`：`HOST_KINDS` 加元组成员；`wireChatId` 的分派加一条 case（决定投递时往线上写宿主原生 ID 还是内部 chat id）。
 2. `src/platform/host-profile.ts`：`PROFILES` 加一条 `HostExecutionProfile`（chatSource、intake、deliveryRecord、mediaSource、connection、mediaRead、stickers、mcp、sleep、budgetScope、budgetBypass、hiddenSkills、snapshotFormat、wording 逐项给出，不继承别的 Host 的值）。
@@ -112,7 +112,7 @@ Pi Agent（按 Conversation 缓存，播种自 canonical history）
 send Tool → Telegram API → 审计
 ```
 
-每个 Conversation 持有一份持久化的 **Conversation Context**（`conversation_contexts` + `context_messages`）：它是 canonical history，进程重启与 Agent 缓存驱逐都不影响它。Pi Agent 实例按 Conversation 缓存在 `ConversationRuntime` 里，启动时从 canonical history 播种，是**可丢弃的缓存**而不是事实源。一次 Invocation 是一个运行窗口——期间可以注入多批新消息、多次调用模型与 Tool、多次 `send`——但 Invocation 最终仍会结束，Context 保留到下一次。Context 的增长由 checkpoint + 丢弃式 GC 控制（见 [Context 生命周期](telegram-agent-flow.md#context-生命周期)），没有 summarization 或 compaction。Conversation 级短期记忆（`memories`）随每一批注入，按创建时间升序排列在注入块内，TTL 到期或 Agent 主动删除后消失。
+每个 Conversation 持有一份持久化的 **Conversation Context**（`conversation_contexts` + `context_messages`）：它是 canonical history，进程重启与 Agent 缓存驱逐都不影响它。Pi Agent 实例按 Conversation 缓存在 `ConversationRuntime` 里，启动时从 canonical history 播种，是**可丢弃的缓存**而不是事实源。一次 Invocation 是一个运行窗口——期间可以注入多批新消息、多次调用模型与 Tool、多次 `send`——但 Invocation 最终仍会结束，Context 保留到下一次。Context 的增长由 checkpoint + 丢弃式 GC 控制（见 [Context 生命周期](telegram-agent-flow.md#context-生命周期)），没有 summarization 或 compaction。短期记忆来自 Memo Pad 的短期条目（`memo_pad_entries`，按 Chat 隔离、同一 Chat 的 Topic 共用）：需要刷新的批次（首批、Context 重建、上一份列表已被 GC 淘汰或显式请求刷新）注入按创建时间升序的完整列表，其余批次只在有变化时注入增量（`context/memo-pad/injection.ts`）；条目到期或被删除后不再出现。
 
 ## 隔离的历史场景重建
 
@@ -124,7 +124,7 @@ Admin 的 Invocation 重放是新的内存 Agent 循环，不是生产 Conversat
 
 | 层 | 职责 |
 | --- | --- |
-| `adapters/local-monolith/` | 本地单体宿主：`runtime/index.ts` 进程装配、配置文件 I/O 与热重载、SQLite 连接/迁移/备份/ServeLock、`system:///` 目录加载 |
+| `adapters/local-monolith/` | 本地单体宿主：`runtime/` 进程装配（`index.ts` 编排各阶段，`serve*.ts` 构造组件）、配置文件 I/O 与热重载、SQLite 连接/迁移/备份/ServeLock、`system:///` 目录加载 |
 | 宿主入口（`src/` 根文件与 `tui/`） | CLI、诊断、配置向导 |
 | `ingress/` | 外部输入边界：`telegram-ingestion/`（Telegram Update 边缘与 `catch-up/` 追赶）、`intake/`（宿主中立入库）、`playground.ts`（房间放行）、Admin Panel HTTP、认证与审计查询 |
 | `orchestration/` | Bucket → Invocation 状态转换、调度与并发、Agent 运行循环、Bot 命令 |
@@ -145,7 +145,7 @@ Admin 的 Invocation 重放是新的内存 Agent 循环，不是生产 Conversat
 - 不是所有 Agent Tool 都在 `capabilities/`：`zzz` 定义在 `store/sleep.ts`，Memo Pad 的 `search_memory`/`read_memory` 原语在 `context/memo-pad/tools/read.ts`、写能力在 `tools/write.ts`，`web_fetch` 在 `plugins/web-fetch/`，Alarm 在 `plugins/alarm/`，辞典三件套在 `plugins/dictionary/`，各自与所属状态放在一起。找某个 Tool 的实现时按名字 grep，别只翻 `capabilities/`。
 - `store/long-tasks/index.ts` 持久化 plugin/Conversation 绑定的任务及唯一完成回执；timer 任务和外部 `complete`/`fail` 都写入同一套终态/receipt，未实现通用后台 executor、running/progress 或 retry。`store/invocation-snapshot.ts` 是 Invocation 消息快照的冻结边界；`orchestration/invocation-queue/index.ts` 负责 Bucket/receipt → Invocation 的同步状态转换、attach、恢复与 Startup Catch-up。这两个名字容易和 `scheduler/index.ts` 混淆——Scheduler 是唯一的 timer、回执投递、事件循环与并发驱动。
 - `platform/invocation-context.ts` 是无依赖的叶子类型模块，存在的唯一目的是打断 import 环，不要往里加逻辑；它同时定义 `CapabilityRefResolver`（引用解析边界）与 `InvocationContextState`（一次运行中可被新批次刷新的可变上下文）。
-- `adapters/local-monolith/config/reload.ts` 的 `ConfigReloader` 是配置热更新的唯一入口：`reloadFromFile()`、`setAgentModel()`（全局默认）与 `setChatModel()`/`resetChatModel()`（单个 Chat 的模型覆盖写入与清除）把 `config.jsonc` 中白名单字段的变化发布到 `RuntimeConfigurationStore`（generation + 1），其余字段只报告为待重启。每次发布都带着这一代的模型注册表（`platform/providers.ts` 的 `buildModelRegistry`）：连接字段没变且被引用 SecretRef 值摘要（内存中的 SHA-256）没变的 Provider 沿用进程里已有的对象，新增、连接变化或 keychain 轮换的 Provider 重新解析 SecretRef，所以一次 reload 会重建注册表并把注册表与配置一起发布。白名单只定义在 `platform/config/diff.ts`；写配置文件走 `adapters/local-monolith/config/file.ts`（保留注释，先写同目录临时文件并校验再 rename；带 Secret 的写入把明文放进同目录的 keychain `key.json`，见 `platform/keychain.ts`）。语义见 [配置：运行时配置热更新](configuration.md#运行时配置热更新)。
+- `adapters/local-monolith/config/reload.ts` 的 `ConfigReloader` 是配置热更新的唯一入口：`reloadFromFile()`、`setAgentModel()`（全局默认）与 `setChatModel()`/`resetChatModel()`（单个 Chat 的模型覆盖写入与清除）把 `config.jsonc` 中白名单字段的变化发布到 `RuntimeConfigurationStore`（generation + 1），其余字段只报告为待重启。每次发布都带着这一代的模型注册表（`platform/providers.ts` 的 `buildModelRegistry`）：连接字段没变且被引用 SecretRef 值摘要（内存中的 SHA-256）没变的 Provider 沿用进程里已有的对象，新增、连接变化或 keychain 轮换的 Provider 重新解析 SecretRef，所以一次 reload 会重建注册表并把注册表与配置一起发布。白名单的路径表与 `classify` 只定义在 `platform/config/diff-merge.ts`（`HOT_PATHS`、`HOT_PREFIXES`、`OUTSIDE_SERVE_PATHS`）；`diff.ts` 的 `mergeChats`/`mergeChat`、`mergeSystemPromptFile` 与 `diff-providers.ts` 的 `mergeProviders` 另有不经 `classify`、直接记为热的分支（Chat 增删与模型覆盖等字段、Prompt 文件、Provider 与模型增删改）。写配置文件走 `adapters/local-monolith/config/file.ts`（保留注释，先写同目录临时文件并校验再 rename；带 Secret 的写入把明文放进同目录的 keychain `key.json`，见 `platform/keychain.ts`）。语义见 [配置：运行时配置热更新](configuration.md#运行时配置热更新)。
 
 ### 目录组织
 
@@ -174,7 +174,7 @@ Admin 的 Invocation 重放是新的内存 Agent 循环，不是生产 Conversat
 ## 恢复与节拍
 
 - 进程启动时恢复未完成 Bucket/Invocation。
-- 小于 5 分钟的工作可重新排队；更旧工作标记为过期或恢复失败，避免无限重放。
+- 上个进程留下的 running Invocation 与 Bucket 不论年龄一律关闭为 `aborted`（已开始副作用的为 `outcome_unknown`），原因 `process_restart`；带 claimed 回执的 queued Invocation 及其 Bucket 同样以 `process_restart` 关闭，绝不重放。5 分钟阈值（`invocation-queue/index.ts` 的 `RECOVERY_MAX_AGE_MS`）只作用于剩下的 collecting/queued Bucket，按 `first_received_at` 计算：超龄的以 `recovery_age` 过期（连同其 queued Invocation），未超龄的照常进入调度；这一步只对 `intake` 为 `bucket` 的宿主生效。实现见 `orchestration/invocation-queue/recovery.ts`。
 - Scheduler 先完成到期 timer 任务，再原子 claim pending 完成回执并创建独立 Bucket，按会话状态附加到运行中的 Invocation 或排队新 Invocation；任务完成不等于聊天已处理。进程恢复时所有 claimed receipt 都关闭为 handled/`outcome_unknown`，绝不退回 pending 或重放。
 - 同一 Chat 最多一个 running Invocation；完成回执可与普通 Invocation 同时 queued，启动时回执优先，但不会并行执行。若同一 Conversation 的运行仍接受注入，回执使用自己的空 Bucket attach 到该 Invocation；同一 Invocation 可有多个 receipt，跨 Topic 仍维持 Chat 级串行。Bucket deadline 只会被往后推、从不提前裁剪，完整节拍规则见 [会话节拍与 Bucket](telegram-agent-flow.md#会话节拍与-bucket)。
 - attach 到运行中 Invocation 但从未注入的 Bucket 在运行结束时重新排队成新 Invocation，不会被静默丢弃。

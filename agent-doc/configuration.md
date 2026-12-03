@@ -14,8 +14,8 @@ Surowan 使用严格 JSONC 配置。Schema 位于 `src/platform/config/` 的 `sc
 - MCP（`mcp.servers` 与每个 Chat 的 `mcp` 绑定）、Sticker Set 与Prompt、Provider（含连接字段与模型列表）、agent 模型与 vision 模型、`agent` 段的全部字段、已有 Chat 的 `provider`/`model`/`thinking_level` 覆盖、**新增或删除 Chat** 等白名单字段可用 Admin「Apply config file」或 `/model` 热应用（删除会停掉该 Chat 的运行，但保留数据）；修改 Topic 范围仍需重启，`data_dir`/`paths` 与 `admin.*` 同样如此。
 - 相对 `data_dir`/`paths` 按服务当前工作目录解释；Docker 镜像的工作目录是 `/app`。
 - Prompt 文件路径（`system_prompt_file`、`instructions_file`）相对于配置文件所在目录解释；修改文件内容同样会改变 `config_hash`。
-- Prompt 文件按原始字节参与哈希，`RawConfig` 的 `agent.system_prompt` 与 Chat `instructions` 也保留 HTML 注释原文；剔除注释只发生在 `composeAgentPrompt` 组装 Agent system prompt 时，纯注释改动会改变 `config_hash`，但不改变组装出的 system prompt。
-- 非 Windows 系统上 `serve`、`doctor`、`admin-account` 与所有配置写入都要求配置文件 `0600`、父目录 `0700`；`check-config` 只做 Schema、语义与引用校验，不检查权限。
+- Prompt 文件去掉开头的 UTF-8 BOM 后按原文（含 HTML 注释）参与哈希，`RawConfig` 的 `agent.system_prompt` 与 Chat `instructions` 也保留 HTML 注释原文；剔除注释只发生在 `composeAgentPrompt` 组装 Agent system prompt 时，纯注释改动会改变 `config_hash`，但不改变组装出的 system prompt。
+- 非 Windows 系统上 `serve`、`doctor`、`admin-account`、`pairing`、`clients` 与所有配置写入都要求配置文件 `0600`、父目录 `0700`；`check-config` 只做 Schema、语义与引用校验，不检查权限。
 
 验证命令：
 
@@ -38,9 +38,9 @@ node src/cli.ts check-config --config dev-data/config.jsonc
 
 ## 运行时配置热更新
 
-`serve` 启动时读取一次配置，但白名单字段可以在运行中应用：Admin Panel 的「Apply config file」按钮（`POST /api/config/apply`）、Models / Chats / Harness tuning / Telegram 页保存，以及 Telegram `/model`、`/ignoreme`、`/unignoreme` 都会重新读取 `config.jsonc` 并把白名单字段的变化发布到当前进程。没有文件系统 watcher——手改文件后必须显式应用才生效。
+`serve` 启动时读取一次配置，但白名单字段可以在运行中应用：Admin Panel 的「Apply config file」按钮（`POST /api/config/apply`）、Models / Chats / Harness tuning / Telegram 页保存，以及 Telegram `/model`、`/effort`、`/allowlist`、`/ignoreme`、`/unignoreme` 都会重新读取 `config.jsonc` 并把白名单字段的变化发布到当前进程。没有文件系统 watcher——手改文件后必须显式应用才生效。
 
-热更新白名单（`src/platform/config/diff.ts` 是唯一定义处，未列出的字段一律按 restart 处理；新增字段默认 restart）：
+热更新白名单（`src/platform/config/diff-merge.ts` 是唯一定义处：`HOT_PATHS`、`HOT_PREFIXES`、按 Chat 的正则与 `OUTSIDE_SERVE_PATHS` 经 `classify` 分类；不经 `classify`、直接记为热的分支在 `diff.ts`（Chat 的新增与删除在 `mergeChats`，已有 Chat 的 `instructions_file`、`provider`/`model`/`thinking_level`、`ignored_user_ids`、`dictionary_injection_mode` 在 `mergeChat`，`agent.system_prompt_file` 在 `mergeSystemPromptFile`）与 `diff-providers.ts`（Provider）。未列出的字段一律按 restart 处理；新增字段默认 restart）：
 
 | 路径 | 说明 |
 | --- | --- |
@@ -48,8 +48,8 @@ node src/cli.ts check-config --config dev-data/config.jsonc
 | `agent.system_prompt_file` | 路径或文件内容变化都算；内容变化会重建每个 Conversation 的 Context；可在面板编辑并保留版本历史 |
 | `models_dev`、`models_dev.api_url` | 面板添加模型时查询元数据的目录地址；每次查询都读当前发布的配置，缓存按地址分开，改动后下一次查询即生效 |
 | `developer`、`developer.record_model_payloads`、`developer.record_agent_thinking`、`developer.agentation` | 可选节/字段的增删都热应用，缺省为 `false`；每次模型调用读取当前开关，关闭时后续快照回调停止写入。`record_model_payloads` 开启时会在看板与警告页持续产生常态警告；`agentation` 由每次 `GET /api/auth/session` 读取运行值 |
-| 其余全部 agent 字段（逐项列在 `HOT_PATHS`，`agent.context.*` 与 `agent.rate_limits.*` 按前缀）：`thinking_level`、`context_stop_ratio`、`send_max_text_length`、`send_disallow_blank_lines`、`send_nudge_enabled`、`send_barrier_enabled`、`allow_reply_message_multiple_times`、`send_duplicate_guard_enabled`、`send_empty_text_strategy`、`send_empty_text_fallback_texts`、`daily_budget.max_tokens`、`max_concurrency`、`history_messages`、`context.*`、`rate_limits.*`。除模型选择与 Prompt 外都可在 Admin「Harness tuning」页编辑 | 下一次 Invocation 使用新值；运行中的 Invocation 继续用它启动时的快照。例外都在运行期读取当前发布的配置：`daily_budget.max_tokens`（调低后下一次模型调用立即被拦截）；`context.ref_ttl_hours`（发布之后签发或续期的引用使用新 TTL，已签发引用保留原到期时间）；`context.agent_cache_size`（下一次缓存 agent 时按新上限逐出，调小不丢历史） |
-| `telegram.chats`（**新增或删除** Chat，整项 `{ id, … }`） | 立即生效：ingestion 白名单、参与策略注册表与 `resolveChatConfig` 都读发布后的配置并按代数重建/直读，无需重启。删除还会在发布时停止该 Chat 的 running Invocation 与长任务（`chat_removed`）并强制其 Memo 列表刷新，但**不删除**已存数据（面板的 Admin 删除才删）。已有 Chat 的其它字段修改与 Topic 范围仍是 restart |
+| 其余全部 agent 字段（逐项列在 `diff-merge.ts` 的 `HOT_PATHS`，`agent.context.*` 与 `agent.rate_limits.*` 按前缀）：`thinking_level`、`context_stop_ratio`、`send_max_text_length`、`send_disallow_blank_lines`、`send_nudge_enabled`、`send_barrier_enabled`、`allow_reply_message_multiple_times`、`send_duplicate_guard_enabled`、`send_empty_text_strategy`、`send_empty_text_fallback_texts`、`daily_budget.max_tokens`、`max_concurrency`、`history_messages`、`context.*`、`rate_limits.*`。除模型选择与 Prompt 外都可在 Admin「Harness tuning」页编辑 | 下一次 Invocation 使用新值；运行中的 Invocation 继续用它启动时的快照。例外都在运行期读取当前发布的配置：`daily_budget.max_tokens`（调低后下一次模型调用立即被拦截）；`context.ref_ttl_hours`（发布之后签发或续期的引用使用新 TTL，已签发引用保留原到期时间）；`context.agent_cache_size`（下一次缓存 agent 时按新上限逐出，调小不丢历史） |
+| `telegram.chats`（**新增或删除** Chat，整项 `{ id, … }`） | 立即生效：ingestion 白名单、参与策略注册表与 `resolveChatConfig` 都读发布后的配置并按代数重建/直读，无需重启。删除还会在发布时停止该 Chat 的 running Invocation 与长任务（`chat_removed`）并强制其 Memo 列表刷新，但**不删除**已存数据（面板的 Admin 删除才删）。已有 Chat 只有 `topic_ids`（Topic 范围）与 `timezone` 的修改仍是 restart，其余字段见下面各行 |
 | `telegram.chats[<id>].instructions_file` | 仅限两边都存在的 Chat；路径或内容变化都算；可在面板编辑并保留版本历史（Chat 尚无该字段时由面板创建） |
 | `telegram.chats[<id>].provider` / `.model` / `.thinking_level` | 仅限两边都存在的 Chat 的按群模型覆盖（语义与校验见「Telegram Chat 与 Topic」）；删除 Chat 见 `telegram.chats` 一行（热移除并停跑） |
 | `telegram.chats[<id>].ignored_user_ids` | 增删字段、替换或清空列表都热应用；下一条实时/启动追赶 Update 使用新名单，不追溯删除已有 Message 或 Context。成员可用 `/ignoreme`、`/unignoreme` 写入或移除自己的 ID |
@@ -62,19 +62,19 @@ node src/cli.ts check-config --config dev-data/config.jsonc
 | `telegram.bucket_window_seconds`、`telegram.bucket_max_seconds`、`telegram.bucket_bump_seconds` | Bucket 节拍。ingestion 开新 Bucket 时读一次当前发布值，写进该 Bucket 行的 `window_seconds` / `max_seconds` / `bump_seconds`（迁移 `057`）；之后的消息延长与三处推迟（轮结束、Scheduler 轮中途、运行结束）都只读这一行。因此修改只作用于之后新开的 Bucket，正在收集的 Bucket 按开桶时的节拍走完，运行中 Invocation 的配置快照也不会替它决定窗口。与 `agent.context.idle_grace_seconds` 同为热字段，两者在 candidate 里一起校验。Admin「Telegram」页编辑，见 [admin-panel.md](admin-panel.md#api) |
 | `mcp`、`mcp.servers`（整段；增删 alias、任意字段变化） | MCP 客户端按 alias 对账发布后的配置：新增 alias 连接它，删除 alias 关闭它，字段变化替换该实例，未变化的 alias 不重连（运行中的调用不受影响）。只改 `exposure`/`description`/`skills`（与已废弃的 `required`）不算字段变化：不重连、不切替，下一次 Invocation 生效。被 MCP Server 使用的 keychain 条目轮换时，这些 alias 被视作字段变化并重连（新密钥在重连时解析）；受影响 Chat 的 Conversation 会经历一次切替（fence → abort → 等落定 → 重建 Context → 换实例 → 续跑），规则见 [telegram-agent-flow.md](telegram-agent-flow.md#mcp-tool-与按-chat-绑定)。连不上或校验失败的新实例发布为 `degraded` 并按退避重试，不阻断本次应用 |
 | `telegram.chats[<id>].mcp`（整个绑定列表及其子字段） | 该 Chat 的 MCP 绑定；增删字段都热应用。绑定收窄（少了一个 Tool、被绑定的服务器消失或变化）会停掉该 Chat 的 running Invocation、重建其 Conversation Context 并续跑；纯增宽（新增服务器、新增绑定、更长的 `tools` 列表、只给新暴露的 Tool 加策略）不打断运行，下一次 Invocation 直接拿到更大的集合。绑定写出的 Tool 名必须存在于对应 Server：显式列表在配置校验时检查，`"*"` Server 在发现阶段检查；只改绑定的热应用会拿已连接且未变化的 Server 的发现结果再查一次，写错名字直接拒绝本次应用 |
-| `telegram.admins` | Bot 管理员白名单（`/pause`、`/resume`、`/model`、`/cut_topic`、`/rebuild_context`、`/allowlist` 的唯一事实源）；运行期判定直接读运行中的配置，下一次命令执行就用新列表 |
+| `telegram.admins` | Bot 管理员白名单（管理员命令的唯一事实源；哪些命令只限管理员以 `src/orchestration/bot-commands/catalog.ts` 的 `BOT_COMMAND_CATALOG` 中 `tier: 'admin'` 的条目为准，如 `/pause`、`/model`）；运行期判定直接读运行中的配置，下一次命令执行就用新列表 |
 | `dictionary`（整段，含 `injection_mode`） | 全局辞典注入模式；下一次 Invocation 生效 |
 | `tool_model` | 系统级辅助模型（辞典融合等）。下一次辅助调用使用新选择；运行中的调用继续用它开始时从快照取出的模型。删除该段表示继承全局 Agent 设置 |
 | `providers.<alias>`（新增、删除、改 kind）与 `providers.<alias>.*`（连接字段、模型列表） | Provider 的每个字段都热更新：reload 按新定义重建注册表。模型列表变化只替换该 Provider 的模型；连接字段变化会重新解析它的 SecretRef |
 | `vision.provider`、`vision.model`、`vision.thinking_level`、`vision.max_output_tokens` | 下一次 vision 分析使用新模型与级别；`max_output_tokens` 在构建注册表时与新模型的上限一起校验，并和模型一起在分析开始时从同一份快照取出，等待中发布的新值只影响之后的分析 |
 | `image`（整段：存在性、`credentials`、`models` 及所有子字段） | 图片功能启停与配置都热应用：reload 重新解析 image SecretRef 并原子发布新的图片快照，下一次提交生效；进行中的生成继续用它开始时的凭据快照。段被剥离（结构不合法）或删除都等于禁用，Agent 与 Admin 同步失去图片工具与页面能力，不需要重启 |
 | `web_search`（整段：`enabled`、`engines`、`url_filters`） | 搜索能力与 Skill 的可见性、每次请求读取的配置都在下一次 Invocation / 下一次搜索调用生效。关闭整个功能或禁用所有引擎会立刻 abort 所有运行中的 Invocation（原因 `web_search_disabled`），接下来的消息用重建的 Context 开启新 Invocation；只禁用部分引擎不打断运行，运行中的 Invocation 请求已禁用引擎时由 Tool 通过 steer 提醒模型重新读取引擎列表。每次请求开始即冻结本次引擎、地址、密钥、条数与超时，进行中的请求不受后续修改影响 |
-
+| `telegram.token` | 整个 SecretRef 作为一个值比较（`diff.ts` 的 `mergeTelegram` 不逐个合并 `jar`/`env`/`command`）。token 的增删改、被引用 keychain 条目的轮换都热应用：每次应用都重新解析 token（`reload-apply.ts`），解析结果变化时交给 Telegram 连接管理器（`src/adapters/local-monolith/telegram/index.ts`）。换成新 token 时，管理器先停掉旧实例（收集中与排队的 Telegram Bucket 过期、排队的 Invocation 中止、运行中的 Invocation 被中断，原因 `telegram_stopped`），再用新 token 连接；`getMe` 遇到网络错误按指数退避重试（上限 60 秒），应用本身不等待连接结果。删除 token 或解析为空串即停用 Telegram，取不到值记为连接状态 `config_error`（`token_unreadable`）；两者都会停掉现有实例，但都不让本次应用失败 |
 | `retention.online_days` | `serve` 的周期保留清理在每次运行时读取当前发布的窗口；改动随下一次清理生效（启动时与每 24 小时各一次），`backup` 也读它 |
 
 `outside_serve` 字段（不算已应用也不算待重启）：`paths.backups` 与 `retention.backup_copies`，只由 `backup` 命令和迁移前备份轮换读取。`retention.warning_read_days` 由 `serve` 的警告清理读取，因此和 `retention` 的其它字段不同：它按普通 restart 字段处理，改动后需要重启才生效。
 
-其它所有路径都是 restart：改动会写进文件，但要重启才生效，包括 `telegram.token`、`data_dir`、`paths.database`、`admin.*`、Chat allowlist 中已有 Chat 的修改（新增与删除 Chat、参与策略 `participation`、主动回复 `proactive_reply`、入场闸门 `decision_gate` 是热变更），以及 `instructions_file`、`provider`、`model`、`thinking_level`、`ignored_user_ids`、`dictionary_injection_mode`、`group_memory`、`participation`、`proactive_reply`、`decision_gate` 以外的 Chat 字段，以及 `vision` 的 `max_concurrency`、`prompt_version`、`daily_budget`。
+其它所有路径都是 restart：改动会写进文件，但要重启才生效，包括 `data_dir`、`paths.database`、`admin.*`、已有 Chat 的 `topic_ids` 与 `timezone`（已有 Chat 只有这两项需要重启；新增与删除 Chat 以及已有 Chat 的其余字段都是热变更），以及 `vision` 的 `max_concurrency`、`prompt_version`、`daily_budget`。
 
 **已废弃字段**：`agent.memory_ttl_warning_days`、`agent.send_empty_text_fallback_enabled`、`vision.background_sticker_concurrency` 仅为升级兼容保留——schema 仍接受（标注 `deprecated`），运行时完全不读取：`resolveAgentSection`/`resolveVisionSection` 不把它们带进运行时类型，`send_empty_text_fallback_enabled: true` 也不再推导 `random_text`（缺省策略仍是 `reject`）。唯一定义在 `src/platform/config/deprecated.ts`：`validateFileConfig` 据此输出加载警告（`check-config` 的 `warnings` 与 `serve` 的 `config_warnings` 事件），`assembleRawConfig` 把出现的字段路径写进 `RawConfig.deprecated_fields`，`standingWarnings` 据此发出 `config_fields_deprecated` 常态警告（Admin 警告页列出字段与替代写法）。增删改这些字段按热应用处理——不需要重启，唯一变化是警告随之出现或消失。新废弃字段按同一模式加进 `DEPRECATED_CONFIG_FIELDS` 即可。
 
@@ -90,12 +90,12 @@ node src/cli.ts check-config --config dev-data/config.jsonc
 - vision 分析钉住它开始时的快照：`read_image` 的聊天分析与后台 Sticker 索引在开始时取一次当前配置，用那一份的模型与缓存版本（`<provider>/<model>/prompt-<prompt_version>`）完成这次分析并写入 `media_analyses`。换 vision 模型后聊天图片按新版本重新分析；已经索引的 Sticker 不会重跑，见 [telegram-agent-flow.md](telegram-agent-flow.md)。
 - Prompt 变化（`agent.system_prompt_file` 或 `instructions_file`）改变稳定系统提示的哈希，该 Conversation 的 Context 在下一次运行时重建，见「Conversation Context」。
 - 两层 Prompt（`agent.system_prompt_file` 与 `instructions_file`）可在 Admin Panel 的 Prompts 端点编辑：保存写 Prompt 文件（原文，HTML 注释保留）、记录一个版本，再走上述同一套热应用，**下一次**开始的 Invocation 使用新内容；运行中的 Invocation 继续用启动时的快照，要立刻停掉仍按旧 Prompt 运行的那些需在面板显式取消（见 [admin-panel.md](admin-panel.md#prompts-页端点)）。手改 Prompt 文件不会立即产生版本：启动加载与每一次成功应用会把文件当时的内容记成 `external` 版本（与上一条版本逐字相同则不记录，纯注释改动也会记录），因此改完必须显式应用才进历史。Prompt 写端点的 `If-Match` 是 Prompt 文件内容（含注释）的 SHA-256（即 Prompt 视图的 `content_hash`），不是 `config.jsonc` revision——config revision 按设计不含 Prompt 文件。
-- 每次成功应用输出 `config_reloaded` 日志事件，带 `generation`、`active_hash`、`file_hash`、`applied`、`restart_required`、`outside_serve`；失败输出 `config_reload_failed`（`code` 与脱敏后的 `error`）。失败时 active 配置与注册表都不变，错误记录在 `ConfigReloader.status().lastError`；`code` 为 `config_invalid`、`candidate_invalid`、`model_unusable`（注册模型缺失或不可用，含 vision 输出上限越界、MCP/Tool 注册表容量不足）或 `secret_unresolved`（新增或连接字段变化的 Provider 无法解析 SecretRef）。全局默认与每个 Chat 的生效组合都须通过校验；删除仍被引用的模型会在文件或 candidate 校验阶段被拒绝，任一失败都不会部分发布。
+- 每次成功应用输出 `config_reloaded` 日志事件，带 `generation`、`active_hash`、`file_hash`、`applied`、`restart_required`、`outside_serve`；失败输出 `config_reload_failed`（`code` 与脱敏后的 `error`）。失败时 active 配置与注册表都不变，错误记录在 `ConfigReloader.status().lastError`；`code` 为 `config_permissions`（配置文件或父目录权限检查失败）、`config_invalid`、`candidate_invalid`、`model_unusable`（注册模型缺失或不可用，含 vision 输出上限越界、MCP/Tool 注册表容量不足）或 `secret_unresolved`（新增或连接字段变化的 Provider 无法解析 SecretRef）。每次应用还会准备图片快照，其 `prepare` 失败同样让整次应用失败（SecretRef 解析失败报 `secret_unresolved`，其余报 `config_invalid`）。写入文件之前的拒绝（如 `config_conflict`、`config_symlink`）不发生 reload、不改变 `lastError`（见下文 `/model` 一条），完整错误码以 `src/platform/config/write.ts` 的 `ConfigErrorCode` 为准。全局默认与每个 Chat 的生效组合都须通过校验；删除仍被引用的模型会在文件或 candidate 校验阶段被拒绝，任一失败都不会部分发布。
 - 例外是 `publish_incomplete`：配置与注册表已经发布，但组合根的发布钩子（例如群聊记忆开关的 Context 切替）失败。此时新配置已 active，错误同样记在 `lastError`；`ConfigReloader` 记下「发布未完成」，下一次应用即使文件未变也会重跑钩子，钩子必须可对同一配置重复执行。群聊记忆切替为此单独维护自己的基线配置，只在切替成功后推进。
 - `/model` 在写入文件之前就被拒绝时（模型不存在、不可用，或文件无法写入），没有发生 reload：只输出 `model_switch_failed` 日志并把错误返回给调用方，不改变 `lastError`。写入之后应用失败才按上一条处理。
 - 没有任何待重启字段时 `active_hash` 等于文件哈希，可以直接与 `check-config` 的输出比对。只改注释或格式、或者把待重启字段改回原值后应用，都会发布一次内容相同的配置，让 `active_hash` 跟上新的文件哈希。有待重启字段时，`active_hash` 是 candidate RawConfig 的 JSON 序列化的 SHA-256；若本次应用没有任何热字段变化（只改注释、只有 restart 字段变化），它保持不变，不会跟上文件哈希。
 - 写入配置文件（如 `/model`、`/ignoreme`、`/unignoreme`）由 `src/adapters/local-monolith/config/file.ts` 的 `writeConfigEdits` 完成：只替换 JSONC 的值，保留注释与格式；先写同目录临时文件并完整校验，再 rename 覆盖，因此读者只会看到旧文件或完整合法的新文件。配置文件是符号链接时拒绝写入（`config_symlink`）。带 Secret 的写入（`src/platform/config/write.ts` 的 `secretEdit`）把明文写进 keychain，文件里只留条目名，见 [SecretRef](#secretref)。
-- Admin「Chats」管理 Chat/Topic 白名单与按 Chat 的模型覆盖：列表分别显示磁盘 Saved settings 与进程 Running settings。新增与删除 Chat 保存后立即热应用（删除会停止该 Chat 的运行，面板删除还会立即清除其 Memo Pad/Blob/会话数据）；Topic 范围修改保存后等待重启，已有 active Chat 的模型/thinking 覆盖热应用；最后一个配置 Chat 不允许删除。编辑只更新这四项管理字段，不覆盖 `instructions_file`、参与策略等其它设置。
+- Admin「Chats」管理 Chat/Topic 白名单与按 Chat 的模型覆盖：列表分别显示磁盘 Saved settings 与进程 Running settings。新增与删除 Chat 保存后立即热应用（删除会停止该 Chat 的运行，面板删除还会立即清除其 Memo Pad/Blob/会话数据）；Topic 范围修改保存后等待重启，已有 active Chat 的模型/thinking 覆盖热应用；API 允许删除最后一个 Chat（`telegram.chats` 变为 `[]`，即不处理任何 Chat），只是面板在只剩一个已保存 Chat 时禁用其删除菜单项。编辑只更新这四项管理字段，不覆盖 `instructions_file`、参与策略等其它设置。
 - 端点、状态码与响应体见 [admin-panel.md](admin-panel.md#api)。
 
 ## SecretRef
@@ -113,17 +113,17 @@ Telegram Token、Provider API key、MCP Header/环境变量都使用同一 Secre
 ]
 ```
 
-`config.jsonc` 不接受明文字符串形式的 SecretRef：这样配置文件可以被阅读、比对、贴给别人或交给 agent 检查，而不会带出任何 Secret。`loadConfig` 遇到明文时直接报错，并列出还是明文的字段路径（`telegram.token`、`providers.<alias>.api_key` / `headers.*`、`mcp.servers[].env.*` / `headers.*`）。仓库的 `.claude/settings.json` 用 `Read(**/key.json)` 拒绝 Claude Code 读取 keychain 文件；它只是 Claude Code 这一侧的护栏，管不到其他 agent 和进程，所以 AGENTS.md 里「不要读取 `key.json`」的约定仍然有效。
+`config.jsonc` 不接受明文字符串形式的 SecretRef：这样配置文件可以被阅读、比对、贴给别人或交给 agent 检查，而不会带出任何 Secret。`loadConfig` 遇到明文时直接报错，并列出还是明文的字段路径（`telegram.token`、`telegram.decision_gate.api_key`、`providers.<alias>.api_key` / `headers.*`、`mcp.servers[].env.*` / `headers.*`、`web_search.engines[].api_key`；以 `src/platform/config/validate.ts` 的 `plaintextSecrets` 为准）。仓库的 `.claude/settings.json` 用 `Read(**/key.json)` 拒绝 Claude Code 读取 keychain 文件；它只是 Claude Code 这一侧的护栏，管不到其他 agent 和进程，所以 AGENTS.md 里「不要读取 `key.json`」的约定仍然有效。
 
 keychain（`src/platform/keychain.ts`）：
 
 - 固定为配置文件同目录下的 `key.json`，带版本号的结构：`{ "version": 1, "entries": { "<name>": { "value": "<secret>", "created_at": "<ISO 时间>" } } }`。条目名匹配 `^[A-Za-z0-9_-]{1,64}$`，名字就是条目的身份。一个目录里的 `key.json` 只属于这个目录里的 `config.jsonc`。
 - 旧版扁平格式（值全为非空字符串的对象）由 `serve`、`configure` 与 `doctor` 启动时一次性原地迁移（原子临时文件加 rename、`0600`、拒绝符号链接），条目名保留；其它读路径只认新格式，遇到旧格式报出可操作的错误。迁移是单向的：旧版本程序读不了迁移后的文件，也没有备份副本——原子 rename 保证读者只看到旧文件或完整的新文件。
-- 非 Windows 系统上文件必须是 `0600`，否则解析失败（与配置文件同一要求；Docker entrypoint 会顺手 `chmod`）。文件缺失、条目缺失、JSON 无效或权限不对都是 `SecretResolutionError`，reload 时报 `secret_unresolved`；错误信息只含路径和条目名，从不引用文件内容（JSON 解析错误本身会回显出错位置附近的文本）。
+- 非 Windows 系统上文件必须是 `0600`，否则解析失败（与配置文件同一要求；Docker entrypoint 会顺手 `chmod`）。文件缺失、条目缺失、JSON 无效或权限不对都是 `SecretResolutionError`。reload 时报 `secret_unresolved` 并让整次应用失败的，只有应用期间解析的引用：需要重建的 Provider 与 image 凭据。Telegram token 解析失败只把连接状态记为 `config_error`（`token_unreadable`），应用照样成功；`decision_gate.api_key` 在每次决策时才解析，失败只记一条 `secret_unresolved` 决策行。错误信息只含路径和条目名，从不引用文件内容（JSON 解析错误本身会回显出错位置附近的文本）。
 - 每次 `resolve` 都重新读文件，所以面板刚写进去的条目下一次 reload 就能解析到。
-- 条目名稳定，轮换是在原条目上替换值（`replace`，保留 `created_at`），同一把密钥可以被多处共用。热应用除了比较 SecretRef，还比较被引用条目的值摘要（内存里的 SHA-256，不落盘、不进日志、不出现在任何 API 响应）：值变了，使用它的 Provider 连接就重建，被 MCP Server 使用的条目按热 MCP 路径重连对应 Server（与其字段变化同一套切换规则），下一次 Invocation 用新值；运行中的 Invocation 继续它启动时的快照。`env` / `command` 引用不参与值检测——不会为了检测去执行外部命令。
-- 面板与 `configure` 录入时二选一：填新密钥（自动建条目，名字按使用处推导——Provider 别名、`telegram`、`search-<engine id>`、`<image 凭据名>`；重名依次加 `-2`、`-3`；指定的名字重名直接报冲突）或选用已有条目。填新密钥时，若该输入处当前指向的条目只被这一处使用，就在原条目上替换值（配置文件不变，走 keychain `replace` 加一次应用）；若还被别处使用，则新建条目并把这一处改指过去。
-- 没有任何自动回收：写入配置不再删除不再被引用的条目，`configure` 退出时也不清理。孤儿（磁盘配置文件与运行中配置都不引用的条目）只由面板 keychain 管理页的显式清理移除；孤儿判断看配置文件原始内容（被忽略的 `image` 段里的引用也算数）加运行中的 active 配置，配置文件无法解析时拒绝清理。`configure` 保存与面板走同一个 `writeConfigEdits`：先写同目录临时文件、`loadConfig` 校验通过后再原子 rename，校验失败时原文件保持不变，且会回滚本次新建的条目；它还带上会话开始时读到的 revision，期间文件被别人改过就拒绝保存。因此保存同样要求配置文件 `0600`、目录 `0700` 且不是符号链接。
+- 条目名稳定，轮换是在原条目上替换值（`replace`，保留 `created_at`），同一把密钥可以被多处共用。热应用除了比较 SecretRef，还比较被引用条目的值摘要（内存里的 SHA-256，不落盘、不进日志、不出现在任何 API 响应）：值变了，使用它的 Provider 连接就重建，被 MCP Server 使用的条目按热 MCP 路径重连对应 Server（与其字段变化同一套切换规则），下一次 Invocation 用新值；运行中的 Invocation 继续它启动时的快照。这套摘要只看 `jar` 引用，`env` / `command` 引用不参与值检测，检测本身不会执行外部命令。另有三处不靠摘要：Telegram token 与 image 凭据在每次应用时都完整解析（`command` 引用因此每次应用都会执行一次），解析结果变了就换 Telegram 连接（见热更新白名单的 `telegram.token` 一行）或发布新的图片快照；`decision_gate.api_key` 每次决策都重新解析，轮换在下一次决策生效。
+- 面板与 `configure` 录入时二选一：填新密钥（自动建条目，名字按使用处推导——Provider 别名、`<Provider 别名>-<header 名>`、`telegram`、`decision-gate`、`search-<engine id>`、`mcp-<alias>-<header 名>`、`<image 凭据名>`；重名依次加 `-2`、`-3`；指定的名字重名直接报冲突）或选用已有条目。在面板里填新密钥时，若该输入处当前指向的条目只被这一处使用，就在原条目上替换值（配置文件不变，走 keychain `replace` 加一次应用）；若还被别处使用，则新建条目并把这一处改指过去。`configure` 向导没有原地替换，填新密钥总是新建条目。
+- 没有任何自动回收：写入配置不再删除不再被引用的条目，`configure` 退出时也不清理。孤儿（磁盘配置文件与运行中配置都不引用的条目）只由面板 keychain 管理页的显式清理移除；孤儿判断看配置文件原始内容（被忽略的 `image` 段里的引用也算数）加运行中的 active 配置，配置文件无法解析时拒绝清理。`configure` 保存与面板走同一个 `writeConfigEdits`：先写同目录临时文件、`loadConfig` 校验通过后再原子 rename，校验失败时原文件保持不变。随编辑携带的新条目在校验通过之后、rename 之前才加入 keychain，只有 rename 失败时才回滚；`configure` 向导录入的密钥在输入时就已写进 keychain、不随编辑携带，保存失败也不回滚，留作孤儿等面板显式清理。面板的密钥写入（`src/adapters/local-monolith/config/reload-keychain.ts`）在配置写入被拒绝且文件未落盘时，回滚本次替换与新建的条目。`configure` 保存还带上会话开始时读到的 revision，期间文件被别人改过就拒绝保存。因此保存同样要求配置文件 `0600`、目录 `0700` 且不是符号链接。
 - 写入顺序由 `writeConfigEdits` 保证：新条目在配置文件 rename 之前加入，新文件因此从不引用不存在的条目。
 
 command SecretRef：
@@ -136,7 +136,7 @@ command SecretRef：
 
 `.env` / `.env.local` 加载：
 
-- 所有 CLI 子命令（`serve`/`check-config`/`doctor`/`backup`/`configure`/`admin-account`）启动时用 Node 内置的 `.env` 解析加载当前工作目录下的 `.env.local` 与 `.env`；文件缺失时静默跳过。
+- 所有 CLI 子命令（`serve`/`check-config`/`doctor`/`backup`/`configure`/`admin-account`/`pairing`/`clients`）启动时用 Node 内置的 `.env` 解析加载当前工作目录下的 `.env.local` 与 `.env`；文件缺失时静默跳过。
 - 只按 CWD 解析，不向上递归查找目录。
 - 只有 `KEY=value` 形式的行算赋值（支持 `export` 前缀、引号、引号内多行与行尾 `#` 注释；文件开头的 BOM 与 CR 行尾会先被归一化）。`KEY: value` 这种冒号写法不是赋值，这样的行会被忽略。
 - 优先级：真实环境变量 > `.env.local` > `.env`；compose `environment:`/`env_file:` 等方式注入的值不会被覆盖。
@@ -210,12 +210,12 @@ command SecretRef：
 - `participation`（可选）配置此 Chat 的定时活跃时段、触发关键词与注意力窗口，见「定时活跃（participation）」。
 - `proactive_reply`（可选）配置此 Chat 的主动回复概率与保底，见「主动回复概率（proactive_reply）」；正数 Chat ID（私聊）上显式配置会被 `check-config` 拒绝。
 - `decision_gate`（可选）配置此 Chat 的入场闸门覆盖，可写 `enabled`、`mode`、`threshold`、`history_messages`、`pending_messages`、`instructions` 六项，逐项继承全局段，见「入场闸门（decision_gate）」；`model`、`base_url`、`api_key`、`timeout_ms` 是全局字段，写在 Chat 上会被 schema 拒绝，正数 Chat ID（私聊）上显式配置整个对象会被 `check-config` 拒绝。
-- `ignored_user_ids`（可选）是此 Chat 内要忽略的 Telegram User ID 数组；必须是唯一的正安全整数。匹配 `message.from.id` 的新消息和编辑只保留 Update 审计，不写入 Message、Revision、Media 或 Bucket，也不会进入实时或启动追赶 Invocation 的 Context。命令同样被丢弃，只有实时新消息中的 `/ask`、`/help`、`/ignoreme`、`/unignoreme` 会放行：`/ask` 显式唤起 Bot 回答，`/help` 列出该成员仍可用的命令，`/ignoreme` 与 `/unignoreme` 让成员自行加入或取消忽略；后两者只改发送者自己的 ID，作用于当前 Chat 的全部 Topic。其他成员消息中若 Reply 快照指向被忽略用户，该引用同样不保存。该字段不匹配 `sender_chat` 身份，支持热应用；已入库的旧消息不会追溯删除。
+- `ignored_user_ids`（可选）是此 Chat 内要忽略的 Telegram User ID 数组；必须是唯一的正安全整数。匹配 `message.from.id` 的新消息和编辑只保留 Update 审计，不写入 Message、Revision、Media 或 Bucket，也不会进入实时或启动追赶 Invocation 的 Context。命令同样被丢弃，只有新消息中的 `/ask`（实时与启动追赶都放行）以及实时新消息中的 `/help`、`/ignoreme`、`/unignoreme` 会放行：`/ask` 显式唤起 Bot 回答，`/help` 列出该成员仍可用的命令，`/ignoreme` 与 `/unignoreme` 让成员自行加入或取消忽略；后两者只改发送者自己的 ID，作用于当前 Chat 的全部 Topic。其他成员消息中若 Reply 快照指向被忽略用户，该引用同样不保存。该字段不匹配 `sender_chat` 身份，支持热应用；已入库的旧消息不会追溯删除。
 - `instructions_file`（可选）指向该 Chat 的附加系统提示 Markdown 文件，缺省时为空；提示内容不提供额外授权。
 - `provider` / `model` / `thinking_level`（可选）是此 Chat 的按群模型覆盖：全局 `agent.provider` / `agent.model` / `agent.thinking_level` 作为默认值，缺省逐项继承（`resolveAgentSettings`）。`provider` 与 `model` 必须成对出现，只写其一会被 `check-config` 直接拒绝；`thinking_level` 可独立覆盖，不必随模型一起写。生效模型按「Chat 覆盖 → 全局默认」逐项解析，该组合必须合法：覆盖模型必须在该 Provider 下存在、支持 text，`thinking_level` 必须被解析后的生效模型接受，否则严格报错。每次 Invocation 从运行快照按此解析模型与思考档；运行中的 Invocation（含 attach 的批次）沿用启动时冻结的快照，下一次 Invocation 才用新值。Topic 共用所在 Chat 的设置，私聊同理；群迁移按已有 `resolveChatConfig` 规则解析到迁移前 Chat 的配置。
-- 修改 Topic 或其它非热字段后必须重启，并比较 `check-config` 与 `serve_started` 的 `config_hash`；新增或删除 Chat、已有 Chat 的 `instructions_file`、`provider`/`model`/`thinking_level`、`ignored_user_ids`、`group_memory`、`participation`、`proactive_reply` 与 `decision_gate` 属于热更新白名单（删除 Chat 会停跑但保留数据），见「运行时配置热更新」。
+- 修改 Topic 或其它非热字段后必须重启，并比较 `check-config` 与 `serve_started` 的 `config_hash`；已有 Chat 只有 `topic_ids` 与 `timezone` 需要重启，新增或删除 Chat 以及已有 Chat 的其余字段（如 `instructions_file`、`mcp`）都属于热更新白名单（删除 Chat 会停跑但保留数据），见「运行时配置热更新」。
 - Chat 没有每日 Invocation 次数上限，也不设 Token 硬上限；Token 只按 Chat 归属统计，唯一硬上限是全局 `agent.daily_budget.max_tokens`。
-- `admins`（可选）是 Telegram User ID 数组，Bot 管理员白名单的唯一事实源；只有管理员能执行 `/pause`、`/resume`、`/model`、`/cut_topic`、`/rebuild_context`。属热更新白名单，见「运行时配置热更新」。
+- `admins`（可选）是 Telegram User ID 数组，Bot 管理员白名单的唯一事实源；只有管理员能执行管理员命令，哪些命令只限管理员以 `src/orchestration/bot-commands/catalog.ts` 的 `BOT_COMMAND_CATALOG` 中 `tier: 'admin'` 的条目为准（如 `/pause`、`/model`、`/allowlist`）。属热更新白名单，见「运行时配置热更新」。
 
 ## 定时活跃（participation）
 
@@ -245,19 +245,22 @@ command SecretRef：
 }
 ```
 
-判定分两步：仅在活跃时段外，为有触发资格且命中 @、Reply 或关键词的新消息创建或刷新注意力窗口；再用更新后的窗口判断 participation 闸门是否放行。该闸门不替代 allowlist、暂停状态和消息触发资格检查。
+判定分两步：仅在活跃时段外，为有触发资格且命中 `/ask`、@、Reply 或关键词的新消息创建或刷新注意力窗口；再用更新后的窗口判断 participation 闸门是否放行。该闸门不替代 allowlist、暂停状态和消息触发资格检查。
 
 ```text
 participation 放行 = 未配置 participation || 处于活跃时段 || 更新后的注意力窗口未过期
 ```
 
+`ask_only` 为 true 时上式不适用：只有 `/ask` 放行，见下方 `ask_only` 一项。
+
 - `participation` 可挂在 `telegram`（全局默认）与 `chats[]`（每 Chat）两处；两处都不配置时该 Chat 保持默认行为。
+- `ask_only`（可选，默认 `false`）：为 true 时覆盖本节的时段、关键词与注意力窗口规则，只有 `/ask` 能创建或加入 Bucket，见 [/ask 与 ask-only 参与模式](#ask-与-ask-only-参与模式)。
 - `active_windows`（可选）：每天重复的活跃时段。`start` 与 `end` 是 `HH:MM` 本地时间，`end` 额外允许 `24:00`；`end` 小于 `start` 表示跨午夜并归属开始日（`23:00-01:00` 配 `days: [5]` 覆盖周五 23:00 到周六 01:00）；`days`（可选）为 ISO 星期 `1`–`7`，1 是周一，省略表示每天。判定是半开区间 `[start, end)`。
 - 时段按 Chat 时区解释：`chats[].timezone`，缺省用顶层 `timezone`。
 - **每群覆盖全局**：`chats[].participation.active_windows` 存在即整体替换全局值；`[]` 表示该 Chat 没有时段，只能靠触发唤醒。
 - `trigger_keywords`（可选）：**每群追加**到全局列表；匹配消息的 `text` 与 `caption`，大小写不敏感。`[]` 表示没有关键词触发。
 - `attention_window_seconds`（可选，默认 300）：命中后窗口的长度；同样每群覆盖全局。
-- 时段外只有三类消息能开 Bucket：直接 @ Bot、Reply Bot 自己发过的消息、命中 `trigger_keywords`。任意一类命中都会把该 Conversation 推进注意力窗口，窗口内再次命中则重置计时，窗口内该 Conversation 与时段内一样始终触发。
+- 时段外只有四类消息能开 Bucket：`/ask`、直接 @ Bot、Reply Bot 自己发过的消息、命中 `trigger_keywords`；同一条消息命中多类时按 ask → mention → reply → keyword 的优先级记录触发类型。任意一类命中都会把该 Conversation 推进注意力窗口，窗口内再次命中则重置计时，窗口内该 Conversation 与时段内一样始终触发。
 - 窗口只在时段外维护：时段结束时立即回到静默，时段末尾的一次 @ 不会延续到时段之后。
 - 粒度是 Conversation（Chat + Forum Topic）：时段是 Chat 级，窗口只覆盖命中发生的那个 Topic。
 - 被闸门拦下的消息照常入库并保留 Revision，只是不开 Bucket；它们会在下一次触发时作为 history 进入 Context，因此静默期不会丢上下文。
@@ -485,7 +488,7 @@ OpenAI (Chat Completions) 在细节上各有方言，`compat` 是 Pi 自动检�
 
 `tool_schema_keywords`（可选）决定这个模型的 Tool 定义里能带哪些 JSON Schema 关键字，由运行时而不是 Pi 读取（`src/platform/tool-schema.ts`）。省略即原样发送：Tool 参数按 TypeBox 写成什么样就发什么样。取值 `minimal` 时把 schema 收敛成「能折叠成解码文法的形状」：
 
-- 丢掉只用于事后校验的注解：`minLength`、`maxLength`、`pattern`、`minimum`、`maximum`、`multipleOf`、`minItems`、`maxItems`、`uniqueItems`、`minProperties`、`maxProperties`、`default`、`format`、`$schema`、`patternProperties`；
+- 丢掉只用于事后校验的注解（以 `ANNOTATION_KEYWORDS` 为准）：`minLength`、`maxLength`、`pattern`、`minimum`、`maximum`、`exclusiveMinimum`、`exclusiveMaximum`、`multipleOf`、`minItems`、`maxItems`、`uniqueItems`、`minProperties`、`maxProperties`、`default`、`format`、`$schema`、`patternProperties`；
 - `anyOf` / `oneOf` 收敛成第一个带 `type` 的变体的那个类型（联合里的 `enum`、`pattern` 不保留）——文法折叠器拒绝「同一个值有两种读法」，无类型的属性在它看来正是这种歧义；`allOf`、`not`、`if`/`then`/`else`、`contains`、`propertyNames`、`dependent*`、`unevaluated*` 一并丢掉。没有变体带 `type` 时只能整段丢掉，属性退化成只剩 `description` 的文档。
 
 为什么需要它：把 Tool 参数折叠成解码文法的端点会拒绝不认识的写法，而且是整个请求 400，模型一个 token 都没生成：
@@ -537,7 +540,7 @@ Agent 不再配置 `max_output_tokens`：每次请求的输出上限直接使用
 
 ## Image 生成
 
-`image` 段是**可选**段：没有该段就是「图片生成禁用」，bot 照常启动。段的增删与内部任何字段都属热更新（见热更新白名单，`image` 整段在 `HOT_PREFIXES` 里）：Admin「图片设置」页的启用开关写 `image` 段并立即重载，禁用→启用→再禁用全程不需要重启。
+`image` 段是**可选**段：没有该段就是「图片生成禁用」，bot 照常启动。段的增删与内部任何字段都属热更新（见热更新白名单，`image` 在 `diff-merge.ts` 的 `HOT_PATHS`、`image.` 在 `HOT_PREFIXES` 里）：Admin「图片设置」页的启用开关写 `image` 段并立即重载，禁用→启用→再禁用全程不需要重启。
 
 进程启动时会解析已保存的图片凭据并发布图片配置快照，因此有效配置在重启后自动恢复启用，不需要再次保存。若凭据解析或快照校验失败，仅禁用图片能力并记录脱敏的 `image_service_warning`；`image_service_started.enabled` 反映初始化后的真实状态。修复后可通过 Admin 应用配置恢复。
 
@@ -630,7 +633,7 @@ Agent 侧使用（`image_generate` 工具、图片技能、发送与审计链路
 }
 ```
 
-`agent.context` 与 `agent.rate_limits` 都是必填对象，新增字段会因 `Strict` 被拒绝；升级旧配置时漏写或残留旧键都会让 `check-config`/`serve` 直接失败，错误信息会点名缺失与多余的键。`agent.context`：
+`agent.context` 与 `agent.rate_limits` 及其每个字段都可以省略，按 `AGENT_DEFAULTS`（`src/platform/config/resolve.ts`）的默认值填充；只有多余的键会因 `Strict` 被拒绝，让 `check-config`/`serve` 直接失败，错误信息会点名该键。`agent.context`：
 
 - `retained_sends_target` / `retained_sends_max`: 保留窗口的目标与上限，单位是成功 `send` 的次数。只有在保留窗内发送数超过 `retained_sends_max`（或触发 Token 压力）时才裁剪，裁剪把窗口起点跳到「仍保留至少 `retained_sends_target` 次发送」的最新 checkpoint，因此一次 GC 会跨过若干次发送，而不是逐条消息裁。
 - `hard_token_ratio`: Token 安全阀，相对模型的 `context_window`。估算输入加预留输出达到 `context_window × hard_token_ratio` 就会触发 GC，用于发送稀疏但 Tool 链很长的历史；这类历史找不到满足发送目标的 checkpoint 时，退回「保留段估算 Token 不超过 `context_window × hard_token_ratio × 0.8`」的最新 checkpoint。
@@ -825,4 +828,4 @@ Developer 页使用可选的 `developer.record_model_payloads` 与 `developer.re
 
 `participation.ask_only` 可选，默认 false，全局与 Chat 均支持；Chat 显式 false 覆盖全局 true，热应用，私聊不受影响。为 true 时覆盖时段、关键词与注意力窗口：普通消息照常入库与整理记忆，但不创建或加入 Bucket；只有 eligibleHuman 的新 `/ask` 入桶，不记录注意力。新桶存 0/0/0 且不 adopt Bot 消息；已有 collecting 桶可合入多条 ask，attach/defer 不变。
 
-`platform/telegram-markdown/cues.ts` 的 `botCommandToken` 与控制命令共享分词，识别正文 offset 0 bot_command、忽略大小写并校验目标用户名。`/ask` 不进入 BotCommandService，正文含前缀原样存储；允许 sender_chat 的占位 Bot，不允许真正 Bot。ignored_user_ids 对实时新消息中的 `/ask`、`/help`、`/ignoreme`、`/unignoreme` 例外，编辑仍丢弃。普通模式 ask 优先于 mention/reply/keyword，按正常节拍入桶、刷新时段外注意力、触发 mention typing 并绕过 proactive 抽样。追赶也存 ask；ask-only 每 Conversation 只收 ask，无 ask 记录 participation_gated。暂停、休眠、未配置 Agent 与移除 Chat 仍阻止运行，不强制模型回答。
+`platform/telegram-markdown/cues.ts` 的 `botCommandToken` 与控制命令共享分词，识别正文 offset 0 bot_command、忽略大小写并校验目标用户名。`/ask` 不进入 BotCommandService，正文含前缀原样存储；允许 sender_chat 的占位 Bot，不允许真正 Bot。ignored_user_ids 的例外：新消息中的 `/ask` 在实时与启动追赶中都放行、正文入库；`/help`、`/ignoreme`、`/unignoreme` 按 `BOT_COMMAND_CATALOG` 的 `ignoredPassthrough` 只在实时放行（追赶只重放 `/pause`、`/resume`）；编辑一律丢弃。普通模式 ask 优先于 mention/reply/keyword，按正常节拍入桶、刷新时段外注意力、触发 mention typing 并绕过 proactive 抽样。追赶也存 ask；ask-only 每 Conversation 只收 ask，无 ask 记录 participation_gated。暂停、休眠、未配置 Agent 与移除 Chat 仍阻止运行，不强制模型回答。
