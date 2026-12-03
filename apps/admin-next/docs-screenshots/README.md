@@ -196,6 +196,28 @@ to the message and replying to it; it writes `playground-flow.webm` under
 (e.g. `rose`) after the output directory; the script only talks to the two
 loopback origins and never touches the checkout.
 
+## Local Harness page comparisons
+
+The Harness tuning page has a capture script for comparing two revisions of its
+settings groups:
+
+```sh
+E2E_SEED_LOCALE=zh-CN pnpm run admin:dev:mock
+# In a separate terminal, with the two loopback URLs printed by the mock:
+node apps/admin-next/docs-screenshots/harness-qa.mjs before http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-harness-qa
+# Restart the mock on the edited revision and use its newly printed backend port:
+node apps/admin-next/docs-screenshots/harness-qa.mjs after http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-harness-qa zh-CN end_invocation_enabled
+```
+
+Each run captures every group card (`budget`, `send`, `rateLimits`, `context`,
+`proactiveReply`) as an element screenshot at 1440 × 1000 and 390 × 844 in
+light and dark, to `<output>/<phase>/<group>.<device>.<theme>.<locale>.png`
+(default output is `surowan-harness-qa` in the system temp directory), so the
+same file names pair `before/` with `after/`. The optional arguments after the
+output directory are a UI locale and a boolean field key: the script then flips
+that switch, without saving, and adds a `<group>-toggled` shot. It only reads
+the page and talks to the two loopback origins.
+
 ## What the screenshots do not prove
 
 They show the real panel rendering real `AdminServer` data for a fixture
