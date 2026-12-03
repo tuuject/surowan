@@ -269,11 +269,19 @@ export class SleepingService {
         clock(),
       );
       runId = id;
+      const config = this.#configStore.current().config;
+      const timezone =
+        resolveChatConfig(config, this.#store.orm, {
+          hostKind: batch.hostKind,
+          hostChatId: batch.hostChatId,
+        })?.timezone ?? config.timezone;
       const result = await consolidateDay(
         { orm: this.#store.orm, secrets: this.#secrets },
         {
           day: batch.day,
           rows: batch.rows,
+          hostKind: batch.hostKind,
+          timezone,
           models,
           selection,
           signal: controller.signal,

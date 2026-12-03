@@ -52,6 +52,7 @@ export const EXECUTE_PRIMITIVES: ReadonlySet<string> = new Set([
   'read_memory',
   'search_group_memory',
   'read_group_messages',
+  'search_member_messages',
   'read_member_profile',
   'mcp',
 ]);

@@ -4,13 +4,15 @@ import { join } from 'node:path';
 import { fauxProvider, type FauxProviderHandle } from '@earendil-works/pi-ai';
 import { and, eq, sql } from 'drizzle-orm';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import type { ChatConfigEntry } from '../../src/platform/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { GroupMemoryStore } from '../../src/context/group-memory/store.ts';
-import { InvocationContextState } from '../../src/platform/invocation-context.ts';
+import type { GroupMemoryReadEnvironment } from '../../src/context/group-memory/tools/shared.ts';
+import { InvocationContextState, unavailableCapabilities } from '../../src/platform/invocation-context.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import { conversations, messageRevisions, messages, senders } from '../../src/store/schema/index.ts';
+import { conversations, media, messageRevisions, messages, senders } from '../../src/store/schema/index.ts';
 import { type FixtureConfig, fauxRegistry, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 export interface GroupMemoryFixture {
@@ -141,6 +143,46 @@ export function seedMessage(
   return message.id;
 }
 
+export interface SeedMediaInput {
+  readonly kind?: string;
+  readonly mimeType?: string | null;
+  readonly fileId?: string;
+  readonly width?: number;
+  readonly height?: number;
+}
+
+/** Attaches one media row to the message's current revision, as ingestion stores a picture. */
+export function seedMessageMedia(store: SqliteStore, messageId: bigint, input: SeedMediaInput = {}): bigint {
+  const message = store.orm
+    .select({ revisionId: messages.currentRevisionId })
+    .from(messages)
+    .where(eq(messages.id, messageId))
+    .get();
+  if (message?.revisionId === undefined || message.revisionId === null) {
+    throw new Error('seeded message has no current revision');
+  }
+  const fileId = input.fileId ?? `file-${messageId.toString()}-${crypto.randomUUID()}`;
+  const row = store.orm
+    .insert(media)
+    .values({
+      revisionId: message.revisionId,
+      kind: input.kind ?? 'photo',
+      fileId,
+      fileUniqueId: `unique-${fileId}`,
+      mimeType: input.mimeType ?? 'image/jpeg',
+      width: BigInt(input.width ?? 32),
+      height: BigInt(input.height ?? 16),
+      telegramJson: '{}',
+      hostKind: 'telegram',
+    })
+    .returning({ id: media.id })
+    .get();
+  if (row === undefined) {
+    throw new Error('media insert returned no row');
+  }
+  return row.id;
+}
+
 export async function groupMemoryFixture(
   options: { readonly faux?: boolean; readonly enabled?: boolean; readonly extraChatIds?: readonly number[] } = {},
 ): Promise<GroupMemoryFixture> {
@@ -245,4 +287,59 @@ export function groupMemoryContext(f: GroupMemoryFixture, invocationId: bigint):
     threadId: 0n,
     completion: null,
   });
+}
+
+/** The environment `createGroupMemoryReadTools` receives, with an inert resolver by default. */
+export function groupMemoryReadEnvironment(
+  f: GroupMemoryFixture,
+  invocationId: bigint,
+  capabilities = unavailableCapabilities(),
+): GroupMemoryReadEnvironment {
+  return {
+    store: f.store,
+    configStore: f.configStore,
+    context: groupMemoryContext(f, invocationId),
+    capabilities,
+  };
+}
+
+/** Publishes one Chat entry's settings (timezone, group_memory, ignored_user_ids, ...). */
+export function publishGroupMemoryChatSettings(f: GroupMemoryFixture, patch: Partial<ChatConfigEntry>): void {
+  const current = f.configStore.current();
+  f.configStore.publish({
+    ...current,
+    config: {
+      ...current.config,
+      telegram: {
+        ...current.config.telegram,
+        chats: current.config.telegram.chats.map((chat) =>
+          BigInt(chat.id) === f.telegramChatId ? { ...chat, ...patch } : chat,
+        ),
+      },
+    },
+  });
+}
+
+/** Message ids at the start of rendered transcript headers, newest line first. */
+export function messageIds(text: string): string[] {
+  return [...text.matchAll(/^\[(\d+) (?:\d{4}-\d{2}-\d{2}T)?\d{2}:\d{2}:\d{2}/gm)].map((match) => match[1] ?? '');
+}
+
+export type ThirtyHourClockSetting = 'off' | 'non_overlapping' | 'overlapping' | undefined;
+
+/** The 30-hour clock fixture: Asia/Tokyo, group memory on, optional clock mode. */
+export function publishThirtyHourClock(f: GroupMemoryFixture, clock: ThirtyHourClockSetting): void {
+  publishGroupMemoryChatSettings(f, {
+    timezone: 'Asia/Tokyo',
+    group_memory: {
+      enabled: true,
+      idle_minutes: 30,
+      ...(clock === undefined ? {} : { thirty_hour_clock: clock }),
+    },
+  });
+}
+
+/** Summaries from the `- gmem_… [day; range]: summary` result lines. */
+export function listedSummaries(text: string): string[] {
+  return [...text.matchAll(/^- gmem_[a-f0-9]{32} \[[^\]]+\]: (.+)$/gm)].map((match) => match[1] ?? '');
 }

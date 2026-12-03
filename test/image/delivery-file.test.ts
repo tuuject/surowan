@@ -49,6 +49,7 @@ function withMediaRefs(
     resolveStickerRef: (ref) => base.resolveStickerRef(ref),
     resolveReplyTarget: (ref) => base.resolveReplyTarget(ref),
     registerStickerRef: (fileId) => base.registerStickerRef(fileId),
+    registerMediaRef: (mediaId) => base.registerMediaRef(mediaId),
   };
 }
 

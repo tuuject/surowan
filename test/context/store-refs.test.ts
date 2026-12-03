@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'vitest';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
-import { ContextRefStore } from '../../src/context/refs.ts';
+import { ContextRefStore, createCapabilityResolver } from '../../src/context/refs.ts';
 import { cleanupContextStoreDirectories, conversationId, fixture, mediaId } from './store-fixtures.ts';
 
 afterAll(cleanupContextStoreDirectories);
@@ -30,6 +30,40 @@ describe('capability references', () => {
     // Expiry is enforced at resolve time, not only by cleanup.
     const expired = refs.mediaRef(first.header, mediaId(store, 1), 1n, new Date(Date.now() - 100 * 3_600_000));
     expect(refs.resolve(first.header, expired, 'media')).toBeUndefined();
+    store.close();
+  });
+
+  test('a media ref minted by a tool call outlives the older row it was first reused from', async () => {
+    const { store, loaded } = await fixture();
+    const contexts = new ConversationContextStore(store);
+    const refs = new ContextRefStore(store, { ttlHours: () => loaded.config.agent!.context!.ref_ttl_hours });
+    const conversation = conversationId(store);
+    const { header } = contexts.open(conversation, 'hash-a');
+    for (let index = 0; index < 5; index += 1) {
+      contexts.append(header, {
+        invocationId: null,
+        isCheckpoint: index % 2 === 0,
+        estTokens: 10,
+        json: JSON.stringify({ role: 'user', content: `message ${index}`, timestamp: index }),
+        role: 'user',
+      });
+    }
+    // The picture was injected in an older batch: its ref is still alive, but
+    // tied to seq 3. A recall tool that reuses the token must move it forward,
+    // or the next collection revokes a reference the tool result still shows.
+    const ref = refs.mediaRef(header, mediaId(store, 0), 3n);
+    const resolver = createCapabilityResolver(refs, header);
+    expect(resolver.registerMediaRef(mediaId(store, 0))).toBe(ref);
+
+    contexts.advanceHead(header, 4n);
+    expect(refs.resolve(header, ref, 'media')?.mediaId).toBe(mediaId(store, 0));
+    const row = store.db
+      .prepare<[string], { source_seq: bigint; expires_at: string }>(
+        "SELECT source_seq, expires_at FROM context_refs WHERE kind = 'media' AND ref = ?",
+      )
+      .get(ref);
+    expect(row?.source_seq).toBe(5n);
+    expect(Date.parse(row?.expires_at ?? '')).toBeGreaterThan(Date.now());
     store.close();
   });
 

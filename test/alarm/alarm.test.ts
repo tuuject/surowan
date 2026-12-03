@@ -254,7 +254,17 @@ describe('alarm tool', () => {
       )
       .get();
     expect(presented?.tools_json).toBe(
-      JSON.stringify(['read', 'read_member_profile', 'search_memory', 'read_memory', 'send', 'send_reply', 'execute']),
+      JSON.stringify([
+        'read',
+        'read_member_profile',
+        'search_memory',
+        'read_memory',
+        'read_group_messages',
+        'search_member_messages',
+        'send',
+        'send_reply',
+        'execute',
+      ]),
     );
     const auditPayload = store.db
       .prepare<[], { request_json: string | null }>(
@@ -269,6 +279,8 @@ describe('alarm tool', () => {
       'read_member_profile',
       'search_memory',
       'read_memory',
+      'read_group_messages',
+      'search_member_messages',
       'send',
       'send_reply',
       'execute',

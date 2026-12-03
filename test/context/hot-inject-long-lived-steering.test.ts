@@ -16,6 +16,10 @@ describe('long-lived invocation', () => {
     // context was still tiny.
     const fixtureSetup = await fixture((config) => {
       config.agent!.rate_limits!.turns_per_injection = 40;
+      // This test is about the context estimate, not the daily spend: the
+      // stable prompt grew by ~1.5k characters, and 31 faux calls would now
+      // cross the default 300k daily budget before the context assertion runs.
+      config.agent!.daily_budget!.max_tokens = 1_000_000;
     });
     // A window just wide enough for the registry: the drift used to cross
     // `context_stop_ratio` (0.8) well inside the turn budget below.

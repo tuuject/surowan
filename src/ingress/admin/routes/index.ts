@@ -133,7 +133,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       store: options.store,
       memoBlobs,
     }),
-    groupMemory: createGroupMemoryAdminHandler({ store: options.store }),
+    groupMemory: createGroupMemoryAdminHandler({ store: options.store, configStore: options.configStore }),
     recurringAlarms: createRecurringAlarmsAdminHandler({
       store: options.store,
       configStore: options.configStore,

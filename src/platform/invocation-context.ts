@@ -85,6 +85,12 @@ export interface CapabilityRefResolver {
   resolveReplyTarget(ref: string): ReplyTarget | undefined;
   /** Authorizes one sticker file for the rest of the context's reference TTL. */
   registerStickerRef(stickerFileId: string): string;
+  /**
+   * Authorizes one stored media row for the rest of the context's reference
+   * TTL, reusing its existing token when it has one. Only a tool that already
+   * proved the media belongs to this Chat may call it.
+   */
+  registerMediaRef(mediaId: bigint): string;
 }
 
 /** Resolver for contexts that authorize nothing (registry validation, previews). */
@@ -95,6 +101,9 @@ export function unavailableCapabilities(): CapabilityRefResolver {
     resolveReplyTarget: () => undefined,
     registerStickerRef: () => {
       throw new Error('Sticker authorization is unavailable outside a running conversation context');
+    },
+    registerMediaRef: () => {
+      throw new Error('Media authorization is unavailable outside a running conversation context');
     },
   };
 }

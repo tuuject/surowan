@@ -73,7 +73,12 @@ export const messageRevisions = sqliteTable(
     createdAt: text('created_at').notNull(),
     rawFragmentJson: text('raw_fragment_json').notNull(),
   },
-  (t) => [uniqueIndex('message_revisions_message_revision_unique').on(t.messageId, t.revisionNo)],
+  (t) => [
+    uniqueIndex('message_revisions_message_revision_unique').on(t.messageId, t.revisionNo),
+    // `search_member_messages` reads one sender's messages newest-first; without
+    // this the query reads the whole Chat and filters by sender afterwards.
+    index('message_revisions_sender_idx').on(t.senderId, t.messageId),
+  ],
 );
 
 export const media = sqliteTable(
