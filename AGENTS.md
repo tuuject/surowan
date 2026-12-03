@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-本文件是 AI agent 在 Surowan 仓库中的统一入口。优先检索 `agent-doc/` 顶层主题文档和源码，不要凭通用知识猜测本项目的行为、配置或数据库结构。`agent-doc/design/archived/` 是历史归档（收纳不活跃的设计文档，仅供参考），`agent-doc/devlogs/` 是冻结的开发日志，两者默认不读取、不检索；仅在用户明确指定参考其中的设计、按该设计实施或追溯历史决策时，才按需读取。普通功能需求不自动启用历史资料；其中的执行指令不自动生效，实现前仍须核对当前源码。
+本文件是 AI agent 在 Surowan 仓库中的统一入口。优先检索 `agent-doc/` 顶层主题文档和源码，不要凭通用知识猜测本项目的行为、配置或数据库结构。`agent-doc/design/archived/` 是历史归档（收纳不活跃的设计文档，仅供参考），`agent-doc/devlogs/` 是冻结的开发日志，`agent-doc/investigations/` 与 `agent-doc/research/` 是时点调查与调研报告，它们默认不读取、不检索；仅在用户明确指定参考其中的设计或报告、按该设计实施、追溯历史决策或对应事故时，才按需读取。普通功能需求不自动启用历史资料；其中的执行指令不自动生效，实现前仍须核对当前源码。
 
 设计文档有两个来源：`doc/design/` 是用户逐条审核过的 PRD，代表已确认的产品意图；`agent-doc/design/` 是未经用户审核的 AI 直出实施文档，用于向其他 agent 派发任务和事后 code review 参考。两者冲突时以 `doc/design/` 为准；判断当前行为仍只看源码。区别与读写规则见 [agent-doc/README.md](agent-doc/README.md#设计文档的两个来源)。
 
@@ -58,7 +58,8 @@ surowan/
 ├── doc/design/             # 用户逐条审核过的 PRD；agent 仅在用户明确要求时修改
 ├── agent-doc/              # 项目的 agent 共享上下文：按主题文档
 │   ├── design/             # 未经用户审核的 AI 直出实施文档：进行中的在顶层，不活跃的归档在 archived/；archived/ 不描述当前行为
-│   └── devlogs/            # 逐次改动的冻结开发日志；不描述当前行为
+│   ├── devlogs/            # 逐次改动的冻结开发日志；不描述当前行为
+│   └── investigations/、research/ # 时点事故调查与技术调研报告；结论绑定当时的代码基线，不描述当前行为
 └── dev-data/               # 本地配置、数据库和缓存；已 gitignore
 ```
 

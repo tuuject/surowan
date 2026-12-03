@@ -1,6 +1,6 @@
 # 辞典与辅助模型
 
-辞典用于解释群聊词语，不替代记忆或人格 Prompt。原始需求文档（历史归档）见 [辞典系统](design/archived/20261010%20辞典系统.md)；当前行为以源码与测试为准。
+辞典用于解释群聊词语，不替代记忆或人格 Prompt。原始需求文档已归档，见[历史资料索引](README.md#历史资料索引仅按明确请求读取)的「20261010 辞典系统」；当前行为以源码与测试为准。
 
 实现位置：辞典插件整体在 [src/plugins/dictionary/](../src/plugins/dictionary/)——存储在 [store.ts](../src/plugins/dictionary/store.ts)，匹配在 [match.ts](../src/plugins/dictionary/match.ts)，冲突检测在 [conflicts.ts](../src/plugins/dictionary/conflicts.ts)，Agent 工具在 [tools.ts](../src/plugins/dictionary/tools.ts)，CSV/JSONL 核心在 [format.ts](../src/plugins/dictionary/format.ts)，注入渲染、去重与注入模式解析在 [injection.ts](../src/plugins/dictionary/injection.ts)（`ContextInjector` 契约见 [src/context/injector.ts](../src/context/injector.ts)），融合建议在 [merge.ts](../src/plugins/dictionary/merge.ts)，Tool Model 选择在 [src/platform/tool-model.ts](../src/platform/tool-model.ts)，Admin 端点在 [admin.ts](../src/plugins/dictionary/admin.ts)（由 Admin 路由 [routes/dictionary.ts](../src/ingress/admin/routes/dictionary.ts) 引入），表定义在迁移 [034_dictionary.sql](../src/store/migrations/034_dictionary.sql)（表仍由核心 schema 持有）。行为测试见 [test/dictionary/dictionary.test.ts](../test/dictionary/dictionary.test.ts)。
 
