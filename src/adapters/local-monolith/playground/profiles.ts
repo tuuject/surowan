@@ -10,11 +10,10 @@
  */
 
 import { and, eq } from 'drizzle-orm';
+import { MAX_SQLITE_ROW_ID } from '../../../platform/host-profile.ts';
 import type { ImMemberProfile, ImMemberProfileRequest, ImMemberProfiles } from '../../../platform/im-host/profiles.ts';
 import { roomParticipants, senders } from '../../../store/schema/index.ts';
 import type { BusinessStore } from '../../../store/store.ts';
-
-const MAX_SQLITE_ROW_ID = 9_223_372_036_854_775_807n;
 
 /**
  * A room header renders `member:member_<sender row id>`, and the tool also

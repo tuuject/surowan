@@ -83,6 +83,7 @@ test('send kind:image delivers finished outputs of a generation owned by this co
       resolveStickerRef: () => undefined,
       resolveReplyTarget: () => undefined,
       registerStickerRef: () => 'stk_x',
+      registerMediaRef: () => 'img_x',
     },
     sendRateLimit: { sendsPerWindow: 10, windowSeconds: 60 },
     maxTextLength: 4096,

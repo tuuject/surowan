@@ -4,10 +4,10 @@
  */
 import { expect, test } from 'vitest';
 import { createExecuteTool } from '../../src/capabilities/execute-tool.ts';
-import { createGroupMemoryReadTools } from '../../src/context/group-memory/tools/read.ts';
+import { createGroupMemoryReadTools } from '../../src/context/group-memory/tools/index.ts';
 import { createToolAudit } from '../../src/store/tool-audit.ts';
 import { auditRows, seedInvocation } from '../memo/fixtures.ts';
-import { groupMemoryContext as context, groupMemoryFixture } from './fixtures.ts';
+import { groupMemoryFixture, groupMemoryReadEnvironment } from './fixtures.ts';
 
 // Ways the group-memory read primitives can leak through `execute`: a
 // capability registered under either name gives the model a second copy that
@@ -17,12 +17,12 @@ test('execute refuses the group-memory read primitives by name', async () => {
   const f = await groupMemoryFixture();
   try {
     const invocationId = seedInvocation(f.store, f.conversationId);
-    const tools = createGroupMemoryReadTools({
-      store: f.store,
-      configStore: f.configStore,
-      context: context(f, invocationId),
-    });
-    expect(tools.map((tool) => tool.name)).toEqual(['search_group_memory', 'read_group_messages']);
+    const tools = createGroupMemoryReadTools(groupMemoryReadEnvironment(f, invocationId));
+    expect(tools.map((tool) => tool.name)).toEqual([
+      'search_group_memory',
+      'read_group_messages',
+      'search_member_messages',
+    ]);
     const audit = createToolAudit(f.store, invocationId);
     for (const tool of tools) {
       expect(() => createExecuteTool({ audit, capabilities: [{ tool, sideEffect: false }] })).toThrow(
@@ -41,9 +41,13 @@ test('execute refuses the group-memory read primitives by name', async () => {
         input: { first_message_id: 1, last_message_id: 2 },
       }),
     ).rejects.toThrow(/call it directly/);
+    await expect(
+      execute.execute('call-member', { action: 'call', tool: 'search_member_messages', input: { member: 'uid:1' } }),
+    ).rejects.toThrow(/call it directly/);
     expect(auditRows(f.store, invocationId)).toEqual([
       { toolCallId: 'call-search', toolName: 'execute', state: 'error', errorCode: 'execute_primitive_rejected' },
       { toolCallId: 'call-range', toolName: 'execute', state: 'error', errorCode: 'execute_primitive_rejected' },
+      { toolCallId: 'call-member', toolName: 'execute', state: 'error', errorCode: 'execute_primitive_rejected' },
     ]);
   } finally {
     await f.close();

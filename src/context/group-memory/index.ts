@@ -31,6 +31,15 @@ export const GROUP_MEMORY_READ_MAX_MESSAGES = 200;
 /** The raw replay is a tool result inside Context; keep it well below the window. */
 export const GROUP_MEMORY_READ_MAX_CHARACTERS = 20_000;
 export const GROUP_MEMORY_READ_MAX_SPAN = 2_000;
+/**
+ * Recall authorizes at most this many pictures per call. Context refs are
+ * written rows, so a wide replay of a picture-heavy range must stay bounded;
+ * pictures beyond the limit keep their kind marker.
+ */
+export const GROUP_MEMORY_RECALL_IMAGE_REF_LIMIT = 20;
+export const GROUP_MEMORY_MEMBER_SEARCH_DEFAULT_LIMIT = 20;
+export const GROUP_MEMORY_MEMBER_SEARCH_MAX_LIMIT = 50;
+export const GROUP_MEMORY_MEMBER_SEARCH_MAX_KEYWORDS = 5;
 /** Per model call; a batch makes at most two (one repair after invalid output). */
 export const GROUP_MEMORY_CONSOLIDATION_TIMEOUT_MS = 120_000;
 export const GROUP_MEMORY_CONSOLIDATION_MAX_OUTPUT_TOKENS = 4_096;
@@ -119,6 +128,28 @@ export const ReadGroupMessagesInputSchema = Type.Object(
     first_message_id: Type.Integer({ minimum: 1, maximum: 9_007_199_254_740_991 }),
     last_message_id: Type.Integer({ minimum: 1, maximum: 9_007_199_254_740_991 }),
     limit: Type.Optional(Type.Integer({ minimum: 1, maximum: GROUP_MEMORY_READ_MAX_MESSAGES })),
+  },
+  { additionalProperties: false },
+);
+
+/**
+ * One member's stored messages, straight from the message rows. `member` is the
+ * token a message header shows (`read_member_profile` accepts the same one);
+ * dates are Chat-local and inclusive, and keywords match either the current
+ * text or caption, any one of them (`OR`).
+ */
+export const SearchMemberMessagesInputSchema = Type.Object(
+  {
+    member: Type.String({ minLength: 1, maxLength: 64 }),
+    keywords: Type.Optional(
+      Type.Array(Type.String({ minLength: 1, maxLength: 100 }), {
+        minItems: 1,
+        maxItems: GROUP_MEMORY_MEMBER_SEARCH_MAX_KEYWORDS,
+      }),
+    ),
+    since: Type.Optional(Type.String({ pattern: DATE_PATTERN })),
+    until: Type.Optional(Type.String({ pattern: DATE_PATTERN })),
+    limit: Type.Optional(Type.Integer({ minimum: 1, maximum: GROUP_MEMORY_MEMBER_SEARCH_MAX_LIMIT })),
   },
   { additionalProperties: false },
 );

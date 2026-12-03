@@ -313,6 +313,8 @@ test('lets a text-only agent read a Telegram photo through read_image', async ()
     'read_member_profile',
     'search_memory',
     'read_memory',
+    'read_group_messages',
+    'search_member_messages',
     'send',
     'send_reply',
     'execute',

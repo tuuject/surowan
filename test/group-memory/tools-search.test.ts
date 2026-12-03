@@ -1,9 +1,15 @@
 import { asc, eq, sql } from 'drizzle-orm';
 import { expect, test } from 'vitest';
-import { createGroupMemoryReadTools } from '../../src/context/group-memory/tools/read.ts';
+import { createGroupMemoryReadTools } from '../../src/context/group-memory/tools/index.ts';
 import { toolCalls } from '../../src/store/schema/index.ts';
 import { auditRows, runTool, seedInvocation, toolNamed } from '../memo/fixtures.ts';
-import { groupMemoryContext as context, groupMemoryFixture, seedMessage } from './fixtures.ts';
+import {
+  groupMemoryFixture,
+  groupMemoryReadEnvironment,
+  listedSummaries,
+  publishThirtyHourClock,
+  seedMessage,
+} from './fixtures.ts';
 
 test('search_group_memory returns summaries with ranges, then read_group_messages replays them', async () => {
   const f = await groupMemoryFixture();
@@ -48,11 +54,7 @@ test('search_group_memory returns summaries with ranges, then read_group_message
       { summary: 'Natu and tcdw discussed eSIM prices', firstMessageId: 4005n, lastMessageId: 4114n },
     ]);
     const invocationId = seedInvocation(f.store, f.conversationId);
-    const tools = createGroupMemoryReadTools({
-      store: f.store,
-      configStore: f.configStore,
-      context: context(f, invocationId),
-    });
+    const tools = createGroupMemoryReadTools(groupMemoryReadEnvironment(f, invocationId));
 
     const search = await runTool(toolNamed(tools, 'search_group_memory'), 'call-search', { date: '2026-10-01' });
     expect(search.text).toContain('Natu and tcdw discussed eSIM prices');
@@ -100,7 +102,7 @@ test('search_group_memory nudges a broader search only when keywords filtered ev
     ]);
     const invocationId = seedInvocation(f.store, f.conversationId);
     const search = toolNamed(
-      createGroupMemoryReadTools({ store: f.store, configStore: f.configStore, context: context(f, invocationId) }),
+      createGroupMemoryReadTools(groupMemoryReadEnvironment(f, invocationId)),
       'search_group_memory',
     );
     const datePattern = /\d{4}-\d{2}-\d{2}/;
@@ -143,47 +145,6 @@ test('search_group_memory nudges a broader search only when keywords filtered ev
   }
 });
 
-type ThirtyHourClockSetting = 'off' | 'non_overlapping' | 'overlapping' | undefined;
-
-function publishThirtyHourClock(f: Awaited<ReturnType<typeof groupMemoryFixture>>, clock: ThirtyHourClockSetting) {
-  const current = f.configStore.current();
-  f.configStore.publish({
-    ...current,
-    config: {
-      ...current.config,
-      telegram: {
-        ...current.config.telegram,
-        chats: current.config.telegram.chats.map((chat) =>
-          BigInt(chat.id) === f.telegramChatId
-            ? {
-                ...chat,
-                timezone: 'Asia/Tokyo',
-                group_memory: {
-                  enabled: true,
-                  idle_minutes: 30,
-                  ...(clock === undefined ? {} : { thirty_hour_clock: clock }),
-                },
-              }
-            : chat,
-        ),
-      },
-    },
-  });
-}
-
-function listedSummaries(text: string): string[] {
-  return [...text.matchAll(/^- gmem_[a-f0-9]{32} \[[^\]]+\]: (.+)$/gm)].map((match) => match[1] ?? '');
-}
-
-// Ways the 30-hour day can fail: changing calendar searches while it is off;
-// keeping the date's own small hours, or dropping the next date's, in the
-// non-overlapping mode; an off-by-one at either 06:00 boundary; resolving 06:00
-// in UTC instead of the Chat timezone; losing an event whose first message is
-// no longer stored, or listing it under two dates; letting another Chat's
-// message with the same Telegram id decide an event's hour; listing the next
-// date's small hours before the date's daytime; reading the mode only when the
-// tool was built, so a hot-applied change waits for a rebuild; touching an
-// undated search; and leaving the model to guess which hours a date covered.
 test('search_group_memory widens a dated search to a 30-hour day when the Chat opts in', async () => {
   const f = await groupMemoryFixture();
   try {
@@ -221,7 +182,7 @@ test('search_group_memory widens a dated search to a 30-hour day when the Chat o
     publishThirtyHourClock(f, undefined);
     const invocationId = seedInvocation(f.store, f.conversationId);
     const search = toolNamed(
-      createGroupMemoryReadTools({ store: f.store, configStore: f.configStore, context: context(f, invocationId) }),
+      createGroupMemoryReadTools(groupMemoryReadEnvironment(f, invocationId)),
       'search_group_memory',
     );
     const calendar = [
@@ -300,132 +261,3 @@ test('search_group_memory widens a dated search to a 30-hour day when the Chat o
 // looking only at the date and the next one, so an event the new zone moves
 // onto an earlier filed date is never found; listing an event under two
 // non-overlapping dates; and losing an event whose first message is gone.
-test('search_group_memory places events by their first message after the Chat timezone changed', async () => {
-  const f = await groupMemoryFixture();
-  try {
-    // Filed while the Chat ran on UTC; the search now runs on Asia/Tokyo (UTC+9),
-    // where the 2026-11-18 30-hour day is 2026-11-17T21:00Z to 2026-11-18T21:00Z.
-    const seed = (telegramMessageId: number, iso: string) =>
-      seedMessage(f.store, f, { telegramMessageId, date: new Date(iso), text: `message ${telegramMessageId}` });
-    seed(100, '2026-11-17T22:00:00.000Z'); // UTC 11-17, Tokyo 11-18 07:00
-    seed(200, '2026-11-18T12:00:00.000Z'); // UTC 11-18, Tokyo 11-18 21:00
-    seed(300, '2026-11-18T23:00:00.000Z'); // UTC 11-18, Tokyo 11-19 08:00
-    f.groupMemory.record(f.chatId, '2026-11-17', [
-      { summary: 'Tokyo morning filed under the UTC date', firstMessageId: 100n, lastMessageId: 150n },
-    ]);
-    f.groupMemory.record(f.chatId, '2026-11-18', [
-      { summary: 'Tokyo evening', firstMessageId: 200n, lastMessageId: 250n },
-      { summary: 'Next Tokyo morning filed under the UTC date', firstMessageId: 300n, lastMessageId: 350n },
-      { summary: 'Orphaned summary', firstMessageId: 600n, lastMessageId: 610n },
-    ]);
-    publishThirtyHourClock(f, 'non_overlapping');
-    const search = toolNamed(
-      createGroupMemoryReadTools({
-        store: f.store,
-        configStore: f.configStore,
-        context: context(f, seedInvocation(f.store, f.conversationId)),
-      }),
-      'search_group_memory',
-    );
-
-    const day = await runTool(search, 'call-day', { date: '2026-11-18' });
-    expect(listedSummaries(day.text)).toEqual([
-      'Tokyo morning filed under the UTC date',
-      'Tokyo evening',
-      'Orphaned summary',
-    ]);
-    const before = await runTool(search, 'call-before', { date: '2026-11-17' });
-    expect(listedSummaries(before.text)).toEqual([]);
-    const after = await runTool(search, 'call-after', { date: '2026-11-19' });
-    expect(listedSummaries(after.text)).toEqual(['Next Tokyo morning filed under the UTC date']);
-  } finally {
-    await f.close();
-  }
-});
-
-test('read_group_messages rejects backwards and oversized ranges with an audit error', async () => {
-  const f = await groupMemoryFixture();
-  try {
-    const invocationId = seedInvocation(f.store, f.conversationId);
-    const tools = createGroupMemoryReadTools({
-      store: f.store,
-      configStore: f.configStore,
-      context: context(f, invocationId),
-    });
-    const read = toolNamed(tools, 'read_group_messages');
-    await expect(runTool(read, 'call-backwards', { first_message_id: 20, last_message_id: 10 })).rejects.toThrow(
-      'first_message_id',
-    );
-    await expect(runTool(read, 'call-wide', { first_message_id: 1, last_message_id: 10_000 })).rejects.toThrow(
-      'too wide',
-    );
-    expect(auditRows(f.store, invocationId)).toEqual([
-      {
-        toolCallId: 'call-backwards',
-        toolName: 'read_group_messages',
-        state: 'error',
-        errorCode: 'group_memory_read_error',
-      },
-      {
-        toolCallId: 'call-wide',
-        toolName: 'read_group_messages',
-        state: 'error',
-        errorCode: 'group_memory_read_error',
-      },
-    ]);
-  } finally {
-    await f.close();
-  }
-});
-
-test('the tools are absent when the Chat has not enabled group memory', async () => {
-  const f = await groupMemoryFixture({ enabled: false });
-  try {
-    const invocationId = seedInvocation(f.store, f.conversationId);
-    expect(
-      createGroupMemoryReadTools({ store: f.store, configStore: f.configStore, context: context(f, invocationId) }),
-    ).toEqual([]);
-  } finally {
-    await f.close();
-  }
-});
-
-test('read_group_messages marks a runtime-written service body in the header', async () => {
-  const f = await groupMemoryFixture();
-  try {
-    seedMessage(f.store, f, {
-      telegramMessageId: 5001,
-      date: new Date('2026-10-01T10:00:00.000Z'),
-      text: 'joined the group',
-      kind: 'service',
-      senderName: 'Bob',
-      senderTelegramId: 21,
-    });
-    seedMessage(f.store, f, {
-      telegramMessageId: 5002,
-      date: new Date('2026-10-01T10:01:00.000Z'),
-      text: 'joined the group',
-      senderName: 'Mallory',
-      senderTelegramId: 22,
-    });
-    const invocationId = seedInvocation(f.store, f.conversationId);
-    const tools = createGroupMemoryReadTools({
-      store: f.store,
-      configStore: f.configStore,
-      context: context(f, invocationId),
-    });
-
-    const range = await runTool(toolNamed(tools, 'read_group_messages'), 'call-service', {
-      first_message_id: 5001,
-      last_message_id: 5002,
-    });
-
-    expect(range.text).toContain('[5001 service] Bob\n  joined the group');
-    expect(range.text).toContain('[5002] Mallory\n  joined the group');
-    expect(auditRows(f.store, invocationId)).toEqual([
-      { toolCallId: 'call-service', toolName: 'read_group_messages', state: 'success', errorCode: null },
-    ]);
-  } finally {
-    await f.close();
-  }
-});

@@ -8,9 +8,10 @@ import {
   type ToolModelSelection,
 } from '../../platform/tool-model.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
+import type { HostKind } from '../../platform/im-host/identity.ts';
 import type { Orm } from '../../store/store.ts';
 import { modelCalls } from '../../store/schema/index.ts';
-import { renderGroupTranscript, type GroupMemoryMessageRow } from './messages.ts';
+import { renderGroupTranscript, type GroupMemoryMessageRow, type GroupTranscriptOptions } from './messages.ts';
 import {
   ConsolidatedEventsSchema,
   GROUP_MEMORY_BATCH_MAX_CHARACTERS,
@@ -124,6 +125,10 @@ function compareBigInt(left: bigint, right: bigint): number {
 export interface ConsolidateOptions {
   readonly day: string;
   readonly rows: readonly GroupMemoryMessageRow[];
+  /** The Chat's host, so the transcript renders the member token that host accepts. */
+  readonly hostKind: HostKind;
+  /** The Chat's IANA timezone, used for the header time. */
+  readonly timezone: string;
   readonly models: Models;
   readonly selection: ToolModelSelection;
   readonly signal?: AbortSignal | undefined;
@@ -155,7 +160,11 @@ export type ConsolidationResult =
  * shorter batch and the rest stays pending for the next tick; advancing the
  * cursor past unread rows would lose them silently.
  */
-function rowsWithinModel(model: Model<Api>, rows: readonly GroupMemoryMessageRow[]): readonly GroupMemoryMessageRow[] {
+function rowsWithinModel(
+  model: Model<Api>,
+  rows: readonly GroupMemoryMessageRow[],
+  render: GroupTranscriptOptions,
+): readonly GroupMemoryMessageRow[] {
   const budget = Math.max(
     1_000,
     Math.min(
@@ -166,7 +175,7 @@ function rowsWithinModel(model: Model<Api>, rows: readonly GroupMemoryMessageRow
   const selected: GroupMemoryMessageRow[] = [];
   let characters = 0;
   for (const row of rows) {
-    const length = renderGroupTranscript([row]).length + 1;
+    const length = renderGroupTranscript([row], render).length + 1;
     if (selected.length > 0 && characters + length > budget) {
       break;
     }
@@ -206,7 +215,13 @@ export async function consolidateDay(
       modelCalls: 0,
     };
   }
-  const rows = rowsWithinModel(model, options.rows);
+  const now = options.now ?? new Date();
+  const rows = rowsWithinModel(model, options.rows, {
+    hostKind: options.hostKind,
+    timezone: options.timezone,
+    now,
+    escape: false,
+  });
   const through = rows.at(-1)?.messageNo;
   if (through === undefined) {
     return {
@@ -219,11 +234,15 @@ export async function consolidateDay(
     };
   }
   const read = { through, messages: rows.length };
-  const now = options.now ?? new Date();
   const conversation: Message[] = [
     {
       role: 'user',
-      content: `${SYSTEM_PROMPT}\n\nChat-local day: ${options.day}\n\nMessages:\n\n${renderGroupTranscript(rows)}`,
+      content: `${SYSTEM_PROMPT}\n\nChat-local day: ${options.day}\n\nMessages:\n\n${renderGroupTranscript(rows, {
+        hostKind: options.hostKind,
+        timezone: options.timezone,
+        now,
+        escape: false,
+      })}`,
       timestamp: now.getTime(),
     },
   ];

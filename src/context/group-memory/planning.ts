@@ -150,7 +150,7 @@ export function batchFor(
   }
   const window = localDayWindow(day, timezone);
   const dayRows = pending.filter((message) => message.sentAt >= window.start && message.sentAt < window.end);
-  const rows = trimToBudget(dayRows);
+  const rows = trimToBudget(dayRows, hostKind, timezone, now);
   if (rows.length === 0) {
     return undefined;
   }
@@ -167,11 +167,16 @@ export function batchFor(
   return { chatId: row.id, hostChatId: row.host_chat_id, hostKind, lane: candidate.lane, day, rows };
 }
 
-function trimToBudget(rows: readonly GroupMemoryMessageRow[]): readonly GroupMemoryMessageRow[] {
+function trimToBudget(
+  rows: readonly GroupMemoryMessageRow[],
+  hostKind: HostKind,
+  timezone: string,
+  now: Date,
+): readonly GroupMemoryMessageRow[] {
   const selected: GroupMemoryMessageRow[] = [];
   let characters = 0;
   for (const row of rows) {
-    const length = renderGroupTranscript([row]).length + 1;
+    const length = renderGroupTranscript([row], { hostKind, timezone, now, escape: false }).length + 1;
     if (selected.length > 0 && characters + length > GROUP_MEMORY_BATCH_MAX_CHARACTERS) {
       break;
     }

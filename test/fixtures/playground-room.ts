@@ -6,6 +6,7 @@
  * senders, messages with room sequence numbers, and an invocation whose
  * snapshots use the room format.
  */
+import { eq } from 'drizzle-orm';
 import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 
 import {
@@ -186,6 +187,7 @@ export function seedPlaygroundRoom(
     if (revision === undefined) {
       throw new Error('failed to seed room revision');
     }
+    store.orm.update(messages).set({ currentRevisionId: revision.id }).where(eq(messages.id, message.id)).run();
     store.orm
       .insert(invocationMessages)
       .values({

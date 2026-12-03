@@ -77,7 +77,7 @@ test('consolidateDay sends one day of messages and records a successful model ca
     const selection = { provider: 'agent', model: 'agent-model', thinkingLevel: 'low' as const, inherited: true };
     const result = await consolidateDay(
       { orm: f.store.orm, secrets: f.secrets },
-      { day: '2026-10-01', rows, models: snapshot.models, selection },
+      { day: '2026-10-01', rows, hostKind: 'telegram', timezone: 'UTC', models: snapshot.models, selection },
     );
     expect(result).toEqual({
       ok: true,
@@ -119,7 +119,7 @@ test('consolidateDay sends an invalid reply back once and accepts the corrected 
     const selection = { provider: 'agent', model: 'agent-model', thinkingLevel: 'low' as const, inherited: true };
     const result = await consolidateDay(
       { orm: f.store.orm, secrets: f.secrets },
-      { day: '2026-10-01', rows, models: snapshot.models, selection },
+      { day: '2026-10-01', rows, hostKind: 'telegram', timezone: 'UTC', models: snapshot.models, selection },
     );
     expect(result).toMatchObject({ ok: true, modelCalls: 2 });
     expect(repairPrompt).toContain('outside the batch (event 1: 1, 2)');
@@ -146,7 +146,7 @@ test('consolidateDay gives up after the repair call and never repairs a provider
     const selection = { provider: 'agent', model: 'agent-model', thinkingLevel: 'low' as const, inherited: true };
     const invalid = await consolidateDay(
       { orm: f.store.orm, secrets: f.secrets },
-      { day: '2026-10-01', rows, models: snapshot.models, selection },
+      { day: '2026-10-01', rows, hostKind: 'telegram', timezone: 'UTC', models: snapshot.models, selection },
     );
     expect(invalid).toMatchObject({
       ok: false,
@@ -158,11 +158,51 @@ test('consolidateDay gives up after the repair call and never repairs a provider
     faux.setResponses([fauxAssistantMessage('', { stopReason: 'error', errorMessage: 'upstream 503' })]);
     const outage = await consolidateDay(
       { orm: f.store.orm, secrets: f.secrets },
-      { day: '2026-10-01', rows, models: snapshot.models, selection },
+      { day: '2026-10-01', rows, hostKind: 'telegram', timezone: 'UTC', models: snapshot.models, selection },
     );
     expect(outage).toMatchObject({ ok: false, modelCalls: 1, errorCode: 'group_memory_error' });
     const call = f.store.orm.select().from(modelCalls).orderBy(modelCalls.id).all().at(-1);
     expect(call?.errorDetail).toContain('upstream 503');
+  } finally {
+    await f.close();
+  }
+});
+
+test('consolidation passes message text literally, without XML entities', async () => {
+  const f = await groupMemoryFixture({ faux: true });
+  try {
+    seedMessage(f.store, f, {
+      telegramMessageId: 5001,
+      date: DAY,
+      text: 'Natu: a <b> & c',
+      senderName: 'Natu',
+    });
+    const rows = loadPendingMessages(f.store.orm, f.chatId, { after: 0n, until: null });
+    const faux = f.faux;
+    if (faux === undefined) {
+      throw new Error('faux provider missing');
+    }
+    let prompt = '';
+    faux.setResponses([
+      (context) => {
+        const first = context.messages[0];
+        prompt = first?.role === 'user' && typeof first.content === 'string' ? first.content : '';
+        return fauxAssistantMessage(
+          '{"events":[{"summary":"Natu wrote a literal tag","first_message_id":5001,"last_message_id":5001}]}',
+        );
+      },
+    ]);
+    const snapshot = f.configStore.current();
+    const selection = { provider: 'agent', model: 'agent-model', thinkingLevel: 'low' as const, inherited: true };
+    const result = await consolidateDay(
+      { orm: f.store.orm, secrets: f.secrets },
+      { day: '2026-10-01', rows, hostKind: 'telegram', timezone: 'UTC', models: snapshot.models, selection },
+    );
+    expect(result.ok).toBe(true);
+    // The consolidation prompt has no XML envelope; escaping here would only
+    // put entities into the transcript and into copied summaries.
+    expect(prompt).toContain('a <b> & c');
+    expect(prompt).not.toContain('&lt;b&gt;');
   } finally {
     await f.close();
   }

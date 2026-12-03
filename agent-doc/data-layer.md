@@ -44,6 +44,8 @@ SQLite 无法用 `ALTER TABLE` 放宽 `NOT NULL`，只能重建表。`chats` 是
 
 迁移 `070` 给 `model_calls.role` 的 CHECK 加入 `mouthpiece`（语义见[工具可见性审计](#工具可见性审计)）。SQLite 不能原地修改 CHECK，做法与迁移 `034` 加入 `tool` 时相同，原位重建表；没有其它表引用 `model_calls`，所以不需要 `@rebuild-tables`。存量行、对 `invocations` 的级联删除与 `state` 约束都不变，`test/schema/migrations-mouthpiece.test.ts` 从 068 形态的表升级并逐项断言。
 
+迁移 `071` 只补一条索引、不动表结构：`message_revisions(sender_id, message_id)`。`search_member_messages` 在 Invocation 热路径里按成员读本 Chat 的原文，发送者只记在 revision 上且原先没有索引；没有它时 SQLite 从 Chat 历史索引读整段会话再按发送者过滤，有了它计划改为从该发送者的 revision 出发、按主键探 `messages`（读取端用 `CROSS JOIN` 固定这个顺序）。`test/schema/migrations-member-message-index.test.ts` 从 070 形态升级并断言索引与数据，`test/group-memory/member-messages-exposure.test.ts` 断言真实查询计划不再扫 `messages`。
+
 `host_kind` 当前取 `telegram` 或 `playground`，枚举值由 `src/platform/im-host/identity.ts` 的 `HOST_KINDS` 派生。迁移 `064` 起 Schema 既不 CHECK 枚举也没有 DEFAULT：`host_kind` 的合法性与「该 Host 是否必须有原生 ID」是应用层职责（`identity.ts` 的 `parseHostKind`/`isHostKind` 与 `host-profile.ts` 的 `chatSource` trait 负责），不写 `host_kind` 的写入直接失败而不是被默认成 Telegram 行。`chats` 与 `senders` 的唯一键以 `host_kind` 开头（`(host_kind, host_chat_id)`、`(host_kind, host_sender_type, host_sender_id)`），同一原生 ID 可以每个 Host 各出现一次；`messages` 的唯一键是 `(chat_id, message_no)`。任何读取宿主原生身份列（`host_chat_id`/`host_sender_type`/`host_sender_id`）的地方都要显式表态（`message_no` 只在内部 `chat_id` 内唯一，按它查询必须同时带内部 Chat ID，不需要 Host 限定）：要么用 [src/store/host-scope.ts](../src/store/host-scope.ts) 的 scope/identity helper（`telegramHostScope`/`hostKindsSql`/`telegramIdentity`）把查询限定在目标 Host 集合上，要么把该身份列当可空处理并说明虚拟行意味着什么。按宿主原生 ID 反查内部行的读取（Chats、conversation lookup、reconcile 判定等）禁止散落的 `host_kind = 'telegram'` SQL 字面量（`test/im/host-literals.test.ts` 断言）。禁止用 ID 符号判断群类型或宿主。
 
 新增迁移时：

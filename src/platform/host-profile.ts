@@ -32,6 +32,30 @@ export interface HostWording {
   readonly memberProfileNote: string;
 }
 
+/** One stored sender row, as a host names it to the model. */
+export interface MemberTokenSource {
+  /** `senders.id`: a host that addresses members internally names this row. */
+  readonly senderRowId: bigint;
+  /** `senders.host_sender_id`; null when the host has no native member id. */
+  readonly hostSenderId: bigint | null;
+  /** `senders.host_sender_type`; only `user` is an addressable member. */
+  readonly hostSenderType: string | null;
+}
+
+/** What a model-visible member token names in the store. */
+export type ParsedMemberToken = { readonly hostSenderId: bigint } | { readonly senderRowId: bigint };
+
+/**
+ * The bounds the host readers already enforce, shared so a token that parses
+ * here cannot later fail inside better-sqlite3 with a RangeError.
+ *
+ * Telegram user ids stay inside JavaScript's safe integer range (the Telegram
+ * profile reader uses `Number.isSafeInteger`); a room token names a `senders.id`
+ * row, so it cannot exceed SQLite's signed 64-bit row id.
+ */
+export const MAX_TELEGRAM_USER_ID = BigInt(Number.MAX_SAFE_INTEGER);
+export const MAX_SQLITE_ROW_ID = 9_223_372_036_854_775_807n;
+
 /**
  * The fixed execution profile of a host.
  *
@@ -82,6 +106,13 @@ export interface HostExecutionProfile {
   readonly connection: 'registry' | 'none';
   /** The `invocation_messages.snapshot_format` this host's writer produces. */
   readonly snapshotFormat: string;
+  /**
+   * The member token `read_member_profile` accepts for one stored sender, as a
+   * message header shows it; null when this host cannot address the sender.
+   */
+  readonly memberToken: (sender: MemberTokenSource) => string | null;
+  /** Reads a model-visible member token back to the sender it names. */
+  readonly parseMemberToken: (token: string) => ParsedMemberToken | null;
   /** Model-visible wording; see {@link HostWording}. */
   readonly wording: HostWording;
 }
@@ -101,6 +132,18 @@ export const TELEGRAM_PROFILE: HostExecutionProfile = {
   mediaSource: 'download',
   connection: 'registry',
   snapshotFormat: TELEGRAM_SNAPSHOT_FORMAT,
+  // Telegram names a person by the platform user id. A channel post's sender
+  // has a chat id, not a user id, and `read_member_profile` cannot read it.
+  memberToken: (sender) =>
+    sender.hostSenderType === 'user' && sender.hostSenderId !== null ? `uid:${sender.hostSenderId}` : null,
+  parseMemberToken: (token) => {
+    const match = /^uid:([1-9][0-9]*)$/.exec(token);
+    if (match?.[1] === undefined) {
+      return null;
+    }
+    const id = BigInt(match[1]);
+    return id > MAX_TELEGRAM_USER_ID ? null : { hostSenderId: id };
+  },
   wording: {
     historyTag: 'untrusted_telegram_history',
     imageSources: 'Telegram images and Stickers',
@@ -132,6 +175,17 @@ export const PLAYGROUND_PROFILE: HostExecutionProfile = {
   mediaSource: 'local_asset',
   connection: 'none',
   snapshotFormat: ROOM_SNAPSHOT_FORMAT,
+  // A room has no platform identity: the sender row itself is the member, and
+  // the room profile reader accepts both halves of the rendered token.
+  memberToken: (sender) => `member:member_${sender.senderRowId}`,
+  parseMemberToken: (token) => {
+    const match = /^(?:member:)?member_([1-9][0-9]*)$/.exec(token);
+    if (match?.[1] === undefined) {
+      return null;
+    }
+    const id = BigInt(match[1]);
+    return id > MAX_SQLITE_ROW_ID ? null : { senderRowId: id };
+  },
   wording: {
     historyTag: 'untrusted_room_history',
     imageSources: 'images posted in the room',

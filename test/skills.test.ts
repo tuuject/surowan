@@ -118,6 +118,8 @@ test('the skill index reaches the system prompt and primitives stay directly cal
         'read_member_profile',
         'search_memory',
         'read_memory',
+        'read_group_messages',
+        'search_member_messages',
         'send',
         'send_reply',
         'execute',

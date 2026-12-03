@@ -45,10 +45,17 @@ export class ContextRefStore {
   /**
    * Media reference for one media row, reused while an unexpired one exists so
    * retained history keeps the same token instead of churning the prefix cache.
+   *
+   * Reuse renews the row instead of only returning it: an earlier injection or
+   * a recall tool may have been collected since, and a reference whose
+   * `source_seq` fell behind `head_seq` no longer resolves. Renewing keeps the
+   * token (the prefix-cache property) and moves the authorization forward to
+   * the newest written row, which is what a reference minted by a tool call
+   * must do to outlive that call's own result.
    */
   mediaRef(header: ContextHeader, mediaId: bigint, sourceSeq: bigint, now = new Date()): string {
     const existing = this.#store.orm
-      .select({ ref: contextRefs.ref })
+      .select({ ref: contextRefs.ref, sourceSeq: contextRefs.sourceSeq, expiresAt: contextRefs.expiresAt })
       .from(contextRefs)
       .where(
         and(
@@ -62,6 +69,15 @@ export class ContextRefStore {
       .limit(1)
       .get();
     if (existing !== undefined) {
+      const expiresAt = this.#expiry(now);
+      this.#store.orm
+        .update(contextRefs)
+        .set({
+          sourceSeq: existing.sourceSeq > sourceSeq ? existing.sourceSeq : sourceSeq,
+          expiresAt: existing.expiresAt > expiresAt ? existing.expiresAt : expiresAt,
+        })
+        .where(and(eq(contextRefs.contextId, header.id), eq(contextRefs.ref, existing.ref)))
+        .run();
       return existing.ref;
     }
     const ref = `img_${crypto.randomUUID().replaceAll('-', '')}`;
@@ -223,6 +239,16 @@ export function replyRefFor(visibleRef: string): string {
 }
 
 /**
+ * The newest row the canonical history has written. A reference minted during
+ * a tool call hangs off the assistant row that requested it, so it survives
+ * exactly as long as the tool result it authorizes; with nothing written yet it
+ * anchors at the head instead of a sequence below it.
+ */
+export function newestWrittenSeq(header: ContextHeader): bigint {
+  return header.nextSeq > header.headSeq ? header.nextSeq - 1n : header.headSeq;
+}
+
+/**
  * Binds a reference resolver to one Conversation Context. Every tool boundary
  * resolves references through this, so there is exactly one place that decides
  * whether a `img_` / `stk_` / reply ref is still authorized.
@@ -248,7 +274,9 @@ export function createCapabilityResolver(
     },
     // Sticker refs are minted during a tool call, not during injection, so there
     // is no batch seq to hang them off: they attach to the newest written row.
-    registerStickerRef: (fileId) =>
-      refs.stickerRef(header, fileId, header.nextSeq > header.headSeq ? header.nextSeq - 1n : header.headSeq, now()),
+    registerStickerRef: (fileId) => refs.stickerRef(header, fileId, newestWrittenSeq(header), now()),
+    // Recall tools authorize an older media row the same way, and `mediaRef`
+    // renews an existing token instead of minting a second one.
+    registerMediaRef: (mediaId) => refs.mediaRef(header, mediaId, newestWrittenSeq(header), now()),
   };
 }

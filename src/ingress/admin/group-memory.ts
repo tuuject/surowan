@@ -13,6 +13,9 @@ import {
   messageDate,
   renderGroupTranscript,
 } from '../../context/group-memory/messages.ts';
+import { resolveChatConfig } from '../../platform/config/index.ts';
+import { parseHostKind } from '../../platform/im-host/identity.ts';
+import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { Orm } from '../../store/store.ts';
 import { chats, groupMemories, groupMemoryLanes, groupMemoryRuns, messages } from '../../store/schema/index.ts';
 import { telegramHostScope, telegramIdentity } from '../../store/host-scope.ts';
@@ -67,6 +70,7 @@ interface GroupMemoryRow {
   readonly last_message_id: bigint;
   readonly created_at: string;
   readonly chat_id: bigint;
+  readonly chat_host_kind: string;
   readonly telegram_chat_id: bigint | null;
   readonly chat_type: string;
   readonly chat_title: string | null;
@@ -80,6 +84,7 @@ const ITEM_FIELDS = {
   last_message_id: groupMemories.lastMessageId,
   created_at: groupMemories.createdAt,
   chat_id: chats.id,
+  chat_host_kind: chats.hostKind,
   telegram_chat_id: chats.hostChatId,
   chat_type: chats.type,
   chat_title: chats.title,
@@ -174,6 +179,7 @@ export function parseUpdateGroupMemory(value: unknown): UpdateGroupMemoryBody {
 /** The stored source range rendered for the panel; capped so one event cannot bloat the response. */
 export function groupMemorySource(
   orm: Orm,
+  configStore: RuntimeConfigurationStore,
   id: string,
 ): {
   readonly text: string;
@@ -185,8 +191,12 @@ export function groupMemorySource(
   if (row === undefined) {
     throw new AdminQueryError('not_found', 'Group memory does not exist', 404);
   }
+  const hostKind = parseHostKind(row.chat_host_kind);
+  const config = configStore.current().config;
+  const timezone =
+    resolveChatConfig(config, orm, { hostKind, hostChatId: row.telegram_chat_id })?.timezone ?? config.timezone;
   const messages = loadMessagesInRange(orm, row.chat_id, row.first_message_id, row.last_message_id);
-  const full = renderGroupTranscript(messages);
+  const full = renderGroupTranscript(messages, { hostKind, timezone, now: new Date(), escape: false });
   const text =
     full.length <= GROUP_MEMORY_READ_MAX_CHARACTERS
       ? full

@@ -255,6 +255,8 @@ test('a model that declares minimal tool-schema keywords is sent reduced tool de
     'read_member_profile',
     'search_memory',
     'read_memory',
+    'read_group_messages',
+    'search_member_messages',
     'send',
     'send_reply',
     'execute',

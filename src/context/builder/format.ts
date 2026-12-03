@@ -13,7 +13,7 @@ import type { FormatOptions, PreparedSnapshot, ReplySnapshot } from './schema.ts
  * content can forge a header, a runtime block tag, or a readback line.
  */
 export function formatSnapshot(snapshot: PreparedSnapshot, options: FormatOptions): string {
-  const tokens = [snapshot.message_id, formatTime(snapshot.telegram_date, options.timezone, options.now)];
+  const tokens = [snapshot.message_id, formatMessageTime(snapshot.telegram_date, options.timezone, options.now)];
   if (snapshot.sent_by_bot) {
     tokens.push('you');
   }
@@ -44,7 +44,7 @@ export function formatSnapshot(snapshot: PreparedSnapshot, options: FormatOption
  * tokens never appear, because a room's member id is not a Telegram user id.
  */
 export function formatRoomSnapshot(snapshot: PreparedSnapshot, options: FormatOptions): string {
-  const tokens = [snapshot.message_id, formatTime(snapshot.telegram_date, options.timezone, options.now)];
+  const tokens = [snapshot.message_id, formatMessageTime(snapshot.telegram_date, options.timezone, options.now)];
   if (snapshot.sent_by_bot) {
     tokens.push('you');
   }
@@ -146,7 +146,7 @@ function singleLine(value: string): string {
 }
 
 /** Chat-local time; the date is shown only when it differs from the batch's current date. */
-function formatTime(iso: string, timezone: string, now: Date): string {
+export function formatMessageTime(iso: string, timezone: string, now: Date): string {
   const parts = (date: Date): Record<string, string> =>
     Object.fromEntries(
       new Intl.DateTimeFormat('en-CA', {

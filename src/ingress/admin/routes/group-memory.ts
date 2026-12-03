@@ -1,4 +1,5 @@
 import type { BusinessStore } from '../../../store/store.ts';
+import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import { json, listQuery, readJsonObject } from '../http.ts';
 import {
   deleteGroupMemory,
@@ -13,6 +14,8 @@ import {
 
 export interface GroupMemoryAdminDeps {
   readonly store: BusinessStore;
+  /** Chat timezone for the source replay's header times. */
+  readonly configStore: RuntimeConfigurationStore;
 }
 
 /** `/api/group-memories*` — generated event summaries, not the Memo Pad. */
@@ -37,7 +40,7 @@ export function createGroupMemoryAdminHandler(deps: GroupMemoryAdminDeps) {
         return json(listGroupMemoryRuns(store.orm, listQuery(url)));
       }
       if (segments.length === 3 && segments[2] === 'messages' && request.method === 'GET') {
-        return json(groupMemorySource(store.orm, parseGroupMemoryId(segments[1] ?? '')));
+        return json(groupMemorySource(store.orm, deps.configStore, parseGroupMemoryId(segments[1] ?? '')));
       }
       if (segments.length === 2) {
         const id = parseGroupMemoryId(segments[1] ?? '');
