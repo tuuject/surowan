@@ -31,6 +31,8 @@ const HOT_PATHS: ReadonlySet<string> = new Set([
   'agent.send_disallow_blank_lines',
   'agent.send_nudge_enabled',
   'agent.send_barrier_enabled',
+  // Read from each invocation's snapshot when its tools are built.
+  'agent.end_invocation_enabled',
   'agent.allow_reply_message_multiple_times',
   'agent.send_duplicate_guard_enabled',
   'agent.send_empty_text_strategy',

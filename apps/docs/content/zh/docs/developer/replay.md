@@ -122,7 +122,7 @@ surowan-utils invocation list --search '关键词' --at '2026-09-10 07:59' --jso
 | `hot_injections` | `not_replayed` / `flattened_before_send` | 默认不加入后来的热注入；切片模式只拍平可证明在发送前已注入的批次 |
 | `external_tools` | `blocked` | 网页抓取、贴纸搜索、MCP 等外部能力被拒绝 |
 | `system_resources` | `current_read_only` | `read` 读的是**当前**系统文档 |
-| `side_effects` | `synthetic` | `send`、typing、生图与 `zzz` 只合成 |
+| `side_effects` | `synthetic` | `send`、typing、生图、`zzz` 与 `end_invocation` 只合成 |
 | `memory_and_alarms` | `empty_in_memory_overlay` | Memo Pad 与 Alarm 从空内存开始 |
 | `production_budgets` | `not_charged` | 不计入生产日预算 |
 | `dispatch_mode` | `execution_path_not_success` | `dispatches[].mode` 只说明走哪条路线，成功与否看 `tool_calls` |

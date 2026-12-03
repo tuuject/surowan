@@ -79,6 +79,11 @@ export const harness: typeof harnessEn = {
       label: '等待新消息',
       description: '发送前又有新消息进来时，先让模型读完新消息再回复。',
     },
+    end_invocation_enabled: {
+      label: '允许模型结束运行',
+      description:
+        '给模型一个 end_invocation 工具：觉得该安静了，或被嫌话多时，它可以自己结束这次运行；之后的新消息重新按参与规则决定要不要回复。',
+    },
     allow_reply_message_multiple_times: {
       label: '允许对同一消息多次回复',
       description: '允许对同一条消息回复多次，预算与限流照常生效。',

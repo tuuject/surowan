@@ -141,7 +141,8 @@ export type StopReason =
   | 'silent_send'
   | 'wall_clock'
   | 'sleep'
-  | 'budget';
+  | 'budget'
+  | 'end_invocation';
 export interface RunState {
   turns: number;
   turnsSinceInjection: number;
@@ -150,6 +151,8 @@ export interface RunState {
   sendUsed: boolean;
   nudged: boolean;
   sleepRequested: boolean;
+  /** The model called `end_invocation`; the run ends at the next turn boundary. */
+  endRequested: boolean;
   modelBudgetBlocked: boolean;
   contextClosing: boolean;
   /**

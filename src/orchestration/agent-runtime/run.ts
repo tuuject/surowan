@@ -139,6 +139,7 @@ export async function runInvocation(
     sendUsed: false,
     nudged: false,
     sleepRequested: false,
+    endRequested: false,
     modelBudgetBlocked: false,
     contextClosing: false,
     barrierSpent: false,

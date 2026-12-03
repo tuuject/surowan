@@ -118,6 +118,12 @@ export function bindTurnHooks(scope: RunScope, run: AgentRun, round: RoundContro
     if (!bypassDailyBudget() && isDailyTokenBudgetReached(dailyBudget())) {
       return stop('budget');
     }
+    // The model closed its own run. Checked before anything that could extend
+    // it (the nudge, an injection, the idle grace): a batch that collected
+    // meanwhile stays collecting and goes back through the scheduler's gates.
+    if (state.endRequested) {
+      return stop('end_invocation');
+    }
     if (state.contextClosing) {
       // `prepareNextTurnWithContext` entered closing mode before the send-only
       // turn it schedules; that turn has streamed by the time this hook sees the

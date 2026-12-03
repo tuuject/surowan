@@ -47,6 +47,7 @@ export const EXECUTE_PRIMITIVES: ReadonlySet<string> = new Set([
   'send_reply',
   'execute',
   'zzz',
+  'end_invocation',
   'search_memory',
   'read_memory',
   'search_group_memory',

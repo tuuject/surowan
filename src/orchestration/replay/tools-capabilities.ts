@@ -1,13 +1,14 @@
 /**
  * The replay capabilities and remaining replay tools: execute dispatch
- * bookkeeping, zzz, the blocked tool, and the in-memory memory, alarm and
- * image surface.
+ * bookkeeping, zzz, end_invocation, the blocked tool, and the in-memory memory,
+ * alarm and image surface.
  */
 
 import { ToolError } from '../../platform/tool-error.ts';
 import { randomUUID } from 'node:crypto';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { listSchema, toAgentPromptSummary } from '@surowan/image-service';
+import { END_INVOCATION_RESULT } from '../../capabilities/end-invocation-tool.ts';
 import { capability, type ExecutableCapability } from '../../capabilities/execute-tool.ts';
 import { MEMO_WRITE_INPUT_MAX_BYTES, newMemoBlobId, newMemoId } from '../../context/memo-pad/index.ts';
 import { isMemoActive } from '../../context/memo-pad/search.ts';
@@ -18,6 +19,7 @@ import {
   AlarmInputValidator,
   DeleteAlarmInputValidator,
   DeleteMemoInputValidator,
+  EndInvocationInputValidator,
   ImageGenerateInputValidator,
   ListAlarmInputValidator,
   ListImageModelsInputValidator,
@@ -48,6 +50,24 @@ export function replayZzzTool(definition: ReplayToolDefinition, dispatches: Repl
         content: [{ type: 'text' as const, text: `Sleeping until ${sleepUntil}` }],
         details: { sleep_until: sleepUntil, entered: true },
       };
+    },
+  };
+}
+
+/**
+ * Records the call and answers like production; the replay loop ends the run
+ * after the turn, as `finishTurn` does for a live invocation.
+ */
+export function replayEndInvocationTool(definition: ReplayToolDefinition, dispatches: ReplayDispatch[]): AgentTool {
+  return {
+    ...replayToolBase(definition),
+    execute: async (toolCallId, params, signal) => {
+      signal?.throwIfAborted();
+      if (!EndInvocationInputValidator.Check(params)) {
+        throw new ToolError('end_invocation input does not match the tool schema');
+      }
+      dispatches.push({ tool_call_id: toolCallId, tool_name: 'end_invocation', mode: 'synthetic' });
+      return { content: [{ type: 'text' as const, text: END_INVOCATION_RESULT }], details: {} };
     },
   };
 }

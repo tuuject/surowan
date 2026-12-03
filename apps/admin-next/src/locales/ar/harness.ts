@@ -85,6 +85,11 @@ export const harness: CompleteCatalog<typeof harnessEn> = {
       label: 'الانتظار لرسائل جديدة',
       description: 'إذا وصلت رسائل جديدة قبل الإرسال، يقرأها النموذج قبل الرد.',
     },
+    end_invocation_enabled: {
+      label: 'السماح للنموذج بإنهاء التشغيل',
+      description:
+        'يمنح النموذج أداة end_invocation لإنهاء التشغيل الحالي حين يقرر الصمت، مثلًا حين يُقال له إنه يتكلم كثيرًا. تمر الرسائل اللاحقة بقواعد المشاركة من جديد.',
+    },
     allow_reply_message_multiple_times: {
       label: 'السماح بردود متعددة على رسالة واحدة',
       description: 'السماح بالرد على الرسالة نفسها أكثر من مرة. تظل الميزانيات وحدود المعدل سارية.',

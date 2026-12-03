@@ -10,6 +10,7 @@ import {
 } from '@earendil-works/pi-ai';
 import { and, eq, sql } from 'drizzle-orm';
 import { capability, createExecuteTool, type ExecutableCapability } from '../../capabilities/execute-tool.ts';
+import { createEndInvocationTool } from '../../capabilities/end-invocation-tool.ts';
 import { createMemberProfileTool } from '../../capabilities/member-profile.ts';
 import { MCP_SKILL_INDEX_MAX_CHARACTERS } from '../../capabilities/mcp/skill-source.ts';
 import { createReadTool } from '../../capabilities/read-tool.ts';
@@ -124,6 +125,7 @@ export function validateAdditionalTools(
       sendReply,
       createExecuteTool({ audit: createToolAudit(services.store, context.invocationId), capabilities: [] }),
       ...additionalTools,
+      ...endInvocationTools(services, context, config),
     ],
     model.contextWindow,
   );
@@ -205,6 +207,7 @@ export function buildTools(
   holdForNewMessages?: () => boolean,
   onDuplicateSend?: () => void,
   onSendOutcome?: (outcome: 'published' | 'silent') => void,
+  onEndInvocation?: () => void,
 ): readonly AgentTool[] {
   const host = hostFor(services, target.hostKind);
   const { send, sendReply } = createSendTools({
@@ -251,8 +254,24 @@ export function buildTools(
       capabilities: executableCapabilities,
     }),
     ...(services.additionalTools?.(target, deadline, capabilities, config) ?? []),
+    ...endInvocationTools(services, target, config, onEndInvocation),
     ...(zzz === undefined ? [] : [zzz]),
   ];
+}
+
+/**
+ * `end_invocation`, when the harness turns it on. It sits before `zzz`, whose
+ * exposure changes mid-run, so toggling `zzz` never moves it.
+ */
+function endInvocationTools(
+  services: RuntimeServices,
+  target: InvocationContext,
+  config: RawConfig,
+  onEnd: () => void = () => {},
+): readonly AgentTool[] {
+  return config.agent.end_invocation_enabled === true
+    ? [createEndInvocationTool({ audit: createToolAudit(services.store, target.invocationId), onEnd })]
+    : [];
 }
 
 export function capabilitiesFor(services: RuntimeServices, header: ContextHeader): CapabilityRefResolver {

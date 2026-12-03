@@ -122,7 +122,7 @@ Bot entries in the result carry `telegram_send_id`, which is the candidate to us
 | `hot_injections` | `not_replayed` / `flattened_before_send` | Later hot injections are not replayed; slice mode flattens only what provably happened before the send |
 | `external_tools` | `blocked` | Web fetch, sticker search, MCP and other external capabilities are refused |
 | `system_resources` | `current_read_only` | `read` serves the **current** system documents |
-| `side_effects` | `synthetic` | `send`, typing, image generation and `zzz` are synthesised |
+| `side_effects` | `synthetic` | `send`, typing, image generation, `zzz` and `end_invocation` are synthesised |
 | `memory_and_alarms` | `empty_in_memory_overlay` | The Memo Pad and alarms start from empty memory |
 | `production_budgets` | `not_charged` | Production daily budgets are untouched |
 | `dispatch_mode` | `execution_path_not_success` | `dispatches[].mode` names the path taken, not an outcome; success is in `tool_calls` |

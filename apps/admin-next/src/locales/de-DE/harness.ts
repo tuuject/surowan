@@ -84,6 +84,11 @@ export const harness: Catalog<typeof harnessEn> = {
       label: 'Auf neue Nachrichten warten',
       description: 'Treffen vor einem Senden neue Nachrichten ein, liest das Modell sie vor der Antwort.',
     },
+    end_invocation_enabled: {
+      label: 'Modell darf seinen Lauf beenden',
+      description:
+        'Gibt dem Modell ein end_invocation-Werkzeug, mit dem es den aktuellen Lauf beendet, wenn es still sein will, etwa weil es zu viel redet. Spätere Nachrichten durchlaufen wieder die Teilnahmeregeln.',
+    },
     allow_reply_message_multiple_times: {
       label: 'Mehrere Antworten auf eine Nachricht',
       description:

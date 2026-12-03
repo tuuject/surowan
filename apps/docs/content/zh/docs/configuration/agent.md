@@ -33,6 +33,7 @@ description: 主模型的三个身份字段、Token 预算、发送规则、Conv
 | `send_disallow_blank_lines` | 开启后文本里出现空行即拒绝（`send_blank_lines`），段落只能用单个换行。缺省关闭。 |
 | `send_nudge_enabled` | 模型把面向群聊的话写成普通文本、又从未调用 `send` 时，注入一条提醒。缺省关闭。 |
 | `send_barrier_enabled` | 一轮里第一次真正要发送前，如果同一 Conversation 又有批次在收集，先把它接进当前运行并拒绝这次发送（`send_barrier`），让模型读完再决定说什么。缺省关闭。 |
+| `end_invocation_enabled` | 开启后模型多一个 `end_invocation` 工具：觉得该安静了（例如被嫌话多）时可以自己结束这次运行。同一条回复里的 `send` 照常发出，之后的消息重新按参与规则决定要不要回复，上下文不受影响。缺省关闭。 |
 | `allow_reply_message_multiple_times` | 缺省 `false`：同一 Conversation 内对同一条消息只能回复一次（文字、贴纸、图片共享）。设为 `true` 关闭这条按消息的去重。 |
 | `send_duplicate_guard_enabled` | 缺省 `true`：同一次运行内拒绝与已成功发送完全一致的文本或贴纸，也拒绝把上一条内容换个引用目标重发；被拒超过 3 次即结束本次运行。只有显式写 `false` 才关闭。 |
 | `send_empty_text_strategy` | 调用 `send` 却没给文字时怎么办：`reject`（默认，退回 `send_input_invalid`）、`silent_success`（返回成功但不发送；连续三次静默成功结束本次运行）或 `random_text`（从兜底文本里随机取一条发出）。 |

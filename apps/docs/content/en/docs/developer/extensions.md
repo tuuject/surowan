@@ -58,7 +58,7 @@ Visibility is the same rule as the server's tools: the host supports MCP, the ch
 | `help` | `tool` | That capability's `label`, `description` and parameter schema |
 | `call` | `tool` plus an `input` object | A `{ text, refs }` envelope; a capability that returns a picture attaches it after the envelope |
 
-- The directly exposed primitives **cannot** be called through `execute`: `read`, `send`, `send_reply`, `execute`, `zzz`, the Memo and group-memory read tools, `read_member_profile` and `mcp`. Neither can MCP tools.
+- The directly exposed primitives **cannot** be called through `execute`: `read`, `send`, `send_reply`, `execute`, `zzz`, `end_invocation`, the Memo and group-memory read tools, `read_member_profile` and `mcp`. Neither can MCP tools.
 - Input is validated against the capability's own schema. One `call` takes at most 32 KiB of input by default (Memo writes have a smaller cap) and returns at most 32 KiB.
 - A capability declares whether it has a side effect, so the audit distinguishes a read from a change; billed capabilities are never retried automatically.
 - An unregistered name returns a stable error code instead of a fuzzy match.
