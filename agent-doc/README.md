@@ -122,9 +122,11 @@
 - `apps/docs/content/`：面向用户的公开任务指南，不复制本目录或历史设计；行为、配置和运维变化时，同步对应用户指南、示例和离线检查，维护约定见 [文档站维护](../apps/docs/README.md)。
 - 本目录正文：保留源码难以表达的决策理由、跨模块契约、例外与故障处理；完整注册表、表结构和依赖版本链接到源码，不维护数量或本地运行状态的副本。
 - 工具调用契约集中在 [telegram-agent-flow.md](telegram-agent-flow.md#skills-与受控能力调用)，架构页只解释分层与信任边界；逐文件清单只在 `AGENTS.md` 的 Project Structure 维护。
-- Bucket 节拍、system prompt 稳定段/注入段拆分等跨模块行为只在 [telegram-agent-flow.md](telegram-agent-flow.md) 维护；[configuration.md](configuration.md) 只写字段语义、覆盖关系与 `check-config` 校验，行为细节用小节链接指过去。
-- Admin 写端点白名单只在 [admin-panel.md](admin-panel.md#api) 维护，`AGENTS.md` 的相关约束链接到该表而不复述清单。
-- [operations.md](operations.md) 负责运行步骤、前置条件与排障；[verification.md](verification.md) 负责验证范围和通过标准。必要命令可以就地保留，其余重复内容用小节链接连接。Doctor 探针清单只在 [verification.md](verification.md#doctor) 维护；测试索引（按改动范围的命令与契约表）也归 verification.md，新增测试文件时同步补充。
+- Bucket 节拍、参与闸门与 `/ask`、主动回复抽样、入场闸门、自动 typing、system prompt 稳定段/注入段拆分等跨模块行为只在 [telegram-agent-flow.md](telegram-agent-flow.md) 维护；[configuration.md](configuration.md) 只写字段语义、覆盖关系与 `check-config` 校验，行为细节用小节链接指过去。
+- Bot 命令目录、管理员档位与被忽略成员可用的命令以 `src/orchestration/bot-commands/catalog.ts` 的 `BOT_COMMAND_CATALOG` 为准；文档只举例，不手抄完整清单。
+- Admin 写端点白名单只在 [admin-panel.md](admin-panel.md#api) 维护，`AGENTS.md` 的相关约束链接到该表而不复述清单。其余路由全集与权限以 `packages/admin-surface` 的 spec 和 `src/ingress/admin/index.ts` 的分发为准，admin-panel.md 只写契约与例外。界面版式、尺寸与配色不写进本目录，靠截图与人工走查确认。
+- 主题页不记录一次性测量、探针结果或阶段计划：结果写进 devlog，未落地的计划写进设计文档。
+- [operations.md](operations.md) 负责运行步骤、前置条件与排障；[verification.md](verification.md) 负责验证范围和通过标准。必要命令可以就地保留，其余重复内容用小节链接连接。Doctor 探针清单只在 [verification.md](verification.md#doctor) 维护；测试索引（按改动范围的命令与契约表）也归 verification.md：行键与命令用目录或前缀过滤，新增测试文件时更新对应行的契约。
 - `../doc/design/`：用户审核过的 PRD，不属于本目录；与本目录 `design/` 的区别见[设计文档的两个来源](#设计文档的两个来源)。
 - `design/`：顶层只放进行中的实施文档，并列在[历史归档读取规则](#历史归档读取规则)末尾的表里；落地或不活跃后移入 `archived/`，在[历史资料索引](#历史资料索引仅按明确请求读取)登记状态。主题页不直接链接历史设计，需要时指向该索引。
 - `design/archived/`：不活跃设计资料，统一遵循上面的读取规则；不在各篇维护现状免责声明。
