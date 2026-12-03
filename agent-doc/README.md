@@ -23,6 +23,7 @@
 | --- | --- | --- |
 | [20261106 MCP 精简入口实施计划](design/20261106%20MCP%20精简入口实施计划.md) | `/mcp` 精简为 4 个 dispatcher 工具、`/mcp/full` 保留逐路由工具（没有对应 PRD） | 未实施 |
 | [20261121 SuroScript Code Mode 提示词与探针场景草稿](design/20261121%20SuroScript%20Code%20Mode%20提示词与探针场景草稿.md) | PRD `../doc/design/20261121-suroscript-code-mode.md` 待定项的提示词与探针草稿 | 讨论稿，未实施 |
+| [20261204 Discord Host Phase 1 实施计划](design/20261204%20Discord%20Host%20Phase%201%20实施计划.md) | 新增第三个 `HostKind` Discord：每 Chat 连续消息序号、`at_only`、slash command、全部插件与群聊记忆（没有对应 PRD） | 未实施 |
 
 ## 设计文档的两个来源
 
