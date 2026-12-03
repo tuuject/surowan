@@ -37,9 +37,7 @@ Linux/macOS 要求 `lottie_convert.py` 本身在服务 PATH 中（`pip --user` �
 # 在仓库根目录执行
 pnpm install
 
-# 生成 src/manual/（用户手册文档包，gitignored）：从 apps/docs/content/en/docs 打包（仅英文）
-# Markdown 并生成索引。跳过它时 Bot 仍能启动，但 list_documents/read_document
-# 退化为 unknown_space，且 `doctor` 会判为失败；Docker 镜像在构建时自动执行这一步。
+# 生成 src/manual/ 用户手册文档包（gitignored）；来源与跳过它的后果见下方「开发命令」
 pnpm run manual:prepare
 
 # 本地 Secret 写进仓库根目录的 .env.local（已 gitignore；CLI 启动时自动加载
@@ -61,13 +59,13 @@ node src/cli.ts doctor --config dev-data/config.jsonc
 
 - 包管理器为 pnpm（`pnpm-lock.yaml`）；运行时为 Node.js ≥24，测试运行器为 vitest（`pnpm test`），CLI 入口为 `node src/cli.ts …`。
 - `pnpm run manual:prepare`：从 `apps/docs/content/en/docs` 打包英文用户手册 Markdown 与索引到 `src/manual/`，中文正文在 `apps/docs/content/zh/docs`、不进镜像（gitignored，Docker 构建自动执行）；未生成时 Bot 仍可启动，但文档能力退化为 `unknown_space`，`doctor` 判为失败。
-- `pnpm run skills:sync`：把 `skills/` 下的仓库 Skill 软链接进 `.agents/skills/`、`.claude/skills/`（均 gitignored），并按 `package.json` 的 `skills` 字段安装锁定版本的外部 Skill（哈希记入 `skills-lock.json`）。`pnpm install` 实际安装依赖时由 `postinstall` 自动执行（CI 与无 `.git` 时跳过，失败只警告）；只改了 `skills` 字段或新增仓库 Skill 时要手动运行。细节见 [Coding Agent Skills](#coding-agent-skills)。
+- `pnpm run skills:sync`：把 `skills/` 下的仓库 Skill 软链接进 `.agents/skills/`、`.claude/skills/`（均 gitignored），并按 `package.json` 的 `skills` 字段安装锁定版本的外部 Skill（哈希记入 `skills-lock.json`）。`pnpm install` 时由 `postinstall` 自动执行；何时跳过、何时必须手动运行见 [Coding Agent Skills](#coding-agent-skills)。
 - `pnpm run check`：严格 TypeScript 检查（runtime/Admin/docs）；文档检查前会准备被忽略的版本元数据、字段参考和示例，不输出编译 JS。
 - `pnpm test`：运行全部行为测试。
 - `pnpm run lint` / `pnpm run lint:fix`：Biome 检查与格式校验；`lint` 只读，CI 中由 `docker.yml` 与 `docs.yml` 的 `verify` job 运行（`npm.yml`、`deploy.yml`、`docs-screenshots.yml` 不跑），`lint:fix` 写回文件后仍需重跑 `lint`。
 - `check-config`：只验证 JSONC Schema、语义与引用，输出配置哈希。
-- `doctor`：执行 SQLite/Sharp/FFmpeg/Lottie、Provider、Vision、全部已配置 MCP Server、入场闸门（闸门开启时）与（配置了 token 时）Telegram 的真实探针；MCP 不可达只报告为不可用项，不会让 doctor 失败。
-- `serve`：启动服务与 Telegram 连接（可用时）；启动时与运行期间每 24 小时各执行一次保留清理（`purgeExpiredData`，读取当前发布的 `retention.online_days`，失败只记日志不中断进程）。白名单字段（agent 模型、Prompt、预算与并发等，见 [configuration.md](configuration.md#运行时配置热更新)）可在运行中通过 Admin 的「应用配置文件」或 `/model` 应用，其余字段仍需重启。
+- `doctor`：对已配置运行环境执行真实依赖与外部连接探针；运行方式、输出字段与失败排查见 [Doctor](#doctor)，探针清单见 [验证：Doctor](verification.md#doctor)。
+- `serve`：启动服务与 Telegram 连接（可用时）；启动时与运行期间每 24 小时各执行一次保留清理（`purgeExpiredData`，读取当前发布的 `retention.online_days`，失败只记日志不中断进程）。白名单字段可在运行中热应用，其余字段需重启，见 [配置变更](#配置变更)。
 - `backup`：执行保留清理、SQLite `VACUUM INTO` 备份与轮换；完整性检查属于独立恢复验证。
 - `configure`：`src/tui/` 的交互式配置向导，编辑既有配置的 Provider 与 thinking level，可从 Provider `/models` 拉取可路由模型 ID 后写回原文件。要求已存在可加载的配置且 stdin 是 TTY，非交互环境直接报错退出——agent 不要调用它。
 - `admin:build`：构建 `apps/admin-next` 生产 bundle（`apps/admin-next/dist`），供 `serve` 静态托管。
@@ -98,10 +96,6 @@ node src/cli.ts serve --config dev-data/config.jsonc
 ```
 
 ### Telegram 停用
-
-```bash
-node src/cli.ts serve --config dev-data/config.jsonc
-```
 
 `telegram` 段可以整段省略，或段内不写 `token`；两者都是 Telegram 停用。服务照常启动并保持运行，Admin Panel 与虚拟房间可用，但没有 grammy 实例、不注册 Bot 命令、不删除 webhook、不启动 ingestion、Sticker 同步、Telegram 启动追赶或任何 Telegram 网络请求。`serve_started` 的 `mode` 为 `disabled`、`bot_id: null`。
 
@@ -164,20 +158,20 @@ Admin Panel 的 Models / Chats 页在有字段等待重启时提供「立即重�
 
 只有部署方声明了监督时这个端点才可用：环境变量 `PLASTICWAN_SUPERVISED=1` 未设置时端点返回 409 `restart_unsupported`，界面也不显示按钮。**声明的位置是部署，不是镜像**：`Dockerfile` 故意不设这个变量（镜像无法知道自己会不会带着重启策略跑），`docker-compose.yml` 模板在 `restart: unless-stopped` 旁边设好了；用 `docker run` 的话要自己同时给出 `--restart` 和 `-e PLASTICWAN_SUPERVISED=1`，systemd 则配合 `Restart=always`。裸机前台运行时不要设置它，否则退出后不会有人把 bot 拉起来。
 
-执行前会按启动流程校验磁盘上的配置（权限检查与完整 `loadConfig`）：配置无效时拒绝重启并返回 422，否则进程退出后起不来，bot 就停了。本期没有「上次可用配置」回退，启动期才失败的情况（SecretRef 解析失败、Pi 升级导致 builtin 模型消失等）仍然需要人工修复。
+执行前会按启动流程校验磁盘上的配置（权限检查与完整 `loadConfig`）：配置无效时拒绝重启并返回 422，否则进程退出后起不来，bot 就停了。没有「上次可用配置」回退，启动期才失败的情况（SecretRef 解析失败、Pi 升级导致 builtin 模型消失等）仍然需要人工修复。
 
 ## 长进程运行约定
 
 - `serve` 是长期进程。Agent 必须使用进程监督器启动，等待 `serve_started`，并通过日志或真实消息验证。
 - 同一 `data_dir` 只能有一个实例；`ServeLock` 靠 `data_dir` 里 `serve.lock.sqlite` 上进程存活的 SQLite `EXCLUSIVE` 事务（内核在进程退出时释放）防止双实例和 Telegram long polling 竞争，`serve.lock` 只是记录 PID 的说明文件，不参与存活判断。
 - 需要替换同一 `data_dir` 上正在运行的实例时用 `node src/cli.ts serve --config <path> --takeover`：它请求对方优雅退出并等锁释放（对方日志 `takeover_requested`，接管方 `takeover_completed`），不要手动删 `serve.lock` 或强杀进程。
-- 修改 `config.jsonc` 后：白名单字段可用 Admin 的「应用配置文件」或 `/model` 热应用，其余字段必须重启。成员的 `/ignoreme`、`/unignoreme` 也会写回当前 Chat 的 `ignored_user_ids` 并热应用配置文件。用 `config_reloaded` 日志事件（同时带 `active_hash` 与 `file_hash`）或 `check-config` 输出对比哈希，避免误判白名单或模型配置。没有文件系统 watcher，文件只有在显式应用或配置写入入口被调用时才生效。
+- 修改 `config.jsonc` 后：白名单字段热应用，其余字段必须重启，并对比哈希确认生效，步骤见 [配置变更](#配置变更)。
 - 本地人工运行使用 `Ctrl+C` 停止；再按一次 `Ctrl+C`（或再发一次 `SIGTERM`）会跳过收尾立即退出（日志 `shutdown_forced`）。不要用未验证 PID 的强制终止命令。
 - Admin Panel 随 `serve` 在同一进程内启动，`admin.enabled` 省略即为 `true`，仅在显式设为 `false` 时不监听；同一监听端口也提供 `/mcp`（Streamable HTTP，Bearer API key），因此关闭 Admin Panel 时 MCP Server 一并停用。`admin.host` 不限制回环，非回环绑定的暴露风险由运维承担。
 
 ## 配置变更
 
-白名单字段可以热应用，其余字段不热重载。白名单（agent 模型、Provider 的全部字段——连接字段、模型列表与增删、vision 模型、Prompt、已有 Chat 的 `provider`/`model`/`thinking_level` 覆盖和 `ignored_user_ids`、预算与并发等）在改完文件后，用 Admin Panel 的「Apply config file」、Models / Chats 页的保存操作或 Telegram 的 `/model` 触发一次应用，不必重启；成员的 `/ignoreme`、`/unignoreme` 会写回自己的忽略设置并热应用同一配置文件。清单与语义见 [configuration.md](configuration.md#运行时配置热更新)。其它字段（allowlist 的删除与 Topic 范围、MCP、`admin.*`、`vision.max_concurrency` 等）变更后：
+白名单字段可以热应用，其余字段不热重载。白名单（agent 模型、Provider 的全部字段——连接字段、模型列表与增删、vision 模型、Prompt、已有 Chat 的 `provider`/`model`/`thinking_level` 覆盖和 `ignored_user_ids`、预算与并发等）在改完文件后，用 Admin Panel 的「Apply config file」、Models / Chats 页的保存操作或 Telegram 的 `/model` 触发一次应用，不必重启；成员的 `/ignoreme`、`/unignoreme` 会写回当前 Chat 的 `ignored_user_ids` 并热应用同一配置文件。没有文件系统 watcher，文件只有在显式应用或配置写入入口被调用时才生效。清单与语义见 [configuration.md](configuration.md#运行时配置热更新)。其它字段（allowlist 的删除与 Topic 范围、MCP、`admin.*`、`vision.max_concurrency` 等）变更后：
 
 ```bash
 node src/cli.ts check-config --config dev-data/config.jsonc
@@ -185,7 +179,7 @@ node src/cli.ts check-config --config dev-data/config.jsonc
 node src/cli.ts serve --config dev-data/config.jsonc
 ```
 
-必须确认新 `serve_started.config_hash` 与 `check-config.config_hash` 一致；热应用后则看 `config_reloaded` 日志事件里的 `active_hash` / `file_hash`。Chat 已写入文件但仍出现 `chat_not_allowed` 时，首先检查旧进程是否仍使用旧哈希。
+必须确认新 `serve_started.config_hash` 与 `check-config.config_hash` 一致；热应用后则看 `config_reloaded` 日志事件里的 `active_hash` / `file_hash`，避免误判白名单或模型配置是否已生效。Chat 已写入文件但仍出现 `chat_not_allowed` 时，首先检查旧进程是否仍使用旧哈希。
 
 ## Doctor
 
@@ -193,11 +187,14 @@ node src/cli.ts serve --config dev-data/config.jsonc
 node src/cli.ts doctor --config dev-data/config.jsonc
 ```
 
-Doctor 是对已配置运行环境执行的真实依赖检查，不是静态 lint；完整检查范围与何时可判定通过见[验证：Doctor](verification.md#doctor)。它会产生 `role = 'doctor'` 的模型调用审计并消耗少量 Provider Token；Tool Call 探针按实际选用的模型组合去重，因此新增 Chat 模型覆盖会引入新的探针并消耗相应 Token。
+Doctor 是对已配置运行环境执行的真实依赖检查，不是静态 lint；探针清单与通过标准只在[验证：Doctor](verification.md#doctor)维护。它会产生 `role = 'doctor'` 的模型调用审计并消耗少量 Provider Token；Tool Call 探针按实际选用的模型组合去重，因此新增 Chat 模型覆盖会引入新的探针并消耗相应 Token；入场闸门开启（全局或任意 Chat）时另消耗一次 Decisions API 请求。
 
-入场闸门开启（全局或任意 Chat）时，Doctor 还会解析 `decision_gate.api_key` 并向配置的 `base_url` 发一次最小的决策请求，成功时 JSON 报告的 `decision_gate` 为 `{ "status": "connected", "model": …, "base_url": … }`，闸门未开启时为 `{ "status": "disabled", … }`。引用悬空、鉴权失败、网络错误或响应不合法都会让 Doctor 失败——闸门在运行时按「异常一律送入」处理，只有 Doctor 能把这类静默失效暴露出来。该探针消耗一次 Decisions API 请求（未配置 `decision_gate` 时不发）。
+输出是一个 JSON 文档。两个字段用来区分「停用」与「故障」：
 
-Telegram 是可选依赖：没有 `telegram` 段、没有 token 或 token 解析为空串时，Doctor 跳过 Telegram 探针，其余检查照常执行，成功 JSON 中 `telegram_status` 为 `"disabled"`、`telegram_bot_id` 为 `null`。有 token 时执行一次 `getMe`，成功时 `telegram_status` 为 `"connected"`、`telegram_bot_id` 为 Bot ID 字符串。token 的 SecretRef 无法解析（环境变量未设、jar 无此项、命令失败）时 Doctor 直接报错，不把它当成停用。
+- `telegram_status` / `telegram_bot_id`：没有 `telegram` 段、没有 token 或 token 解析为空串时是 `"disabled"` / `null`，只跳过 Telegram 探针，其余检查照常；有 token 且 `getMe` 成功时是 `"connected"` / Bot ID 字符串。token 的 SecretRef 无法解析（环境变量未设、jar 无此项、命令失败）时 Doctor 直接报错，不把它当成停用。
+- `decision_gate`：闸门开启且探针成功时为 `{ "status": "connected", "model": …, "base_url": … }`，未开启时为 `{ "status": "disabled", … }`。闸门在运行时按「异常一律送入」处理，引用悬空、鉴权失败这类静默失效只有 Doctor 能暴露为失败。
+
+失败时按报错定位：SecretRef 无法解析见[配置：SecretRef](configuration.md#secretref)；媒体依赖缺失见[运行时依赖](#运行时依赖)；手册包缺失运行 `pnpm run manual:prepare`；配置文件与 `data_dir` 的权限要求见[验证：Doctor](verification.md#doctor)。
 
 如需查看配置中 Agent 系统 Prompt 的模板渲染结果：
 
@@ -385,7 +382,7 @@ node src/cli.ts backup --config dev-data/config.jsonc
 
 ## keychain 文件格式升级（单向）
 
-`key.json` 的扁平格式（`{ "<name>": "<secret>" }`）升级为带版本号的 keychain 格式（`{ "version": 1, "entries": { "<name>": { "value", "created_at" } } }`）。`serve`、`configure` 与 `doctor` 启动时把旧格式一次性原地迁移：原子临时文件加 rename、`0600`、拒绝符号链接，条目名保留，不改动 `config.jsonc`。迁移是单向的——迁移后的文件旧版本程序读不了，且没有备份副本（原子 rename 保证读者只看到旧文件或完整的新文件）；降级前必须手工把文件改回扁平格式或换回旧版本并接受其无法读取新文件。其它读路径遇到旧格式会报出可操作的错误，提示先跑一次 `serve` 或 `configure`。
+`key.json` 使用带版本号的 keychain 格式（`{ "version": 1, "entries": { "<name>": { "value", "created_at" } } }`）。`serve`、`configure` 与 `doctor` 启动时把旧的扁平格式（`{ "<name>": "<secret>" }`）一次性原地迁移：原子临时文件加 rename、`0600`、拒绝符号链接，条目名保留，不改动 `config.jsonc`。迁移是单向的——迁移后的文件旧版本程序读不了，且没有备份副本（原子 rename 保证读者只看到旧文件或完整的新文件）；降级前必须手工把文件改回扁平格式或换回旧版本并接受其无法读取新文件。其它读路径遇到旧格式会报出可操作的错误，提示先跑一次 `serve` 或 `configure`。
 
 ## Docker 部署
 
@@ -457,7 +454,7 @@ docker compose run --rm plasticwan backup --config /config/config.jsonc
 
 镜像不自带定时备份。需要定期备份时，用宿主机 cron 等调度器定期执行上面的 `backup` 命令，例如每天一次。
 
-`admin.host` 不再限制回环。容器内绑定 `127.0.0.1` 时，Docker 的端口发布转发到容器在 bridge 网络上的地址、够不到 loopback，所以 `docker-compose.yml` 里的 `ports:` 默认是注释掉的；要在容器外直接访问面板，需把 `admin.host` 显式改为 `0.0.0.0` 再取消 `ports:` 注释——这会把面板暴露给宿主网络，TLS 与访问控制由运维承担。更稳妥的访问方式：
+`admin.host` 不限制回环。容器内绑定 `127.0.0.1` 时，Docker 的端口发布转发到容器在 bridge 网络上的地址、够不到 loopback，所以 `docker-compose.yml` 里的 `ports:` 默认是注释掉的；要在容器外直接访问面板，需把 `admin.host` 显式改为 `0.0.0.0` 再取消 `ports:` 注释——这会把面板暴露给宿主网络，TLS 与访问控制由运维承担。更稳妥的访问方式：
 
 - `docker compose exec plasticwan <客户端> http://127.0.0.1:8787/...`（镜像未显式安装 curl，先确认基础镜像里有没有）；
 - 让反向代理与容器共享网络命名空间（`network_mode: "service:plasticwan"`），由它承担 TLS 与对外暴露。

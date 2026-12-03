@@ -16,33 +16,35 @@ Surowan 使用单个 SQLite 数据库保存消息、调度状态、能力索引�
 
 迁移文件位于 `src/store/migrations/`，文件名为 `NNN_name.sql`，按编号排序。每个迁移在 IMMEDIATE transaction 中执行并记录到 `schema_migrations`。已有数据库存在待执行迁移时，先在备份目录创建 `pre-migration-*.sqlite` 副本，随后只在 `pre-migration-*.sqlite` 副本之间按 `retention.backup_copies` 保留最新若干份；`surowan-*` 备份及其 `.images/` 快照不受这一步影响。
 
-迁移 `021` 删除旧 `internal_contexts` 旁路观察，不向 canonical history 回填，也不删任务、回执或正常审计。工具结果只随 `context_messages` 保留；本次移除旧提示词也会改变稳定 prompt hash，升级后首次打开 Conversation 时仍按既有规则重建 Context，不为旧外挂保留兼容通道。迁移 `022` 为既有回执回填其所属 Invocation 的 Bucket，并把唯一性从 Invocation 转为非空 `bucket_id`；因此同一 Invocation 可保留多个 receipt。
+SQLite 无法用 `ALTER TABLE` 放宽 `NOT NULL`，只能重建表。`chats` 是整棵消息树的级联父表（外键强制下 `DROP TABLE` 会级联删掉全部 Conversation 与 Message），`messages` 又被 NO ACTION 子表引用（同样条件下直接报错），所以重建只能在关闭外键强制的窗口里做。需要在这个窗口里重建表的迁移，要在文件里单独一行写 `-- @rebuild-tables` 显式声明：runner 只对带该指令的迁移临时关闭 `foreign_keys`，整个迁移仍在单个 IMMEDIATE transaction 内执行，提交前跑 `PRAGMA foreign_key_check`，发现违例就回滚，并在 `finally` 中恢复强制；不带该指令的迁移路径完全不变。这不是「关掉约束蒙混升级」——约束只在 DDL 窗口内让位，且提交前必须通过校验。
 
-迁移 `027` 为图片发送去重添加发送审计查询索引，并给旧 `telegram_sends.request_json` 回填发送当时已存在的 `asset_ids`（标记 `asset_ids_inferred`）。数量与旧 `pictures` 不一致时标记 `asset_ids_unknown`，阻止把不确定的旧投递当成可重发；后续生成的资产不会回填成旧发送的输出。发送审计本身就是交付台账，不引入第二套 outbox，去重范围也受在线保留窗口约束。
+迁移 `021` 只删除当时的 `internal_contexts` 旁路观察表，不向 canonical history 回填；模型可见的工具结果只随 `context_messages` 保留（`tool_calls.result_text` 与迁移 `050` 加的 `result_content_json` 只是审计快照，随在线窗口清理，不用于重建模型上下文，见 [MCP 与 Admin](#mcp-与-admin)）。随它一并移除的旧提示词改变了稳定 prompt hash，所以升级后首次打开 Conversation 时按 hash 不一致的既有规则重建 Context（见 [Conversation Context](#conversation-context长期会话-transcript)），不为旧外挂保留兼容通道。
 
-迁移 `037` 把共享 Message/Context 存储改成宿主中立：`chats`、`senders`、`messages` 新增 `host_kind`，Telegram 身份列（`telegram_chat_id`、`canonical_chat_id`、`telegram_type`、`telegram_id`、`telegram_message_id`）从无条件 `NOT NULL` 变成随 `host_kind` 取值的条件约束，并新增 `rooms`、`room_participants` 和 `invocation_messages.snapshot_format`。旧库升级只补 `host_kind = 'telegram'` 与快照的 format 标识，行 ID、消息树、revision、Context 与 Telegram DTO 一律不变；同一数据库因此可以同时容纳没有任何 Telegram ID 的虚拟房间与身份。
+迁移 `022` 把 `task_receipts` 的唯一性从 Invocation 改为非空 `bucket_id`，并为既有回执回填其所属 Invocation 的 Bucket；因此同一 Invocation 可保留多个 receipt，现行关联见下文 `invocation_buckets`。
 
-迁移 `038` 把发送台账切成宿主中立：`telegram_sends` 改名为 `host_sends`，主键、外键、`state` 取值与 Telegram 响应元数据原样保留，去重索引改名为 `host_sends_reply_delivery_idx` / `host_sends_image_delivery_idx`，并新增可空的 `message_id` 指向虚拟宿主为该次发送落下的消息（`ON DELETE SET NULL`：消息行被删除时只置空该列，审计行仍在；消息本身不随在线窗口清理）。改名在开启外键约束的情况下直接 ALTER 完成，不需要重建表。
+迁移 `027` 给当时的 `telegram_sends`（迁移 `038` 改名为 `host_sends`）添加图片交付去重索引，并为只记录了 `pictures` 数量的旧图片发送回填 `request_json.asset_ids`（标记 `asset_ids_inferred`）：只取发送当时已存在的资产，后续生成的资产不会回填成旧发送的输出；数量与旧 `pictures` 不一致时标记 `asset_ids_unknown`，阻止把不确定的旧投递当成可重发。去重如何读取这些标记见[工具可见性审计](#工具可见性审计)。
 
-迁移 `048` 建立群聊记忆：`group_memories` 保存 Chat 级、按本地日期组织的事件摘要与闭区间 Telegram message-id 范围；`group_memory_state` 每个 Chat 至多一行，保存已整理的 message-id 水位、`idle`/`running` 认领状态与失败退避。两张表都随 `chats` 级联删除，不参与在线保留窗口。原文本身也不再被在线保留清理，见「保留清理」。迁移 `054` 把 summary 上限放宽到 200 字符（重建 `group_memories`），把 `group_memory_state` 换成按 Chat 与通道（`live` / `backfill`）的 `group_memory_lanes`（原水位行迁成空闲的 live lane），并新增按批次的审计表 `group_memory_runs`；详见「群聊记忆」。
+迁移 `037`（`@rebuild-tables`）让共享 Message/Context 存储能同时容纳没有任何 Telegram ID 的虚拟房间与身份：`chats`、`senders`、`messages` 新增 `host_kind`，当时的 Telegram 身份列从无条件 `NOT NULL` 放宽为随 `host_kind` 取值的条件 CHECK（迁移 `064` 移除了这条 CHECK，并把其中 Telegram 命名的列改成宿主中立名），同时新增 `rooms`、`room_participants` 和 `invocation_messages.snapshot_format`。旧库升级只补 `host_kind = 'telegram'` 与快照的 format 标识，行 ID、消息树、revision、Context 与 Telegram DTO 一律不变。
 
-迁移 `049` 给 `host_sends.kind` 的 CHECK 增加 `file`（图片以文件发送，见 [send Tool](telegram-agent-flow.md#send-tool)）。SQLite 改不了 CHECK，所以原位重建表：没有表引用 `host_sends`，外键全程保持强制，行 1:1 搬运，三个索引原样重建。文件发送单独成 kind，是为了让 `kind = 'image'` 的图片交付索引与去重永远不把它算作照片交付。
+迁移 `038` 把发送台账 `telegram_sends` 改名为 `host_sends`，主键、外键、`state` 取值与 Telegram 响应元数据原样保留，去重索引随之改名；新增的可空 `message_id` 指向虚拟宿主为该次发送落下的消息，`ON DELETE SET NULL` 让消息行被删除时只置空该列，审计行仍在（消息本身不随在线窗口清理）。改名在外键强制下直接 `ALTER` 完成，不需要重建表。
 
-迁移 `046` 建立 Memo Pad：`memo_pad_entries` 与 `memo_blobs`（都随 `chats` 级联删除），给 `conversation_contexts` 加 `memo_refresh_seq`、`memo_state_json`、`memo_refresh_pending` 三个列，并把旧 `memories` 行按 `conversations.chat_id` 迁入（`summary` 与 `detail` 都取旧 `content`，保留 `expires_at`、时间戳与旧 `mem_` id），随后删除 `memories`。旧记忆按 Conversation 隔离，迁移后同一 Chat 的多个 Topic 共享同一份 Memo Pad，这是有意的语义变化。
+迁移 `046` 建立 Memo Pad（现行语义见 [Memo Pad](#memo-pad迁移-046--047)），并把当时按 Conversation 隔离的 `memories` 行按 `conversations.chat_id` 迁入（`summary` 与 `detail` 都取旧 `content`，保留 `expires_at`、时间戳与旧 `mem_` id），随后删除 `memories`。迁移后同一 Chat 的多个 Topic 共享同一份 Memo Pad，这是有意的语义变化。
 
-迁移 `062` 只补索引、不动表结构：`messages(conversation_id, sent_at, message_no)`（064 之前的列名为 `telegram_date`/`telegram_message_id`）服务 Invocation 快照历史、pending bot 消息收编、成员资料核查与场景渲染这类按 Conversation 的时间序读取；`bucket_messages(message_id)` 服务收编查询里 `NOT EXISTS` 的 message_id 反查。消息不随在线窗口清理，这些路径此前都在扫全表。
+迁移 `048` 建立群聊记忆，当时用每个 Chat 至多一行的 `group_memory_state` 保存已整理的 message-id 水位、`idle`/`running` 认领状态与失败退避。迁移 `054`（`@rebuild-tables`）把 summary 上限放宽到 200 字符（重建 `group_memories`），把 `group_memory_state` 换成按 Chat 与通道（`live` / `backfill`）的 `group_memory_lanes`（原水位行迁成空闲的 live lane），并新增按批次的审计表 `group_memory_runs`。现行语义见[群聊记忆](#群聊记忆迁移-048054)。
 
-迁移 `067` 只补一条索引、不动表结构：`host_sends(tool_call_id)`。Invocation 实时变更流每一拍都要回答「这次运行的 tool call 名下有哪些发送」，此前没有任何索引能支撑，计划退化成全表扫 `host_sends` 再用主键探 `tool_calls`（10 万发送约 9ms，且每个打开着的详情页每秒一次）；有了它，计划改为从该 Invocation 自己的 `tool_calls` 出发按索引探发送。`test/schema/index-plans.test.ts` 断言两条指纹查询的计划里不出现整表扫描。
+迁移 `049` 给 `host_sends.kind` 的 CHECK 增加 `file`（图片以文件发送，见 [send Tool](telegram-agent-flow.md#send-tool)）。SQLite 改不了 CHECK，所以原位重建表：没有表引用 `host_sends`，外键全程保持强制，不需要 `@rebuild-tables`。文件发送单独成 kind，是为了让 `kind = 'image'` 的图片交付索引与去重永远不把它算作照片交付。
 
-迁移 `068` 为 `tool_calls` 增加可空的 `provider_tool_call_id`。它保存顶层调用的 provider 原始 ID，允许重复。新调用的 `tool_call_id` 由 runtime 分配并继续受全库唯一约束，派生审计行在父 ID 后追加 `:<能力名>`、`:<MCP 工具名>` 或 `:<part 序号>`。派生行和迁移前的行在新列里都是 `NULL`。
+迁移 `062` 只补索引、不动表结构：`messages_conversation_history_idx`（当时建在 `(conversation_id, telegram_date, telegram_message_id)` 上，迁移 `064` 按新列名重建为 `(conversation_id, sent_at, message_no)`）服务 Invocation 快照历史、pending bot 消息收编、成员资料核查与场景渲染这类按 Conversation 的时间序读取；`bucket_messages(message_id)` 服务收编查询里 `NOT EXISTS` 的 message_id 反查。消息不随在线窗口清理，缺了这两条索引，这些路径都要扫全表。
 
-迁移 `070` 重建 `model_calls`，把 `role` 的 CHECK 约束放宽到包含 `mouthpiece`。SQLite 不能原地修改 CHECK，做法与迁移 `034` 加入 `tool` 时相同：建新表、逐列 1:1 搬运、删旧表、改名并重建 `model_calls_invocation_idx`；没有其它表引用 `model_calls`，所以不需要 `@rebuild-tables`。存量行、对 `invocations` 的级联删除与 `state` 约束都不变，`test/schema/migrations-mouthpiece.test.ts` 从 068 形态的表升级并逐项断言。
+迁移 `064`（`@rebuild-tables`，重建 `chats`/`senders`/`messages`/`media`）把共享存储里最后一批 Telegram 命名的列改成宿主中立（逐列映射见迁移文件），其中 `messages.telegram_message_id` 与 `local_sequence_no` 按 `COALESCE` 合并为单一 `message_no`（模型看到的 Chat 级消息号，Telegram 行是线上 message ID、房间行是房间序号）；`local_reply_to_message_id` 保持原名。把宿主名烘进 Schema 的身份 CHECK 与 `host_kind` DEFAULT 一并移除，现行规则见下文 `host_kind` 段。升级后旧二进制打不开新库（列名已变），回滚只有迁移前备份这一条路。对外契约没有随之改名：Admin HTTP 字段仍叫 `telegram_chat_id`/`telegram_message_id`（经查询别名投影），冻结快照键与 `snapshotFormat` 字符串不动。
 
-迁移 `064` 把共享存储里最后一批 Telegram 命名的列改成宿主中立：`chats.telegram_chat_id` → `host_chat_id`，`senders.telegram_type`/`telegram_id` → `host_sender_type`/`host_sender_id`，`messages.telegram_message_id` 与 `local_sequence_no` 合并为单一 `message_no`（`COALESCE` 合并；模型看到的 Chat 级消息号，Telegram 行是线上 message ID、房间行是房间序号），`messages.telegram_date` → `sent_at`，`conversation_context_cutoffs.telegram_message_id`、`conversation_attention.trigger_telegram_message_id`、`host_sends.telegram_message_id` 分别改名为 `message_no`、`trigger_message_no`、`message_no`（取值与可空性不变）；`local_reply_to_message_id` 保持原名。把宿主名烘进 Schema 的身份 CHECK 与 `host_kind` DEFAULT 一并移除：`host_kind` 合法性与「该 Host 是否必须有原生 ID」变成应用层职责（`platform/im-host/identity.ts` 的 `parseHostKind`/`isHostKind` 与 `host-profile.ts` 的 `chatSource` trait 负责），`chats` 与 `senders` 的唯一键改为以 `host_kind` 开头（`(host_kind, host_chat_id)`、`(host_kind, host_sender_type, host_sender_id)`）——同一原生 ID 可以每个 Host 各出现一次；`messages` 的唯一键是 `(chat_id, message_no)`，取代原来的两条按宿主划分的索引；不写 `host_kind` 的写入直接失败而不是被默认成 Telegram 行。重建 `chats`/`senders`/`messages`/`media` 依赖 `@rebuild-tables` 的外键挂起窗口；升级后旧二进制打不开新库（列名已变），回滚只有迁移前备份这一条路。对外契约不变：Admin HTTP 字段仍叫 `telegram_chat_id`/`telegram_message_id`（经查询别名投影），冻结快照键与 `snapshotFormat` 字符串不动。凡按宿主原生 ID 反查内部行的读取（Chats、conversation lookup、reconcile 判定等）走 `src/store/host-scope.ts` 的 `telegramHostScope`/`hostKindsSql`/`telegramIdentity`，禁止散落的 `host_kind = 'telegram'` SQL 字面量（`test/im/host-literals.test.ts` 断言）。
+迁移 `067` 只补一条索引、不动表结构：`host_sends(tool_call_id)`。Invocation 实时变更流每一拍（每个打开着的详情页每秒一次）都要回答「这次运行的 tool call 名下有哪些发送」；没有这条索引时计划退化成全表扫 `host_sends` 再用主键探 `tool_calls`，有了它，计划改为从该 Invocation 自己的 `tool_calls` 出发按索引探发送（耗时对比见迁移文件注释）。`test/schema/index-plans.test.ts` 断言两条指纹查询的计划里不出现整表扫描。
 
-SQLite 无法用 `ALTER TABLE` 放宽 `NOT NULL`，只能重建表。`chats` 是整棵消息树的级联父表（外键强制下 `DROP TABLE` 会级联删掉全部 Conversation 与 Message），`messages` 又被 NO ACTION 子表引用（同样条件下直接报错），所以重建只能在关闭外键强制的窗口里做。需要在重建表的迁移在文件里单独一行写 `-- @rebuild-tables` 显式声明：runner 只对带该指令的迁移临时关闭 `foreign_keys`，整个迁移仍在单个 IMMEDIATE transaction 内执行，提交前跑 `PRAGMA foreign_key_check`，发现违例就回滚，并在 `finally` 中恢复强制；不带该指令的迁移路径完全不变。这不是「关掉约束蒙混升级」——约束只在 DDL 窗口内让位，且提交前必须通过校验。
+迁移 `068` 为 `tool_calls` 增加可空的 `provider_tool_call_id`。它保存顶层调用的 provider 原始 ID，允许重复。迁移后新调用的 `tool_call_id` 由 runtime 分配并受全库唯一约束，派生审计行在父 ID 后追加 `:<能力名>`、`:<MCP 工具名>` 或 `:<part 序号>`。派生行和迁移前的行在新列里都是 `NULL`。
 
-`host_kind` 当前取 `telegram` 或 `playground`（枚举值由 `src/platform/im-host/identity.ts` 的 `HOST_KINDS` 派生，064 起 Schema 不再 CHECK 枚举，合法性是应用层职责）。任何读取宿主原生身份列（`host_chat_id`/`host_sender_type`/`host_sender_id`）的地方都要显式表态（`message_no` 只在内部 `chat_id` 内唯一，按它查询必须同时带内部 Chat ID，不需要 Host 限定）：要么用 [src/store/host-scope.ts](../src/store/host-scope.ts) 的 scope/identity helper 把查询限定在目标 Host 集合上，要么把该身份列当可空处理并说明虚拟行意味着什么。禁止用 ID 符号判断群类型或宿主。
+迁移 `070` 给 `model_calls.role` 的 CHECK 加入 `mouthpiece`（语义见[工具可见性审计](#工具可见性审计)）。SQLite 不能原地修改 CHECK，做法与迁移 `034` 加入 `tool` 时相同，原位重建表；没有其它表引用 `model_calls`，所以不需要 `@rebuild-tables`。存量行、对 `invocations` 的级联删除与 `state` 约束都不变，`test/schema/migrations-mouthpiece.test.ts` 从 068 形态的表升级并逐项断言。
+
+`host_kind` 当前取 `telegram` 或 `playground`，枚举值由 `src/platform/im-host/identity.ts` 的 `HOST_KINDS` 派生。迁移 `064` 起 Schema 既不 CHECK 枚举也没有 DEFAULT：`host_kind` 的合法性与「该 Host 是否必须有原生 ID」是应用层职责（`identity.ts` 的 `parseHostKind`/`isHostKind` 与 `host-profile.ts` 的 `chatSource` trait 负责），不写 `host_kind` 的写入直接失败而不是被默认成 Telegram 行。`chats` 与 `senders` 的唯一键以 `host_kind` 开头（`(host_kind, host_chat_id)`、`(host_kind, host_sender_type, host_sender_id)`），同一原生 ID 可以每个 Host 各出现一次；`messages` 的唯一键是 `(chat_id, message_no)`。任何读取宿主原生身份列（`host_chat_id`/`host_sender_type`/`host_sender_id`）的地方都要显式表态（`message_no` 只在内部 `chat_id` 内唯一，按它查询必须同时带内部 Chat ID，不需要 Host 限定）：要么用 [src/store/host-scope.ts](../src/store/host-scope.ts) 的 scope/identity helper（`telegramHostScope`/`hostKindsSql`/`telegramIdentity`）把查询限定在目标 Host 集合上，要么把该身份列当可空处理并说明虚拟行意味着什么。按宿主原生 ID 反查内部行的读取（Chats、conversation lookup、reconcile 判定等）禁止散落的 `host_kind = 'telegram'` SQL 字面量（`test/im/host-literals.test.ts` 断言）。禁止用 ID 符号判断群类型或宿主。
 
 新增迁移时：
 
@@ -97,18 +99,20 @@ SQLite 无法用 `ALTER TABLE` 放宽 `NOT NULL`，只能重建表。`chats` 是
 - `context_window` / `max_output_tokens`（迁移 `052`，可空）记录构建该 transcript 时的模型预算。下一次打开时模型预算变了且保留 transcript 超过新预算，同样按重建处理；只更新预算或 transcript 仍放得下时保留历史。`NULL` 是升级前写入的旧行，首次打开采纳当前预算并保留历史；但保留 transcript 已超过当前预算时同样按重建处理（reason 为 `context_window`）。
 - `generation`（迁移 `052`）是 canonical 重置代数，在 system prompt 重建、预算重建、`/cut_topic` 与 `/rebuild_context` 时递增。`append`、`advanceHead`、`clear` 在事务内核对 header 的 generation，旧运行持过期 header 的写入被 `StaleContextError` 拒绝；`touch` 静默跳过，避免 abort 信号落地前的迟到写入复活旧 transcript。
 - `active_invocation_id` 指向当前拥有该 context 的 running Invocation，运行结束时由 `src/orchestration/agent-runtime/run-finish.ts` 调 `clearActiveInvocation` 清空。库里的外键只有 `REFERENCES invocations(id)`（迁移 `017`，之后没有迁移重建该表），没有 ON DELETE 动作；Drizzle 映射里的 `onDelete: 'set null'` 不改变库中约束。删除 Invocation 前必须先清掉指向它的指针，`src/ingress/admin/chats.ts` 的 `deleteTelegramChatData` 就是先置空再删 Invocation。
-- `last_active_at` 在每次追加行与 `touch`（Invocation 开始/结束）时刷新；它不再用于 30 天保留清理，`last_gc_at` 记录最近一次 GC 时间。
+- `last_active_at` 在每次追加行与 `touch`（Invocation 开始/结束）时刷新；它不参与在线保留清理，`last_gc_at` 记录最近一次 GC 时间。
 - `context_messages.payload_json` 保存**完整 AgentMessage JSON**（含 thinking 与 tool call 结构），可以直接解码重放，而不是从文本反推；`role` 只有 `user`/`assistant`/`toolResult`。
 - `agent_messages` 与 `context_messages` 的分工：前者是审计轨迹（每 Invocation 扁平展开、人可读、把 harness 提醒单独标成 `harness_nudge`，assistant 行在 `developer.record_agent_thinking` 开启时带单独的 `thinking_text` CoT 展示），后者是生产 Agent 跨 Invocation 续跑的来源（完整结构与 thinking、按 Conversation 保留），不是 Admin 场景重放输入；两者都由 `agent-runtime` 写入，互不替代。
 - `is_checkpoint` 标记一条注入批次的首条 user 消息；GC 只会把 `head_seq` 推到 checkpoint 行上。
 - `send_seq` 只在「成功实发 `send` 或 `send_reply` 的 toolResult」行上非空（排除图片去重返回），值等于写入时的 `send_count_total + 1`；GC 用它统计保留窗内还剩几次发送。
 - `est_tokens` 是逐行 Token 估算，供 GC 与收尾判定使用，不是精确计数；按 `src/platform/token-estimate.ts` 的共享估算计算（ASCII 每 4 个字符 1 token，其余每个码点 1 token）。早先按「字符数除 4」写入的行保留原值，不回填，随 GC 逐步淘汰。
-- `evicted_at` 是软删除标记：GC 不立即物理删除行，只打标记；这些行不随在线窗口清理，只有 Conversation/Chat 删除或显式截断才移除。
+- `evicted_at` 是软删除标记：GC 不立即物理删除行，只打标记；这些行不随在线窗口清理，只有 Conversation/Chat 删除或显式截断才移除。它也是保留窗口的权威条件之一：读取一律附带 `evicted_at IS NULL`，这样运行中的 Invocation 持有的陈旧 `head_seq` 也无法把淘汰行读回来。
 - `invocation_id` 记录写入该行的 Invocation，Invocation 被清理时置 `NULL`，历史行本身不随之删除。
 
-写路径只有一处：`advanceHead` 把 `head_seq` 前移时，在同一事务里软标记被丢弃的行、删除这些行携带的 `context_refs`、更新 `head_seq` 与 `last_gc_at`。GC 是**纯丢弃，从不做摘要**：`planContextGc` 决定新起点（默认跳到「仍保留至少 `retained_sends_target` 次发送」的最新 checkpoint，发送稀疏但 Token 压力大的历史退回 Token 预算判定），保留段还必须通过 `isRenderable` 结构检查（必须以 user 消息开头，每个 tool result 都要有对应的 assistant tool call），否则这一轮不裁剪。
+`head_seq` 前移有两条写路径，都在同一事务里软标记被丢弃的行、删除对应的 `context_refs` 并更新 `head_seq`：GC 走 `advanceHead`，只处理新起点之前的行与引用，同时更新 `last_gc_at`；`/cut_topic` 走 `clear()`，标记保留窗内全部行、删除该 context 的全部引用，把 `head_seq` 推到 `next_seq` 并递增 `generation`。GC 是**纯丢弃，从不做摘要**：`planContextGc` 决定新起点（默认跳到「仍保留至少 `retained_sends_target` 次发送」的最新 checkpoint，发送稀疏但 Token 压力大的历史退回 Token 预算判定），保留段还必须通过 `isRenderable` 结构检查（必须以 user 消息开头，每个 tool result 都要有对应的 assistant tool call），否则这一轮不裁剪。
 
-`context_refs` 是**按 Conversation Context 记账的能力引用**，取代了原来按 Invocation 记账的引用：
+`/cut_topic` 的切点存在 `conversation_context_cutoffs`：每 Conversation 一行，值是 Telegram message ID（迁移 `019` 前为按 Chat 的 `chat_context_cutoffs`，迁移时复制到该 Chat 的每个 Conversation）。切点同时决定新批次 history 的下界，并在同一步中断该 Conversation 正在运行的 Invocation、用上文的 `clear()` 清空被切 Topic 的 Conversation Context，否则切点只会裁掉渲染用的 history，模型仍然能从 transcript 里看到全部旧消息。同为 Bot 命令状态的 `chat_pause` 记录 `/pause` 暂停的 Chat。
+
+`context_refs` 是**按 Conversation Context（而不是按 Invocation）记账的能力引用**：
 
 - `kind` 为 `media`/`sticker`/`reply`，`ref` 分别是 `img_<uuid>`、`stk_<uuid>`、`reply:<宿主消息 ID>`（Telegram message ID，房间里是房间序号）；对应 payload 落在 `media_id` / `sticker_file_id` / `target_conversation_id` + `target_thread_id`。
 - 授权规则只有一条：`source_seq >= head_seq` 且 `expires_at > now`。`source_seq` 是携带该引用的 context 行，该行被 GC 逐出后引用立即失效，不需要额外的撤销步骤。
@@ -117,13 +121,13 @@ SQLite 无法用 `ALTER TABLE` 放宽 `NOT NULL`，只能重建表。`chats` 是
 
 `invocation_buckets` 是 Bucket 到 Invocation 的 join 表：长生命周期的 Invocation 会消费多个 Bucket，`invocations.bucket_id` 只保留「开场 Bucket」这一历史字段。完成回执在 claim 时各自创建一个无消息的 Bucket，以唯一的非空 `task_receipts.bucket_id` 关联；尚未 claim 的 receipt 仍可没有 Bucket。同一 Invocation 可通过多个 join 行消费多个 receipt。receipt 的 Bucket 不含 `bucket_messages`，但仍参与注入、终态、重排与过期处理。
 
-迁移 `060` 给 `invocations` 加可空的 `resumed_from_invocation_id`（自引用，`ON DELETE SET NULL`，带索引 `invocations_resumed_from_idx`）：管理员续跑最新失败运行时，新 Invocation 指向被续跑的那一次。续跑的开场 Bucket 同样无 `bucket_messages`，失败批次不重新冻结；链接只是审计，源运行被保留清理或随 Chat 删除时置空，索引让这次置空不必为每个被删行扫全表；但保留清理会跳过仍被 queued/running 续跑引用的源运行，续跑开场注入的可信说明要从它读取。语义见 [admin-panel.md](admin-panel.md#invocation-续跑)。
-
-迁移 `061` 给 `invocations` 加两列，记录「这次运行为什么被运营者的配置切替停掉」：`abort_cause`（运行期码，今天只有 `mcp_config_changed`）与 `abort_unknown_tools`（JSON 数组，被停运行里 `tool_calls.state = 'outcome_unknown'` 且属于该运行 MCP 工具集的暴露名）。普通失败、管理员取消、进程重启等一切其它终态都不写这两列；续跑的开场 `<runtime_state>` 用 `abort_cause` 选择措辞，用工具名提醒模型不要盲目重复。解析与编码在 [store/abort-cause.ts](../src/store/abort-cause.ts)：两个值都按运行期词表校验后才允许进入可信提示行。
-
 - 主键 `(invocation_id, bucket_id)`，`attached_at` 是挂载时间。
 - `injected_at` 为 `NULL` 表示「已挂到该 Invocation，但还没进入模型 transcript」。Invocation 结束时 `releaseUninjectedBuckets` 把这些 Bucket（开场 Bucket 除外）重新排队成新的 Invocation，批次不会被静默丢弃。
 - Bucket 终态与重启恢复按 join 表判断：Invocation 结束时把它名下的所有 running Bucket 一起置为同一终态，进程重启时也只把这些 Bucket 标成 `aborted`/`outcome_unknown`。
+
+迁移 `060` 给 `invocations` 加可空的 `resumed_from_invocation_id`（自引用，`ON DELETE SET NULL`，带索引 `invocations_resumed_from_idx`）：管理员续跑最新失败运行时，新 Invocation 指向被续跑的那一次。续跑的开场 Bucket 同样无 `bucket_messages`，失败批次不重新冻结；链接只是审计，源运行被保留清理或随 Chat 删除时置空，索引让这次置空不必为每个被删行扫全表；但保留清理会跳过仍被 queued/running 续跑引用的源运行，续跑开场注入的可信说明要从它读取。语义见 [admin-panel.md](admin-panel.md#invocation-续跑)。
+
+迁移 `061` 给 `invocations` 加两列，记录「这次运行为什么被运营者的配置切替停掉」：`abort_cause`（运行期码，当前只有 `mcp_config_changed`）与 `abort_unknown_tools`（JSON 数组，被停运行里 `tool_calls.state = 'outcome_unknown'` 且属于该运行 MCP 工具集的暴露名）。普通失败、管理员取消、进程重启等一切其它终态都不写这两列；续跑的开场 `<runtime_state>` 用 `abort_cause` 选择措辞，用工具名提醒模型不要盲目重复。解析与编码在 [store/abort-cause.ts](../src/store/abort-cause.ts)：两个值都按运行期词表校验后才允许进入可信提示行。
 
 `/status` 命令与 Admin Panel 的 `contexts` 接口只读展示 `head_seq`/`next_seq`/`send_count_total`、保留消息数与最近 GC 时间，不写入该表组。
 
@@ -132,7 +136,7 @@ SQLite 无法用 `ALTER TABLE` 放宽 `NOT NULL`，只能重建表。`chats` 是
 `long_tasks` 是任务状态唯一事实源：任务归属 plugin 与 Conversation，创建 Invocation 在删除后置 `NULL`；它保存有界 JSON payload、可选 timer deadline/result、创建时冻结的 delivery policy，以及 `waiting`、`completed`、`failed`、`cancelled` 四态。`task_receipts` 是每个终态任务至多一份的投递状态唯一事实源：`pending`、`claimed`、`handled`、`suppressed` 与结果/错误、关联 Invocation（删除后置 `NULL`）、取消和结算审计分离保存。
 
 - payload、timer result、result 各不超过 16 KiB UTF-8；error 不超过 8 KiB，delivery 不超过 4 KiB。服务层拒绝非 JSON 值、非有限数、循环、稀疏数组、访问器和非 plain object；DDL 同时以 `json_valid` 与字节长度 CHECK 兜底。
-- 到期 timer 从 `waiting` 原子转为 `completed` 并生成 pending receipt；插件也可在以后通过绑定 plugin/Conversation 的 completion handle 完成或失败无 timer 的任务。本期不提供通用 executor、running/progress 或 retry。
+- 到期 timer 从 `waiting` 原子转为 `completed` 并生成 pending receipt；插件也可在以后通过绑定 plugin/Conversation 的 completion handle 完成或失败无 timer 的任务。没有通用 executor、running/progress 或 retry。
 - 取消 waiting 任务会生成 suppressed cancelled receipt；已完成但 pending 的 receipt 可以被取消投递，任务本身仍保持完成。claimed 不可单独取消。重启时 claimed receipt 结算为 handled/`outcome_unknown`，绝不重放。
 - `delivery_json` 只在创建时由可信插件代码写入；默认普通预算且不 mention。可信 `bypassDailyBudget` 会令该 receipt 投递跳过 sleep 与每日 token gate，但不绕过 Chat/Topic 配置、pause、串行、并发、wall-clock、发送限流或失败处理。外部完成默认仍走普通预算。
 - retention 不删除 waiting 任务或 pending/claimed receipt。无 timer 的任务依赖插件显式完成、失败或取消；创建 Invocation 结束或删除不表示任务已失效，不能据此清理。只有任务已终态且 receipt 已 handled/suppressed 才按在线窗口一起删除；不单独删 receipt，以免留下孤立任务。删除 Conversation 级联两表。
@@ -151,7 +155,7 @@ Alarm 是 `plugin_id = 'alarm'` 的任务投影。`long_tasks.created_by_user_id
 
 ### Memo Pad（迁移 046 / 047）
 
-`memo_pad_entries` 是按 **Chat**（`chats.id`，不是 Telegram chat id）隔离的记忆，同一个 Chat 的所有 Forum Topic 共用；Agent 与 Admin Panel 都通过 `MemoPadStore`（[src/context/memo-pad/store.ts](../src/context/memo-pad/store.ts)）读写。
+`memo_pad_entries` 是按 **Chat**（`chats.id`，不是 Telegram chat id）隔离的记忆，同一个 Chat 的所有 Forum Topic 共用；Agent 与 Admin Panel 都通过 `MemoPadStore`（[src/context/memo-pad/store.ts](../src/context/memo-pad/store.ts)）读写。`memo_pad_entries` 与下文的 `memo_blobs` 都随 `chats` 级联删除。
 
 - `summary` 1–150 字符、`detail` 1–32768 字符：SQLite `CHECK` 兜底，Tool Schema 与 Admin API 先校验。`add_memo`/`update_memo` 的 execute 输入字节额度单独容纳最大字符数及 UTF-8/JSON 转义开销，其它能力仍沿用默认 32 KiB。
 - `expires_at IS NULL` = 长期条目，**不参与自动注入**；非空 = 短期条目，按 `expires_at > now` 过滤后注入。`CHECK(expires_at > created_at)` 兜底；`ttl_seconds` 只受 [src/context/memo-pad/index.ts](../src/context/memo-pad/index.ts) 的 `MEMO_TTL_MIN_SECONDS`/`MEMO_TTL_MAX_SECONDS`（60 秒至约 5 年）约束，Tool Schema 与 Admin API 共用这对边界。创建时 `ttl_seconds` 缺省或 `null` 表示永久；更新时 `null` 表示提升为永久，缺省则保持原到期时间。
@@ -177,11 +181,13 @@ Alarm 是 `plugin_id = 'alarm'` 的任务投影。`long_tasks.created_by_user_id
 - `group_memory_lanes` 主键是 `(chat_id, lane)`：`live` 的 `through_message_id` 是已提交批次的最大 Telegram message id；`backfill` 另有 `until_message_id`（闭区间终点，`CHECK` 要求不小于游标，live 必须为 NULL），读完随提交删除。lane 行只在 Chat 的群聊记忆开启期间存在：开启时建 live lane，起点是当时最新的已存消息（不回填历史），关闭或 Chat 离开配置时删除全部 lane，所以重新开启会跳过关闭期间的消息。摘要、游标与成功批次审计在同一个 IMMEDIATE transaction 提交，失败时都不推进；提交还要求 `claimed_at` 仍等于认领时的值，lane 被删或重建后迟到的批次什么都不写。`state = 'running'` + `claimed_at` 是数据库认领；超过 30 分钟的认领由 `recoverStale()` 释放，失败写入 `next_attempt_at` 退避并累加 `consecutive_failures`，不会对同一批无限调用模型。两条 lane 的认领与退避互不影响。
 - 摘要范围可能不覆盖批次里的每一条消息（模型可以跳过寒暄与命令），但游标仍推进到批次末尾，避免噪声让同一批永久重试。区间允许重叠。
 - `group_memory_runs` 每个批次一行：lane、日期、读到的首尾 message id 与条数、`running`/`success`/`error`、事件数、模型调用数（含一次修复调用；每次请求前与 `model_calls` 准备行在同一事务写入，进程中断后仍保留）、`error_code` 与不含消息正文的 `error_detail`。它是审计行，`purgeExpiredData` 按 `retention.online_days` 删除已结束的行；进程启动时把上个进程留下的 `running` 行改为 `state = 'error'`、`error_code = 'interrupted'`。Admin 的整理进度面板与 `group-memory runs` 读它。
-- 原始消息的保留：`purgeExpiredData` 不再删除或匿名化 Message、Revision 与 Media；它们只在删除 Chat 时随 `chats` 级联清理。记忆行本身也没有 TTL。
+- 原始消息的保留：`purgeExpiredData` 不删除也不匿名化 Message、Revision 与 Media；它们只在删除 Chat 时随 `chats` 级联清理。记忆行本身也没有 TTL：`group_memories` 与 `group_memory_lanes` 都随 `chats` 级联删除，不参与在线保留窗口。
 
 ### 注意力窗口
 
-`conversation_attention` 每个 Conversation 至多一行，记录 `expires_at`、命中的 `trigger_kind`（`ask`/`mention`/`reply_to_bot`/`keyword`）与触发消息的 Telegram message ID。它只回答「这个会话现在算不算活跃」：行过期即无意义，读路径只比较 `expires_at > now` 且从不惰性删除，清理交给 `purgeExpiredData`。窗口要跨进程重启保持，因此放在 SQLite 而不是内存。
+`conversation_attention` 每个 Conversation 至多一行，记录 `expires_at`、命中的 `trigger_kind`（`ask`/`mention`/`reply_to_bot`/`keyword`）与触发消息的 `message_no`（列名 `trigger_message_no`）。它只回答「这个会话现在算不算活跃」：行过期即无意义，读路径只比较 `expires_at > now` 且从不惰性删除，清理交给 `purgeExpiredData`。窗口要跨进程重启保持，因此放在 SQLite 而不是内存。
+
+`trigger_kind` 的 `ask` 由迁移 `063` 加入：该迁移重建 `conversation_attention` 以放宽 CHECK，列、现有行、级联外键与 expiry 索引保持不变。ask-only（`participation.ask_only`）不写这张表。
 
 ### 主动回复计数（迁移 036）
 
@@ -229,9 +235,9 @@ Alarm 是 `plugin_id = 'alarm'` 的任务投影。`long_tasks.created_by_user_id
 
 `model_calls.role` 区分调用来源：`agent`、`vision_chat`、`vision_sticker`、`doctor`，以及迁移 `034` 新增的 `tool`（Tool Model 辅助调用，如辞典融合）。`tool` 行不挂 `invocation_id`，也不写入 `daily_usage`：辅助任务不计入 Chat 的每日 Token 预算，但仍记录 provider/model/usage/费用/终态错误审计；这些无 `invocation_id` 的行与 Doctor 调用一样在 `retention.online_days` 后被清理。迁移 `070` 再加入 `mouthpiece`：嘴替草稿（`POST /api/mouthpiece/drafts`，见 [admin-panel.md](admin-panel.md#mouthpiece-页端点)）每次调用一行，同样不挂 `invocation_id`、不写 `daily_usage`，`tools_json` 恒为 `'[]'`，`request_json` / `response_json` 恒为空——运行时不把主人的意思、参考材料与草稿文本落库，只留 provider/model/usage/费用/耗时；失败行另有 `mouthpiece_*` 错误码与 `error_detail`（经 `SecretStore.redact` 的上游错误消息，由供应商撰写，与其它 `model_calls` 行相同）。
 
-Invocation 重放不录制或读取模型请求副本：它从 `invocation_messages` 的开场 Bucket 冻结快照与可证明在当时已入库的公开历史重建场景，使用当前配置的 prompt、模型与工具定义；不读取 `context_messages` 的私有推理或工具历史，也不复制跨 Invocation 的完整 Context。具体边界见 [admin-panel.md](admin-panel.md#invocation-重放) 与 [`scene/index.ts`](../src/context/scene/index.ts)。因此关闭调试录制或清除报文不影响场景重建，在线留存清理仍会使来源或媒体不可用。迁移 `030` 删除迁移 `029` 引入的旧 `model_calls.replay_input_json` 列及其历史内容，不转换为新快照；其余调用审计、工具/发送记录、用量与公开消息快照保留。沿用现有迁移前备份与事务，不启用新的常驻数据录制。Developer 清除端点只分批把 `model_calls.request_json` / `response_json` 置为 `NULL`，不删除行、不改变关联或 retention，也不触碰 `host_sends` 的同名字段；不执行 `VACUUM`，不修改旧备份。
+Invocation 重放不录制或读取模型请求副本：它从 `invocation_messages` 的开场 Bucket 冻结快照与可证明在当时已入库的公开历史重建场景，使用当前配置的 prompt、模型与工具定义；不读取 `context_messages` 的私有推理或工具历史，也不复制跨 Invocation 的完整 Context。具体边界见 [admin-panel.md](admin-panel.md#invocation-重放) 与 [`scene/index.ts`](../src/context/scene/index.ts)。因此关闭调试录制或清除报文不影响场景重建，在线留存清理仍会使来源或媒体不可用。迁移 `030` 删除迁移 `029` 引入的旧 `model_calls.replay_input_json` 列及其历史内容，不转换为新快照；其余调用审计、工具/发送记录、用量与公开消息快照保留。Developer 清除端点只分批把 `model_calls.request_json` / `response_json` 置为 `NULL`，不删除行、不改变关联或 retention，也不触碰 `host_sends` 的同名字段；不执行 `VACUUM`，不修改旧备份。
 
-`side_effect_started` 和 `outcome_unknown` 用于阻止不可逆 Tool 的盲目重试。审计记录应保留稳定错误码；不要依赖解析自由文本错误。图片交付去重直接读这份发送台账：同一 Conversation 与 generation 下，只有 `success` 且记录了宿主原生消息号（Telegram 行取 `message_no`，房间行取 `response_json.message_id`，见 `src/store/image-delivery.ts`）的 `request_json.asset_ids` 算已交付；`pending`、`outcome_unknown` 按未决处理，已成功的旧发送若带 `asset_ids_unknown` 也不能证明具体交付集合，不能当作可重发。
+`side_effect_started` 和 `outcome_unknown` 用于阻止不可逆 Tool 的盲目重试。审计记录应保留稳定错误码；不要依赖解析自由文本错误。图片交付去重直接读这份发送台账：同一 Conversation 与 generation 下，只有 `success` 且记录了宿主原生消息号（Telegram 行取 `message_no`，房间行取 `response_json.message_id`，见 `src/store/image-delivery.ts`）的 `request_json.asset_ids` 算已交付；`pending`、`outcome_unknown` 按未决处理，已成功的旧发送若带 `asset_ids_unknown` 也不能证明具体交付集合，不能当作可重发。发送审计本身就是交付台账，不引入第二套 outbox，去重范围也受在线保留窗口约束。
 
 Reply 去重也复用 `host_sends`：以 `conversation_id` + `request_json.reply_to_message_id` 为键，`success`、`pending`、`outcome_unknown` 均阻止新的 Reply，明确 `error` 可再尝试。迁移 `033` 只为这三种状态建立非唯一表达式索引，不删除或改写既有重复发送；查重与 pending 占位在同一 IMMEDIATE 事务内完成，不新增独立台账。去重随发送审计的在线保留窗口清理，不受 Context GC/重建影响。`agent.allow_reply_message_multiple_times: true` 时整体跳过这一查重（不做查询、不拒绝，也不新增独立记录）；它只放开按消息的 Reply 去重，图片 generation/asset 交付去重与结果未知保护仍以 `request_json.asset_ids` / `asset_ids_unknown` 在 `host_sends` 上照常执行。
 
@@ -243,7 +249,7 @@ Reply 去重也复用 `host_sends`：以 `conversation_id` + `request_json.reply
 
 ### 每日用量
 
-`daily_usage` 只保留 Token 计量：`scope = 'chat'` / `metric = 'model_tokens'` 按 Chat 归属记录 Agent 与聊天触发 `read_image` 的 Token（全局求和后与 `agent.daily_budget.max_tokens` 比较），`scope = 'system'` / `resource = 'sticker_index'` 的 `vision_images`、`vision_tokens` 服务于后台 Sticker 索引的 `vision.daily_budget`。Token 计量口径为 `input_tokens + output_tokens + cache_read_tokens + cache_write_tokens`（`meteredTokens`），缓存读写同时在 `model_calls` 与 Admin Panel 的 Model call 明细里单列；`model_calls.total_tokens` 是 Provider 原始总数，只作审计。迁移 `018` 曾按不含缓存的口径重建历史行，现已退役为空迁移；已跑过它的开发库用 `scripts/reconcile-daily-token-usage.ts` 从 `model_calls` 重新对账（默认 dry-run，`--apply` 写入；审计行已被保留期清掉的日期只报告、不猜）。Chat 每日 Invocation 数与 MCP 每日调用数已经取消，不再有对应的 metric；Admin Panel 的 Invocation 与 Tool call 曲线直接 `COUNT` `invocations` 与 `tool_calls`，因此覆盖全部 Tool 而不只是 MCP。
+`daily_usage` 只保留 Token 计量：`scope = 'chat'` / `metric = 'model_tokens'` 按 Chat 归属记录 Agent 与聊天触发 `read_image` 的 Token（全局求和后与 `agent.daily_budget.max_tokens` 比较），`scope = 'system'` / `resource = 'sticker_index'` 的 `vision_images`、`vision_tokens` 服务于后台 Sticker 索引的 `vision.daily_budget`。Token 计量口径为 `input_tokens + output_tokens + cache_read_tokens + cache_write_tokens`（`meteredTokens`），缓存读写同时在 `model_calls` 与 Admin Panel 的 Model call 明细里单列；`model_calls.total_tokens` 是 Provider 原始总数，只作审计。迁移 `018` 是已退役的空迁移，它的早期版本按不含缓存的口径重建过历史行；跑过早期版本的开发库用 `scripts/reconcile-daily-token-usage.ts` 从 `model_calls` 重新对账（默认 dry-run，`--apply` 写入；审计行已被保留期清掉的日期只报告、不猜）。没有 Chat 每日 Invocation 数或 MCP 每日调用数的 metric；Admin Panel 的 Invocation 与 Tool call 曲线直接 `COUNT` `invocations` 与 `tool_calls`，因此覆盖全部 Tool 而不只是 MCP。
 
 ### Prompt 版本（迁移 031）
 
@@ -255,7 +261,7 @@ MCP 只有 `mcp_server_state` 一张自己的表（Server 状态、Tool registry
 
 迁移 `050` 为 MCP 原生图片结果补了三个可空列：`tool_calls.result_content_json`（工具结果的有界快照：文本块与 `details`，图片位置只放 `[image <asset_id>]` 标记）、`agent_messages.tool_call_id`（Transcript 行与工具调用关联）与 `playground_assets.last_used_at`（staging grace 续期）。图片字节只在 `playground_assets` 文件里；`context_messages` 的工具结果 payload 与 `result_content_json` 只保存 `details.toolImages = { version: 1, items: [{ contentIndex, assetId, mimeType, byteSize, width, height }] }`（`051` 把 050 写入的 `mcpImages` 键与 `[MCP image …]` 标记就地改写，旧行升级后仍能投影图片），读写两侧都按 [platform/tool-images.ts](../src/platform/tool-images.ts) 的 Schema 校验并核对标记位置，不合法即拒绝。由于 Conversation Context 行（含 `evicted_at` 行）不随在线窗口删除，被 canonical history 引用过的 MCP 图片会一直保留到 Conversation/Chat 删除或显式截断；cut 与 GC 只撤销模型读取，不删文件。`tool_calls` 随在线窗口清理后，只被审计引用的图片随下一次清扫释放。
 
-Admin 侧的 `admin_users`/`admin_sessions` 语义见 [admin-panel.md](admin-panel.md#数据表)。密码明文和 Session Token 原文都不入库；`admin_users` 与 `admin_sessions` 不参与在线保留清理（管理员账号不是会话数据），过期 Session 由 `AdminAuth` 在认证、新建 Session 和服务启动时删除。`admin_api_keys`（迁移 `028`，`053` 增加权限）保存程序化 API key 的 SHA-256 摘要、生命周期（`prefix`/`created_at`/`last_used_at`/`revoked_at`）与三个权限列（`read_all` 必须为 1，`write_all` 与 `execute_paid_operations` 独立）；既有行由 `053` 迁移为 read+paid，省略权限列的新插入同样得到 read+paid（迁移列默认值，Drizzle schema 取同值，否则 ORM 插入会显式写 0），明文只在创建/rotate 响应中出现一次；该表同样不参与在线保留清理。`admin_passkeys`（迁移 `032`，并给 `admin_users` 补 `webauthn_user_id`）保存 WebAuthn 凭据：`credential_id` 全局唯一，`public_key`/`counter` 用于验证与防重放（登录以乐观锁更新 `counter`），`rp_id` 记录注册时的依赖方——key 只对注册它的 `rpId` 生效，换域名后旧 key 不可用；`name` 1–80 字符（CHECK 约束），随 `admin_users` 级联删除。`createOrResetAccount`（`admin-account` CLI 的落点）在空表建号、已有唯一管理员时替换用户名与密码 hash，并总是注销该账号全部 Session，只有 `--revoke-passkeys` 才删除全部 passkey；不触碰 `admin_api_keys`；面板没有网页建号，首个账号的另一条来源是 `pairing create --web`（无密码的 `admin`）；该表不参与在线保留清理，语义见 [admin-panel.md](admin-panel.md#passkey-登录与凭据)。`chat_pause` 记录 `/pause` 暂停的 Chat，`conversation_context_cutoffs` 记录 `/cut_topic` 的每 Conversation 上下文切点（Telegram message ID，迁移 `019` 前为按 Chat 的 `chat_context_cutoffs`，迁移时复制到该 Chat 的每个 Conversation）：切点同时决定新批次 history 的下界，并在同一步中断该 Conversation 正在运行的 Invocation、清空被切 Topic 的 Conversation Context（保留行打上 `evicted_at`、删除其 `context_refs`、`head_seq` 推到 `next_seq`），否则切点只会裁掉渲染用的 history，模型仍然能从 transcript 里看到全部旧消息。`evicted_at` 是保留窗口的权威条件之一：读取一律附带 `evicted_at IS NULL`，这样运行中的 Invocation 持有的陈旧 `head_seq` 也无法把淘汰行读回来。
+Admin 侧的 `admin_users`/`admin_sessions` 语义见 [admin-panel.md](admin-panel.md#数据表)。密码明文和 Session Token 原文都不入库；`admin_users` 与 `admin_sessions` 不参与在线保留清理（管理员账号不是会话数据），过期 Session 由 `AdminAuth` 在认证、新建 Session 和服务启动时删除。`admin_api_keys`（迁移 `028`，`053` 增加权限）保存程序化 API key 的 SHA-256 摘要、生命周期（`prefix`/`created_at`/`last_used_at`/`revoked_at`）与三个权限列（`read_all` 必须为 1，`write_all` 与 `execute_paid_operations` 独立）；既有行由 `053` 迁移为 read+paid，省略权限列的新插入同样得到 read+paid（迁移列默认值，Drizzle schema 取同值，否则 ORM 插入会显式写 0），明文只在创建/rotate 响应中出现一次；该表同样不参与在线保留清理。`admin_passkeys`（迁移 `032`，并给 `admin_users` 补 `webauthn_user_id`）保存 WebAuthn 凭据：`credential_id` 全局唯一，`public_key`/`counter` 用于验证与防重放（登录以乐观锁更新 `counter`），`rp_id` 记录注册时的依赖方——key 只对注册它的 `rpId` 生效，换域名后旧 key 不可用；`name` 1–80 字符（CHECK 约束），随 `admin_users` 级联删除。`createOrResetAccount`（`admin-account` CLI 的落点）在空表建号、已有唯一管理员时替换用户名与密码 hash，并总是注销该账号全部 Session，只有 `--revoke-passkeys` 才删除全部 passkey；不触碰 `admin_api_keys`；面板没有网页建号，首个账号的另一条来源是 `pairing create --web`（无密码的 `admin`）；`admin_passkeys` 不参与在线保留清理，语义见 [admin-panel.md](admin-panel.md#passkey-登录与凭据)。
 
 迁移 `058` 新增已配对客户端的三张表，语义见 [admin-panel.md](admin-panel.md#已配对-agent-客户端)：`admin_clients` 每个身份一行（`public_key` 为 raw 32 字节的 base64url，`fingerprint` 是展示用的 `SHA256:…`，`revoked_at` 保留行；部分唯一索引 `WHERE revoked_at IS NULL` 保证一个活跃公钥只对应一个 client）；`admin_pairings` 是一次性配对票据（只存 `hashToken(code)` 的 SHA-256 十六进制摘要，`public_key` 可预绑定，`consumed_at`/`canceled_at`/`client_id` 记录生命周期）；`admin_client_nonces`（`WITHOUT ROWID`，主键 `(client_id, nonce)`）持久化已消费的请求 nonce，使重启后的重放仍被拒绝，行随 client 级联删除；`expires_at` 由请求时间戳推导（`ts + 300 + 1` 秒），与请求时间戳仍可通过的窗口等长。实例标识存在既有的 `app_state` 表，键为 `admin_instance_id`，值形如 `ins_` + base64url(16 字节)，由 `serve` 或服务端 `pairing`/`clients` 命令惰性创建。三张表都不参与在线保留清理：`admin_clients` 是身份（同 `admin_api_keys`），只由 `clients revoke` 置 `revoked_at`。
 
@@ -265,7 +271,7 @@ Admin 侧的 `admin_users`/`admin_sessions` 语义见 [admin-panel.md](admin-pan
 
 - SQLite 整数 ID 在 TypeScript 中使用 `bigint`。
 - Telegram Chat/Message ID 进入 JSON 快照时字符串化，避免超出 JavaScript 安全整数。
-- 允许的 `telegram_updates` 行保存完整 `raw_json`，且不再随在线窗口清理；被拒绝的行不保存 `raw_json`，只保存 `update_id`、Telegram `chat_id`、Chat 类型、接收时间与拒绝原因。
+- 允许的 `telegram_updates` 行保存完整 `raw_json`，且不随在线窗口清理；被拒绝的行不保存 `raw_json`，只保存 `update_id`、Telegram `chat_id`、Chat 类型、接收时间与拒绝原因。
 - 读取 `snapshot_json`、`telegram_json`、`metadata_json` 时必须在使用前校验结构。
 
 ## 图片生成域（迁移 024）
@@ -286,7 +292,7 @@ Admin 侧的 `admin_users`/`admin_sessions` 语义见 [admin-panel.md](admin-pan
 - 已过期的 `memo_pad_entries`（按自身 TTL，不参与在线保留窗口）；`purgeExpiredData` 删除的是行，`memo_blobs` 的行与文件由随后的 `MemoBlobStore.sweep()` 按引用清理（服务启动时也会执行一次）。
 - 已过期的 `conversation_attention` 注意力窗口行（窗口过期即无意义，不参与在线保留窗口）。
 - 终态 Invocation/Send/Bucket 等审计与调度行；`bucket_decisions` 没有独立的清理语句，随被删除的 `buckets` 行级联消失。
-- **聊天记录永不按在线窗口清理**：`messages`、`message_revisions` 与 `media` 只在 Chat 被显式删除时级联删除；`telegram_updates` 也不再按窗口清理。`purgeExpiredData` 不再删除或匿名化它们，因此 `read_group_messages` 始终能回溯。
+- **聊天记录永不按在线窗口清理**：`messages`、`message_revisions` 与 `media` 只在 Chat 被显式删除时级联删除；`telegram_updates` 也不按窗口清理。`purgeExpiredData` 不删除也不匿名化它们，因此 `read_group_messages` 始终能回溯。
 - 删除无引用 Sender、过期普通图片分析、所有无 `invocation_id` 的非 pending 模型调用（不分 `role`，如 `doctor`、`tool`、`vision_sticker`、`mouthpiece`）与旧 `daily_usage` 日期。
 - 删除已结束（非 `running`）且 `started_at` 早于窗口的 `group_memory_runs`。
 - 删除 `created_at` 早于窗口的 `recurring_alarm_firings`，但对应任务仍 waiting 或回执仍 `pending`/`claimed` 的行保留（见「循环闹钟」）。
@@ -295,7 +301,7 @@ Admin 侧的 `admin_users`/`admin_sessions` 语义见 [admin-panel.md](admin-pan
 - `long_tasks` 的 waiting 行及 pending/claimed `task_receipts` 永不因 online cutoff 删除；任务终态且 receipt 已 handled/suppressed 后才随在线窗口一起清理。
 - `context_refs` 中 `expires_at <= now` 的行（TTL 到期即删，与在线保留窗口无关）。
 - 已过期的 `admin_client_nonces`（签名 nonce 只需活过 ±300 秒的时钟窗口，与其无关的在线窗口不参与）；已消费、已取消或已过期且 `created_at` 早于在线窗口的 `admin_pairings`。`admin_clients` 与 `admin_api_keys` 一样不清理。插入 nonce 时还会顺手删该 client 的过期 nonce（`client_id` 限定，不会全表扫描）。
-- Conversation Context（`conversation_contexts` / `context_messages`）也是聊天记录：软删除的 `evicted_at` 行与空闲 Context 都不随在线窗口清理，只有 Conversation/Chat 删除或显式截断才移除。GC 仍按 token 预算推进 `head_seq`，但不再做 30 天删除。
+- Conversation Context（`conversation_contexts` / `context_messages`）也是聊天记录：软删除的 `evicted_at` 行与空闲 Context 都不随在线窗口清理，只有 Conversation/Chat 删除或显式截断才移除。GC 按 token 预算推进 `head_seq`，但不按天数删除行。
 - `invocation_buckets` 没有独立清理规则，随 `invocations`/`buckets` 的删除级联消失。
 
 聊天记录不受 `retention.online_days` 影响；不要重新引入 `DELETE FROM messages WHERE received_at < ...` 或 Revision/Media 的脱敏清理。
@@ -335,7 +341,3 @@ dev-data/
 ```
 
 `dev-data/` 已 gitignore。不得提交数据库、WAL/SHM、媒体缓存、备份或真实配置。Memo Blob 位于 `<data_dir>/images/memo-blobs/<chatId>/`，属于 `images/` 归档，随 `.images/` 备份快照携带。
-
-## /ask 注意力触发（迁移 063）
-
-063_ask_participation.sql 重建 conversation_attention，保留列、现有行、级联外键与 expiry 索引，trigger_kind CHECK 新增 ask；Drizzle core.ts 同步。ask-only 不写此表。

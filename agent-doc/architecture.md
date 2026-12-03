@@ -24,22 +24,22 @@ Config + SecretStore
         └─ ImageService（packages/image-service 核心；单 Worker 图片生成，原文件存 <data_dir>/images）
 ```
 
-启动顺序有语义：先加载并校验配置与权限，再取得单实例锁、迁移数据库、装配 Runtime 与宿主；Telegram 连接由连接管理器在 Runtime 就绪后启动，停用、网络异常或配置异常都只更新连接状态，不阻止进程继续启动；连接成功时同步 Sticker Set、排空 pending updates 并按 Conversation 创建 startup catch-up Invocation。最后依次启动 MCP Client、Scheduler、群聊记忆的 sleeping worker 与 Admin Panel（同一 AdminServer 同时承载 `/api` 与 `/mcp`），然后等待关闭信号。启动时加载的配置是 active 配置的起点：运行期只有白名单字段可以被 `ConfigReloader` 应用到当前进程，其余字段仍要重启，见 [配置：运行时配置热更新](configuration.md#运行时配置热更新)。关闭时先停止 Telegram 连接（long polling、Sticker worker 与 Telegram 的 typing 随之停止），再停 Admin Panel（连同 `/mcp`），然后等待 Scheduler（最多 30 秒），停止群聊记忆的 sleeping worker 并清空各宿主的 typing 状态，随后停止 Image worker（在数据库连接关闭之前落地中断标记），停止 MCP Client，关闭数据库并释放锁。
+启动顺序有语义：先加载并校验配置与权限，再取得单实例锁、迁移数据库、装配 Runtime 与宿主；Telegram 连接由连接管理器在 Runtime 就绪后启动，停用、网络异常或配置异常都只更新连接状态，不阻止进程继续启动；连接成功时同步 Sticker Set、排空 pending updates 并按 Conversation 创建 startup catch-up Invocation。最后依次启动 MCP Client、Scheduler、群聊记忆的 sleeping worker 与 Admin Panel（同一 AdminServer 同时承载 `/api` 与 `/mcp`），然后等待关闭信号。启动时加载的配置是 active 配置的起点：运行期只有白名单字段可以被 `ConfigReloader` 应用到当前进程，其余字段仍要重启，见 [配置：运行时配置热更新](configuration.md#运行时配置热更新)。关闭顺序同样有语义（例如 Image worker 必须在数据库连接关闭之前落地中断标记），最后关闭数据库并释放锁；逐步顺序与等待预算见 [运行与运维：启动与停止](operations.md#启动与停止)。
 
 ## Runtime 与宿主边界
 
-`src/orchestration/runtime.ts` 的 `createCoreRuntime` 接收已经准备好的业务 Store、运行时配置、模型与工具工厂、SecretStore、只读 SystemResources 与一份「本进程能承载的宿主」映射（`hosts`：一个或两个 `ImHost`），统一创建 ConversationRuntime、AgentRuntime、LongTaskService 与 BucketScheduler。装配本身不读取配置或资源目录，不启动 Scheduler，也不取得进程锁；初始化、启动、停止和释放依赖由宿主负责。它复用原有调度和执行实现，不引入第二套 Bucket/Invocation 状态机。——映射里的键同时也是 Scheduler 的处理范围：它只 recover/due/launch/skip 这些宿主的 Invocation、Bucket 与回执，其它宿主的工作保持原样。`serve` 每个进程都同时绑定 telegram 与 playground 宿主；Telegram 停用、网络异常或配置异常时 Scheduler 只放行 Playground 工作，Telegram 的 Invocation、Bucket 与回执不 launch、不 claim、不跳过。唯一例外是 Scheduler 启动时的一次崩溃恢复：它按静态宿主范围收掉上个进程留下的 running/queued 工作（`process_restart`/`recovery_age`），否则死进程的 running 行会永远堵住该 Chat（见 [operations.md](operations.md#telegram-停用)）。`ImHost` 按 Conversation 的 `host_kind` 选择，缺项时投递明确失败而不是落到另一个平台上。
+`src/orchestration/runtime.ts` 的 `createCoreRuntime` 接收已经准备好的业务 Store、运行时配置、模型与工具工厂、SecretStore、只读 SystemResources 与一份「本进程能承载的宿主」映射（`hosts`：一个或两个 `ImHost`），统一创建 ConversationRuntime、AgentRuntime、LongTaskService 与 BucketScheduler。装配本身不读取配置或资源目录，不启动 Scheduler，也不取得进程锁；初始化、启动、停止和释放依赖由宿主负责。调度和执行只有这一套实现，没有第二套 Bucket/Invocation 状态机。——映射里的键同时也是 Scheduler 的处理范围：它只 recover/due/launch/skip 这些宿主的 Invocation、Bucket 与回执，其它宿主的工作保持原样。`serve` 每个进程都同时绑定 telegram 与 playground 宿主；Telegram 停用、网络异常或配置异常时 Scheduler 只放行 Playground 工作，Telegram 的 Invocation、Bucket 与回执不 launch、不 claim、不跳过。唯一例外是 Scheduler 启动时的一次崩溃恢复：它按静态宿主范围收掉上个进程留下的 running/queued 工作（`process_restart`/`recovery_age`），否则死进程的 running 行会永远堵住该 Chat（见 [operations.md](operations.md#telegram-停用)）。`ImHost` 按 Conversation 的 `host_kind` 选择，缺项时投递明确失败而不是落到另一个平台上。
 
 - `src/store/store.ts` 的 `BusinessStore` 只暴露 ORM 与 IMMEDIATE transaction；业务查询与审计 helper 留在共享层。SQLite 打开、PRAGMA、迁移、备份、checkpoint/close 与 ServeLock 位于 `adapters/local-monolith/database.ts`。
 - `platform/config/index.ts` 保留配置类型，Schema、默认值解析与纯校验在 `platform/config/schema*.ts`、`platform/config/resolve.ts`、`platform/config/semantics.ts`、`platform/config/validate.ts`；`platform/runtime-config.ts` 管理源无关的快照发布。JSONC、权限、相对路径、Prompt 文件读取和配置写回/热重载归 `adapters/local-monolith/config/`。Bot 命令与 Admin Panel 只依赖 `platform/config/write.ts` 的契约（`BotCommandConfigWriter`、`ConfigController`、`ConfigEdit`/`secretEdit`），由 adapter 的 `ConfigReloader` 实现并在装配时注入；业务模块不导入 `adapters/local-monolith`，例外仅限宿主侧入口（`cli.ts`、`doctor.ts`、`tui/`、离线 `admin-account` 的 `ingress/admin/account.ts`、`pairing`/`clients` 服务端 CLI 的 `ingress/admin/clients/cli.ts`）。
-- `platform/system-resources.ts` 定义只读资源契约和 URI 解析；目录扫描、Skill frontmatter 校验和文件读取由 `adapters/local-monolith/system-resources.ts` 的 FileSystemResources 承担。AgentRuntime 和 ReplayRunner 必须显式接收资源，不再隐式扫描目录。
+- `platform/system-resources.ts` 定义只读资源契约和 URI 解析；目录扫描、Skill frontmatter 校验和文件读取由 `adapters/local-monolith/system-resources.ts` 的 FileSystemResources 承担。AgentRuntime 和 ReplayRunner 必须显式接收资源，不隐式扫描目录。
 - `platform/recurring-schedule.ts` 定义循环闹钟的 cron 方言白名单、上限与 `RecurringScheduleEngine` 契约（纯函数，无 IO）；`adapters/local-monolith/recurring-schedule.ts` 用 croner 实现它，是全仓唯一引用 `croner` 的文件（`test/recurring-alarms/schedule.test.ts` 断言这一点），在 `runtime/serve.ts` 装配时注入 `RecurringAlarmService`。唤醒只依赖持久化的 `recurring_alarms.next_fire_at`，不依赖引擎：本地由 Scheduler 循环读它，换成别的宿主（例如 Cloudflare Durable Object alarm）时可以直接用同一列定时，只需另写一个引擎实现。方言在 platform 层固定，换引擎算出的时间不变。
 
 IM Host 身份与能力按下面几层解耦，全部以 `HostKind` 为轴。`src/platform/im-host/identity.ts` 的 `HOST_KINDS` 元组是唯一事实源（当前 `['telegram', 'playground']`，`HostKind` union 由它派生）；`parseHostKind` 严格拒绝未知的存储值——存储比二进制活得久，未知 `host_kind` 必须报错而不是被折叠成别的宿主；批量过滤改用不抛错的 `isHostKind`，一行坏数据不堵住整批。`ImConversationRef.topicId` 是 `bigint | null`，`conversationKey` 原样保留精度；Telegram 线协议转换只发生在 `src/adapters/local-monolith/telegram/grammy-transport.ts`，超出安全整数的 topic ID 以 `UnsafeTopicIdError` 拒绝（`telegram_topic_id_unsafe`）。
 
 - **特征表**：`src/platform/host-profile.ts` 的 `PROFILES` 是 `Record<HostKind, HostExecutionProfile>`，每个 Host 一条：能力开关（`mediaRead`/`stickers`/`mcp`/`sleep`/`budgetScope`/`budgetBypass`/`hiddenSkills`），形态 trait（`chatSource` 文件配置 Chat 还是运行时房间、`intake` Bucket 收集还是房间放行、`deliveryRecord` 线上 ID 还是房间序号、`mediaSource` 下载还是本地资产、`connection` 有无进程连接注册）与 `snapshotFormat`/`wording`（模型可见的 Host 措辞）。core 只读 trait（`hostExecutionProfile(kind)`）或用 `hostsWhere(predicate)` 按特征取 Host 集合；需要按 Host 分支时写穷举 `switch`，default 走 `unreachableHostKind`，不写 `'telegram'` 字面量比较。`policyScopeChatId` 按 `chatSource` 把策略作用域的 Chat ID 解析成宿主原生 ID 或内部 ID：config Host 缺原生 ID 视为存储 bug 直接抛错，绝不拿内部 ID 顶替。Telegram 拿满调色板（config chat、bucket、wire、download、registry、sleep/MCP 全开）；Playground 刻意收窄（room、release、sequence、local_asset、无连接、无 sleep/MCP、隐藏 alarms/dictionary/sticker-search、自己的快照格式与措辞）。
 - **配置投影**：`config.jsonc` 的 `telegram` 段形状不变，但 core 不直接读它；一切读取经 `src/platform/config/projection.ts` 的访问器：`configuredChats`/`allConfiguredChats`/`mapConfiguredChats` 枚举与改写文件 Chat 条目，`hostIntakeSettings` 给出该 Host 的 intake 设置（`chatSource: 'room'` 的 Host 拿到中立缺省，不继承别的 Host 的值），`resolveChatConfig` 以 `ChatConfigRef`（`{ hostKind, hostChatId }`）解析文件条目（Telegram 分支保留 `chat_migrations` 别名），`storedChatsForConfig` 反查条目覆盖的已入库行。上下文分开携带 `internalChatId`（`chats.id`）与 `hostChatId`（宿主原生 ID），房间没有后者。
-- **入库契约**：`src/ingress/telegram-ingestion/` 是 Telegram 自己的边缘——Update 去重、allowlist/Topic、`chat_migrations`、命令解析、ignored user、cues 抽取与归一化——把每条消息变成 `src/ingress/intake/` 的 `InboundMessage` 交给 `InboundIntake`；中立路径负责 sender/conversation/message/revision/media 写入、eligibleHuman 判定、参与闸门与 Bucket 追加，一个 Update 仍在一条同步事务内（intake 嵌进边缘事务做 savepoint）。参与闸门与快照回放不碰 transport 类型：cues 走 `platform/im-host/cues.ts` 的 `MessageCues`（mentionsBot/repliesToBot/asksBot/texts），已存 revision 的 raw fragment 走 `platform/raw-fragments.ts` 按 `host_kind` 分派的 `RAW_FRAGMENT_READERS`（实时路径保留原始 isAsk 语义，存储路径额外要求 revision 1 无 `edit_date`，见 [telegram-agent-flow.md](telegram-agent-flow.md)）。启动与运行中追赶在 `telegram-ingestion/catch-up/`，属于 Telegram 自己的 getUpdates 补偿；`grammy` 类型同样只出现在 Telegram adapter、这个边缘与 doctor 里。
+- **入库契约**：`src/ingress/telegram-ingestion/` 是 Telegram 自己的边缘——Update 去重、allowlist/Topic、`chat_migrations`、命令解析、ignored user、cues 抽取与归一化——把每条消息变成 `src/ingress/intake/` 的 `InboundMessage` 交给 `InboundIntake`；中立路径负责 sender/conversation/message/revision/media 写入、eligibleHuman 判定、参与闸门与 Bucket 追加，一个 Update 在一条同步事务内完成（intake 嵌进边缘事务做 savepoint）。参与闸门与快照回放不碰 transport 类型：cues 走 `platform/im-host/cues.ts` 的 `MessageCues`（mentionsBot/repliesToBot/asksBot/texts），已存 revision 的 raw fragment 走 `platform/raw-fragments.ts` 按 `host_kind` 分派的 `RAW_FRAGMENT_READERS`（实时路径保留原始 isAsk 语义，存储路径额外要求 revision 1 无 `edit_date`，见 [telegram-agent-flow.md](telegram-agent-flow.md)）。启动与运行中追赶在 `telegram-ingestion/catch-up/`，属于 Telegram 自己的 getUpdates 补偿；`grammy` 类型同样只出现在 Telegram adapter、这个边缘与 doctor 里。
 - **投递策略**：`resolveConversationPolicy`（`platform/im-host/policy.ts`）按 Host 返回 delivery/activity/sendRate/senderRef 的固定策略；`platform/warning-catalog.ts` 按 `connection` trait 给 `registry` Host 生成连接警告码。
 
 三条边界测试把「IM 只有 Telegram」这个假设钉在边界外；allowlist 以测试文件本身为准（每条带理由，且断言条目必须指向真实路径），本页不抄清单：
@@ -50,7 +50,7 @@ IM Host 身份与能力按下面几层解耦，全部以 `HostKind` 为轴。`sr
 
 ### 新增一个 Host 的固定清单
 
-`HostKind` 仍只有 `telegram` 与 `playground` 两个值，本轮没有接入第三个 Host。将来接 Discord 类 Host 时按下面的固定清单走。只有一部分由类型系统（`Record<HostKind, …>`、`never` 分派或不留 default 的穷举 `switch`）强制，漏了 `pnpm run check` 就失败：第 1 项 `HOST_KINDS` 是源头，第 2、4–7 项，第 3 项 `projection.ts` 与 `resolveBucketTiming` 的分支，第 8 项按 trait 的分派，第 9 项 `runtime/serve.ts` 里 `isHostReady` 的 switch。其余靠人工核对：第 3 项的配置 Schema 段；第 8 项的 `downloaders` 与第 9 项的 `hosts` map 都是 `Partial<Record<HostKind, …>>`，`runtime/serve.ts` 的 `servedHosts` 是手写数组，漏注册只会在运行期报错（`hostFor` 的 `no "<kind>" host is bound to this process`，或 `createCoreRuntime` 发现 `LongTaskService` 与 `hosts` 的宿主集合不一致）；第 10–13 项没有自动检查，现有边界测试只匹配 `telegram`/`playground` 字面量，不会发现新 Host 的遗漏。
+`HostKind` 当前只有 `telegram` 与 `playground` 两个值。接入新的 Host（例如 Discord 类）时按下面的固定清单走。只有一部分由类型系统（`Record<HostKind, …>`、`never` 分派或不留 default 的穷举 `switch`）强制，漏了 `pnpm run check` 就失败：第 1 项 `HOST_KINDS` 是源头，第 2、4–7 项，第 3 项 `projection.ts` 与 `resolveBucketTiming` 的分支，第 8 项按 trait 的分派，第 9 项 `runtime/serve.ts` 里 `isHostReady` 的 switch。其余靠人工核对：第 3 项的配置 Schema 段；第 8 项的 `downloaders` 与第 9 项的 `hosts` map 都是 `Partial<Record<HostKind, …>>`，`runtime/serve.ts` 的 `servedHosts` 是手写数组，漏注册只会在运行期报错（`hostFor` 的 `no "<kind>" host is bound to this process`，或 `createCoreRuntime` 发现 `LongTaskService` 与 `hosts` 的宿主集合不一致）；第 10–13 项没有自动检查，现有边界测试只匹配 `telegram`/`playground` 字面量，不会发现新 Host 的遗漏。
 
 1. `src/platform/im-host/identity.ts`：`HOST_KINDS` 加元组成员；`wireChatId` 的分派加一条 case（决定投递时往线上写宿主原生 ID 还是内部 chat id）。
 2. `src/platform/host-profile.ts`：`PROFILES` 加一条 `HostExecutionProfile`（chatSource、intake、deliveryRecord、mediaSource、connection、mediaRead、stickers、mcp、sleep、budgetScope、budgetBypass、hiddenSkills、snapshotFormat、wording 逐项给出，不继承别的 Host 的值）。
@@ -66,7 +66,7 @@ IM Host 身份与能力按下面几层解耦，全部以 `HostKind` 为轴。`sr
 12. 边界测试：`test/im/host-literals.test.ts` 与 `test/config/host-projection-boundary.test.ts` 的 allowlist 只收新 Host 自己的 adapter/ingress/config 边界目录，其余照拦；新 Host 引入自己的 SDK 时，仿 `test/im/transport-imports.test.ts` 立一条 import 边界；identity/policy/intake/快照各补宿主契约测试。
 13. 冻结面不动：Admin HTTP 字段名（`telegram_chat_id`、`telegram_message_id`、`room_seq`、详情里的 `telegram_sends[]`）、既有 `snapshotFormat` 字符串与模型可见 wording 是各 Host 自己的契约，新 Host 写新的，不复用、不改名。
 
-本阶段只建立 M1/M2 的宿主解耦基础；Admin/CLI 仍是本地文件型入口，ORM 仍使用同步 SQLite，媒体、SecretStore、MCP 与图片执行尚未全面替换成远端端口。不提供多实例协调、远端 gateway 或租户隔离。
+宿主解耦只做到本地单体所需的边界：Admin/CLI 是本地文件型入口，ORM 使用同步 SQLite，媒体、SecretStore、MCP 与图片执行没有全面换成远端端口；不提供多实例协调、远端 gateway 或租户隔离。
 
 ## 主数据流
 
@@ -95,28 +95,26 @@ BucketScheduler / ConversationRuntime
         │
         ▼
 ContextBuilder（稳定 system prompt + 本批注入块）
-  ├─ 稳定段：Core Agent Protocol、System Skill 索引、人格与 Chat 指令、能力说明
-  ├─ 注入段：当前时间、睡眠状态、完成回执、Memo Pad 列表/增量 + 本批新消息
   ├─ 历史来自 canonical Conversation Context，不重新渲染
-  ├─ Reply 可见集合来自 context_refs
-  ├─ 模型支持 image：本批 Photo/图片 Document 多模态载荷
-  └─ 模型不支持 image：图片 capability 引用
+  └─ Reply 可见集合与媒体引用来自 context_refs
         │
         ▼
 Pi Agent（按 Conversation 缓存，播种自 canonical history）
   ├─ runtime 原语（直接暴露）
   ├─ execute → runtime 内部能力（按需发现与调用）
-  └─ allowlisted MCP tools（直接暴露）
+  └─ allowlisted MCP Tool（按 Server 的 exposure 直接暴露或经 mcp 网关）
         │
         ▼
 send Tool → Telegram API → 审计
 ```
 
-每个 Conversation 持有一份持久化的 **Conversation Context**（`conversation_contexts` + `context_messages`）：它是 canonical history，进程重启与 Agent 缓存驱逐都不影响它。Pi Agent 实例按 Conversation 缓存在 `ConversationRuntime` 里，启动时从 canonical history 播种，是**可丢弃的缓存**而不是事实源。一次 Invocation 是一个运行窗口——期间可以注入多批新消息、多次调用模型与 Tool、多次 `send`——但 Invocation 最终仍会结束，Context 保留到下一次。Context 的增长由 checkpoint + 丢弃式 GC 控制（见 [Context 生命周期](telegram-agent-flow.md#context-生命周期)），没有 summarization 或 compaction。短期记忆来自 Memo Pad 的短期条目（`memo_pad_entries`，按 Chat 隔离、同一 Chat 的 Topic 共用）：需要刷新的批次（首批、Context 重建、上一份列表已被 GC 淘汰或显式请求刷新）注入按创建时间升序的完整列表，其余批次只在有变化时注入增量（`context/memo-pad/injection.ts`）；条目到期或被删除后不再出现。
+稳定段与注入段的组成、本批图片按模型能力走多模态载荷还是 capability 引用，都只在 [Context 生命周期](telegram-agent-flow.md#context-生命周期) 与 [Context](telegram-agent-flow.md#context) 维护；三层工具面的调用契约见 [Skills 与受控能力调用](telegram-agent-flow.md#skills-与受控能力调用)。
+
+每个 Conversation 持有一份持久化的 **Conversation Context**（`conversation_contexts` + `context_messages`）：它是 canonical history，进程重启与 Agent 缓存驱逐都不影响它。Pi Agent 实例按 Conversation 缓存在 `ConversationRuntime` 里，启动时从 canonical history 播种，是**可丢弃的缓存**而不是事实源。一次 Invocation 是一个运行窗口——期间可以注入多批新消息、多次调用模型与 Tool、多次 `send`——但 Invocation 最终仍会结束，Context 保留到下一次。Context 的增长由 checkpoint + 丢弃式 GC 控制（见 [Context 生命周期](telegram-agent-flow.md#context-生命周期)），没有 summarization 或 compaction。短期记忆来自 Memo Pad 的短期条目（`memo_pad_entries`，按 Chat 隔离、同一 Chat 的 Topic 共用），随注入段进入 canonical history，条目到期或被删除后不再出现；完整列表与增量两种注入形态见 [Context](telegram-agent-flow.md#context)。
 
 ## 隔离的历史场景重建
 
-Admin 的 Invocation 重放是新的内存 Agent 循环，不是生产 Conversation Context 的续跑。默认重建源开场 Bucket 的公开消息与当时可证明存在的历史；切片模式只取目标 Bot 发送前的公开窗口，拍平可证明在发送前已注入的批次。两者都使用当前配置的 prompt、模型、只读 System Skills 和工具定义，不恢复私有推理或旧工具结果，默认模式不加入后续热注入。生产执行器与 Context 写者不接入；媒体/reply 引用仅在本次场景有效，发送及记忆等副作用合成，模型调用仍真实计费并共享并发闸门。它不依赖开发报文录制，不新增跨 Invocation 的 Context 副本；契约与保真限制见 [Admin Panel：Invocation 重放](admin-panel.md#invocation-重放)。与之相对，Admin 的 Invocation 续跑是真实生产运行：只对所在 Conversation 最新一次失败的 Telegram 运行开放，排一个空批次的新 Invocation，从 canonical Context 接着跑，副作用照常发生，见 [Admin Panel：Invocation 续跑](admin-panel.md#invocation-续跑)。
+Admin 的 Invocation 重放是新的内存 Agent 循环，不是生产 Conversation Context 的续跑。默认重建源开场 Bucket 的公开消息与当时可证明存在的历史；切片模式只取目标 Bot 发送前的公开窗口，拍平可证明在发送前已注入的批次。两者都使用当前配置的 prompt、模型、只读 System Skills 和工具定义，不恢复私有推理或旧工具结果，默认模式不加入后续热注入。生产执行器与 Context 写者不接入；媒体/reply 引用仅在本次场景有效，发送及记忆等副作用合成，模型调用仍真实计费并共享并发闸门。它不依赖开发报文录制，也不产生跨 Invocation 的 Context 副本；契约与保真限制见 [Admin Panel：Invocation 重放](admin-panel.md#invocation-重放)。与之相对，Admin 的 Invocation 续跑是真实生产运行：只对所在 Conversation 最新一次失败的 Telegram 运行开放，排一个空批次的新 Invocation，从 canonical Context 接着跑，副作用照常发生，见 [Admin Panel：Invocation 续跑](admin-panel.md#invocation-续跑)。
 
 ## 模块职责
 
@@ -124,11 +122,11 @@ Admin 的 Invocation 重放是新的内存 Agent 循环，不是生产 Conversat
 
 | 层 | 职责 |
 | --- | --- |
-| `adapters/local-monolith/` | 本地单体宿主：`runtime/` 进程装配（`index.ts` 编排各阶段，`serve*.ts` 构造组件）、配置文件 I/O 与热重载、SQLite 连接/迁移/备份/ServeLock、`system:///` 目录加载 |
+| `adapters/local-monolith/` | 本地单体宿主：`runtime/` 进程装配（组合根，见[进程组成](#进程组成)）、配置文件 I/O 与热重载、SQLite 连接/迁移/备份/ServeLock、`system:///` 目录加载 |
 | 宿主入口（`src/` 根文件与 `tui/`） | CLI、诊断、配置向导 |
-| `ingress/` | 外部输入边界：`telegram-ingestion/`（Telegram Update 边缘与 `catch-up/` 追赶）、`intake/`（宿主中立入库）、`playground.ts`（房间放行）、Admin Panel HTTP、认证与审计查询 |
+| `ingress/` | 外部输入边界：各 Host 的入库边缘（Telegram Update 与补偿拉取、Playground 房间放行）、宿主中立入库、Admin Panel HTTP、认证与审计查询 |
 | `orchestration/` | Bucket → Invocation 状态转换、调度与并发、Agent 运行循环、Bot 命令 |
-| `plugins/` | 内置 Agent 插件：`definePlugin` 定义、`loadPlugins` 校验与装配、`builtin.ts` 清单；包含 `web-search`（核心）与七个服务商插件、`web-fetch`、`image`、`alarm` 与 `dictionary`。插件只获得 invocation scope、审计、宿主 `orm`、绑定任务服务、按需读取的 `secrets` 和绑定本 Chat 的工具图片存储，不直接持有 Store 或 Runtime；还可声明 `contextInjectors` 为每批注入渲染 `<untrusted_…>` 块（首个使用者是辞典）。插件可声明 `dependencies`（必须先于依赖方加载）、`extensionPoints`（对其他插件发布的带类型契约）与 `extensions`（向直接依赖的扩展点贡献值）；`available(config)` 决定它与它的 Skills 是否出现，`scope.readConfig()` 读取热更新后的当前配置，`scope.steer()` 在不重建 Invocation 的前提下提醒运行中的模型 |
+| `plugins/` | 内置 Agent 插件：`definePlugin` 定义、`loadPlugins` 校验与装配，清单以 `builtin.ts` 的 `BUILTIN_PLUGINS` 为准。插件只获得 invocation scope、审计、宿主 `orm`、绑定任务服务、按需读取的 `secrets` 和绑定本 Chat 的工具图片存储，不直接持有 Store 或 Runtime；还可声明 `contextInjectors` 为每批注入渲染 `<untrusted_…>` 块（例如辞典）。插件可声明 `dependencies`（必须先于依赖方加载）、`extensionPoints`（对其他插件发布的带类型契约）与 `extensions`（向直接依赖的扩展点贡献值）；`available(config)` 决定它与它的 Skills 是否出现，`scope.readConfig()` 读取热更新后的当前配置，`scope.steer()` 在不重建 Invocation 的前提下提醒运行中的模型 |
 | `capabilities/` | 模型可调用的 Tool 与外部能力（原语、媒体、Sticker、MCP） |
 | `context/` | Conversation Context：canonical history 存储、GC、引用、编解码、模型输入组装、记忆与完成回执注入 |
 | `store/` | `BusinessStore` 契约（ORM + IMMEDIATE transaction）、schema 与迁移 SQL、通用 `long-tasks` 服务及跨层共享的持久化状态；连接生命周期在 adapter |
@@ -139,7 +137,7 @@ Admin 的 Invocation 重放是新的内存 Agent 循环，不是生产 Conversat
 逐文件导航见 [AGENTS.md 的 Project Structure](../AGENTS.md#project-structure--module-organization)，本页不维护文件清单副本；模块职责基本能从层级和文件名推出，源码是唯一事实源。只有几处放置位置和名字不直观，需要单独记住：
 
 - `orchestration/runtime.ts` 的 `createCoreRuntime` 装配的 AgentRuntime 与 Scheduler 共享一个 `ConversationRuntime`；`orchestration/conversation-runtime.ts` 拥有 Agent 实例 LRU 缓存与「已 attach 待注入的 Bucket」队列，是 runtime 与调度之间的唯一握手点。
-- `platform/agent-protocol.ts` 加载随版本发布的 **Core Agent Protocol** 分区——消息分区、可信边界、Tool 选择原则与副作用成功判定都在 `platform/prompts/1-core-protocol.md`，不在人格 Prompt 文件里。同目录的 `2-product-knowledge.md`、`3-capabilities.md`、`4-persona.md` 与它一起构成稳定段的运行时分区，数字前缀对应拼装顺序：启动时读入、固定顺序拼接，`4-persona.md` 标题之后才接运营者的人格与 Chat 指令。它们属于稳定段：改动任何一个都等于重建所有 Conversation Context；运行时文件不支持热编辑。稳定段不写参与时机：是否发言由模型按当前批次自行判断；群聊的消息准入由运行期 participation 闸门与主动回复概率调度决定（配置了才生效）。
+- `platform/agent-protocol.ts` 加载随版本发布的 **Core Agent Protocol** 分区——消息分区、可信边界、Tool 选择原则与副作用成功判定都在 `platform/prompts/1-core-protocol.md`，不在人格 Prompt 文件里。同目录带数字前缀的 Markdown 与它一起构成稳定段的运行时分区，启动时读入、不支持热编辑，改动任何一个都等于重建所有 Conversation Context；各分区内容与拼接顺序只在 [Context 生命周期](telegram-agent-flow.md#context-生命周期) 维护。稳定段不写参与时机：是否发言由模型按当前批次自行判断；群聊的消息准入由运行期 participation 闸门与主动回复概率调度决定（配置了才生效）。
 - `platform/prompts/` 里没有数字前缀的 `mouthpiece.md` 不属于 Agent 稳定段：它是嘴替草稿（`POST /api/mouthpiece/drafts`）的框架说明，由 `platform/mouthpiece.ts` 读取并与渲染后的全局人格拼成那一次调用的 system prompt。改它不重建任何 Conversation Context，也不推进 `AGENT_PROMPT_VERSION`。嘴替是 Admin Panel 直接发起的单次无工具模型调用，不经过 Scheduler、AgentRuntime 与 `send` 管线，端点语义见 [admin-panel.md](admin-panel.md#mouthpiece-页端点)。
 - 只读 **System Skills** 的契约与 URI 解析在 [platform/system-resources.ts](../src/platform/system-resources.ts)，目录扫描与读取由 [adapters/local-monolith/system-resources.ts](../src/adapters/local-monolith/system-resources.ts) 的 `FileSystemResources` 承担；索引注入、按需读取和调用契约统一见 [Skills 与受控能力调用](telegram-agent-flow.md#skills-与受控能力调用)。Skill 提供操作知识而不授予权限，能力是否注册仍由组合根决定。
 - 不是所有 Agent Tool 都在 `capabilities/`：`zzz` 定义在 `store/sleep.ts`，Memo Pad 的 `search_memory`/`read_memory` 原语在 `context/memo-pad/tools/read.ts`、写能力在 `tools/write.ts`，`web_fetch` 在 `plugins/web-fetch/`，Alarm 在 `plugins/alarm/`，辞典三件套在 `plugins/dictionary/`，各自与所属状态放在一起。找某个 Tool 的实现时按名字 grep，别只翻 `capabilities/`。
@@ -151,14 +149,14 @@ Admin 的 Invocation 重放是新的内存 Agent 循环，不是生产 Conversat
 
 源码按「一个目录一个子系统」组织，文件名不重复所在目录的名字：
 
-- 同前缀的三件以上收进该前缀的目录，文件名去掉前缀：`telegram-host.ts`、`telegram-connection*.ts`、`telegram-instance.ts` → `adapters/local-monolith/telegram/{index,host,instance,connection-*}.ts`。
-- 与目录同名的入口文件成为 `index.ts`：`runtime-host.ts` → `runtime/index.ts`，`store/long-tasks.ts` → `store/long-tasks/index.ts`，`capabilities/send-tool.ts` → `capabilities/send/index.ts`。
+- 同前缀的三件以上收进该前缀的目录，文件名去掉前缀：写成 `adapters/local-monolith/telegram/{index,host,instance,connection-*}.ts`，而不是平铺的 `telegram-host.ts`、`telegram-instance.ts`、`telegram-connection*.ts`。
+- 与目录同名的入口文件叫 `index.ts`：写成 `runtime/index.ts`、`store/long-tasks/index.ts`、`capabilities/send/index.ts`，而不是 `runtime-host.ts`、`store/long-tasks.ts`、`capabilities/send-tool.ts`。
 - 只去掉「目录自己的名字」这个前缀；子话题前缀保留，它仍然携带信息：`telegram/connection-*.ts` 是连接生命周期的阶段，`agent-runtime/run-*.ts` 是运行循环的阶段，`replay/tools-*.ts` 是 Replay 的三个 Tool 面。
 - 目录内的共享 helper 叫 `shared.ts`（`store/playground/shared.ts`、`ingress/admin/audit/shared.ts`），不要用只放 helper 的 `index.ts` 顶替；角色后缀 `-support`、`-types`、`-schema`、`-fixtures` 同样保留。
 - `ingress/admin/` 另有 `routes/`（路由表，文件名即路由域）与按域聚合的 `providers/`、`playground/`，处理函数直接以域命名（`chats.ts`、`image.ts`）。
 - 少于三件的散件保持平铺，不为对称再造目录；只有一个读者的模块不必单独成层。
 - 测试镜像同一分组：`test/<主题>/`，文件名去掉主题前缀（`test/context/store-conversation.test.ts`），共享 helper 留在 `test/helpers.ts`，跨域 fixture 在 `test/fixtures/`。
-- `apps/admin-next/src/routes/` 与 `pages/` 的文件名承载 URL 语义（TanStack Router 文件路由），不参与这套重命名；`src/lib/api/` 已是一域一文件。
+- `apps/admin-next/src/routes/` 与 `pages/` 的文件名承载 URL 语义（TanStack Router 文件路由），不参与这套重命名；`src/lib/api/` 是一域一文件。
 
 新增模块先按这套规则决定位置，不要新增 `runtime-host-serve-run.ts` 这种前缀平铺兄弟文件。
 
@@ -193,11 +191,11 @@ Conversation Context 是运行时自己写下的历史，但它由模型输出�
 - Chat/Topic allowlist 在入库边界校验。
 - Reply Message ID、媒体引用（`img_`）、Sticker 引用（`stk_`）必须来自**当前 Conversation Context** 的 capability 且未过期：引用按 context 隔离，永不跨 Conversation 解析，被 GC 淘汰的消息携带的引用立即失效。
 - 普通 Assistant 文本不会发往 Telegram；模型驱动的 Telegram 输出只能经过 `send`（`send_reply` 把一次回复的每一条都交给同一条 `send` 管线依次发出）。确定性的 Bot 命令回复直接调用 Bot API，不经过模型，见 [Bot Commands](telegram-agent-flow.md#bot-commands)。
-- `read` 只能读取 `system:///` 树内的 Markdown 文档：URI 段校验拒绝 `..`、反斜杠、百分号转义与非 Markdown 资源；Skill 内容是 runtime 文档，不是授权来源。此外只读 `mcp-skill://<alias>/<skill>/…`：当前 Chat 可达（与 Tool 同一套可见性）且 `skills` 未关闭的 MCP Server 经 digest 与大小校验的 Skill 文件；它们是外部服务器数据，不是授权来源，不可达或不存在一律 `resource_not_found`，相对引用不能越出 Skill 根。
-- `execute` 只 dispatch 组合根注册的内部能力；`read`/`send`/`send_reply`/`execute`/`zzz` 原语与 MCP Tool 不在注册表内，无法被间接调用。`execute.call` 返回 `{text, refs}` 封套：文本截断到 32 KiB，引用只能是以 Context 级 token 形式返回的 capability 引用（如 `sticker_ref`），由 `send` 在边界处校验后消费；能力在 `details.toolImages` 里带的工具图片以 `[image <asset_id>]` 标记跟在封套之后，像素只在请求前按当前 Chat 与 retained 历史授权加载。
+- `read` 只能读取 `system:///` 树内的 Markdown 文档，以及当前 Chat 可达（与 Tool 同一套可见性）且 `skills` 未关闭的 MCP Server 发布、经 digest 与大小校验的 `mcp-skill://` Skill 文件；前者是 runtime 文档，后者是外部服务器数据，都不是授权来源。URI 校验、Skill 根约束与错误码见 [Skills 与受控能力调用](telegram-agent-flow.md#skills-与受控能力调用)。
+- `execute` 只 dispatch 组合根注册的内部能力；runtime 原语（`EXECUTE_PRIMITIVES`）与 MCP Tool 不在注册表内，无法被间接调用。`execute.call` 返回的引用只能是 Context 级 capability token（如 `sticker_ref`），由消费它的 Tool 在边界处校验；工具图片的像素只在请求前按当前 Chat 与 retained 历史授权加载。结果封套与截断规则见 [Skills 与受控能力调用](telegram-agent-flow.md#skills-与受控能力调用)。
 - MCP Tool 必须通过配置 allowlist、策略、超时和大小限制。
-- 外部 Agent 反向操作塑料碗只能经 AdminServer 的 `/mcp`：Bearer API key 的 `read_all`/`write_all`/`execute_paid_operations` 决定每个工具能否执行；MCP Tool 只是 Admin API 的类型化封装，账号与凭据管理不在工具面内。`/mcp` 同时支持现代（`2026-07-28`，per-request `_meta`）与 legacy initialize 会话，并通过 `io.modelcontextprotocol/skills` 扩展发布 `surowan-mcp` Skill。
-- `web_fetch` 只允许默认端口的公网 HTTP(S) GET；每次 DNS 与跳转目标都重新校验，连接固定到已校验地址，且不发送 Cookie 或认证信息（模型可选的 `referer` 只是一个 Header）。图片响应经共享的工具图片通道嗅探、规范化并存为本 Chat 资产，不进入 canonical history。
+- 外部 Agent 反向操作塑料碗只能经 AdminServer 的 `/mcp`：Bearer API key 的 `read_all`/`write_all`/`execute_paid_operations` 决定每个工具能否执行；MCP Tool 只是 Admin API 的类型化封装，账号与凭据管理不在工具面内。协议版本与 Skill 发布见 [Admin Panel：MCP Server](admin-panel.md#mcp-server)。
+- `web_fetch` 只允许默认端口的公网 HTTP(S) GET；每次 DNS 与跳转目标都重新校验，连接固定到已校验地址，且不发送 Cookie 或认证信息。图片响应存为本 Chat 资产，不进入 canonical history。地址规则与响应处理见 [`web_fetch`](telegram-agent-flow.md#web_fetch)。
 - 模型不能取得 Bash、任意进程、任意文件或原始 Telegram file ID 能力；模型也永远不能创建、修改或删除 Skill。
 
 ## 外部依赖

@@ -198,10 +198,10 @@ command SecretRef：
 
 - 整段 `telegram` 可以省略；段存在时 `token` 也可省略。没有 token 即「Telegram 停用」：服务照常启动，Panel 与虚拟房间可用，但没有 grammy 实例、不处理任何 Telegram Chat。SecretRef 解析为空串（如环境变量设为空）同样是停用（`EmptySecretError`）。token 的 SecretRef 取不到（环境变量未设、jar 无此项、命令失败）是配置异常，不是停用。`chats` 可以是空数组；Chat 通常等 Bot 进群后由 `/allowlist` 或面板补上。
 - `bucket_window_seconds` 是全局 Agent 会话节拍，单位秒，示例值为 15，也是一个 Bucket 的**最短**收集时间。`0` 表示有新消息时不额外延迟，但不会创建空会话。deadline 锚点、按 Chat 串行、轮中途不交出批次与 attach 到运行中 Invocation 的规则统一见 [Telegram 与 Agent 流程：会话节拍与 Bucket](telegram-agent-flow.md#会话节拍与-bucket)；运行结束后是否继续等待下一个 Bucket 由 `agent.context.idle_grace_seconds` 决定，见「Conversation Context」。
-- `bucket_bump_seconds`（可选，缺省 `0`）与 `bucket_max_seconds`（可选，缺省等于 `bucket_window_seconds`）把固定窗口变成自适应窗口：每条能开 Bucket 的消息加入 collecting Bucket 时，把 deadline 推迟到「该消息到达 + bump」，但不超过「首条消息 + max」；只往后推。三者都是 0–300 的整数秒，`check-config` 要求 `bucket_max_seconds >= bucket_window_seconds`。两项都省略时等价于旧的固定窗口，旧配置无需改动；`max` 缺省跟随 window 而不是常量 15，所以写了 `bucket_window_seconds: 30` 的旧配置仍是固定 30 秒。三项都属热更新白名单：修改只作用于之后新开的 Bucket，正在收集的 Bucket 保持开桶时的节拍（见「运行时配置热更新」），可在 Admin「Telegram」页编辑。开桶时的解析入口是 `resolveBucketTiming`（`src/platform/config/resolve.ts`），细则见 [会话节拍与 Bucket](telegram-agent-flow.md#会话节拍与-bucket)。
+- `bucket_bump_seconds`（可选，缺省 `0`）与 `bucket_max_seconds`（可选，缺省等于 `bucket_window_seconds`）把固定窗口变成自适应窗口：bump 是每条能开 Bucket 的消息把 deadline 往后推的秒数，max 是从首条消息起算的收集上限，延长公式见 [自适应延长](telegram-agent-flow.md#自适应延长)。三者都是 0–300 的整数秒，`check-config` 要求 `bucket_max_seconds >= bucket_window_seconds`。两项都省略时就是固定窗口；`max` 缺省跟随 window 而不是常量 15，所以只写了 `bucket_window_seconds: 30` 的配置是固定 30 秒。三项都属热更新白名单，修改只作用于之后新开的 Bucket（见「运行时配置热更新」与 [节拍快照与热更新](telegram-agent-flow.md#节拍快照与热更新)），可在 Admin「Telegram」页编辑。开桶时的解析入口是 `resolveBucketTiming`（`src/platform/config/resolve.ts`）。
 - `process_bot_messages` 控制是否处理其他 Bot 的消息。`false` 时其他 Bot 的新消息与编辑只保留 Update 审计，完全不入库。`true` 时它们会入库，但永远不能创建 Bucket、命中 participation 触发或刷新注意力窗口：已有 collecting Bucket 时直接加入；否则暂存，等下一条真人消息创建 Bucket 时，按 Telegram 时间顺序排在该真人消息之前一并收入（仅收未进过任何 Bucket、晚于该 Conversation 上一个 Bucket 起点、且在 `/cut_topic` 截断之后的最新 `agent.history_messages` 条）。这样两个 Bot 无法互相唤醒形成死循环。自己发送的 Update 始终忽略。带 `sender_chat` 的消息（匿名管理员、以频道身份发言、关联频道自动转发）不算 Bot 消息：Telegram 为兼容会在 `from` 里放一个占位 Bot（如 GroupAnonymousBot），实际作者是 `sender_chat`，按真人消息处理。
 - `sticker_trigger_enabled` 可选，默认 `false`。关闭时，单独收到的人类 Sticker 仍会持久化，但不会创建 Bucket 或触发 Invocation；已有 collecting Bucket 时仍会加入。设为 `true` 后，单独的 Sticker 可以创建 Bucket。
-- `mention_typing_enabled` 可选，默认 `true`。真人在群里 @ Bot 且消息进入 Bucket 时，runtime 立即显示“正在输入”，不等待 `bucket_window_seconds` 和模型决策；设为 `false` 后只剩模型自己调用的 `typing`。`/ask` 与 `@` 触发，Reply Bot 与关键词不触发；暂停、休眠、participation 闸门未放行时不显示。不在热更新白名单中，修改后需要重启。
+- `mention_typing_enabled`（可选，boolean，默认 `true`）控制真人在群里 @ Bot 时 runtime 是否自动显示“正在输入”；设为 `false` 后只剩模型自己调用的 `typing`。触发条件与停止时机见 [长活 Invocation 与热注入](telegram-agent-flow.md#长活-invocation-与热注入)。不在热更新白名单中，修改后需要重启。
 - Chat ID 必须是非零安全整数且不可重复。
 - 未配置 `topic_ids`：允许该 Chat 的普通消息与所有 Topic。
 - 配置 `topic_ids`：只允许列出的正整数 Topic ID；未列出的 Topic 被审计为拒绝。
@@ -210,7 +210,7 @@ command SecretRef：
 - `participation`（可选）配置此 Chat 的定时活跃时段、触发关键词与注意力窗口，见「定时活跃（participation）」。
 - `proactive_reply`（可选）配置此 Chat 的主动回复概率与保底，见「主动回复概率（proactive_reply）」；正数 Chat ID（私聊）上显式配置会被 `check-config` 拒绝。
 - `decision_gate`（可选）配置此 Chat 的入场闸门覆盖，可写 `enabled`、`mode`、`threshold`、`history_messages`、`pending_messages`、`instructions` 六项，逐项继承全局段，见「入场闸门（decision_gate）」；`model`、`base_url`、`api_key`、`timeout_ms` 是全局字段，写在 Chat 上会被 schema 拒绝，正数 Chat ID（私聊）上显式配置整个对象会被 `check-config` 拒绝。
-- `ignored_user_ids`（可选）是此 Chat 内要忽略的 Telegram User ID 数组；必须是唯一的正安全整数。匹配 `message.from.id` 的新消息和编辑只保留 Update 审计，不写入 Message、Revision、Media 或 Bucket，也不会进入实时或启动追赶 Invocation 的 Context。命令同样被丢弃，只有新消息中的 `/ask`（实时与启动追赶都放行）以及实时新消息中的 `/help`、`/ignoreme`、`/unignoreme` 会放行：`/ask` 显式唤起 Bot 回答，`/help` 列出该成员仍可用的命令，`/ignoreme` 与 `/unignoreme` 让成员自行加入或取消忽略；后两者只改发送者自己的 ID，作用于当前 Chat 的全部 Topic。其他成员消息中若 Reply 快照指向被忽略用户，该引用同样不保存。该字段不匹配 `sender_chat` 身份，支持热应用；已入库的旧消息不会追溯删除。
+- `ignored_user_ids`（可选）是此 Chat 内要忽略的 Telegram User ID 数组；必须是唯一的正安全整数。匹配 `message.from.id` 的新消息和编辑只保留 Update 审计，不写入 Message、Revision、Media 或 Bucket，也不会进入实时或启动追赶 Invocation 的 Context。命令同样被丢弃，只有 `BOT_COMMAND_CATALOG` 中 `ignoredPassthrough` 为 true 的命令（如 `/help`、`/unignoreme`）在实时新消息中放行；`/ask` 是特例，实时与启动追赶的新消息都放行。成员可用 `/ignoreme`、`/unignoreme` 自助增删自己的 ID；放行命令的行为见 [Bot Commands](telegram-agent-flow.md#bot-commands) 与 [/ask 与 ask-only 参与模式](telegram-agent-flow.md#ask-与-ask-only-参与模式)。其他成员消息中若 Reply 快照指向被忽略用户，该引用同样不保存。该字段不匹配 `sender_chat` 身份，支持热应用；已入库的旧消息不会追溯删除。
 - `instructions_file`（可选）指向该 Chat 的附加系统提示 Markdown 文件，缺省时为空；提示内容不提供额外授权。
 - `provider` / `model` / `thinking_level`（可选）是此 Chat 的按群模型覆盖：全局 `agent.provider` / `agent.model` / `agent.thinking_level` 作为默认值，缺省逐项继承（`resolveAgentSettings`）。`provider` 与 `model` 必须成对出现，只写其一会被 `check-config` 直接拒绝；`thinking_level` 可独立覆盖，不必随模型一起写。生效模型按「Chat 覆盖 → 全局默认」逐项解析，该组合必须合法：覆盖模型必须在该 Provider 下存在、支持 text，`thinking_level` 必须被解析后的生效模型接受，否则严格报错。每次 Invocation 从运行快照按此解析模型与思考档；运行中的 Invocation（含 attach 的批次）沿用启动时冻结的快照，下一次 Invocation 才用新值。Topic 共用所在 Chat 的设置，私聊同理；群迁移按已有 `resolveChatConfig` 规则解析到迁移前 Chat 的配置。
 - 修改 Topic 或其它非热字段后必须重启，并比较 `check-config` 与 `serve_started` 的 `config_hash`；已有 Chat 只有 `topic_ids` 与 `timezone` 需要重启，新增或删除 Chat 以及已有 Chat 的其余字段（如 `instructions_file`、`mcp`）都属于热更新白名单（删除 Chat 会停跑但保留数据），见「运行时配置热更新」。
@@ -219,7 +219,7 @@ command SecretRef：
 
 ## 定时活跃（participation）
 
-默认情况下，任何可触发消息都会开 Bucket 并启动 Agent 会话。`participation` 让管理员把群聊改成「按时间表活跃」：时段内行为与默认完全一致，时段外只有命中触发的消息才能唤醒会话。
+默认情况下，任何可触发消息都会开 Bucket 并启动 Agent 会话。`participation` 让管理员把群聊改成「按时间表活跃」：时段内行为与默认完全一致，时段外只有命中触发的消息才能唤醒会话。放行判定、四类触发、注意力窗口与 `ask_only` 的运行期行为见 [Telegram 与 Agent 流程：定时活跃与注意力窗口](telegram-agent-flow.md#定时活跃与注意力窗口)；本节只列字段、覆盖关系与校验。
 
 ```jsonc
 {
@@ -245,33 +245,20 @@ command SecretRef：
 }
 ```
 
-判定分两步：仅在活跃时段外，为有触发资格且命中 `/ask`、@、Reply 或关键词的新消息创建或刷新注意力窗口；再用更新后的窗口判断 participation 闸门是否放行。该闸门不替代 allowlist、暂停状态和消息触发资格检查。
-
-```text
-participation 放行 = 未配置 participation || 处于活跃时段 || 更新后的注意力窗口未过期
-```
-
-`ask_only` 为 true 时上式不适用：只有 `/ask` 放行，见下方 `ask_only` 一项。
-
 - `participation` 可挂在 `telegram`（全局默认）与 `chats[]`（每 Chat）两处；两处都不配置时该 Chat 保持默认行为。
-- `ask_only`（可选，默认 `false`）：为 true 时覆盖本节的时段、关键词与注意力窗口规则，只有 `/ask` 能创建或加入 Bucket，见 [/ask 与 ask-only 参与模式](#ask-与-ask-only-参与模式)。
-- `active_windows`（可选）：每天重复的活跃时段。`start` 与 `end` 是 `HH:MM` 本地时间，`end` 额外允许 `24:00`；`end` 小于 `start` 表示跨午夜并归属开始日（`23:00-01:00` 配 `days: [5]` 覆盖周五 23:00 到周六 01:00）；`days`（可选）为 ISO 星期 `1`–`7`，1 是周一，省略表示每天。判定是半开区间 `[start, end)`。
+- `ask_only`（可选，默认 `false`）：全局与 Chat 均可设，Chat 上显式 `false` 覆盖全局 `true`。为 true 时覆盖本节的时段、关键词与注意力窗口规则，只有 `/ask` 能创建或加入 Bucket，见 [/ask 与 ask-only 参与模式](telegram-agent-flow.md#ask-与-ask-only-参与模式)。面板写入规则（省略保留、`null` 删除覆盖、`false` 退出全局 `true`）见 [admin-panel.md](admin-panel.md#chats-页端点)。
+- `active_windows`（可选）：每天重复的活跃时段。`start` 与 `end` 是 `HH:MM` 本地时间，`end` 额外允许 `24:00`（表示到当日结束）；`end` 小于 `start` 表示跨午夜并归属开始日（`23:00-01:00` 配 `days: [5]` 覆盖周五 23:00 到周六 01:00）；`days`（可选）为 ISO 星期 `1`–`7`，1 是周一，省略表示每天。判定是半开区间 `[start, end)`。
 - 时段按 Chat 时区解释：`chats[].timezone`，缺省用顶层 `timezone`。
 - **每群覆盖全局**：`chats[].participation.active_windows` 存在即整体替换全局值；`[]` 表示该 Chat 没有时段，只能靠触发唤醒。
 - `trigger_keywords`（可选）：**每群追加**到全局列表；匹配消息的 `text` 与 `caption`，大小写不敏感。`[]` 表示没有关键词触发。
 - `attention_window_seconds`（可选，默认 300）：命中后窗口的长度；同样每群覆盖全局。
-- 时段外只有四类消息能开 Bucket：`/ask`、直接 @ Bot、Reply Bot 自己发过的消息、命中 `trigger_keywords`；同一条消息命中多类时按 ask → mention → reply → keyword 的优先级记录触发类型。任意一类命中都会把该 Conversation 推进注意力窗口，窗口内再次命中则重置计时，窗口内该 Conversation 与时段内一样始终触发。
-- 窗口只在时段外维护：时段结束时立即回到静默，时段末尾的一次 @ 不会延续到时段之后。
-- 粒度是 Conversation（Chat + Forum Topic）：时段是 Chat 级，窗口只覆盖命中发生的那个 Topic。
-- 被闸门拦下的消息照常入库并保留 Revision，只是不开 Bucket；它们会在下一次触发时作为 history 进入 Context，因此静默期不会丢上下文。
 - 私聊不受 `participation` 影响（即使配置了全局时段）；在正数 Chat ID（私聊）上显式写 `participation` 会被 `check-config` 拒绝。
-- `/pause` 优先于 `participation`：暂停期间既不建 Bucket 也不记录窗口。
 - `active_windows` 与 `trigger_keywords` **不设条数上限**。启动期会预编译时段、将关键词小写化，并复用时区 Formatter，减少重复解析；逐消息匹配仍遍历时段与关键词，成本随列表长度和消息文本长度增长。`attention_window_seconds` 有上界，表达「永久活跃」应写 `00:00-24:00`。
-- 修改后热应用（`ParticipationRegistry` 按发布代数重编译）；窗口状态存在数据库里，跨重启保持。
+- 修改后热应用（`ParticipationRegistry` 按发布代数重编译）。
 
 ## 主动回复概率（proactive_reply）
 
-默认关闭。开启后，**普通群聊消息**在通过 allowlist、暂停、agent 身份与 participation 等现有闸门、且聚合 Bucket 到期准备创建或 attach Invocation 时，先经过一次按群计数的概率抽样。直接唤起不受影响。
+默认关闭。开启后，**普通群聊批次**在创建或 attach Invocation 之前先经过一次按群计数的概率抽样，直接唤起不受影响。判定顺序、保底计数、未命中批次的去向与日志见 [Telegram 与 Agent 流程：主动回复概率调度](telegram-agent-flow.md#主动回复概率调度)；本节只列字段、覆盖关系与校验。
 
 ```jsonc
 {
@@ -297,19 +284,14 @@ participation 放行 = 未配置 participation || 处于活跃时段 || 更新�
 ```
 
 - 字段可挂在 `telegram`（全局默认）与 `chats[]`（每 Chat）两处，按字段逐项继承；两处都缺省时 `enabled = false`、`base_probability = 0.2`、`increment = 0.1`、`hard_pity = 8`。
-- 第 `attempt` 次连续抽样（从 1 开始）的概率为 `attempt >= hard_pity ? 1 : min(1, base_probability + (attempt - 1) * increment)`。`hard_pity` 是硬保底：到达该次必定命中，不依赖随机数结果。
-- 命中只表示允许创建一个 Invocation 或向运行中的 Invocation attach 一批消息，**不保证模型调用 `send`**；模型选择沉默时不返还或重新累计这次机会。
-- 直接唤起完全绕过抽样，也不读取或修改保底计数：@ Bot（文本或 caption 的 mention/text_mention）、回复 Bot 自己发送的消息、命中 `participation.trigger_keywords`、以及 Telegram Bot Command。控制命令不进入 Bucket；`/ask` 正文进入 Bucket 并以 direct 绕过抽样。
-- 一次完成聚合的 Bucket 至多抽样一次；聚合批次中只要有一条直接唤起消息，整批按直接唤起处理。抽查发生在 Invocation 创建/attach 之前，因此未命中的批次不会产生模型调用。
-- 未命中的 Bucket 标记为 `skipped_budget`、`error_code = proactive_reply_skipped`；消息、Revision 与 `bucket_messages` 全部保留，后续触发时仍会作为 history 进入 Context，不会被删除。
-- 计数按 Chat 隔离（Forum Topic 共享所在群的计数），存在 SQLite 的 `proactive_reply_state`，跨重启保持。每个 Bucket 最多一次写入；抽样与 Bucket 状态转换在同一个同步事务里，不存在并发重复计数。
-- 概率配置变化后，下一次抽样发现 `proactive_reply_state.settings_fingerprint` 不匹配，会先把该群连续未命中数清零再抽。指纹只包含 `base_probability`、`increment` 与 `hard_pity`：仅关闭再开启功能或仅重启都不会清零。
+- `base_probability`、`increment` 与 `hard_pity` 共同决定每次抽样的命中概率，`hard_pity` 是硬保底：到达该次连续抽样必定命中。概率公式、哪些消息算直接唤起、以及修改这三个参数后保底计数何时清零，见 [主动回复概率调度](telegram-agent-flow.md#主动回复概率调度)。
 - 私聊不受影响：私聊消息始终按直接对话处理；正数 Chat ID 上显式写 `proactive_reply` 会被 `check-config` 拒绝。
-- 某个 Chat 的入场闸门处于 `enforce` 时，该 Chat 的抽样整体停用：`proactiveAllows` 直接放行，`random` 不被调用，保底计数不变（`shadow` 不改变抽样）。理由是两层叠加时，抽中后又被闸门抛弃会白白清零保底计数。
-- 日志事件：直接绕过为 `agent_proactive_reply_bypassed`（含 `trigger_kind`）；抽样为 `agent_proactive_reply_sampled`（含 `attempt`、`probability`、`consecutive_misses_before/after`、`hit`、`hard_pity`、`state_reset`）。不写入长期审计表。
+- 某个 Chat 的入场闸门处于 `enforce` 时，该 Chat 的 `realtime` 批次不做抽样，见 [主动回复概率调度](telegram-agent-flow.md#主动回复概率调度)。
 - Admin Chats 页的会话策略摘要显示本群实际生效的主动回复（继承全局的标「（继承）」，继承来的关闭不显示），More actions →「编辑主动回复概率」可编辑本群模式：跟随全局、关闭、或自定义三个参数；保存后热应用。
 
 ## 入场闸门（decision_gate）
+
+默认关闭。开启后，到期的群聊 `realtime` 批次在新开或 attach Invocation 之前，先问一次小的决策模型「这批值不值得交给主模型」。接线位置、适用范围、`shadow`/`enforce` 的运行期效果、失败处理、并发上限与决策行见 [Telegram 与 Agent 流程：入场闸门（Decisions）](telegram-agent-flow.md#入场闸门decisions)；本节只列字段、覆盖关系与校验。
 
 ```jsonc
 {
@@ -335,8 +317,6 @@ participation 放行 = 未配置 participation || 处于活跃时段 || 更新�
 }
 ```
 
-**接线：** 闸门接在 Bucket 到期流程的两个入口上——新开 Invocation（`queueCollectingBucket`）与 attach 到运行中的 Invocation（`attachDueBucket`），默认关闭。只有同时满足下列条件才会发出决策请求：全局段存在、该 Chat 解析后的 `enabled` 为 `true`、Chat 不是私聊、Bucket 的 `kind` 是 `realtime`、批内没有直接触发（`/ask`、@ Bot、回复 Bot 自己的消息、命中触发关键词）。`startup_catch_up` 批次、长程任务完成回执、循环闹钟、面板恢复的 Invocation、Playground 房间与 [send 屏障](telegram-agent-flow.md#send-屏障)自己取走的批次都不经过闸门；Chat 被暂停、离开配置、agent 三元组不完整或 Bot 在睡眠时，批次也不会产生请求或决策行。`shadow` 只记录结果、不改变任何调度；`enforce` 让被拒绝的批次以 `skipped_budget`/`decision_gate_dropped` 关闭，消息、Revision 与 `bucket_messages` 全部保留。任何失败（超时、网络错误、非 2xx、响应不合法、refusal、密钥解析失败）都按送入处理，不重试。
-
 规则：
 
 - 全局段 `telegram.decision_gate` 有十个字段，Chat 覆盖 `telegram.chats[<id>].decision_gate` 只能写前六项，逐字段继承（Chat → 全局 → 默认）；全局段缺席即全部取默认值。`resolveDecisionGate`（`src/platform/decision-gate.ts`）是唯一解析入口。面板端点是逐字段补丁：省略的字段保留，`null` 删除该字段；面板、CLI 与 MCP 的写法与密钥规则见 [admin-panel.md](admin-panel.md#api)。
@@ -358,9 +338,7 @@ participation 放行 = 未配置 participation || 处于活跃时段 || 更新�
 - `instructions` 整段替换默认提问。默认文本是：`A group chat has an AI member named {{ bot.name }} (@{{ bot.username }}), described in \`bot\` and shown as \`{{ bot.name }} [bot]\`. \`pending\` holds the new messages since the bot last looked; \`history\` holds earlier messages. Would the bot, behaving like a friendly regular member, send a reply after reading \`pending\`?`。两个占位符分别替换为 Bot 的显示名与用户名（取自连接身份，不调用 Telegram API）；未知占位符原样保留，不会让请求失败。自定义文本必须仍是一个是非题，且「是」表示应当送入，因为判定固定为「P(yes) ≥ `threshold`」；换了提问以后 0.57 这个默认阈值不再有依据，应先用 `mode: "shadow"` 重新观察再切 `enforce`。消息正文只放在请求的 `state` 里，永不拼进 `instructions`。
 - `api_key` 是 SecretRef：`{ "jar": "<条目名>" }` 走 keychain（面板里叫「密钥」），也可以用 `env` 或 `command`。已经配了 OpenRouter Provider 的部署可以直接引用同一个条目，不必再存一份。`api_key` 只在全局段：全局 `enabled: true`，或任意一个群在 Chat 覆盖里把 `enabled` 设为 `true`，都要求全局段写了 `api_key`，否则 `check-config` 拒绝；它只查字段在不在，不解析引用。每次决策都会重新 `resolve`，所以面板里轮换条目、手工改文件、改引用指向都在下一次决策生效，不需要重启；引用悬空（条目或环境变量不存在、`command` 失败或超过 `timeout_ms`）不会在加载时报错，只会在运行时暴露——闸门按「异常一律送入」处理并记一条 `secret_unresolved` 的决策行，因此 `doctor` 的探测是必做项。
 - `base_url` 必须是 HTTPS、不带凭证，也不能带 query 或 fragment（客户端只会在末尾接 `/decisions`）。请求带 `Authorization: Bearer <key>`，禁止重定向。
-- 全部字段热更新（`telegram.decision_gate.*` 与 `telegram.chats[<id>].decision_gate.*`），包括 `api_key`、`base_url` 与 `model`，见「运行时配置热更新」。决策结果在新事务里用**当时已发布**的配置复核：请求期间闸门被关掉或切到 `shadow`、Chat 被移除时，结论不会抛弃批次，只记 `applied = 0` 并把 Bucket 交回下一轮现有闸门。
-- 某个 Chat 的闸门处于 `enforce` 时，该 Chat 不再做主动回复抽样：`proactiveAllows` 视为放行且不读写保底计数（`shadow` 不改变抽样）。同一时刻全局最多 4 个在途决策请求，超出时该批次按送入处理并记 `concurrency_limit`，不排队。
-- 每个决策写一行 `bucket_decisions`（列见 [data-layer.md](data-layer.md#入场闸门决策迁移-066)），并打一行 `agent_decision_gate` 日志（含 Chat、Conversation、Bucket、决策行 id、模式、结果、`applied`、概率与脱敏后的错误码，不含消息正文）。决策的 Token 与花费不计入 `daily_budget`。
+- 全部字段热更新（`telegram.decision_gate.*` 与 `telegram.chats[<id>].decision_gate.*`），包括 `api_key`、`base_url` 与 `model`，见「运行时配置热更新」。请求期间配置变化时，决策结果按当时已发布的配置复核，见 [入场闸门（Decisions）](telegram-agent-flow.md#入场闸门decisions)。
 
 ## Sticker Set
 
@@ -635,8 +613,8 @@ Agent 侧使用（`image_generate` 工具、图片技能、发送与审计链路
 
 `agent.context` 与 `agent.rate_limits` 及其每个字段都可以省略，按 `AGENT_DEFAULTS`（`src/platform/config/resolve.ts`）的默认值填充；只有多余的键会因 `Strict` 被拒绝，让 `check-config`/`serve` 直接失败，错误信息会点名该键。`agent.context`：
 
-- `retained_sends_target` / `retained_sends_max`: 保留窗口的目标与上限，单位是成功 `send` 的次数。只有在保留窗内发送数超过 `retained_sends_max`（或触发 Token 压力）时才裁剪，裁剪把窗口起点跳到「仍保留至少 `retained_sends_target` 次发送」的最新 checkpoint，因此一次 GC 会跨过若干次发送，而不是逐条消息裁。
-- `hard_token_ratio`: Token 安全阀，相对模型的 `context_window`。估算输入加预留输出达到 `context_window × hard_token_ratio` 就会触发 GC，用于发送稀疏但 Tool 链很长的历史；这类历史找不到满足发送目标的 checkpoint 时，退回「保留段估算 Token 不超过 `context_window × hard_token_ratio × 0.8`」的最新 checkpoint。
+- `retained_sends_target` / `retained_sends_max`: 保留窗口的目标与上限，单位是成功 `send` 的次数：保留段的发送数超过 `retained_sends_max` 时触发 GC，GC 以「仍保留至少 `retained_sends_target` 次发送」为选点目标。选点规则与 Token 压力下的例外见 [Context 生命周期](telegram-agent-flow.md#context-生命周期)。
+- `hard_token_ratio`: Token 安全阀，相对模型的 `context_window`。估算输入加预留输出达到 `context_window × hard_token_ratio` 就会触发 GC，用于发送稀疏但 Tool 链很长的历史；这类历史的选点退路见 [Context 生命周期](telegram-agent-flow.md#context-生命周期)。
 - `ref_ttl_hours`: 能力引用（`img_`/`stk_`/`reply:`）在 Conversation Context 内的有效期；引用一旦到期，或携带它的历史行被 GC 丢弃，就解析不出来了。
 - `idle_grace_seconds`: 运行本该自然结束时，仍保持打开等待下一个 Bucket 的秒数；等待期间有新批次就继续这一轮，否则结束；`0` 表示关闭长生命周期运行（每批消息都会结束这次运行，下一次由新的调度启动）。
 - `max_wall_clock_seconds`: 单次运行的墙上时钟上限，达到即结束这次运行。
@@ -651,11 +629,11 @@ Agent 侧使用（`image_generate` 工具、图片技能、发送与审计链路
 
 - `retained_sends_target < retained_sends_max`。
 - `hard_token_ratio <= agent.context_stop_ratio`。
-- `idle_grace_seconds` 为 `0`（关闭长生命周期运行）或不小于每个 host 的 Bucket 最长收集时间（`resolveBucketTiming(...).maxSeconds`，当前即 `telegram.bucket_max_seconds`，缺省等于 `telegram.bucket_window_seconds`；Playground 房间为 0）；比它还短的等待会让一轮结束时仍在收集、又被新消息延长的 Bucket 在运行结束后才到期，看似启用实则失效，因此在配置期直接拒绝。只配置了固定窗口的旧配置，判定与以前完全相同。
+- `idle_grace_seconds` 为 `0`（关闭长生命周期运行）或不小于每个 host 的 Bucket 最长收集时间（`resolveBucketTiming(...).maxSeconds`，当前即 `telegram.bucket_max_seconds`，缺省等于 `telegram.bucket_window_seconds`；Playground 房间为 0）；比它还短的等待会让一轮结束时仍在收集、又被新消息延长的 Bucket 在运行结束后才到期，看似启用实则失效，因此在配置期直接拒绝。只配置固定窗口时 `maxSeconds` 等于 `bucket_window_seconds`，此条即要求 `idle_grace_seconds` 为 `0` 或不小于 `bucket_window_seconds`。
 - `telegram.bucket_max_seconds >= telegram.bucket_window_seconds`。
 - `max_wall_clock_seconds > idle_grace_seconds`。
 
-稳定系统提示与重建：稳定段与每批注入段各含什么，见 [Telegram 与 Agent 流程：Context 生命周期](telegram-agent-flow.md#context-生命周期)。配置侧只需记住：人格提示、Chat `instructions` 及其模板变量渲染结果都属于稳定段，其 SHA-256 记在 `conversation_contexts.system_prompt_hash`。稳定段内容一变（改 Prompt 文件或 `instructions_file`、运行时切换模型导致模板或图片说明变化等——仅当实际变化时才重建，切模型本身不必然清空历史），该 Conversation 的整份 Context 会重建：已保留的 transcript 与能力引用全部丢弃，`head_seq`/`next_seq` 复位为 1。时间、Memo Pad 列表/增量、睡眠状态等运行期状态随批次注入，改变它们不会触发重建。
+稳定系统提示与重建：人格提示、Chat `instructions` 及其模板变量渲染结果都属于稳定段。改 Prompt 文件或 `instructions_file`、运行时切换模型导致模板或图片说明变化，只要稳定段实际变化，该 Conversation 的整份 Context 就会重建。稳定段与注入段的拆分、哈希与重建效果见 [Telegram 与 Agent 流程：Context 生命周期](telegram-agent-flow.md#context-生命周期)。
 
 ## MCP
 
@@ -822,10 +800,3 @@ Developer 页使用可选的 `developer.record_model_payloads` 与 `developer.re
 - `public_url` 可选，**显式配置才启用 Passkey**：未配置时 `/api/auth/passkeys/*` 与 `DELETE /api/auth/password` 返回 404 `passkeys_disabled`，登录页与 Settings 页不显示 Passkey 入口。值必须是**规范 HTTPS origin**：无用户名/密码、路径（仅 `/`）与查询/fragment，可带一个尾部 `/`；仅开发场景允许 `http://localhost`；IPv4/IPv6 字面量不能作为 WebAuthn RP，HTTP 与 HTTPS 下均拒绝（校验在 `adminPublicOrigin`，`src/platform/config/semantics.ts`）。属于 `admin.*`，改动需重启。启用后：WebAuthn 只认配置的精确 origin，RP 是 origin 的 hostname（换域名后旧 key 失效）；Admin **全部写端点**的 Origin 校验从「与 Host 匹配」收紧为「与 public origin 全等」。语义与端点见 [admin-panel.md](admin-panel.md#passkey-登录与凭据)。
 
 详细认证、API 与前端约定见 [admin-panel.md](admin-panel.md)。
-
-
-### /ask 与 ask-only 参与模式
-
-`participation.ask_only` 可选，默认 false，全局与 Chat 均支持；Chat 显式 false 覆盖全局 true，热应用，私聊不受影响。为 true 时覆盖时段、关键词与注意力窗口：普通消息照常入库与整理记忆，但不创建或加入 Bucket；只有 eligibleHuman 的新 `/ask` 入桶，不记录注意力。新桶存 0/0/0 且不 adopt Bot 消息；已有 collecting 桶可合入多条 ask，attach/defer 不变。
-
-`platform/telegram-markdown/cues.ts` 的 `botCommandToken` 与控制命令共享分词，识别正文 offset 0 bot_command、忽略大小写并校验目标用户名。`/ask` 不进入 BotCommandService，正文含前缀原样存储；允许 sender_chat 的占位 Bot，不允许真正 Bot。ignored_user_ids 的例外：新消息中的 `/ask` 在实时与启动追赶中都放行、正文入库；`/help`、`/ignoreme`、`/unignoreme` 按 `BOT_COMMAND_CATALOG` 的 `ignoredPassthrough` 只在实时放行（追赶只重放 `/pause`、`/resume`）；编辑一律丢弃。普通模式 ask 优先于 mention/reply/keyword，按正常节拍入桶、刷新时段外注意力、触发 mention typing 并绕过 proactive 抽样。追赶也存 ask；ask-only 每 Conversation 只收 ask，无 ask 记录 participation_gated。暂停、休眠、未配置 Agent 与移除 Chat 仍阻止运行，不强制模型回答。
