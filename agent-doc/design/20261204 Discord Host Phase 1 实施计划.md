@@ -33,18 +33,15 @@ Surowan 目前有两个 `HostKind`：`telegram` 与 `playground`。用户希望�
 15. **回复通知**：Bot 回复某条消息时通知被回复者。
 16. **命令回复的可见范围**：只与调用者有关的命令用 ephemeral 回复（仅调用者可见），改变群状态的命令公开回复。
 17. **面板配置与热重载**：Discord Bot 的配置要能在 Admin Panel 里完成，并且热重载生效；边界情况的处理参照 Telegram 的经验。细则见[面板配置与热重载](#面板配置与热重载)。
-
-以下是 AI 在讨论中提出的默认做法，用户看过且没有反对，但没有逐条明确同意：
-
-- `at_only` 完全照搬 `ask_only`（新桶 0 秒、不留注意力窗口），触发条件换成 @Bot。「@Bot」指消息的 `mentions` 里有 Bot 的用户 ID，所以开着 ping 的回复也算，`@everyone` 与角色提及不算。
-- Discord 段拿到完整的 `participation` 结构（活跃时段、注意力窗口、关键词），全局默认加 Chat 覆盖。
-- 配置里的 Discord ID 只收字符串。
-- Discord 不提供 `parse_mode`，正文原样发送。
-- 管理员判定只认 `discord.admins` 的用户 ID 列表，不看 Discord 角色权限。
-- 保留 `/whoami`，砍掉 `/allowlist`。控制命令走 slash command。
-- 允许只配 Discord、只配 Telegram，或两者同时运行。
-- Playground 房间也加 `[Playground]` 前缀。
-- Discord 贴纸不支持。
+18. `at_only` 完全照搬 `ask_only`（新桶 0 秒、不留注意力窗口），触发条件换成 @Bot。「@Bot」指消息的 `mentions` 里有 Bot 的用户 ID，所以开着 ping 的回复也算，`@everyone` 与角色提及不算。
+19. Discord 段拿到完整的 `participation` 结构（活跃时段、注意力窗口、关键词），全局默认加 Chat 覆盖。
+20. 配置里的 Discord ID 只收字符串。
+21. Discord 不提供 `parse_mode`，正文原样发送。
+22. 管理员判定只认 `discord.admins` 的用户 ID 列表，不看 Discord 角色权限。
+23. 保留 `/whoami`，砍掉 `/allowlist`。控制命令走 slash command。
+24. 允许只配 Discord、只配 Telegram，或两者同时运行。
+25. Playground 房间也加 `[Playground]` 前缀。
+26. Discord 贴纸（至少在 Phase 1）不支持。
 
 ## 范围
 
