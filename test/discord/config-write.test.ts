@@ -13,6 +13,8 @@ import { join } from 'node:path';
 import { afterAll, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { writeConfigEdits } from '../../src/adapters/local-monolith/config/file.ts';
+import { secretEdit } from '../../src/platform/config/write.ts';
+import { keychainPath, readKeychain } from '../../src/platform/keychain.ts';
 import { testConfigJsonc, writeTestConfig } from '../helpers.ts';
 
 const directories: string[] = [];
@@ -83,4 +85,16 @@ test('an existing section is edited in place and its other fields survive', asyn
 
   const loaded = await loadConfig(configPath);
   expect(loaded.fileConfig.discord).toMatchObject({ bucket_window_seconds: 40, token: { jar: 'discord-bot' } });
+});
+
+test('a keychain entry named like an Object.prototype key is stored under that name, not dropped', async () => {
+  const { configPath } = await telegramOnly();
+
+  await writeConfigEdits(configPath, [secretEdit(['discord', 'token'], 'plain-secret', '__proto__')]);
+
+  // The file names the entry, so the key jar must hold it: a reference to a lost entry could never connect.
+  const jar = await readKeychain(keychainPath(configPath));
+  expect(jar !== null && Object.hasOwn(jar, '__proto__')).toBe(true);
+  expect(Object.getOwnPropertyDescriptor(jar, '__proto__')?.value).toMatchObject({ value: 'plain-secret' });
+  expect((await loadConfig(configPath)).fileConfig.discord?.token).toEqual({ jar: '__proto__' });
 });

@@ -99,7 +99,8 @@ export async function writeConfigEdits(
   const bom = source.charCodeAt(0) === 0xfeff;
   let text = bom ? source.slice(1) : source;
   const parsedSource = parse(text, [], { allowTrailingComma: true });
-  const added: Record<string, string> = {};
+  // No prototype: an entry named `__proto__` must stay an own key, or the file would name an entry nobody stored.
+  const added: Record<string, string> = Object.create(null);
   for (const [section, defaults] of HOST_SECTION_DEFAULTS) {
     if (createsHostSection(parsedSource, edits, section)) {
       // The section's scalars have no schema defaults, so creating it lazily

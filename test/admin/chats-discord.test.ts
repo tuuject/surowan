@@ -213,6 +213,18 @@ test('mcp and group-memory writes land in the Discord entry, and the Telegram-on
       error: 'invalid_host',
     });
   }
+  // The host is judged before the id: a Telegram-shaped id under another host is the wrong host, not a bad id.
+  for (const route of ['decision-gate', 'proactive-reply']) {
+    for (const id of ['-1001234567890', '0', 'not-an-id']) {
+      const refused = await write(`/chats/${id}/${route}?host=discord`, 'PUT', { mode: 'inherit' });
+      expect({ route, id, status: refused.status, error: refused.body.error }).toEqual({
+        route,
+        id,
+        status: 400,
+        error: 'invalid_host',
+      });
+    }
+  }
   // Telegram's Snowflake-shaped misuse: a Snowflake is not a Telegram chat id.
   expect((await write(`/chats/${TEST_DISCORD_CHANNEL_ID}/group-memory`, 'PUT', { enabled: true })).body.error).toBe(
     'invalid_chat_id',

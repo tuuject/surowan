@@ -113,6 +113,53 @@ test('PUT /telegram writes the token into the key jar and only a reference into 
   }
 });
 
+test('PUT /telegram refuses an entry name that is an Object.prototype key and writes nothing', async () => {
+  const p = await panel();
+  try {
+    const before = await readJson(await p.call('/telegram'));
+    const textBefore = await p.configText();
+    const jarBefore = await readKeychain(join(p.fixture.directory, 'key.json'));
+
+    for (const name of ['__proto__', 'constructor', 'prototype']) {
+      const refused = await p.call('/telegram', putToken(before.revision, { value: 'proto-name-secret', name }));
+      expect({ name, status: refused.status, error: (await readJson(refused)).error }).toEqual({
+        name,
+        status: 400,
+        error: 'invalid_body',
+      });
+    }
+    expect(await p.configText()).toBe(textBefore);
+    expect(await readKeychain(join(p.fixture.directory, 'key.json'))).toEqual(jarBefore);
+    expect(p.published).toEqual([]);
+  } finally {
+    await p.close();
+  }
+});
+
+test('PUT /telegram with the name of the entry the file already references but the key jar lacks files the token there', async () => {
+  const p = await panel({
+    transform: (config) => {
+      config.telegram.token = { jar: 'ghost' };
+    },
+  });
+  try {
+    const jarPath = join(p.fixture.directory, 'key.json');
+    expect((await readKeychain(jarPath))?.ghost).toBeUndefined();
+    const before = await readJson(await p.call('/telegram'));
+
+    const token = '123456789:AAH-dangling-named-secret';
+    const response = await p.call('/telegram', putToken(before.revision, { value: token, name: 'ghost' }));
+    expect(response.status).toBe(200);
+
+    expect((await readKeychain(jarPath))?.ghost?.value).toBe(token);
+    expect(await p.configText()).toContain('"jar": "ghost"');
+    expect(await p.configText()).not.toContain(token);
+    expect(p.published.at(-1)).toEqual({ kind: 'token', token });
+  } finally {
+    await p.close();
+  }
+});
+
 test('PUT /telegram refuses a stale revision and never echoes the token', async () => {
   const p = await panel();
   try {

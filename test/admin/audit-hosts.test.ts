@@ -131,6 +131,23 @@ test('messages are listed per host: a Discord row carries its number and Snowfla
   expect((await get('/messages?host=discord&chat=123')).body.error).toBe('invalid_chat');
 });
 
+test('a host without chat ids of its own is refused as a host, whether or not a chat id comes with it', async () => {
+  const { get } = await deployment();
+
+  for (const path of ['/messages', '/contexts', '/memories']) {
+    // The chat id is no business of a host that has none: it is the host that is wrong, not the id.
+    for (const query of ['host=playground', 'host=playground&chat=123', `host=playground&chat=${CHANNEL_ID}`]) {
+      const response = await get(`${path}?${query}`);
+      expect({ path, query, status: response.status, error: response.body.error }).toEqual({
+        path,
+        query,
+        status: 400,
+        error: 'invalid_host',
+      });
+    }
+  }
+});
+
 test('conversation contexts are listed per host and a Discord context opens by its id', async () => {
   const { get, chain } = await deployment();
 
@@ -191,12 +208,34 @@ test('invocations: a chat filter is read under its host, a Discord channel is ne
   // Matched messages number a Discord message by `message_no`, leaving the frozen Telegram pair empty.
   const matched = await get(`/invocations?host=discord&chat=${CHANNEL_ID}&search=hello`);
   expect(matched.body.items[0].matched_messages).toEqual([
-    expect.objectContaining({ source: 'incoming', telegram_message_id: null, room_seq: null, message_no: '1' }),
+    expect.objectContaining({
+      source: 'incoming',
+      telegram_message_id: null,
+      room_seq: null,
+      host_kind: 'discord',
+      message_no: '1',
+      // The number is the channel's own; the Snowflake behind it and the channel are named beside it.
+      discord_message_id: FIRST,
+      host_chat_id: CHANNEL_ID,
+    }),
   ]);
   const sent = await get(`/invocations?host=discord&chat=${CHANNEL_ID}&search=${encodeURIComponent('hi there')}`);
   expect(sent.body.items[0].matched_messages).toEqual([
-    expect.objectContaining({ source: 'bot', telegram_message_id: null, room_seq: null, message_no: '2' }),
+    expect.objectContaining({
+      source: 'bot',
+      telegram_message_id: null,
+      room_seq: null,
+      host_kind: 'discord',
+      message_no: '2',
+      discord_message_id: expect.stringMatching(/^\d{18,19}$/),
+      host_chat_id: CHANNEL_ID,
+    }),
   ]);
+  // The bot row names the same Snowflake the invocation detail reports for that send.
+  const detail = await get(`/invocations/${invocationId}`);
+  expect(sent.body.items[0].matched_messages[0].discord_message_id).toBe(
+    detail.body.telegram_sends[0].discord_message_id,
+  );
 });
 
 test('an invocation detail reports a Discord send by its channel number and Snowflake', async () => {

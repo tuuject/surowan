@@ -11,6 +11,7 @@ export interface ListCommand {
   readonly asOf: string | undefined;
   readonly state: string | undefined;
   readonly chat: string | undefined;
+  readonly host: string | undefined;
   readonly search: string | undefined;
   readonly model: string | undefined;
   readonly at: string | undefined;

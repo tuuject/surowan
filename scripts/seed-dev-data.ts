@@ -3,6 +3,8 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { assertConfigPermissions, loadConfig } from '../src/adapters/local-monolith/config/index.ts';
 import type { FileConfig } from '../src/platform/config/index.ts';
+import { DISCORD_ID_PATTERN } from '../src/platform/config/schema-sections.ts';
+import { MAX_SQLITE_ROW_ID } from '../src/platform/host-profile.ts';
 import { loadEnvFiles } from '../src/platform/load-env.ts';
 
 /**
@@ -120,17 +122,32 @@ function idList(name: string): number[] {
   });
 }
 
-/** Discord ids are Snowflakes: kept as the decimal strings they are written in, never turned into numbers. */
+/**
+ * Discord ids are Snowflakes: kept as the decimal strings they are written in,
+ * never turned into numbers. Each one must satisfy the rules `loadConfig` will
+ * apply (the schema's pattern, the signed 64-bit range the store holds, no
+ * duplicate channel), because this runs before the config is written and a
+ * file `loadConfig` rejects must never replace a working one.
+ */
 function snowflakeList(name: string): string[] {
   const raw = process.env[name]?.trim() ?? '';
   if (raw.length === 0) {
     return [];
   }
+  const pattern = new RegExp(DISCORD_ID_PATTERN);
+  const seen = new Set<string>();
   return raw.split(',').map((part) => {
     const id = part.trim();
-    if (!/^[1-9][0-9]{16,19}$/.test(id)) {
+    if (!pattern.test(id)) {
       throw new Error(`${name} contains an invalid Discord ID: ${id}`);
     }
+    if (BigInt(id) > MAX_SQLITE_ROW_ID) {
+      throw new Error(`${name} contains a Discord ID beyond the 64-bit range the store can hold: ${id}`);
+    }
+    if (seen.has(id)) {
+      throw new Error(`${name} lists the Discord ID ${id} more than once`);
+    }
+    seen.add(id);
     return id;
   });
 }

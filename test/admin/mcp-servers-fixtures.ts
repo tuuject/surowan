@@ -134,6 +134,8 @@ export async function mcpAdminFixture(
     readonly customSearch?: boolean;
     /** Model registry for the running configuration, e.g. a faux tool model. */
     readonly registry?: TestRegistry;
+    /** Edits the seeded configuration before it is written, e.g. to add a second host. */
+    readonly configure?: (config: FixtureConfig) => void;
   } = {},
 ): Promise<McpAdminFixture> {
   const directory = await mkdtemp(join(tmpdir(), 'surowan-admin-mcp-'));
@@ -157,6 +159,7 @@ export async function mcpAdminFixture(
       if (options.customSearch === true) {
         seedCustomSearch(config);
       }
+      options.configure?.(config);
     }),
   );
   await writeTestKeychain(directory, { 'mcp-header': 'mcp-header-secret' });

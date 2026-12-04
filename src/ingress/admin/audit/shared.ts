@@ -376,12 +376,15 @@ export function parseNativeHostScope(query: {
   readonly chat?: string | null | undefined;
   readonly host?: string | null | undefined;
 }): HostChatScope {
-  const scope = parseHostScope(query, DEFAULT_ADMIN_HOST);
-  const hostKind = scope.hostKind ?? DEFAULT_ADMIN_HOST;
-  if (hostExecutionProfile(hostKind).chatSource !== 'config') {
+  // The host is judged before the chat id: an id read under a host that has no
+  // chat ids would be refused as a malformed id, hiding that the host is the problem.
+  const host = parseHostFilter(query.host) ?? DEFAULT_ADMIN_HOST;
+  if (hostExecutionProfile(host).chatSource !== 'config') {
     const hosts = hostsWhere((profile) => profile.chatSource === 'config');
     throw new AdminQueryError('invalid_host', `host must be one of ${hosts.join(', ')}`);
   }
+  const scope = parseHostScope(query, DEFAULT_ADMIN_HOST);
+  const hostKind = scope.hostKind ?? DEFAULT_ADMIN_HOST;
   return scope.hostChatId === undefined ? { hostKind } : { hostKind, hostChatId: scope.hostChatId };
 }
 

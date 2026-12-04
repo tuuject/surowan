@@ -80,6 +80,9 @@ async function runList(command: ListCommand, context: CommandContext, client: Ad
   if (command.chat !== undefined) {
     query.set('chat', command.chat);
   }
+  if (command.host !== undefined) {
+    query.set('host', command.host);
+  }
   if (command.search !== undefined) {
     query.set('search', command.search);
   }

@@ -130,6 +130,45 @@ test('PUT /discord refuses a stale or missing revision and a malformed body with
   expect(logLines().join('\n')).not.toContain(token);
 });
 
+test('PUT /discord refuses an entry name that is an Object.prototype key and writes nothing', async () => {
+  const p = await started({ discord: { ...DISCORD_SECTION, token: undefined } as never });
+  const before = await readJson(await p.call('/discord'));
+  const textBefore = await p.configText();
+  const jarBefore = await readKeychain(keychainPath(p.fixture.configPath));
+
+  for (const name of ['__proto__', 'constructor', 'prototype']) {
+    const refused = await p.call('/discord', putToken(before.revision, { value: 'proto-name-secret', name }));
+    expect({ name, status: refused.status, error: (await readJson(refused)).error }).toEqual({
+      name,
+      status: 400,
+      error: 'invalid_body',
+    });
+  }
+  // Nothing moved: the file still has no token, the key jar gained no entry, nothing was handed to the manager.
+  expect(await p.configText()).toBe(textBefore);
+  expect(await readKeychain(keychainPath(p.fixture.configPath))).toEqual(jarBefore);
+  expect(p.published).toEqual([]);
+});
+
+test('PUT /discord with the name of the entry the file already references but the key jar lacks files the token there', async () => {
+  const p = await started({ discord: { ...DISCORD_SECTION, token: { jar: 'ghost' } } });
+  const jarPath = keychainPath(p.fixture.configPath);
+  expect((await readKeychain(jarPath))?.ghost).toBeUndefined();
+  const before = await readJson(await p.call('/discord'));
+  expect(before.token_configured).toBe(true);
+
+  const token = 'dangling-named-discord-secret';
+  const response = await p.call('/discord', putToken(before.revision, { value: token, name: 'ghost' }));
+  expect(response.status).toBe(200);
+
+  // The answer says 200, so the secret must really be stored and used, not just acknowledged.
+  expect((await readKeychain(jarPath))?.ghost?.value).toBe(token);
+  expect(await fileDiscord(p)).toMatchObject({ token: { jar: 'ghost' } });
+  expect(p.published.at(-1)).toEqual({ kind: 'token', token });
+  expect(await p.configText()).not.toContain(token);
+  expect(JSON.stringify(await readJson(response))).not.toContain(token);
+});
+
 test('PUT /discord with null stops the connection without a warning, and clearing twice is the same success', async () => {
   const p = await started();
   const before = await readJson(await p.call('/discord'));

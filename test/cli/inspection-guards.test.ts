@@ -71,6 +71,9 @@ describe('surowan-utils inspection commands', () => {
         [['invocation', 'replay', '1', '--dry-run'], 'unexpected_option'],
         [['invocation', 'media', '1', '--output', 'x.bin'], 'unexpected_option'],
         [['config', 'show', '--if-match', 'x'], 'unexpected_option'],
+        // `--host` belongs to `invocation list` alone: it names the host of `--chat`.
+        [['invocation', 'get', '1', '--host', 'discord'], 'unexpected_option'],
+        [['invocation', 'list', '--host', 'Discord'], 'invalid_host'],
         // Login input elsewhere would be ignored while the request runs with
         // the resolved credential; a request credential on login likewise.
         [['models', 'list', '--username', 'owner'], 'invalid_arguments'],

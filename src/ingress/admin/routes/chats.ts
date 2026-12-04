@@ -121,6 +121,15 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
         parseHostChatIdOr(host, segments[1] ?? '', 'chat_id', (value) => BigInt(parseChatId(value))),
         parseGroupMemory(await readJsonObject(request)),
       );
+    } else if (request.method === 'PUT' && (segments[2] === 'decision-gate' || segments[2] === 'proactive-reply')) {
+      // Telegram-only routes: the host is judged before the id, so a Discord request is the
+      // wrong host rather than a Snowflake-shaped misuse of a Telegram id.
+      telegramOnly(host, segments[2] === 'decision-gate' ? 'The entry gate' : 'Proactive replies');
+      const chatId = parseChatId(segments[1] ?? '');
+      edits =
+        segments[2] === 'decision-gate'
+          ? updateChatDecisionGate(loaded.fileConfig, chatId, parseChatDecisionGateBody(await readJsonObject(request)))
+          : updateChatProactiveReply(loaded.fileConfig, chatId, parseProactiveReply(await readJsonObject(request)));
     } else {
       const id = parseConfiguredChatId(host, segments[1] ?? '');
       if (request.method === 'DELETE') {
@@ -132,13 +141,6 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
           id,
           parseParticipation(await readJsonObject(request), host),
         );
-      } else if (segments[2] === 'decision-gate') {
-        telegramOnly(host, 'The entry gate');
-        edits = updateChatDecisionGate(
-          loaded.fileConfig,
-          Number(id),
-          parseChatDecisionGateBody(await readJsonObject(request)),
-        );
       } else if (segments[2] === 'mcp') {
         edits = updateChatMcp(
           loaded.fileConfig,
@@ -146,13 +148,6 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
           id,
           parseChatMcpBody(await readJsonObject(request)),
           deps.searchProviders,
-        );
-      } else if (segments[2] === 'proactive-reply') {
-        telegramOnly(host, 'Proactive replies');
-        edits = updateChatProactiveReply(
-          loaded.fileConfig,
-          Number(id),
-          parseProactiveReply(await readJsonObject(request)),
         );
       } else {
         const body = parseChatSettings(await readJsonObject(request), host);

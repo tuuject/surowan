@@ -196,6 +196,7 @@ surowan-utils auth permissions --json
 | `--json` | 稳定 JSON 输出；成功时 stdout 恰好一个 JSON 文档 |
 | `--limit` / `--offset` / `--as-of` / `--state` | 透传给 `GET /api/invocations` 的分页与过滤参数，本地先做形状校验（limit 1–100；offset 为规范非负十进制且小于 1000000000；`--as-of` 是上一页响应的 `as_of`，非负十进制，限制在有符号 64 位范围）。翻页时带回同一个 `--as-of`，就停在同一快照里，期间新产生的 Invocation 不会挤动页面，只计入 `new_count`；不带 `--as-of` 即取最新快照 |
 | `--chat <id>` | `invocation list` 的 Chat 过滤，或 `prompt get group` 必填的群 ID；必须是可带负号的有符号 64 位十进制，缺失时 `prompt get group` 报 `missing_argument` |
+| `--host <host>` | 仅 `invocation list`：`--chat` 所属的 IM 宿主（`telegram`、`discord`），透传为 `?host=`；省略即服务端默认的 Telegram。值只做形状校验（小写宿主名），未知宿主由服务端以 `invalid_host` 拒绝；其它 invocation 子命令用它会以 `unexpected_option` 失败 |
 | `--search <keyword>` | 仅 `invocation list`：按字面关键词匹配公开消息（1–100 字符；`%`、`_` 按字面处理）。候选是冻结 `invocation_messages`（`section=new`）的群友消息 text/caption，或同 Invocation 成功 `telegram_sends` 的 text/caption；与时间过滤同用时关键词与时间必须命中同一条消息。带搜索或时间过滤时每个 item 追加 `matched_messages`，不带时维持原形状 |
 | `--at <time>` / `--from <time>` / `--to <time>` | 仅 `invocation list`：公开消息时间过滤。`--at` 命中写出的整个精度窗口（`HH:mm` 为整分钟、`HH:mm:ss` 为整秒、小数 1/2/3 位分别对应 100/10/1 毫秒窗口），`--from`/`--to` 组成半开区间 `[from, to)`；`--at` 不能与 `--from`/`--to` 同用。格式 `YYYY-MM-DD[空格或T]HH:mm[:ss[.1-3位]][Z\|±HH:mm]`；不带 offset 的时间在服务端按 `--chat` 对应 Chat 的时区解析、否则用全局时区，非法日历与 DST 不存在/重复时间被拒绝 |
 | `--before-send <send-id>` | 仅 `invocation preflight` 与 `invocation replay`：以该 `telegram_sends` 内部 ID（必须是本 Invocation 的成功发送）作为切片边界；preflight 与 replay 必须使用同一选择 |

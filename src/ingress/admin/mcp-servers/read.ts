@@ -97,8 +97,10 @@ export interface McpServersView {
   /** Whether live per-alias availability is wired (false in standalone panels). */
   readonly live: boolean;
   readonly servers: readonly McpServerView[];
-  /** Chats without an `mcp` field: they inherit every configured server. */
+  /** Telegram chats without an `mcp` field: they inherit every configured server. */
   readonly unbound_chat_ids: readonly string[];
+  /** The same for every other host's chats, each naming its host (an id alone would not say whose it is). */
+  readonly unbound_host_chats: readonly { readonly host_kind: string; readonly chat_id: string }[];
 }
 
 function namedPolicyView(policy: {
@@ -164,6 +166,7 @@ export function mcpServersView(
     ...(file.telegram?.chats ?? []).map((chat) => ({ ...chat, hostKind: 'telegram' as const })),
     ...(file.discord?.chats ?? []).map((chat) => ({ ...chat, hostKind: 'discord' as const })),
   ];
+  const unbound = chats.filter((chat) => chat.mcp === undefined);
   return {
     revision,
     live: options.serverStates !== undefined,
@@ -246,6 +249,10 @@ export function mcpServersView(
         }),
       };
     }),
-    unbound_chat_ids: chats.filter((chat) => chat.mcp === undefined).map((chat) => String(chat.id)),
+    // The frozen list holds Telegram ids only, as it did before a second host existed.
+    unbound_chat_ids: unbound.filter((chat) => chat.hostKind === 'telegram').map((chat) => String(chat.id)),
+    unbound_host_chats: unbound
+      .filter((chat) => chat.hostKind !== 'telegram')
+      .map((chat) => ({ host_kind: chat.hostKind, chat_id: String(chat.id) })),
   };
 }

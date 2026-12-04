@@ -37,7 +37,8 @@ export const TELEGRAM_SPECS: readonly EndpointSpec[] = [
     fixedBody: { token: null },
     revision: 'config',
     confirm: 'destructive',
-    summary: 'Delete the Bot Token and recycle the jar entry it referenced',
+    summary:
+      'Delete the Bot Token from the configuration; its keychain entry is kept until the Keychain page removes it',
   },
 ];
 
@@ -80,7 +81,8 @@ export const DISCORD_SPECS: readonly EndpointSpec[] = [
     fixedBody: { token: null },
     revision: 'config',
     confirm: 'destructive',
-    summary: 'Delete the Discord Bot Token (the connection stops) and recycle the jar entry it referenced',
+    summary:
+      'Delete the Discord Bot Token (the connection stops); its keychain entry is kept until the Keychain page removes it',
   },
 ];
 

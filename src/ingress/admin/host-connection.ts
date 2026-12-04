@@ -111,6 +111,9 @@ function isBucketTimingField(spec: HostConnectionSpec, key: string): key is Buck
   return Object.hasOwn(spec.bucketFields, key);
 }
 
+/** Names that are keys of every object; a new entry is never filed under one, whatever the pattern allows. */
+const PROTOTYPE_KEY_NAMES: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+
 /** The only body a token write accepts: a secret input, or `null` to clear it. */
 function parseToken(body: Record<string, unknown>): SecretInput | null {
   const keys = Object.keys(body);
@@ -131,6 +134,9 @@ function parseToken(body: Record<string, unknown>): SecretInput | null {
       validatePlaintextToken(record.value);
       if (record.name !== undefined && (typeof record.name !== 'string' || !KEYCHAIN_NAME_PATTERN.test(record.name))) {
         throw new AdminQueryError('invalid_body', 'token.name must use 1-64 letters, digits, "_" or "-"');
+      }
+      if (typeof record.name === 'string' && PROTOTYPE_KEY_NAMES.has(record.name)) {
+        throw new AdminQueryError('invalid_body', `token.name cannot be ${record.name}; choose another entry name`);
       }
       return record.name === undefined ? { value: record.value } : { value: record.value, name: record.name };
     }
@@ -305,8 +311,13 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
     } else if (resolved.kind === 'reuse' && !sameSecretRef(resolved.ref, currentRef)) {
       edits.push({ path: tokenPath, value: resolved.ref });
     }
+    // A repair, and an explicit name equal to the entry the file already
+    // references but the key jar lacks, move no reference: no edit carries the
+    // plaintext, so it is added to the key jar directly.
+    const fillsDanglingEntry =
+      resolved.kind === 'repair' || (resolved.kind === 'new' && sameSecretRef(resolved.ref, currentRef));
     const secretsWrite: SecretWrite = {
-      ...(resolved.kind === 'repair' ? { add: { [resolved.name]: resolved.plaintext } } : {}),
+      ...(fillsDanglingEntry ? { add: { [resolved.name]: resolved.plaintext } } : {}),
       ...(resolved.kind === 'rotate'
         ? { replace: [{ name: resolved.name, value: resolved.plaintext, requestedBy: tokenName }] }
         : {}),

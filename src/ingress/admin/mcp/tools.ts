@@ -183,6 +183,26 @@ function stringArg(args: Readonly<Record<string, unknown>>, name: string): strin
   return undefined;
 }
 
+/**
+ * The first path or query argument that arrived as a JSON number too large to
+ * hold exactly. The envelope is parsed before a tool sees it, so such a value
+ * is already rounded (a Snowflake `1122334455667788990` is `…7788800`) and
+ * turning it back into a string would address a different channel or id. Every
+ * parameter is declared a string; a small number is still accepted as one (a
+ * `limit`, a Telegram chat id), a number that lost digits never is.
+ */
+function inexactNumberArg(spec: EndpointSpec, args: Readonly<Record<string, unknown>>): string | undefined {
+  const names = [
+    ...(spec.positional ?? []).map((arg) => arg.name),
+    ...Object.entries(queryMappings(spec)).flat(),
+    'if_match',
+  ];
+  return names.find((name) => {
+    const value = args[name];
+    return typeof value === 'number' && !(Number.isFinite(value) && Math.abs(value) <= Number.MAX_SAFE_INTEGER);
+  });
+}
+
 function fillPath(spec: EndpointSpec, args: Readonly<Record<string, unknown>>): string | null {
   let path = spec.path;
   for (const arg of spec.positional ?? []) {
@@ -254,6 +274,12 @@ async function callTool(
   if (!accessAllowed(context.permissions, access)) {
     return toolError(
       `Permission denied: this API key has mode "${context.mode}" and lacks ${access} permission. Ask the user to open Admin Panel → API keys and enable it; do not retry or find another route.`,
+    );
+  }
+  const inexact = inexactNumberArg(spec, args);
+  if (inexact !== undefined) {
+    return toolError(
+      `Parameter ${inexact} is a number too large to keep every digit; pass identifiers as strings, for example "1122334455667788990".`,
     );
   }
   if (spec.confirm !== undefined && args.confirm !== true && args.dry_run !== true) {

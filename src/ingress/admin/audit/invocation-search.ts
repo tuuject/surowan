@@ -46,6 +46,9 @@ interface MatchedMessageRow {
   readonly telegram_send_id: bigint | null;
   readonly at: string;
   readonly text: string | null;
+  /** The chat's id on its own host, and the platform id behind the number where the host numbers messages itself. */
+  readonly host_chat_id: bigint | null;
+  readonly discord_message_id: bigint | null;
 }
 
 const INCOMING_INVOCATION = sql`im.invocation_id`;
@@ -198,7 +201,9 @@ function matchedMessagesSelect(filter: InvocationMessageFilter, scope: Invocatio
               CASE WHEN ${INCOMING_ROOM} THEN json_extract(im.snapshot_json, '$.message_id') END AS room_seq,
               NULL AS telegram_send_id,
               ${INCOMING_DATE} AS at,
-              ${preview} AS text
+              ${preview} AS text,
+              (SELECT v.chat_id FROM invocations ii JOIN conversations v ON v.id = ii.conversation_id
+                WHERE ii.id = im.invocation_id) AS chat_id
        FROM invocation_messages im
        WHERE ${sql.join(incomingMatchedConditions(filter, scope), sql` AND `)}`;
   const send = sql`SELECT tc.invocation_id AS invocation_id, 'bot' AS source,
@@ -206,7 +211,8 @@ function matchedMessagesSelect(filter: InvocationMessageFilter, scope: Invocatio
               CASE WHEN m.host_kind = 'playground' THEN m.message_no END AS room_seq,
               ts.id AS telegram_send_id,
               ${SEND_DATE} AS at,
-              ${SEND_TEXT} AS text
+              ${SEND_TEXT} AS text,
+              (SELECT v.chat_id FROM conversations v WHERE v.id = ts.conversation_id) AS chat_id
        ${SEND_SOURCE}
        WHERE ${sql.join(sendMatchedConditions(filter, scope), sql` AND `)}`;
   return sql`${incoming} UNION ALL ${send}`;
@@ -249,12 +255,16 @@ export function loadMatchedMessages(
   // `rank_no` already encodes the per-invocation order, so the outer query
   // reuses it instead of repeating the window's ORDER BY expression.
   const rows = orm.all<MatchedMessageRow>(
-    sql`SELECT mm.invocation_id, mm.source, mm.telegram_message_id, mm.room_seq, mm.telegram_send_id, mm.at, mm.text
+    sql`SELECT mm.invocation_id, mm.source, mm.telegram_message_id, mm.room_seq, mm.telegram_send_id, mm.at, mm.text,
+              c.host_chat_id AS host_chat_id, d.discord_message_id AS discord_message_id
        FROM (
          SELECT ranked.*,
                 ROW_NUMBER() OVER (PARTITION BY ranked.invocation_id ORDER BY ${matchedMessageOrder(sql`ranked`)}) AS rank_no
          FROM (${matchedMessagesSelect(filter, scope)}) ranked
        ) mm
+       LEFT JOIN chats c ON c.id = mm.chat_id
+       LEFT JOIN discord_message_numbers d ON d.chat_id = mm.chat_id
+         AND d.message_no = CAST(COALESCE(mm.telegram_message_id, mm.room_seq) AS INTEGER)
        WHERE mm.rank_no <= ${BigInt(MAX_MATCHED_MESSAGES)}
        ORDER BY mm.invocation_id, mm.rank_no`,
   );
@@ -292,14 +302,22 @@ function invocationHosts(orm: Orm, invocationIds: readonly bigint[]): Map<string
  * the frozen pair (`telegram_message_id`, `room_seq`) exactly as they were; a
  * host with a numbering of its own leaves both null and says what the number is
  * in `message_no`, with the host beside it, so a Discord number is never read as
- * a Telegram message id.
+ * a Telegram message id. The channel and the Snowflake behind the number follow,
+ * as they do on a send in the invocation detail.
  */
 function matchedMessageNumbers(host: HostKind | undefined, row: MatchedMessageRow): Record<string, string | null> {
   const telegramMessageId = row.telegram_message_id === null ? null : row.telegram_message_id.toString();
   const roomSeq = row.room_seq === null ? null : row.room_seq.toString();
   switch (host) {
     case 'discord':
-      return { telegram_message_id: null, room_seq: null, host_kind: host, message_no: telegramMessageId ?? roomSeq };
+      return {
+        telegram_message_id: null,
+        room_seq: null,
+        host_kind: host,
+        message_no: telegramMessageId ?? roomSeq,
+        host_chat_id: row.host_chat_id === null ? null : row.host_chat_id.toString(),
+        discord_message_id: row.discord_message_id === null ? null : row.discord_message_id.toString(),
+      };
     case 'telegram':
     case 'playground':
     case undefined:
