@@ -120,11 +120,15 @@ export async function startAdminServer(session: ServeContext, assembly: ServeAss
 export async function runServeLoop(session: ServeContext, assembly: ServeAssembly): Promise<void> {
   const { loaded, idle } = session;
   const state = assembly.connections.get('telegram');
+  const discordState = assembly.connections.get('discord');
   const identity = assembly.telegram.identity;
   logEvent('serve_started', {
     mode: state.status,
     ...(state.status === 'config_error' ? { reason: state.reason } : {}),
     bot_id: identity === undefined ? null : String(identity.id),
+    discord_mode: discordState.status,
+    ...(discordState.status === 'config_error' ? { discord_reason: discordState.reason } : {}),
+    discord_bot_id: assembly.discord.identity?.id ?? null,
     config_hash: loaded.hash,
   });
   await idle;

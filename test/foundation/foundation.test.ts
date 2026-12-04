@@ -180,7 +180,7 @@ describe('database', () => {
     const store = await SqliteStore.open(config);
     try {
       const prepared = store.orm.select().from(schemaMigrations).prepare();
-      expect(prepared.all()).toHaveLength(71);
+      expect(prepared.all()).toHaveLength(72);
       store.close();
       expect(() => prepared.all()).toThrow();
       await unlink(config.paths.database);
@@ -198,7 +198,7 @@ describe('database', () => {
       const version = store.db
         .prepare<[], { version: bigint }>('SELECT MAX(version) AS version FROM schema_migrations')
         .get();
-      expect(version?.version).toBe(71n);
+      expect(version?.version).toBe(72n);
     } finally {
       store.close();
     }

@@ -23,6 +23,7 @@ import { chats, conversations } from '../../../store/schema/index.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import type { LoadedConfig } from '../config/index.ts';
 import type { ServeLock, SqliteStore } from '../database.ts';
+import type { DiscordConnectionManager } from '../discord/index.ts';
 import type { TelegramHost } from '../telegram/host.ts';
 import type { TelegramConnectionManager } from '../telegram/index.ts';
 import type { WarningService } from '../../../store/warnings.ts';
@@ -51,11 +52,13 @@ export interface ServeState {
   imageService?: ImageService | undefined;
   imageBridge?: ImageBridge | undefined;
   telegramConnection?: TelegramConnectionManager | undefined;
+  discordConnection?: DiscordConnectionManager | undefined;
   scheduler?: BucketScheduler | undefined;
   sleeping?: SleepingService | undefined;
   mcp?: McpManager | undefined;
   host?: TelegramHost | undefined;
   roomHost?: ImHost | undefined;
+  discordHost?: ImHost | undefined;
   admin?: AdminServer | undefined;
   warnings?: WarningService | undefined;
   /** The periodic online-retention sweep; stopped before the store closes. */

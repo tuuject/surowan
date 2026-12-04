@@ -214,11 +214,20 @@ describe('discord edits in the configuration diff', () => {
       { file: changedLoaded.fileConfig, raw: changedLoaded.config },
     );
     const paths = diff.changes.map((change) => change.path);
-    expect(paths).toEqual(['discord.bucket_window_seconds', 'discord.chats']);
-    // The generic field merge keeps the active Discord values; applying them
-    // is the business of the Discord host's own hot whitelist.
-    expect(diff.candidate.file.discord?.bucket_window_seconds).toBe(15);
-    expect(diff.candidate.raw.discord.chats.map((chat) => chat.id)).toEqual([TEST_DISCORD_CHANNEL_ID]);
+    // Each Chat is its own path: the variant adds a channel and drops the first one's prompt file.
+    expect(paths).toEqual([
+      'discord.bucket_window_seconds',
+      `discord.chats[${TEST_DISCORD_CHANNEL_ID}].instructions_file`,
+      `discord.chats[${SECOND_CHANNEL_ID}]`,
+    ]);
+    expect(paths.some((path) => path.startsWith('telegram'))).toBe(false);
+    // All three are hot: the candidate adopts them.
+    expect(diff.changes.every((change) => change.kind === 'hot')).toBe(true);
+    expect(diff.candidate.file.discord?.bucket_window_seconds).toBe(45);
+    expect(diff.candidate.raw.discord.chats.map((chat) => chat.id)).toEqual([
+      TEST_DISCORD_CHANNEL_ID,
+      SECOND_CHANNEL_ID,
+    ]);
   });
 });
 

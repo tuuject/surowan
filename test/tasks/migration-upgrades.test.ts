@@ -97,7 +97,7 @@ describe('migration 021', () => {
         expect(actualReceipts).toEqual(receipts);
         expect(store.db.prepare("SELECT name FROM sqlite_master WHERE name = 'internal_contexts'").all()).toEqual([]);
         expect(store.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({
-          version: 71n,
+          version: 72n,
         });
         expect(store.db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
       } finally {
@@ -116,7 +116,7 @@ describe('migration 021', () => {
       const store = await SqliteStore.open(config);
       try {
         expect(store.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({
-          version: 71n,
+          version: 72n,
         });
         expect(store.db.prepare("SELECT name FROM sqlite_master WHERE name = 'internal_contexts'").all()).toEqual([]);
       } finally {

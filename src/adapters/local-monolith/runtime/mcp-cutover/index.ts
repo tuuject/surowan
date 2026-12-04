@@ -20,9 +20,9 @@
  * A pure addition (a new server, a wider binding) touches no Context: the next
  * Invocation simply resolves the larger set.
  */
-import { affectedMcpChatIds } from '../../../../capabilities/mcp/bindings.ts';
+import { affectedMcpChats } from '../../../../capabilities/mcp/bindings.ts';
 import type { RawConfig } from '../../../../platform/config/index.ts';
-import { conversationIdsForTelegramChats } from '../chat-lifecycle.ts';
+import { conversationIdsForChatRefs } from '../chat-lifecycle.ts';
 import { logEvent } from '../support.ts';
 import { finishCutover } from './continuation.ts';
 import {
@@ -71,7 +71,7 @@ export function createMcpCutover(deps: McpCutoverDeps): McpCutover {
         .catch((error: unknown) => logEvent('mcp_cutover_failed', { error: deps.redactError(error) }))
         .finally(slot.resolve);
       const pending: McpConfigPublishResult = {
-        affectedChats: affectedMcpChatIds(previous, next),
+        affectedChats: affectedMcpChats(previous, next).map((chat) => chat.id),
         conversations: 0,
         stoppedInvocations: 0,
         rebuiltContexts: 0,
@@ -112,9 +112,10 @@ async function publishMcpConfig(
   generation: number,
   rotated: ReadonlySet<string>,
 ): Promise<McpConfigPublishResult> {
-  const affectedChats = affectedMcpChatIds(previous, next, rotated);
-  const affectedChatIds = affectedChats.map((id) => BigInt(id));
-  if (conversationIdsForTelegramChats(deps.store, affectedChatIds).length === 0) {
+  const affected = affectedMcpChats(previous, next, rotated);
+  const affectedChats = affected.map((chat) => chat.id);
+  const affectedRefs = affected.map((chat) => ({ host: chat.host, id: BigInt(chat.id) }));
+  if (conversationIdsForChatRefs(deps.store, affectedRefs).length === 0) {
     const servers = await deps.mcp.reconcile({ config: next, generation }, rotated);
     const result: McpConfigPublishResult = {
       affectedChats,
@@ -130,7 +131,7 @@ async function publishMcpConfig(
     logCutover(result);
     return result;
   }
-  const state: CutoverState = { affectedChatIds, fences: [], fenced: new Set(), stopped: new Map() };
+  const state: CutoverState = { affectedChats: affectedRefs, fences: [], fenced: new Set(), stopped: new Map() };
   let handedOff = false;
   try {
     const stop = await stopEverything(deps, state, previous, 'wait');

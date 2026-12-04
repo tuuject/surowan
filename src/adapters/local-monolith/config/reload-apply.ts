@@ -9,9 +9,15 @@ import { buildModelRegistry, configuredAgentModels, secretRefsDigest } from '../
 import type { ConfigurationModels, RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import { SecretResolutionError, type SecretStore } from '../../../platform/secrets.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
+import { type DiscordTokenSource, discordTokenIdentity } from '../discord/connection-token.ts';
 import { type TelegramTokenSource, telegramTokenIdentity } from '../telegram/connection-token.ts';
 import { assertConfigPermissions, type LoadedConfig, loadConfig } from './index.ts';
-import type { ImageConfigGateway, PreparedImageConfig, TelegramConfigGateway } from './gateways.ts';
+import type {
+  DiscordConfigGateway,
+  ImageConfigGateway,
+  PreparedImageConfig,
+  TelegramConfigGateway,
+} from './gateways.ts';
 
 /** The mutable reload state the class owns and this module reads and writes. */
 export type ConfigReloadState = {
@@ -24,6 +30,8 @@ export type ConfigReloadState = {
   imageSnapshotId: string | null;
   /** Identity of the last published Telegram token source; null before the first apply. */
   telegramTokenId: string | null;
+  /** Identity of the last published Discord token source; null before the first apply. */
+  discordTokenId: string | null;
   /** Per-alias SecretRef digest each provider in the registry was built from. */
   providerKeyDigests: Readonly<Record<string, string>>;
   /**
@@ -62,6 +70,7 @@ export type ConfigApplyDeps = {
   readonly secrets: SecretStore;
   readonly imageConfig: ImageConfigGateway | undefined;
   readonly telegramConfig: TelegramConfigGateway | undefined;
+  readonly discordConfig: DiscordConfigGateway | undefined;
   /** Registered search providers; missing means the bundled set. */
   readonly searchProviders?: readonly SearchProviderRule[];
   /**
@@ -198,6 +207,16 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
     telegramTokenId = telegramTokenIdentity(telegramSource);
   }
   const telegramChanged = telegramTokenId !== state.telegramTokenId;
+  // Discord's token follows exactly the same rules: resolved before anything is
+  // published, an unreadable reference is a connection state and never fails
+  // the apply, and a rotated jar entry counts as a change.
+  let discordSource: DiscordTokenSource | undefined;
+  let discordTokenId: string | null = null;
+  if (deps.discordConfig !== undefined) {
+    discordSource = await deps.discordConfig.prepare(diff.candidate.raw);
+    discordTokenId = discordTokenIdentity(discordSource);
+  }
+  const discordChanged = discordTokenId !== state.discordTokenId;
   const applied = [...pathsOf(diff.changes, 'hot'), ...(rotatedMcpAliases.length > 0 ? ['mcp.servers'] : [])];
   const outsideServe = pathsOf(diff.changes, 'outside_serve');
   const restartRequired = pathsOf(diff.changes, 'restart');
@@ -206,6 +225,7 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
     outsideServe.length > 0 ||
     imageChanged ||
     telegramChanged ||
+    discordChanged ||
     keyRotated ||
     rotatedMcpAliases.length > 0;
   const currentHash = deps.store.current().hash;
@@ -225,6 +245,7 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
     state.restartRequired = restartRequired;
     state.lastError = null;
     state.telegramTokenId = telegramTokenId;
+    state.discordTokenId = discordTokenId;
     state.providerKeyDigests = rebuilt.registry.keyDigests ?? {};
     state.jarDigests = jarDigests;
     state.mcpServerKeyDigests = mcpDigests;
@@ -271,6 +292,10 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
     deps.telegramConfig.publish(telegramSource);
   }
   state.telegramTokenId = telegramTokenId;
+  if (deps.discordConfig !== undefined && discordSource !== undefined) {
+    deps.discordConfig.publish(discordSource);
+  }
+  state.discordTokenId = discordTokenId;
   const unfinished = await finishPublication(deps, rotatedMcpAliases);
   if (unfinished !== undefined) {
     return unfinished;

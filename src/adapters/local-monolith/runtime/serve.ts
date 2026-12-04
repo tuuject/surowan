@@ -42,6 +42,9 @@ import { BUNDLED_MANUAL_DIR, bundledManualSpace, FileSystemDocSpaces } from '../
 import { createHostTooling, type HostTooling } from '../host-tooling.ts';
 import { CronerScheduleEngine } from '../recurring-schedule.ts';
 import { BUNDLED_SYSTEM_RESOURCES_DIR, FileSystemResources } from '../system-resources.ts';
+import { DiscordReadiness } from '../discord/connection-support.ts';
+import { DiscordConnectionManager } from '../discord/index.ts';
+import { DiscordInstanceHolder } from '../discord/instance.ts';
 import { TelegramReadiness } from '../telegram/connection-support.ts';
 import type { TelegramHost } from '../telegram/host.ts';
 import { TelegramConnectionManager } from '../telegram/index.ts';
@@ -75,6 +78,10 @@ export interface ServeServices {
   readonly telegram: TelegramInstanceHolder;
   /** Owns every grammY instance this process ever starts. */
   readonly telegramConnection: TelegramConnectionManager;
+  /** The one slot the Discord adapters read; empty while Discord is stopped. */
+  readonly discord: DiscordInstanceHolder;
+  /** Owns every Discord Gateway session this process ever starts. */
+  readonly discordConnection: DiscordConnectionManager;
   /** Live per-namespace connection state, shared by the panel and the Scheduler. */
   readonly connections: ImConnectionRegistry;
   /** Whether one host may execute work right now. */
@@ -105,10 +112,11 @@ export interface ServeServices {
   readonly mcpSkills: HostTooling['mcpSkills'];
 }
 
-/** The two transports this process exposes. */
+/** The transports this process exposes. */
 export interface ServeHosts {
   readonly telegramHost: TelegramHost;
   readonly playgroundHost: ImHost;
+  readonly discordHost: ImHost;
 }
 
 /** Construction result of the startup phases, as the run phases receive it. */
@@ -154,20 +162,19 @@ export async function startServeServices(session: ServeContext, environment: Ser
   const { store, connections } = environment;
   const openedStore = store;
   // Hosts are fixed for the process lifetime. Whether one may execute work is a
-  // live question answered by `isHostReady`; a Telegram that is disabled, still
-  // connecting or misconfigured keeps its work in place instead of having the
-  // whole host disappear from the Scheduler and the image worker. The gate also
-  // covers the window in which an instance is being replaced.
-  const servedHosts: readonly HostKind[] = ['telegram', 'playground'];
+  // live question answered by `isHostReady`; a Telegram or Discord that is
+  // disabled, still connecting or misconfigured keeps its work in place instead
+  // of having the whole host disappear from the Scheduler and the image worker.
+  // The gate also covers the window in which an instance is being replaced.
+  const servedHosts: readonly HostKind[] = ['telegram', 'playground', 'discord'];
   const telegramReadiness = new TelegramReadiness(connections);
+  const discordReadiness = new DiscordReadiness(connections);
   const isHostReady: HostReadiness = (host) => {
     switch (host) {
       case 'telegram':
         return telegramReadiness.isReady();
       case 'discord':
-        // This process serves no Discord connection yet, so nothing of
-        // Discord's may run; `servedHosts` does not list it either.
-        return false;
+        return discordReadiness.isReady();
       case 'playground':
         return true;
       default:
@@ -252,7 +259,24 @@ export async function startServeServices(session: ServeContext, environment: Ser
     onSettled: () => state.scheduler?.wake(),
   });
   state.telegramConnection = telegramConnection;
-  // MCP does not belong to Telegram: it is always constructed and started,
+  // Discord is the same shape: the manager starts, replaces and stops Gateway
+  // sessions while the process lives. `createLink` is left to the manager's own
+  // default (the real SDK); a test that needs a fake constructs the manager
+  // itself.
+  const discord = new DiscordInstanceHolder();
+  const discordConnection = new DiscordConnectionManager({
+    store: openedStore,
+    configStore,
+    secrets,
+    connections,
+    readiness: discordReadiness,
+    holder: discord,
+    stopActivity: () => state.discordHost?.activity.stopAll(),
+    abortInvocations: (ids, reason) => state.scheduler?.abortInvocations(ids, reason) ?? 0,
+    onSettled: () => state.scheduler?.wake(),
+  });
+  state.discordConnection = discordConnection;
+  // MCP does not belong to any one host: it is always constructed and started,
   // whether or not this process holds a Telegram instance.
   const mcpManager = new McpManager(store, loaded.config, secrets, logEvent);
   state.mcp = mcpManager;
@@ -357,6 +381,8 @@ export async function startServeServices(session: ServeContext, environment: Ser
     modelSwitcher,
     telegram,
     telegramConnection,
+    discord,
+    discordConnection,
     connections,
     isHostReady,
     modelGate,

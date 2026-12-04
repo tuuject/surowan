@@ -1,4 +1,5 @@
 import type { RawConfig } from '../../../platform/config/index.ts';
+import type { DiscordTokenSource } from '../discord/connection-token.ts';
 import type { TelegramTokenSource } from '../telegram/connection-token.ts';
 
 /**
@@ -31,4 +32,15 @@ export interface PreparedImageConfig {
 export interface TelegramConfigGateway {
   prepare: (candidate: RawConfig) => Promise<TelegramTokenSource>;
   publish: (source: TelegramTokenSource) => void;
+}
+
+/**
+ * The Discord token gateway, with the same contract as Telegram's: preparing a
+ * candidate turns the configured SecretRef into one of three states and never
+ * fails an apply, and publishing only hands the source to the connection
+ * manager, which decides what that means (connect, stop, or nothing at all).
+ */
+export interface DiscordConfigGateway {
+  prepare: (candidate: RawConfig) => Promise<DiscordTokenSource>;
+  publish: (source: DiscordTokenSource) => void;
 }

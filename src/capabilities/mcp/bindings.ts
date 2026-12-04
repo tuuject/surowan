@@ -15,6 +15,7 @@
 import { allConfiguredChats } from '../../platform/config/index.ts';
 import { deepEqual } from '../../platform/config/diff-merge.ts';
 import type { FileChat, McpServerConfig, RawConfig } from '../../platform/config/index.ts';
+import type { HostKind } from '../../platform/im-host/identity.ts';
 
 /** The policy one bound tool runs under, in the units the call path uses. */
 export interface McpToolPolicy {
@@ -131,25 +132,40 @@ export function boundChatServers(config: RawConfig, chat: ChatBindingShape): Mcp
  * `previous` was removed, which the chat lifecycle handles; a Chat only in `next`
  * has no running work to protect.
  */
-export function affectedMcpChatIds(
+export function affectedMcpChats(
   previous: RawConfig,
   next: RawConfig,
   /** Aliases whose secret references rotated: every Chat reaching one is affected. */
   rotated: ReadonlySet<string> = new Set(),
-): (number | string)[] {
+): AffectedMcpChat[] {
   // A configured id is only unique inside its own host, so the lookup key
   // carries the host prefix; the reported id stays the configured id as the
-  // file writes it (a number for Telegram, a string for Discord) that the
-  // caller (Telegram cutover today) names Chats by.
+  // file writes it (a number for Telegram, a string for Discord), tagged with
+  // the host so a caller resolves it against that host's Chats only.
   const before = new Map(allConfiguredChats(previous).map(({ host, chat }) => [`${host}:${chat.id}`, chat]));
-  const affected: (number | string)[] = [];
+  const affected: AffectedMcpChat[] = [];
   for (const { host, chat } of allConfiguredChats(next)) {
     const previousChat = before.get(`${host}:${chat.id}`);
     if (previousChat !== undefined && chatMcpChanged(previous, next, previousChat, chat, rotated)) {
-      affected.push(chat.id);
+      affected.push({ host, id: chat.id });
     }
   }
   return affected;
+}
+
+/** A Chat a configuration change affects, as the configuration names it. */
+export interface AffectedMcpChat {
+  readonly host: HostKind;
+  readonly id: number | string;
+}
+
+/** `affectedMcpChats` without the hosts: the ids as the file writes them. */
+export function affectedMcpChatIds(
+  previous: RawConfig,
+  next: RawConfig,
+  rotated: ReadonlySet<string> = new Set(),
+): (number | string)[] {
+  return affectedMcpChats(previous, next, rotated).map((chat) => chat.id);
 }
 
 function chatMcpChanged(

@@ -6,6 +6,7 @@ import { BUILTIN_PLUGINS } from '../../../plugins/builtin.ts';
 import { loadPlugins } from '../../../plugins/plugin.ts';
 import { WEB_SEARCH_PROVIDERS } from '../../../plugins/web-search/extension.ts';
 import { assertConfigPermissions, loadConfig } from '../config/index.ts';
+import { resolveDiscordTokenSource } from '../discord/connection-token.ts';
 import { resolveTelegramTokenSource } from '../telegram/connection-token.ts';
 import { openServeEnvironment, startServeServices } from './serve.ts';
 import { connectServeHosts, startCoreRuntime } from './serve-run.ts';
@@ -33,13 +34,20 @@ export async function serve(configPath: string, options: ServeOptions = {}): Pro
   const secrets = new SecretStore(keychainPath(loaded.configPath));
   // Both halves of the product may be off, but not both at once: rooms are
   // reachable only through the panel, and a panel-only process with no IM has
-  // nothing to do. Only a disabled Telegram counts (no token, or an empty one);
-  // an unreadable token is a configuration error, not a useless process.
-  if (
-    loaded.config.admin.enabled === false &&
-    (await resolveTelegramTokenSource(loaded.config, secrets)).kind === 'disabled'
-  ) {
-    throw new Error('Surowan is useless if neither admin panel is enabled nor telegram is configured');
+  // nothing to do. Only a disabled IM counts (no token, or an empty one); an
+  // unreadable token is a configuration error, not a useless process. Every
+  // host that holds a connection takes part: a process may run Telegram alone,
+  // Discord alone, or both.
+  if (loaded.config.admin.enabled === false) {
+    const sources = await Promise.all([
+      resolveTelegramTokenSource(loaded.config, secrets),
+      resolveDiscordTokenSource(loaded.config, secrets),
+    ]);
+    if (sources.every((source) => source.kind === 'disabled')) {
+      throw new Error(
+        'Surowan is useless if neither admin panel is enabled nor telegram is configured, and discord is not configured either',
+      );
+    }
   }
   const state: ServeState = {};
   const replayShutdown = new AbortController();
@@ -124,11 +132,13 @@ export async function serve(configPath: string, options: ServeOptions = {}): Pro
       // Stop ingress before the drain: no new update may become an invocation
       // while the scheduler is waiting for its runs to finish.
       await state.telegramConnection?.shutdown();
+      await state.discordConnection?.shutdown();
       await state.admin?.stop();
       await state.scheduler?.stop(30_000);
       await state.sleeping?.stop();
       state.host?.activity.stopAll();
       state.roomHost?.activity.stopAll();
+      state.discordHost?.activity.stopAll();
       // The image worker borrows the SQLite connection; it must settle (marking
       // late results interrupted if the shutdown budget expires) before the
       // store closes underneath it.
