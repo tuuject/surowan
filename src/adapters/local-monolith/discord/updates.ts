@@ -1,19 +1,26 @@
 /**
  * The live event handler the connection manager installs for a Discord
  * instance: a message is ingested, a mention starts the typing indicator, a
- * channel seen for the first time gets its title, and the scheduler wakes. The
+ * channel seen for the first time gets its title, a slash command is answered,
+ * and the scheduler wakes. The
  * composition root wires one factory and never sees a Gateway payload.
  */
 
+import { DiscordCommandEdge } from '../../../ingress/discord-ingestion/commands.ts';
 import type { DiscordIngestion, IngestResult } from '../../../ingress/discord-ingestion/index.ts';
+import type { BotCommandService } from '../../../orchestration/bot-commands/index.ts';
 import type { ImHost } from '../../../platform/im-host/index.ts';
+import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import { activeSleepUntil } from '../../../store/sleep.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import { resolveConversation } from '../runtime/support.ts';
 import type { DiscordEventHandler } from './events.ts';
+import { createInteractionHandler } from './interactions.ts';
+import type { DiscordTransport } from './transport.ts';
 
 export interface DiscordEventHandlerDeps {
   readonly store: BusinessStore;
+  readonly configStore: RuntimeConfigurationStore;
   readonly ingestion: DiscordIngestion;
   /** The host whose typing indicator a mention starts. */
   readonly host: ImHost;
@@ -21,9 +28,20 @@ export interface DiscordEventHandlerDeps {
   readonly wake: () => void;
   /** Applies what the Gateway knows about a channel (its title, its guild) to a Chat that now exists. */
   readonly syncChannels: () => void;
+  /** Runs the slash commands the edge lets through. */
+  readonly commands: BotCommandService;
+  /** The REST transport of the connection of the moment; the answer to a command leaves through it. */
+  readonly transport: () => DiscordTransport | undefined;
 }
 
 export function createDiscordEventHandler(deps: DiscordEventHandlerDeps): DiscordEventHandler {
+  const answerCommand = createInteractionHandler({
+    edge: new DiscordCommandEdge(deps.store, deps.configStore, deps.commands),
+    commands: deps.commands,
+    transport: deps.transport,
+    wake: deps.wake,
+    syncChannels: deps.syncChannels,
+  });
   const after = (result: IngestResult): void => {
     // The Chat row is created by the first message, after the Gateway's guild
     // listing; the title would otherwise wait for the next one.
@@ -41,7 +59,6 @@ export function createDiscordEventHandler(deps: DiscordEventHandlerDeps): Discor
   return {
     messageCreate: (message) => after(deps.ingestion.ingest(message)),
     messageUpdate: (message) => after(deps.ingestion.update(message)),
-    // Slash commands arrive with their own phase.
-    interactionCreate: () => undefined,
+    interactionCreate: answerCommand,
   };
 }

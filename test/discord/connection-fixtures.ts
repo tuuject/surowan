@@ -15,14 +15,14 @@ import { eq } from 'drizzle-orm';
 import { vi } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import {
-  DiscordConnectionManager,
-  type DiscordConnectionHooks,
-  type DiscordConnectionManagerOptions,
-} from '../../src/adapters/local-monolith/discord/index.ts';
 import { DiscordReadiness } from '../../src/adapters/local-monolith/discord/connection-support.ts';
 import type { DiscordEventHandler } from '../../src/adapters/local-monolith/discord/events.ts';
 import type { DiscordIdentity } from '../../src/adapters/local-monolith/discord/identity.ts';
+import {
+  type DiscordConnectionHooks,
+  DiscordConnectionManager,
+  type DiscordConnectionManagerOptions,
+} from '../../src/adapters/local-monolith/discord/index.ts';
 import { DiscordInstanceHolder } from '../../src/adapters/local-monolith/discord/instance.ts';
 import type {
   DiscordCurrentUser,
@@ -32,8 +32,8 @@ import type {
   DiscordTransport,
 } from '../../src/adapters/local-monolith/discord/transport.ts';
 import { ImConnectionRegistry, type ImConnectionState } from '../../src/platform/im-connection.ts';
-import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
+import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import {
   buckets,
@@ -44,12 +44,12 @@ import {
   longTasks,
   taskReceipts,
 } from '../../src/store/schema/index.ts';
-import { testConfigStore, writeTestConfig, writeTestKeychain } from '../helpers.ts';
 import {
   type DiscordOnlyFixtureConfig,
-  testDiscordConfigJsonc,
   TEST_DISCORD_CHANNEL_ID,
+  testDiscordConfigJsonc,
 } from '../fixtures/discord-config.ts';
+import { testConfigStore, writeTestConfig, writeTestKeychain } from '../helpers.ts';
 
 export type FixtureTokenMode = 'jar' | 'absent' | 'unreadable';
 
@@ -259,6 +259,9 @@ export function buildManagerHarness(parts: ManagerParts, options: FixtureOptions
           // The lifecycle tests never publish; delivery has its own fake.
           createMessage: () => Promise.reject(new Error('this fake link does not send')),
           sendTyping: () => Promise.resolve(),
+          registerCommands: () => Promise.resolve(),
+          respondToInteraction: () => Promise.resolve(),
+          editInteractionResponse: () => Promise.resolve(),
           ...options.transport,
         } satisfies DiscordTransport,
       };

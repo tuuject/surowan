@@ -5,17 +5,17 @@
 
 import { reconcileStickerSets } from '../../../capabilities/stickers/sets.ts';
 import { ConversationContextStore } from '../../../context/store/index.ts';
-import { WEB_SEARCH_PROVIDERS } from '../../../plugins/web-search/extension.ts';
-import { DiscordIngestion } from '../../../ingress/discord-ingestion/index.ts';
-import { runStartupCatchUp } from '../../../ingress/telegram-ingestion/catch-up/startup.ts';
-import { runRuntimeCatchUp } from '../../../ingress/telegram-ingestion/catch-up/runtime.ts';
-import { recordPromptVersionsFromConfig } from '../../../store/prompt-versions.ts';
 import type { ImageService } from '../../../image/service.ts';
+import { DiscordIngestion } from '../../../ingress/discord-ingestion/index.ts';
+import { runRuntimeCatchUp } from '../../../ingress/telegram-ingestion/catch-up/runtime.ts';
+import { runStartupCatchUp } from '../../../ingress/telegram-ingestion/catch-up/startup.ts';
 import { BotCommandService } from '../../../orchestration/bot-commands/index.ts';
 import { type CoreRuntime, createCoreRuntime } from '../../../orchestration/runtime.ts';
 import { type HostKind, unreachableHostKind } from '../../../platform/im-host/identity.ts';
 import type { ImHost } from '../../../platform/im-host/index.ts';
 import { webSearchAvailable } from '../../../platform/web-search.ts';
+import { WEB_SEARCH_PROVIDERS } from '../../../plugins/web-search/extension.ts';
+import { recordPromptVersionsFromConfig } from '../../../store/prompt-versions.ts';
 import { ConfigReloader } from '../config/reload.ts';
 import { resolveDiscordTokenSource } from '../discord/connection-token.ts';
 import { createDiscordHost } from '../discord/host.ts';
@@ -167,6 +167,7 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
     skillVisibleForHost,
     telegram,
     telegramConnection,
+    discord,
     discordConnection,
     connections,
     isHostReady,
@@ -418,10 +419,15 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
     createEvents: (me) =>
       createDiscordEventHandler({
         store,
+        configStore,
         ingestion: new DiscordIngestion(store, configStore, { id: me.id, username: me.username }),
         host: discordHost,
         wake: () => startedScheduler.wake(),
         syncChannels: () => discordConnection.syncChannels(),
+        // The same command service Telegram's commands run through; the answer
+        // leaves by whichever Discord connection is current when it is ready.
+        commands,
+        transport: () => discord.transport(),
       }),
   });
   // Both connections open their first attempt side by side, so a slow Discord

@@ -14,8 +14,8 @@ import { type CreateWebSocketManagerOptions, WebSocketManager, WebSocketShardEve
 import {
   type APIMessage,
   type APIUser,
-  GatewayIntentBits,
   type GatewayDispatchPayload,
+  GatewayIntentBits,
   Routes,
 } from 'discord-api-types/v10';
 
@@ -53,6 +53,49 @@ export interface DiscordCreateMessage {
   readonly message_reference?: DiscordMessageReference;
 }
 
+/** One option of a slash command; every command option here is an optional string. */
+export interface DiscordCommandOption {
+  /** 3: a string. */
+  readonly type: 3;
+  readonly name: string;
+  readonly description: string;
+  readonly required: false;
+}
+
+/** One slash command as it is registered with Discord. */
+export interface DiscordCommandDefinition {
+  readonly name: string;
+  readonly description: string;
+  /** 1: a chat-input (slash) command. */
+  readonly type: 1;
+  /** Usable inside a server (0) and nowhere else: never in a direct message. */
+  readonly contexts: readonly [0];
+  /** Installed on a server (0), not on a user account. */
+  readonly integration_types: readonly [0];
+  readonly options?: readonly DiscordCommandOption[];
+}
+
+/** Discord's ephemeral message flag: the response is visible to the caller only. */
+export const DISCORD_EPHEMERAL = 64;
+
+/** The first answer to an interaction. */
+export interface DiscordInteractionCallback {
+  /** 4: answer with a message now; 5: acknowledge now and answer by editing later. */
+  readonly type: 4 | 5;
+  readonly data?: {
+    readonly content?: string;
+    /** {@link DISCORD_EPHEMERAL} when only the caller may see the response. */
+    readonly flags?: typeof DISCORD_EPHEMERAL;
+    readonly allowed_mentions?: DiscordAllowedMentions;
+  };
+}
+
+/** The final answer of a deferred interaction. */
+export interface DiscordInteractionEdit {
+  readonly content: string;
+  readonly allowed_mentions: DiscordAllowedMentions;
+}
+
 /** What Discord reports about a message it accepted. */
 export interface DiscordCreatedMessage {
   readonly id: string;
@@ -75,6 +118,33 @@ export interface DiscordTransport {
   ): Promise<DiscordCreatedMessage>;
   /** Shows the typing indicator in a channel for about ten seconds. */
   sendTyping(channelId: string, signal: AbortSignal): Promise<void>;
+  /**
+   * Replaces the application's whole global command list. Idempotent: the same
+   * list can be registered on every connection.
+   */
+  registerCommands(
+    applicationId: string,
+    commands: readonly DiscordCommandDefinition[],
+    signal: AbortSignal,
+  ): Promise<void>;
+  /**
+   * The first and only callback of an interaction. Discord refuses a second one
+   * for the same interaction with "already acknowledged", which is how a
+   * redelivered interaction is told apart from a new one.
+   */
+  respondToInteraction(
+    interactionId: string,
+    interactionToken: string,
+    callback: DiscordInteractionCallback,
+    signal: AbortSignal | undefined,
+  ): Promise<void>;
+  /** Writes the final response of a deferred interaction (valid for 15 minutes). */
+  editInteractionResponse(
+    applicationId: string,
+    interactionToken: string,
+    edit: DiscordInteractionEdit,
+    signal: AbortSignal | undefined,
+  ): Promise<void>;
 }
 
 /** One thing the Gateway session reports. */
@@ -159,6 +229,25 @@ function restTransport(rest: REST): DiscordTransport {
     },
     sendTyping: async (channelId, signal) => {
       await rest.post(Routes.channelTyping(channelId), { signal });
+    },
+    registerCommands: async (applicationId, commands, signal) => {
+      await rest.put(Routes.applicationCommands(applicationId), { body: commands, signal });
+    },
+    // The interaction endpoints are authorized by the interaction token in the
+    // URL, not by the bot token.
+    respondToInteraction: async (interactionId, interactionToken, callback, signal) => {
+      await rest.post(Routes.interactionCallback(interactionId, interactionToken), {
+        body: callback,
+        auth: false,
+        ...(signal === undefined ? {} : { signal }),
+      });
+    },
+    editInteractionResponse: async (applicationId, interactionToken, edit, signal) => {
+      await rest.patch(Routes.webhookMessage(applicationId, interactionToken, '@original'), {
+        body: edit,
+        auth: false,
+        ...(signal === undefined ? {} : { signal }),
+      });
     },
   };
 }

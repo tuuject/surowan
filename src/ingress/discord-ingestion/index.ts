@@ -16,28 +16,23 @@
  * code never asks for one).
  */
 
+import type { GatewayMessageUpdateDispatchData } from 'discord-api-types/v10';
 import { and, desc, eq } from 'drizzle-orm';
-import { GroupMemoryStore } from '../../context/group-memory/store.ts';
-import { editedTimestampOf } from '../../platform/discord-fragment.ts';
 import { hostIntakeSettings, resolveChatConfig } from '../../platform/config/index.ts';
-import type { HostKind } from '../../platform/im-host/identity.ts';
+import { editedTimestampOf } from '../../platform/discord-fragment.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import { allocateDiscordMessageNo, discordMessageNoOf, recordDiscordChatGuild } from '../../store/discord-numbering.ts';
-import { chats, messageRevisions, messages } from '../../store/schema/index.ts';
+import { messageRevisions, messages } from '../../store/schema/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { InboundIntake, type IntakeResult } from '../intake/index.ts';
+import { DISCORD_INGESTION_HOST_KIND, upsertDiscordChat } from './chat.ts';
 import {
+  type DiscordMessageLike,
   isBotAuthor,
   isConversationMessage,
   isSnowflake,
   toInboundMessage,
-  type DiscordMessageLike,
 } from './messages.ts';
-
-import type { GatewayMessageUpdateDispatchData } from 'discord-api-types/v10';
-
-/** The host kind every message this edge stores is written under. */
-export const DISCORD_INGESTION_HOST_KIND = 'discord' satisfies HostKind;
 
 export interface IngestResult extends IntakeResult {
   /** Set when this message created the Chat row, so the connection can title it. */
@@ -100,7 +95,10 @@ export class DiscordIngestion {
     const hostChatId = BigInt(message.channel_id);
     // Only configured channels are stored. A thread is a channel of its own with
     // an id nobody configured, so it falls out here too.
-    const chatConfig = resolveChatConfig(config, this.#store.orm, { hostKind: 'discord', hostChatId });
+    const chatConfig = resolveChatConfig(config, this.#store.orm, {
+      hostKind: DISCORD_INGESTION_HOST_KIND,
+      hostChatId,
+    });
     if (chatConfig === undefined) {
       return {};
     }
@@ -123,7 +121,7 @@ export class DiscordIngestion {
     if (ignored.has(message.author.id) && (update || !mentionsBot)) {
       return {};
     }
-    const chat = this.#upsertChat(hostChatId, receivedAt);
+    const chat = upsertDiscordChat(this.#store, this.#configStore, hostChatId, receivedAt);
     recordDiscordChatGuild(this.#store.orm, chat.id, BigInt(message.guild_id));
     const known = discordMessageNoOf(this.#store.orm, chat.id, BigInt(message.id));
     if (update && known !== undefined && !this.#isNewEdit(chat.id, known, message.edited_timestamp)) {
@@ -178,47 +176,5 @@ export class DiscordIngestion {
         .where(and(eq(messages.chatId, chatId), eq(messages.messageNo, messageNo)))
         .get()?.sentByBot === true
     );
-  }
-
-  /**
-   * The Chat row of a configured channel, created on its first message. The
-   * title and guild arrive from the Gateway's guild listing, never from a
-   * message, so an existing title is left alone.
-   */
-  #upsertChat(hostChatId: bigint, receivedAt: Date): { readonly id: bigint; readonly created: boolean } {
-    const existing = this.#store.orm
-      .select({ id: chats.id })
-      .from(chats)
-      .where(and(eq(chats.hostKind, DISCORD_INGESTION_HOST_KIND), eq(chats.hostChatId, hostChatId)))
-      .get();
-    if (existing !== undefined) {
-      return { id: existing.id, created: false };
-    }
-    const created = this.#store.orm
-      .insert(chats)
-      .values({
-        hostKind: DISCORD_INGESTION_HOST_KIND,
-        hostChatId,
-        canonicalChatId: hostChatId,
-        type: 'group',
-        title: null,
-        username: null,
-        updatedAt: receivedAt.toISOString(),
-      })
-      .returning({ id: chats.id })
-      .get();
-    if (created === undefined) {
-      throw new Error('Chat upsert did not return a row');
-    }
-    if (
-      resolveChatConfig(this.#configStore.current().config, this.#store.orm, {
-        hostKind: DISCORD_INGESTION_HOST_KIND,
-        hostChatId,
-      })?.group_memory?.enabled === true
-    ) {
-      // Ingestion owns the first stored message, so establish its lane before it arrives.
-      new GroupMemoryStore(this.#store.orm).activate(created.id, 0n, receivedAt);
-    }
-    return { id: created.id, created: true };
   }
 }

@@ -92,3 +92,17 @@ export function discordMessageIdOf(orm: Orm, chatId: bigint, messageNo: bigint):
     .where(and(eq(discordMessageNumbers.chatId, chatId), eq(discordMessageNumbers.messageNo, messageNo)))
     .get()?.discordMessageId;
 }
+
+/**
+ * The highest number the Chat has handed out so far, `0` when it has handed out
+ * none. A Discord slash command is not a message, so `/cut_topic` cuts at this:
+ * everything up to the present, and nothing that arrives after.
+ */
+export function latestDiscordMessageNo(orm: Orm, chatId: bigint): bigint {
+  const next = orm
+    .select({ next: discordChatState.nextMessageNo })
+    .from(discordChatState)
+    .where(eq(discordChatState.chatId, chatId))
+    .get()?.next;
+  return next === undefined ? 0n : next - 1n;
+}

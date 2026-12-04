@@ -8,8 +8,8 @@
  */
 
 import { DiscordAPIError, HTTPError, RateLimitError } from '@discordjs/rest';
-import type { ImDeliveryFailure } from '../../../platform/im-host/delivery.ts';
 import type { ImConnectionConfigError } from '../../../platform/im-connection.ts';
+import type { ImDeliveryFailure } from '../../../platform/im-host/delivery.ts';
 
 /** The token was rejected by the Gateway. */
 export const CLOSE_AUTHENTICATION_FAILED = 4004;
@@ -107,4 +107,15 @@ export function classifyDiscordDeliveryError(error: unknown): ImDeliveryFailure 
     return abortedDiscordDelivery();
   }
   return { reason: 'network', code: 'discord_network', outcomeUnknown: true, description: 'Discord was unreachable' };
+}
+
+/** Discord's JSON error code for answering an interaction that already has its answer. */
+const INTERACTION_ALREADY_ACKNOWLEDGED = 40060;
+
+/**
+ * Whether the failure says the interaction was already answered: the Gateway
+ * delivered it twice, and the first delivery owns the answer.
+ */
+export function isInteractionAlreadyAcknowledged(error: unknown): boolean {
+  return error instanceof DiscordAPIError && error.code === INTERACTION_ALREADY_ACKNOWLEDGED;
 }

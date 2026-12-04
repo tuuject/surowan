@@ -15,12 +15,13 @@
 
 import { GatewayDispatchEvents } from 'discord-api-types/v10';
 import type { ImConnectionConfigError, ImConnectionState } from '../../../platform/im-connection.ts';
-import type { SecretStore } from '../../../platform/secrets.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
+import type { SecretStore } from '../../../platform/secrets.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import { logEvent } from '../runtime/support.ts';
 import { DiscordChannelDirectory } from './channels.ts';
-import { messageOf, type DiscordConnectionHooks, type RunningDiscord, waitFor } from './connection-support.ts';
+import { discordCommandDefinitions } from './command-registry.ts';
+import { type DiscordConnectionHooks, messageOf, type RunningDiscord, waitFor } from './connection-support.ts';
 import { routeDiscordEvent } from './events.ts';
 import { discordConfigFailure, discordRetryDelayMs, gatewayConfigFailure } from './failures.ts';
 import { type DiscordIdentity, identityOf } from './identity.ts';
@@ -118,6 +119,9 @@ export class DiscordConnector {
           since: this.#options.now().toISOString(),
         });
         logEvent('discord_connected', { bot_id: session.instance.me.id });
+        // Best-effort and in the background: the connection is usable without
+        // the menu, and a slow or refused registration must not hold it.
+        void this.#registerCommands(session.instance, signal);
         return { kind: 'connected' };
       case 'rejected':
         await this.#closeGateway(link);
@@ -137,6 +141,23 @@ export class DiscordConnector {
       case 'failed':
         await this.#closeGateway(link);
         return this.#failedAttempt('gatewayConnect', session.error);
+    }
+  }
+
+  /**
+   * Registers the slash commands under this connection's application. Every new
+   * connection does it, so a token that belongs to another application gets the
+   * commands too; the list replaces whatever the application had.
+   */
+  async #registerCommands(instance: RunningDiscord, signal: AbortSignal): Promise<void> {
+    const commands = discordCommandDefinitions();
+    try {
+      await instance.link.transport.registerCommands(instance.me.applicationId, commands, signal);
+      logEvent('discord_commands_registered', { commands: commands.map((command) => command.name).join(',') });
+    } catch (error) {
+      if (!signal.aborted) {
+        this.#log('discord_commands_register_failed', error);
+      }
     }
   }
 

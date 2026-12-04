@@ -8,35 +8,43 @@
  * Only the wire is fake. Every assertion in the tests built on this lands on
  * stored rows, audit records or the exact request the REST client would send.
  */
-import { fauxAssistantMessage, fauxProvider, type FauxProviderHandle, fauxToolCall } from '@earendil-works/pi-ai';
-import type { GatewayMessageCreateDispatchData } from 'discord-api-types/v10';
+import { type FauxProviderHandle, fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai';
+import type { GatewayInteractionCreateDispatchData, GatewayMessageCreateDispatchData } from 'discord-api-types/v10';
+import { eq } from 'drizzle-orm';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { createDiscordHost } from '../../src/adapters/local-monolith/discord/host.ts';
-import { createDiscordEventHandler } from '../../src/adapters/local-monolith/discord/updates.ts';
 import type {
-  DiscordCreateMessage,
+  DiscordCommandDefinition,
   DiscordCreatedMessage,
+  DiscordCreateMessage,
+  DiscordInteractionCallback,
+  DiscordInteractionEdit,
   DiscordTransport,
 } from '../../src/adapters/local-monolith/discord/transport.ts';
+import { createDiscordEventHandler } from '../../src/adapters/local-monolith/discord/updates.ts';
 import { resolveConversation } from '../../src/adapters/local-monolith/runtime/support.ts';
 import { DiscordIngestion } from '../../src/ingress/discord-ingestion/index.ts';
 import type { AgentRuntimeOptions } from '../../src/orchestration/agent-runtime/types.ts';
+import { BotCommandService } from '../../src/orchestration/bot-commands/index.ts';
 import { createCoreRuntime } from '../../src/orchestration/runtime.ts';
 import type { ImHost } from '../../src/platform/im-host/index.ts';
+import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { resolveSystemResource } from '../../src/platform/system-resources.ts';
-import { eq } from 'drizzle-orm';
 import { conversations, discordMessageNumbers, messageRevisions, messages } from '../../src/store/schema/index.ts';
-import { TEST_DISCORD_CHANNEL_ID, type DiscordOnlyFixtureConfig } from '../fixtures/discord-config.ts';
+import { type DiscordOnlyFixtureConfig, TEST_DISCORD_CHANNEL_ID } from '../fixtures/discord-config.ts';
 import { fauxRegistry } from '../helpers.ts';
 import {
   BOT_USER_ID,
   type ConnectionFixture,
   closeConnectionFixtures,
-  openConnectionFixture,
-  type FixtureOptions,
   type FakeGateway,
+  type FixtureOptions,
+  openConnectionFixture,
   waitUntil,
 } from './connection-fixtures.ts';
+import { assertLockedMentions, type InteractionCall } from './interaction-fakes.ts';
 
 export { closeConnectionFixtures };
 
@@ -62,11 +70,26 @@ export interface SentRequest {
  * Snowflakes, and fails on demand. Message ids count up from a value far above
  * 2^53 so a float round trip anywhere would be noticed.
  */
-export class FakeDiscordRest implements Pick<DiscordTransport, 'createMessage' | 'sendTyping'> {
+export class FakeDiscordRest
+  implements
+    Pick<
+      DiscordTransport,
+      'createMessage' | 'sendTyping' | 'registerCommands' | 'respondToInteraction' | 'editInteractionResponse'
+    >
+{
   readonly sent: SentRequest[] = [];
   readonly typing: string[] = [];
+  /** Every command list the bot registered, oldest first. */
+  readonly registered: { readonly applicationId: string; readonly commands: readonly DiscordCommandDefinition[] }[] =
+    [];
+  /** The interaction callbacks and edits, in the order the bot made them. */
+  readonly interactions: InteractionCall[] = [];
   /** Errors thrown by the next `createMessage` calls, oldest first. */
   readonly failures: unknown[] = [];
+  /** Errors thrown by the next interaction callbacks (not the edits), oldest first. */
+  readonly callbackFailures: unknown[] = [];
+  /** Errors thrown by the next `registerCommands` calls, oldest first. */
+  readonly registerFailures: unknown[] = [];
   #next = 1_300_000_000_000_000_000n;
 
   createMessage = (
@@ -97,6 +120,32 @@ export class FakeDiscordRest implements Pick<DiscordTransport, 'createMessage' |
 
   sendTyping = (channelId: string): Promise<void> => {
     this.typing.push(channelId);
+    return Promise.resolve();
+  };
+
+  registerCommands = (applicationId: string, commands: readonly DiscordCommandDefinition[]): Promise<void> => {
+    this.registered.push({ applicationId, commands });
+    const failure = this.registerFailures.shift();
+    return failure === undefined ? Promise.resolve() : Promise.reject(failure);
+  };
+
+  respondToInteraction = (
+    interactionId: string,
+    token: string,
+    callback: DiscordInteractionCallback,
+  ): Promise<void> => {
+    // A reply with text carries the same mention lock a message does.
+    if (callback.data?.content !== undefined) {
+      assertLockedMentions(callback.data.allowed_mentions);
+    }
+    this.interactions.push({ kind: 'respond', interactionId, token, callback });
+    const failure = this.callbackFailures.shift();
+    return failure === undefined ? Promise.resolve() : Promise.reject(failure);
+  };
+
+  editInteractionResponse = (applicationId: string, token: string, edit: DiscordInteractionEdit): Promise<void> => {
+    assertLockedMentions(edit.allowed_mentions);
+    this.interactions.push({ kind: 'edit', applicationId, token, edit });
     return Promise.resolve();
   };
 
@@ -229,6 +278,10 @@ export interface Chain extends ConnectionFixture {
   readonly ingestion: DiscordIngestion;
   readonly core: ReturnType<typeof createCoreRuntime>;
   readonly gateway: FakeGateway;
+  readonly commands: BotCommandService;
+  readonly reloader: ConfigReloader;
+  /** Delivers `INTERACTION_CREATE` and waits until the bot has finished answering it. */
+  interact(interaction: GatewayInteractionCreateDispatchData): Promise<void>;
   /** Delivers `MESSAGE_CREATE` through the Gateway and the connection's event queue. */
   create(message: GatewayMessageCreateDispatchData): Promise<void>;
   /** Delivers `MESSAGE_UPDATE` through the Gateway and the connection's event queue. */
@@ -284,7 +337,14 @@ export async function openChain(
   const handlers: { current?: ReturnType<typeof createDiscordEventHandler> } = {};
   const fixture = await openConnectionFixture({
     ...options,
-    transport: { createMessage: rest.createMessage, sendTyping: rest.sendTyping, ...options.transport },
+    transport: {
+      createMessage: rest.createMessage,
+      sendTyping: rest.sendTyping,
+      registerCommands: rest.registerCommands,
+      respondToInteraction: rest.respondToInteraction,
+      editInteractionResponse: rest.editInteractionResponse,
+      ...options.transport,
+    },
     createEvents: () => {
       const handler = handlers.current;
       if (handler === undefined) {
@@ -319,13 +379,43 @@ export async function openChain(
       readText: () => Promise.reject(new Error('no system resources in this fixture')),
     },
   });
-  handlers.current = createDiscordEventHandler({
+  const modelSwitcher = new AgentModelSwitcher(fixture.configStore);
+  const loaded = await loadConfig(fixture.configPath);
+  const reloader = new ConfigReloader({
+    loaded,
+    store: fixture.configStore,
+    modelSwitcher,
+    secrets: fixture.secrets,
+    validateAgentModel: () => undefined,
+    onPublished: () => undefined,
+  });
+  const commands = new BotCommandService(
+    fixture.store,
+    fixture.configStore,
+    core.scheduler,
+    modelSwitcher,
+    core.conversationRuntime,
+    reloader,
+  );
+  const answering: Promise<void>[] = [];
+  const handler = createDiscordEventHandler({
     store: fixture.store,
+    configStore: fixture.configStore,
     ingestion,
     host,
     wake: () => undefined,
     syncChannels: () => fixture.manager.syncChannels(),
+    commands,
+    transport: () => fixture.holder.transport(),
   });
+  handlers.current = {
+    ...handler,
+    interactionCreate: (interaction) => {
+      const answered = Promise.resolve(handler.interactionCreate(interaction));
+      answering.push(answered);
+      return answered;
+    },
+  };
   await fixture.manager.start(fixture.hooks);
   await waitUntil(() => fixture.status().status === 'connected');
   const link = fixture.links.at(-1);
@@ -333,7 +423,10 @@ export async function openChain(
     throw new Error('the connection did not open a link');
   }
   let delivered = 0;
-  const dispatch = (t: 'MESSAGE_CREATE' | 'MESSAGE_UPDATE', d: GatewayMessageCreateDispatchData): void => {
+  const dispatch = (
+    t: 'MESSAGE_CREATE' | 'MESSAGE_UPDATE' | 'INTERACTION_CREATE',
+    d: GatewayMessageCreateDispatchData | GatewayInteractionCreateDispatchData,
+  ): void => {
     delivered += 1;
     link.gateway.emit({ kind: 'dispatch', payload: { t, d, op: 0, s: delivered } as never });
   };
@@ -345,6 +438,13 @@ export async function openChain(
     ingestion,
     core,
     gateway: link.gateway,
+    commands,
+    reloader,
+    interact: async (interaction) => {
+      dispatch('INTERACTION_CREATE', interaction);
+      await chain.drain();
+      await Promise.all(answering);
+    },
     create: async (message) => {
       dispatch('MESSAGE_CREATE', message);
       await chain.drain();
