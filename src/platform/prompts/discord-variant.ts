@@ -41,6 +41,14 @@ export const DISCORD_PROMPT_VARIANT: HostPromptVariant = {
         'Pass the member token exactly as a message header shows it (Discord uid:<id>). Fields the platform does not expose are null: Discord reports the server nickname, username, whether the member is a bot and the join time, and has no bio, title or standing.',
     },
   ],
+  skills: {
+    alarms: [
+      {
+        find: '`target_user_id` MUST be a visible Telegram user;',
+        replace: '`target_user_id` MUST be a visible Discord user;',
+      },
+    ],
+  },
   productKnowledgeNote: `## On Discord
 
 The index above was written around Telegram. This conversation runs on Discord, where these points differ; verify details in the manual before giving exact parameters.

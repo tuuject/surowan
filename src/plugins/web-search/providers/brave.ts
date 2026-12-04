@@ -33,7 +33,7 @@ export const brave: SearchProviderSpec = {
 
 export default definePlugin({
   id: 'web-search-brave',
-  hosts: ['telegram', 'playground'],
+  hosts: ['telegram', 'playground', 'discord'],
   dependencies: ['web-search'],
   extensions: [contribute(WEB_SEARCH_PROVIDERS, brave)],
 });

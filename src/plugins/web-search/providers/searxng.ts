@@ -27,7 +27,7 @@ export const searxng: SearchProviderSpec = {
 
 export default definePlugin({
   id: 'web-search-searxng',
-  hosts: ['telegram', 'playground'],
+  hosts: ['telegram', 'playground', 'discord'],
   dependencies: ['web-search'],
   extensions: [contribute(WEB_SEARCH_PROVIDERS, searxng)],
 });

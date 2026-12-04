@@ -31,6 +31,7 @@ import {
   unavailableCapabilities,
 } from '../../platform/invocation-context.ts';
 import { estimateTextTokens } from '../../platform/token-estimate.ts';
+import { hostSystemResources } from '../../platform/host-prompts.ts';
 import { scopedSystemResources } from '../../platform/system-resources.ts';
 import { agentMessages, buckets, invocations } from '../../store/schema/index.ts';
 import { createZzzTool, isLowDailyTokenBudget, readDailyTokenBudget } from '../../store/sleep.ts';
@@ -261,12 +262,14 @@ export function buildTools(
     ...(services.mediaFiles === undefined ? {} : { mediaFiles: services.mediaFiles }),
   });
   const skillVisibility = services.skillVisibility;
-  const resources =
+  const resources = hostSystemResources(
     skillVisibility === undefined
       ? services.systemResources
       : scopedSystemResources(services.systemResources, (skill) =>
           skillVisibility(skill, { hostKind: target.hostKind, conversationId: target.conversationId }),
-        );
+        ),
+    target.hostKind,
+  );
   const memoPad = new MemoPadStore(services.store.orm);
   return [
     createReadTool({

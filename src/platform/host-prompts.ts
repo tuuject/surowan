@@ -1,5 +1,6 @@
 import { CAPABILITIES_PROMPT, CORE_AGENT_PROTOCOL } from './agent-protocol.ts';
 import type { HostKind } from './im-host/identity.ts';
+import { SYSTEM_URI_PREFIX, type SystemResources } from './system-resources.ts';
 import { DISCORD_PROMPT_VARIANT } from './prompts/discord-variant.ts';
 import { PRODUCT_KNOWLEDGE_INDEX } from './product-knowledge.ts';
 
@@ -21,6 +22,13 @@ export interface PromptEdit {
 export interface HostPromptVariant {
   readonly core: readonly PromptEdit[];
   readonly capabilities: readonly PromptEdit[];
+  /**
+   * Edits of one System Skill's `SKILL.md`, by skill name, applied when the host
+   * reads the document. A skill is shared documentation like the layers above, so
+   * the host that words a sentence of it differently lists the sentence here
+   * instead of forking the file.
+   */
+  readonly skills: Readonly<Record<string, readonly PromptEdit[]>>;
   /**
    * Text appended to the product knowledge index. The index is baked from the
    * user manuals, so a note beside it survives a re-bake where an edit inside it
@@ -82,4 +90,29 @@ export function hostPromptLayers(host: HostKind): HostPromptLayers {
         };
   cache.set(host, layers);
   return layers;
+}
+
+/**
+ * `resources` as `host` reads it: the `SKILL.md` of a skill the host words
+ * differently comes back with the host's edits, everything else is untouched.
+ * A host without skill edits gets `resources` itself.
+ */
+export function hostSystemResources(resources: SystemResources, host: HostKind): SystemResources {
+  const edits = VARIANTS[host]?.skills;
+  if (edits === undefined || Object.keys(edits).length === 0) {
+    return resources;
+  }
+  return {
+    skills: resources.skills,
+    resolve: (reference, base) => resources.resolve(reference, base),
+    async readText(reference, base) {
+      const resource = await resources.readText(reference, base);
+      const path = resource.uri.startsWith(SYSTEM_URI_PREFIX) ? resource.uri.slice(SYSTEM_URI_PREFIX.length) : '';
+      const [root, skill, file] = path.split('/');
+      const skillEdits = root === 'skills' && file === 'SKILL.md' && skill !== undefined ? edits[skill] : undefined;
+      return skillEdits === undefined
+        ? resource
+        : { ...resource, text: applyPromptEdits(`${skill} skill`, resource.text, skillEdits) };
+    },
+  };
 }

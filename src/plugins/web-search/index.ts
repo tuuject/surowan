@@ -15,7 +15,7 @@ export default definePlugin({
   id: 'web-search',
   // Search reads the public web exactly like web_fetch does, so both hosts
   // that mount network capabilities mount it.
-  hosts: ['telegram', 'playground'],
+  hosts: ['telegram', 'playground', 'discord'],
   extensionPoints: [WEB_SEARCH_PROVIDERS],
   skills: [join(import.meta.dirname, 'skills', 'web-search')],
   available: (config, extensions) =>

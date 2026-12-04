@@ -37,7 +37,7 @@ function withSnippets(entry: unknown): RawSearchHit {
 
 export default definePlugin({
   id: 'web-search-youcom',
-  hosts: ['telegram', 'playground'],
+  hosts: ['telegram', 'playground', 'discord'],
   dependencies: ['web-search'],
   extensions: [contribute(WEB_SEARCH_PROVIDERS, youcom)],
 });

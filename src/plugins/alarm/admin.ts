@@ -4,13 +4,14 @@ import {
   idSnapshot,
   type ListQuery,
   type Page,
-  parseId,
+  parseChatFilter,
+  parseHostFilter,
   parseWindow,
   snapshotCounts,
   snapshotPage,
+  telegramChatIdField,
   whereSql,
 } from '../../ingress/admin/audit/shared.ts';
-import { telegramHostSql } from '../../store/host-scope.ts';
 import type { Orm } from '../../store/store.ts';
 import type { LongTaskService } from '../../store/long-tasks/index.ts';
 import { longTasks } from '../../store/schema/index.ts';
@@ -37,7 +38,11 @@ export interface AlarmAdminItem {
   readonly target_display_name: string;
   readonly summary: string;
   readonly chat: {
-    readonly telegram_chat_id: string;
+    readonly host_kind: string;
+    /** The frozen Telegram name: the chat id of a Telegram chat, null on every other host. */
+    readonly telegram_chat_id: string | null;
+    /** The chat id as its host knows it, a decimal string whatever the host. */
+    readonly host_chat_id: string;
     readonly type: string;
     readonly title: string | null;
     readonly message_thread_id: string;
@@ -63,7 +68,8 @@ interface AlarmRow {
   readonly target_user_id: string;
   readonly target_display_name: string;
   readonly summary: string;
-  readonly telegram_chat_id: bigint;
+  readonly host_kind: string;
+  readonly host_chat_id: bigint;
   readonly chat_type: string;
   readonly chat_title: string | null;
   readonly message_thread_id: bigint;
@@ -82,7 +88,7 @@ const ALARM_SELECT = `SELECT lt.id, lt.conversation_id,
   json_extract(lt.payload_json, '$.target_user_id') AS target_user_id,
   json_extract(lt.payload_json, '$.target_display_name') AS target_display_name,
   json_extract(lt.payload_json, '$.summary') AS summary,
-  ch.host_kind, ch.host_chat_id AS telegram_chat_id, ch.type AS chat_type, ch.title AS chat_title, c.message_thread_id
+  ch.host_kind, ch.host_chat_id, ch.type AS chat_type, ch.title AS chat_title, c.message_thread_id
 FROM long_tasks lt
 LEFT JOIN task_receipts tr ON tr.task_id = lt.id
 JOIN conversations c ON c.id = lt.conversation_id
@@ -109,8 +115,14 @@ export function listAlarms(orm: Orm, query: ListQuery): Page<AlarmAdminItem> {
   if (state !== undefined) {
     conditions.push(sql`state = ${state}`);
   }
-  if (query.chat) {
-    conditions.push(sql`${telegramHostSql('host_kind')} AND telegram_chat_id = ${parseId(query.chat, 'chat')}`);
+  const chat = parseChatFilter(query);
+  if (chat !== undefined) {
+    conditions.push(sql`host_kind = ${chat.hostKind} AND host_chat_id = ${chat.hostChatId}`);
+  } else {
+    const host = parseHostFilter(query.host);
+    if (host !== undefined) {
+      conditions.push(sql`host_kind = ${host}`);
+    }
   }
   if (query.target) {
     conditions.push(sql`target_user_id = ${parsePositiveId(query.target, 'target').toString()}`);
@@ -194,7 +206,9 @@ function toItem(row: AlarmRow): AlarmAdminItem {
     target_display_name: row.target_display_name,
     summary: row.summary,
     chat: {
-      telegram_chat_id: row.telegram_chat_id.toString(),
+      host_kind: row.host_kind,
+      telegram_chat_id: telegramChatIdField(row.host_kind, row.host_chat_id),
+      host_chat_id: row.host_chat_id.toString(),
       type: row.chat_type,
       title: row.chat_title,
       message_thread_id: row.message_thread_id.toString(),

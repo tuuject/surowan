@@ -31,7 +31,7 @@ export const tavily: SearchProviderSpec = {
 
 export default definePlugin({
   id: 'web-search-tavily',
-  hosts: ['telegram', 'playground'],
+  hosts: ['telegram', 'playground', 'discord'],
   dependencies: ['web-search'],
   extensions: [contribute(WEB_SEARCH_PROVIDERS, tavily)],
 });

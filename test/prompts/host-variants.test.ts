@@ -7,11 +7,12 @@
 import { fauxAssistantMessage, getCurrentSystemPrompt } from '@earendil-works/pi-ai';
 import { afterEach, expect, test } from 'vitest';
 import { CAPABILITIES_PROMPT, CORE_AGENT_PROTOCOL } from '../../src/platform/agent-protocol.ts';
-import { applyPromptEdits, hostPromptLayers } from '../../src/platform/host-prompts.ts';
+import { applyPromptEdits, hostPromptLayers, hostSystemResources } from '../../src/platform/host-prompts.ts';
 import { PRODUCT_KNOWLEDGE_INDEX } from '../../src/platform/product-knowledge.ts';
 import { DISCORD_PROMPT_VARIANT } from '../../src/platform/prompts/discord-variant.ts';
 import { closeConnectionFixtures, openChain } from '../discord/chain-fixtures.ts';
 import { chainWithInvocation } from '../discord/send-fixtures.ts';
+import { bundledSystemResources } from '../helpers.ts';
 import { fixture, stablePrompt } from '../replay/fixtures.ts';
 
 afterEach(closeConnectionFixtures);
@@ -98,4 +99,31 @@ test('a Discord invocation is run with the Discord layers and none of Telegramâ€
   expect(seen).not.toContain(CORE_AGENT_PROTOCOL);
   expect(seen).not.toContain('<untrusted_telegram_history>');
   await chain.closeChain();
+});
+
+test('a skill document is read as written, except the sentences Discord words differently', async () => {
+  const resources = await bundledSystemResources();
+  const uri = 'system:///skills/alarms/SKILL.md';
+  const shipped = await resources.readText(uri);
+
+  // Telegram and the Playground are handed the very same resources: not even a wrapper.
+  for (const host of ['telegram', 'playground'] as const) {
+    expect(hostSystemResources(resources, host)).toBe(resources);
+  }
+
+  // Every sentence the Discord variant edits occurs exactly once in the document that ships.
+  for (const edit of DISCORD_PROMPT_VARIANT.skills.alarms ?? []) {
+    expect(shipped.text.split(edit.find).length - 1, edit.find).toBe(1);
+  }
+  const discord = await hostSystemResources(resources, 'discord').readText(uri);
+  expect(discord.text).toContain('`target_user_id` MUST be a visible Discord user;');
+  expect(discord.text).not.toContain('Telegram');
+  expect(discord.uri).toBe(shipped.uri);
+  // Everything else of the document is the shared text, and a skill with no edits is untouched.
+  expect(shipped.text).toContain('`target_user_id` MUST be a visible Telegram user;');
+  expect(discord.text.replace('Discord user', 'Telegram user')).toBe(shipped.text);
+  const other = 'system:///skills/dictionary/SKILL.md';
+  expect((await hostSystemResources(resources, 'discord').readText(other)).text).toBe(
+    (await resources.readText(other)).text,
+  );
 });
