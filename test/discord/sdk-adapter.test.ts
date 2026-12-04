@@ -1,0 +1,227 @@
+/**
+ * The real SDK adapter, exercised without Discord.
+ *
+ * REST runs against a loopback server that speaks the endpoints the connection
+ * lifecycle uses, so the actual `@discordjs/rest` client is what makes the
+ * requests: the test pins how a rejected token, a rate limit, a server error
+ * and an unreachable host come back. The Gateway side substitutes only the
+ * `WebSocketManager` (a socket is the one thing a unit test cannot open) and
+ * pins what the adapter asks of it and how it maps what it reports.
+ */
+import { EventEmitter } from 'node:events';
+import { DiscordAPIError, HTTPError, RateLimitError } from '@discordjs/rest';
+import type { CreateWebSocketManagerOptions, WebSocketManager } from '@discordjs/ws';
+import { GatewayIntentBits } from 'discord-api-types/v10';
+import { Hono } from 'hono';
+import { afterEach, expect, test, vi } from 'vitest';
+import {
+  discordConfigFailure,
+  discordRetryDelayMs,
+  gatewayConfigFailure,
+} from '../../src/adapters/local-monolith/discord/failures.ts';
+import {
+  createDiscordLink,
+  DISCORD_INTENTS,
+  type DiscordGatewayEvent,
+} from '../../src/adapters/local-monolith/discord/transport.ts';
+import { startFixtureServer, stopFixtureServer } from '../helpers.ts';
+
+type Server = Awaited<ReturnType<typeof startFixtureServer>>['server'];
+const servers: Server[] = [];
+
+afterEach(async () => {
+  for (const server of servers.splice(0)) {
+    await stopFixtureServer(server);
+  }
+});
+
+async function discordApi(handler: (request: Request) => Response | Promise<Response>) {
+  const requests: { url: string; authorization: string | null }[] = [];
+  const app = new Hono();
+  app.all('*', async (context) => {
+    requests.push({
+      url: new URL(context.req.url).pathname,
+      authorization: context.req.header('authorization') ?? null,
+    });
+    return await handler(context.req.raw);
+  });
+  const { server, port } = await startFixtureServer((request) => app.fetch(request));
+  servers.push(server);
+  return { api: `http://127.0.0.1:${port}/api`, requests };
+}
+
+test('the token check sends the bot credential and returns the bot user', async () => {
+  const { api, requests } = await discordApi(() => Response.json({ id: '1100000000000000042', username: 'surowan' }));
+  const link = createDiscordLink('secret-token', { rest: { api } });
+
+  const user = await link.transport.getCurrentUser(new AbortController().signal);
+
+  expect(user).toEqual({ id: '1100000000000000042', username: 'surowan' });
+  expect(requests).toEqual([{ url: '/api/v10/users/%40me', authorization: 'Bot secret-token' }]);
+});
+
+test('a rejected token comes back as a configuration failure, not a network one', async () => {
+  const { api } = await discordApi(() => Response.json({ message: '401: Unauthorized', code: 0 }, { status: 401 }));
+  const link = createDiscordLink('wrong-token', { rest: { api } });
+
+  const failure = await link.transport.getCurrentUser(new AbortController().signal).catch((error: unknown) => error);
+
+  expect(failure).toBeInstanceOf(DiscordAPIError);
+  expect(discordConfigFailure(failure)).toBe('unauthorized');
+});
+
+test("a rate limit surfaces at once with Discord's delay instead of being waited out inside the SDK", async () => {
+  const { api, requests } = await discordApi(
+    () =>
+      new Response(JSON.stringify({ message: 'You are being rate limited.', retry_after: 3, global: false }), {
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': '3', 'x-ratelimit-scope': 'user' },
+      }),
+  );
+  const link = createDiscordLink('token', { rest: { api } });
+  const started = Date.now();
+
+  const failure = await link.transport.getCurrentUser(new AbortController().signal).catch((error: unknown) => error);
+
+  expect(failure).toBeInstanceOf(RateLimitError);
+  // Discord's `Retry-After` plus the small safety offset the SDK adds to it.
+  expect(discordRetryDelayMs(failure)).toBeGreaterThanOrEqual(3_000);
+  expect(discordRetryDelayMs(failure)).toBeLessThan(3_500);
+  expect(discordConfigFailure(failure)).toBeUndefined();
+  expect(Date.now() - started).toBeLessThan(2_000);
+  // No hidden retry: the caller owns the policy.
+  expect(requests).toHaveLength(1);
+});
+
+test("a server error is not retried behind the caller's back and is not a configuration failure", async () => {
+  const { api, requests } = await discordApi(() => new Response('upstream broke', { status: 502 }));
+  const link = createDiscordLink('token', { rest: { api } });
+
+  const failure = await link.transport.getCurrentUser(new AbortController().signal).catch((error: unknown) => error);
+
+  expect(failure).toBeInstanceOf(HTTPError);
+  expect((failure as HTTPError).status).toBe(502);
+  expect(discordConfigFailure(failure)).toBeUndefined();
+  expect(discordRetryDelayMs(failure)).toBeUndefined();
+  expect(requests).toHaveLength(1);
+});
+
+test('an unreachable Discord is neither a configuration failure nor a rate limit', async () => {
+  // Port 1 refuses connections on every platform the tests run on.
+  const link = createDiscordLink('token', { rest: { api: 'http://127.0.0.1:1/api' } });
+
+  const failure = await link.transport.getCurrentUser(new AbortController().signal).catch((error: unknown) => error);
+
+  expect(failure).toBeInstanceOf(Error);
+  expect(discordConfigFailure(failure)).toBeUndefined();
+  expect(discordRetryDelayMs(failure)).toBeUndefined();
+});
+
+test('aborting the signal cancels a token check that Discord never answers', async () => {
+  const { api } = await discordApi(() => new Promise<Response>(() => undefined));
+  const link = createDiscordLink('token', { rest: { api } });
+  const controller = new AbortController();
+
+  const pending = link.transport.getCurrentUser(controller.signal).catch((error: unknown) => error);
+  setTimeout(() => controller.abort(), 20);
+
+  expect(await pending).toBeInstanceOf(Error);
+});
+
+class FakeManager extends EventEmitter {
+  readonly options: CreateWebSocketManagerOptions;
+  readonly connect: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  readonly destroy = vi.fn(async (_options?: unknown): Promise<void> => undefined);
+
+  constructor(options: CreateWebSocketManagerOptions, connect: () => Promise<void>) {
+    super();
+    this.options = options;
+    this.connect = vi.fn(connect);
+  }
+}
+
+function gatewayOver(manager: { current?: FakeManager }, connect: () => Promise<void> = async () => undefined) {
+  const link = createDiscordLink('gateway-token', {
+    createManager: (options) => {
+      manager.current = new FakeManager(options, connect);
+      return manager.current as unknown as WebSocketManager;
+    },
+  });
+  const events: DiscordGatewayEvent[] = [];
+  link.gateway.subscribe((event) => events.push(event));
+  return { gateway: link.gateway, events };
+}
+
+test('the Gateway asks for guilds, guild messages and message content, with the token and REST client', async () => {
+  const manager: { current?: FakeManager } = {};
+  const { gateway } = gatewayOver(manager);
+
+  await gateway.connect();
+
+  expect(DISCORD_INTENTS).toBe(
+    GatewayIntentBits.Guilds | GatewayIntentBits.GuildMessages | GatewayIntentBits.MessageContent,
+  );
+  // Nothing else: no members, no presences, no direct messages.
+  expect(DISCORD_INTENTS).toBe((1 << 0) | (1 << 9) | (1 << 15));
+  expect(manager.current?.options.intents).toBe(DISCORD_INTENTS);
+  expect(manager.current?.options.token).toBe('gateway-token');
+  expect(manager.current?.options.rest).toBeDefined();
+  expect(manager.current?.connect).toHaveBeenCalledTimes(1);
+});
+
+test('what the SDK reports is mapped onto the narrow event vocabulary', async () => {
+  const manager: { current?: FakeManager } = {};
+  const { gateway, events } = gatewayOver(manager);
+  await gateway.connect();
+  const sdk = manager.current;
+
+  sdk?.emit('ready', { user: { id: '11', username: 'bot', extra: 'dropped' }, application: { id: '22' } });
+  sdk?.emit('resumed');
+  sdk?.emit('closed', 4014);
+  sdk?.emit('error', new Error('gateway error'));
+  sdk?.emit('socketError', new Error('socket error'));
+  sdk?.emit('dispatch', { op: 0, t: 'MESSAGE_CREATE', s: 1, d: { id: '5' } });
+
+  expect(events).toEqual([
+    { kind: 'ready', user: { id: '11', username: 'bot' }, applicationId: '22' },
+    { kind: 'resumed' },
+    { kind: 'closed', code: 4014 },
+    { kind: 'error', error: new Error('gateway error') },
+    { kind: 'error', error: new Error('socket error') },
+    { kind: 'dispatch', payload: { op: 0, t: 'MESSAGE_CREATE', s: 1, d: { id: '5' } } },
+  ]);
+});
+
+test('a session that cannot be opened rejects connect', async () => {
+  const manager: { current?: FakeManager } = {};
+  const { gateway } = gatewayOver(manager, async () => {
+    throw new Error('gateway info unavailable');
+  });
+
+  await expect(gateway.connect()).rejects.toThrow('gateway info unavailable');
+});
+
+test('destroy ends the session exactly once and silences what the SDK still reports', async () => {
+  const manager: { current?: FakeManager } = {};
+  const { gateway, events } = gatewayOver(manager);
+  await gateway.connect();
+  const sdk = manager.current;
+
+  await gateway.destroy();
+  await gateway.destroy();
+
+  expect(sdk?.destroy).toHaveBeenCalledTimes(1);
+  expect(sdk?.destroy).toHaveBeenCalledWith(expect.objectContaining({ code: 1000 }));
+  // Events the SDK still emits after the session was destroyed are not delivered.
+  sdk?.emit('closed', 1000);
+  sdk?.emit('dispatch', { op: 0, t: 'MESSAGE_CREATE', s: 2, d: { id: '6' } });
+  expect(events).toEqual([]);
+});
+
+test('only the two fatal close codes are configuration failures', () => {
+  expect(gatewayConfigFailure(4004)).toBe('unauthorized');
+  expect(gatewayConfigFailure(4014)).toBe('intent_missing');
+  for (const code of [1000, 1006, 4000, 4001, 4002, 4003, 4005, 4007, 4008, 4009, 4200]) {
+    expect(gatewayConfigFailure(code), `close code ${code}`).toBeUndefined();
+  }
+});

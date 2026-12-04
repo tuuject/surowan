@@ -17,7 +17,12 @@ import type { HostKind } from './im-host/identity.ts';
 export type ImNamespace = HostKind;
 
 /** Why an IM connection is unusable because of its configuration. */
-export type ImConnectionConfigError = 'unauthorized' | 'conflict' | 'token_unreadable';
+export type ImConnectionConfigError =
+  | 'unauthorized'
+  | 'conflict'
+  | 'token_unreadable'
+  /** The platform refused a privileged capability the bot needs (Discord's Message Content intent). */
+  | 'intent_missing';
 
 /** The identity the IM service last reported for itself. */
 export interface ImConnectionBot {
@@ -74,5 +79,50 @@ export class ImConnectionRegistry {
       return false;
     }
     return state.status === 'connected' || state.status === 'network_error';
+  }
+}
+
+/**
+ * Whether two states describe the same thing to a reader of the registry: same
+ * status, same configuration-error reason and same bot. `since` is deliberately
+ * ignored, so republishing an unchanged state does not look like a change.
+ */
+export function sameConnectionState(left: ImConnectionState, right: ImConnectionState): boolean {
+  return (
+    left.status === right.status &&
+    (left.status === 'config_error' ? right.status === 'config_error' && left.reason === right.reason : true) &&
+    left.bot?.id === right.bot?.id &&
+    left.bot?.username === right.bot?.username
+  );
+}
+
+/**
+ * Whether one host's work may start right now.
+ *
+ * The registry answers for a live connection; this gate adds the window in
+ * which a connection is being replaced. Between "stop the old instance" and
+ * "the new one is ready" neither state is a usable one, and starting a run
+ * then would hand it to an instance that is about to disappear.
+ */
+export class ImConnectionReadiness {
+  readonly #connections: Pick<ImConnectionRegistry, 'isReady'>;
+  readonly #namespace: ImNamespace;
+  #transitioning = false;
+
+  constructor(connections: Pick<ImConnectionRegistry, 'isReady'>, namespace: ImNamespace) {
+    this.#connections = connections;
+    this.#namespace = namespace;
+  }
+
+  isReady(): boolean {
+    return !this.#transitioning && this.#connections.isReady(this.#namespace);
+  }
+
+  beginTransition(): void {
+    this.#transitioning = true;
+  }
+
+  endTransition(): void {
+    this.#transitioning = false;
   }
 }

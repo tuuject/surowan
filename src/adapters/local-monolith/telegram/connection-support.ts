@@ -7,37 +7,26 @@
 
 import type { Api, Bot, Context } from 'grammy';
 import type { TelegramIngestion } from '../../../ingress/telegram-ingestion/index.ts';
-import type { ImConnectionBot, ImConnectionRegistry, ImConnectionState } from '../../../platform/im-connection.ts';
+import {
+  type ImConnectionBot,
+  ImConnectionReadiness,
+  type ImConnectionRegistry,
+  type ImConnectionState,
+  sameConnectionState,
+} from '../../../platform/im-connection.ts';
+import { connectionStateOfSource } from '../../../platform/im-token.ts';
+import { messageOf, waitFor } from '../runtime/support.ts';
 import type { TelegramIdentity } from './instance.ts';
 import type { TelegramPoller } from './connection-polling.ts';
 import type { TelegramTokenSource } from './connection-token.ts';
 
 /**
- * Whether Telegram work may start right now.
- *
- * The registry answers for a live connection; this gate adds the window in
- * which a connection is being replaced. Between "stop the old instance" and
- * "the new one is ready" neither state is a usable one, and starting a run
- * then would hand it to an instance that is about to disappear.
+ * Whether Telegram work may start right now: the registry's answer for a live
+ * connection plus the window in which an instance is being replaced.
  */
-export class TelegramReadiness {
-  readonly #connections: ImConnectionRegistry;
-  #transitioning = false;
-
+export class TelegramReadiness extends ImConnectionReadiness {
   constructor(connections: ImConnectionRegistry) {
-    this.#connections = connections;
-  }
-
-  isReady(): boolean {
-    return !this.#transitioning && this.#connections.isReady('telegram');
-  }
-
-  beginTransition(): void {
-    this.#transitioning = true;
-  }
-
-  endTransition(): void {
-    this.#transitioning = false;
+    super(connections, 'telegram');
   }
 }
 
@@ -77,35 +66,10 @@ export const identityOf = (me: TelegramIdentity): ImConnectionBot => ({
   username: me.username ?? null,
 });
 
-export const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-
-/** A wait that ends early on abort and never keeps the process alive on its own. */
-export const waitFor = (ms: number, signal?: AbortSignal): Promise<void> =>
-  new Promise((resolve) => {
-    if (signal?.aborted === true) {
-      resolve();
-      return;
-    }
-    const finish = (): void => {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', finish);
-      resolve();
-    };
-    const timer = setTimeout(finish, ms);
-    timer.unref?.();
-    signal?.addEventListener('abort', finish, { once: true });
-  });
+export { messageOf, waitFor };
 
 /** The state a token source alone implies; a token means "try to connect". */
-export const stateOfSource = (source: TelegramTokenSource, now: Date): ImConnectionState => {
-  if (source.kind === 'unreadable') {
-    return { status: 'config_error', reason: 'token_unreadable', since: now.toISOString() };
-  }
-  return { status: 'disabled', since: now.toISOString() };
-};
+export const stateOfSource = (source: TelegramTokenSource, now: Date): ImConnectionState =>
+  connectionStateOfSource(source, now);
 
-export const sameState = (left: ImConnectionState, right: ImConnectionState): boolean =>
-  left.status === right.status &&
-  (left.status === 'config_error' ? right.status === 'config_error' && left.reason === right.reason : true) &&
-  left.bot?.id === right.bot?.id &&
-  left.bot?.username === right.bot?.username;
+export const sameState = sameConnectionState;

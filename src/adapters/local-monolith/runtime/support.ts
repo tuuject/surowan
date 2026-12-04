@@ -74,6 +74,25 @@ export interface ServeContext {
   readonly requestRestart: () => void;
 }
 
+export const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** A wait that ends early on abort and never keeps the process alive on its own. */
+export const waitFor = (ms: number, signal?: AbortSignal): Promise<void> =>
+  new Promise((resolve) => {
+    if (signal?.aborted === true) {
+      resolve();
+      return;
+    }
+    const finish = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    timer.unref?.();
+    signal?.addEventListener('abort', finish, { once: true });
+  });
+
 export function logEvent(event: string, fields: Readonly<Record<string, string | number | boolean | null>> = {}): void {
   console.log(JSON.stringify({ event, ...fields, at: new Date().toISOString() }));
 }
