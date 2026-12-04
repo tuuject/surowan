@@ -14,7 +14,7 @@
  */
 
 import type { GatewayInteractionCreateDispatchData } from 'discord-api-types/v10';
-import type { DiscordCommandEdge } from '../../../ingress/discord-ingestion/commands.ts';
+import type { CommandScreening, DiscordCommandEdge } from '../../../ingress/discord-ingestion/commands.ts';
 import { isSnowflake } from '../../../ingress/discord-ingestion/messages.ts';
 import type { BotCommandService } from '../../../orchestration/bot-commands/index.ts';
 import { logEvent } from '../runtime/support.ts';
@@ -63,7 +63,15 @@ export function createInteractionHandler(
     if (!isSnowflake(id) || !isSnowflake(applicationId) || typeof token !== 'string' || !TOKEN_PATTERN.test(token)) {
       return;
     }
-    const screened = deps.edge.screen(interaction);
+    let screened: CommandScreening;
+    try {
+      screened = deps.edge.screen(interaction);
+    } catch (error) {
+      // An interaction nobody answers shows its caller an error of Discord's own;
+      // a command that could not even be looked at gets the same private notice as one that failed.
+      logEvent('command_failed', { error: error instanceof Error ? error.message : String(error) });
+      screened = { kind: 'reject', reply: COMMAND_FAILED_REPLY };
+    }
     if (screened.kind === 'ignore') {
       return;
     }

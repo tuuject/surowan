@@ -102,6 +102,24 @@ describe('how a command is answered', () => {
     expect(lastEdit(chain)).not.toContain('boom');
   });
 
+  test('a command that cannot even be screened is still answered, privately', async () => {
+    const chain = await openChain();
+    vi.spyOn(chain.commands, 'refusal').mockImplementation(() => {
+      throw new Error('store unavailable');
+    });
+    await chain.interact(slashCommand({ name: 'pause', user: ADMIN }));
+    expect(callbacks(chain)).toEqual([
+      expect.objectContaining({
+        callback: {
+          type: 4,
+          data: { content: '命令执行失败，请稍后再试。', flags: EPHEMERAL, allowed_mentions: { parse: [] } },
+        },
+      }),
+    ]);
+    expect(edits(chain)).toEqual([]);
+    expect(chain.store.orm.select().from(chatPause).all()).toEqual([]);
+  });
+
   test('a replayed interaction is answered once: the second acknowledgement is refused and the command does not run again', async () => {
     const chain = await openChain();
     const interaction = slashCommand({ name: 'cut_topic', user: ADMIN });
