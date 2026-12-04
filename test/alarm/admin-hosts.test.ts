@@ -89,8 +89,10 @@ test('the chat filter is host-scoped: Telegram by default, Discord when named', 
   expect(ids({ chat: TELEGRAM_CHAT.toString() })).toEqual([telegramAlarm.toString()]);
   expect(ids({ chat: TELEGRAM_CHAT.toString(), host: 'telegram' })).toEqual([telegramAlarm.toString()]);
   expect(ids({ chat: CHANNEL_ID, host: 'discord' })).toEqual([discordAlarm.toString()]);
-  // The Snowflake is not a Telegram chat, whatever the default says.
-  expect(() => ids({ chat: CHANNEL_ID })).toThrow(AdminQueryError);
+  // Read as a Telegram id (as the listing always did) a Snowflake is an id no Telegram chat has: it
+  // finds nothing, and never the Discord channel; under Discord the same value must be a Snowflake.
+  expect(ids({ chat: CHANNEL_ID })).toEqual([]);
+  expect(() => ids({ chat: TELEGRAM_CHAT.toString(), host: 'discord' })).toThrow(AdminQueryError);
   // A host with no filter lists both; an unknown host is refused.
   expect(ids({ host: 'discord' })).toEqual([discordAlarm.toString()]);
   expect(ids({}).sort()).toEqual([discordAlarm.toString(), telegramAlarm.toString()].sort());
