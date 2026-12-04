@@ -1,0 +1,47 @@
+/**
+ * The Discord main chain with the built-in plugins mounted the way the
+ * composition root mounts them, so a faux model can reach `execute` and the
+ * capabilities behind it (alarm, dictionary) on a Discord conversation.
+ *
+ * Only the wire and the model are fake; the plugin list, the long-task service
+ * and the scheduler that fires the alarms are the real ones.
+ */
+import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
+import type { CapabilityToolFactory } from '../../src/orchestration/agent-runtime/types.ts';
+import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';
+import { loadPlugins } from '../../src/plugins/plugin.ts';
+import type { FixtureOptions } from './connection-fixtures.ts';
+import { openChain } from './chain-fixtures.ts';
+import type { Chain } from './chain-types.ts';
+
+/** A model turn that calls one capability through `execute`. */
+export const callCapability = (tool: string, input: Record<string, string | number | boolean | string[]>) =>
+  fauxAssistantMessage(fauxToolCall('execute', { action: 'call', tool, input }), { stopReason: 'toolUse' });
+
+/** A Discord chain whose invocations can reach every plugin mounted on Discord. */
+export async function openPluginChain(options: FixtureOptions = {}): Promise<Chain> {
+  const plugins = loadPlugins(BUILTIN_PLUGINS);
+  let chain: Chain | undefined;
+  const capabilityTools: CapabilityToolFactory = (context, deadline, capabilities, live) => {
+    if (chain === undefined) {
+      throw new Error('the chain is not open yet');
+    }
+    const { configStore, core, store } = chain;
+    return [
+      ...plugins.capabilities(
+        store,
+        configStore.current().config,
+        context,
+        deadline,
+        core.tasks,
+        capabilities.resolveMedia,
+        {
+          readConfig: () => configStore.current().config,
+          ...(live?.steer === undefined ? {} : { steer: live.steer }),
+        },
+      ),
+    ];
+  };
+  chain = await openChain(options, { core: { capabilityTools, contextInjectors: plugins.contextInjectors } });
+  return chain;
+}

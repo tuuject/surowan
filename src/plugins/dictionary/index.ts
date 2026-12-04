@@ -15,7 +15,7 @@ import { DictionaryStore } from './store.ts';
  */
 export default definePlugin({
   id: 'dictionary',
-  hosts: ['telegram'],
+  hosts: ['telegram', 'discord'],
   skills: [join(import.meta.dirname, 'skills', 'dictionary')],
   capabilities: (scope) => {
     // Dictionary scopes are configured chats. A room's chat id is internal and
@@ -34,6 +34,7 @@ export default definePlugin({
       store: new DictionaryStore(scope.orm),
       orm: scope.orm,
       invocationId: scope.context.invocationId,
+      hostKind: scope.context.hostKind,
       chatId: scope.context.hostChatId,
       privateChat: chatType === 'private',
     }).map((tool) => capability(tool, true));

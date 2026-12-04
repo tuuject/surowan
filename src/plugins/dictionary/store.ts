@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
-import { chatMigrations, dictionaryEntries } from '../../store/schema/index.ts';
+import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
+import { chatIdAliases } from '../../platform/config/index.ts';
+import { type HostKind, parseHostKind } from '../../platform/im-host/identity.ts';
+import { dictionaryEntries } from '../../store/schema/index.ts';
 import { asRunResult, type Orm } from '../../store/store.ts';
 import type { DictionaryDraft, DictionaryEntryRecord, DictionaryScope } from './tools.ts';
 import { DictionaryError, dictionaryTextMatches, normalizeDraft } from './match.ts';
@@ -12,6 +14,7 @@ export function newDictionaryId(): string {
 interface EntryRow {
   readonly id: string;
   readonly scope: string;
+  readonly host_kind: string | null;
   readonly chat_id: bigint | null;
   readonly term: string;
   readonly definition: string;
@@ -40,6 +43,7 @@ function toRecord(row: EntryRow): DictionaryEntryRecord {
     definition: row.definition,
     aliases,
     scope: row.scope === 'group' ? 'group' : 'global',
+    hostKind: row.host_kind === null ? null : parseHostKind(row.host_kind),
     chatId: row.chat_id,
     enabled: row.enabled,
     revision: row.revision.toString(),
@@ -49,40 +53,35 @@ function toRecord(row: EntryRow): DictionaryEntryRecord {
 }
 
 /**
- * The Telegram chat IDs whose group entries belong to the given chat, including
- * a migrated predecessor. A group that became a supergroup keeps its old
- * `chat_id` on entries authored before the migration, so both the old and the
- * new ID must resolve to the same dictionary — the same rule `resolveChatConfig`
- * already applies to configuration. A chain (A→B→C) is followed transitively so
- * a dictionary never falls out of scope after more than one hop.
+ * The chat IDs whose group entries belong to the given chat of `hostKind`,
+ * including a migrated predecessor. A Telegram group that became a supergroup
+ * keeps its old `chat_id` on entries authored before the migration, so both the
+ * old and the new ID must resolve to the same dictionary — the same rule
+ * `resolveChatConfig` already applies to configuration. Which hosts can migrate
+ * is the host's own business (`chatIdAliases`); a read also filters on the host,
+ * because the same number on another host is another chat.
  */
-export function dictionaryChatIdScope(orm: Orm, chatId: bigint): bigint[] {
-  const ids = [chatId];
-  const seen = new Set([chatId.toString()]);
-  let frontier = [chatId];
-  while (frontier.length > 0) {
-    const rows = orm
-      .select({ oldChatId: chatMigrations.oldChatId })
-      .from(chatMigrations)
-      .where(inArray(chatMigrations.newChatId, frontier))
-      .all();
-    frontier = [];
-    for (const row of rows) {
-      const key = row.oldChatId.toString();
-      if (seen.has(key)) {
-        continue;
-      }
-      seen.add(key);
-      ids.push(row.oldChatId);
-      frontier.push(row.oldChatId);
-    }
+export function dictionaryChatIdScope(orm: Orm, hostKind: HostKind, chatId: bigint): bigint[] {
+  return chatIdAliases(orm, hostKind, chatId);
+}
+
+/** The rows of one chat's group dictionary: its host, and every id the chat has been known by. */
+function groupOf(orm: Orm, hostKind: HostKind, chatId: bigint): SQL {
+  const condition = and(
+    eq(dictionaryEntries.scope, 'group'),
+    eq(dictionaryEntries.hostKind, hostKind),
+    inArray(dictionaryEntries.chatId, dictionaryChatIdScope(orm, hostKind, chatId)),
+  );
+  if (condition === undefined) {
+    throw new Error('a group dictionary condition has its three parts');
   }
-  return ids;
+  return condition;
 }
 
 const ENTRY_COLUMNS = {
   id: dictionaryEntries.id,
   scope: dictionaryEntries.scope,
+  host_kind: dictionaryEntries.hostKind,
   chat_id: dictionaryEntries.chatId,
   term: dictionaryEntries.term,
   definition: dictionaryEntries.definition,
@@ -95,7 +94,9 @@ const ENTRY_COLUMNS = {
 
 export interface DictionaryListFilter {
   readonly scope: DictionaryScope;
-  /** Group scope only; the Telegram chat ID whose entries are listed. */
+  /** Group scope only; the host whose chat's entries are listed. */
+  readonly hostKind?: HostKind;
+  /** Group scope only; the host-native chat ID whose entries are listed. */
   readonly chatId?: bigint;
   readonly search?: string;
 }
@@ -127,7 +128,11 @@ export class DictionaryStore {
     if (filter.scope === 'group') {
       // A migrated group's entries were authored under the predecessor ID; the
       // resolved scope keeps them visible without ever leaking another group's.
-      conditions.push(inArray(dictionaryEntries.chatId, dictionaryChatIdScope(this.orm, filter.chatId ?? 0n)));
+      // A group lists only under a host: without one it names no chat at all.
+      if (filter.hostKind === undefined) {
+        return [];
+      }
+      conditions.push(groupOf(this.orm, filter.hostKind, filter.chatId ?? 0n));
     }
     const search = filter.search;
     return this.orm
@@ -147,21 +152,14 @@ export class DictionaryStore {
 
   /**
    * The effective dictionary of one conversation's chat: every global entry plus
-   * the entries owned by that chat, in a stable order.
+   * the entries owned by that chat of that host, in a stable order.
    */
   effective(
+    hostKind: HostKind,
     chatId: bigint,
     options: { readonly enabledOnly: boolean } = { enabledOnly: true },
   ): DictionaryEntryRecord[] {
-    const conditions = [
-      or(
-        eq(dictionaryEntries.scope, 'global'),
-        and(
-          eq(dictionaryEntries.scope, 'group'),
-          inArray(dictionaryEntries.chatId, dictionaryChatIdScope(this.orm, chatId)),
-        ),
-      ),
-    ];
+    const conditions = [or(eq(dictionaryEntries.scope, 'global'), groupOf(this.orm, hostKind, chatId))];
     if (options.enabledOnly) {
       conditions.push(eq(dictionaryEntries.enabled, true));
     }
@@ -202,6 +200,7 @@ export class DictionaryStore {
       definition: normalized.definition,
       aliases: normalized.aliases,
       scope: normalized.scope,
+      hostKind: normalized.hostKind,
       chatId: normalized.chatId,
       enabled: normalized.enabled,
       revision: '1',
@@ -213,6 +212,7 @@ export class DictionaryStore {
       .values({
         id: record.id,
         scope: record.scope,
+        hostKind: record.hostKind,
         chatId: record.chatId,
         term: record.term,
         definition: record.definition,
@@ -242,6 +242,7 @@ export class DictionaryStore {
           definition: normalized.definition,
           aliasesJson: JSON.stringify(normalized.aliases),
           scope: normalized.scope,
+          hostKind: normalized.hostKind,
           chatId: normalized.chatId,
           enabled: normalized.enabled,
           revision: sql`${dictionaryEntries.revision} + 1`,

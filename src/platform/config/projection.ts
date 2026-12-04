@@ -13,7 +13,7 @@
  * intake settings are the section's own fields under a host-neutral name.
  */
 
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { telegramChatIdentity } from '../../store/chat-identity.ts';
 import { hostChatScope } from '../../store/host-scope.ts';
 import { chatMigrations, chats } from '../../store/schema/index.ts';
@@ -252,6 +252,50 @@ export function resolveChatConfig(config: RawConfig, orm: Orm, chat: ChatConfigR
       const unreachable: never = chat.hostKind;
       return unreachable;
     }
+  }
+}
+
+/**
+ * The native chat ids whose data belongs to one chat: the id itself and, on a
+ * host whose chats can be renumbered, every predecessor of it. A Telegram group
+ * that became a supergroup keeps data authored under its old id, so both ids
+ * name one chat; a chain (A to B to C) is followed to its start. A Snowflake
+ * never migrates and a room is addressed internally, so for those the chat is
+ * its own id and nothing else.
+ *
+ * The result is only meaningful beside the host: the same number on another
+ * host is another chat, and a caller reading by chat id filters on the host too.
+ */
+export function chatIdAliases(orm: Orm, host: HostKind, hostChatId: bigint): bigint[] {
+  switch (host) {
+    case 'telegram': {
+      const ids = [hostChatId];
+      const seen = new Set([hostChatId.toString()]);
+      let frontier = [hostChatId];
+      while (frontier.length > 0) {
+        const rows = orm
+          .select({ oldChatId: chatMigrations.oldChatId })
+          .from(chatMigrations)
+          .where(inArray(chatMigrations.newChatId, frontier))
+          .all();
+        frontier = [];
+        for (const row of rows) {
+          const key = row.oldChatId.toString();
+          if (seen.has(key)) {
+            continue;
+          }
+          seen.add(key);
+          ids.push(row.oldChatId);
+          frontier.push(row.oldChatId);
+        }
+      }
+      return ids;
+    }
+    case 'discord':
+    case 'playground':
+      return [hostChatId];
+    default:
+      return unreachableHostKind(host);
   }
 }
 

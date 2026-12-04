@@ -13,6 +13,7 @@ test('conflicts computed for a group scope include global entries but not other 
       definition: 'global',
       aliases: [],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
@@ -21,6 +22,7 @@ test('conflicts computed for a group scope include global entries but not other 
       definition: 'group A',
       aliases: [],
       scope: 'group',
+      hostKind: 'telegram',
       chatId: 123456789n,
       enabled: true,
     });
@@ -29,18 +31,19 @@ test('conflicts computed for a group scope include global entries but not other 
       definition: 'group B',
       aliases: [],
       scope: 'group',
+      hostKind: 'telegram',
       chatId: 999n,
       enabled: true,
     });
     const conflictsA = conflictGroups([
       ...dictionary.list({ scope: 'global' }),
-      ...dictionary.list({ scope: 'group', chatId: 123456789n }),
+      ...dictionary.list({ scope: 'group', hostKind: 'telegram', chatId: 123456789n }),
     ]);
     expect(conflictsA).toHaveLength(1);
     expect(conflictsA[0]?.entryIds).toHaveLength(2);
     const conflictsB = conflictGroups([
       ...dictionary.list({ scope: 'global' }),
-      ...dictionary.list({ scope: 'group', chatId: 999n }),
+      ...dictionary.list({ scope: 'group', hostKind: 'telegram', chatId: 999n }),
     ]);
     expect(conflictsB).toHaveLength(1);
     expect(conflictsB[0]?.entryIds).not.toEqual(conflictsA[0]?.entryIds);
@@ -61,6 +64,7 @@ test('a migrated group dictionary stays in scope after the chat becomes a superg
       definition: '迁移前写入',
       aliases: [],
       scope: 'group',
+      hostKind: 'telegram',
       chatId: OLD,
       enabled: true,
     });
@@ -69,6 +73,7 @@ test('a migrated group dictionary stays in scope after the chat becomes a superg
       definition: '迁移后写入',
       aliases: [],
       scope: 'group',
+      hostKind: 'telegram',
       chatId: NEW,
       enabled: true,
     });
@@ -77,6 +82,7 @@ test('a migrated group dictionary stays in scope after the chat becomes a superg
       definition: '不跨群',
       aliases: [],
       scope: 'group',
+      hostKind: 'telegram',
       chatId: OTHER,
       enabled: true,
     });
@@ -88,17 +94,17 @@ test('a migrated group dictionary stays in scope after the chat becomes a superg
 
     // Reads under the new ID see both the pre- and post-migration entries, and
     // never another group's.
-    const effective = dictionary.effective(NEW).map((entry) => entry.id);
+    const effective = dictionary.effective('telegram', NEW).map((entry) => entry.id);
     expect(effective).toContain(oldEntry.id);
     expect(effective).toContain(newEntry.id);
     expect(effective).not.toContain(otherEntry.id);
-    const listed = dictionary.list({ scope: 'group', chatId: NEW }).map((entry) => entry.id);
+    const listed = dictionary.list({ scope: 'group', hostKind: 'telegram', chatId: NEW }).map((entry) => entry.id);
     expect(listed.sort()).toEqual([oldEntry.id, newEntry.id].sort());
     // The old ID still resolves to the entries authored under it; the new ID is
     // the one that additionally inherits them. The other group's view stays
     // separate either way.
-    expect(dictionary.effective(OLD).map((entry) => entry.id)).toEqual([oldEntry.id]);
-    expect(dictionary.effective(OTHER).map((entry) => entry.id)).toEqual([otherEntry.id]);
+    expect(dictionary.effective('telegram', OLD).map((entry) => entry.id)).toEqual([oldEntry.id]);
+    expect(dictionary.effective('telegram', OTHER).map((entry) => entry.id)).toEqual([otherEntry.id]);
   } finally {
     store.close();
   }
@@ -116,6 +122,7 @@ test('the agent can update a pre-migration entry of its migrated chat but not an
       definition: 'v1',
       aliases: [],
       scope: 'group',
+      hostKind: 'telegram',
       chatId: OLD,
       enabled: true,
     });
@@ -124,6 +131,7 @@ test('the agent can update a pre-migration entry of its migrated chat but not an
       definition: '不可改',
       aliases: [],
       scope: 'group',
+      hostKind: 'telegram',
       chatId: OTHER,
       enabled: true,
     });
@@ -136,6 +144,7 @@ test('the agent can update a pre-migration entry of its migrated chat but not an
       store: dictionary,
       orm: store.orm,
       invocationId,
+      hostKind: 'telegram',
       chatId: NEW,
       privateChat: false,
     });

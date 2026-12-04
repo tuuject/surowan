@@ -285,6 +285,7 @@ export function configuredToolSchemaKeywords(
 export {
   allConfiguredChats,
   type ChatConfigRef,
+  chatIdAliases,
   configuredChatPath,
   configuredChats,
   type HostIntakeSettings,

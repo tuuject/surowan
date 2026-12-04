@@ -1,5 +1,6 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import Type from 'typebox';
+import type { HostKind } from '../../platform/im-host/identity.ts';
 import { finishToolCall, type Orm, startToolCall } from '../../store/store.ts';
 import { conflictGroups } from './conflicts.ts';
 import {
@@ -17,9 +18,9 @@ import { type DictionaryStore, dictionaryChatIdScope } from './store.ts';
  *
  * One row per entry, addressed by its own ID, so equal terms and aliases
  * coexist by design: the conflict report is a query, never a constraint. A
- * group entry names a Telegram chat ID, not `chats.id`, because an admin may
- * author entries for a configured chat before the bot has stored a message
- * from it.
+ * group entry names its host and that host's own chat ID, not `chats.id`,
+ * because an admin may author entries for a configured chat before the bot has
+ * stored a message from it, and two hosts may hand out the same number.
  */
 
 export type DictionaryScope = 'global' | 'group';
@@ -31,7 +32,9 @@ export interface DictionaryDraft {
   readonly definition: string;
   readonly aliases: readonly string[];
   readonly scope: DictionaryScope;
-  /** Telegram chat ID; required for `group`, forbidden for `global`. */
+  /** The host the chat belongs to; required for `group`, forbidden for `global`. */
+  readonly hostKind: HostKind | null;
+  /** The host-native chat ID; required for `group`, forbidden for `global`. */
   readonly chatId: bigint | null;
   readonly enabled: boolean;
 }
@@ -42,6 +45,7 @@ export interface DictionaryEntryRecord {
   readonly definition: string;
   readonly aliases: readonly string[];
   readonly scope: DictionaryScope;
+  readonly hostKind: HostKind | null;
   readonly chatId: bigint | null;
   readonly enabled: boolean;
   /** Optimistic-lock token echoed back through `If-Match` on writes. */
@@ -115,9 +119,11 @@ export interface DictionaryToolScope {
   readonly store: DictionaryStore;
   readonly orm: Orm;
   readonly invocationId: bigint;
-  /** Telegram chat ID of the running conversation. */
+  /** The host of the running conversation. */
+  readonly hostKind: HostKind;
+  /** The host-native chat ID of the running conversation. */
   readonly chatId: bigint;
-  /** A positive Telegram chat ID is a private chat, which can only read globals. */
+  /** A private chat (by the stored chat type, never the sign of an id) can only read globals. */
   readonly privateChat: boolean;
 }
 
@@ -166,8 +172,13 @@ function renderEntry(entry: DictionaryEntryRecord): object {
   };
 }
 
-function conflictWarning(store: DictionaryStore, chatId: bigint, entry: DictionaryEntryRecord): string | null {
-  const conflicts = conflictGroups(store.effective(chatId, { enabledOnly: false })).filter((conflict) =>
+function conflictWarning(
+  store: DictionaryStore,
+  hostKind: HostKind,
+  chatId: bigint,
+  entry: DictionaryEntryRecord,
+): string | null {
+  const conflicts = conflictGroups(store.effective(hostKind, chatId, { enabledOnly: false })).filter((conflict) =>
     conflict.entryIds.includes(entry.id),
   );
   return conflicts.length === 0
@@ -205,7 +216,9 @@ function createLookupTool(
         false,
       );
       try {
-        const entries = scope.privateChat ? scope.store.globalEntries() : scope.store.effective(scope.chatId);
+        const entries = scope.privateChat
+          ? scope.store.globalEntries()
+          : scope.store.effective(scope.hostKind, scope.chatId);
         const matches = entries.filter((entry) =>
           [entry.term, ...entry.aliases].some((value) =>
             input.terms.some((term) => dictionaryValueMatches(value, term)),
@@ -278,10 +291,11 @@ function createAddTool(scope: DictionaryToolScope): AgentTool<typeof AddDictiona
           definition: input.definition,
           aliases: input.aliases ?? [],
           scope: 'group',
+          hostKind: scope.hostKind,
           chatId: scope.chatId,
           enabled: true,
         });
-        const warning = conflictWarning(scope.store, scope.chatId, entry);
+        const warning = conflictWarning(scope.store, scope.hostKind, scope.chatId, entry);
         const text = `Saved entry ${entry.id} to this group's dictionary.${warning === null ? '' : ` ${warning}.`}`;
         finishToolCall(scope.orm, auditId, 'success', text, null, { startedAt, pendingOnly: true });
         return { content: [{ type: 'text' as const, text }], details: { id: entry.id } };
@@ -326,8 +340,9 @@ function createUpdateTool(
         // ID. Another group's entry (migrated or not) stays refused.
         if (
           current.scope !== 'group' ||
+          current.hostKind !== scope.hostKind ||
           current.chatId === null ||
-          !dictionaryChatIdScope(scope.orm, scope.chatId).some((id) => id === current.chatId)
+          !dictionaryChatIdScope(scope.orm, scope.hostKind, scope.chatId).some((id) => id === current.chatId)
         ) {
           throw new DictionaryError(
             'group_scope_required',
@@ -341,12 +356,13 @@ function createUpdateTool(
             definition: input.definition,
             aliases: input.aliases ?? [],
             scope: 'group',
+            hostKind: scope.hostKind,
             chatId: scope.chatId,
             enabled: current.enabled,
           },
           current.revision,
         );
-        const warning = conflictWarning(scope.store, scope.chatId, entry);
+        const warning = conflictWarning(scope.store, scope.hostKind, scope.chatId, entry);
         const text = `Updated entry ${entry.id}.${warning === null ? '' : ` ${warning}.`}`;
         finishToolCall(scope.orm, auditId, 'success', text, null, { startedAt, pendingOnly: true });
         return { content: [{ type: 'text' as const, text }], details: { id: entry.id } };

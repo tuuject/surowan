@@ -18,6 +18,7 @@ test('entry writes are revision-checked and never move scope', async () => {
       definition: 'v1',
       aliases: [],
       scope: 'group',
+      hostKind: 'telegram',
       chatId: 123456789n,
       enabled: true,
     });
@@ -25,7 +26,15 @@ test('entry writes are revision-checked and never move scope', async () => {
 
     const updated = dictionary.update(
       entry.id,
-      { term: '碗', definition: 'v2', aliases: ['bowl'], scope: 'group', chatId: 123456789n, enabled: false },
+      {
+        term: '碗',
+        definition: 'v2',
+        aliases: ['bowl'],
+        scope: 'group',
+        hostKind: 'telegram',
+        chatId: 123456789n,
+        enabled: false,
+      },
       '1',
     );
     expect(updated.revision).toBe('2');
@@ -36,7 +45,15 @@ test('entry writes are revision-checked and never move scope', async () => {
     expect(() =>
       dictionary.update(
         entry.id,
-        { term: '碗', definition: 'v3', aliases: [], scope: 'group', chatId: 123456789n, enabled: true },
+        {
+          term: '碗',
+          definition: 'v3',
+          aliases: [],
+          scope: 'group',
+          hostKind: 'telegram',
+          chatId: 123456789n,
+          enabled: true,
+        },
         '1',
       ),
     ).toThrowError(/dictionary_conflict/);
@@ -59,6 +76,7 @@ test('agent tools read the effective dictionary and only write the current group
       definition: 'Bot 的昵称',
       aliases: ['碗'],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
@@ -66,6 +84,7 @@ test('agent tools read the effective dictionary and only write the current group
       store: dictionary,
       orm: store.orm,
       invocationId,
+      hostKind: 'telegram',
       chatId: 123456789n,
       privateChat: false,
     });
@@ -85,7 +104,7 @@ test('agent tools read the effective dictionary and only write the current group
       new AbortController().signal,
     );
     const createdId = (added.details as { id: string }).id;
-    expect(dictionary.get(createdId)).toMatchObject({ scope: 'group', chatId: 123456789n });
+    expect(dictionary.get(createdId)).toMatchObject({ scope: 'group', hostKind: 'telegram', chatId: 123456789n });
 
     // A global entry cannot be modified through the tool.
     await expect(
@@ -127,6 +146,7 @@ test('a private chat can only read the global dictionary and cannot write', asyn
       definition: '属于某个群',
       aliases: [],
       scope: 'group',
+      hostKind: 'telegram',
       chatId: 123456789n,
       enabled: true,
     });
@@ -134,6 +154,7 @@ test('a private chat can only read the global dictionary and cannot write', asyn
       store: dictionary,
       orm: store.orm,
       invocationId,
+      hostKind: 'telegram',
       chatId: 123456789n,
       privateChat: true,
     });
@@ -160,20 +181,29 @@ test('CSV aliases escape literal pipes and backslashes, and import never dictate
 
   const drafts = parseDictionaryImport('csv', 'term,definition,aliases\n塑料碗,Bot 昵称,碗|塑料\n', {
     scope: 'group',
+    hostKind: 'telegram',
     chatId: 42n,
   });
   expect(drafts).toEqual([
-    { term: '塑料碗', definition: 'Bot 昵称', aliases: ['碗', '塑料'], scope: 'group', chatId: 42n, enabled: true },
+    {
+      term: '塑料碗',
+      definition: 'Bot 昵称',
+      aliases: ['碗', '塑料'],
+      scope: 'group',
+      hostKind: 'telegram',
+      chatId: 42n,
+      enabled: true,
+    },
   ]);
 
-  expect(() => parseDictionaryImport('jsonl', 'not json at all', { scope: 'global', chatId: null })).toThrowError(
-    /invalid_jsonl/,
-  );
+  expect(() =>
+    parseDictionaryImport('jsonl', 'not json at all', { scope: 'global', hostKind: null, chatId: null }),
+  ).toThrowError(/invalid_jsonl/);
   // A well-formed line with a missing definition is an entry error, not a syntax one.
-  expect(() => parseDictionaryImport('jsonl', '{"term":"a"}', { scope: 'global', chatId: null })).toThrowError(
-    /invalid_entry/,
-  );
-  expect(() => parseDictionaryImport('csv', 'definition\nonly\n', { scope: 'global', chatId: null })).toThrowError(
-    /invalid_csv_header/,
-  );
+  expect(() =>
+    parseDictionaryImport('jsonl', '{"term":"a"}', { scope: 'global', hostKind: null, chatId: null }),
+  ).toThrowError(/invalid_entry/);
+  expect(() =>
+    parseDictionaryImport('csv', 'definition\nonly\n', { scope: 'global', hostKind: null, chatId: null }),
+  ).toThrowError(/invalid_csv_header/);
 });

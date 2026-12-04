@@ -37,3 +37,23 @@ export function testDiscordConfigJsonc(
   return `${JSON.stringify(config, null, 2)}
 `;
 }
+
+/**
+ * Adds a `discord` section to a fixture that already has its `telegram` one, for
+ * the tests that need both hosts in one deployment. The channel id is a real
+ * Snowflake above 2^53; the token names a keychain entry nothing connects with.
+ */
+export function withDiscordSection(
+  config: FixtureConfig,
+  edit?: (section: NonNullable<DiscordOnlyFixtureConfig['discord']>) => void,
+): void {
+  const section: NonNullable<DiscordOnlyFixtureConfig['discord']> = {
+    token: { jar: 'discord' },
+    process_bot_messages: false,
+    bucket_window_seconds: 15,
+    admins: [TEST_DISCORD_ADMIN_ID],
+    chats: [{ id: TEST_DISCORD_CHANNEL_ID, instructions_file: 'chat-instructions.md' }],
+  };
+  edit?.(section);
+  (config as FixtureConfig & { discord?: typeof section }).discord = section;
+}

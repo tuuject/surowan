@@ -211,15 +211,15 @@ Alarm 是 `plugin_id = 'alarm'` 的任务投影。`long_tasks.created_by_user_id
 
 ### dictionary_entries（迁移 034）
 
-辞典词条表。作用域为 `global`（所有 Telegram 会话可读；辞典插件只在 Telegram 宿主生效，Playground 房间没有辞典工具，也没有辞典注入）或 `group`（归属一个 Telegram Chat，同群 Forum Topic 共用）：
+辞典词条表（迁移 `073` 加了 `host_kind`）。作用域为 `global`（所有配置型宿主的会话可读；辞典插件在 Telegram 与 Discord 生效，Playground 房间没有辞典工具，也没有辞典注入）或 `group`（归属一个宿主的一个 Chat，同群 Forum Topic 共用）：
 
 - `id` 是 `dic_` 前缀的独立主键；词条不依赖 `term`，因此同名/同别名可以共存，冲突检测是一次查询而不是约束。
-- `chat_id` 存的是 **Telegram chat ID**，不是 `chats.id`：一个群词条可以在 Bot 收到该群第一条消息之前就存在（例如刚加入 allowlist 的群）。`CHECK` 保证 `global` 无 `chat_id`、`group` 有 `chat_id`。
+- `host_kind` 与 `chat_id` 一起标识群词条的归属，`chat_id` 存的是**宿主原生的 chat ID**（Telegram chat ID 或 Discord channel Snowflake），不是 `chats.id`：一个群词条可以在 Bot 收到该群第一条消息之前就存在（例如刚加入 allowlist 的群）。两个宿主可能发出数值相同的 ID，所以每次读写、归属检查都同时带 `host_kind`，靠数值范围区分宿主是被禁止的做法。`CHECK` 保证 `global` 的 `host_kind` 与 `chat_id` 都为空、`group` 两者都非空。迁移 `073` 因 CHECK 要改而重建了表：既有群词条的 `host_kind` 回填为 `telegram`，全局词条保持 NULL；`chat_migrations` 的别名链只对 Telegram 沿用（Snowflake 不会迁移），见 `src/platform/config/projection.ts` 的 `chatIdAliases`。
 - `aliases_json` 是去重后的字符串数组（`json_valid` 兜底）；`term` / `definition` 的长度有 `CHECK`，Tool Schema 与 Admin API 先校验。
 - `enabled` 为 0 的词条不参与查询与自动注入，但保留历史；`revision` 是词条自己的乐观锁 token，每次写入递增，Admin 的 `If-Match` 用它防止旧表单覆盖并发修改。Agent 的 `update_dictionary_entry` 不接收 revision：它在同一次调用里读出词条后立刻以当时的 `revision` 写回，因此会覆盖模型看到该词条之后 Admin 做的修改。
-- 索引 `dictionary_entries_scope_idx`（scope, chat_id, id）与 `dictionary_entries_term_idx`（scope, chat_id, term）前者支撑按作用域列举；term/alias 匹配是区分大小写的字面子串，只折叠汉字与 ASCII 字母／数字交界处的水平空白（语义见 [dictionary.md](dictionary.md#匹配冲突和注入)），在 JS 中完成（`src/plugins/dictionary/match.ts` 的 `dictionaryTextMatches`），不走 term 索引。
+- 索引 `dictionary_entries_scope_idx`（scope, host_kind, chat_id, id）与 `dictionary_entries_term_idx`（scope, host_kind, chat_id, term）前者支撑按作用域列举；term/alias 匹配是区分大小写的字面子串，只折叠汉字与 ASCII 字母／数字交界处的水平空白（语义见 [dictionary.md](dictionary.md#匹配冲突和注入)），在 JS 中完成（`src/plugins/dictionary/match.ts` 的 `dictionaryTextMatches`），不走 term 索引。
 
-`purgeExpiredData` 不清理词条：辞典是人工维护的数据，不随在线保留窗口过期；删除只能经 Admin（单条删除 `deleteDictionaryEntry` 与融合确认时删除来源，都在 `src/plugins/dictionary/admin.ts`），Agent 工具只有查询、新增与修改。表由核心 schema 持有（`store/schema/` + 迁移 034），使用它的 `dictionary` 插件（[src/plugins/dictionary/](../src/plugins/dictionary/)）不自带表定义；把表迁进插件需要单独设计迁移排序、备份与保留。
+`purgeExpiredData` 不清理词条：辞典是人工维护的数据，不随在线保留窗口过期；删除只能经 Admin（单条删除 `deleteDictionaryEntry` 与融合确认时删除来源，都在 `src/plugins/dictionary/admin.ts`），Agent 工具只有查询、新增与修改。表由核心 schema 持有（`store/schema/` + 迁移 034、073），使用它的 `dictionary` 插件（[src/plugins/dictionary/](../src/plugins/dictionary/)）不自带表定义；把表迁进插件需要单独设计迁移排序、备份与保留。
 
 ### 系统警告（迁移 045）
 

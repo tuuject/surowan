@@ -21,7 +21,7 @@ export const DICTIONARY_BLOCK_CLOSE = '</untrusted_dictionary>';
 
 /**
  * Both patterns are anchored to whole lines, and the tag must be the leading
- * token of its line. Every Telegram-controlled line in the transcript is
+ * token of its line. Every sender-controlled line in the transcript is
  * indented two spaces (`formatSnapshot`), while the runtime writes the block
  * envelope and each entry line with no indentation — so untrusted text cannot
  * forge a block, a closing line, or a `- [dic_… rN]` tag that would make the
@@ -152,7 +152,7 @@ export function resolveDictionaryInjectionMode(
 
 /**
  * The dictionary's context injector: an untrusted block of dictionary entries
- * placed between the sticker catalog and the Telegram history. `off` injects
+ * placed between the sticker catalog and the chat history. `off` injects
  * nothing. `on_demand` matches the exact term/alias strings of the messages
  * this batch carries; `aggressive` preloads the whole effective dictionary.
  * Either way the block is trimmed to the remaining context budget after the
@@ -163,9 +163,9 @@ export function resolveDictionaryInjectionMode(
 export function createDictionaryInjector(): ContextInjector {
   return {
     name: 'dictionary',
-    // Dictionary scopes are Telegram chats; a room has no chat entry to scope
+    // Dictionary scopes are configured chats; a room has no chat entry to scope
     // entries by, and its chat id is internal, so it must not be read as one.
-    hosts: ['telegram'],
+    hosts: ['telegram', 'discord'],
     *collect(text: string): Generator<string> {
       for (const [id, revision] of collectInjectedDictionary(text)) {
         yield dictionaryEntrySignature({ id, revision });
@@ -194,7 +194,7 @@ export function createDictionaryInjector(): ContextInjector {
       const store = new DictionaryStore(input.orm);
       // A private chat can only read the global dictionary; a group sees global
       // plus its own chat's entries, never another group's.
-      const effective = input.privateChat ? store.globalEntries() : store.effective(input.hostChatId);
+      const effective = input.privateChat ? store.globalEntries() : store.effective(input.hostKind, input.hostChatId);
       const candidates =
         mode === 'aggressive'
           ? notYetInjected(effective, input.carried)

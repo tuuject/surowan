@@ -6,6 +6,7 @@ import {
   DictionaryError,
   normalizeAliases,
 } from './match.ts';
+import type { HostKind } from '../../platform/im-host/identity.ts';
 import type { DictionaryDraft, DictionaryEntryRecord, DictionaryScope } from './tools.ts';
 
 /**
@@ -237,7 +238,7 @@ export function parseDictionaryJsonl(content: string): ParsedDictionaryEntry[] {
 export function parseDictionaryImport(
   format: DictionaryFormat,
   content: string,
-  target: { readonly scope: DictionaryScope; readonly chatId: bigint | null },
+  target: { readonly scope: DictionaryScope; readonly hostKind: HostKind | null; readonly chatId: bigint | null },
 ): DictionaryDraft[] {
   if (content.length > MAX_IMPORT_CHARS) {
     fail('import_too_large', `Import content exceeds ${MAX_IMPORT_CHARS} characters`);
@@ -246,10 +247,10 @@ export function parseDictionaryImport(
   if (parsed.length > MAX_IMPORT_ENTRIES) {
     fail('import_too_large', `Import exceeds ${MAX_IMPORT_ENTRIES} entries`);
   }
-  if (target.scope === 'global' && target.chatId !== null) {
+  if (target.scope === 'global' && (target.chatId !== null || target.hostKind !== null)) {
     fail('invalid_scope', 'A global import cannot name a chat');
   }
-  if (target.scope === 'group' && target.chatId === null) {
+  if (target.scope === 'group' && (target.chatId === null || target.hostKind === null)) {
     fail('chat_required', 'A group import must name its chat');
   }
   return parsed.map((entry, index) => {
@@ -273,7 +274,15 @@ export function parseDictionaryImport(
         fail('invalid_alias', `Entry ${index + 1}: alias is too long`);
       }
     }
-    return { term, definition, aliases, scope: target.scope, chatId: target.chatId, enabled: entry.enabled };
+    return {
+      term,
+      definition,
+      aliases,
+      scope: target.scope,
+      hostKind: target.hostKind,
+      chatId: target.chatId,
+      enabled: entry.enabled,
+    };
   });
 }
 
@@ -313,7 +322,17 @@ export function encodeDictionaryExport(format: DictionaryFormat, entries: readon
   return format === 'csv' ? encodeDictionaryCsv(entries) : encodeDictionaryJsonl(entries);
 }
 
-export function exportFileName(scope: DictionaryScope, chatId: bigint | null, format: DictionaryFormat): string {
-  const suffix = scope === 'group' && chatId !== null ? `-${chatId.toString()}` : '';
+/**
+ * The download name. `hostName` is the host to spell into a group's name, or
+ * null for the names that predate a second host, which stay as they were.
+ */
+export function exportFileName(
+  scope: DictionaryScope,
+  chatId: bigint | null,
+  format: DictionaryFormat,
+  hostName: HostKind | null = null,
+): string {
+  const host = hostName === null ? '' : `-${hostName}`;
+  const suffix = scope === 'group' && chatId !== null ? `${host}-${chatId.toString()}` : '';
   return `dictionary-${scope}${suffix}.${format}`;
 }

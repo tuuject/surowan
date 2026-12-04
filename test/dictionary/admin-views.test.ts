@@ -25,6 +25,7 @@ test('admin import previews, then writes in one batch without overwriting by nam
         definition: 'Imported',
         aliases: ['碗', '塑料'],
         scope: 'global',
+        host_kind: null,
         chat_id: null,
         enabled: true,
       },

@@ -140,15 +140,18 @@ export const adminClientNonces = sqliteTable(
 );
 
 /**
- * Dictionary entries. `chat_id` is the Telegram chat ID (not `chats.id`), so a
- * group entry can exist for a configured chat before its first stored message.
- * Duplicate terms and aliases are legal; the conflict report is a query.
+ * Dictionary entries. A group entry names its chat by the host and the host's
+ * own chat id (not `chats.id`), so it can exist for a configured chat before
+ * its first stored message and two hosts that hand out the same number keep
+ * separate dictionaries. A global entry has neither. Duplicate terms and
+ * aliases are legal; the conflict report is a query.
  */
 export const dictionaryEntries = sqliteTable(
   'dictionary_entries',
   {
     id: text('id').primaryKey(),
     scope: text('scope').notNull(),
+    hostKind: text('host_kind'),
     chatId: sqliteBigInt('chat_id'),
     term: text('term').notNull(),
     definition: text('definition').notNull(),
@@ -166,9 +169,9 @@ export const dictionaryEntries = sqliteTable(
     check('dictionary_entries_enabled_check', sql`enabled IN (0, 1)`),
     check(
       'dictionary_entries_scope_chat_check',
-      sql`(scope = 'global' AND chat_id IS NULL) OR (scope = 'group' AND chat_id IS NOT NULL)`,
+      sql`(scope = 'global' AND host_kind IS NULL AND chat_id IS NULL) OR (scope = 'group' AND host_kind IS NOT NULL AND chat_id IS NOT NULL)`,
     ),
-    index('dictionary_entries_scope_idx').on(t.scope, t.chatId, t.id),
-    index('dictionary_entries_term_idx').on(t.scope, t.chatId, t.term),
+    index('dictionary_entries_scope_idx').on(t.scope, t.hostKind, t.chatId, t.id),
+    index('dictionary_entries_term_idx').on(t.scope, t.hostKind, t.chatId, t.term),
   ],
 );
