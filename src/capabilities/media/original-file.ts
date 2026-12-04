@@ -4,6 +4,7 @@ import Type from 'typebox';
 import { Compile } from 'typebox/compile';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { parseHostKind, unreachableHostKind } from '../../platform/im-host/identity.ts';
+import { mediaTooLargeText } from './download.ts';
 import { MAX_DOWNLOAD_BYTES } from './image.ts';
 import { createWorkDirectory, type MediaImageInputDeps, selectMediaRow } from './image-input.ts';
 
@@ -25,7 +26,7 @@ export async function readOriginalFile(
     throw new Error('Media is unavailable as a file');
   }
   if (media.fileSize !== null && media.fileSize > BigInt(MAX_DOWNLOAD_BYTES)) {
-    throw new Error('Telegram media exceeds 20 MB');
+    throw new Error(mediaTooLargeText(media.hostKind));
   }
   const mime = media.mimeType ?? 'image/jpeg';
   const fileName = documentName(media.telegramJson) ?? `${media.kind}-${media.id.toString()}`;

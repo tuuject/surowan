@@ -10,7 +10,7 @@ import { ToolError } from '../../platform/tool-error.ts';
 import { media as mediaTable } from '../../store/schema/index.ts';
 import type { BusinessStore, Orm } from '../../store/store.ts';
 import type { LocalAssetResolver } from './index.ts';
-import { type MediaDownloader, MediaTooLargeError } from './download.ts';
+import { type MediaDownloader, mediaTooLarge, mediaTooLargeText } from './download.ts';
 import { MAX_DOWNLOAD_BYTES, type NormalizedImage, normalizeImage, prepareMediaImage } from './image.ts';
 
 /**
@@ -100,7 +100,7 @@ export async function prepareImageBytes(
     );
   }
   if (media.fileSize !== null && media.fileSize > BigInt(MAX_DOWNLOAD_BYTES)) {
-    throw new MediaTooLargeError();
+    throw mediaTooLarge(media.hostKind);
   }
   const temporaryDirectory = await createWorkDirectory(deps.configStore, 'gen-input-');
   try {
@@ -137,7 +137,7 @@ export async function loadDirectImages(
         throw new Error('Direct image is unavailable');
       }
       if (media.fileSize !== null && media.fileSize > BigInt(MAX_DOWNLOAD_BYTES)) {
-        throw new Error('Telegram media exceeds 20 MB');
+        throw new Error(mediaTooLargeText(media.hostKind));
       }
       const imageDirectory = join(temporaryDirectory, String(index));
       await mkdir(imageDirectory, { mode: 0o700 });

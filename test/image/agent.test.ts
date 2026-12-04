@@ -192,7 +192,7 @@ test.each([
     const secrets = new SecretStore();
     const download = vi.fn(async (_fileId: string, destination: string) => {
       if (downloadedImage === undefined) {
-        throw new MediaTooLargeError();
+        throw new MediaTooLargeError('Telegram');
       }
       await writeFile(destination, downloadedImage);
     });
