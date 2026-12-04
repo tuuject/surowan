@@ -43,6 +43,8 @@ Surowan 目前有两个 `HostKind`：`telegram` 与 `playground`。用户希望�
 25. Playground 房间也加 `[Playground]` 前缀。
 26. Discord 贴纸（至少在 Phase 1）不支持。
 27. `proactive_reply` 与 Decisions 入场闸门（`decision_gate`）不进 Phase 1。
+28. 命令的可见范围按[执行与回复](#执行与回复)里的表划分：`pause`、`resume`、`cut_topic`、`rebuild_context`、`model`、`effort` 公开，`help`、`status`、`whoami`、`ignoreme`、`unignoreme` 仅调用者可见。
+29. 命令被拒绝时（权限不足、频道不在白名单、调用者被忽略），拒绝提示一律仅调用者可见。
 
 ## 范围
 
@@ -849,9 +851,9 @@ Admin 的 Invocation 媒体读取器（`src/ingress/admin/invocation-media.ts:13
 
 ## 未经确认的推断
 
-讨论中提出的决策点都已得到用户的明确答复，见[已确认](#已确认)。仍未经用户逐条确认的只有[命令回复的可见范围](#执行与回复)里 AI 在用户决定之上的两处延伸：各命令具体归入哪一类（表中的划分），以及拒绝提示一律仅调用者可见。
+讨论中提出的决策点都已得到用户的明确答复，见[已确认](#已确认)，目前没有待用户拍板的项。
 
-除此之外，各章节里的实现做法（表结构、改动点、测试清单等）是 AI 的设计，用户没有逐条审核。
+各章节里的实现做法（表结构、改动点、测试清单等）是 AI 的设计，用户没有逐条审核。
 
 ### 入场闸门之后接入时的参考
 
