@@ -59,7 +59,7 @@ node src/cli.ts doctor --config dev-data/config.jsonc
 
 - 包管理器为 pnpm（`pnpm-lock.yaml`）；运行时为 Node.js ≥24，测试运行器为 vitest（`pnpm test`），CLI 入口为 `node src/cli.ts …`。
 - `pnpm run manual:prepare`：从 `apps/docs/content/en/docs` 打包英文用户手册 Markdown 与索引到 `src/manual/`，中文正文在 `apps/docs/content/zh/docs`、不进镜像（gitignored，Docker 构建自动执行）；未生成时 Bot 仍可启动，但文档能力退化为 `unknown_space`，`doctor` 判为失败。
-- `pnpm run skills:sync`：把 `skills/` 下的仓库 Skill 软链接进 `.agents/skills/`、`.claude/skills/`（均 gitignored），并按 `package.json` 的 `skills` 字段安装锁定版本的外部 Skill（哈希记入 `skills-lock.json`）。`pnpm install` 时由 `postinstall` 自动执行；何时跳过、何时必须手动运行见 [Coding Agent Skills](#coding-agent-skills)。
+- `pnpm run skills:sync`：用官方 `skills` CLI 安装 `skills/` 下的仓库 Skill 与 `package.json` 的 `skills` 字段锁定的外部 Skill（装进 `.agents/skills/`、`.claude/skills/`，均 gitignored；哈希记入 `skills-lock.json`）。`pnpm install` 不再自动执行；何时要手动运行见 [Coding Agent Skills](#coding-agent-skills)。
 - `pnpm run check`：严格 TypeScript 检查（runtime/Admin/docs）；文档检查前会准备被忽略的版本元数据、字段参考和示例，不输出编译 JS。
 - `pnpm test`：运行全部行为测试。
 - `pnpm run lint` / `pnpm run lint:fix`：Biome 检查与格式校验；`lint` 只读，CI 中由 `docker.yml` 与 `docs.yml` 的 `verify` job 运行（`npm.yml`、`deploy.yml`、`docs-screenshots.yml` 不跑），`lint:fix` 写回文件后仍需重跑 `lint`。
@@ -78,16 +78,15 @@ node src/cli.ts doctor --config dev-data/config.jsonc
 
 仓库根目录的 `skills/<name>/` 是仓库发布的 Coding Agent Skill，有两类：`surowan-dev-*`（如 `surowan-dev-deploy-production`）供开发本仓库时使用；`surowan-mcp` 与 `surowan-utils` 供外部 Agent 分别经 MCP Server 与 `surowan-utils` CLI 操作已部署的实例。它们都与 Bot 运行时的 System Skills（`src/system-resources/skills/`、插件目录下的 `skills/`）无关。Docker 镜像会整份复制 `skills/`：AdminServer 的 `/mcp` 在运行时读取其中的 `skills/surowan-mcp` 并发布（`src/ingress/admin/mcp/index.ts` 的 `SKILL_ROOT`）。外部使用者可以直接 `npx skills add tuuject/surowan`（或完整 GitHub URL，`--skill <name>` 只装其中一个）安装。
 
-本地 checkout 由 `scripts/skills-sync.ts` 安装：`pnpm install` 实际安装依赖时作为 root `postinstall` 自动运行，也可以手动执行 `pnpm run skills:sync`。
+`pnpm run skills:sync` 就是两条官方 `skills` CLI（[vercel-labs/skills](https://github.com/vercel-labs/skills)，精确锁版本的 devDependency）命令：`skills add ./skills -y -a universal claude-code` 装仓库 Skill，`skills experimental_sync -y --agent claude-code --include .` 装外部 Skill。`pnpm install` 不再安装 Skill——新 checkout/worktree 装完依赖后要手动运行一次。
 
-- 仓库 Skill：`skills/` 下每个含 `SKILL.md` 的目录以相对软链接挂到 `.agents/skills/<name>`（Codex 等读取的通用目录）与 `.claude/skills/<name>`，修改 Skill 内容即时生效；Skill 删除或改名后脚本清理旧链接。目标不是 `skills/` 的既有条目一律不碰，只报告冲突。
-- 外部 Skill：在 `package.json` 的 `skills` 字段声明（语法见 [skills 字段规范](https://github.com/antfu/skills-npm/blob/main/SPEC.md)），必须用 `ref` 锁定 tag（CLI 以 `git clone --branch` 拉取，不认 commit hash）。精确锁版本的 devDependency `skills`（[vercel-labs/skills](https://github.com/vercel-labs/skills) CLI）以 `experimental_sync --include .` 把它们装进 `.agents/skills/`，再链接到 `.claude/skills/`，内容哈希写入 `skills-lock.json`。它只同步该字段声明的 Skill，不链接 npm 依赖自带的 Skill，并关闭 CLI 遥测。已安装且 `ref` 未变时不联网；改 `ref` 会重新安装，删掉条目会清理对应 Skill。
+- 仓库 Skill：`skills/` 下每个含 `SKILL.md` 的目录被**复制**到 `.agents/skills/<name>`（canonical，Codex 等读取的通用目录），`.claude/skills/<name>` 是指向 canonical 的软链接；内容哈希以 `sourceType: "local"`、`source: "./skills"` 记入 `skills-lock.json`。复制不是活链接——改了 `skills/` 后要重跑 `pnpm run skills:sync`，并把 SKILL 改动与 `skills-lock.json` 的哈希变化一起提交。`add` 不清理已删除或改名的仓库 Skill，用 `pnpm exec skills remove <name> -y` 从 `.agents/skills/`、`.claude/skills/` 和锁里一并移除。
+- 同时指定 `universal` 与 `claude-code` 两个 agent 才会有 canonical + 软链结构；只传一个目标目录时 CLI 会退化为直接复制进该目录、跳过 `.agents/skills/`。
+- 外部 Skill：在 `package.json` 的 `skills` 字段声明（语法见 [skills 字段规范](https://github.com/antfu/skills-npm/blob/main/SPEC.md)），必须用 `ref` 锁定 tag（CLI 以 `git clone --branch` 拉取，不认 commit hash；`skills` 字段不接受本地路径，仓库 Skill 只能走 `skills add`）。`experimental_sync` 把它们装进 `.agents/skills/` 再链接到 `.claude/skills/`，内容哈希写入 `skills-lock.json`；它只同步该字段声明的 Skill，不链接 npm 依赖自带的 Skill，也不碰 `skills add` 装的条目。已安装且 `ref` 未变时不联网；改 `ref` 会重新安装，删掉条目会清理对应 Skill。
 - tuuject 各项目共用的开发流程 Skill（`tuu-create-feature` 的 worktree 开发、交付与 PR review，`tuu-review-design-prd` 的 PRD 审阅）来自 [tuuject/skills](https://github.com/tuuject/skills)，按外部 Skill 声明。它们只定流程，本仓库的验证命令、提交与 PR 约定仍以 AGENTS.md 为准；要改流程本身去那个仓库改，发新 tag 后在这里更新 `ref`。
 - `.agents/skills/` 与 `.claude/skills/` 是生成目录，已 gitignore；`skills-lock.json` 随 `skills` 字段一起提交。`ref` 没变而哈希变了，说明上游改写了 tag，先审查再提交。
-- 作为 `postinstall` 运行时，CI 环境（`CI` 非空且不为 `0`/`false`）或没有 `.git` 的目录（Docker 构建上下文、源码包）直接跳过；GitHub 不可达、条目被占用等问题只打印警告，不让 `pnpm install` 失败。手动的 `pnpm run skills:sync` 总会执行，有问题时以非零码退出。
-- pnpm 在依赖已是最新时不运行 `postinstall`。只改了 `skills` 字段、新增了仓库 Skill，或在设置了 `CI` 的 Agent 环境里装依赖后，都要手动运行 `pnpm run skills:sync`。
 - 个人使用的 Skill 用 `npx skills add -g` 装到用户目录；在仓库内不加 `-g` 安装会改写共享的 `skills-lock.json`。
-- 不要删除或手改 `skills-lock.json` 来「重新生成」：CLI 只覆盖锁里有记录的目录，`.agents/skills/<name>` 还在而锁里没有它时，该 Skill 会被跳过（只有一行 `Skipped` 警告，CLI 退出码仍是 0），锁文件从此比 `skills` 字段少一条。这样的锁一旦提交，每个新 checkout 都会装上那个 Skill 并出现 `skills-lock.json` 的 diff。脚本在同步后检查这种目录并报告为问题；处理办法是删掉那个目录再运行 `pnpm run skills:sync`，锁补全后再提交。
+- 不要删除或手改 `skills-lock.json` 来「重新生成」：CLI 只覆盖锁里有记录的目录，`.agents/skills/<name>` 还在而锁里没有它时，该 Skill 会被跳过（只有一行 `Skipped` 警告，CLI 退出码仍是 0），锁文件从此比 `skills` 字段少一条。这样的锁一旦提交，每个新 checkout 都会装上那个 Skill 并出现 `skills-lock.json` 的 diff。处理办法是删掉那个目录再运行 `pnpm run skills:sync`，锁补全后再提交。
 - 安装输出里的 `Agent skills awaiting approval` 来自 pnpm 自己对依赖包内 Skill 的审批（`pnpm approve`），与本机制无关；未经审查不要批准。
 
 ## 启动与停止
@@ -395,7 +394,7 @@ node src/cli.ts backup --config dev-data/config.jsonc
 
 镜像结构（`Dockerfile`，三个阶段都基于 `node:24-bookworm-slim`）：
 
-- assets 阶段以 `--platform=$BUILDPLATFORM` 在构建机自身架构上运行：先只复制 manifest、lockfile、patches 与 `scripts/skills-sync.ts`、`scripts/git-hooks.ts`（root `postinstall` 要用；构建上下文没有 `.git`，它们直接跳过），再 `pnpm install --frozen-lockfile` → `pnpm run admin:build`、`pnpm --filter @surowan/image-service build` 与 `pnpm --filter @surowan/admin-surface build` → `node scripts/manual-prepare.ts` 把用户手册 Markdown 打包到 `src/manual/`。这些产物都是与架构无关的 JS/Markdown；放在目标架构下跑时，arm64 要在 QEMU 里重做一遍，admin 构建比 amd64 慢约十倍。
+- assets 阶段以 `--platform=$BUILDPLATFORM` 在构建机自身架构上运行：先只复制 manifest、lockfile、patches 与 `scripts/git-hooks.ts`（root `postinstall` 要用；构建上下文没有 `.git`，它直接跳过），再 `pnpm install --frozen-lockfile` → `pnpm run admin:build`、`pnpm --filter @surowan/image-service build` 与 `pnpm --filter @surowan/admin-surface build` → `node scripts/manual-prepare.ts` 把用户手册 Markdown 打包到 `src/manual/`。这些产物都是与架构无关的 JS/Markdown；放在目标架构下跑时，arm64 要在 QEMU 里重做一遍，admin 构建比 amd64 慢约十倍。
 - builder 阶段按目标架构运行：先 `pnpm fetch --prod` 把生产依赖按 lockfile 预取进 pnpm store（该层输入只有根 `package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml` 与 `patches/`，源码变更而这些文件不变时整层命中缓存），再 `COPY . .` 复制源码、从 assets 取回 `apps/admin-next/dist/`、`packages/image-service/dist/`、`packages/admin-surface/dist/` 与 `src/manual/`，删掉 `apps/docs` 后以 `pnpm install --prod --frozen-lockfile --ignore-scripts --offline` 只从 store 链接 `node_modules`——`--offline` 保证不再下载；原生模块由 pnpm 按目标平台解析预编译包（better-sqlite3 自带 prebuilds 且构建脚本被 `pnpm-workspace.yaml` 拒绝）；`--ignore-scripts` 跳过 image-service 依赖 tsc 的 prepare，所以它的 `dist/` 必须先在 assets 构建；整个阶段不运行任何编译，故不预置 C 工具链。`.dockerignore` 只排除根 `node_modules`、`apps/admin-next/node_modules` 与 `apps/docs/node_modules`，不排除 `packages/*/node_modules`：干净检出（如 CI）里 install 之前不存在 `packages/*/node_modules`（fetch 只写 store 与根 `node_modules/.pnpm`）；本地已安装过依赖的检出里，这些目录会随 `COPY . .` 进入 builder 阶段。
 - runtime 阶段用 apt 装 `ffmpeg`（含 `ffprobe`）、`python3` 与 `gosu`，再 pip 装 `lottie`；因此**不需要**在宿主机准备任何媒体依赖。
 - runtime 阶段设置 `ENV SUROWAN_OFFICIAL_IMAGE=1`，用来标记官方镜像。Admin Panel 登录页据此显示 `docker compose exec … pairing create --web` 的完整命令；自建镜像没有这个标记，只显示通用提示，见 [admin-panel.md](admin-panel.md#认证)。
