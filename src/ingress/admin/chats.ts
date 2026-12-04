@@ -10,6 +10,7 @@ import type {
   TelegramSectionConfig,
 } from '../../platform/config/index.ts';
 import type { ConfigEdit } from '../../platform/config/write.ts';
+import type { HostKind } from '../../platform/im-host/identity.ts';
 import { resolveProactiveReply } from '../../platform/proactive-reply.ts';
 import { supportedThinkingLevels } from '../../platform/thinking-levels.ts';
 import type { BusinessStore } from '../../store/store.ts';
@@ -279,21 +280,62 @@ export async function deleteTelegramChatData(
   return true;
 }
 
+/** The `group_memory` of one configured chat entry, whichever host's section it came from. */
+type FileGroupMemory = NonNullable<FileChat['group_memory']>;
+
+/**
+ * A host's configured chats as the file writes them, with the section name every
+ * edit path starts with. A host whose chats are not configured has no section.
+ */
+function hostFileChats(
+  file: FileConfig,
+  host: HostKind,
+): {
+  readonly section: 'telegram' | 'discord';
+  readonly chats: readonly { readonly id: number | string; readonly group_memory?: FileGroupMemory | undefined }[];
+} {
+  switch (host) {
+    case 'telegram':
+      return { section: 'telegram', chats: fileChats(file) };
+    case 'discord':
+      return { section: 'discord', chats: file.discord?.chats ?? [] };
+    case 'playground':
+      throw new AdminQueryError('invalid_host', 'A Playground room has no configured chat entry');
+    default: {
+      const unreachable: never = host;
+      return unreachable;
+    }
+  }
+}
+
 /**
  * Edits only the Chat's `group_memory` section, preserving every other field.
  * An omitted optional field keeps its stored value; `idle_minutes: null` and
  * `thirty_hour_clock: 'off'` remove theirs, restoring the default.
+ *
+ * The chat is found in its own host's section by the id the file spells it with
+ * (a number for Telegram, a string for Discord), so one host's id can never
+ * address the other's entry.
  */
-export function updateChatGroupMemory(file: FileConfig, id: number, body: GroupMemoryBody): ConfigEdit[] {
-  const index = chatIndex(file, id);
-  const current = fileChats(file)[index]?.group_memory;
+export function updateChatGroupMemory(
+  file: FileConfig,
+  host: HostKind,
+  id: bigint,
+  body: GroupMemoryBody,
+): ConfigEdit[] {
+  const { section, chats: configured } = hostFileChats(file, host);
+  const index = configured.findIndex((chat) => BigInt(chat.id) === id);
+  if (index < 0) {
+    throw new AdminQueryError('chat_not_found', `Chat ${id} is not configured in the file`, 404);
+  }
+  const current = configured[index]?.group_memory;
   const next = {
     enabled: body.enabled,
     idle_minutes: body.idle_minutes === null ? undefined : (body.idle_minutes ?? current?.idle_minutes),
     thirty_hour_clock:
       body.thirty_hour_clock === 'off' ? undefined : (body.thirty_hour_clock ?? current?.thirty_hour_clock),
   };
-  const path = ['telegram', 'chats', index, 'group_memory'];
+  const path = [section, 'chats', index, 'group_memory'];
   if (current === undefined) {
     return [
       {

@@ -26,7 +26,7 @@ export function candidateChats(store: BusinessStore, config: RawConfig): GroupMe
   return candidates;
 }
 
-/** Foreground Telegram work that must finish before the live lane proceeds. */
+/** Foreground work that must finish before the live lane proceeds. */
 export function isChatBusy(store: BusinessStore, chatId: bigint): boolean {
   return (
     store.orm

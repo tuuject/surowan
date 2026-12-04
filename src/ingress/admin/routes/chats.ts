@@ -10,6 +10,7 @@ import type { SecretStore } from '../../../platform/secrets.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import { telegramChatIdentity } from '../../../store/chat-identity.ts';
 import { json, readJsonObject, requiredRevision, revisionRequired } from '../http.ts';
+import { DEFAULT_ADMIN_HOST, parseHostChatId, parseHostFilter } from '../audit/shared.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
 import {
   abortInvocationsLeavingModel,
@@ -95,6 +96,16 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
     let switchedFrom: { readonly before: RuntimeConfiguration; readonly chatId: number } | undefined;
     if (request.method === 'POST') {
       edits = createChat(loaded.fileConfig, parseCreateChat(await readJsonObject(request)));
+    } else if (request.method === 'PUT' && segments[2] === 'group-memory') {
+      // The one per-Chat write that names its host: `?host=` says whose section the
+      // Chat is in, and the id has to be a chat id of that host. Telegram by default.
+      const host = parseHostFilter(new URL(request.url).searchParams.get('host')) ?? DEFAULT_ADMIN_HOST;
+      edits = updateChatGroupMemory(
+        loaded.fileConfig,
+        host,
+        parseHostChatId(host, segments[1] ?? '', 'chat_id'),
+        parseGroupMemory(await readJsonObject(request)),
+      );
     } else {
       const id = parseChatId(segments[1] ?? '');
       if (request.method === 'DELETE') {
@@ -110,8 +121,6 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
           parseChatMcpBody(await readJsonObject(request)),
           deps.searchProviders,
         );
-      } else if (segments[2] === 'group-memory') {
-        edits = updateChatGroupMemory(loaded.fileConfig, id, parseGroupMemory(await readJsonObject(request)));
       } else if (segments[2] === 'proactive-reply') {
         edits = updateChatProactiveReply(loaded.fileConfig, id, parseProactiveReply(await readJsonObject(request)));
       } else {

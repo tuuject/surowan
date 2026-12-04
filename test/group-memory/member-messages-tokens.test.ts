@@ -200,3 +200,41 @@ test('a sender row from another host is not a member of a room', async () => {
     await f.close();
   }
 });
+
+test('a Telegram Chat does not find a Discord sender that happens to share the number', async () => {
+  const f = await groupMemoryFixture();
+  try {
+    seedMessage(f.store, f, {
+      telegramMessageId: 300,
+      date: new Date('2026-11-18T10:00:00.000Z'),
+      text: 'telegram words',
+      senderName: 'tcdw',
+      senderTelegramId: 12,
+    });
+    // The same user id on Discord is another person, with a row of their own.
+    f.store.orm
+      .insert(schema.senders)
+      .values({
+        hostKind: 'discord',
+        hostSenderType: 'user',
+        hostSenderId: 55n,
+        displayName: 'Discord twin',
+        isBot: false,
+        updatedAt: '2026-11-18T10:00:00.000Z',
+      })
+      .run();
+    const invocationId = seedInvocation(f.store, f.conversationId);
+    const search = toolNamed(
+      createGroupMemoryReadTools(groupMemoryReadEnvironment(f, invocationId)),
+      'search_member_messages',
+    );
+    const own = await runTool(search, 'call-own', { member: 'uid:12' });
+    expect(own.details).toEqual({ count: 1 });
+    const twin = await runTool(search, 'call-twin', { member: 'uid:55' });
+    expect(twin.details).toEqual({ count: 0 });
+    expect(twin.text).toContain('No member "uid:55" is part of this Chat');
+    expect(twin.text).not.toContain('Discord twin');
+  } finally {
+    await f.close();
+  }
+});

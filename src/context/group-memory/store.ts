@@ -292,7 +292,7 @@ export class GroupMemoryStore {
 
   /**
    * Persists one successful batch and advances the lane in one transaction.
-   * `through` is the highest Telegram message id the batch read, so messages the
+   * `through` is the highest message id the batch read, so messages the
    * model chose not to summarize are still not retried forever. A backfill lane
    * that reaches its end is removed. Returns false, writing nothing, when the
    * claim is gone (the lane was switched off, re-created or recovered as stale).

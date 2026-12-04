@@ -5,7 +5,7 @@ import Type from 'typebox';
  * Group-memory contracts shared by the sleeping worker and the recall tools.
  *
  * One entry is a short event summary of one Chat-local day plus the inclusive
- * Telegram message-id range it summarizes. The summary is the first disclosure
+ * message-id range it summarizes (the host's own number in its Chat). The summary is the first disclosure
  * layer; `read_group_messages` replays the range for the second. Entries are
  * Chat-scoped, never Topic-scoped, so every Forum Topic of a Chat sees the same
  * history.
