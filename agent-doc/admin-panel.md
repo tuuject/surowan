@@ -679,12 +679,14 @@ pnpm run admin:test:e2e  # Playwright 浏览器冒烟：登录路径与逐路由
 | `src/lib/review-export.ts` / `src/lib/review-prompt.ts` | Invocation 批改（Review）快照截断、Markdown 渲染与末尾结构化 JSON 序列化纯模块（固定英文 Agent 提示词模板在 `review-prompt.ts`） |
 | `src/stores/review.ts` | 浏览器本地批改草稿 Zustand store（`localStorage` 持久化、格式清洗与跨标签页同步） |
 | `src/components/review/**` | Overview 条目批改入口（`ReviewableItem`：悬停或键盘聚焦时显示，无 hover 的设备常显）与 Invocation 详情页批改摘要面板 |
+| `src/lib/host.ts` / `src/components/business/chat-label.tsx` | 宿主的前端事实源：`HostKind`（`telegram`/`discord`/`playground`）、`hostChatId`（`host_chat_id ?? telegram_chat_id ?? room_id`）、`hostChatKey`（行一律按 `(host_kind, host_chat_id)` 取键，两个宿主上数字相同的 ID 是两个 Chat）与 `[宿主]` 前缀；所有展示群聊名称的地方只经 `ChatLabel`（`[Telegram] 标题`，无标题时退成 mono 的 ID），宿主名是产品名、不进 locale。未知宿主按它自己的名字显示，不当成 Telegram |
 | `src/lib/list-query.ts` | 列表页共享查询参数：`listQuerySearch`（路由 `validateSearch`，把查询值保留为未校验字符串）、`useListQuery` 读写 hook 与 `chatQuery`/`optionalQuery` 字段校验 |
 | `src/components/business/**` | 共享业务组件（列表页骨架 ListPageHeader / ListFilterCard / ListToolbar / ListFooter、SnapshotList / SnapshotNotice、TableShell、FormActionBar / SettingRow、StateBadge、JsonViewer、KvList、ConfirmDialog、ChartPanel / TimeSeriesChart、PrivateReasoningTag、DetailError / DetailSkeleton 等），契约见 `apps/admin-next/README.md` |
 | `src/pages/*.tsx` | 各页面组件，一文件一页（路由挂载见 `src/routes/**`）；页面清单以目录为准，各页语义见本文对应小节 |
 
 前端约定：
 
+- 凡是 `?chat=` 都是**某个宿主自己的**原生 Chat ID，宿主由同一个 URL 的 `host` 参数指定，Telegram 缺省（链接里省略），所以 Discord 出现之前的深链不变。只列一个宿主的列表（Messages、Contexts、Memories、Dictionary、Chats）在部署有 Discord 段时出现宿主切换（`HostSelectField`/`HostTabs`，查询 `GET /api/discord` 的 `discord_section_present`），跨宿主的列表（Invocations、Group memory、Alarms、Recurring alarms）有「全部」选项；`ChatFilter` 按所选宿主列 Chat（`GET /memories/chats?host=`），跨宿主列表里选「全部」时两个宿主的 Chat 都列，输入恰好对应一个 Discord 频道的 ID 会把宿主切到 Discord。Chat 管理页 `/chats?host=discord` 复用同一套表格与对话框（Discord 没有 Topic、主动回复与入场闸门，对应入口与对话框不出现；`participation` 的开关是 `at_only`），连接页 `/discord` 是 `/telegram` 的对应物（token 与消息批次，`PUT /discord`、`PUT /discord/bucket-timing`）。Discord 的 Snowflake 在前端始终是字符串，不经 `Number()`/`parseInt`。
 - Prompts、Dictionary、Memories、Group memory、Messages、Invocations、Alarms 七个页面（以及 Contexts 与 Recurring alarms 两页，它们不在 Chats 页的跳转菜单里）通过 URL `chat` 查询参数管理 Chat 范围：路由的 `validateSearch`（`apps/admin-next/src/lib/list-query.ts` 的 `listQuerySearch`）把查询值保留为未校验字符串，页面侧 `chatQuery` 校验十进制 chat ID，非法值退回「无筛选」；筛选改动经 `useListQuery` 的 draft/apply 写回 URL，可直接收藏或分享深链（如 `/messages?chat=123456789`）。Chats 页每行的「打开相关页面」菜单按目标语义携带 Chat ID：Prompts 用配置 ID（`/prompts?chat=<配置 ID>`），其余六个页面用运行时 Chat ID（`runtime_chat_id`），二者仅在 Chat 迁移后不同。Router 在 `apps/admin-next/src/main.tsx` 覆盖 `parseSearch`/`stringifySearch` 为纯字符串查询串（默认 JSON 序列化会把纯数字值解析成 number 并把字符串重写成 `%22…%22`），面板所有查询参数都是扁平字符串。
 - 替换列表内容的详情页使用非嵌套路由文件（如 `image-generations_.$generationId.tsx`），与列表并列挂到根布局；URL 仍是 `/image-generations/:generationId`。只有需要在父页 `Outlet` 中显示的内容才使用嵌套文件，避免详情匹配成功却只渲染列表。
 - 业务页面一律 `useQuery` / `useInfiniteQuery` 并显式渲染 loading / error / data
@@ -699,7 +701,7 @@ pnpm run admin:test:e2e  # Playwright 浏览器冒烟：登录路径与逐路由
 - 页面滚动由 `html` 的 `overflow-y: auto` 承担；`body` / `#root` 保留全高布局，但不作为页面滚动容器。Base UI 打开 modal 时锁定同一个 viewport scroller，避免锁住固定一屏高的 `body` 后裁短长页面、把滚动位置归零；不要在弹窗事件里用 `scrollTo` 补偿。
 - 所有弹层（`Dialog`、`ConfirmDialog`、`Drawer`）由页面常驻渲染，打开与否是独立于目标数据的 `open` 状态：关闭只把 `open` 置 false，标题与正文继续读保留的快照，退出过渡（Koi 300ms opacity/transform）期间不清空。需要每次打开重置的表单把 Dialog 外壳与内层表单分开，用每次打开递增的 `key` 重挂内层；重挂 Dialog 根会让 Base UI 直接跳过进出过渡。唯一例外是 API 密钥明文：关闭时必须立即清除，允许展示弹层在退出期间只剩外壳与标题。
 
-Overview 的 Bot status 卡片显示当前 `sleeping`/`awake`、`sleep_until`，睡眠时提供带确认的 `Wake now` 操作，并显示所有 `chat_pause` Chat 的名称或 Telegram ID 与暂停时间。
+Overview 的 Bot status 卡片显示当前 `sleeping`/`awake`、`sleep_until`，睡眠时提供带确认的 `Wake now` 操作，并显示所有 `chat_pause` Chat 的名称或 ID（带宿主前缀）与暂停时间；连接状态一栏 Telegram 一行常在，Discord 一行在部署有 Discord 段（或连接状态不是 `disabled`）时出现。
 
 Settings 页有一张 `Configuration file` 卡片：显示 generation、active hash 与 file hash、待重启字段列表与 last error，并提供 `Apply config file` 按钮（调用 `POST /config/apply`），成功或失败后都刷新配置状态。
 
@@ -721,7 +723,7 @@ Invocation 详情页订阅与列表同一个「自动刷新」开关下的 `/api
 
 详情页 Summary 面板在 `resume.available` 为真时显示「Resume」按钮（`apps/admin-next/src/components/invocations/detail-header.tsx`）：一次点击即 `POST /invocations/:id/resume`，不弹确认，成功后提示并跳到新 Invocation；失败用服务端 `message` 提示。无论成败都刷新详情与列表查询，被拒（例如另一位管理员已先续跑）时过期的按钮随即消失。存在续跑关系时，Summary 多出「Resumed from」/「Resumed by」两行链接。
 
-Messages 列表与消息详情的 Revision 在发送者姓名旁显示可复制的 Telegram ID；个人账号标为 `Telegram user ID`，匿名/频道身份标为 `Telegram chat ID`。消息自己的那列明确标为 `Telegram message ID`。Invocation 的 Overview 消息卡与 Frozen context 的 Sender 列从冻结快照 `sender.id` 显示 `Telegram sender ID`，不拿当前用户资料替换历史快照；旧快照缺少 ID 时显示 `—` 并隐藏复制按钮。`CopyableValue` 共用剪贴板交互：复制成功/失败显示 toast；浏览器拒绝或不提供剪贴板时提示选中 ID 手动复制，复制不产生 Admin API 写请求。四种语言的文案保持同步。
+Messages 列表与消息详情的 Revision 在发送者姓名旁显示可复制的发送者 ID（Discord 行是 `host_sender_id`，标为 `Discord user ID`，消息号列显示 `message_no`、详情另列 `discord_message_id`）；Telegram 行：个人账号标为 `Telegram user ID`，匿名/频道身份标为 `Telegram chat ID`。消息自己的那列明确标为 `Telegram message ID`。Invocation 的 Overview 消息卡与 Frozen context 的 Sender 列从冻结快照 `sender.id` 显示 `Telegram sender ID`，不拿当前用户资料替换历史快照；旧快照缺少 ID 时显示 `—` 并隐藏复制按钮。`CopyableValue` 共用剪贴板交互：复制成功/失败显示 toast；浏览器拒绝或不提供剪贴板时提示选中 ID 手动复制，复制不产生 Admin API 写请求。四种语言的文案保持同步。
 
 ### Invocation 批改（`/reviews`）
 

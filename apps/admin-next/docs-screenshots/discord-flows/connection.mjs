@@ -1,0 +1,211 @@
+/** The connection page: saving and clearing the token, every connection state, the bucket timing. */
+import { expect, hook, observe, pause, still, takeWrites, text, toasts } from './kit.mjs';
+
+export const flows = {
+  async token(page) {
+    const copy = text.pages.discord;
+    await hook('discord-connection', { status: 'connected' });
+    await page.goto('/discord');
+    await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
+    await still(page, 'token', '1-before');
+    // A new key: the value goes to the keychain and only its name stays in the file.
+    const token = page.locator('#discord-token');
+    await token.fill('MTIzNDU2Nzg5MDEyMzQ1Njc4.Gabcde.not-a-real-token-value');
+    await pause(page);
+    await still(page, 'token', '2-filled');
+    await page.getByRole('button', { name: copy.save, exact: true }).click();
+    await expect(page.getByText(copy.saved)).toBeVisible();
+    await pause(page, 1200);
+    await still(page, 'token', '3-saved');
+    await page.getByRole('button', { name: copy.clear, exact: true }).click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await pause(page);
+    await still(page, 'token', '4-clear-dialog');
+    await page.getByRole('button', { name: copy.clearConfirm, exact: true }).click();
+    await expect(page.getByText(copy.cleared)).toBeVisible();
+    await pause(page, 1200);
+    await still(page, 'token', '5-cleared');
+    // Clearing twice is fine: the clear button is disabled once there is no token.
+    await expect(page.getByRole('button', { name: copy.clear, exact: true })).toBeDisabled();
+  },
+
+  async statuses(page) {
+    const states = [
+      ['disabled', { status: 'disabled' }],
+      ['connected', { status: 'connected' }],
+      ['network-error', { status: 'network_error' }],
+      ['unauthorized', { status: 'config_error', reason: 'unauthorized' }],
+      ['token-unreadable', { status: 'config_error', reason: 'token_unreadable' }],
+      ['intent-missing', { status: 'config_error', reason: 'intent_missing' }],
+      ['gateway-refused', { status: 'config_error', reason: 'gateway_refused' }],
+    ];
+    for (const [name, body] of states) {
+      await hook('discord-connection', body);
+      await page.goto('/discord');
+      await expect(page.getByRole('heading', { name: text.pages.discord.title })).toBeVisible();
+      await pause(page, 500);
+      await still(page, 'statuses', name);
+      // The same state reaches the warnings page and the overview card.
+      if (body.status === 'network_error' || body.status === 'config_error') {
+        await page.goto('/warnings');
+        await expect(page.getByRole('main')).toBeVisible();
+        await pause(page, 500);
+        await still(page, 'statuses', `${name}-warning`);
+      }
+    }
+    await hook('discord-connection', { status: 'connected' });
+  },
+
+  async 'token-edge'(page) {
+    const copy = text.pages.discord;
+    await hook('discord-connection', { status: 'connected' });
+    await page.goto('/discord');
+    await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
+    const token = page.locator('#discord-token');
+    const name = page.locator('#discord-token-name');
+    const save = page.getByRole('button', { name: copy.save, exact: true });
+    await still(page, 'token-edge', '1-start');
+    // An empty field: nothing to save, and Enter must not send anything either.
+    observe('save disabled with an empty field', await save.isDisabled());
+    await token.focus();
+    await page.keyboard.press('Enter');
+    await pause(page);
+    observe('writes after Enter on an empty field', takeWrites());
+    // An entry name the keychain refuses.
+    await name.fill('bad name!');
+    await token.fill('MTIzNDU2Nzg5MDEy.Gabcde.not-a-real-token');
+    await pause(page);
+    observe('save disabled with an invalid entry name', await save.isDisabled());
+    await save.click();
+    await pause(page, 900);
+    observe('toasts after saving with an invalid entry name', await toasts(page));
+    await still(page, 'token-edge', '2-bad-name');
+    // A token far past any real one.
+    await name.fill('discord');
+    await token.fill('A'.repeat(20000));
+    await save.click();
+    await pause(page, 900);
+    observe('toasts after a 20000 character token', await toasts(page));
+    await still(page, 'token-edge', '3-huge-token');
+    // A long one the server takes.
+    await token.fill('B'.repeat(1500));
+    await save.click();
+    await expect(page.getByText(copy.saved)).toBeVisible();
+    await pause(page, 1000);
+    await still(page, 'token-edge', '4-long-token-saved');
+    // Reuse a keychain entry instead of typing one.
+    await page.locator('#discord-token-source').selectOption('entry');
+    await pause(page);
+    observe('entry offered first', await page.locator('#discord-token-entry').inputValue());
+    observe('entries offered', await page.locator('#discord-token-entry option').allInnerTexts());
+    await still(page, 'token-edge', '5-entry-mode');
+    await page.locator('#discord-token-entry').selectOption('e2e-discord');
+    await save.click();
+    await expect(page.getByText(copy.saved)).toBeVisible();
+    await pause(page, 1000);
+    observe('source choice after saving an entry', await page.locator('#discord-token-source').inputValue());
+    await still(page, 'token-edge', '6-entry-saved');
+    // Clear it with a double click on the confirm button.
+    takeWrites();
+    await page.getByRole('button', { name: copy.clear, exact: true }).click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await pause(page, 500);
+    await page.getByRole('alertdialog').getByRole('button', { name: copy.clearConfirm, exact: true }).dblclick();
+    await pause(page, 600);
+    observe('writes after a double click on the clear confirm', takeWrites());
+    observe('toasts after a double click on the clear confirm', await toasts(page));
+    await still(page, 'token-edge', '7-clear-twice');
+    await pause(page, 1500);
+  },
+
+  /**
+   * What the Message Content Intent guide asks for: "save the token below again". With a token
+   * already configured, what does the form offer for that?
+   */
+  async 'intent-resave'(page) {
+    const copy = text.pages.discord;
+    await hook('discord-connection', { status: 'connected' });
+    await page.goto('/discord');
+    await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
+    await page.locator('#discord-token-source').selectOption('entry');
+    await page.locator('#discord-token-entry').selectOption('e2e-discord');
+    await page.getByRole('button', { name: copy.save, exact: true }).click();
+    await expect(page.getByText(copy.saved)).toBeVisible();
+    await pause(page, 1000);
+    await hook('discord-connection', { status: 'config_error', reason: 'intent_missing' });
+    await page.goto('/discord');
+    await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
+    await pause(page, 900);
+    observe('token description', await page.getByText(copy.tokenConfigured).count());
+    observe(
+      'save disabled right after the guide says to save again',
+      await page.getByRole('button', { name: copy.save, exact: true }).isDisabled(),
+    );
+    observe('form offers', await page.locator('#discord-token-source option').allInnerTexts());
+    await still(page, 'intent-resave', '1-guide');
+    await page.locator('#discord-token-source').selectOption('entry');
+    await pause(page, 700);
+    observe(
+      'entry preselected (the entry in use is e2e-discord)',
+      await page.locator('#discord-token-entry').inputValue(),
+    );
+    await still(page, 'intent-resave', '2-entry-mode');
+    // Put it back: clear the token, connection healthy again.
+    await page.getByRole('button', { name: copy.clear, exact: true }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: copy.clearConfirm, exact: true }).click();
+    await expect(page.getByText(copy.cleared)).toBeVisible();
+    await hook('discord-connection', { status: 'connected' });
+    await pause(page, 1000);
+  },
+
+  async 'bucket-timing'(page) {
+    const copy = text.pages.telegram;
+    await hook('discord-connection', { status: 'connected' });
+    await page.goto('/discord');
+    await expect(page.getByRole('heading', { name: text.pages.discord.title })).toBeVisible();
+    const window = page.getByLabel(copy.bucketFields.window.label);
+    const max = page.getByLabel(copy.bucketFields.max.label);
+    const bump = page.getByLabel(copy.bucketFields.bump.label);
+    const save = page.getByRole('button', { name: copy.bucketSave, exact: true });
+    const discard = page.getByRole('button', { name: copy.bucketDiscard, exact: true });
+    await window.scrollIntoViewIfNeeded();
+    await pause(page);
+    await still(page, 'bucket-timing', '1-start');
+    const fill = async (values) => {
+      await window.fill(values[0]);
+      await max.fill(values[1]);
+      await bump.fill(values[2]);
+      await pause(page, 500);
+    };
+    await fill(['abc', '60', '5']);
+    observe('letters: save disabled', await save.isDisabled());
+    await still(page, 'bucket-timing', '2-letters');
+    await fill(['15', '301', '5']);
+    observe('301: save disabled', await save.isDisabled());
+    await still(page, 'bucket-timing', '3-301');
+    await fill(['30', '20', '5']);
+    observe('max below min: save disabled', await save.isDisabled());
+    await still(page, 'bucket-timing', '4-max-below-min');
+    await discard.click();
+    await pause(page, 500);
+    observe('after discard', [await window.inputValue(), await max.inputValue(), await bump.inputValue()]);
+    await still(page, 'bucket-timing', '5-discarded');
+    await fill(['20', '90', '3']);
+    takeWrites();
+    await save.click();
+    await pause(page, 900);
+    observe('writes after a valid save', takeWrites());
+    observe('toasts after a valid save', await toasts(page));
+    await still(page, 'bucket-timing', '6-saved');
+    await page.reload();
+    await window.scrollIntoViewIfNeeded();
+    await pause(page);
+    observe('after a reload', [await window.inputValue(), await max.inputValue(), await bump.inputValue()]);
+    await still(page, 'bucket-timing', '7-reloaded');
+    // Put the seeded timing back.
+    await fill(['15', '60', '5']);
+    await save.click();
+    await pause(page, 900);
+    await still(page, 'bucket-timing', '8-restored');
+  },
+};
