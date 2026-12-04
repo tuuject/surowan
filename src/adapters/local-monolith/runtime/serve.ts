@@ -36,7 +36,7 @@ import { PlaygroundStore } from '../../../store/playground/index.ts';
 import { recordPromptVersionsFromConfig } from '../../../store/prompt-versions.ts';
 import { RecurringAlarmService } from '../../../store/recurring-alarms/index.ts';
 import { WarningService } from '../../../store/warnings.ts';
-import { jarEntryDigests, mcpServerKeyDigests } from '../config/reload-apply.ts';
+import { jarEntryDigests, mcpServerKeyDigests } from '../config/reload-digests.ts';
 import { ServeLock, SqliteStore, stopRunningInstance, watchStopRequests } from '../database.ts';
 import { BUNDLED_MANUAL_DIR, bundledManualSpace, FileSystemDocSpaces } from '../doc-spaces.ts';
 import { createHostTooling, type HostTooling } from '../host-tooling.ts';

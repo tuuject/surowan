@@ -11,7 +11,11 @@
  * Every function works inside the transaction its caller already holds. The
  * allocator never opens one that could outlive the caller's write of the
  * message it numbers: an inbound message and its number commit together, and a
- * rolled-back message gives its number back with it.
+ * rolled-back message gives its number back with it. Called with no
+ * transaction open (a test, a tool), the allocation opens its own *immediate*
+ * one: a deferred transaction would read first, and a writer on another
+ * connection that commits before the counter update would leave it holding a
+ * stale snapshot (`SQLITE_BUSY_SNAPSHOT`) that waiting cannot fix.
  */
 
 import { and, eq, sql } from 'drizzle-orm';
@@ -55,24 +59,27 @@ export function discordGuildOf(orm: Orm, chatId: bigint): bigint | undefined {
  * row first (`recordDiscordChatGuild`).
  */
 export function allocateDiscordMessageNo(orm: Orm, chatId: bigint, discordMessageId: bigint): AllocatedMessageNo {
-  return orm.transaction(() => {
-    const existing = discordMessageNoOf(orm, chatId, discordMessageId);
-    if (existing !== undefined) {
-      return { messageNo: existing, created: false };
-    }
-    const bumped = orm
-      .update(discordChatState)
-      .set({ nextMessageNo: sql`${discordChatState.nextMessageNo} + 1` })
-      .where(eq(discordChatState.chatId, chatId))
-      .returning({ next: discordChatState.nextMessageNo })
-      .get();
-    if (bumped === undefined) {
-      throw new Error(`Chat ${chatId} has no Discord counter row; record its guild before numbering messages`);
-    }
-    const messageNo = bumped.next - 1n;
-    orm.insert(discordMessageNumbers).values({ chatId, messageNo, discordMessageId }).run();
-    return { messageNo, created: true };
-  });
+  return orm.transaction(
+    () => {
+      const existing = discordMessageNoOf(orm, chatId, discordMessageId);
+      if (existing !== undefined) {
+        return { messageNo: existing, created: false };
+      }
+      const bumped = orm
+        .update(discordChatState)
+        .set({ nextMessageNo: sql`${discordChatState.nextMessageNo} + 1` })
+        .where(eq(discordChatState.chatId, chatId))
+        .returning({ next: discordChatState.nextMessageNo })
+        .get();
+      if (bumped === undefined) {
+        throw new Error(`Chat ${chatId} has no Discord counter row; record its guild before numbering messages`);
+      }
+      const messageNo = bumped.next - 1n;
+      orm.insert(discordMessageNumbers).values({ chatId, messageNo, discordMessageId }).run();
+      return { messageNo, created: true };
+    },
+    { behavior: 'immediate' },
+  );
 }
 
 /** The number a Snowflake has in its Chat, if it has one. */

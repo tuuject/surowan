@@ -14,7 +14,11 @@
  * replacement token cannot leave a queued reply from the old bot behind.
  */
 
-import type { ImConnectionRegistry, ImConnectionState } from '../../../platform/im-connection.ts';
+import type {
+  ImConnectionConfigError,
+  ImConnectionRegistry,
+  ImConnectionState,
+} from '../../../platform/im-connection.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { BusinessStore } from '../../../store/store.ts';
@@ -44,6 +48,12 @@ export { DiscordReadiness } from './connection-support.ts';
 
 const DEFAULT_INITIAL_RETRY_MS = 1_000;
 const DEFAULT_MAX_RETRY_MS = 60_000;
+/**
+ * The longest wait the manager takes from Discord's `Retry-After`. The generated
+ * backoff is capped at a minute, but a wait Discord dictated is honored beyond
+ * that; this only keeps a absurd value from overflowing the timer.
+ */
+const MAX_SERVER_WAIT_MS = 3_600_000;
 const DEFAULT_STOP_TIMEOUT_MS = 5_000;
 const DEFAULT_ABORT_GRACE_MS = 10_000;
 const DEFAULT_CONNECT_TIMEOUT_MS = 30_000;
@@ -114,6 +124,18 @@ export class DiscordConnectionManager {
   #controller: AbortController | undefined;
   #pending: ConnectionRequest | undefined;
   #shuttingDown = false;
+  /**
+   * Counts the configuration applies this manager accepted. A startup token
+   * lookup remembers the value it began with and gives up when it moved: a newer
+   * apply already decided what the connection should be.
+   */
+  #applyGeneration = 0;
+  /**
+   * A session Discord ended for good while another request was pending. The
+   * pending request is newer than the session's failure, so the failure waits
+   * for it and only counts if the session is still the live one afterwards.
+   */
+  #deferredRejection: { readonly instance: RunningDiscord; readonly reason: ImConnectionConfigError } | undefined;
 
   constructor(options: DiscordConnectionManagerOptions) {
     this.#store = options.store;
@@ -140,9 +162,7 @@ export class DiscordConnectionManager {
       stopTimeoutMs: options.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS,
       hooks: () => this.#hooks,
       publish: (state) => this.#publish(state),
-      onSessionRejected: (reason) => {
-        this.#request({ kind: 'state', state: { status: 'config_error', reason, since: this.#now().toISOString() } });
-      },
+      onSessionRejected: (instance, reason) => this.#sessionRejected(instance, reason),
       adopt: (instance) => {
         this.#instance = instance;
       },
@@ -164,7 +184,12 @@ export class DiscordConnectionManager {
       throw new Error('Discord connection manager is already started');
     }
     this.#hooks = hooks;
+    const generation = this.#applyGeneration;
     const source = await resolveDiscordTokenSource(this.#configStore.current().config, this.#secrets);
+    if (generation !== this.#applyGeneration || this.#shuttingDown) {
+      // The lookup was slow, and an apply or a shutdown decided in the meantime.
+      return;
+    }
     if (source.kind === 'unreadable') {
       logEvent('discord_token_unreadable', { error: source.message });
     }
@@ -183,11 +208,14 @@ export class DiscordConnectionManager {
     if (this.#hooks === undefined || this.#shuttingDown) {
       return;
     }
+    this.#applyGeneration += 1;
     if (source.kind === 'unreadable') {
       logEvent('discord_token_unreadable', { error: source.message });
     }
     if (source.kind === 'token') {
-      if (this.#instance !== undefined && this.#instance.token === source.token) {
+      // Only while nothing is queued: a queued request is older than this apply
+      // and would otherwise still run and replace the token this one confirms.
+      if (this.#pending === undefined && this.#instance !== undefined && this.#instance.token === source.token) {
         return;
       }
       this.#request({ kind: 'activate', token: source.token });
@@ -221,6 +249,11 @@ export class DiscordConnectionManager {
    */
   async shutdown(): Promise<void> {
     this.#shuttingDown = true;
+    this.#applyGeneration += 1;
+    this.#deferredRejection = undefined;
+    // Closed before anything is awaited and never reopened: from here on no
+    // Discord work may start into an instance that is going away.
+    this.#readiness.beginTransition();
     this.#controller?.abort();
     await this.#tail.catch(() => undefined);
     // A retry (even a superseded one) may still be unwinding; the store must
@@ -253,6 +286,9 @@ export class DiscordConnectionManager {
     const controller = new AbortController();
     this.#controller = controller;
     this.#pending = request;
+    // The configuration changed now, not when the queue reaches this request: an
+    // already queued scheduler pass must not still see the old instance as ready.
+    this.#readiness.beginTransition();
     const run = this.#tail.then(async () => {
       if (this.#shuttingDown || controller.signal.aborted) {
         this.#finish(request);
@@ -322,7 +358,11 @@ export class DiscordConnectionManager {
       let delayMs = firstDelayMs;
       while (!controller.signal.aborted && !this.#shuttingDown) {
         attempt += 1;
-        const wait = Math.min(delayMs ?? this.#initialRetryMs * 2 ** (attempt - 1), this.#maxRetryMs);
+        // Only the delay the manager generates is capped; a wait Discord asked for is honored.
+        const wait =
+          delayMs === undefined
+            ? Math.min(this.#initialRetryMs * 2 ** (attempt - 1), this.#maxRetryMs)
+            : Math.min(delayMs, MAX_SERVER_WAIT_MS);
         logEvent('discord_connection_retry', { attempt, delay_ms: wait });
         await this.#sleep(wait, controller.signal);
         if (controller.signal.aborted || this.#shuttingDown) {
@@ -350,8 +390,32 @@ export class DiscordConnectionManager {
       return;
     }
     this.#pending = undefined;
-    this.#readiness.endTransition();
+    if (!this.#shuttingDown) {
+      this.#readiness.endTransition();
+    }
     this.#onSettled?.();
+    const deferred = this.#deferredRejection;
+    this.#deferredRejection = undefined;
+    if (deferred !== undefined) {
+      this.#sessionRejected(deferred.instance, deferred.reason);
+    }
+  }
+
+  /**
+   * Discord ended a live session for good (a rejected token, a refused session
+   * shape). Only the manager's current session counts, and never over a pending
+   * request: that request is the newer configuration, and when it replaces the
+   * session the failure is moot.
+   */
+  #sessionRejected(instance: RunningDiscord, reason: ImConnectionConfigError): void {
+    if (this.#shuttingDown || this.#instance !== instance) {
+      return;
+    }
+    if (this.#pending !== undefined) {
+      this.#deferredRejection = { instance, reason };
+      return;
+    }
+    this.#request({ kind: 'state', state: { status: 'config_error', reason, since: this.#now().toISOString() } });
   }
 
   /**
@@ -374,7 +438,7 @@ export class DiscordConnectionManager {
       signalled = this.#abortInvocations(abandoned.runningInvocationIds, DISCORD_STOPPED_REASON);
       const stillRunning = await waitForDiscordInvocations(
         this.#store,
-        abandoned.runningInvocationIds,
+        abandoned.runningInvocations,
         this.#abortGraceMs,
         signal,
       );
@@ -383,7 +447,7 @@ export class DiscordConnectionManager {
           invocations: stillRunning.map((id) => id.toString()).join(','),
         });
       }
-      restoreAbandonedReceipts(this.#store, abandoned.runningInvocationIds, this.#now());
+      restoreAbandonedReceipts(this.#store, abandoned.runningInvocations, this.#now());
     }
     logEvent('discord_stopped', {
       reason: DISCORD_STOPPED_REASON,

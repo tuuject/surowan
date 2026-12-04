@@ -332,3 +332,86 @@ test('image work for the unready Discord host stays ineligible until it is ready
   await f.manager.whenIdle();
   expect(eligible({ id: 'g1', actorId: 'agent:900' })).toBe(true);
 });
+
+test('readiness closes the moment a different token is applied, before the queued switch runs', async () => {
+  const f = await openConnectionFixture();
+  seedDiscordChat(f);
+  await f.manager.start(f.hooks);
+  expect(f.readiness.isReady()).toBe(true);
+  const launched: bigint[] = [];
+  const scheduler = schedulerFor(f, launched);
+  scheduler.start();
+  try {
+    f.manager.applyToken({ kind: 'token', token: 'switched-token' });
+    // No await: a scheduler pass that was already queued runs against the new
+    // configuration with the old instance still installed.
+    expect(f.readiness.isReady()).toBe(false);
+    seedQueuedInvocation(f, 901n);
+    scheduler.wake();
+    await quiet();
+    // Nothing ran, and the switch's stop pass retired the work the old bot had not started.
+    expect(launched).toEqual([]);
+    expect(invocationState(f, 901n)).not.toBe('running');
+  } finally {
+    await scheduler.stop(1_000);
+  }
+});
+
+test('readiness stays open when the installed token is applied again with nothing pending', async () => {
+  const f = await openConnectionFixture();
+  await f.manager.start(f.hooks);
+
+  f.manager.applyToken({ kind: 'token', token: f.token });
+
+  expect(f.readiness.isReady()).toBe(true);
+  expect(f.links).toHaveLength(1);
+});
+
+test('readiness closes when shutdown starts, stays closed through a blocked Gateway close, and work stays unclaimed', async () => {
+  let closed: (() => void) | undefined;
+  const closing = new Promise<void>((resolve) => {
+    closed = resolve;
+  });
+  const f = await openConnectionFixture({
+    stopTimeoutMs: 10_000,
+    connect: [
+      async (gateway) => {
+        gateway.ready();
+        gateway.destroy = async () => {
+          gateway.destroyCount += 1;
+          gateway.listener = undefined;
+          await closing;
+        };
+      },
+    ],
+  });
+  seedDiscordChat(f);
+  await f.manager.start(f.hooks);
+  expect(f.readiness.isReady()).toBe(true);
+  const launched: bigint[] = [];
+  const scheduler = schedulerFor(f, launched);
+  scheduler.start();
+  try {
+    const shutdown = f.manager.shutdown();
+    expect(f.readiness.isReady()).toBe(false);
+    await until(() => f.links[0]?.gateway.destroyCount === 1);
+    // The Gateway is still closing: the instance must not be handed any work.
+    seedQueuedInvocation(f, 901n);
+    scheduler.wake();
+    await quiet();
+    expect(f.readiness.isReady()).toBe(false);
+    expect(launched).toEqual([]);
+    expect(invocationState(f, 901n)).toBe('queued');
+
+    closed?.();
+    await shutdown;
+    // Settling the last transition never reopens the gate of a manager that is gone.
+    expect(f.readiness.isReady()).toBe(false);
+    scheduler.wake();
+    await quiet();
+    expect(launched).toEqual([]);
+  } finally {
+    closed?.();
+    await scheduler.stop(1_000);
+  }
+});

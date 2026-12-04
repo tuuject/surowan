@@ -289,6 +289,43 @@ export function conversationIdsForChatRefs(store: BusinessStore, refs: readonly 
   return [...byHost].flatMap(([host, ids]) => conversationIdsForChats(store, host, ids));
 }
 
+/** What one configuration publish did about the Chats of one host. */
+export interface PublishedChatChanges {
+  readonly host: HostKind;
+  readonly removed: readonly bigint[];
+  /** What stopping the removed Chats cancelled; zero when none was removed. */
+  readonly stopped: { readonly invocations: number; readonly tasks: number };
+  readonly added: readonly bigint[];
+}
+
+/**
+ * The Chat side of one configuration publish, for every host whose Chats come
+ * from the configuration. A configured id is only unique inside its own host, so
+ * each host's removals and additions are computed and acted on separately:
+ * removing a Discord channel never touches a Telegram Chat (or a room) that
+ * happens to share its number. Hosts with no change are not reported.
+ */
+export function publishChatChanges(
+  store: BusinessStore,
+  tasks: LongTaskService,
+  abortInvocations: (ids: readonly bigint[], reason: string) => number,
+  forgetConversation: (conversationId: bigint) => void,
+  previous: RawConfig,
+  next: RawConfig,
+): PublishedChatChanges[] {
+  const changes: PublishedChatChanges[] = [];
+  for (const host of configuredChatHosts()) {
+    const removed = removedChatIds(host, previous, next);
+    const added = addedChatIds(host, previous, next);
+    if (removed.length === 0 && added.length === 0) {
+      continue;
+    }
+    const stopped = stopRemovedChats(store, tasks, abortInvocations, forgetConversation, host, removed, next);
+    changes.push({ host, removed, stopped, added });
+  }
+  return changes;
+}
+
 /**
  * Stops everything a Chat still owns after it left the published configuration.
  * Safe to run again for the same configuration: whatever it stopped is already

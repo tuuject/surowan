@@ -165,7 +165,7 @@ test('the first message of a channel creates its Chat and gives it the title the
       t: 'GUILD_CREATE',
       op: 0,
       s: 1,
-      d: { id: GUILD_ID, channels: [{ id: CHANNEL_ID, name: 'general' }] },
+      d: { id: GUILD_ID, channels: [{ id: CHANNEL_ID, name: 'general', type: 0 }] },
     } as never,
   });
   expect(chain.store.orm.select().from(chats).all()).toEqual([]);

@@ -29,15 +29,7 @@ import { createTelegramHost } from '../telegram/host.ts';
 import { forwardingTelegramTransport, TelegramConnectionIdentity } from '../telegram/instance.ts';
 import { createTelegramProfiles } from '../telegram/profiles.ts';
 import { createTelegramUpdateHandler } from '../telegram/updates.ts';
-import {
-  addedChatIds,
-  type ChatRef,
-  configuredChatHosts,
-  conversationIdsForChatRefs,
-  publishGroupMemory,
-  removedChatIds,
-  stopRemovedChats,
-} from './chat-lifecycle.ts';
+import { type ChatRef, conversationIdsForChatRefs, publishChatChanges, publishGroupMemory } from './chat-lifecycle.ts';
 import { createMcpPublication } from './mcp-publication.ts';
 import type { ServeAssembly, ServeHosts, ServeServices } from './serve.ts';
 import { configuredStickerSets, publishStickerSets } from './sticker-sets.ts';
@@ -169,7 +161,6 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
     telegramConnection,
     discord,
     discordConnection,
-    connections,
     isHostReady,
     modelSwitcher,
     mcpManager,
@@ -193,7 +184,7 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
         }),
     // Each host speaks as its own account. A room shows the Telegram bot's
     // identity, so a mixed deployment reads as one bot.
-    bot: botDirectory(new TelegramConnectionIdentity(telegram), new DiscordConnectionIdentity(connections)),
+    bot: botDirectory(new TelegramConnectionIdentity(telegram), new DiscordConnectionIdentity(discord)),
     isHostReady,
     modelGate,
     systemResources,
@@ -269,25 +260,22 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
       // Chats come and go per host: a configured id is only unique inside its
       // own host, and each host's removal is logged under its own name.
       const addedChats: ChatRef[] = [];
-      for (const host of configuredChatHosts()) {
-        const removedChats = removedChatIds(host, publishedConfig, nextConfig);
-        if (removedChats.length > 0) {
-          const stopped = stopRemovedChats(
-            store,
-            tasks,
-            (ids, reason) => startedScheduler.abortInvocations(ids, reason),
-            (conversationId) => conversationRuntime.forget(conversationId),
-            host,
-            removedChats,
-            nextConfig,
-          );
-          logEvent(`${host}_chat_removed`, {
-            chats: removedChats.map((id) => id.toString()).join(','),
-            stopped_invocations: stopped.invocations,
-            cancelled_tasks: stopped.tasks,
+      for (const change of publishChatChanges(
+        store,
+        tasks,
+        (ids, reason) => startedScheduler.abortInvocations(ids, reason),
+        (conversationId) => conversationRuntime.forget(conversationId),
+        publishedConfig,
+        nextConfig,
+      )) {
+        if (change.removed.length > 0) {
+          logEvent(`${change.host}_chat_removed`, {
+            chats: change.removed.map((id) => id.toString()).join(','),
+            stopped_invocations: change.stopped.invocations,
+            cancelled_tasks: change.stopped.tasks,
           });
         }
-        addedChats.push(...addedChatIds(host, publishedConfig, nextConfig).map((id) => ({ host, id })));
+        addedChats.push(...change.added.map((id) => ({ host: change.host, id })));
       }
       const groupMemory = await publishGroupMemory(
         {

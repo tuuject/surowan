@@ -88,6 +88,14 @@ export function adminPublicOrigin(value: string): string {
 export interface ValidateSemanticsOptions {
   /** Registered search providers; omitted uses the bundled ones. */
   readonly searchProviders?: readonly SearchProviderRule[];
+  /**
+   * Host sections the operator's file does not carry although `config` still
+   * has them: a hot reload keeps a removed section's restart-only values until
+   * the next start. Such a section is not a configured host, so its leftover
+   * defaults must not constrain the hosts that are, exactly like a section that
+   * was never written.
+   */
+  readonly absentSections?: readonly ('telegram' | 'discord')[];
 }
 
 export function validateSemantics(config: FileConfig, options: ValidateSemanticsOptions = {}): void {
@@ -121,11 +129,14 @@ export function validateSemantics(config: FileConfig, options: ValidateSemantics
   // deployment ignore Telegram's default window. A file with neither section
   // (a Playground-only deployment) has no configured host to defer to, so it is
   // still held to the Telegram default, exactly as it was before Discord.
+  const absentSections = options.absentSections ?? [];
+  const telegramAbsent = config.telegram === undefined || absentSections.includes('telegram');
+  const discordAbsent = config.discord === undefined || absentSections.includes('discord');
   const unconfiguredHosts: HostKind[] = [];
-  if (config.telegram === undefined && config.discord !== undefined) {
+  if (telegramAbsent && !discordAbsent) {
     unconfiguredHosts.push('telegram');
   }
-  if (config.discord === undefined) {
+  if (discordAbsent) {
     unconfiguredHosts.push('discord');
   }
   validateContextConfig({ telegram, discord }, agent, unconfiguredHosts);

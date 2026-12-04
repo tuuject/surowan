@@ -14,19 +14,17 @@ import { standingWarnings } from '../../src/platform/warning-catalog.ts';
 import {
   APPLICATION_ID,
   BOT_USER_ID,
-  bucketState,
   closeConnectionFixtures,
   connectsAtOnce,
   DISCORD_TOKEN,
-  invocationState,
   openConnectionFixture,
   restRateLimited,
   restUnauthorized,
   restUnreachable,
-  seedWork,
   userOf,
   waitsForAbort,
 } from './connection-fixtures.ts';
+import { bucketState, invocationState, seedWork } from './work-fixtures.ts';
 
 afterEach(closeConnectionFixtures);
 
@@ -506,4 +504,19 @@ test("the registry slot is Discord's own: nothing here touches another host", as
   expect(registry.get('telegram').status).toBe('disabled');
   expect(registry.isReady('telegram')).toBe(false);
   expect(registry.isReady('discord')).toBe(true);
+});
+
+test('a command token whose executable is missing at startup is token_unreadable and the process carries on', async () => {
+  const f = await openConnectionFixture({
+    config: (config) => {
+      config.discord.token = { command: ['surowan-no-such-executable', 'secret-argument'] };
+    },
+  });
+
+  await f.manager.start(f.hooks);
+
+  expect(f.status()).toMatchObject({ status: 'config_error', reason: 'token_unreadable' });
+  expect(f.links).toEqual([]);
+  expect(f.readiness.isReady()).toBe(false);
+  expect(JSON.stringify(f.events)).not.toContain('secret-argument');
 });

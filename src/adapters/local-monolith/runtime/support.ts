@@ -78,6 +78,32 @@ export interface ServeContext {
 }
 
 export const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+/**
+ * Stops the IM connections together. Each manager owns its own shutdown (its
+ * own waits and ordering); this only decides that they do not queue behind one
+ * another — Telegram's polling stop can wait for two budgets in a row, and
+ * Discord's Gateway close has no reason to start after them — and that a stop
+ * which reports a failure is logged (redacted) instead of ending the cleanup
+ * that follows: the scheduler drain and the store close still have to run.
+ */
+export async function stopServeConnections(
+  state: Pick<ServeState, 'telegramConnection' | 'discordConnection'>,
+  secrets: SecretStore,
+): Promise<void> {
+  const connections = [
+    { host: 'telegram', stopped: state.telegramConnection?.shutdown() },
+    { host: 'discord', stopped: state.discordConnection?.shutdown() },
+  ] as const;
+  const results = await Promise.allSettled(connections.map(({ stopped }) => stopped));
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') {
+      logEvent('shutdown_connection_failed', {
+        host: connections[index]?.host ?? 'unknown',
+        error: secrets.redact(messageOf(result.reason)),
+      });
+    }
+  });
+}
 
 /** A wait that ends early on abort and never keeps the process alive on its own. */
 export const waitFor = (ms: number, signal?: AbortSignal): Promise<void> =>

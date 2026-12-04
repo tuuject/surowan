@@ -13,7 +13,7 @@
  * connection alone.
  */
 
-import { GatewayDispatchEvents } from 'discord-api-types/v10';
+import { GatewayDispatchEvents, type GatewayDispatchPayload } from 'discord-api-types/v10';
 import type { ImConnectionConfigError, ImConnectionState } from '../../../platform/im-connection.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
@@ -26,6 +26,7 @@ import { routeDiscordEvent } from './events.ts';
 import { discordConfigFailure, discordRetryDelayMs, gatewayConfigFailure } from './failures.ts';
 import { type DiscordIdentity, identityOf } from './identity.ts';
 import type { DiscordInstanceHolder } from './instance.ts';
+import { DiscordPayloadError } from './payloads.ts';
 import type { DiscordGatewayEvent, DiscordLink, DiscordLinkFactory } from './transport.ts';
 
 export type ConnectOutcome =
@@ -45,7 +46,7 @@ export interface DiscordConnectorOptions {
   /** Builds the REST and Gateway halves for a token; tests substitute it. */
   readonly createLink: DiscordLinkFactory;
   readonly now: () => Date;
-  /** How long a first session may take to identify before it counts as a network failure. */
+  /** How long a whole first attempt (token check and Gateway identify) may take before it counts as a network failure. */
   readonly connectTimeoutMs: number;
   /** How long a session may take to close before the stop moves on. */
   readonly stopTimeoutMs: number;
@@ -55,9 +56,10 @@ export interface DiscordConnectorOptions {
   /**
    * Discord closed a live session with a code that says the configuration is
    * wrong. The manager must run the stop pass, not just record the state; the
-   * connector still owns the instance.
+   * connector still owns the instance. The instance says which session it was:
+   * the manager may already have moved on to another one.
    */
-  readonly onSessionRejected: (reason: ImConnectionConfigError) => void;
+  readonly onSessionRejected: (instance: RunningDiscord, reason: ImConnectionConfigError) => void;
   /** Reports the instance that is now (or no longer) the live one. */
   readonly adopt: (instance: RunningDiscord | undefined) => void;
   /** Whether this instance is still the manager's current one. */
@@ -85,26 +87,36 @@ export class DiscordConnector {
     return this.#instance?.channels;
   }
 
-  /** One full connect attempt: the token check, then the Gateway session. */
+  /**
+   * One full connect attempt: the token check, then the Gateway session. The
+   * whole attempt shares one deadline (`connectTimeoutMs`, started before the
+   * token check), so a REST call that hangs cannot stretch it; running out of
+   * it is a network failure the caller retries, while an abort of `signal` is an
+   * operator's newer request and ends the attempt without a trace.
+   */
   async connect(token: string, signal: AbortSignal): Promise<ConnectOutcome> {
     const link = this.#options.createLink(token);
+    const startedAt = Date.now();
+    const deadline = AbortSignal.timeout(this.#options.connectTimeoutMs);
     try {
       // The cheapest authoritative answer to "does this token work": a rejected
       // token is a configuration state at once, and an unreachable Discord a
       // network failure, without waiting for a Gateway handshake to say so.
-      await link.transport.getCurrentUser(signal);
+      await link.transport.getCurrentUser(AbortSignal.any([signal, deadline]));
     } catch (error) {
       await this.#closeGateway(link);
       if (signal.aborted) {
         return { kind: 'aborted' };
       }
-      return this.#failedAttempt('getCurrentUser', error);
+      const late = deadline.aborted && discordConfigFailure(error) === undefined;
+      return this.#failedAttempt('getCurrentUser', late ? new Error('the token check did not finish in time') : error);
     }
     if (signal.aborted) {
       await this.#closeGateway(link);
       return { kind: 'aborted' };
     }
-    const session = await this.#openSession(link, token, signal);
+    const remainingMs = Math.max(0, this.#options.connectTimeoutMs - (Date.now() - startedAt));
+    const session = await this.#openSession(link, token, signal, remainingMs);
     switch (session.kind) {
       case 'ready':
         // An abort that landed between identification and here still wins: a
@@ -125,6 +137,11 @@ export class DiscordConnector {
         return { kind: 'connected' };
       case 'rejected':
         await this.#closeGateway(link);
+        // Closing the session takes time, and a newer request may have connected
+        // meanwhile: this attempt's verdict is no longer anyone's state.
+        if (signal.aborted) {
+          return { kind: 'aborted' };
+        }
         this.#options.publish({
           status: 'config_error',
           reason: session.reason,
@@ -137,9 +154,15 @@ export class DiscordConnector {
         return { kind: 'aborted' };
       case 'timeout':
         await this.#closeGateway(link);
+        if (signal.aborted) {
+          return { kind: 'aborted' };
+        }
         return this.#failedAttempt('gatewayConnect', new Error('the Gateway session did not identify in time'));
       case 'failed':
         await this.#closeGateway(link);
+        if (signal.aborted) {
+          return { kind: 'aborted' };
+        }
         return this.#failedAttempt('gatewayConnect', session.error);
     }
   }
@@ -171,10 +194,12 @@ export class DiscordConnector {
     if (this.#instance === instance) {
       this.#adopt(undefined);
     }
+    // Before the session is asked to close, not after: closing can take a
+    // while, and a send waiting out a rate limit resumes against whatever the
+    // holder offers. The old REST client (and its token) must already be gone.
+    this.#fence(instance);
     await this.#closeGateway(instance.link);
-    if (this.#options.holder.current?.transport === instance.link.transport) {
-      this.#options.holder.set(undefined);
-    }
+    this.#fence(instance);
   }
 
   /** Cleans a half-built instance that was never announced as connected. */
@@ -189,9 +214,20 @@ export class DiscordConnector {
     this.#instance = undefined;
     if (instance !== undefined) {
       instance.stopped = true;
+    }
+    // Same order as a stop: nothing may publish through this process's REST
+    // client while the Gateway takes its time to close.
+    this.#options.holder.set(undefined);
+    if (instance !== undefined) {
       await this.#closeGateway(instance.link);
     }
-    this.#options.holder.set(undefined);
+  }
+
+  /** Takes this instance's REST client out of the holder, if it is still the one in it. */
+  #fence(instance: RunningDiscord): void {
+    if (this.#options.holder.current?.transport === instance.link.transport) {
+      this.#options.holder.set(undefined);
+    }
   }
 
   /**
@@ -200,7 +236,7 @@ export class DiscordConnector {
    * `ready` handler itself, so no event that follows `READY` can arrive before
    * there is somewhere to deliver it.
    */
-  #openSession(link: DiscordLink, token: string, signal: AbortSignal): Promise<SessionResult> {
+  #openSession(link: DiscordLink, token: string, signal: AbortSignal, timeoutMs: number): Promise<SessionResult> {
     return new Promise<SessionResult>((resolve) => {
       let running: RunningDiscord | undefined;
       let settled = false;
@@ -214,7 +250,7 @@ export class DiscordConnector {
         resolve(result);
       };
       const onAbort = (): void => settle({ kind: 'aborted' });
-      const timer = setTimeout(() => settle({ kind: 'timeout' }), this.#options.connectTimeoutMs);
+      const timer = setTimeout(() => settle({ kind: 'timeout' }), timeoutMs);
       timer.unref?.();
       signal.addEventListener('abort', onAbort, { once: true });
       link.gateway.subscribe((event) => {
@@ -279,6 +315,11 @@ export class DiscordConnector {
     }
     switch (event.kind) {
       case 'ready':
+        // A fresh READY is a new session on Discord's side: what the previous one
+        // said about guilds and channels is gone, and the listings follow.
+        instance.channels.reset();
+        this.#healed(instance);
+        return;
       case 'resumed':
         this.#healed(instance);
         return;
@@ -289,12 +330,7 @@ export class DiscordConnector {
         this.#log('discord_gateway_error', event.error);
         return;
       case 'dispatch':
-        if (event.payload.t === GatewayDispatchEvents.GuildCreate) {
-          try {
-            instance.channels.recordGuild(event.payload.d);
-          } catch (error) {
-            this.#log('discord_channels_failed', error);
-          }
+        if (this.#recordChannelEvent(instance, event.payload)) {
           return;
         }
         // One event at a time and in order; a failed event is not a reason to
@@ -309,6 +345,46 @@ export class DiscordConnector {
           })
           .catch((error: unknown) => this.#log('discord_event_failed', error));
         return;
+    }
+  }
+
+  /**
+   * Feeds the events that describe guilds and channels to the instance's
+   * directory, in line (they are cheap and the ingestion queue must not hold
+   * them back). Returns whether the event was one of them. A payload that does
+   * not have the expected shape is skipped with a log line that names the event
+   * and nothing of its content.
+   */
+  #recordChannelEvent(instance: RunningDiscord, payload: GatewayDispatchPayload): boolean {
+    const record = (work: () => void): boolean => {
+      try {
+        work();
+      } catch (error) {
+        if (error instanceof DiscordPayloadError) {
+          logEvent('discord_payload_ignored', { dispatch: String(payload.t) });
+        } else {
+          this.#log('discord_channels_failed', error);
+        }
+      }
+      return true;
+    };
+    switch (payload.t) {
+      case GatewayDispatchEvents.GuildCreate:
+        return record(() => {
+          const { dropped } = instance.channels.recordGuild(payload.d);
+          if (dropped > 0) {
+            logEvent('discord_payload_ignored', { dispatch: 'GUILD_CREATE', channels: dropped });
+          }
+        });
+      case GatewayDispatchEvents.GuildDelete:
+        return record(() => instance.channels.removeGuild(payload.d));
+      case GatewayDispatchEvents.ChannelCreate:
+      case GatewayDispatchEvents.ChannelUpdate:
+        return record(() => instance.channels.recordChannel(payload.d));
+      case GatewayDispatchEvents.ChannelDelete:
+        return record(() => instance.channels.removeChannel(payload.d));
+      default:
+        return false;
     }
   }
 
@@ -331,7 +407,7 @@ export class DiscordConnector {
       // The SDK has already stopped reconnecting; the manager's stop pass takes
       // over from here, so recording the state twice would race it.
       logEvent('discord_session_rejected', { code, reason });
-      this.#options.onSessionRejected(reason);
+      this.#options.onSessionRejected(instance, reason);
       return;
     }
     if (instance.networkError) {

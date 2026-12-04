@@ -11,7 +11,7 @@ import { resolveTelegramTokenSource } from '../telegram/connection-token.ts';
 import { openServeEnvironment, startServeServices } from './serve.ts';
 import { connectServeHosts, startCoreRuntime } from './serve-run.ts';
 import { runServeLoop, startAdminServer } from './serve-run-admin.ts';
-import { logEvent, RESTART_EXIT_CODE, type ServeContext, type ServeState } from './support.ts';
+import { logEvent, RESTART_EXIT_CODE, type ServeContext, type ServeState, stopServeConnections } from './support.ts';
 
 export interface ServeOptions {
   /** Ask a running instance on the same data directory to stop first. */
@@ -131,8 +131,7 @@ export async function serve(configPath: string, options: ServeOptions = {}): Pro
       state.retention?.stop();
       // Stop ingress before the drain: no new update may become an invocation
       // while the scheduler is waiting for its runs to finish.
-      await state.telegramConnection?.shutdown();
-      await state.discordConnection?.shutdown();
+      await stopServeConnections(state, secrets);
       await state.admin?.stop();
       await state.scheduler?.stop(30_000);
       await state.sleeping?.stop();

@@ -25,6 +25,12 @@ export interface ConfigSource {
 export interface ConfigDiff {
   /** Changed paths, deduplicated and sorted. */
   readonly changes: readonly ConfigChange[];
+  /**
+   * Host sections the file does not carry. The candidate may still hold such a
+   * section (its restart-only values stay until the next start), but it is no
+   * longer a configured host.
+   */
+  readonly absentSections: readonly HostSection[];
   /** The active configuration with every hot and outside-serve field taken from the file. */
   readonly candidate: ConfigSource;
 }
@@ -35,7 +41,7 @@ export interface ConfigDiff {
  * type of a Chat's `id` (a number on Telegram, a Snowflake string on Discord)
  * differ.
  */
-type HostSection = 'telegram' | 'discord';
+export type HostSection = 'telegram' | 'discord';
 const HOST_SECTIONS: readonly HostSection[] = ['telegram', 'discord'];
 
 /** A Chat entry of either section as the merge reads it. */
@@ -65,6 +71,7 @@ export function diffConfig(active: ConfigSource, file: ConfigSource): ConfigDiff
   const candidateFile = mergeFileConfig(active, file, recorder);
   return {
     changes: recorder.changes(),
+    absentSections: HOST_SECTIONS.filter((section) => file.file[section] === undefined),
     candidate: { file: candidateFile, raw: buildCandidateRaw(active, file, candidateFile) },
   };
 }

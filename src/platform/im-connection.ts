@@ -22,7 +22,9 @@ export type ImConnectionConfigError =
   | 'conflict'
   | 'token_unreadable'
   /** The platform refused a privileged capability the bot needs (Discord's Message Content intent). */
-  | 'intent_missing';
+  | 'intent_missing'
+  /** The platform refused the shape of the session for good (Discord's shard, API version and intent-bitfield close codes). */
+  | 'gateway_refused';
 
 /** The identity the IM service last reported for itself. */
 export interface ImConnectionBot {

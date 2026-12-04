@@ -13,16 +13,49 @@
  * which connection ended the work.
  */
 
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import type { HostKind } from '../platform/im-host/identity.ts';
 import { hostKindsSql } from './host-scope.ts';
 import { asRunResult, type BusinessStore } from './store.ts';
+
+/**
+ * A running invocation as the stop pass saw it. The row id alone is not an
+ * identity: SQLite hands the id of a deleted highest row to the next insert, so
+ * by the time the stop has waited and restores, `id` may name another host's
+ * invocation. The bucket and conversation never change for the life of a run.
+ */
+export interface RunningInvocation {
+  readonly id: bigint;
+  readonly bucketId: bigint;
+  readonly conversationId: bigint;
+}
 
 export interface AbandonedHostWork {
   readonly expiredBuckets: number;
   readonly abortedInvocations: number;
   /** Invocations still running when the work was abandoned; the caller aborts them. */
+  readonly runningInvocations: readonly RunningInvocation[];
+  /** The ids of `runningInvocations`, for the abort signal. */
   readonly runningInvocationIds: readonly bigint[];
+}
+
+/**
+ * The invocations of `host` that still are the runs the stop pass captured: the
+ * same row id, bucket and conversation, and a conversation of this host. An id
+ * another host (or a later run) took over matches nothing.
+ */
+function capturedRuns(host: HostKind, runs: readonly RunningInvocation[]): SQL {
+  const identities = sql.join(
+    runs.map((run) => sql`(${run.id}, ${run.bucketId}, ${run.conversationId})`),
+    sql`, `,
+  );
+  return sql`(
+    SELECT i.id FROM invocations i
+    JOIN conversations v ON v.id = i.conversation_id
+    JOIN chats c ON c.id = v.chat_id
+    WHERE ${hostKindsSql('c.host_kind', [host])}
+      AND (i.id, i.bucket_id, i.conversation_id) IN (VALUES ${identities})
+  )`;
 }
 
 /**
@@ -47,14 +80,14 @@ export function abandonHostWork(
   )`;
   return store.transaction(() => {
     const running = store.orm
-      .all<{ id: bigint }>(
-        sql`SELECT i.id FROM invocations i
+      .all<{ id: bigint; bucket_id: bigint; conversation_id: bigint }>(
+        sql`SELECT i.id, i.bucket_id, i.conversation_id FROM invocations i
           JOIN conversations v ON v.id = i.conversation_id
           JOIN chats c ON c.id = v.chat_id
           WHERE i.state = 'running' AND ${hostKindsSql('c.host_kind', [host])}
           ORDER BY i.id`,
       )
-      .map((row) => row.id);
+      .map((row) => ({ id: row.id, bucketId: row.bucket_id, conversationId: row.conversation_id }));
 
     const expiredBuckets = asRunResult(
       store.orm.run(sql`UPDATE buckets
@@ -92,32 +125,37 @@ export function abandonHostWork(
         WHERE state = 'queued' AND conversation_id IN ${conversations}`),
     ).changes;
 
-    return { expiredBuckets, abortedInvocations, runningInvocationIds: running };
+    return {
+      expiredBuckets,
+      abortedInvocations,
+      runningInvocations: running,
+      runningInvocationIds: running.map((run) => run.id),
+    };
   });
 }
 
 /**
  * Waits until the aborted runs have persisted their own terminal state. The
  * budget is a courtesy to the restart path, not a correctness requirement:
- * whatever is still running is reported and the caller carries on.
+ * whatever is still running is reported and the caller carries on. Only runs
+ * that are still the ones captured count (see {@link RunningInvocation}).
  */
 export async function waitForInvocations(
   store: BusinessStore,
-  ids: readonly bigint[],
+  host: HostKind,
+  runs: readonly RunningInvocation[],
   timeoutMs: number,
   signal: AbortSignal | undefined,
   pollIntervalMs = 25,
 ): Promise<readonly bigint[]> {
-  if (ids.length === 0) {
+  if (runs.length === 0) {
     return [];
   }
-  const list = sql.join(
-    ids.map((id) => sql`${id}`),
-    sql`, `,
-  );
   const remaining = (): readonly bigint[] =>
     store.orm
-      .all<{ id: bigint }>(sql`SELECT id FROM invocations WHERE state = 'running' AND id IN (${list}) ORDER BY id`)
+      .all<{ id: bigint }>(
+        sql`SELECT id FROM invocations WHERE state = 'running' AND id IN ${capturedRuns(host, runs)} ORDER BY id`,
+      )
       .map((row) => row.id);
   const deadline = Date.now() + timeoutMs;
   while (!signal?.aborted && Date.now() < deadline) {
@@ -144,31 +182,31 @@ export async function waitForInvocations(
  */
 export function restoreAbandonedReceipts(
   store: BusinessStore,
-  ids: readonly bigint[],
+  host: HostKind,
+  runs: readonly RunningInvocation[],
   reason: string,
   now = new Date(),
 ): void {
-  if (ids.length === 0) {
+  if (runs.length === 0) {
     return;
   }
   const timestamp = now.toISOString();
-  const list = sql.join(
-    ids.map((id) => sql`${id}`),
-    sql`, `,
-  );
   store.transaction(() => {
+    // Resolved inside the transaction, against the rows as they are now: a run
+    // whose id was taken over by another host is not in this set.
+    const captured = capturedRuns(host, runs);
     store.orm.run(sql`UPDATE task_receipts
       SET state = 'pending', invocation_id = NULL, bucket_id = NULL, claimed_at = NULL,
           handled_at = NULL, invocation_outcome = NULL, completion_reason = NULL,
           cancelled_at = NULL, cancelled_by = NULL, admin_cancelled = 0, cancel_reason = NULL,
           updated_at = ${timestamp}
-      WHERE invocation_id IN (${list})
+      WHERE invocation_id IN ${captured}
         AND (
           (state = 'suppressed' AND cancel_reason = ${reason})
           OR (
             state IN ('claimed', 'handled') AND invocation_id IN (
               SELECT id FROM invocations
-              WHERE id IN (${list}) AND state = 'aborted' AND side_effect_started = 0
+              WHERE id IN ${captured} AND state = 'aborted' AND side_effect_started = 0
             )
           )
         )`);
@@ -178,9 +216,9 @@ export function restoreAbandonedReceipts(
       SET error_code = ${reason}, updated_at = ${timestamp}
       WHERE error_code IS NULL AND state IN ('aborted', 'expired')
         AND id IN (
-          SELECT bucket_id FROM invocations WHERE id IN (${list})
+          SELECT bucket_id FROM invocations WHERE id IN ${captured}
           UNION
-          SELECT bucket_id FROM invocation_buckets WHERE invocation_id IN (${list})
+          SELECT bucket_id FROM invocation_buckets WHERE invocation_id IN ${captured}
         )`);
   });
 }

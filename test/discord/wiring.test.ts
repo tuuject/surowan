@@ -7,7 +7,8 @@ import { join, relative, sep } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
 import { DiscordConnectionIdentity } from '../../src/adapters/local-monolith/discord/identity.ts';
-import { ImConnectionRegistry } from '../../src/platform/im-connection.ts';
+import { DiscordInstanceHolder } from '../../src/adapters/local-monolith/discord/instance.ts';
+import type { DiscordTransport } from '../../src/adapters/local-monolith/discord/transport.ts';
 import { appState, buckets, messages, senders } from '../../src/store/schema/index.ts';
 import { BOT_ID, closeConnectionFixtures, discordMessage, finish, openChain, sendCall } from './chain-fixtures.ts';
 
@@ -15,28 +16,47 @@ afterEach(closeConnectionFixtures);
 
 const ID = (n: number): string => (1_200_000_000_000_000_000n + BigInt(n)).toString();
 
-test('the Discord bot account is read from the connection on every use', () => {
-  const registry = new ImConnectionRegistry(() => new Date('2026-01-01T00:00:00.000Z'));
-  const identity = new DiscordConnectionIdentity(registry);
-  // No connection: the placeholder every host without an account presents, never another host's bot.
+test('the Discord bot account is read from the live instance on every use', () => {
+  const holder = new DiscordInstanceHolder();
+  const identity = new DiscordConnectionIdentity(holder);
+  const transport = {} as DiscordTransport;
+  // No instance: the placeholder every host without an account presents, never another host's bot.
   expect([identity.id, identity.displayName, identity.username]).toEqual([0n, 'Playground Bot', null]);
 
-  registry.set('discord', {
-    status: 'connected',
-    bot: { id: BOT_ID, username: 'surowan' },
-    since: '2026-01-01T00:00:00.000Z',
-  });
+  holder.set({ transport, token: 't', me: { id: BOT_ID, username: 'surowan', applicationId: '1100000000000000099' } });
   expect([identity.id, identity.displayName, identity.username]).toEqual([BigInt(BOT_ID), 'surowan', 'surowan']);
   // A replaced token renames the bot without anyone rebuilding the object.
-  registry.set('discord', {
-    status: 'connected',
-    bot: { id: '1100000000000000099', username: 'renamed' },
-    since: '2026-01-01T00:00:01.000Z',
+  holder.set({
+    transport,
+    token: 'u',
+    me: { id: '1100000000000000099', username: 'renamed', applicationId: '1100000000000000099' },
   });
   expect([identity.id, identity.displayName]).toEqual([1100000000000000099n, 'renamed']);
-  // Another host's registry slot is not Discord's bot.
-  const other = new DiscordConnectionIdentity(new ImConnectionRegistry());
-  expect(other.id).toBe(0n);
+  // Another process's holder is not this one's bot.
+  expect(new DiscordConnectionIdentity(new DiscordInstanceHolder()).id).toBe(0n);
+  // Stopped: nothing runs, so nothing speaks as the old account.
+  holder.set(undefined);
+  expect([identity.id, identity.displayName, identity.username]).toEqual([0n, 'Playground Bot', null]);
+});
+
+test('a disabled or misconfigured connection keeps its last account for the panel but no longer speaks as it', async () => {
+  const chain = await openChain();
+  const identity = new DiscordConnectionIdentity(chain.holder);
+  expect(identity.id).toBe(BigInt(BOT_ID));
+
+  chain.manager.applyToken({ kind: 'disabled' });
+  await chain.manager.whenIdle();
+
+  // The panel's registry still names the bot it last knew...
+  expect(chain.status()).toMatchObject({ status: 'disabled', bot: { id: BOT_ID } });
+  // ...but the runtime identity follows the live instance, and there is none.
+  expect([identity.id, identity.displayName, identity.username]).toEqual([0n, 'Playground Bot', null]);
+
+  chain.manager.applyToken({ kind: 'unreadable', message: 'no such entry' });
+  await chain.manager.whenIdle();
+  expect(chain.status()).toMatchObject({ status: 'config_error', bot: { id: BOT_ID } });
+  expect(identity.id).toBe(0n);
+  await chain.closeChain();
 });
 
 test('each host records its own bot account, read when the message is recorded', async () => {

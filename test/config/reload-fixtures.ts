@@ -7,7 +7,7 @@ import { afterAll, afterEach, vi } from 'vitest';
 import type { DiscordConfigGateway, TelegramConfigGateway } from '../../src/adapters/local-monolith/config/gateways.ts';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
-import { jarEntryDigests } from '../../src/adapters/local-monolith/config/reload-apply.ts';
+import { jarEntryDigests } from '../../src/adapters/local-monolith/config/reload-digests.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';

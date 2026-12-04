@@ -13,13 +13,25 @@ import type { ImDeliveryFailure } from '../../../platform/im-host/delivery.ts';
 
 /** The token was rejected by the Gateway. */
 export const CLOSE_AUTHENTICATION_FAILED = 4004;
+/** The shard the session identified with is not valid. */
+export const CLOSE_INVALID_SHARD = 4010;
+/** The bot is in too many guilds for the one shard it runs. */
+export const CLOSE_SHARDING_REQUIRED = 4011;
+/** The Gateway version the session asked for does not exist. */
+export const CLOSE_INVALID_API_VERSION = 4012;
+/** The intent bitfield the session sent is not valid. */
+export const CLOSE_INVALID_INTENTS = 4013;
 /** The bot requested a privileged intent the application has not been granted. */
 export const CLOSE_DISALLOWED_INTENTS = 4014;
 
 /**
- * The Gateway close codes that mean "your configuration is wrong": the SDK
- * stops reconnecting on them, and so does the manager. Every other close code
- * is a connection the SDK resumes or re-identifies by itself.
+ * The Gateway close codes that end a session for good: the SDK stops
+ * reconnecting on every one of them, and so does the manager, because nothing
+ * the process does by itself changes the answer. A rejected token and a
+ * missing intent are the operator's to fix; the shard, version and intent
+ * bitfield codes (4010–4013) say the Gateway refused the shape of the session,
+ * which only a different build or a sharded deployment can change. Every other
+ * close code is a connection the SDK resumes or re-identifies by itself.
  */
 export function gatewayConfigFailure(code: number): ImConnectionConfigError | undefined {
   switch (code) {
@@ -27,6 +39,11 @@ export function gatewayConfigFailure(code: number): ImConnectionConfigError | un
       return 'unauthorized';
     case CLOSE_DISALLOWED_INTENTS:
       return 'intent_missing';
+    case CLOSE_INVALID_SHARD:
+    case CLOSE_SHARDING_REQUIRED:
+    case CLOSE_INVALID_API_VERSION:
+    case CLOSE_INVALID_INTENTS:
+      return 'gateway_refused';
     default:
       return undefined;
   }
@@ -37,10 +54,14 @@ export function discordConfigFailure(error: unknown): ImConnectionConfigError | 
   return error instanceof DiscordAPIError && error.status === 401 ? 'unauthorized' : undefined;
 }
 
-/** How long Discord asked the caller to wait before the next request, in milliseconds. */
+/**
+ * How long Discord asked the caller to wait before the next request, in
+ * milliseconds; undefined when it asked for nothing usable (no rate limit, or a
+ * value that is not a finite, non-negative number).
+ */
 export function discordRetryDelayMs(error: unknown): number | undefined {
-  if (error instanceof RateLimitError) {
-    return Math.max(0, error.retryAfter);
+  if (error instanceof RateLimitError && Number.isFinite(error.retryAfter) && error.retryAfter >= 0) {
+    return error.retryAfter;
   }
   return undefined;
 }

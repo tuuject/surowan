@@ -35,7 +35,12 @@ function dispatch(t: string, d: Record<string, unknown>): DiscordGatewayEvent {
 
 const message = (id: string) => dispatch('MESSAGE_CREATE', { id, channel_id: TEST_DISCORD_CHANNEL_ID });
 const guild = (channels: readonly { id: string; name: string }[]) =>
-  dispatch('GUILD_CREATE', { id: GUILD_ID, name: 'Test Guild', channels });
+  dispatch('GUILD_CREATE', {
+    id: GUILD_ID,
+    name: 'Test Guild',
+    // Discord always says what kind of channel each one is.
+    channels: channels.map((channel) => ({ ...channel, type: 0 })),
+  });
 
 function recorder(): { handler: DiscordEventHandler; calls: string[] } {
   const calls: string[] = [];

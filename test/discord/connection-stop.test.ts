@@ -12,15 +12,12 @@ import { sql } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
 import { invocations, taskReceipts } from '../../src/store/schema/index.ts';
 import {
-  bucketState,
   closeConnectionFixtures,
   type ConnectionFixture,
-  invocationState,
   openConnectionFixture,
-  receiptState,
-  seedWork,
   userOf,
 } from './connection-fixtures.ts';
+import { bucketState, invocationState, receiptState, seedWork } from './work-fixtures.ts';
 
 afterEach(async () => {
   await closeConnectionFixtures();
@@ -280,4 +277,68 @@ test('a stop with nothing running aborts nobody and still expires the queue', as
 
   expect(fixture.aborted).toEqual([]);
   expect(bucketState(fixture.store, seeded.discord.queuedBucket)).toMatchObject({ state: 'expired' });
+});
+
+test('an invocation id another host took over while the stop waited is neither stamped nor restored', async () => {
+  let fixture: ConnectionFixture | undefined;
+  fixture = await openConnectionFixture({
+    abortInvocations: () => {
+      // The run the stop signalled ended and its row is gone; a room's invocation
+      // reused the id and has aborted without a side effect, which is exactly the
+      // shape a restore pass treats as "never delivered".
+      const stamp = new Date().toISOString();
+      fixture?.store.orm.run(sql`INSERT INTO buckets (id, conversation_id, state, kind, first_received_at, deadline_at, created_at, updated_at)
+        VALUES (804, 800, 'aborted', 'realtime', ${stamp}, ${stamp}, ${stamp}, ${stamp})`);
+      fixture?.store.orm.run(sql`UPDATE invocations
+        SET conversation_id = 800, bucket_id = 804, state = 'aborted', completion_reason = 'fixture',
+            side_effect_started = 0, finished_at = ${stamp}
+        WHERE id = 902`);
+      fixture?.store.orm.run(sql`UPDATE task_receipts SET invocation_id = 902, bucket_id = 804, state = 'claimed'
+        WHERE task_id = 800`);
+      return 1;
+    },
+  });
+  const { store } = fixture;
+  await fixture.manager.start(fixture.hooks);
+  const seeded = seedWork(store);
+
+  fixture.manager.applyToken({ kind: 'disabled' });
+  await fixture.waitForStatus((state) => state.status === 'disabled');
+  await fixture.manager.whenIdle();
+
+  // The room's receipt is exactly as the room left it, and its bucket carries no Discord reason.
+  expect(receiptState(store, seeded.playground.receiptTask)).toMatchObject({
+    state: 'claimed',
+    invocationId: 902n,
+    bucketId: 804n,
+  });
+  expect(bucketState(store, 804n)).toEqual({ state: 'aborted', errorCode: null });
+});
+
+test('the wait for interrupted runs ignores an id that now belongs to a running room invocation', async () => {
+  let fixture: ConnectionFixture | undefined;
+  fixture = await openConnectionFixture({
+    abortGraceMs: 2_000,
+    abortInvocations: () => {
+      const stamp = new Date().toISOString();
+      fixture?.store.orm.run(sql`INSERT INTO buckets (id, conversation_id, state, kind, first_received_at, deadline_at, created_at, updated_at)
+        VALUES (804, 800, 'running', 'realtime', ${stamp}, ${stamp}, ${stamp}, ${stamp})`);
+      // The Discord run ended and a room's run took over its id; it stays running throughout.
+      fixture?.store.orm.run(sql`UPDATE invocations SET conversation_id = 800, bucket_id = 804, started_at = ${stamp}
+        WHERE id = 902`);
+      return 1;
+    },
+  });
+  await fixture.manager.start(fixture.hooks);
+  seedWork(fixture.store);
+  const started = Date.now();
+
+  fixture.manager.applyToken({ kind: 'disabled' });
+  await fixture.waitForStatus((state) => state.status === 'disabled', 4_000);
+  await fixture.manager.whenIdle();
+
+  // Waiting for a run that is not Discord's would burn the whole grace period and call it a timeout.
+  expect(Date.now() - started).toBeLessThan(1_500);
+  expect(fixture.logged('discord_invocation_stop_timeout')).toEqual([]);
+  expect(invocationState(fixture.store, 902n)).toMatchObject({ state: 'running' });
 });

@@ -159,15 +159,6 @@ export interface AffectedMcpChat {
   readonly id: number | string;
 }
 
-/** `affectedMcpChats` without the hosts: the ids as the file writes them. */
-export function affectedMcpChatIds(
-  previous: RawConfig,
-  next: RawConfig,
-  rotated: ReadonlySet<string> = new Set(),
-): (number | string)[] {
-  return affectedMcpChats(previous, next, rotated).map((chat) => chat.id);
-}
-
 function chatMcpChanged(
   previous: RawConfig,
   next: RawConfig,

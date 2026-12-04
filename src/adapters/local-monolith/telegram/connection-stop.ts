@@ -10,6 +10,7 @@
 import {
   type AbandonedHostWork,
   abandonHostWork,
+  type RunningInvocation,
   restoreAbandonedReceipts as restoreReceipts,
   waitForInvocations,
 } from '../../../store/host-stop.ts';
@@ -26,9 +27,20 @@ export function abandonTelegramWork(store: BusinessStore, now = new Date()): Aba
 }
 
 /** Waits until the aborted runs have persisted their own terminal state. */
-export const waitForTelegramInvocations = waitForInvocations;
+export function waitForTelegramInvocations(
+  store: BusinessStore,
+  runs: readonly RunningInvocation[],
+  timeoutMs: number,
+  signal: AbortSignal | undefined,
+): Promise<readonly bigint[]> {
+  return waitForInvocations(store, 'telegram', runs, timeoutMs, signal);
+}
 
 /** Returns the receipts of interrupted runs whose delivery provably never started to `pending`. */
-export function restoreAbandonedReceipts(store: BusinessStore, ids: readonly bigint[], now = new Date()): void {
-  restoreReceipts(store, ids, TELEGRAM_STOPPED_REASON, now);
+export function restoreAbandonedReceipts(
+  store: BusinessStore,
+  runs: readonly RunningInvocation[],
+  now = new Date(),
+): void {
+  restoreReceipts(store, 'telegram', runs, TELEGRAM_STOPPED_REASON, now);
 }

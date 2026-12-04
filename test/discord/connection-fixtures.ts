@@ -11,7 +11,6 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DiscordAPIError, RateLimitError } from '@discordjs/rest';
-import { eq } from 'drizzle-orm';
 import { vi } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
@@ -35,20 +34,7 @@ import { ImConnectionRegistry, type ImConnectionState } from '../../src/platform
 import { keychainPath } from '../../src/platform/keychain.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import {
-  buckets,
-  chats,
-  conversations,
-  invocationBuckets,
-  invocations,
-  longTasks,
-  taskReceipts,
-} from '../../src/store/schema/index.ts';
-import {
-  type DiscordOnlyFixtureConfig,
-  TEST_DISCORD_CHANNEL_ID,
-  testDiscordConfigJsonc,
-} from '../fixtures/discord-config.ts';
+import { type DiscordOnlyFixtureConfig, testDiscordConfigJsonc } from '../fixtures/discord-config.ts';
 import { testConfigStore, writeTestConfig, writeTestKeychain } from '../helpers.ts';
 
 export type FixtureTokenMode = 'jar' | 'absent' | 'unreadable';
@@ -165,12 +151,17 @@ export interface FixtureOptions {
   readonly abortInvocations?: (ids: readonly bigint[], reason: string) => number;
   readonly abortGraceMs?: number;
   readonly connectTimeoutMs?: number;
+  /** How long a session may take to close before the stop moves on (default 50 ms). */
+  readonly stopTimeoutMs?: number;
   /** Observes the readiness gate closing after a transition. */
   readonly onSettled?: () => void;
   /** Builds the event handler a connected instance gets. */
   readonly createEvents?: (me: DiscordIdentity) => DiscordEventHandler;
-  /** Replaces parts of every link's REST transport (sending, typing) with a fake of the test's own. */
-  readonly transport?: Partial<DiscordTransport>;
+  /**
+   * Replaces parts of every link's REST transport with a fake of the test's own.
+   * The token check is not replaceable: it is the counted, queued `user` behavior.
+   */
+  readonly transport?: Partial<Omit<DiscordTransport, 'getCurrentUser'>>;
   /** Edits the fixture's configuration before it is written. */
   readonly config?: (config: DiscordOnlyFixtureConfig) => void;
 }
@@ -205,6 +196,11 @@ export interface ManagerHarness {
   release(): void;
 }
 
+/** The entry for the n-th link: the n-th one, or the last when the list is shorter. */
+function behaviorOf<T>(list: readonly T[] | undefined, index: number): T | undefined {
+  return list === undefined || list.length === 0 ? undefined : list[Math.min(index, list.length - 1)];
+}
+
 /** Builds a `DiscordConnectionManager` over `parts` with every wire replaced by a fake. */
 export function buildManagerHarness(parts: ManagerParts, options: FixtureOptions = {}): ManagerHarness {
   const connections = new ImConnectionRegistry(() => new Date(NOW));
@@ -216,8 +212,7 @@ export function buildManagerHarness(parts: ManagerParts, options: FixtureOptions
   const activityStops: number[] = [];
   const aborted: { ids: readonly bigint[]; reason: string }[] = [];
   const identities: DiscordIdentity[] = [];
-  const userQueue = [...(options.user ?? [])];
-  const connectQueue = [...(options.connect ?? [])];
+  let linkCount = 0;
   const log = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
     const line = String(args[0] ?? '');
     if (!line.startsWith('{')) {
@@ -245,8 +240,11 @@ export function buildManagerHarness(parts: ManagerParts, options: FixtureOptions
       return options.abortInvocations?.(ids, reason) ?? ids.length;
     },
     createLink: (value) => {
-      const user = userQueue.shift() ?? userQueue.at(-1) ?? (() => Promise.resolve(userOf(value)));
-      const behavior = connectQueue.shift() ?? connectQueue.at(-1) ?? connectsAtOnce;
+      // The n-th link takes the n-th entry; every later one reuses the last.
+      const index = linkCount;
+      linkCount += 1;
+      const user = behaviorOf(options.user, index) ?? (() => Promise.resolve(userOf(value)));
+      const behavior = behaviorOf(options.connect, index) ?? connectsAtOnce;
       const link: FakeLink = {
         token: value,
         tokenChecks: 0,
@@ -278,7 +276,7 @@ export function buildManagerHarness(parts: ManagerParts, options: FixtureOptions
           sleeps.push(ms);
         }),
     },
-    stopTimeoutMs: 50,
+    stopTimeoutMs: options.stopTimeoutMs ?? 50,
     abortGraceMs: options.abortGraceMs ?? 50,
     ...(options.connectTimeoutMs === undefined ? {} : { connectTimeoutMs: options.connectTimeoutMs }),
     ...(options.onSettled === undefined ? {} : { onSettled: options.onSettled }),
@@ -385,199 +383,3 @@ export async function waitUntil(predicate: () => boolean, timeoutMs = 5_000): Pr
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
-
-export interface SeededWork {
-  /** Discord work a stop must invalidate. */
-  readonly discord: {
-    readonly collectingBucket: bigint;
-    readonly queuedBucket: bigint;
-    readonly queuedInvocation: bigint;
-    /** A batch attached to the running invocation but not injected yet. */
-    readonly attachedBucket: bigint;
-    readonly runningInvocation: bigint;
-    readonly queuedReceiptTask: bigint;
-    readonly runningReceiptTask: bigint;
-  };
-  /** The same shapes on another host: a stop of Discord must leave every one untouched. */
-  readonly telegram: {
-    readonly collectingBucket: bigint;
-    readonly queuedInvocation: bigint;
-    readonly receiptTask: bigint;
-  };
-  readonly playground: {
-    readonly collectingBucket: bigint;
-    readonly queuedInvocation: bigint;
-    readonly receiptTask: bigint;
-  };
-}
-
-/**
- * Seeds one of every Discord work state a stop must handle, plus Telegram and
- * Playground batches as the control group. Timestamps come from the current
- * clock so no row becomes "too old" or "still valid" by accident later.
- */
-export function seedWork(store: SqliteStore): SeededWork {
-  const stamp = new Date().toISOString();
-  store.orm
-    .insert(chats)
-    .values([
-      {
-        id: 900n,
-        hostKind: 'discord',
-        hostChatId: BigInt(TEST_DISCORD_CHANNEL_ID),
-        canonicalChatId: BigInt(TEST_DISCORD_CHANNEL_ID),
-        type: 'group',
-        updatedAt: stamp,
-      },
-      {
-        id: 910n,
-        hostKind: 'telegram',
-        hostChatId: 123456789n,
-        canonicalChatId: 123456789n,
-        type: 'private',
-        updatedAt: stamp,
-      },
-      { id: 800n, hostKind: 'playground', type: 'group', updatedAt: stamp },
-    ])
-    .run();
-  store.orm
-    .insert(conversations)
-    .values([
-      { id: 900n, chatId: 900n, createdAt: stamp, updatedAt: stamp },
-      { id: 910n, chatId: 910n, createdAt: stamp, updatedAt: stamp },
-      { id: 800n, chatId: 800n, createdAt: stamp, updatedAt: stamp },
-    ])
-    .run();
-  const bucket = (id: bigint, conversationId: bigint, state: string) => ({
-    id,
-    conversationId,
-    state,
-    kind: 'realtime',
-    firstReceivedAt: stamp,
-    deadlineAt: stamp,
-    ...(state === 'queued' ? { queuedAt: stamp } : {}),
-    createdAt: stamp,
-    updatedAt: stamp,
-  });
-  store.orm
-    .insert(buckets)
-    .values([
-      bucket(900n, 900n, 'collecting'),
-      bucket(901n, 900n, 'queued'),
-      bucket(902n, 900n, 'running'),
-      bucket(903n, 900n, 'running'),
-      bucket(910n, 910n, 'collecting'),
-      bucket(911n, 910n, 'queued'),
-      bucket(800n, 800n, 'collecting'),
-    ])
-    .run();
-  const invocation = (id: bigint, bucketId: bigint, conversationId: bigint, state: string) => ({
-    id,
-    bucketId,
-    conversationId,
-    state,
-    configHash: 'fixture',
-    promptVersion: 1n,
-    ...(state === 'running' ? { startedAt: stamp } : {}),
-    createdAt: stamp,
-  });
-  store.orm
-    .insert(invocations)
-    .values([
-      invocation(901n, 901n, 900n, 'queued'),
-      invocation(902n, 902n, 900n, 'running'),
-      invocation(911n, 911n, 910n, 'queued'),
-      invocation(800n, 800n, 800n, 'queued'),
-    ])
-    .run();
-  store.orm
-    .insert(invocationBuckets)
-    .values([
-      { invocationId: 902n, bucketId: 902n, attachedAt: stamp },
-      { invocationId: 902n, bucketId: 903n, attachedAt: stamp },
-      { invocationId: 800n, bucketId: 800n, attachedAt: stamp },
-    ])
-    .run();
-  const task = (id: bigint, conversationId: bigint, summary: string) => ({
-    id,
-    pluginId: 'alarm',
-    conversationId,
-    payloadJson: JSON.stringify({ summary }),
-    state: 'completed' as const,
-    scheduledAt: stamp,
-    timerResultJson: JSON.stringify({ summary }),
-    deliveryJson: '{"bypassDailyBudget":false}',
-    createdAt: stamp,
-    updatedAt: stamp,
-  });
-  store.orm
-    .insert(longTasks)
-    .values([
-      task(901n, 900n, 'queued reminder'),
-      task(902n, 900n, 'running reminder'),
-      task(911n, 910n, 'telegram reminder'),
-      task(800n, 800n, 'room reminder'),
-    ])
-    .run();
-  const receipt = (taskId: bigint, invocationId: bigint, bucketId: bigint, summary: string) => ({
-    taskId,
-    status: 'completed' as const,
-    resultJson: JSON.stringify({ summary }),
-    state: 'claimed' as const,
-    createdAt: stamp,
-    updatedAt: stamp,
-    claimedAt: stamp,
-    invocationId,
-    bucketId,
-  });
-  store.orm
-    .insert(taskReceipts)
-    .values([
-      receipt(901n, 901n, 901n, 'queued reminder'),
-      receipt(902n, 902n, 902n, 'running reminder'),
-      receipt(911n, 911n, 911n, 'telegram reminder'),
-      receipt(800n, 800n, 800n, 'room reminder'),
-    ])
-    .run();
-  return {
-    discord: {
-      collectingBucket: 900n,
-      queuedBucket: 901n,
-      queuedInvocation: 901n,
-      attachedBucket: 903n,
-      runningInvocation: 902n,
-      queuedReceiptTask: 901n,
-      runningReceiptTask: 902n,
-    },
-    telegram: { collectingBucket: 910n, queuedInvocation: 911n, receiptTask: 911n },
-    playground: { collectingBucket: 800n, queuedInvocation: 800n, receiptTask: 800n },
-  };
-}
-
-export const bucketState = (store: SqliteStore, id: bigint) =>
-  store.orm
-    .select({ state: buckets.state, errorCode: buckets.errorCode })
-    .from(buckets)
-    .where(eq(buckets.id, id))
-    .get();
-
-export const invocationState = (store: SqliteStore, id: bigint) =>
-  store.orm
-    .select({ state: invocations.state, completionReason: invocations.completionReason })
-    .from(invocations)
-    .where(eq(invocations.id, id))
-    .get();
-
-export const receiptState = (store: SqliteStore, taskId: bigint) =>
-  store.orm
-    .select({
-      state: taskReceipts.state,
-      invocationId: taskReceipts.invocationId,
-      bucketId: taskReceipts.bucketId,
-      claimedAt: taskReceipts.claimedAt,
-      handledAt: taskReceipts.handledAt,
-      cancelReason: taskReceipts.cancelReason,
-    })
-    .from(taskReceipts)
-    .where(eq(taskReceipts.taskId, taskId))
-    .get();

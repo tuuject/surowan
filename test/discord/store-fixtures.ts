@@ -18,17 +18,29 @@ export interface DiscordStoreFixture {
   close(): Promise<void>;
 }
 
+const removeDirectory = (directory: string): Promise<void> =>
+  rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+
 export async function openDiscordStore(): Promise<DiscordStoreFixture> {
   const directory = await mkdtemp(join(tmpdir(), 'surowan-discord-store-'));
-  const configPath = join(directory, 'config.jsonc');
-  await writeTestConfig(directory, configPath);
-  const loaded = await loadConfig(configPath);
-  const store = await SqliteStore.open(loaded.config);
+  let store: SqliteStore | undefined;
+  try {
+    const configPath = join(directory, 'config.jsonc');
+    await writeTestConfig(directory, configPath);
+    const loaded = await loadConfig(configPath);
+    store = await SqliteStore.open(loaded.config);
+  } catch (error) {
+    // A setup that fails hands the caller no cleanup handle, so it cleans up
+    // itself, and never lets the cleanup hide the failure that caused it.
+    await removeDirectory(directory).catch(() => undefined);
+    throw error;
+  }
+  const opened = store;
   return {
-    store,
+    store: opened,
     directory,
     chat: (channelId, title) =>
-      store.orm
+      opened.orm
         .insert(chats)
         .values({
           hostKind: 'discord',
@@ -41,8 +53,11 @@ export async function openDiscordStore(): Promise<DiscordStoreFixture> {
         .returning({ id: chats.id })
         .get().id,
     close: async () => {
-      store.close();
-      await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+      try {
+        opened.close();
+      } finally {
+        await removeDirectory(directory);
+      }
     },
   };
 }

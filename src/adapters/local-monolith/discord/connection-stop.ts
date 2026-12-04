@@ -10,6 +10,7 @@
 import {
   type AbandonedHostWork,
   abandonHostWork,
+  type RunningInvocation,
   restoreAbandonedReceipts as restoreReceipts,
   waitForInvocations,
 } from '../../../store/host-stop.ts';
@@ -27,9 +28,20 @@ export function abandonDiscordWork(store: BusinessStore, now = new Date()): Aban
 }
 
 /** Waits until the aborted runs have persisted their own terminal state. */
-export const waitForDiscordInvocations = waitForInvocations;
+export function waitForDiscordInvocations(
+  store: BusinessStore,
+  runs: readonly RunningInvocation[],
+  timeoutMs: number,
+  signal: AbortSignal | undefined,
+): Promise<readonly bigint[]> {
+  return waitForInvocations(store, DISCORD_HOST_KIND, runs, timeoutMs, signal);
+}
 
 /** Returns the receipts of interrupted runs whose delivery provably never started to `pending`. */
-export function restoreAbandonedReceipts(store: BusinessStore, ids: readonly bigint[], now = new Date()): void {
-  restoreReceipts(store, ids, DISCORD_STOPPED_REASON, now);
+export function restoreAbandonedReceipts(
+  store: BusinessStore,
+  runs: readonly RunningInvocation[],
+  now = new Date(),
+): void {
+  restoreReceipts(store, DISCORD_HOST_KIND, runs, DISCORD_STOPPED_REASON, now);
 }

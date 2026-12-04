@@ -7,7 +7,9 @@
  * round trips, no number lost to a rolled-back message, and removal with the
  * Chat.
  */
+import Database from 'better-sqlite3';
 import { eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { afterEach, expect, test } from 'vitest';
 import {
   allocateDiscordMessageNo,
@@ -16,6 +18,7 @@ import {
   discordMessageNoOf,
   recordDiscordChatGuild,
 } from '../../src/store/discord-numbering.ts';
+import * as schema from '../../src/store/schema/index.ts';
 import { chats, discordChatState, discordMessageNumbers } from '../../src/store/schema/index.ts';
 import { type DiscordStoreFixture, openDiscordStore } from './store-fixtures.ts';
 
@@ -158,4 +161,58 @@ test('deleting a Chat removes its counter and every mapping, and only its own', 
   expect(f.store.orm.select().from(discordMessageNumbers).where(eq(discordMessageNumbers.chatId, a)).all()).toEqual([]);
   expect(discordMessageNoOf(f.store.orm, b, SNOWFLAKE_1)).toBe(1n);
   expect(counter(f, b)?.nextMessageNo).toBe(2n);
+});
+
+test('a standalone allocation takes the write lock up front, so a rival writer cannot strand it on a stale snapshot', async () => {
+  const f = await fixture();
+  const chat = f.chat(CHANNEL_A);
+  recordDiscordChatGuild(f.store.orm, chat, GUILD);
+  const rival = new Database(f.store.db.name);
+  rival.pragma('busy_timeout = 0');
+  const allocator = new Database(f.store.db.name);
+  allocator.pragma('busy_timeout = 2000');
+  const rivalWrites: string[] = [];
+  // Another connection writes the very moment the allocation is about to bump
+  // its counter: after the lookup took its read snapshot, before the update.
+  const orm = drizzle(allocator, {
+    schema,
+    logger: {
+      logQuery: (query) => {
+        if (!query.startsWith('update "discord_chat_state"')) {
+          return;
+        }
+        try {
+          rival.prepare('UPDATE discord_chat_state SET guild_id = guild_id + 1 WHERE chat_id = ?').run(chat);
+          rivalWrites.push('committed');
+        } catch {
+          rivalWrites.push('blocked');
+        }
+      },
+    },
+  });
+  try {
+    expect(allocateDiscordMessageNo(orm, chat, SNOWFLAKE_1)).toEqual({ messageNo: 1n, created: true });
+    // The rival could not slip in: the allocation already held the write lock.
+    expect(rivalWrites).toEqual(['blocked']);
+    expect(counter(f, chat)?.nextMessageNo).toBe(2n);
+  } finally {
+    rival.close();
+    allocator.close();
+  }
+});
+
+test('an allocation inside a caller transaction rolls back with it', async () => {
+  const f = await fixture();
+  const chat = f.chat(CHANNEL_A);
+  recordDiscordChatGuild(f.store.orm, chat, GUILD);
+
+  expect(() =>
+    f.store.transaction(() => {
+      expect(allocateDiscordMessageNo(f.store.orm, chat, SNOWFLAKE_1)).toEqual({ messageNo: 1n, created: true });
+      throw new Error('the message write failed');
+    }),
+  ).toThrow('the message write failed');
+
+  expect(discordMessageNoOf(f.store.orm, chat, SNOWFLAKE_1)).toBeUndefined();
+  expect(counter(f, chat)?.nextMessageNo).toBe(1n);
 });

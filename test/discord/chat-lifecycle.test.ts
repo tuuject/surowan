@@ -15,6 +15,7 @@ import {
   conversationIdsForChats,
   conversationIdsForChatRefs,
   type InvocationStopper,
+  publishChatChanges,
   removedChatIds,
   stopRemovedChats,
   toggledGroupMemoryChats,
@@ -22,14 +23,8 @@ import {
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { chats, conversations, longTasks, messages } from '../../src/store/schema/index.ts';
 import { TEST_DISCORD_CHANNEL_ID } from '../fixtures/discord-config.ts';
-import {
-  bucketState,
-  closeConnectionFixtures,
-  invocationState,
-  openConnectionFixture,
-  receiptState,
-  seedWork,
-} from './connection-fixtures.ts';
+import { closeConnectionFixtures, openConnectionFixture } from './connection-fixtures.ts';
+import { bucketState, invocationState, receiptState, seedWork } from './work-fixtures.ts';
 
 afterEach(closeConnectionFixtures);
 
@@ -258,4 +253,110 @@ test('a group-memory switch on a Discord Chat is found and cuts over only that C
   // Switching it off again is a toggle too; leaving it alone is not.
   expect(toggledGroupMemoryChats(next, previous)).toHaveLength(1);
   expect(toggledGroupMemoryChats(next, next)).toEqual([]);
+});
+
+const TELEGRAM_CHAT_ID = 123456789;
+
+/** The runtime's published configuration with a Telegram chat and a Discord channel, both allowed. */
+function bothHosts(f: Awaited<ReturnType<typeof openConnectionFixture>>) {
+  const both = structuredClone(f.configStore.current().config);
+  both.telegram.chats = [{ id: TELEGRAM_CHAT_ID, instructions: '' }];
+  const withoutDiscord = structuredClone(both);
+  withoutDiscord.discord.chats = [];
+  const withoutTelegram = structuredClone(both);
+  withoutTelegram.telegram.chats = [];
+  return { both, withoutDiscord, withoutTelegram };
+}
+
+/** Every row of one host's seeded work that a chat removal could touch. */
+function workOf(
+  f: Awaited<ReturnType<typeof openConnectionFixture>>,
+  seeded: ReturnType<typeof seedWork>,
+  host: 'discord' | 'telegram',
+) {
+  const own = host === 'discord' ? seeded.discord : seeded.telegram;
+  return {
+    collecting: bucketState(f.store, own.collectingBucket),
+    invocation: invocationState(f.store, 'queuedInvocation' in own ? own.queuedInvocation : 0n),
+    receipt: receiptState(f.store, 'queuedReceiptTask' in own ? own.queuedReceiptTask : seeded.telegram.receiptTask),
+  };
+}
+
+test('the production publication stops only the host whose chat was removed, with queued work on both', async () => {
+  const f = await openConnectionFixture();
+  const seeded = seedWork(f.store);
+  const { both, withoutDiscord, withoutTelegram } = bothHosts(f);
+  const tasks = new LongTaskService(f.store.orm, undefined, ['telegram', 'playground', 'discord']);
+  const aborted: { ids: readonly bigint[]; reason: string }[] = [];
+  const forgotten: bigint[] = [];
+  const publish = (previous: typeof both, next: typeof both) =>
+    publishChatChanges(
+      f.store,
+      tasks,
+      (ids, reason) => {
+        aborted.push({ ids, reason });
+        return ids.length;
+      },
+      (conversationId) => void forgotten.push(conversationId),
+      previous,
+      next,
+    );
+  const telegramBefore = workOf(f, seeded, 'telegram');
+  const discordBefore = workOf(f, seeded, 'discord');
+
+  // Discord's channel leaves the file: Discord's queue closes, Telegram's is exactly as it was.
+  const discordRemoval = publish(both, withoutDiscord);
+
+  expect(discordRemoval).toEqual([
+    { host: 'discord', removed: [BigInt(TEST_DISCORD_CHANNEL_ID)], stopped: { invocations: 1, tasks: 0 }, added: [] },
+  ]);
+  expect(forgotten).toEqual([900n]);
+  expect(aborted).toEqual([{ ids: [seeded.discord.runningInvocation], reason: 'chat_removed' }]);
+  expect(bucketState(f.store, seeded.discord.collectingBucket)).toEqual({
+    state: 'aborted',
+    errorCode: 'chat_removed',
+  });
+  expect(invocationState(f.store, seeded.discord.queuedInvocation)).toEqual({
+    state: 'aborted',
+    completionReason: 'chat_removed',
+  });
+  expect(workOf(f, seeded, 'telegram')).toEqual(telegramBefore);
+  expect(telegramBefore.collecting).toEqual({ state: 'collecting', errorCode: null });
+  expect(telegramBefore.invocation).toEqual({ state: 'queued', completionReason: null });
+
+  // And the other way round, on fresh work: removing the Telegram chat leaves Discord's queue alone.
+  const g = await openConnectionFixture();
+  const seededAgain = seedWork(g.store);
+  const discordUntouched = workOf(g, seededAgain, 'discord');
+  const tasksAgain = new LongTaskService(g.store.orm, undefined, ['telegram', 'playground', 'discord']);
+  const telegramRemoval = publishChatChanges(
+    g.store,
+    tasksAgain,
+    (ids) => ids.length,
+    () => undefined,
+    both,
+    withoutTelegram,
+  );
+
+  expect(telegramRemoval).toMatchObject([{ host: 'telegram', removed: [BigInt(TELEGRAM_CHAT_ID)], added: [] }]);
+  expect(workOf(g, seededAgain, 'discord')).toEqual(discordUntouched);
+  expect(discordBefore.collecting).toEqual({ state: 'collecting', errorCode: null });
+  expect(bucketState(g.store, seededAgain.telegram.collectingBucket)).toEqual({
+    state: 'aborted',
+    errorCode: 'chat_removed',
+  });
+});
+
+test('a publication with no chat change reports nothing, and an added channel is reported with its host', async () => {
+  const f = await openConnectionFixture();
+  const { both } = bothHosts(f);
+  const tasks = new LongTaskService(f.store.orm, undefined, ['telegram', 'playground', 'discord']);
+  const withSecondChannel = structuredClone(both);
+  withSecondChannel.discord.chats = [...both.discord.chats, { id: SECOND_CHANNEL_ID, instructions: '' }];
+  const noop = () => undefined;
+
+  expect(publishChatChanges(f.store, tasks, () => 0, noop, both, structuredClone(both))).toEqual([]);
+  expect(publishChatChanges(f.store, tasks, () => 0, noop, both, withSecondChannel)).toEqual([
+    { host: 'discord', removed: [], stopped: { invocations: 0, tasks: 0 }, added: [BigInt(SECOND_CHANNEL_ID)] },
+  ]);
 });

@@ -18,6 +18,7 @@ import { standingWarnings } from '../../src/platform/warning-catalog.ts';
 import { buckets, chats, conversations } from '../../src/store/schema/index.ts';
 import { type Fixture, setup } from '../config/reload-fixtures.ts';
 import { TEST_DISCORD_CHANNEL_ID } from '../fixtures/discord-config.ts';
+import type { FixtureConfig } from '../helpers.ts';
 import {
   buildManagerHarness,
   type FixtureOptions,
@@ -42,7 +43,13 @@ afterEach(async () => {
 });
 
 /** A Telegram + Discord deployment wired the way `serve` wires it: reloader → gateway → manager. */
-async function deployment(options: FixtureOptions & { readonly token?: 'jar' | 'absent' } = {}): Promise<Deployment> {
+async function deployment(
+  options: FixtureOptions & {
+    readonly token?: 'jar' | 'absent';
+    /** Edits the fixture file after the Discord section was written. */
+    readonly configure?: (config: FixtureConfig) => void;
+  } = {},
+): Promise<Deployment> {
   const delegate: { manager?: ManagerHarness['manager'] } = {};
   const published: string[] = [];
   let secrets: Fixture['secrets'] | undefined;
@@ -66,6 +73,7 @@ async function deployment(options: FixtureOptions & { readonly token?: 'jar' | '
         bucket_window_seconds: 15,
         chats: [{ id: TEST_DISCORD_CHANNEL_ID }],
       };
+      options.configure?.(config);
     },
     discordConfig: gateway,
   });
@@ -356,4 +364,50 @@ test('a channel added to the file is allowed at once, and a removed one is not, 
   expect(allowed(second)).toBe(false);
   expect(allowed(BigInt(TEST_DISCORD_CHANNEL_ID))).toBe(true);
   expect(d.store.orm.select().from(chats).where(eq(chats.id, 701n)).all()).toHaveLength(1);
+});
+
+test('a command token whose executable is missing is a token_unreadable state, not a failed apply', async () => {
+  const d = await deployment();
+  expect(d.discord.status().status).toBe('connected');
+
+  await d.patch((config) => {
+    config.discord!.token = { command: ['surowan-no-such-executable', 'secret-argument'] };
+  });
+  const result = await d.reloader.reloadFromFile();
+  await d.discord.manager.whenIdle();
+
+  // The apply goes through and the connection reports the broken reference.
+  expect(result).toMatchObject({ ok: true });
+  expect(d.published).toContain('unreadable');
+  expect(d.discord.status()).toMatchObject({ status: 'config_error', reason: 'token_unreadable' });
+  expect(d.discord.links[0]?.gateway.destroyed).toBe(true);
+  expect(d.reloader.status().lastError).toBeNull();
+  expect(JSON.stringify(d.discord.events)).not.toContain('secret-argument');
+});
+
+test('removing the whole discord section disconnects the bot even though its timing no longer fits the idle grace', async () => {
+  const d = await deployment({
+    configure: (config) => {
+      // Both windows are short enough for the grace; Discord's drop back to the default once its section is gone.
+      config.telegram!.bucket_window_seconds = 5;
+      config.discord!.bucket_window_seconds = 5;
+      config.agent!.context!.idle_grace_seconds = 10;
+    },
+  });
+  expect(d.discord.status().status).toBe('connected');
+
+  await d.patch((config) => {
+    delete config.discord;
+  });
+  const result = await d.reloader.reloadFromFile();
+  await d.discord.manager.whenIdle();
+
+  // The hot token drops with the section; the restart-only values stay pending.
+  expect(result).toMatchObject({ ok: true });
+  expect(result.ok && result.applied).toContain('discord.token');
+  expect(result.ok && result.restartRequired).toContain('discord.process_bot_messages');
+  expect(d.discord.status().status).toBe('disabled');
+  expect(d.discord.links[0]?.gateway.destroyed).toBe(true);
+  expect(d.discord.readiness.isReady()).toBe(false);
+  expect(d.reloader.status().lastError).toBeNull();
 });
