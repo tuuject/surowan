@@ -322,10 +322,20 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
         ? { replace: [{ name: resolved.name, value: resolved.plaintext, requestedBy: tokenName }] }
         : {}),
     };
+    // The manager never retries a configuration error on its own (a revoked
+    // token or a missing intent stays that way until someone changes it), so an
+    // explicit save is the operator's retry: it reaches the manager even when
+    // the token is the one it already holds. Any other state needs no nudge.
+    const retry = connections.get(section).status === 'config_error';
     try {
       // One lock hold: revision check, exclusive-use re-check, keychain write
       // (with rollback), file edit (if any), apply.
-      const result = await reloader.writeSecretsAndApply(edits, secretsWrite, revision);
+      const result = await reloader.writeSecretsAndApply(
+        edits,
+        secretsWrite,
+        revision,
+        retry ? { reconnect: section } : undefined,
+      );
       if (!result.ok) {
         const message = result.fileWritten
           ? `config.jsonc was updated but not applied: ${result.message}`
@@ -335,7 +345,8 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
       return json({
         ...(await viewOf(await readConfigFile(reloader, secrets), withSource)),
         apply: {
-          applied: result.applied,
+          // A retried connection was rebuilt even though nothing in the file moved.
+          applied: retry && !result.applied.includes(tokenName) ? [...result.applied, tokenName] : result.applied,
           restart_required: result.restartRequired,
           outside_serve: result.outsideServe,
         },

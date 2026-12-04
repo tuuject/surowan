@@ -27,10 +27,10 @@ export const discord: Catalog<typeof discordEn> = {
       'Das gespeicherte Token, die Umgebungsvariable oder der Befehl, auf den es verweist, ließ sich nicht lesen. Das Token unten erneut speichern.',
     intent_missingTitle: 'Message Content Intent ist ausgeschaltet',
     intent_missing:
-      'Ohne ihn schickt Discord den Nachrichtentext nicht an den Bot. Im Discord Developer Portal die Anwendung öffnen, auf der Bot-Seite unter Privileged Gateway Intents „Message Content Intent“ einschalten und speichern. Danach das Token unten erneut speichern, um neu zu verbinden.',
+      'Ohne ihn schickt Discord den Nachrichtentext nicht an den Bot. Im Discord Developer Portal die Anwendung öffnen, auf der Bot-Seite unter Privileged Gateway Intents „Message Content Intent“ einschalten und speichern. Danach das Token unten erneut speichern (der bereits verwendete Eintrag genügt), um neu zu verbinden.',
     gateway_refusedTitle: 'Discord hat die Verbindung abgelehnt',
     gateway_refused:
-      'Discord hat die Sitzung wegen Sharding, API-Version oder Intent-Einstellungen beendet; ein neuer Versuch ändert daran nichts. Die Anwendung im Discord Developer Portal prüfen und das Token unten erneut speichern.',
+      'Discord hat die Sitzung wegen Sharding, API-Version oder Intent-Einstellungen beendet; ein neuer Versuch ändert daran nichts. Die Anwendung im Discord Developer Portal prüfen und das Token unten erneut speichern (der bereits verwendete Eintrag genügt), um neu zu verbinden.',
   },
   tokenTitle: 'Bot-Token',
   tokenConfigured: 'Ein Token ist konfiguriert.',

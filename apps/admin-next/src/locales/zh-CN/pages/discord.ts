@@ -24,10 +24,10 @@ export const discord: typeof discordEn = {
     token_unreadable: '已保存的 Token、它指向的环境变量或命令读取失败。请在下方重新保存 Token。',
     intent_missingTitle: '没有开启 Message Content Intent',
     intent_missing:
-      '没有它，Discord 不会把消息文字发给机器人。请打开 Discord Developer Portal，进入你的应用，在 Bot 页面的 Privileged Gateway Intents 里打开 Message Content Intent 并保存，再在下方重新保存一次 Token 以重新连接。',
+      '没有它，Discord 不会把消息文字发给机器人。请打开 Discord Developer Portal，进入你的应用，在 Bot 页面的 Privileged Gateway Intents 里打开 Message Content Intent 并保存，再在下方重新保存一次 Token（选用正在使用的条目即可）以重新连接。',
     gateway_refusedTitle: 'Discord 拒绝了这次连接',
     gateway_refused:
-      'Discord 因分片、API 版本或 Intent 设置关闭了会话，重试也不会改变结果。请到 Discord Developer Portal 检查这个应用，再在下方重新保存 Token。',
+      'Discord 因分片、API 版本或 Intent 设置关闭了会话，重试也不会改变结果。请到 Discord Developer Portal 检查这个应用，再在下方重新保存一次 Token（选用正在使用的条目即可）以重新连接。',
   },
   tokenTitle: '机器人 Token',
   tokenConfigured: '已配置 Token。',

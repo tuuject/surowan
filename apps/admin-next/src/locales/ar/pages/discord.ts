@@ -26,10 +26,10 @@ export const discord: CompleteCatalog<typeof discordEn> = {
     token_unreadable: 'تعذّرت قراءة الرمز المحفوظ أو متغير البيئة أو الأمر الذي يشير إليه. احفظ الرمز مرة أخرى أدناه.',
     intent_missingTitle: 'خيار Message Content Intent غير مفعّل',
     intent_missing:
-      'بدونه لا يرسل Discord نص الرسائل إلى الروبوت. افتح تطبيقك في Discord Developer Portal، وفي صفحة Bot فعّل Message Content Intent ضمن Privileged Gateway Intents واحفظ. ثم احفظ الرمز أدناه مرة أخرى لإعادة الاتصال.',
+      'بدونه لا يرسل Discord نص الرسائل إلى الروبوت. افتح تطبيقك في Discord Developer Portal، وفي صفحة Bot فعّل Message Content Intent ضمن Privileged Gateway Intents واحفظ. ثم احفظ الرمز أدناه مرة أخرى (يكفي اختيار الإدخال المستخدم حاليًا) لإعادة الاتصال.',
     gateway_refusedTitle: 'رفض Discord الاتصال',
     gateway_refused:
-      'أغلق Discord الجلسة بسبب إعدادات التجزئة أو إصدار API أو الـ Intents، ولن تغيّر إعادة المحاولة ذلك. راجع التطبيق في Discord Developer Portal ثم احفظ الرمز أدناه مرة أخرى.',
+      'أغلق Discord الجلسة بسبب إعدادات التجزئة أو إصدار API أو الـ Intents، ولن تغيّر إعادة المحاولة ذلك. راجع التطبيق في Discord Developer Portal ثم احفظ الرمز أدناه مرة أخرى (يكفي اختيار الإدخال المستخدم حاليًا) لإعادة الاتصال.',
   },
   tokenTitle: 'رمز الروبوت',
   tokenConfigured: 'تم ضبط رمز.',

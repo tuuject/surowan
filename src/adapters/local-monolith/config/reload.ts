@@ -14,6 +14,7 @@ import type {
   KeychainPurgeResult,
   KeychainSnapshot,
   SecretWrite,
+  SecretWriteOptions,
 } from '../../../platform/config/write.ts';
 import { keychainPath } from '../../../platform/keychain.ts';
 import { type AgentModelSwitcher, ModelSwitchError } from '../../../platform/models/switch.ts';
@@ -114,6 +115,7 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
       imageSnapshotId: null,
       telegramTokenId: null,
       discordTokenId: null,
+      reconnect: new Set(),
       providerKeyDigests: options.providerKeyDigests ?? {},
       jarDigests: options.jarDigests ?? {},
       digestsSeeded: options.providerKeyDigests !== undefined,
@@ -143,8 +145,9 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     edits: readonly ConfigEdit[],
     secrets: SecretWrite,
     expectedRevision?: string,
+    options?: SecretWriteOptions,
   ): Promise<ConfigApplyResult> {
-    return this.keychain.writeSecretsAndApply(edits, secrets, expectedRevision);
+    return this.keychain.writeSecretsAndApply(edits, secrets, expectedRevision, options);
   }
 
   keychainWrite(change: KeychainChange): Promise<void> {

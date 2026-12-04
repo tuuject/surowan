@@ -4,20 +4,21 @@ import { type ConfigChange, type ConfigSource, diffConfig } from '../../../platf
 import type { FileConfig, RawConfig } from '../../../platform/config/index.ts';
 import { validateSemantics } from '../../../platform/config/semantics.ts';
 import type { ConfigApplyResult, ConfigErrorCode, ConfigErrorDetail } from '../../../platform/config/write.ts';
+import type { HostKind } from '../../../platform/im-host/identity.ts';
 import { buildModelRegistry, configuredAgentModels } from '../../../platform/providers.ts';
 import type { ConfigurationModels, RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import { SecretResolutionError, type SecretStore } from '../../../platform/secrets.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import { type DiscordTokenSource, discordTokenIdentity } from '../discord/connection-token.ts';
 import { type TelegramTokenSource, telegramTokenIdentity } from '../telegram/connection-token.ts';
-import { assertConfigPermissions, type LoadedConfig, loadConfig } from './index.ts';
-import { jarEntryDigests, mcpServerKeyDigests, rotatedAliases } from './reload-digests.ts';
 import type {
   DiscordConfigGateway,
   ImageConfigGateway,
   PreparedImageConfig,
   TelegramConfigGateway,
 } from './gateways.ts';
+import { assertConfigPermissions, type LoadedConfig, loadConfig } from './index.ts';
+import { jarEntryDigests, mcpServerKeyDigests, rotatedAliases } from './reload-digests.ts';
 
 /** The mutable reload state the class owns and this module reads and writes. */
 export type ConfigReloadState = {
@@ -32,6 +33,11 @@ export type ConfigReloadState = {
   telegramTokenId: string | null;
   /** Identity of the last published Discord token source; null before the first apply. */
   discordTokenId: string | null;
+  /**
+   * Hosts whose connection the running secrets write asked to retry. Set and
+   * cleared inside that write's lock hold, so it never outlives one apply.
+   */
+  readonly reconnect: Set<HostKind>;
   /** Per-alias SecretRef digest each provider in the registry was built from. */
   providerKeyDigests: Readonly<Record<string, string>>;
   /**
@@ -250,6 +256,14 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
     state.providerKeyDigests = rebuilt.registry.keyDigests ?? {};
     state.jarDigests = jarDigests;
     state.mcpServerKeyDigests = mcpDigests;
+    // The configuration is already what the file says, so there is nothing to
+    // publish; the explicit retry only hands the unchanged token to its manager.
+    if (state.reconnect.has('telegram') && telegramSource !== undefined) {
+      deps.telegramConfig?.publish(telegramSource);
+    }
+    if (state.reconnect.has('discord') && discordSource !== undefined) {
+      deps.discordConfig?.publish(discordSource);
+    }
     if (state.publicationPending) {
       const unfinished = await finishPublication(deps, rotatedMcpAliases);
       if (unfinished !== undefined) {

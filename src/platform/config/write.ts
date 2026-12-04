@@ -103,6 +103,18 @@ export interface SecretWrite {
   readonly replace?: readonly KeychainReplacement[];
 }
 
+/** What a secrets write asks of the apply beyond its edits. */
+export interface SecretWriteOptions {
+  /**
+   * The host whose connection the operator explicitly asked to retry (a token
+   * save while that connection is a configuration error). The apply hands that
+   * host's token source to its connection manager even when the resolved token
+   * is the one it already holds; a changed token is published anyway, so the
+   * attempt happens once either way.
+   */
+  readonly reconnect?: HostKind;
+}
+
 export interface ConfigErrorDetail {
   readonly code: ConfigErrorCode;
   readonly message: string;
@@ -214,6 +226,7 @@ export interface ConfigController {
     edits: readonly ConfigEdit[],
     secrets: SecretWrite,
     expectedRevision?: string,
+    options?: SecretWriteOptions,
   ): Promise<ConfigApplyResult>;
   /** Writes entry changes without applying; the caller triggers the reload. */
   keychainWrite(change: KeychainChange): Promise<void>;

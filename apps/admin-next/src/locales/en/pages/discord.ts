@@ -27,10 +27,10 @@ export const discord = {
       'The saved token, environment variable or command it points to could not be read. Save the token again below.',
     intent_missingTitle: 'Message Content Intent is off',
     intent_missing:
-      'Without it Discord withholds message text. In the Discord Developer Portal, open your application, go to Bot, switch on Message Content Intent under Privileged Gateway Intents and save. Then save the token below again to reconnect.',
+      'Without it Discord withholds message text. In the Discord Developer Portal, open your application, go to Bot, switch on Message Content Intent under Privileged Gateway Intents and save. Then save the token below again (picking the entry already in use is enough) to reconnect.',
     gateway_refusedTitle: 'Discord refused the connection',
     gateway_refused:
-      'Discord closed the session over its sharding, API version or intent settings, and retrying will not change that. Check the application in the Discord Developer Portal, then save the token below again.',
+      'Discord closed the session over its sharding, API version or intent settings, and retrying will not change that. Check the application in the Discord Developer Portal, then save the token below again (picking the entry already in use is enough) to reconnect.',
   },
   tokenTitle: 'Bot token',
   tokenConfigured: 'A token is configured.',
