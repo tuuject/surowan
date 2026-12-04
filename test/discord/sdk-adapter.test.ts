@@ -15,6 +15,7 @@ import { GatewayIntentBits } from 'discord-api-types/v10';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import {
+  classifyDiscordDeliveryError,
   discordConfigFailure,
   discordRetryDelayMs,
   gatewayConfigFailure,
@@ -224,4 +225,121 @@ test('only the two fatal close codes are configuration failures', () => {
   for (const code of [1000, 1006, 4000, 4001, 4002, 4003, 4005, 4007, 4008, 4009, 4200]) {
     expect(gatewayConfigFailure(code), `close code ${code}`).toBeUndefined();
   }
+});
+
+/** A loopback Discord that also keeps the method and JSON body of every request. */
+async function discordApiRecordingBodies(handler: (request: Request) => Response | Promise<Response>) {
+  const requests: { method: string; url: string; body: unknown; contentType: string | null }[] = [];
+  const app = new Hono();
+  app.all('*', async (context) => {
+    const text = await context.req.raw.clone().text();
+    requests.push({
+      method: context.req.method,
+      url: new URL(context.req.url).pathname,
+      body: text.length === 0 ? null : JSON.parse(text),
+      contentType: context.req.header('content-type') ?? null,
+    });
+    return await handler(context.req.raw);
+  });
+  const { server, port } = await startFixtureServer((request) => app.fetch(request));
+  servers.push(server);
+  return { api: `http://127.0.0.1:${port}/api`, requests };
+}
+
+test('a message goes out as one JSON POST that carries the locked mentions and the reply reference', async () => {
+  const { api, requests } = await discordApiRecordingBodies(() =>
+    Response.json({ id: '1300000000000000001', timestamp: '2026-12-04T10:00:00.123000+00:00', content: 'hi' }),
+  );
+  const link = createDiscordLink('token', { rest: { api } });
+
+  const created = await link.transport.createMessage(
+    '1122334455667788990',
+    {
+      content: '@everyone <@&5> hi',
+      allowed_mentions: { parse: [], users: ['987654321098765001'], replied_user: true },
+      message_reference: { message_id: '1200000000000000001', fail_if_not_exists: false },
+    },
+    new AbortController().signal,
+  );
+
+  expect(created).toEqual({ id: '1300000000000000001', timestamp: '2026-12-04T10:00:00.123000+00:00' });
+  expect(requests).toEqual([
+    {
+      method: 'POST',
+      url: '/api/v10/channels/1122334455667788990/messages',
+      contentType: 'application/json',
+      body: {
+        content: '@everyone <@&5> hi',
+        allowed_mentions: { parse: [], users: ['987654321098765001'], replied_user: true },
+        message_reference: { message_id: '1200000000000000001', fail_if_not_exists: false },
+      },
+    },
+  ]);
+});
+
+test('the typing indicator is one POST to the channel and sends no body', async () => {
+  const { api, requests } = await discordApiRecordingBodies(() => new Response(null, { status: 204 }));
+  const link = createDiscordLink('token', { rest: { api } });
+
+  await link.transport.sendTyping('1122334455667788990', new AbortController().signal);
+
+  expect(requests).toEqual([
+    { method: 'POST', url: '/api/v10/channels/1122334455667788990/typing', body: null, contentType: null },
+  ]);
+});
+
+test('a message POST that Discord rate limits or fails is classified from what the real client threw', async () => {
+  const message = { content: 'x', allowed_mentions: { parse: [] } } as const;
+  const send = async (response: () => Response) => {
+    const { api, requests } = await discordApiRecordingBodies(response);
+    const link = createDiscordLink('token', { rest: { api } });
+    const failure = await link.transport
+      .createMessage('1122334455667788990', message, undefined)
+      .catch((error: unknown) => error);
+    return { failure: classifyDiscordDeliveryError(failure), attempts: requests.length };
+  };
+
+  // 429: not retried inside the SDK, classified with Discord's wait in whole seconds.
+  const limited = await send(
+    () =>
+      new Response(JSON.stringify({ message: 'You are being rate limited.', retry_after: 2, global: false }), {
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': '2', 'x-ratelimit-scope': 'user' },
+      }),
+  );
+  expect(limited.attempts).toBe(1);
+  expect(limited.failure).toMatchObject({ reason: 'rate_limited', code: 'discord_429', outcomeUnknown: false });
+  expect(limited.failure.retryAfterSeconds).toBeGreaterThanOrEqual(2);
+  expect(limited.failure.retryAfterSeconds).toBeLessThanOrEqual(3);
+
+  // 5xx: one attempt only (a repeat could send the message twice), outcome unknown.
+  const broken = await send(() => new Response('upstream broke', { status: 502 }));
+  expect(broken.attempts).toBe(1);
+  expect(broken.failure).toMatchObject({ reason: 'transient', code: 'discord_502', outcomeUnknown: true });
+
+  // 403 with Discord's own error body: a refusal that names why.
+  const forbidden = await send(() => Response.json({ message: 'Missing Permissions', code: 50013 }, { status: 403 }));
+  expect(forbidden.failure).toMatchObject({ reason: 'permanent', code: 'discord_403', outcomeUnknown: false });
+  expect(forbidden.failure.description).toContain('Missing Permissions');
+});
+
+test('a message POST aborted in flight, or to an unreachable Discord, is classified as such', async () => {
+  const { api } = await discordApiRecordingBodies(() => new Promise<Response>(() => undefined));
+  const link = createDiscordLink('token', { rest: { api } });
+  const controller = new AbortController();
+  const pending = link.transport
+    .createMessage('1122334455667788990', { content: 'x', allowed_mentions: { parse: [] } }, controller.signal)
+    .catch((error: unknown) => error);
+  setTimeout(() => controller.abort(), 20);
+  expect(classifyDiscordDeliveryError(await pending)).toMatchObject({ reason: 'aborted', outcomeUnknown: true });
+
+  const unreachable = createDiscordLink('token', { rest: { api: 'http://127.0.0.1:1/api' } });
+  const failure = await unreachable.transport
+    .createMessage('1122334455667788990', { content: 'x', allowed_mentions: { parse: [] } }, undefined)
+    .catch((error: unknown) => error);
+  expect(classifyDiscordDeliveryError(failure)).toMatchObject({
+    reason: 'network',
+    code: 'discord_network',
+    outcomeUnknown: true,
+  });
 });

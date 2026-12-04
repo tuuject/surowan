@@ -176,7 +176,26 @@ describe('raw fragment reader table', () => {
       reply_to_message: { from: { id: BOT_ID, is_bot: true } },
     });
 
-    test('a fragment of any shape yields no cues and never an ask', () => {
+    test('a fragment in Discord’s own shape yields its mention and reply cues, and still never an ask', () => {
+      const reader = rawFragmentReader('discord');
+      const discordShaped = JSON.stringify({
+        id: '1200000000000000001',
+        mentions: [{ id: String(BOT_ID), name: 'Bot' }],
+        reply: { message_id: '1200000000000000000', author_id: String(BOT_ID) },
+        body: '@Bot /ask hello',
+      });
+      expect(reader.cues(discordShaped, BOT_IDENTITY)).toEqual({
+        mentionsBot: true,
+        repliesToBot: true,
+        asksBot: false,
+        texts: ['@Bot /ask hello'],
+      });
+      expect(reader.asks(discordShaped, BOT_IDENTITY)).toBe(false);
+      // Another account is mentioned by that id, not by the name.
+      expect(reader.cues(discordShaped, { id: BigInt(BOT_ID) + 1n, username: 'Bot' }).mentionsBot).toBe(false);
+    });
+
+    test('a Telegram-shaped fragment yields no cues and never an ask', () => {
       const reader = rawFragmentReader('discord');
       expect(reader.cues(telegramShaped, BOT_IDENTITY)).toEqual(EMPTY_CUES);
       expect(reader.cues('not json', BOT_IDENTITY)).toEqual(EMPTY_CUES);

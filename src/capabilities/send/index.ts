@@ -66,29 +66,32 @@ export const SendReplyInputSchema = Type.Object(
 
 /**
  * What one message carries on the plain surface: no markup mode and no
- * stickers, and the text limit of the platform it goes to.
+ * stickers. The text keeps the ceiling every configuration shares and does not
+ * state the platform's own limit: a text over it is refused by the send
+ * pipeline, which audits the refusal, instead of failing argument validation
+ * before the audit can see it.
  */
-const plainContentProperties = (maxTextLength: number) => ({
+const plainContentProperties = {
   kind: Type.Optional(Type.Enum({ text: 'text', image: 'image', file: 'file' })),
   resend: Type.Optional(Type.Boolean()),
-  text: Type.Optional(Type.String({ minLength: 1, maxLength: maxTextLength })),
+  text: Type.Optional(Type.String({ minLength: 1, maxLength: FULL_SURFACE_TEXT_LENGTH })),
   image_generation_id: Type.Optional(Type.String({ pattern: '^[0-9a-f-]{36}$' })),
   image_ref: Type.Optional(Type.String({ minLength: 4, maxLength: 80 })),
-});
+};
 
 /**
  * The two send schemas of one host. The full surface is the shared pair above,
  * untouched; the plain one is a subset of it, so the same input type describes
  * both (a field the plain schema omits is never present).
  */
-function sendSchemasFor(
-  surface: 'full' | 'plain',
-  maxTextLength: number,
-): { readonly send: typeof SendInputSchema; readonly sendReply: typeof SendReplyInputSchema } {
+function sendSchemasFor(surface: 'full' | 'plain'): {
+  readonly send: typeof SendInputSchema;
+  readonly sendReply: typeof SendReplyInputSchema;
+} {
   if (surface === 'full') {
     return { send: SendInputSchema, sendReply: SendReplyInputSchema };
   }
-  const content = plainContentProperties(maxTextLength);
+  const content = plainContentProperties;
   const send = Type.Object({ ...content, reply_to_message_id: replyToMessageId }, { additionalProperties: false });
   const sendReply = Type.Object(
     {
@@ -140,7 +143,7 @@ function sendSurfaceOf(environment: SendToolEnvironment) {
     surface: profile.sendSurface,
     platform: profile.wording.platform,
     policy,
-    schemas: sendSchemasFor(profile.sendSurface, policy.maxTextLength),
+    schemas: sendSchemasFor(profile.sendSurface),
   };
 }
 

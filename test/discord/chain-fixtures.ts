@@ -19,11 +19,13 @@ import type {
 } from '../../src/adapters/local-monolith/discord/transport.ts';
 import { resolveConversation } from '../../src/adapters/local-monolith/runtime/support.ts';
 import { DiscordIngestion } from '../../src/ingress/discord-ingestion/index.ts';
+import type { AgentRuntimeOptions } from '../../src/orchestration/agent-runtime/types.ts';
 import { createCoreRuntime } from '../../src/orchestration/runtime.ts';
 import type { ImHost } from '../../src/platform/im-host/index.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { resolveSystemResource } from '../../src/platform/system-resources.ts';
-import { conversations } from '../../src/store/schema/index.ts';
+import { eq } from 'drizzle-orm';
+import { conversations, discordMessageNumbers, messageRevisions, messages } from '../../src/store/schema/index.ts';
 import { TEST_DISCORD_CHANNEL_ID, type DiscordOnlyFixtureConfig } from '../fixtures/discord-config.ts';
 import { fauxRegistry } from '../helpers.ts';
 import {
@@ -44,6 +46,9 @@ export const GUILD_ID = '1100000000000000001';
 export const ALICE_ID = '987654321098765001';
 export const BOB_ID = '987654321098765002';
 export const BOT_ID = BOT_USER_ID;
+
+/** The Snowflake of the n-th message a test has people send; far above 2^53 on purpose. */
+export const MESSAGE_ID = (n: number): string => (1_200_000_000_000_000_000n + BigInt(n)).toString();
 
 /** One request the fake REST client was asked to make. */
 export interface SentRequest {
@@ -69,6 +74,18 @@ export class FakeDiscordRest implements Pick<DiscordTransport, 'createMessage' |
     body: DiscordCreateMessage,
     signal: AbortSignal | undefined,
   ): Promise<DiscordCreatedMessage> => {
+    // The security invariant, checked on every request of every test that uses
+    // this fake: no message leaves without a mention lock that resolves nobody
+    // from the text, and the only users it may ping are the ones it lists.
+    const mentions = body.allowed_mentions as unknown as Record<string, unknown> | undefined;
+    if (
+      mentions === undefined ||
+      !Array.isArray(mentions.parse) ||
+      mentions.parse.length !== 0 ||
+      Object.keys(mentions).some((key) => !['parse', 'users', 'replied_user'].includes(key))
+    ) {
+      throw new Error(`a message left without the locked allowed_mentions: ${JSON.stringify(mentions)}`);
+    }
     this.sent.push({ channelId, body, signal });
     const failure = this.failures.shift();
     if (failure !== undefined) {
@@ -218,12 +235,34 @@ export interface Chain extends ConnectionFixture {
   update(message: GatewayMessageCreateDispatchData): Promise<void>;
   /** Waits until every event delivered so far has been handled. */
   drain(): Promise<void>;
-  /** Turns the due bucket(s) into invocations as the Scheduler would `windowSeconds` later. */
+  /** Turns the due bucket(s) into invocations as the Scheduler would once the window (15 s) has passed. */
   due(from: Date, afterMs?: number): bigint[];
   /** Runs one invocation against scripted model responses and returns its outcome. */
   run(invocationId: bigint, responses: Parameters<FauxProviderHandle['setResponses']>[0]): Promise<unknown>;
   closeChain(): Promise<void>;
 }
+
+/** Every number the Chat allocated so far, lowest first, with the Snowflake it maps to. */
+export const numbersOf = (chain: Chain) =>
+  chain.store.orm
+    .select({ no: discordMessageNumbers.messageNo, id: discordMessageNumbers.discordMessageId })
+    .from(discordMessageNumbers)
+    .orderBy(discordMessageNumbers.messageNo)
+    .all();
+
+/** The stored revisions of one message number, oldest first. */
+export const revisionsOf = (chain: Chain, messageNo: bigint) =>
+  chain.store.orm
+    .select({
+      no: messageRevisions.revisionNo,
+      text: messageRevisions.text,
+      fragment: messageRevisions.rawFragmentJson,
+    })
+    .from(messageRevisions)
+    .innerJoin(messages, eq(messages.id, messageRevisions.messageId))
+    .where(eq(messages.messageNo, messageNo))
+    .orderBy(messageRevisions.revisionNo)
+    .all();
 
 export const sendCall = (input: Parameters<typeof fauxToolCall>[1]) =>
   fauxAssistantMessage(fauxToolCall('send', input), { stopReason: 'toolUse' });
@@ -233,7 +272,10 @@ export const finish = () => fauxAssistantMessage('done');
  * Opens the whole chain with a connected Discord instance. `options.config`
  * edits the fixture configuration before it is written.
  */
-export async function openChain(options: FixtureOptions = {}): Promise<Chain> {
+export async function openChain(
+  options: FixtureOptions = {},
+  runtime: { readonly bot?: AgentRuntimeOptions['bot'] } = {},
+): Promise<Chain> {
   const rest = new FakeDiscordRest();
   const faux = fauxProvider({
     provider: 'agent',
@@ -270,7 +312,7 @@ export async function openChain(options: FixtureOptions = {}): Promise<Chain> {
     secrets: new SecretStore(),
     hosts: { discord: host },
     conversation: (target) => resolveConversation(fixture.store, target),
-    bot: { id: BigInt(BOT_ID), displayName: 'Surowan', username: 'surowan' },
+    bot: runtime.bot ?? { id: BigInt(BOT_ID), displayName: 'Surowan', username: 'surowan' },
     systemResources: {
       skills: [],
       resolve: resolveSystemResource,
@@ -319,7 +361,7 @@ export async function openChain(options: FixtureOptions = {}): Promise<Chain> {
         await new Promise((resolve) => setImmediate(resolve));
       }
     },
-    due: (from, afterMs = 15_000) => core.scheduler.processDue(new Date(from.getTime() + afterMs)),
+    due: (from, afterMs = 20_000) => core.scheduler.processDue(new Date(from.getTime() + afterMs)),
     run: async (invocationId, responses) => {
       faux.setResponses(responses);
       return await core.runtime.run(invocationId, fixture.configStore.beginInvocation(), new AbortController().signal);
