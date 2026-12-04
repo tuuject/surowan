@@ -14,11 +14,8 @@ import { GatewayIntentBits } from 'discord-api-types/v10';
 import { expect, test, vi } from 'vitest';
 import { gatewayConfigFailure } from '../../src/adapters/local-monolith/discord/failures.ts';
 import { DiscordPayloadError } from '../../src/adapters/local-monolith/discord/payloads.ts';
-import {
-  createDiscordLink,
-  DISCORD_INTENTS,
-  type DiscordGatewayEvent,
-} from '../../src/adapters/local-monolith/discord/transport.ts';
+import { createDiscordLink, type DiscordGatewayEvent } from '../../src/adapters/local-monolith/discord/transport.ts';
+import { DISCORD_INTENTS } from '../../src/adapters/local-monolith/discord/transport-gateway.ts';
 
 class FakeManager extends EventEmitter {
   readonly options: CreateWebSocketManagerOptions;

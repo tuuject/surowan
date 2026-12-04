@@ -20,6 +20,7 @@ import { ConfigReloader } from '../config/reload.ts';
 import { resolveDiscordTokenSource } from '../discord/connection-token.ts';
 import { createDiscordHost } from '../discord/host.ts';
 import { DiscordConnectionIdentity } from '../discord/identity.ts';
+import { createDiscordProfiles } from '../discord/profiles.ts';
 import { createDiscordEventHandler } from '../discord/updates.ts';
 import { imageDeliveryResolver } from '../host-tooling.ts';
 import { createPlaygroundHost } from '../playground/index.ts';
@@ -31,7 +32,7 @@ import { createTelegramProfiles } from '../telegram/profiles.ts';
 import { createTelegramUpdateHandler } from '../telegram/updates.ts';
 import { type ChatRef, conversationIdsForChatRefs, publishChatChanges, publishGroupMemory } from './chat-lifecycle.ts';
 import { createMcpPublication } from './mcp-publication.ts';
-import type { ServeAssembly, ServeHosts, ServeServices } from './serve.ts';
+import type { ServeAssembly, ServeHosts, ServeServices } from './serve-types.ts';
 import { configuredStickerSets, publishStickerSets } from './sticker-sets.ts';
 import { ALLOWED_UPDATES, logEvent, resolveConversation, type ServeContext } from './support.ts';
 import { abortRunningInvocationsOnSearchDisable } from './web-search-availability.ts';
@@ -104,6 +105,12 @@ export function connectServeHosts(session: ServeContext, services: ServeServices
   const discordHost = createDiscordHost({
     store: services.store,
     transport: () => services.discord.transport(),
+    // Read per call, like Telegram's: a connection that opens later makes the
+    // reader available, and one that stops takes it away.
+    profiles: () =>
+      services.discord.current === undefined
+        ? undefined
+        : createDiscordProfiles({ store: services.store, transport: () => services.discord.transport() }),
     sendRate: () => ({
       sendsPerWindow: services.configStore.current().config.agent.rate_limits.sends_per_window,
       windowSeconds: services.configStore.current().config.agent.rate_limits.window_seconds,

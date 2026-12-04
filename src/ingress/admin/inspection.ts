@@ -27,7 +27,7 @@ import {
   redactInspection,
 } from './config-inspection.ts';
 import { type InvocationMediaReader, listInvocationMedia } from './invocation-media.ts';
-import type { ReplayInvocationInput, ReplayPreflightSelection } from './index.ts';
+import type { ReplayInvocationInput, ReplayPreflightSelection } from './options.ts';
 import { readToolImageRoute } from './tool-images.ts';
 
 const MAX_PROMPT_LENGTH = 65_536;

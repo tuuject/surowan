@@ -8,7 +8,8 @@ import { expect } from 'vitest';
 import { identityConversation } from '../../src/platform/im-host/identity.ts';
 import type { ImDeliveryTarget } from '../../src/platform/im-host/policy.ts';
 import { chats, conversations, toolCalls } from '../../src/store/schema/index.ts';
-import { type Chain, discordMessage, MESSAGE_ID } from './chain-fixtures.ts';
+import { discordMessage, MESSAGE_ID } from './chain-fixtures.ts';
+import type { Chain } from './chain-types.ts';
 import type { SentRequest } from './rest-fakes.ts';
 
 /** The rule every outbound request obeys, wherever it came from: nothing resolves from the text. */

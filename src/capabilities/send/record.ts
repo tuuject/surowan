@@ -144,7 +144,7 @@ export function recordOutgoingMessage(
         kind: 'photo',
         fileId: sentPhoto.fileRef,
         fileUniqueId: sentPhoto.fileUniqueRef,
-        mimeType: 'image/jpeg',
+        mimeType: sentPhoto.mimeType ?? 'image/jpeg',
         width: BigInt(sentPhoto.width),
         height: BigInt(sentPhoto.height),
         telegramJson: JSON.stringify({ sent: true, generated: true }),

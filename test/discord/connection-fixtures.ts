@@ -261,6 +261,8 @@ export function buildManagerHarness(parts: ManagerParts, options: FixtureOptions
           },
           // The lifecycle tests never publish; delivery has its own fake.
           createMessage: () => Promise.reject(new Error('this fake link does not send')),
+          getMessage: () => Promise.reject(new Error('this fake link reads no messages')),
+          getGuildMember: () => Promise.resolve(null),
           sendTyping: () => Promise.resolve(),
           registerCommands: () => Promise.resolve(),
           respondToInteraction: () => Promise.resolve(),

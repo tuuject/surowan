@@ -8,7 +8,7 @@
  * Only the wire is fake. Every assertion in the tests built on this lands on
  * stored rows, audit records or the exact request the REST client would send.
  */
-import { type FauxProviderHandle, fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai';
+import { fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai';
 import type { GatewayInteractionCreateDispatchData, GatewayMessageCreateDispatchData } from 'discord-api-types/v10';
 import { and, eq } from 'drizzle-orm';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
@@ -19,8 +19,7 @@ import { resolveConversation } from '../../src/adapters/local-monolith/runtime/s
 import { DiscordIngestion } from '../../src/ingress/discord-ingestion/index.ts';
 import type { AgentRuntimeOptions } from '../../src/orchestration/agent-runtime/types.ts';
 import { BotCommandService } from '../../src/orchestration/bot-commands/index.ts';
-import { createCoreRuntime } from '../../src/orchestration/runtime.ts';
-import type { ImHost } from '../../src/platform/im-host/index.ts';
+import { type CoreRuntimeOptions, createCoreRuntime } from '../../src/orchestration/runtime.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { resolveSystemResource } from '../../src/platform/system-resources.ts';
@@ -35,13 +34,13 @@ import { type DiscordOnlyFixtureConfig, TEST_DISCORD_CHANNEL_ID } from '../fixtu
 import { fauxRegistry } from '../helpers.ts';
 import {
   BOT_USER_ID,
-  type ConnectionFixture,
   closeConnectionFixtures,
-  type FakeGateway,
   type FixtureOptions,
   openConnectionFixture,
   waitUntil,
 } from './connection-fixtures.ts';
+import { chainMedia } from './chain-media.ts';
+import type { Chain } from './chain-types.ts';
 import { FakeDiscordRest } from './rest-fakes.ts';
 
 export { closeConnectionFixtures };
@@ -172,36 +171,6 @@ export function discordMessage(options: MessageOptions): GatewayMessageCreateDis
   return message as unknown as GatewayMessageCreateDispatchData;
 }
 
-export interface Chain extends ConnectionFixture {
-  readonly faux: FauxProviderHandle;
-  readonly rest: FakeDiscordRest;
-  readonly host: ImHost;
-  readonly ingestion: DiscordIngestion;
-  readonly core: ReturnType<typeof createCoreRuntime>;
-  readonly gateway: FakeGateway;
-  readonly commands: BotCommandService;
-  readonly reloader: ConfigReloader;
-  /** Delivers `INTERACTION_CREATE` and waits until the bot has finished answering it. */
-  interact(interaction: GatewayInteractionCreateDispatchData): Promise<void>;
-  /** Delivers `INTERACTION_CREATE` and waits only until it is acknowledged; the command behind it may still run. */
-  acknowledge(interaction: GatewayInteractionCreateDispatchData): Promise<void>;
-  /** Waits for every command already acknowledged to be answered. */
-  settled(): Promise<void>;
-  /** Delivers `MESSAGE_CREATE` through the Gateway and the connection's event queue. */
-  create(message: GatewayMessageCreateDispatchData): Promise<void>;
-  /** Delivers `MESSAGE_UPDATE` through the Gateway and the connection's event queue. */
-  update(message: GatewayMessageCreateDispatchData): Promise<void>;
-  /** Waits until every event delivered so far has been handled, and the commands behind them answered. */
-  drain(): Promise<void>;
-  /** Every time the handler asked the scheduler to look at new work. */
-  readonly wakes: number[];
-  /** Turns the due bucket(s) into invocations as the Scheduler would once the window (15 s) has passed. */
-  due(from: Date, afterMs?: number): bigint[];
-  /** Runs one invocation against scripted model responses and returns its outcome. */
-  run(invocationId: bigint, responses: Parameters<FauxProviderHandle['setResponses']>[0]): Promise<unknown>;
-  closeChain(): Promise<void>;
-}
-
 /** Every number the Chat allocated so far, lowest first, with the Snowflake it maps to. */
 export const numbersOf = (chain: Chain) =>
   chain.store.orm
@@ -256,6 +225,8 @@ export async function openChain(
      * bot is not configured for, as text channels.
      */
     readonly channels?: readonly { readonly id: string; readonly type: number }[];
+    /** Extra options of the core runtime: what the composition root would wire besides the host. */
+    readonly core?: Partial<CoreRuntimeOptions>;
   } = {},
 ): Promise<Chain> {
   const rest = new FakeDiscordRest();
@@ -271,6 +242,8 @@ export async function openChain(
     ...options,
     transport: {
       createMessage: rest.createMessage,
+      getMessage: rest.getMessage,
+      getGuildMember: rest.getGuildMember,
       sendTyping: rest.sendTyping,
       registerCommands: rest.registerCommands,
       respondToInteraction: rest.respondToInteraction,
@@ -327,10 +300,12 @@ export async function openChain(
     hash: current.hash,
     ...fauxRegistry(faux),
   });
+  const { downloader, media, profiles, toolImageStore } = chainMedia(fixture, rest);
   const host = createDiscordHost({
     store: fixture.store,
     transport: () => fixture.holder.transport(),
     sendRate: () => ({ sendsPerWindow: 6, windowSeconds: 300 }),
+    profiles,
   });
   // A mention that never sends would leave its typing round pinging the fake after teardown.
   fixture.beforeClose.push(() => host.activity.stopAll());
@@ -341,6 +316,10 @@ export async function openChain(
     hosts: { discord: host },
     conversation: (target) => resolveConversation(fixture.store, target),
     bot: runtime.bot ?? { id: BigInt(BOT_ID), displayName: 'Surowan', username: 'surowan' },
+    // The composition root's media wiring: files are read through the real downloader, avatars land as Chat-owned assets.
+    mediaFiles: { read: (mediaId, signal) => media.readOriginalFile(mediaId, signal) },
+    toolImageStore,
+    ...runtime.core,
     systemResources: {
       skills: [],
       resolve: resolveSystemResource,
@@ -423,6 +402,9 @@ export async function openChain(
     ...fixture,
     faux,
     rest,
+    cdn: rest.cdn,
+    media,
+    downloader,
     host,
     get ingestion() {
       return currentIngestion();

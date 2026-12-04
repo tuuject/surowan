@@ -10,24 +10,32 @@
  */
 
 import { eq } from 'drizzle-orm';
+import { discordMediaFileId, discordMediaUniqueId } from '../../../platform/discord-media-ref.ts';
 import type {
   ImComposedPart,
+  ImDeliveredPhoto,
   ImDelivery,
   ImDeliveryFailure,
   ImDeliveryOutcome,
   ImDeliveryRequest,
+  ImDocumentPart,
   ImMentionRequest,
   ImOutgoingPart,
+  ImPhotoAlbumPart,
+  ImPhotoPart,
 } from '../../../platform/im-host/delivery.ts';
 import type { ImConversationRef } from '../../../platform/im-host/identity.ts';
 import type { ImHost } from '../../../platform/im-host/index.ts';
 import {
   DISCORD_ACTIVITY_CAP_MS,
   DISCORD_ACTIVITY_REFRESH_MS,
+  DISCORD_MAX_ATTACHMENTS,
+  DISCORD_MAX_UPLOAD_BYTES,
   type ImConversationPolicy,
   type ImSendRatePolicy,
   resolveConversationPolicy,
 } from '../../../platform/im-host/policy.ts';
+import type { ImMemberProfiles } from '../../../platform/im-host/profiles.ts';
 import { allocateDiscordMessageNo, discordMessageIdOf } from '../../../store/discord-numbering.ts';
 import { conversations } from '../../../store/schema/index.ts';
 import type { BusinessStore } from '../../../store/store.ts';
@@ -35,9 +43,11 @@ import { createActivityRounds } from '../activity-rounds.ts';
 import { abortedDiscordDelivery, classifyDiscordDeliveryError, DiscordUnavailableError } from './failures.ts';
 import type {
   DiscordAllowedMentions,
+  DiscordCreatedAttachment,
   DiscordCreatedMessage,
   DiscordCreateMessage,
   DiscordTransport,
+  DiscordUploadFile,
 } from './transport.ts';
 
 /** How Discord writes a user mention in a message body. */
@@ -82,6 +92,63 @@ export function lockedMentions(mention: ImMentionRequest | undefined, replying: 
   };
 }
 
+/** The files of one media part, or the refusal that stops it before anything is sent. */
+function uploadsOf(
+  part: ImPhotoPart | ImPhotoAlbumPart | ImDocumentPart,
+): { readonly files: readonly DiscordUploadFile[] } | { readonly failure: ImDeliveryFailure } {
+  const items = part.kind === 'photo' ? [part] : part.kind === 'photo_album' ? part.pictures : part.files;
+  const refuse = (code: string, description: string) => ({
+    failure: { reason: 'permanent', code, outcomeUnknown: false, description } satisfies ImDeliveryFailure,
+  });
+  if (items.length === 0) {
+    return refuse('discord_no_files', 'a media delivery needs at least one file');
+  }
+  if (items.length > DISCORD_MAX_ATTACHMENTS) {
+    return refuse(
+      'discord_too_many_attachments',
+      `a Discord message carries at most ${DISCORD_MAX_ATTACHMENTS} attachments, not ${items.length}`,
+    );
+  }
+  const oversized = items.find((item) => item.bytes.byteLength > DISCORD_MAX_UPLOAD_BYTES);
+  if (oversized !== undefined) {
+    return refuse(
+      'discord_upload_too_large',
+      `${oversized.fileName} is ${oversized.bytes.byteLength} bytes; Discord accepts at most ${DISCORD_MAX_UPLOAD_BYTES / (1024 * 1024)} MiB per file`,
+    );
+  }
+  return {
+    files: items.map((item) => ({
+      name: item.fileName,
+      data: item.bytes,
+      ...(item.mime === undefined ? {} : { contentType: item.mime }),
+    })),
+  };
+}
+
+/**
+ * The picture a message kept, addressed like an inbound one so it is read back
+ * through the same downloader. Without the size Discord measured there is no
+ * honest record to make, so the message is simply not tied to a picture.
+ */
+function deliveredPhoto(
+  channelId: string,
+  messageId: string,
+  attachment: DiscordCreatedAttachment | undefined,
+  sentAs: string | undefined,
+): ImDeliveredPhoto | undefined {
+  if (attachment === undefined || attachment.width === null || attachment.height === null) {
+    return undefined;
+  }
+  const mimeType = attachment.contentType ?? sentAs;
+  return {
+    fileRef: discordMediaFileId(channelId, messageId, attachment.id),
+    fileUniqueRef: discordMediaUniqueId(attachment.id),
+    width: attachment.width,
+    height: attachment.height,
+    ...(mimeType === undefined ? {} : { mimeType }),
+  };
+}
+
 export interface DiscordHostOptions {
   /** Numbers what Discord accepts and resolves the message a reply points at. */
   readonly store: BusinessStore;
@@ -89,6 +156,8 @@ export interface DiscordHostOptions {
   readonly transport: () => DiscordTransport | undefined;
   /** Read per call, so a configuration reload reaches the next delivery. */
   readonly sendRate: () => ImSendRatePolicy;
+  /** The profile reader of the moment; undefined while this host cannot read profiles (no connection). */
+  readonly profiles?: () => ImMemberProfiles | undefined;
   /** Injectable for tests; millisecond clock. */
   readonly now?: () => number;
 }
@@ -172,15 +241,20 @@ export function createDiscordHost(options: DiscordHostOptions): DiscordHost {
       if (aborted()) {
         return rejected(abortedDiscordDelivery(false));
       }
-      if (part.kind !== 'text') {
-        // Pictures and files come with the media subsystem; a sticker never
-        // exists on Discord.
+      if (part.kind === 'sticker') {
+        // A sticker never exists on Discord.
         return rejected({
           reason: 'unsupported',
           code: 'send_unsupported',
           outcomeUnknown: false,
-          description: `Discord cannot deliver ${part.kind === 'sticker' ? 'stickers' : 'pictures or files'}`,
+          description: 'Discord cannot deliver stickers',
         });
+      }
+      // A picture, an album and a file are all one message with attachments. They
+      // are checked against what Discord accepts before anything is on the wire.
+      const uploads = part.kind === 'text' ? undefined : uploadsOf(part);
+      if (uploads !== undefined && 'failure' in uploads) {
+        return rejected(uploads.failure);
       }
       const chatId = chatOf(request.target.conversation);
       if (chatId === undefined) {
@@ -198,16 +272,19 @@ export function createDiscordHost(options: DiscordHostOptions): DiscordHost {
         request.replyToMessageId === undefined
           ? undefined
           : discordMessageIdOf(store.orm, chatId, request.replyToMessageId);
+      const channel = request.target.conversation.chatId.toString();
       const body: DiscordCreateMessage = {
-        content: composeDiscordPart(part).text ?? part.text,
-        allowed_mentions: lockedMentions(part.mention, replyTarget !== undefined),
+        // A media part's caption is the `content` of its message; none leaves it empty.
+        content: composeDiscordPart(part).text ?? (part.kind === 'text' ? part.text : ''),
+        // Only a text part can name someone to ping; a reply pings its author either way.
+        allowed_mentions: lockedMentions(part.kind === 'text' ? part.mention : undefined, replyTarget !== undefined),
         ...(replyTarget === undefined
           ? {}
           : { message_reference: { message_id: replyTarget.toString(), fail_if_not_exists: false as const } }),
       };
       let created: DiscordCreatedMessage;
       try {
-        created = await requireTransport().createMessage(request.target.conversation.chatId.toString(), body, signal);
+        created = await requireTransport().createMessage(channel, body, signal, uploads?.files);
       } catch (error) {
         // An abort while the request was on its way: Discord may have it.
         return rejected(aborted() ? abortedDiscordDelivery(true) : classifyDiscordDeliveryError(error));
@@ -218,6 +295,16 @@ export function createDiscordHost(options: DiscordHostOptions): DiscordHost {
       try {
         const numbered = store.transaction(() => allocateDiscordMessageNo(store.orm, chatId, BigInt(created.id)));
         const acceptedAt = Date.parse(created.timestamp);
+        // The first picture of the message is the one the record keeps, as on Telegram.
+        const photo =
+          part.kind === 'photo' || part.kind === 'photo_album'
+            ? deliveredPhoto(
+                channel,
+                created.id,
+                created.attachments?.[0],
+                part.kind === 'photo' ? part.mime : part.pictures[0]?.mime,
+              )
+            : undefined;
         return {
           kind: 'delivered',
           messages: [
@@ -227,6 +314,7 @@ export function createDiscordHost(options: DiscordHostOptions): DiscordHost {
               sentAtSeconds: Math.floor(acceptedAt / 1_000),
               // Inbound messages keep Discord's milliseconds; the reply must too, or it can sort before its parent.
               sentAtMilliseconds: acceptedAt,
+              ...(photo === undefined ? {} : { photo }),
             },
           ],
           recordedByHost: false,
@@ -237,5 +325,11 @@ export function createDiscordHost(options: DiscordHostOptions): DiscordHost {
     },
   };
 
-  return { host: 'discord', policy: policyFor, delivery, activity };
+  return {
+    host: 'discord',
+    policy: policyFor,
+    delivery,
+    activity,
+    ...(options.profiles === undefined ? {} : { profiles: options.profiles }),
+  };
 }

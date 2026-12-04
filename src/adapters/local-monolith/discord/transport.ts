@@ -9,16 +9,22 @@
  * constructs `@discordjs/rest` and `@discordjs/ws`.
  */
 
-import { REST, type RESTOptions } from '@discordjs/rest';
+import { DiscordAPIError, REST, type RawFile, type RESTOptions } from '@discordjs/rest';
+import { type CreateWebSocketManagerOptions, WebSocketManager } from '@discordjs/ws';
+import type { GatewayDispatchPayload } from 'discord-api-types/v10';
+import { Routes } from 'discord-api-types/v10';
+import { sdkGateway } from './transport-gateway.ts';
 import {
-  type CreateWebSocketManagerOptions,
-  SimpleShardingStrategy,
-  WebSocketManager,
-  type WebSocketShard,
-  WebSocketShardEvents,
-} from '@discordjs/ws';
-import { type GatewayDispatchPayload, GatewayIntentBits, Routes } from 'discord-api-types/v10';
-import { DiscordPayloadError, parseCreatedMessage, parseCurrentUser, parseReady } from './payloads.ts';
+  type DiscordCreatedAttachment,
+  type DiscordFetchedMessage,
+  type DiscordGuildMember,
+  parseCreatedMessage,
+  parseCurrentUser,
+  parseFetchedMessage,
+  parseGuildMember,
+} from './payloads.ts';
+
+export type { DiscordCreatedAttachment, DiscordFetchedMessage, DiscordGuildMember };
 
 /** The bot user a token belongs to. */
 export interface DiscordCurrentUser {
@@ -52,6 +58,13 @@ export interface DiscordCreateMessage {
   readonly content: string;
   readonly allowed_mentions: DiscordAllowedMentions;
   readonly message_reference?: DiscordMessageReference;
+}
+
+/** One file uploaded with a message. */
+export interface DiscordUploadFile {
+  readonly name: string;
+  readonly data: Uint8Array;
+  readonly contentType?: string;
 }
 
 /** One option of a slash command; every command option here is an optional string. */
@@ -122,6 +135,8 @@ export interface DiscordCreatedMessage {
   readonly id: string;
   /** ISO 8601 time the message was created. */
   readonly timestamp: string;
+  /** What Discord kept of the files uploaded with it, in upload order; absent for a text message. */
+  readonly attachments?: readonly DiscordCreatedAttachment[];
 }
 
 /**
@@ -131,12 +146,20 @@ export interface DiscordCreatedMessage {
 export interface DiscordTransport {
   /** The bot user of the token; the first request of every connection attempt. */
   getCurrentUser(signal: AbortSignal): Promise<DiscordCurrentUser>;
-  /** Publishes one message into a channel. */
+  /** Publishes one message into a channel, with the files that go with it. */
   createMessage(
     channelId: string,
     message: DiscordCreateMessage,
     signal: AbortSignal | undefined,
+    files?: readonly DiscordUploadFile[],
   ): Promise<DiscordCreatedMessage>;
+  /**
+   * One message read back by id. Its attachments carry freshly signed URLs,
+   * which is the only way to read an attachment whose old URL has expired.
+   */
+  getMessage(channelId: string, messageId: string, signal: AbortSignal): Promise<DiscordFetchedMessage>;
+  /** One member of a guild; `null` when Discord has no such member (they left, or never joined). */
+  getGuildMember(guildId: string, userId: string, signal: AbortSignal): Promise<DiscordGuildMember | null>;
   /** Shows the typing indicator in a channel for about ten seconds. */
   sendTyping(channelId: string, signal: AbortSignal): Promise<void>;
   /**
@@ -226,14 +249,6 @@ export interface DiscordLink {
 /** Builds the link for a token; tests substitute it so nothing reaches the network. */
 export type DiscordLinkFactory = (token: string) => DiscordLink;
 
-/**
- * What the bot subscribes to: its guilds, their messages and the text of those
- * messages. Message Content is a privileged intent: without it a message that
- * does not mention the bot arrives with an empty body.
- */
-export const DISCORD_INTENTS =
-  GatewayIntentBits.Guilds | GatewayIntentBits.GuildMessages | GatewayIntentBits.MessageContent;
-
 /** Overrides for tests and local mirrors; production code passes none. */
 export interface DiscordSdkOptions {
   readonly rest?: Partial<RESTOptions>;
@@ -264,15 +279,35 @@ function restTransport(rest: REST): DiscordTransport {
       const user = parseCurrentUser(await rest.get(Routes.user('@me'), { signal }));
       return { id: user.id, username: user.username };
     },
-    createMessage: async (channelId, message, signal) => {
+    createMessage: async (channelId, message, signal, files) => {
       // The message may well exist when its answer cannot be read; the caller
       // reports that as an unknown outcome, never as a failure that is safe to repeat.
+      const upload: RawFile[] = (files ?? []).map((file) => ({
+        name: file.name,
+        data: file.data,
+        ...(file.contentType === undefined ? {} : { contentType: file.contentType }),
+      }));
       return parseCreatedMessage(
         await rest.post(Routes.channelMessages(channelId), {
-          body: message,
+          // A message that is only files has no `content` at all: an empty string is not one.
+          body: message.content === '' && upload.length > 0 ? { ...message, content: undefined } : message,
+          ...(upload.length === 0 ? {} : { files: upload }),
           ...(signal === undefined ? {} : { signal }),
         }),
       );
+    },
+    getMessage: async (channelId, messageId, signal) =>
+      parseFetchedMessage(await rest.get(Routes.channelMessage(channelId, messageId), { signal })),
+    getGuildMember: async (guildId, userId, signal) => {
+      try {
+        return parseGuildMember(await rest.get(Routes.guildMember(guildId, userId), { signal }));
+      } catch (error) {
+        // 404 is Discord's answer for someone who is not (or no longer) in the guild.
+        if (error instanceof DiscordAPIError && error.status === 404) {
+          return null;
+        }
+        throw error;
+      }
     },
     sendTyping: async (channelId, signal) => {
       await rest.post(Routes.channelTyping(channelId), { signal });
@@ -308,162 +343,6 @@ function restTransport(rest: REST): DiscordTransport {
         auth: false,
         ...(signal === undefined ? {} : { signal }),
       });
-    },
-  };
-}
-
-/**
- * The SDK's own sharding strategy with a terminal operation.
- *
- * The stock strategy cannot be stopped for good: `connect()` is not cancellable
- * while it asks Discord for the Gateway address and spawns shards when the
- * answer comes back, and a shard that lost its socket waits 500 ms and then dials
- * again, a wait a `destroy()` skips because the shard looks idle. Both open a
- * socket after the application gave the session up. `seal()` makes the strategy
- * refuse to spawn or connect from then on and takes `internalConnect` away from
- * every shard it ever created, so no pending recovery can dial.
- */
-class SealableShardingStrategy extends SimpleShardingStrategy {
-  readonly #spawned = new Set<WebSocketShard>();
-  #sealed = false;
-
-  override async spawn(shardIds: number[]): Promise<void> {
-    if (this.#sealed) {
-      return;
-    }
-    await super.spawn(shardIds);
-    // The strategy keeps its shards private; it is the only place that creates them.
-    const held: unknown = Reflect.get(this, 'shards');
-    if (held instanceof Map) {
-      for (const shard of held.values() as IterableIterator<WebSocketShard>) {
-        this.#spawned.add(shard);
-      }
-    }
-  }
-
-  override async connect(): Promise<void> {
-    if (this.#sealed) {
-      return;
-    }
-    await super.connect();
-  }
-
-  seal(): void {
-    this.#sealed = true;
-    for (const shard of this.#spawned) {
-      Reflect.defineProperty(shard, 'internalConnect', { value: async (): Promise<void> => undefined });
-    }
-  }
-}
-
-function sdkGateway(
-  rest: REST,
-  token: string,
-  createManager: NonNullable<DiscordSdkOptions['createManager']>,
-): DiscordGateway {
-  let listener: ((event: DiscordGatewayEvent) => void) | undefined;
-  let manager: WebSocketManager | undefined;
-  let strategy: SealableShardingStrategy | undefined;
-  /** Set by `destroy` and never cleared: a destroyed session is never reopened. */
-  let disposed = false;
-  let retiring: Promise<void> | undefined;
-  /** The error of a READY event this client could not read; fails the `connect` it answers. */
-  let unreadableReady: DiscordPayloadError | undefined;
-  /**
-   * Destroys the SDK manager for good. The manager is kept until this has run,
-   * and runs again whenever something of a disposed session shows up late (its
-   * `connect()` settling, an event), so a socket the SDK opened behind the first
-   * destroy is closed too. Concurrent calls share one destroy.
-   */
-  const retire = (target: WebSocketManager): Promise<void> => {
-    strategy?.seal();
-    if (retiring === undefined) {
-      const run: Promise<void> = Promise.resolve()
-        .then(() => target.destroy({ code: 1000, reason: 'closing' }))
-        .finally(() => {
-          if (retiring === run) {
-            retiring = undefined;
-          }
-        });
-      retiring = run;
-    }
-    return retiring;
-  };
-  /** The first, caller-requested destroy; asking again waits for the same one. */
-  let destroying: Promise<void> | undefined;
-  return {
-    subscribe: (next) => {
-      listener = next;
-    },
-    connect: async () => {
-      if (disposed) {
-        throw new Error('the Gateway session was closed before it opened');
-      }
-      // One shard on purpose. Discord recommends more only for very large bots, and
-      // the connector treats the first READY and the next RESUMED as "the session
-      // is back": with several shards one healthy shard would publish recovery for
-      // all of them. A bot that outgrows one shard gets close code 4011 from
-      // Discord, which stops the session as a configuration error.
-      const created = createManager({
-        token,
-        intents: DISCORD_INTENTS,
-        rest,
-        shardCount: 1,
-        buildStrategy: (owner) => {
-          strategy = new SealableShardingStrategy(owner);
-          return strategy;
-        },
-      });
-      manager = created;
-      // Events of a disposed session never reach the connection; they only prove
-      // the SDK still has something running, so the manager is destroyed again.
-      const emit = (event: DiscordGatewayEvent): void => {
-        if (disposed) {
-          void retire(created).catch(() => undefined);
-          return;
-        }
-        listener?.(event);
-      };
-      created.on(WebSocketShardEvents.Ready, (data) => {
-        try {
-          const ready = parseReady(data);
-          emit({ kind: 'ready', user: ready.user, applicationId: ready.applicationId });
-        } catch (error) {
-          // Without a readable identity there is no session to run; `connect`
-          // fails with this once the SDK reports the handshake done.
-          unreadableReady ??= error instanceof DiscordPayloadError ? error : new DiscordPayloadError('a READY event');
-          emit({ kind: 'error', error: unreadableReady });
-        }
-      });
-      created.on(WebSocketShardEvents.Resumed, () => emit({ kind: 'resumed' }));
-      created.on(WebSocketShardEvents.Closed, (code) => emit({ kind: 'closed', code }));
-      created.on(WebSocketShardEvents.Error, (error) => emit({ kind: 'error', error }));
-      created.on(WebSocketShardEvents.SocketError, (error) => emit({ kind: 'error', error }));
-      created.on(WebSocketShardEvents.Dispatch, (payload) => emit({ kind: 'dispatch', payload }));
-      try {
-        await created.connect();
-      } finally {
-        // A connect abandoned by `destroy` can settle long after it: whatever it
-        // spawned in the meantime must not outlive the session.
-        if (disposed) {
-          await retire(created).catch(() => undefined);
-        }
-      }
-      if (disposed) {
-        throw new Error('the Gateway session was closed before it opened');
-      }
-      if (unreadableReady !== undefined) {
-        throw unreadableReady;
-      }
-    },
-    destroy: async () => {
-      disposed = true;
-      listener = undefined;
-      const current = manager;
-      if (current !== undefined) {
-        destroying ??= retire(current);
-        await destroying;
-      }
     },
   };
 }

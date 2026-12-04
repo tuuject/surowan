@@ -11,6 +11,7 @@ import type {
   DiscordFragmentAttachment,
   DiscordFragmentMention,
 } from '../../platform/discord-fragment.ts';
+import { discordMediaFileId, discordMediaUniqueId } from '../../platform/discord-media-ref.ts';
 import { EMPTY_MESSAGE_CUES, type MessageCues } from '../../platform/im-host/cues.ts';
 import type { InboundMedia, InboundMessage, InboundSender } from '../intake/index.ts';
 
@@ -95,20 +96,12 @@ function isReadableImage(attachment: DiscordFragmentAttachment): boolean {
   return type !== undefined && IMAGE_TYPES[type] === true && attachment.size <= MAX_IMAGE_BYTES;
 }
 
-/**
- * How a stored image attachment is addressed later. A signed CDN URL expires,
- * so the descriptor holds the message coordinates instead: the downloader asks
- * Discord for the message again to get a URL that works.
- */
-export function discordMediaFileId(channelId: string, messageId: string, attachmentId: string): string {
-  return `${channelId}:${messageId}:${attachmentId}`;
-}
-
 function mediaOf(channelId: string, messageId: string, attachment: DiscordFragmentAttachment): InboundMedia {
   return {
     kind: 'photo',
+    // A signed CDN URL expires, so the row holds the message's coordinates and the downloader asks Discord for it again.
     fileId: discordMediaFileId(channelId, messageId, attachment.id),
-    fileUniqueId: `discord:${attachment.id}`,
+    fileUniqueId: discordMediaUniqueId(attachment.id),
     mimeType: attachment.content_type?.split(';')[0]?.trim().toLowerCase() ?? null,
     fileSize: BigInt(attachment.size),
     width: attachment.width === null ? null : BigInt(attachment.width),

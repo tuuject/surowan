@@ -9,7 +9,7 @@
  */
 import { join } from 'node:path';
 import { type LoadedConfig, loadConfig } from '../../../src/adapters/local-monolith/config/index.ts';
-import type { AdminConfig } from '../../../src/ingress/admin/index.ts';
+import type { AdminConfig } from '../../../src/ingress/admin/options.ts';
 import { loadModelsDevCatalog } from '../../../src/platform/models-dev.ts';
 import { TEST_KEYCHAIN, testConfigJsonc, writeTestConfig, writeTestKeychain } from '../../../test/helpers.ts';
 import { DOCS_KEYCHAIN, DOCS_MODELS, DOCS_PROVIDERS, requestedDocsSeed } from './docs-locale.ts';

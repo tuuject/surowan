@@ -14,9 +14,9 @@ import { StickerService } from '../../../capabilities/stickers/index.ts';
 import { SleepingService } from '../../../context/group-memory/sleeping.ts';
 import { MemoBlobStore } from '../../../context/memo-pad/blobs.ts';
 import { MemoPadStore } from '../../../context/memo-pad/store.ts';
-import { createImageBridge, type ImageBridge } from '../../../image/bridge/index.ts';
+import { createImageBridge } from '../../../image/bridge/index.ts';
 import { generationEligibilityForHosts } from '../../../image/host-eligibility.ts';
-import { createImageService, type ImageService } from '../../../image/service.ts';
+import { createImageService } from '../../../image/service.ts';
 import { PlaygroundIngress } from '../../../ingress/playground.ts';
 import { TelegramIngestion } from '../../../ingress/telegram-ingestion/index.ts';
 import type { ToolImageStore } from '../../../orchestration/agent-runtime/types.ts';
@@ -24,13 +24,12 @@ import type { HostReadiness } from '../../../orchestration/host-scope.ts';
 import { KeyedSemaphore } from '../../../platform/concurrency.ts';
 import { ImConnectionRegistry } from '../../../platform/im-connection.ts';
 import { type HostKind, unreachableHostKind } from '../../../platform/im-host/identity.ts';
-import type { ImHost } from '../../../platform/im-host/index.ts';
 import { AgentModelSwitcher } from '../../../platform/models/switch.ts';
 import { buildModelRegistry } from '../../../platform/providers.ts';
 import { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import { WARNING_READ_RETENTION_DAYS as DEFAULT_WARNING_READ_RETENTION_DAYS } from '../../../platform/warning-catalog.ts';
 import { BUILTIN_PLUGINS } from '../../../plugins/builtin.ts';
-import { type LoadedPlugins, loadPlugins } from '../../../plugins/plugin.ts';
+import { loadPlugins } from '../../../plugins/plugin.ts';
 import { LongTaskService } from '../../../store/long-tasks/index.ts';
 import { PlaygroundStore } from '../../../store/playground/index.ts';
 import { recordPromptVersionsFromConfig } from '../../../store/prompt-versions.ts';
@@ -39,88 +38,22 @@ import { WarningService } from '../../../store/warnings.ts';
 import { jarEntryDigests, mcpServerKeyDigests } from '../config/reload-digests.ts';
 import { ServeLock, SqliteStore, stopRunningInstance, watchStopRequests } from '../database.ts';
 import { BUNDLED_MANUAL_DIR, bundledManualSpace, FileSystemDocSpaces } from '../doc-spaces.ts';
-import { createHostTooling, type HostTooling } from '../host-tooling.ts';
+import { createHostTooling } from '../host-tooling.ts';
 import { CronerScheduleEngine } from '../recurring-schedule.ts';
 import { BUNDLED_SYSTEM_RESOURCES_DIR, FileSystemResources } from '../system-resources.ts';
 import { DiscordReadiness } from '../discord/connection-support.ts';
 import { DiscordConnectionManager } from '../discord/index.ts';
 import { DiscordInstanceHolder } from '../discord/instance.ts';
+import { DiscordMediaClient } from '../discord/media.ts';
 import { TelegramReadiness } from '../telegram/connection-support.ts';
-import type { TelegramHost } from '../telegram/host.ts';
 import { TelegramConnectionManager } from '../telegram/index.ts';
 import { ForwardingTelegramMedia, TelegramInstanceHolder } from '../telegram/instance.ts';
 import { RetentionCleanup } from './retention.ts';
+import type { ServeEnvironment, ServeServices } from './serve-types.ts';
 import { logEvent, type ServeContext } from './support.ts';
 
 /** The identity a Bot reports for itself; absent while Telegram is not connected. */
 export type { TelegramIdentity } from '../telegram/instance.ts';
-
-/** What the environment phase produced: the open store and the connection registry. */
-export interface ServeEnvironment {
-  readonly store: SqliteStore;
-  readonly connections: ImConnectionRegistry;
-}
-
-/** Every live object the running phases share, built once and passed by reference. */
-export interface ServeServices {
-  readonly store: SqliteStore;
-  readonly imageService: ImageService;
-  readonly imageBridge: ImageBridge;
-  readonly configStore: RuntimeConfigurationStore;
-  /** SecretRef digests the startup registry was built from; seeds rotation detection. */
-  readonly providerKeyDigests: Readonly<Record<string, string>>;
-  /** Per-entry digests of the startup configuration's jar references. */
-  readonly jarDigests: Readonly<Record<string, string>>;
-  /** Per-MCP-alias digests of the startup configuration's jar references. */
-  readonly mcpServerKeyDigests: Readonly<Record<string, string>>;
-  readonly modelSwitcher: AgentModelSwitcher;
-  /** The one slot the Telegram adapters read; empty while Telegram is stopped. */
-  readonly telegram: TelegramInstanceHolder;
-  /** Owns every grammY instance this process ever starts. */
-  readonly telegramConnection: TelegramConnectionManager;
-  /** The one slot the Discord adapters read; empty while Discord is stopped. */
-  readonly discord: DiscordInstanceHolder;
-  /** Owns every Discord Gateway session this process ever starts. */
-  readonly discordConnection: DiscordConnectionManager;
-  /** Live per-namespace connection state, shared by the panel and the Scheduler. */
-  readonly connections: ImConnectionRegistry;
-  /** Whether one host may execute work right now. */
-  readonly isHostReady: HostReadiness;
-  readonly modelGate: KeyedSemaphore;
-  readonly playgroundAssets: PlaygroundAssetStore;
-  /**
-   * One storage path for every tool-obtained picture: MCP results, member
-   * avatars and web_fetch images all land as Chat-owned local assets.
-   */
-  readonly toolImageStore: ToolImageStore;
-  readonly media: MediaService;
-  readonly mediaClient: MediaDownloader;
-  readonly mcpManager: McpManager;
-  readonly tasks: LongTaskService;
-  /** Admin-defined schedules; a timer source of `tasks`. */
-  readonly recurringAlarms: RecurringAlarmService;
-  readonly warnings: WarningService;
-  /** Background group-memory consolidation; inert unless a Chat enables it. */
-  readonly sleeping: SleepingService;
-  readonly playgroundStore: PlaygroundStore;
-  readonly playgroundIngress: PlaygroundIngress;
-  readonly plugins: LoadedPlugins;
-  readonly systemResources: FileSystemResources;
-  readonly skillVisibleForHost: HostTooling['skillVisible'];
-  readonly capabilityTools: HostTooling['capabilityTools'];
-  readonly additionalTools: HostTooling['additionalTools'];
-  readonly mcpSkills: HostTooling['mcpSkills'];
-}
-
-/** The transports this process exposes. */
-export interface ServeHosts {
-  readonly telegramHost: TelegramHost;
-  readonly playgroundHost: ImHost;
-  readonly discordHost: ImHost;
-}
-
-/** Construction result of the startup phases, as the run phases receive it. */
-export interface ServeAssembly extends ServeServices, ServeHosts {}
 
 /**
  * Resolves the token and takes ownership of the data directory: the takeover,
@@ -226,6 +159,13 @@ export async function startServeServices(session: ServeContext, environment: Ser
   // and refuses explicitly when there is none. Room media is read from its own
   // local assets, so that refusal is unreachable for a room.
   const mediaClient: MediaDownloader = new ForwardingTelegramMedia(telegram);
+  // Discord's follows the current Gateway connection the same way. Each host's
+  // media rows are read by that host's own downloader and by no other.
+  const discord = new DiscordInstanceHolder();
+  const downloaders: Readonly<Partial<Record<HostKind, MediaDownloader>>> = {
+    telegram: mediaClient,
+    discord: new DiscordMediaClient({ transport: () => discord.transport() }),
+  };
   const playgroundAssets = new PlaygroundAssetStore({
     orm: openedStore.orm,
     root: join(configStore.current().config.data_dir, 'images', 'playground'),
@@ -236,7 +176,7 @@ export async function startServeServices(session: ServeContext, environment: Ser
     store,
     configStore,
     secrets,
-    downloaders: { telegram: mediaClient },
+    downloaders,
     modelGate,
     localAssets: playgroundAssets,
   });
@@ -263,7 +203,6 @@ export async function startServeServices(session: ServeContext, environment: Ser
   // sessions while the process lives. `createLink` is left to the manager's own
   // default (the real SDK); a test that needs a fake constructs the manager
   // itself.
-  const discord = new DiscordInstanceHolder();
   const discordConnection = new DiscordConnectionManager({
     store: openedStore,
     configStore,
@@ -390,6 +329,7 @@ export async function startServeServices(session: ServeContext, environment: Ser
     toolImageStore,
     media,
     mediaClient,
+    downloaders,
     mcpManager,
     tasks,
     recurringAlarms,

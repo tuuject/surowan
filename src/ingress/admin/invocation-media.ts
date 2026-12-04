@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
-import { MediaTooLargeError, type MediaDownloader } from '../../capabilities/media/download.ts';
+import { type MediaDownloader, MediaTooLargeError } from '../../capabilities/media/download.ts';
 import { MAX_DOWNLOAD_BYTES, type MediaRow, prepareMediaImage } from '../../capabilities/media/image.ts';
+import { parseHostKind, type HostKind } from '../../platform/im-host/identity.ts';
 import type { Orm } from '../../store/store.ts';
 import { AdminQueryError } from './audit/shared.ts';
 
@@ -20,8 +21,8 @@ import { AdminQueryError } from './audit/shared.ts';
  * snapshot that cannot prove its media list is a conflict, not an invitation to
  * fall back to "everything under this revision".
  *
- * Downloads reuse the shared `MediaDownloader` (the same Telegram client the
- * agent uses), so file IDs, Telegram file paths and tokens never cross this
+ * Downloads reuse the shared `MediaDownloader` of the media row's own host (the
+ * same clients the agent uses), so file IDs, host file paths and tokens never cross this
  * module, and each read gets a fresh private temp directory that is removed on
  * every exit path; a directory that cannot be removed is reported as a generic
  * `media_cleanup_failed` instead of a raw fs error. Upstream failures surface
@@ -94,7 +95,12 @@ export interface InvocationMediaBytes {
 
 export interface InvocationMediaReaderDeps {
   readonly orm: Orm;
-  readonly downloader: MediaDownloader;
+  /**
+   * One downloader per host whose media rows are downloaded. A row is read by
+   * the downloader of its own host and by no other: another host's client would
+   * be handed a file id it cannot read.
+   */
+  readonly downloaders: Readonly<Partial<Record<HostKind, MediaDownloader>>>;
   /** Process shutdown; an in-flight read aborts and reports `media_aborted`. */
   readonly shutdownSignal: AbortSignal;
 }
@@ -122,6 +128,7 @@ interface AuthorizedMediaRow {
   readonly file_id: string;
   readonly file_unique_id: string;
   readonly telegram_json: string;
+  readonly host_kind: string;
 }
 
 /**
@@ -133,7 +140,7 @@ const AUTHORIZED_MEDIA_SELECT = sql`
   SELECT im.sequence_no, im.snapshot_json,
          m.id AS message_id,
          md.id AS media_id, md.revision_id, md.kind, md.mime_type, md.file_size,
-         md.file_id, md.file_unique_id, md.telegram_json
+         md.file_id, md.file_unique_id, md.telegram_json, md.host_kind
   FROM invocation_messages im
   JOIN message_revisions r ON r.id = im.revision_id AND r.message_id = im.message_id
   JOIN media md ON md.revision_id = im.revision_id
@@ -245,6 +252,15 @@ function authorizeMedia(orm: Orm, invocationId: bigint, mediaId: bigint): Author
   // Absent, cross-conversation and snapshot-omitted rows are indistinguishable
   // to the caller on purpose: none of them may be probed for existence.
   throw new AdminQueryError('not_found', 'Invocation media does not exist', 404);
+}
+
+/** The downloader of a media row's own host; a host without one cannot serve its rows. */
+function downloaderFor(downloaders: InvocationMediaReaderDeps['downloaders'], hostKind: string): MediaDownloader {
+  const downloader = downloaders[parseHostKind(hostKind)];
+  if (downloader === undefined) {
+    throw new Error(`No media downloader for host ${hostKind}`);
+  }
+  return downloader;
 }
 
 function toMediaRow(row: AuthorizedMediaRow): MediaRow {
@@ -372,13 +388,15 @@ export function createInvocationMediaReader(deps: InvocationMediaReaderDeps): In
         | { readonly ok: true; readonly bytes: InvocationMediaBytes }
         | { readonly ok: false; readonly error: AdminQueryError };
       try {
+        // Refused as a generic download failure, like any upstream problem, when the row's host has none.
+        const downloader = downloaderFor(deps.downloaders, media.host_kind);
         directory = await mkdtemp(join(tmpdir(), 'surowan-invocation-media-'));
         if (process.platform !== 'win32') {
           await chmod(directory, 0o700);
         }
         if (variant === 'original') {
           const destination = join(directory, 'original');
-          await deps.downloader.download(media.file_id, destination, signal);
+          await downloader.download(media.file_id, destination, signal);
           signal.throwIfAborted();
           outcome = {
             ok: true,
@@ -389,7 +407,7 @@ export function createInvocationMediaReader(deps: InvocationMediaReaderDeps): In
             toMediaRow(media),
             join(directory, 'input'),
             directory,
-            deps.downloader,
+            downloader,
             signal,
           );
           // sharp cannot be interrupted, so the checkpoint after it is what keeps

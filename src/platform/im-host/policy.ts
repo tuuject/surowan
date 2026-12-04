@@ -75,6 +75,15 @@ export const DISCORD_ACTIVITY_CAP_MS = 50_000;
 export const DISCORD_MAX_TEXT_LENGTH = 2_000;
 /** A caption is the `content` of a message that carries attachments, so it shares the text limit. */
 export const DISCORD_MAX_CAPTION_LENGTH = 2_000;
+/** Most files one Discord message carries (API error 30015 past it). */
+export const DISCORD_MAX_ATTACHMENTS = 10;
+/**
+ * Largest file one upload may carry. Discord checks each attachment against the
+ * upload limit of the guild, whose floor is 20 MiB for everyone and which a
+ * server boost or Nitro only raises. The bot cannot know the guild's tier, so
+ * the floor is the limit that is always safe.
+ */
+export const DISCORD_MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 /**
  * A virtual room has no wire to refresh, so its working indicator is only
  * local state. It expires on its own rather than being retried, long enough

@@ -379,7 +379,7 @@ export function createReader(
   downloader: MediaDownloader,
   shutdownSignal: AbortSignal = new AbortController().signal,
 ): InvocationMediaReader {
-  return createInvocationMediaReader({ orm, downloader, shutdownSignal });
+  return createInvocationMediaReader({ orm, downloaders: { telegram: downloader }, shutdownSignal });
 }
 
 export async function expectAdminError(run: Promise<unknown>, code: string, status: number): Promise<AdminQueryError> {

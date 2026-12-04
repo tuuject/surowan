@@ -5,7 +5,8 @@
  */
 import type { GatewayInteractionCreateDispatchData } from 'discord-api-types/v10';
 import { TEST_DISCORD_ADMIN_ID } from '../fixtures/discord-config.ts';
-import { ALICE_ID, BOB_ID, CHANNEL_ID, type Chain, GUILD_ID } from './chain-fixtures.ts';
+import { ALICE_ID, BOB_ID, CHANNEL_ID, GUILD_ID } from './chain-fixtures.ts';
+import type { Chain } from './chain-types.ts';
 import { APPLICATION_ID } from './connection-fixtures.ts';
 
 /** An administrator of the fixture deployment (`discord.admins`). */

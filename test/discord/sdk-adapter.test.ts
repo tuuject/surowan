@@ -173,7 +173,11 @@ test('a message goes out as one JSON POST that carries the locked mentions and t
     new AbortController().signal,
   );
 
-  expect(created).toEqual({ id: '1300000000000000001', timestamp: '2026-12-04T10:00:00.123000+00:00' });
+  expect(created).toEqual({
+    id: '1300000000000000001',
+    timestamp: '2026-12-04T10:00:00.123000+00:00',
+    attachments: [],
+  });
   expect(requests).toEqual([
     {
       method: 'POST',

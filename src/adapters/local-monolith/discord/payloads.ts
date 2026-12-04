@@ -61,7 +61,44 @@ const guildValidator = Compile(
   }),
 );
 
-const createdMessageValidator = Compile(Type.Object({ id: Snowflake, timestamp: Type.String() }));
+const createdAttachmentValidator = Compile(
+  Type.Object({
+    id: Snowflake,
+    width: Type.Optional(Type.Union([Type.Integer({ minimum: 1 }), Type.Null()])),
+    height: Type.Optional(Type.Union([Type.Integer({ minimum: 1 }), Type.Null()])),
+    content_type: Type.Optional(Type.Union([Type.String({ maxLength: 256 }), Type.Null()])),
+  }),
+);
+const createdMessageValidator = Compile(
+  Type.Object({ id: Snowflake, timestamp: Type.String(), attachments: Type.Optional(Type.Array(Type.Unknown())) }),
+);
+
+const fetchedAttachmentValidator = Compile(
+  Type.Object({
+    id: Snowflake,
+    url: Type.String({ minLength: 1, maxLength: 4096 }),
+    size: Type.Optional(Type.Integer({ minimum: 0 })),
+  }),
+);
+const fetchedMessageValidator = Compile(
+  Type.Object({ id: Snowflake, attachments: Type.Optional(Type.Array(Type.Unknown())) }),
+);
+
+const OptionalText = Type.Optional(Type.Union([Type.String({ maxLength: 256 }), Type.Null()]));
+const guildMemberValidator = Compile(
+  Type.Object({
+    user: Type.Object({
+      id: Snowflake,
+      username: Type.String({ minLength: 1, maxLength: 256 }),
+      global_name: OptionalText,
+      bot: Type.Optional(Type.Boolean()),
+      avatar: OptionalText,
+    }),
+    nick: OptionalText,
+    avatar: OptionalText,
+    joined_at: OptionalText,
+  }),
+);
 
 export type DiscordAccount = Static<typeof AccountSchema>;
 
@@ -81,12 +118,30 @@ export function parseCurrentUser(value: unknown): DiscordAccount {
   return { id: value.id, username: value.username };
 }
 
+/** One attachment of a message Discord accepted: what it kept of an upload. */
+export interface DiscordCreatedAttachment {
+  readonly id: string;
+  /** Pixel size of an image, as Discord measured it; null for anything that is not one. */
+  readonly width: number | null;
+  readonly height: number | null;
+  readonly contentType: string | null;
+}
+
+/** The message Discord says it accepted, as far as the host records it. */
+export interface DiscordAcceptedMessage {
+  readonly id: string;
+  readonly timestamp: string;
+  readonly attachments: readonly DiscordCreatedAttachment[];
+}
+
 /**
  * The message Discord says it accepted: an id the store can number and a time
  * that parses. An answer that is neither leaves the send's outcome unknown, so
- * it is checked before anything is allocated for it.
+ * it is checked before anything is allocated for it. An attachment entry that
+ * cannot be read is dropped on its own: the message exists either way, and what
+ * is lost is only the address of that picture.
  */
-export function parseCreatedMessage(value: unknown): { readonly id: string; readonly timestamp: string } {
+export function parseCreatedMessage(value: unknown): DiscordAcceptedMessage {
   if (
     !createdMessageValidator.Check(value) ||
     snowflakeToBigInt(value.id) === undefined ||
@@ -94,7 +149,88 @@ export function parseCreatedMessage(value: unknown): { readonly id: string; read
   ) {
     throw new DiscordPayloadError('a message');
   }
-  return { id: value.id, timestamp: value.timestamp };
+  const attachments: DiscordCreatedAttachment[] = [];
+  for (const entry of value.attachments ?? []) {
+    if (createdAttachmentValidator.Check(entry) && snowflakeToBigInt(entry.id) !== undefined) {
+      attachments.push({
+        id: entry.id,
+        width: entry.width ?? null,
+        height: entry.height ?? null,
+        contentType: entry.content_type ?? null,
+      });
+    }
+  }
+  return { id: value.id, timestamp: value.timestamp, attachments };
+}
+
+/** One attachment of a message, with the freshly signed address Discord just gave it. */
+export interface DiscordFetchedAttachment {
+  readonly id: string;
+  readonly url: string;
+  /** The size Discord reports in bytes; null when it reports none. */
+  readonly size: number | null;
+}
+
+/** A message read back from Discord, as far as the media downloader needs it. */
+export interface DiscordFetchedMessage {
+  readonly id: string;
+  readonly attachments: readonly DiscordFetchedAttachment[];
+}
+
+/**
+ * A message fetched by id. Only its identity and the attachments that are well
+ * formed are kept; the URLs are data from outside the process and are checked
+ * against Discord's CDN before anything is requested from them.
+ */
+export function parseFetchedMessage(value: unknown): DiscordFetchedMessage {
+  if (!fetchedMessageValidator.Check(value) || snowflakeToBigInt(value.id) === undefined) {
+    throw new DiscordPayloadError('a message');
+  }
+  const attachments: DiscordFetchedAttachment[] = [];
+  for (const entry of value.attachments ?? []) {
+    if (fetchedAttachmentValidator.Check(entry) && snowflakeToBigInt(entry.id) !== undefined) {
+      attachments.push({ id: entry.id, url: entry.url, size: entry.size ?? null });
+    }
+  }
+  return { id: value.id, attachments };
+}
+
+/** One member of a guild, as the profile reader describes them. */
+export interface DiscordGuildMember {
+  readonly user: {
+    readonly id: string;
+    readonly username: string;
+    /** The account's display name; null when it has none. */
+    readonly globalName: string | null;
+    readonly bot: boolean;
+    /** The account avatar's hash; null when the account has none. */
+    readonly avatar: string | null;
+  };
+  /** The server nickname. */
+  readonly nick: string | null;
+  /** The avatar hash the member set for this server only. */
+  readonly avatar: string | null;
+  /** When the member joined the server, exactly as Discord wrote it. */
+  readonly joinedAt: string | null;
+}
+
+/** A guild member answer; the identity must be a usable Snowflake, everything else may be absent. */
+export function parseGuildMember(value: unknown): DiscordGuildMember {
+  if (!guildMemberValidator.Check(value) || snowflakeToBigInt(value.user.id) === undefined) {
+    throw new DiscordPayloadError('a member');
+  }
+  return {
+    user: {
+      id: value.user.id,
+      username: value.user.username,
+      globalName: value.user.global_name ?? null,
+      bot: value.user.bot === true,
+      avatar: value.user.avatar ?? null,
+    },
+    nick: value.nick ?? null,
+    avatar: value.avatar ?? null,
+    joinedAt: value.joined_at ?? null,
+  };
 }
 
 /** What a READY event tells about the bot and its application. */

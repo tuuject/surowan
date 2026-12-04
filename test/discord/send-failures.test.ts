@@ -11,7 +11,6 @@ import {
   classifyDiscordDeliveryError,
   DiscordUnavailableError,
 } from '../../src/adapters/local-monolith/discord/failures.ts';
-import type { ImOutgoingPart } from '../../src/platform/im-host/delivery.ts';
 import { discordMessageNumbers, hostSends } from '../../src/store/schema/index.ts';
 import { restRateLimited, restUnreachable } from './connection-fixtures.ts';
 import { closeConnectionFixtures, finish, openChain, sendCall } from './chain-fixtures.ts';
@@ -134,18 +133,17 @@ test('an aborted delivery reports the abort and sends nothing', async () => {
   await chain.closeChain();
 });
 
-test('pictures, files and stickers are refused as unsupported until their phase', async () => {
+test('a sticker is refused as unsupported: Discord has none', async () => {
   const chain = await openChain();
   await chainWithInvocation(chain);
   const { target } = deliveryTarget(chain);
-  for (const part of [
-    { kind: 'photo', bytes: new Uint8Array([1]), fileName: 'a.png' },
-    { kind: 'document', files: [{ bytes: new Uint8Array([1]), fileName: 'a.png' }] },
-    { kind: 'sticker', stickerRef: 'x' },
-  ] as ImOutgoingPart[]) {
-    const outcome = await chain.host.delivery.deliver({ target, parts: [part], sendId: 1n, signal: undefined });
-    expect(outcome).toMatchObject({ kind: 'rejected', failure: { reason: 'unsupported', outcomeUnknown: false } });
-  }
+  const outcome = await chain.host.delivery.deliver({
+    target,
+    parts: [{ kind: 'sticker', stickerRef: 'x' }],
+    sendId: 1n,
+    signal: undefined,
+  });
+  expect(outcome).toMatchObject({ kind: 'rejected', failure: { reason: 'unsupported', outcomeUnknown: false } });
   expect(chain.rest.sent).toEqual([]);
   await chain.closeChain();
 });

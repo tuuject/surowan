@@ -6,11 +6,15 @@ import type {
   DiscordCommandDefinition,
   DiscordCreatedMessage,
   DiscordCreateMessage,
+  DiscordFetchedMessage,
+  DiscordGuildMember,
   DiscordInteractionCallback,
   DiscordInteractionEdit,
   DiscordInteractionFollowup,
   DiscordTransport,
+  DiscordUploadFile,
 } from '../../src/adapters/local-monolith/discord/transport.ts';
+import { FakeCdn } from './media-fakes.ts';
 import { assertLockedMentions, type InteractionCall } from './interaction-fakes.ts';
 
 /** One request the fake REST client was asked to make. */
@@ -18,6 +22,20 @@ export interface SentRequest {
   readonly channelId: string;
   readonly body: DiscordCreateMessage;
   readonly signal: AbortSignal | undefined;
+  /** What was uploaded with the message, in order; empty for a text message. */
+  readonly files: readonly DiscordUploadFile[];
+}
+
+/** One attachment of a message the fake can answer a re-fetch for. */
+export interface HeldAttachment {
+  readonly id: string;
+  readonly filename: string;
+  readonly bytes: Uint8Array;
+  readonly contentType?: string;
+  /** What Discord reports as the size; defaults to the byte length. */
+  readonly size?: number;
+  readonly width?: number;
+  readonly height?: number;
 }
 
 /**
@@ -30,6 +48,8 @@ export class FakeDiscordRest
     Pick<
       DiscordTransport,
       | 'createMessage'
+      | 'getMessage'
+      | 'getGuildMember'
       | 'sendTyping'
       | 'registerCommands'
       | 'respondToInteraction'
@@ -40,6 +60,21 @@ export class FakeDiscordRest
 {
   readonly sent: SentRequest[] = [];
   readonly typing: string[] = [];
+  /** Where the bytes of every attachment this fake mints a URL for are served. */
+  readonly cdn = new FakeCdn();
+  /** Every `getMessage` the bot made, as channel and message ids. */
+  readonly fetched: { readonly channelId: string; readonly messageId: string }[] = [];
+  /** Every `getGuildMember` the bot made. */
+  readonly memberLookups: { readonly guildId: string; readonly userId: string }[] = [];
+  /** Guild members by `<guild>:<user>`; a lookup of anyone else is Discord's 404. */
+  readonly members = new Map<string, DiscordGuildMember>();
+  /** Errors thrown by the next `getMessage` calls, oldest first. */
+  readonly fetchFailures: unknown[] = [];
+  /** The attachment URL the next `getMessage` answers with, instead of a freshly signed one. */
+  nextAttachmentUrl: string | undefined;
+  readonly #held = new Map<string, readonly HeldAttachment[]>();
+  #urls = 0;
+  #attachments = 0;
   /** Every command list the bot registered, oldest first. */
   readonly registered: { readonly applicationId: string; readonly commands: readonly DiscordCommandDefinition[] }[] =
     [];
@@ -73,6 +108,7 @@ export class FakeDiscordRest
     channelId: string,
     body: DiscordCreateMessage,
     signal: AbortSignal | undefined,
+    files: readonly DiscordUploadFile[] = [],
   ): Promise<DiscordCreatedMessage> => {
     // The security invariant, checked on every request of every test that uses
     // this fake: no message leaves without a mention lock that resolves nobody
@@ -96,7 +132,7 @@ export class FakeDiscordRest
         `replied_user=${String(mentions.replied_user)} does not match the reference ${JSON.stringify(body.message_reference)}`,
       );
     }
-    const request = { channelId, body, signal };
+    const request = { channelId, body, signal, files };
     this.sent.push(request);
     this.onCreate?.(request);
     const failure = this.failures.shift();
@@ -106,7 +142,73 @@ export class FakeDiscordRest
     this.#next += 4_194_304n * 1_000n;
     const id = this.nextId ?? this.#next.toString();
     this.nextId = undefined;
-    return Promise.resolve({ id, timestamp: this.timestamp() });
+    // Discord answers an upload with the attachments it kept: an id each, and
+    // the dimensions of every image. What it keeps can be fetched back later.
+    const attachments = files.map((file): HeldAttachment => {
+      this.#attachments += 1;
+      const image = file.contentType?.startsWith('image/') === true;
+      return {
+        id: (1_400_000_000_000_000_000n + BigInt(this.#attachments)).toString(),
+        filename: file.name,
+        bytes: file.data,
+        ...(file.contentType === undefined ? {} : { contentType: file.contentType }),
+        ...(image ? { width: 640, height: 480 } : {}),
+      };
+    });
+    if (attachments.length > 0) {
+      this.hold(channelId, id, attachments);
+    }
+    return Promise.resolve({
+      id,
+      timestamp: this.timestamp(),
+      attachments: attachments.map((attachment) => ({
+        id: attachment.id,
+        contentType: attachment.contentType ?? null,
+        width: attachment.width ?? null,
+        height: attachment.height ?? null,
+      })),
+    });
+  };
+
+  /** Makes the attachments of one message something Discord can be asked for again. */
+  hold(channelId: string, messageId: string, attachments: readonly HeldAttachment[]): void {
+    this.#held.set(`${channelId}:${messageId}`, attachments);
+  }
+
+  /**
+   * `GET /channels/{channel}/messages/{message}`: the message with attachment
+   * URLs signed on the spot, every one of them different from the last, and
+   * their bytes served by the fake CDN. A message nobody holds is Discord's 404.
+   */
+  getMessage = (channelId: string, messageId: string, _signal: AbortSignal): Promise<DiscordFetchedMessage> => {
+    this.fetched.push({ channelId, messageId });
+    const failure = this.fetchFailures.shift();
+    if (failure !== undefined) {
+      return Promise.reject(failure instanceof Error ? failure : new Error(String(failure)));
+    }
+    const held = this.#held.get(`${channelId}:${messageId}`);
+    if (held === undefined) {
+      return Promise.reject(new Error('404: Unknown Message'));
+    }
+    const override = this.nextAttachmentUrl;
+    this.nextAttachmentUrl = undefined;
+    return Promise.resolve({
+      id: messageId,
+      attachments: held.map((attachment) => {
+        this.#urls += 1;
+        const url =
+          override ??
+          `https://cdn.discordapp.com/attachments/${channelId}/${attachment.id}/${attachment.filename}?ex=${this.#urls}&is=${this.#urls}&hm=${this.#urls}`;
+        this.cdn.serve(url, attachment.bytes, attachment.contentType ?? 'application/octet-stream');
+        return { id: attachment.id, url, size: attachment.size ?? attachment.bytes.byteLength };
+      }),
+    });
+  };
+
+  /** `GET /guilds/{guild}/members/{user}`; `null` is Discord's 404 for a user who is not in the guild. */
+  getGuildMember = (guildId: string, userId: string, _signal: AbortSignal): Promise<DiscordGuildMember | null> => {
+    this.memberLookups.push({ guildId, userId });
+    return Promise.resolve(this.members.get(`${guildId}:${userId}`) ?? null);
   };
 
   sendTyping = (channelId: string): Promise<void> => {

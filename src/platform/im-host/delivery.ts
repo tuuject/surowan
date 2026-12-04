@@ -142,6 +142,12 @@ export interface ImDeliveredPhoto {
   readonly fileUniqueRef: string;
   readonly width: number;
   readonly height: number;
+  /**
+   * The media type the host stored the picture as, for a host that keeps what
+   * it was given (Discord does not re-encode). Absent where every sent picture
+   * is a JPEG, which is what the record then assumes.
+   */
+  readonly mimeType?: string;
 }
 
 export type ImDeliveryOutcome =

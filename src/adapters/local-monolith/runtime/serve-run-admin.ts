@@ -3,7 +3,7 @@ import { AdminServer } from '../../../ingress/admin/index.ts';
 import { ReplayError, ReplayRunner } from '../../../orchestration/replay/index.ts';
 import { WEB_SEARCH_PROVIDERS } from '../../../plugins/web-search/extension.ts';
 import { logEvent, type ServeContext } from './support.ts';
-import type { ServeAssembly } from './serve.ts';
+import type { ServeAssembly } from './serve-types.ts';
 import type { ServeCore } from './serve-run.ts';
 /** Starts the Admin panel when the config enables it; a no-op otherwise. */
 export async function startAdminServer(session: ServeContext, assembly: ServeAssembly, core: ServeCore): Promise<void> {
@@ -15,7 +15,7 @@ export async function startAdminServer(session: ServeContext, assembly: ServeAss
     recurringAlarms,
     modelSwitcher,
     media,
-    mediaClient,
+    downloaders,
     modelGate,
     systemResources,
     imageService,
@@ -72,7 +72,7 @@ export async function startAdminServer(session: ServeContext, assembly: ServeAss
         ingress: playgroundIngress,
         assets: playgroundAssets,
       },
-      mediaDownloader: mediaClient,
+      mediaDownloaders: downloaders,
       shutdownSignal: replayShutdown.signal,
       replayPreflight: (id, selection) => {
         try {
