@@ -55,6 +55,7 @@ const ROUTES: readonly RouteCase[] = [
   { path: '/admins' },
   { path: '/chats' },
   { path: '/telegram' },
+  { path: '/discord' },
   { path: '/models' },
   { path: '/providers' },
   { path: '/stickers' },

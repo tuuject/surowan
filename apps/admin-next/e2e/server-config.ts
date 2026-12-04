@@ -13,6 +13,7 @@ import type { AdminConfig } from '../../../src/ingress/admin/options.ts';
 import { loadModelsDevCatalog } from '../../../src/platform/models-dev.ts';
 import { TEST_KEYCHAIN, testConfigJsonc, writeTestConfig, writeTestKeychain } from '../../../test/helpers.ts';
 import { DOCS_KEYCHAIN, DOCS_MODELS, DOCS_PROVIDERS, requestedDocsSeed } from './docs-locale.ts';
+import { addDiscordSection, DISCORD_KEYCHAIN_ENTRY, DISCORD_TOKEN, discordFixtureRequested } from './server-discord.ts';
 import {
   E2E_BUILTIN_ALIAS,
   E2E_BUILTIN_PROVIDER,
@@ -133,6 +134,10 @@ export async function prepareConfig(options: {
       // The seeded `mascot` set is configured; the seeded `legacy` row stands
       // for a set removed earlier, whose index the store keeps.
       config.telegram.sticker_sets = [{ alias: 'mascot', name: 'surowan_mascot' }];
+      // Only the screenshot and QA runs that ask for Discord (`E2E_DISCORD=1`) get a Discord section.
+      if (discordFixtureRequested()) {
+        addDiscordSection(config);
+      }
       // Two outbound MCP servers: the real stdio fixture (it connects and
       // advertises echo, wait and images, of which only echo is exposed) and an
       // unreachable HTTP endpoint that settles into `degraded`.
@@ -301,6 +306,7 @@ export async function prepareConfig(options: {
       'e2e-relay': E2E_SECRETS.relay,
       'e2e-relay-header': E2E_SECRETS.relayHeader,
       'e2e-mcp-header': 'e2e-mcp-header-secret',
+      ...(discordFixtureRequested() ? { [DISCORD_KEYCHAIN_ENTRY]: DISCORD_TOKEN } : {}),
     });
   } else {
     // The docs fixture owns its keychain: the entries the screenshots show as
@@ -315,6 +321,7 @@ export async function prepareConfig(options: {
         [DOCS_KEYCHAIN.mcpHeader]: 'e2e-mcp-header-secret',
         [DOCS_KEYCHAIN.image]: 'docs-image-fixture-key',
         [DOCS_KEYCHAIN.unused]: 'unused-example-key',
+        ...(discordFixtureRequested() ? { [DISCORD_KEYCHAIN_ENTRY]: DISCORD_TOKEN } : {}),
       },
       { replace: true, createdAt: '2026-09-01T08:00:00.000Z' },
     );

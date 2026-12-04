@@ -50,6 +50,7 @@ const SCENARIOS = [
   { id: 'memories-discord', path: '/memories?host=discord', since: 'after' },
   { id: 'group-memories-discord', path: '/group-memories?host=discord', since: 'after' },
   { id: 'alarms-discord', path: '/alarms?host=discord', since: 'after' },
+  { id: 'dictionary-discord', path: '/dictionary?host=discord&chat=1122334455667788990', since: 'after' },
 ];
 
 const VIEWPORTS = { desktop: { width: 1440, height: 1000 }, phone: { width: 390, height: 844 } };
@@ -76,7 +77,10 @@ async function signIn(page, fixtureURL) {
 async function fixConnections(fixtureURL, phase) {
   const hooks = [['telegram-connection', { status: 'connected', bot: { id: '42', username: 'surowan_bot' } }]];
   if (phase === 'after') {
-    hooks.push(['discord-connection', { status: 'connected', bot: { id: '1234567890123456789', username: 'surowan' } }]);
+    hooks.push([
+      'discord-connection',
+      { status: 'connected', bot: { id: '1234567890123456789', username: 'surowan' } },
+    ]);
   }
   for (const [name, body] of hooks) {
     const response = await fetch(new URL(`/__e2e/${name}`, fixtureURL), {
