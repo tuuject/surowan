@@ -248,7 +248,12 @@ export default function AlarmsPage(): ReactElement {
               options={ALARM_STATES.map((value) => ({ value, label: stateLabel(value) }))}
             />
             <HostSelectField showAll value={draft.host} onChange={(host) => change({ host, chat: '' })} />
-            <ChatFilter value={draft.chat} host={draft.host} onChange={(chat) => change({ chat })} />
+            <ChatFilter
+              value={draft.chat}
+              host={draft.host}
+              onChange={(chat) => change({ chat })}
+              onHostChange={(host) => change({ host })}
+            />
             <QueryTextField
               label={t('pages.alarms.filterTargetUserId')}
               value={draft.target}

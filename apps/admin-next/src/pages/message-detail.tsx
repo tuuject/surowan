@@ -61,15 +61,24 @@ function DetailHeader({ message }: { readonly message: MessageDetail }): ReactEl
               value: <ChatLabel chat={message.chat} />,
             },
             {
-              label: t('invocations.messageDetail.kv.chatId'),
+              label:
+                message.chat.host_kind === 'discord'
+                  ? t('common.discordChatId')
+                  : t('invocations.messageDetail.kv.chatId'),
               value: <MonoValue value={hostChatId(message.chat)} />,
             },
             { label: t('invocations.messageDetail.kv.chatType'), value: <TextValue value={message.chat.type} /> },
-            { label: t('invocations.messageDetail.kv.topic'), value: String(message.chat.message_thread_id) },
+            // A Discord channel has no Topics.
+            ...(message.chat.host_kind === 'discord'
+              ? []
+              : [{ label: t('invocations.messageDetail.kv.topic'), value: String(message.chat.message_thread_id) }]),
             { label: t('invocations.messageDetail.kv.visible'), value: <YesNoBadge value={message.visible} /> },
             { label: t('invocations.messageDetail.kv.sentByBot'), value: <YesNoBadge value={message.sent_by_bot} /> },
             {
-              label: t('invocations.messageDetail.kv.telegramDate'),
+              label:
+                message.chat.host_kind === 'discord'
+                  ? t('invocations.messageDetail.kv.sentAt')
+                  : t('invocations.messageDetail.kv.telegramDate'),
               value: <TimeText value={message.telegram_date} />,
             },
             { label: t('invocations.messageDetail.kv.received'), value: <TimeText value={message.received_at} /> },

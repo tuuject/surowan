@@ -30,6 +30,7 @@ export const common: typeof commonEn = {
   error: '错误',
   telegramUserId: 'Telegram 用户 ID',
   telegramChatId: 'Telegram 会话 ID',
+  discordChatId: 'Discord 频道 ID',
   telegramSenderId: 'Telegram 发送者 ID',
   discordUserId: 'Discord 用户 ID',
   discordSenderId: 'Discord 发送者 ID',

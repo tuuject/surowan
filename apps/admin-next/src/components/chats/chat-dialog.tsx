@@ -30,9 +30,9 @@ function validId(value: string, positive = false): boolean {
   );
 }
 
-/** A Discord Snowflake is 17 to 19 digits and stays a string: it is compared as a BigInt, never read as a number. */
+/** A Discord Snowflake is 17 to 19 digits that fit a signed 64-bit id; it stays a string and is compared as a BigInt. */
 function validSnowflake(value: string): boolean {
-  return /^[1-9][0-9]{16,18}$/.test(value);
+  return /^[1-9][0-9]{16,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
 }
 
 function validChatId(host: ChatHost, value: string): boolean {

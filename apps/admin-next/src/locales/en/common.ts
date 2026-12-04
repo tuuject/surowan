@@ -32,6 +32,7 @@ export const common = {
   error: 'Error',
   telegramUserId: 'Telegram user ID',
   telegramChatId: 'Telegram chat ID',
+  discordChatId: 'Discord channel ID',
   telegramSenderId: 'Telegram sender ID',
   discordUserId: 'Discord user ID',
   discordSenderId: 'Discord sender ID',

@@ -68,11 +68,19 @@ export default function MemoriesPage(): ReactElement {
       };
       return createMemory(draft);
     },
-    onSuccess: () => {
+    onSuccess: (entry) => {
       setFormOpen(false);
       toast.success(t('pages.memories.memoCreated'));
       invalidateMemories();
       setCreated((count) => count + 1);
+      // The list shows one platform at a time: follow the memo to its platform, or it would be saved out of sight.
+      if (entry.chat.host_kind !== (host === 'discord' ? 'discord' : 'telegram')) {
+        query.apply({
+          ...query.value,
+          host: entry.chat.host_kind === 'telegram' ? '' : entry.chat.host_kind,
+          chat: '',
+        });
+      }
     },
     onError: () => {
       // Dialog stays open; the inline error shows why and the input is kept.

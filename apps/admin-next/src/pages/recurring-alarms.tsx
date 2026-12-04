@@ -310,7 +310,12 @@ export default function RecurringAlarmsPage(): ReactElement {
               ]}
             />
             <HostSelectField showAll value={draft.host} onChange={(host) => change({ host, chat: '' })} />
-            <ChatFilter value={draft.chat} host={draft.host} onChange={(chat) => change({ chat })} />
+            <ChatFilter
+              value={draft.chat}
+              host={draft.host}
+              onChange={(chat) => change({ chat })}
+              onHostChange={(host) => change({ host })}
+            />
           </>
         )}
       </ListSearchForm>

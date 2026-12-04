@@ -30,6 +30,7 @@ export const common: Catalog<typeof commonEn> = {
   error: 'Fehler',
   telegramUserId: 'Telegram-Benutzer-ID',
   telegramChatId: 'Telegram-Chat-ID',
+  discordChatId: 'Discord-Kanal-ID',
   telegramSenderId: 'Telegram-Absender-ID',
   discordUserId: 'Discord-Benutzer-ID',
   discordSenderId: 'Discord-Absender-ID',

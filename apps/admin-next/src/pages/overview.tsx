@@ -313,8 +313,9 @@ export default function OverviewPage(): ReactElement {
             rowKey={(row) => row.id}
             loading={recent.isPending}
             skeletonRows={5}
-            // Wide enough for the longest translated state badge next to a readable chat column.
-            minWidth={680}
+            // The five fixed columns take 624px; what is left is the chat column, which has to hold a
+            // host tag and a title, so a narrow card scrolls the table sideways instead of clipping it.
+            minWidth={840}
             emptyText={t('common.noRecords')}
           />
         )}

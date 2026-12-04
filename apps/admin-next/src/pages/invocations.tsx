@@ -155,10 +155,15 @@ export default function InvocationsPage(): ReactElement {
             <QuerySelectField
               label={t('invocations.invocations.hostPlaceholder')}
               value={draft.host}
-              onChange={(host) => change({ host })}
+              onChange={(host) => change({ host, chat: '' })}
               options={HOST_KINDS.map((value) => ({ value, label: hostName(value) }))}
             />
-            <ChatFilter value={draft.chat} host={draft.host} onChange={(chat) => change({ chat })} />
+            <ChatFilter
+              value={draft.chat}
+              host={draft.host}
+              onChange={(chat) => change({ chat })}
+              onHostChange={(host) => change({ host })}
+            />
             <QueryTextField
               label={t('invocations.invocations.modelPlaceholder')}
               value={draft.model}

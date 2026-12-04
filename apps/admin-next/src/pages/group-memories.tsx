@@ -93,7 +93,7 @@ export default function GroupMemoriesPage(): ReactElement {
     {
       key: 'chat',
       title: t('pages.groupMemories.colChat'),
-      width: 200,
+      width: 232,
       render: (row) => (
         <div className={css({ minWidth: '0' })}>
           <div className={css({ truncate: true })}>
@@ -184,7 +184,12 @@ export default function GroupMemoriesPage(): ReactElement {
         {({ draft, change }) => (
           <>
             <HostSelectField showAll value={draft.host} onChange={(host) => change({ host, chat: '' })} />
-            <ChatFilter value={draft.chat} host={draft.host} onChange={(chat) => change({ chat })} />
+            <ChatFilter
+              value={draft.chat}
+              host={draft.host}
+              onChange={(chat) => change({ chat })}
+              onHostChange={(host) => change({ host })}
+            />
             <QueryTextField
               label={t('pages.groupMemories.searchPlaceholder')}
               value={draft.search}

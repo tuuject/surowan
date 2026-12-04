@@ -264,20 +264,47 @@ export function HostSelectField({
  * A draft-only native combobox; selecting a suggestion never applies the query.
  * It lists the chats of `host` (Telegram when empty): a chat id belongs to one
  * platform, and the lists read `chat` under the `host` they are given.
+ *
+ * A list that spans platforms passes `onHostChange`. With no platform chosen it
+ * then offers every platform's chats, and an id that names exactly one Discord
+ * channel moves the platform to Discord, so the id is not read as a Telegram one.
  */
 export function ChatFilter({
   value,
   onChange,
   host = '',
+  onHostChange,
 }: {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly host?: string;
+  readonly onHostChange?: (host: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const listId = useId();
-  const chats = useQuery(memoryChatsQuery(chatHostOf(host)));
+  const discordInUse = useDiscordInUse();
+  const scope = chatHostOf(host);
+  const crossHost = onHostChange !== undefined && host === '' && discordInUse;
+  const telegramChats = useQuery({ ...memoryChatsQuery('telegram'), enabled: scope === 'telegram' || crossHost });
+  const discordChats = useQuery({ ...memoryChatsQuery('discord'), enabled: scope === 'discord' || crossHost });
+  const chats = {
+    items: [
+      ...(scope === 'telegram' || crossHost ? (telegramChats.data?.items ?? []) : []),
+      ...(scope === 'discord' || crossHost ? (discordChats.data?.items ?? []) : []),
+    ],
+  };
   const label = t('layout.business.chat');
+  const change = (next: string): void => {
+    onChange(next);
+    if (!crossHost) {
+      return;
+    }
+    const matches = chats.items.filter((chat) => chat.host_chat_id === next.trim());
+    const [only] = matches;
+    if (matches.length === 1 && only?.host_kind === 'discord') {
+      onHostChange(only.host_kind);
+    }
+  };
 
   return (
     <Field label={label} className={css({ minWidth: '0' })}>
@@ -294,11 +321,11 @@ export function ChatFilter({
         pattern={CHAT_ID_PATTERN}
         title={t('layout.business.chatIdRequired')}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => change(event.target.value)}
         dir="auto"
       />
       <datalist id={listId}>
-        {(chats.data?.items ?? []).flatMap((chat) =>
+        {chats.items.flatMap((chat) =>
           chat.host_chat_id === null
             ? []
             : [

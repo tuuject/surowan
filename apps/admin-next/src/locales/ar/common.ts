@@ -30,6 +30,7 @@ export const common: CompleteCatalog<typeof commonEn> = {
   error: 'خطأ',
   telegramUserId: 'معرّف مستخدم Telegram',
   telegramChatId: 'معرّف محادثة Telegram',
+  discordChatId: 'معرّف قناة Discord',
   telegramSenderId: 'معرّف مرسل Telegram',
   discordUserId: 'معرّف مستخدم Discord',
   discordSenderId: 'معرّف مرسل Discord',

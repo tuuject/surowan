@@ -147,7 +147,10 @@ export function DetailHeader({ invocation }: { readonly invocation: InvocationDe
             },
             invocation.chat.room_id === null
               ? {
-                  label: t('invocations.invocationDetail.kv.chatId'),
+                  label:
+                    invocation.chat.host_kind === 'discord'
+                      ? t('common.discordChatId')
+                      : t('invocations.invocationDetail.kv.chatId'),
                   value: <MonoValue value={hostChatId(invocation.chat)} />,
                 }
               : {
@@ -158,7 +161,15 @@ export function DetailHeader({ invocation }: { readonly invocation: InvocationDe
                     </AppLink>
                   ),
                 },
-            { label: t('invocations.invocationDetail.kv.topic'), value: String(invocation.chat.message_thread_id) },
+            // A Discord channel has no Topics.
+            ...(invocation.chat.host_kind === 'discord'
+              ? []
+              : [
+                  {
+                    label: t('invocations.invocationDetail.kv.topic'),
+                    value: String(invocation.chat.message_thread_id),
+                  },
+                ]),
             { label: t('invocations.invocationDetail.kv.bucket'), value: <MonoValue value={invocation.bucket_id} /> },
             { label: t('invocations.invocationDetail.kv.created'), value: <TimeText value={invocation.created_at} /> },
             { label: t('invocations.invocationDetail.kv.started'), value: <TimeText value={invocation.started_at} /> },

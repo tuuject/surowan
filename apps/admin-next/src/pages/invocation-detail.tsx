@@ -86,7 +86,9 @@ export function InvocationDetailView({ id }: { readonly id: string }): ReactElem
               label: t(
                 isRoom(data.chat)
                   ? 'invocations.invocationDetail.tabs.roomSends'
-                  : 'invocations.invocationDetail.tabs.telegramSends',
+                  : data.chat.host_kind === 'discord'
+                    ? 'invocations.invocationDetail.tabs.discordSends'
+                    : 'invocations.invocationDetail.tabs.telegramSends',
                 { count: data.telegram_sends.length },
               ),
               content: <SendsTab invocation={data} />,
