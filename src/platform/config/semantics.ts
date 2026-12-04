@@ -118,9 +118,11 @@ export function validateSemantics(config: FileConfig, options: ValidateSemantics
   // An absent section carries only defaults: it is not a host the operator
   // configured, so its timing must not constrain the hosts that are. That keeps
   // a file that validated before Discord existed valid, and lets a Discord-only
-  // deployment ignore Telegram's default window.
+  // deployment ignore Telegram's default window. A file with neither section
+  // (a Playground-only deployment) has no configured host to defer to, so it is
+  // still held to the Telegram default, exactly as it was before Discord.
   const unconfiguredHosts: HostKind[] = [];
-  if (config.telegram === undefined) {
+  if (config.telegram === undefined && config.discord !== undefined) {
     unconfiguredHosts.push('telegram');
   }
   if (config.discord === undefined) {

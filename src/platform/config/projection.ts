@@ -13,8 +13,9 @@
  * intake settings are the section's own fields under a host-neutral name.
  */
 
-import { and, eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { telegramChatIdentity } from '../../store/chat-identity.ts';
+import { hostChatScope } from '../../store/host-scope.ts';
 import { chatMigrations, chats } from '../../store/schema/index.ts';
 import type { BusinessStore, Orm } from '../../store/store.ts';
 import { hostExecutionProfile, hostsWhere } from '../host-profile.ts';
@@ -252,7 +253,7 @@ export function storedChatsForConfig(
       return store.orm
         .select({ id: chats.id, hostChatId: chats.hostChatId })
         .from(chats)
-        .where(and(eq(chats.hostKind, 'telegram'), inArray(chats.hostChatId, nativeIds)))
+        .where(hostChatScope(host, nativeIds))
         .all()
         .map((row) => ({ id: row.id, hostChatId: row.hostChatId as bigint }));
     }
@@ -261,7 +262,7 @@ export function storedChatsForConfig(
       return store.orm
         .select({ id: chats.id, hostChatId: chats.hostChatId })
         .from(chats)
-        .where(and(eq(chats.hostKind, 'discord'), eq(chats.hostChatId, configuredId)))
+        .where(hostChatScope(host, [configuredId]))
         .all()
         .map((row) => ({ id: row.id, hostChatId: row.hostChatId as bigint }));
     case 'playground':

@@ -156,6 +156,38 @@ describe('discord section defaults and independence', () => {
     ).not.toThrow();
   });
 
+  test('a Discord-only file is not held to the Telegram default window it never configured', () => {
+    const grace = (config: DiscordOnlyFixtureConfig, window: number, seconds: number) => {
+      config.discord.bucket_window_seconds = window;
+      config.agent.context.idle_grace_seconds = seconds;
+    };
+    // 5 is below Telegram's implicit 15-second window but covers Discord's own 5.
+    expect(() => validateFileConfig(parsed((config) => grace(config, 5, 5)))).not.toThrow();
+    // Discord's own ceiling still binds.
+    expect(() => validateFileConfig(parsed((config) => grace(config, 20, 5)))).toThrow(
+      /idle_grace_seconds must be 0 .* at least discord\.bucket_max_seconds/,
+    );
+  });
+
+  test('a file with neither host section keeps the Telegram default window as its bound', () => {
+    // A Playground-only deployment: no IM section at all. The base validated its
+    // grace against the resolved Telegram default, and still does.
+    const room = (seconds: number) => {
+      const file = JSON.parse(
+        testConfigJsonc('/tmp/discord-config', (config) => {
+          config.agent.context.idle_grace_seconds = seconds;
+        }),
+      );
+      delete file.telegram;
+      return file;
+    };
+    expect(() => validateFileConfig(room(5))).toThrow(
+      /idle_grace_seconds must be 0 .* at least telegram\.bucket_max_seconds/,
+    );
+    expect(() => validateFileConfig(room(15))).not.toThrow();
+    expect(() => validateFileConfig(room(0))).not.toThrow();
+  });
+
   test('a file without a discord section is not constrained by the Discord default window', () => {
     // A grace shorter than the default 15-second Discord window validated before
     // Discord existed and must keep validating while Discord is not configured.

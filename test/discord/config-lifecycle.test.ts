@@ -35,9 +35,6 @@ async function diffOf(next: Edit, base?: Edit, files: Readonly<Record<string, st
   const activePath = join(directory, 'config.jsonc');
   await writeTestConfig(directory, activePath, testDiscordConfigJsonc(directory, base));
   const active = await loadConfig(activePath);
-  for (const [name, content] of Object.entries(files)) {
-    await writeFile(join(directory, name), content);
-  }
   const filePath = join(directory, 'next.jsonc');
   await writeTestConfig(
     directory,
@@ -47,6 +44,10 @@ async function diffOf(next: Edit, base?: Edit, files: Readonly<Record<string, st
       next(config);
     }),
   );
+  // After the base prompt files were read, so the file side sees these instead.
+  for (const [name, content] of Object.entries(files)) {
+    await writeFile(join(directory, name), content);
+  }
   const file = await loadConfig(filePath);
   return diffConfig({ file: active.fileConfig, raw: active.config }, { file: file.fileConfig, raw: file.config });
 }
@@ -153,6 +154,32 @@ describe('hot fields are adopted by the candidate', () => {
     );
     expect(changed.changes).toEqual([{ path: `${CHAT}.instructions_file`, kind: 'hot' }]);
     expect(changed.candidate.raw.discord.chats[0]?.instructions).toBe('a different prompt');
+  });
+
+  test("editing only a Chat's prompt file, with the path unchanged, still reaches the candidate", async () => {
+    // The JSONC does not change at all: only the text of `chat-instructions.md`
+    // does. A merge that compared paths alone would record nothing and publish
+    // the new file hash with the old prompt.
+    const diff = await diffOf(() => undefined, undefined, { 'chat-instructions.md': 'a rewritten prompt' });
+
+    expect(diff.changes).toEqual([{ path: `${CHAT}.instructions_file`, kind: 'hot' }]);
+    expect(diff.candidate.raw.discord.chats[0]?.instructions).toBe('a rewritten prompt');
+    expect(diff.candidate.file.discord?.chats[0]?.instructions_file).toBe('chat-instructions.md');
+  });
+
+  test('the same prompt text under another path is a change too, and an identical file is none', async () => {
+    const renamed = await diffOf(
+      (config) => {
+        config.discord.chats[0]!.instructions_file = 'copy.md';
+      },
+      undefined,
+      { 'copy.md': 'private' },
+    );
+    expect(renamed.changes).toEqual([{ path: `${CHAT}.instructions_file`, kind: 'hot' }]);
+    expect(renamed.candidate.raw.discord.chats[0]?.instructions).toBe('private');
+
+    const unchanged = await diffOf(() => undefined);
+    expect(unchanged.changes).toEqual([]);
   });
 
   test('participation, globally and per Chat, and group memory', async () => {

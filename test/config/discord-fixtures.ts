@@ -1,4 +1,4 @@
-import { mkdtemp } from 'node:fs/promises';
+import { chmod, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type DiscordOnlyFixtureConfig, testDiscordConfigJsonc } from '../fixtures/discord-config.ts';
@@ -24,14 +24,22 @@ export async function discordFixture(transform?: (config: DiscordOnlyFixtureConf
   return { directory, configPath, jsonc };
 }
 
-/** A second version of the same deployment: same directory, so only the edited fields differ. */
+/**
+ * A second version of the same deployment: the same directory, so only the
+ * edited fields differ. Only the JSONC is written, with the mode the loader
+ * demands; the prompt files and the keychain the deployment already has stay as
+ * they are, so a test that edits one of them is not silently undone.
+ */
 export async function writeVariant(
   directory: string,
   name: string,
   transform: (config: DiscordOnlyFixtureConfig) => void,
 ): Promise<string> {
   const path = join(directory, name);
-  await writeTestConfig(directory, path, testDiscordConfigJsonc(directory, transform));
+  await writeFile(path, testDiscordConfigJsonc(directory, transform));
+  if (process.platform !== 'win32') {
+    await chmod(path, 0o600);
+  }
   return path;
 }
 
