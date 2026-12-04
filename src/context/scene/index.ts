@@ -41,7 +41,7 @@ import type { BusinessStore } from '../../store/store.ts';
 import { MEDIA_MISSING, compareMessages, loadHistoryWindow } from './render.ts';
 import { loadBotSlice, loadOpeningBatch, loadSliceBatch, loadSource, type SceneMessage } from './rows.ts';
 import { formatSnapshot, renderCurrentTime } from '../builder/format.ts';
-import { usernamePatternFor } from '../builder/schema.ts';
+import { quotesUnnumberedReplies, usernamePatternFor } from '../builder/schema.ts';
 
 export interface SceneContextOptions {
   /** Same three inputs `renderInjection` uses to size one batch. */
@@ -164,6 +164,7 @@ export function buildSceneContext(
     now: renderedAt,
     inlineReplies: new Set<string>(),
     usernamePattern: usernamePatternFor(source.hostKind),
+    quoteUnnumberedReplies: quotesUnnumberedReplies(source.hostKind),
   };
   const render = (entry: SceneMessage, inlineReplies: ReadonlySet<string>): string =>
     formatSnapshot(entry.snapshot, { ...renderOptions, inlineReplies });

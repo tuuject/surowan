@@ -404,11 +404,17 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
   // instance so a replaced token gets a handler that knows its own bot. There is
   // no catch-up: what arrived while the process was down is not recovered.
   const discordStarted = discordConnection.start({
-    createEvents: (me) =>
+    createEvents: (me, channels) =>
       createDiscordEventHandler({
         store,
         configStore,
-        ingestion: new DiscordIngestion(store, configStore, { id: me.id, username: me.username }),
+        // What kind of channel an id is comes from this session's own listing.
+        ingestion: new DiscordIngestion(
+          store,
+          configStore,
+          { id: me.id, username: me.username },
+          (channelId) => channels.channel(channelId)?.type,
+        ),
         host: discordHost,
         wake: () => startedScheduler.wake(),
         syncChannels: () => discordConnection.syncChannels(),

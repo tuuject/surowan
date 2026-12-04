@@ -10,18 +10,10 @@
  */
 import { type FauxProviderHandle, fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai';
 import type { GatewayInteractionCreateDispatchData, GatewayMessageCreateDispatchData } from 'discord-api-types/v10';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { createDiscordHost } from '../../src/adapters/local-monolith/discord/host.ts';
-import type {
-  DiscordCommandDefinition,
-  DiscordCreatedMessage,
-  DiscordCreateMessage,
-  DiscordInteractionCallback,
-  DiscordInteractionEdit,
-  DiscordTransport,
-} from '../../src/adapters/local-monolith/discord/transport.ts';
 import { createDiscordEventHandler } from '../../src/adapters/local-monolith/discord/updates.ts';
 import { resolveConversation } from '../../src/adapters/local-monolith/runtime/support.ts';
 import { DiscordIngestion } from '../../src/ingress/discord-ingestion/index.ts';
@@ -32,7 +24,13 @@ import type { ImHost } from '../../src/platform/im-host/index.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { resolveSystemResource } from '../../src/platform/system-resources.ts';
-import { conversations, discordMessageNumbers, messageRevisions, messages } from '../../src/store/schema/index.ts';
+import {
+  chats,
+  conversations,
+  discordMessageNumbers,
+  messageRevisions,
+  messages,
+} from '../../src/store/schema/index.ts';
 import { type DiscordOnlyFixtureConfig, TEST_DISCORD_CHANNEL_ID } from '../fixtures/discord-config.ts';
 import { fauxRegistry } from '../helpers.ts';
 import {
@@ -44,7 +42,7 @@ import {
   openConnectionFixture,
   waitUntil,
 } from './connection-fixtures.ts';
-import { assertLockedMentions, type InteractionCall } from './interaction-fakes.ts';
+import { FakeDiscordRest } from './rest-fakes.ts';
 
 export { closeConnectionFixtures };
 
@@ -57,103 +55,6 @@ export const BOT_ID = BOT_USER_ID;
 
 /** The Snowflake of the n-th message a test has people send; far above 2^53 on purpose. */
 export const MESSAGE_ID = (n: number): string => (1_200_000_000_000_000_000n + BigInt(n)).toString();
-
-/** One request the fake REST client was asked to make. */
-export interface SentRequest {
-  readonly channelId: string;
-  readonly body: DiscordCreateMessage;
-  readonly signal: AbortSignal | undefined;
-}
-
-/**
- * Discord's REST API as the host sees it: records requests, hands out
- * Snowflakes, and fails on demand. Message ids count up from a value far above
- * 2^53 so a float round trip anywhere would be noticed.
- */
-export class FakeDiscordRest
-  implements
-    Pick<
-      DiscordTransport,
-      'createMessage' | 'sendTyping' | 'registerCommands' | 'respondToInteraction' | 'editInteractionResponse'
-    >
-{
-  readonly sent: SentRequest[] = [];
-  readonly typing: string[] = [];
-  /** Every command list the bot registered, oldest first. */
-  readonly registered: { readonly applicationId: string; readonly commands: readonly DiscordCommandDefinition[] }[] =
-    [];
-  /** The interaction callbacks and edits, in the order the bot made them. */
-  readonly interactions: InteractionCall[] = [];
-  /** Errors thrown by the next `createMessage` calls, oldest first. */
-  readonly failures: unknown[] = [];
-  /** Errors thrown by the next interaction callbacks (not the edits), oldest first. */
-  readonly callbackFailures: unknown[] = [];
-  /** Errors thrown by the next `registerCommands` calls, oldest first. */
-  readonly registerFailures: unknown[] = [];
-  #next = 1_300_000_000_000_000_000n;
-
-  createMessage = (
-    channelId: string,
-    body: DiscordCreateMessage,
-    signal: AbortSignal | undefined,
-  ): Promise<DiscordCreatedMessage> => {
-    // The security invariant, checked on every request of every test that uses
-    // this fake: no message leaves without a mention lock that resolves nobody
-    // from the text, and the only users it may ping are the ones it lists.
-    const mentions = body.allowed_mentions as unknown as Record<string, unknown> | undefined;
-    if (
-      mentions === undefined ||
-      !Array.isArray(mentions.parse) ||
-      mentions.parse.length !== 0 ||
-      Object.keys(mentions).some((key) => !['parse', 'users', 'replied_user'].includes(key))
-    ) {
-      throw new Error(`a message left without the locked allowed_mentions: ${JSON.stringify(mentions)}`);
-    }
-    this.sent.push({ channelId, body, signal });
-    const failure = this.failures.shift();
-    if (failure !== undefined) {
-      return Promise.reject(failure instanceof Error ? failure : new Error(String(failure)));
-    }
-    this.#next += 4_194_304n * 1_000n;
-    return Promise.resolve({ id: this.#next.toString(), timestamp: new Date().toISOString() });
-  };
-
-  sendTyping = (channelId: string): Promise<void> => {
-    this.typing.push(channelId);
-    return Promise.resolve();
-  };
-
-  registerCommands = (applicationId: string, commands: readonly DiscordCommandDefinition[]): Promise<void> => {
-    this.registered.push({ applicationId, commands });
-    const failure = this.registerFailures.shift();
-    return failure === undefined ? Promise.resolve() : Promise.reject(failure);
-  };
-
-  respondToInteraction = (
-    interactionId: string,
-    token: string,
-    callback: DiscordInteractionCallback,
-  ): Promise<void> => {
-    // A reply with text carries the same mention lock a message does.
-    if (callback.data?.content !== undefined) {
-      assertLockedMentions(callback.data.allowed_mentions);
-    }
-    this.interactions.push({ kind: 'respond', interactionId, token, callback });
-    const failure = this.callbackFailures.shift();
-    return failure === undefined ? Promise.resolve() : Promise.reject(failure);
-  };
-
-  editInteractionResponse = (applicationId: string, token: string, edit: DiscordInteractionEdit): Promise<void> => {
-    assertLockedMentions(edit.allowed_mentions);
-    this.interactions.push({ kind: 'edit', applicationId, token, edit });
-    return Promise.resolve();
-  };
-
-  /** The Snowflake of the n-th message the fake accepted (counting from 1). */
-  snowflakeOfSent(index: number): string {
-    return (1_300_000_000_000_000_000n + 4_194_304n * 1_000n * BigInt(index)).toString();
-  }
-}
 
 export interface MessageOptions {
   readonly id: string;
@@ -303,8 +204,13 @@ export const numbersOf = (chain: Chain) =>
     .orderBy(discordMessageNumbers.messageNo)
     .all();
 
-/** The stored revisions of one message number, oldest first. */
-export const revisionsOf = (chain: Chain, messageNo: bigint) =>
+/**
+ * The stored revisions of one message number in one Chat, oldest first. Message
+ * numbers only mean something inside their Chat, so the lookup carries the
+ * Chat's internal id; `chatId` defaults to the only Chat there is and the helper
+ * refuses to guess when there are several.
+ */
+export const revisionsOf = (chain: Chain, messageNo: bigint, chatId: bigint | undefined = onlyChatOf(chain)) =>
   chain.store.orm
     .select({
       no: messageRevisions.revisionNo,
@@ -313,9 +219,18 @@ export const revisionsOf = (chain: Chain, messageNo: bigint) =>
     })
     .from(messageRevisions)
     .innerJoin(messages, eq(messages.id, messageRevisions.messageId))
-    .where(eq(messages.messageNo, messageNo))
+    .where(and(eq(messages.chatId, chatId ?? -1n), eq(messages.messageNo, messageNo)))
     .orderBy(messageRevisions.revisionNo)
     .all();
+
+/** The internal id of the one Chat the store holds; undefined while it holds none. */
+function onlyChatOf(chain: Chain): bigint | undefined {
+  const rows = chain.store.orm.select({ id: chats.id }).from(chats).all();
+  if (rows.length > 1) {
+    throw new Error('several Chats are stored: name the Chat whose revisions to read');
+  }
+  return rows[0]?.id;
+}
 
 export const sendCall = (input: Parameters<typeof fauxToolCall>[1]) =>
   fauxAssistantMessage(fauxToolCall('send', input), { stopReason: 'toolUse' });
@@ -327,14 +242,23 @@ export const finish = () => fauxAssistantMessage('done');
  */
 export async function openChain(
   options: FixtureOptions = {},
-  runtime: { readonly bot?: AgentRuntimeOptions['bot'] } = {},
+  runtime: {
+    readonly bot?: AgentRuntimeOptions['bot'];
+    /**
+     * What the Gateway's guild listing says the channels are, sent once the
+     * connection is up. Defaults to every configured channel, and one more the
+     * bot is not configured for, as text channels.
+     */
+    readonly channels?: readonly { readonly id: string; readonly type: number }[];
+  } = {},
 ): Promise<Chain> {
   const rest = new FakeDiscordRest();
   const faux = fauxProvider({
     provider: 'agent',
     models: [{ id: 'agent-model', input: ['text', 'image'], contextWindow: 200_000, maxTokens: 32_768 }],
   });
-  const handlers: { current?: ReturnType<typeof createDiscordEventHandler> } = {};
+  let ingestion: DiscordIngestion | undefined;
+  const answering: Promise<void>[] = [];
   const fixture = await openConnectionFixture({
     ...options,
     transport: {
@@ -345,12 +269,33 @@ export async function openChain(
       editInteractionResponse: rest.editInteractionResponse,
       ...options.transport,
     },
-    createEvents: () => {
-      const handler = handlers.current;
-      if (handler === undefined) {
-        throw new Error('the chain handler is built before the connection starts');
-      }
-      return handler;
+    // Built from the identity the session reported, exactly as the composition
+    // root does, so a replaced token gets a handler that knows its own bot.
+    createEvents: (me, channels) => {
+      ingestion = new DiscordIngestion(
+        fixture.store,
+        fixture.configStore,
+        { id: me.id, username: me.username },
+        (channelId) => channels.channel(channelId)?.type,
+      );
+      const handler = createDiscordEventHandler({
+        store: fixture.store,
+        configStore: fixture.configStore,
+        ingestion,
+        host,
+        wake: () => undefined,
+        syncChannels: () => fixture.manager.syncChannels(),
+        commands,
+        transport: () => fixture.holder.transport(),
+      });
+      return {
+        ...handler,
+        interactionCreate: (interaction) => {
+          const answered = Promise.resolve(handler.interactionCreate(interaction));
+          answering.push(answered);
+          return answered;
+        },
+      };
     },
   });
   // The faux registry replaces the configuration's own for the whole fixture.
@@ -365,7 +310,8 @@ export async function openChain(
     transport: () => fixture.holder.transport(),
     sendRate: () => ({ sendsPerWindow: 6, windowSeconds: 300 }),
   });
-  const ingestion = new DiscordIngestion(fixture.store, fixture.configStore, { id: BOT_ID, username: 'bot' });
+  // A mention that never sends would leave its typing round pinging the fake after teardown.
+  fixture.beforeClose.push(() => host.activity.stopAll());
   const core = createCoreRuntime({
     store: fixture.store,
     configStore: fixture.configStore,
@@ -397,31 +343,37 @@ export async function openChain(
     core.conversationRuntime,
     reloader,
   );
-  const answering: Promise<void>[] = [];
-  const handler = createDiscordEventHandler({
-    store: fixture.store,
-    configStore: fixture.configStore,
-    ingestion,
-    host,
-    wake: () => undefined,
-    syncChannels: () => fixture.manager.syncChannels(),
-    commands,
-    transport: () => fixture.holder.transport(),
-  });
-  handlers.current = {
-    ...handler,
-    interactionCreate: (interaction) => {
-      const answered = Promise.resolve(handler.interactionCreate(interaction));
-      answering.push(answered);
-      return answered;
-    },
-  };
   await fixture.manager.start(fixture.hooks);
   await waitUntil(() => fixture.status().status === 'connected');
   const link = fixture.links.at(-1);
   if (link === undefined) {
     throw new Error('the connection did not open a link');
   }
+  // The guild listing a Gateway session opens with; ingestion needs it to know a text channel from a thread.
+  const listed =
+    runtime.channels ??
+    [...new Set([...fixture.configStore.current().config.discord.chats.map((chat) => chat.id), OTHER_CHANNEL_ID])].map(
+      (id) => ({ id, type: 0 }),
+    );
+  link.gateway.emit({
+    kind: 'dispatch',
+    payload: {
+      op: 0,
+      s: 0,
+      t: 'GUILD_CREATE',
+      d: {
+        id: GUILD_ID,
+        name: 'Test Guild',
+        channels: listed.map((channel) => ({ id: channel.id, type: channel.type, name: 'channel' })),
+      },
+    } as never,
+  });
+  const currentIngestion = (): DiscordIngestion => {
+    if (ingestion === undefined) {
+      throw new Error('the chain ingestion is built when the connection identifies');
+    }
+    return ingestion;
+  };
   let delivered = 0;
   const dispatch = (
     t: 'MESSAGE_CREATE' | 'MESSAGE_UPDATE' | 'INTERACTION_CREATE',
@@ -435,7 +387,9 @@ export async function openChain(
     faux,
     rest,
     host,
-    ingestion,
+    get ingestion() {
+      return currentIngestion();
+    },
     core,
     gateway: link.gateway,
     commands,

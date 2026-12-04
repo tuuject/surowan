@@ -12,7 +12,6 @@
 import { eq } from 'drizzle-orm';
 import type {
   ImComposedPart,
-  ImDeliveredMessage,
   ImDelivery,
   ImDeliveryFailure,
   ImDeliveryOutcome,
@@ -140,90 +139,101 @@ export function createDiscordHost(options: DiscordHostOptions): DiscordHost {
     description: 'Discord accepted the message but the process could not record its number',
   });
 
+  const rejected = (failure: ImDeliveryFailure): ImDeliveryOutcome => ({ kind: 'rejected', failure });
+
   const delivery: ImDelivery = {
     compose: composeDiscordPart,
     // A channel is the whole conversation: nothing can address another one.
     crossConversationTargets: false,
     deliver: async (request: ImDeliveryRequest): Promise<ImDeliveryOutcome> => {
-      const messages: ImDeliveredMessage[] = [];
       const { signal } = request;
       const aborted = (): boolean => signal?.aborted === true;
-      for (const [partIndex, part] of request.parts.entries()) {
-        if (aborted()) {
-          return messages.length === 0
-            ? { kind: 'rejected', failure: abortedDiscordDelivery() }
-            : { kind: 'delivered', messages, recordedByHost: false };
-        }
-        if (part.kind !== 'text') {
-          // Pictures and files come with the media subsystem; a sticker never
-          // exists on Discord.
-          return {
-            kind: 'rejected',
-            failure: {
-              reason: 'unsupported',
-              code: 'send_unsupported',
-              outcomeUnknown: false,
-              description: `Discord cannot deliver ${part.kind === 'sticker' ? 'stickers' : 'pictures or files'}`,
-            },
-          };
-        }
-        const chatId = chatOf(request.target.conversation);
-        if (chatId === undefined) {
-          return {
-            kind: 'rejected',
-            failure: {
-              reason: 'permanent',
-              code: 'discord_conversation_missing',
-              outcomeUnknown: false,
-              description: 'the conversation has no stored Chat',
-            },
-          };
-        }
-        // A reply points at the Snowflake behind the number the model saw. A
-        // number this Chat never allocated has no Snowflake: the message goes out
-        // as a plain one rather than failing the whole send.
-        const replyTarget =
-          part === request.parts[0] && request.replyToMessageId !== undefined
-            ? discordMessageIdOf(store.orm, chatId, request.replyToMessageId)
-            : undefined;
-        const body: DiscordCreateMessage = {
-          content: composeDiscordPart(part).text ?? part.text,
-          allowed_mentions: lockedMentions(part.mention, replyTarget !== undefined),
-          ...(replyTarget === undefined
-            ? {}
-            : { message_reference: { message_id: replyTarget.toString(), fail_if_not_exists: false as const } }),
-        };
-        let created: DiscordCreatedMessage;
-        try {
-          created = await requireTransport().createMessage(request.target.conversation.chatId.toString(), body, signal);
-        } catch (error) {
-          if (aborted()) {
-            // A transport that rejects on abort reports the abort, not a failure.
-            return messages.length === 0
-              ? { kind: 'rejected', failure: abortedDiscordDelivery() }
-              : { kind: 'delivered', messages, recordedByHost: false };
-          }
-          // A published part already cleared the typing indicator; keep it that way.
-          if (messages.length > 0) {
-            endDeliveryRound(request.target.conversation);
-          }
-          return { kind: 'rejected', failure: classifyDiscordDeliveryError(error) };
-        }
-        try {
-          const numbered = store.transaction(() => allocateDiscordMessageNo(store.orm, chatId, BigInt(created.id)));
-          messages.push({
-            partIndex,
-            messageId: numbered.messageNo,
-            sentAtSeconds: Math.floor(Date.parse(created.timestamp) / 1_000),
-          });
-        } catch {
-          endDeliveryRound(request.target.conversation);
-          return { kind: 'rejected', failure: recordFailure() };
-        }
+      const [part] = request.parts;
+      if (part === undefined) {
+        return rejected({
+          reason: 'permanent',
+          code: 'no_parts',
+          outcomeUnknown: false,
+          description: 'a delivery needs at least one part',
+        });
       }
-      // Posting a message ends Discord's typing indicator.
+      // One message, one number, one reply reference and one typing round: the
+      // send pipeline hands over a part at a time, and a second part would
+      // either repeat the reference or lose its predecessor when it failed.
+      if (request.parts.length > 1) {
+        return rejected({
+          reason: 'permanent',
+          code: 'multipart_unsupported',
+          outcomeUnknown: false,
+          description: `a Discord delivery carries one part, not ${request.parts.length}`,
+        });
+      }
+      // Before anything is on the wire an abort is a refusal that is known.
+      if (aborted()) {
+        return rejected(abortedDiscordDelivery(false));
+      }
+      if (part.kind !== 'text') {
+        // Pictures and files come with the media subsystem; a sticker never
+        // exists on Discord.
+        return rejected({
+          reason: 'unsupported',
+          code: 'send_unsupported',
+          outcomeUnknown: false,
+          description: `Discord cannot deliver ${part.kind === 'sticker' ? 'stickers' : 'pictures or files'}`,
+        });
+      }
+      const chatId = chatOf(request.target.conversation);
+      if (chatId === undefined) {
+        return rejected({
+          reason: 'permanent',
+          code: 'discord_conversation_missing',
+          outcomeUnknown: false,
+          description: 'the conversation has no stored Chat',
+        });
+      }
+      // A reply points at the Snowflake behind the number the model saw. A
+      // number this Chat never allocated has no Snowflake: the message goes out
+      // as a plain one rather than failing the whole send.
+      const replyTarget =
+        request.replyToMessageId === undefined
+          ? undefined
+          : discordMessageIdOf(store.orm, chatId, request.replyToMessageId);
+      const body: DiscordCreateMessage = {
+        content: composeDiscordPart(part).text ?? part.text,
+        allowed_mentions: lockedMentions(part.mention, replyTarget !== undefined),
+        ...(replyTarget === undefined
+          ? {}
+          : { message_reference: { message_id: replyTarget.toString(), fail_if_not_exists: false as const } }),
+      };
+      let created: DiscordCreatedMessage;
+      try {
+        created = await requireTransport().createMessage(request.target.conversation.chatId.toString(), body, signal);
+      } catch (error) {
+        // An abort while the request was on its way: Discord may have it.
+        return rejected(aborted() ? abortedDiscordDelivery(true) : classifyDiscordDeliveryError(error));
+      }
+      // Posting a message ends Discord's typing indicator, and the message is
+      // Discord's from here on whatever happens to its record.
       endDeliveryRound(request.target.conversation);
-      return { kind: 'delivered', messages, recordedByHost: false };
+      try {
+        const numbered = store.transaction(() => allocateDiscordMessageNo(store.orm, chatId, BigInt(created.id)));
+        const acceptedAt = Date.parse(created.timestamp);
+        return {
+          kind: 'delivered',
+          messages: [
+            {
+              partIndex: 0,
+              messageId: numbered.messageNo,
+              sentAtSeconds: Math.floor(acceptedAt / 1_000),
+              // Inbound messages keep Discord's milliseconds; the reply must too, or it can sort before its parent.
+              sentAtMilliseconds: acceptedAt,
+            },
+          ],
+          recordedByHost: false,
+        };
+      } catch {
+        return rejected(recordFailure());
+      }
     },
   };
 

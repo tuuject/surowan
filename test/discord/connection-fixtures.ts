@@ -14,6 +14,7 @@ import { DiscordAPIError, RateLimitError } from '@discordjs/rest';
 import { vi } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import type { DiscordChannelDirectory } from '../../src/adapters/local-monolith/discord/channels.ts';
 import { DiscordReadiness } from '../../src/adapters/local-monolith/discord/connection-support.ts';
 import type { DiscordEventHandler } from '../../src/adapters/local-monolith/discord/events.ts';
 import type { DiscordIdentity } from '../../src/adapters/local-monolith/discord/identity.ts';
@@ -155,8 +156,8 @@ export interface FixtureOptions {
   readonly stopTimeoutMs?: number;
   /** Observes the readiness gate closing after a transition. */
   readonly onSettled?: () => void;
-  /** Builds the event handler a connected instance gets. */
-  readonly createEvents?: (me: DiscordIdentity) => DiscordEventHandler;
+  /** Builds the event handler a connected instance gets, over the channel directory of its session. */
+  readonly createEvents?: (me: DiscordIdentity, channels: DiscordChannelDirectory) => DiscordEventHandler;
   /**
    * Replaces parts of every link's REST transport with a fake of the test's own.
    * The token check is not replaceable: it is the counted, queued `user` behavior.
@@ -283,10 +284,10 @@ export function buildManagerHarness(parts: ManagerParts, options: FixtureOptions
   };
   const manager = new DiscordConnectionManager(managerOptions);
   const hooks: DiscordConnectionHooks = {
-    createEvents: (me) => {
+    createEvents: (me, channels) => {
       identities.push(me);
       return (
-        options.createEvents?.(me) ?? {
+        options.createEvents?.(me, channels) ?? {
           messageCreate: () => undefined,
           messageUpdate: () => undefined,
           interactionCreate: () => undefined,
@@ -320,6 +321,8 @@ export interface ConnectionFixture extends ManagerHarness {
   readonly configStore: RuntimeConfigurationStore;
   readonly secrets: SecretStore;
   readonly token: string;
+  /** Run first by `close`: whatever a test built on top of the fixture has to stop before the store goes. */
+  readonly beforeClose: (() => void)[];
   close(): Promise<void>;
 }
 
@@ -359,7 +362,11 @@ export async function openConnectionFixture(options: FixtureOptions = {}): Promi
     configStore,
     secrets,
     token: DISCORD_TOKEN,
+    beforeClose: [],
     close: async () => {
+      for (const stop of fixture.beforeClose.splice(0)) {
+        stop();
+      }
       harness.release();
       await harness.manager.shutdown();
       store.close();

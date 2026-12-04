@@ -66,11 +66,14 @@ function snapshotBody(snapshot: PreparedSnapshot, options: FormatOptions): strin
     body.push(`(forwarded from ${escapeXml(singleLine(forwardedFrom))})`);
   }
   const reply = replySnapshot(snapshot.reply_snapshot);
-  if (
-    reply !== null &&
-    snapshot.reply_to_message_id !== null &&
-    !options.inlineReplies.has(snapshot.reply_to_message_id)
-  ) {
+  // A reply whose target has no number is a quote and nothing more: it keeps no
+  // `re:` token in the header (there is nothing to reply to) and, where the host
+  // asks for it, still shows what it answered.
+  const quoted =
+    snapshot.reply_to_message_id === null
+      ? options.quoteUnnumberedReplies === true
+      : !options.inlineReplies.has(snapshot.reply_to_message_id);
+  if (reply !== null && quoted) {
     body.push(
       `> ${escapeXml(singleLine(reply.sender))}: ${singleLine(renderSpoilers(reply.content, snapshot.spoilers?.reply))}`,
     );

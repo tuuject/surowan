@@ -290,16 +290,17 @@ export class DiscordConnector {
   /** Makes the identified session the live instance; `me` is what `READY` said about the bot. */
   #install(link: DiscordLink, token: string, me: DiscordIdentity): RunningDiscord {
     const hooks = this.#options.hooks();
+    const channels = new DiscordChannelDirectory(this.#options.store, this.#options.configStore);
     const instance: RunningDiscord = {
       token,
       me,
       link,
-      events: hooks?.createEvents(me) ?? {
+      events: hooks?.createEvents(me, channels) ?? {
         messageCreate: () => undefined,
         messageUpdate: () => undefined,
         interactionCreate: () => undefined,
       },
-      channels: new DiscordChannelDirectory(this.#options.store, this.#options.configStore),
+      channels,
       queue: Promise.resolve(),
       stopped: false,
       networkError: false,

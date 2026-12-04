@@ -296,6 +296,27 @@ export function effectiveTextLimit(
   return Math.min(environment.maxTextLength ?? Number.POSITIVE_INFINITY, policy.maxTextLength);
 }
 
+/**
+ * The most the composed text of one part may be, or `undefined` when it is not
+ * checked at all.
+ *
+ * On a `plain` surface the composed text is exactly what the platform measures,
+ * so the platform's own limit is a hard cap on it (Discord's 2,000). On the full
+ * surface the platform measures what the text *parses* to, not the escaped and
+ * prefixed string composed for the wire: the only limit the composed string
+ * answers to there is the one the operator configured, exactly as it always
+ * has, and a body at the schema ceiling plus a completion mention must not be
+ * refused for being longer than what Telegram will count.
+ */
+export function composedTextLimit(
+  environment: Pick<SendToolEnvironment, 'maxTextLength' | 'host'>,
+  policy: Pick<ImDeliveryPolicy, 'maxTextLength'>,
+): number | undefined {
+  return hostExecutionProfile(environment.host.host).sendSurface === 'plain'
+    ? effectiveTextLimit(environment, policy)
+    : environment.maxTextLength;
+}
+
 export type SendDetails = {
   /** The wire id, under the key Telegram consumers have always read. */
   telegramMessageId?: string;

@@ -205,3 +205,53 @@ test('without a Telegram section the Discord bucket still opens with its own win
   expect(chain.store.orm.select({ window: buckets.windowSeconds }).from(buckets).all()).toEqual([{ window: 7n }]);
   await chain.closeChain();
 });
+
+const unnumberedReply = (): PreparedSnapshot => ({
+  ...snapshot('alice'),
+  reply_to_message_id: null,
+  reply_snapshot: { message_id: '1200000000000000900', sender: 'Bob', content: 'the original words' },
+});
+
+test('a quote whose target has no number renders as a quote only, where the host asks for it', () => {
+  expect(formatSnapshot(unnumberedReply(), { ...options, quoteUnnumberedReplies: true })).toBe(
+    `[1 10:00:00 uid:${ALICE_ID} @alice] John\n  > Bob: the original words\n  hi`,
+  );
+  // Telegram's and the rooms' rule is unchanged: no number, no quote.
+  expect(formatSnapshot(unnumberedReply(), options)).toBe(`[1 10:00:00 uid:${ALICE_ID} @alice] John\n  hi`);
+  // A numbered reply still shows its token, and still skips the quote of a message in the same batch.
+  const numbered = { ...unnumberedReply(), reply_to_message_id: '7' };
+  expect(formatSnapshot(numbered, { ...options, quoteUnnumberedReplies: true })).toContain(' re:7 ');
+  expect(
+    formatSnapshot(numbered, { ...options, quoteUnnumberedReplies: true, inlineReplies: new Set(['7']) }),
+  ).not.toContain('> Bob');
+});
+
+test('a reply to a message the bot never saw keeps its quote in what the model reads, without a re: token', async () => {
+  const chain = await openChain();
+  const received = new Date();
+  await chain.create(
+    discordMessage({
+      id: ID(2),
+      content: 'what about this one?',
+      timestamp: received,
+      // Sent while the bot was offline: the Chat never numbered it.
+      reference: { messageId: ID(900) },
+      referencedMessage: {
+        id: ID(900),
+        content: 'the message from before',
+        author: { id: '987654321098765009', username: 'bob' },
+      },
+    }),
+  );
+  const [invocationId] = chain.due(received);
+  if (invocationId === undefined) {
+    throw new Error('expected an invocation');
+  }
+
+  const context = renderInvocationContext(chain.store, chain.configStore.current().config, invocationId);
+
+  expect(context.userPrompt).toContain('> bob: the message from before');
+  expect(context.userPrompt).not.toMatch(/\[1 [0-9:]+ re:/);
+  expect(context.userPrompt).toContain('what about this one?');
+  await chain.closeChain();
+});

@@ -8,7 +8,8 @@ import { expect } from 'vitest';
 import { identityConversation } from '../../src/platform/im-host/identity.ts';
 import type { ImDeliveryTarget } from '../../src/platform/im-host/policy.ts';
 import { chats, conversations, toolCalls } from '../../src/store/schema/index.ts';
-import { type Chain, discordMessage, MESSAGE_ID, type SentRequest } from './chain-fixtures.ts';
+import { type Chain, discordMessage, MESSAGE_ID } from './chain-fixtures.ts';
+import type { SentRequest } from './rest-fakes.ts';
 
 /** The rule every outbound request obeys, wherever it came from: nothing resolves from the text. */
 export function expectLocked(
@@ -28,6 +29,13 @@ export function expectLocked(
   );
   if (options.users !== undefined) {
     expect(mentions.users).toEqual(options.users);
+  }
+  // A reply pings the author of the message it answers, and it carries the reference that says which.
+  if (options.replied === true) {
+    expect(mentions.replied_user).toBe(true);
+    expect(request.body.message_reference).toBeDefined();
+  } else {
+    expect(request.body.message_reference).toBeUndefined();
   }
 }
 
@@ -53,6 +61,7 @@ export const toolAudit = (chain: Chain) =>
     })
     .from(toolCalls)
     .where(eq(toolCalls.toolName, 'send'))
+    .orderBy(toolCalls.id)
     .all();
 
 /** The conversation the stored message belongs to, as a delivery target. */

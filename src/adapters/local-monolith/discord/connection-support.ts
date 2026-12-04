@@ -33,9 +33,11 @@ export class DiscordReadiness extends ImConnectionReadiness {
 export interface DiscordConnectionHooks {
   /**
    * Builds the event handler for a freshly identified bot. Called once per
-   * instance, so a replaced token gets a handler that knows its own identity.
+   * instance, so a replaced token gets a handler that knows its own identity
+   * and reads the channel directory of its own session (what Discord says each
+   * channel is).
    */
-  readonly createEvents: (me: DiscordIdentity) => DiscordEventHandler;
+  readonly createEvents: (me: DiscordIdentity, channels: DiscordChannelDirectory) => DiscordEventHandler;
 }
 
 /** One live bot connection: everything a running instance owns. */

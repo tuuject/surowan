@@ -10,7 +10,13 @@ import type { Orm } from '../../store/store.ts';
 import { ADMIN_SCHEDULED_TASK_STATE, adminScheduledTask } from './admin-task.ts';
 import { resumeRuntimeState } from './resume.ts';
 import { formatRoomSnapshot, formatSnapshot, renderCurrentTime } from './format.ts';
-import { imageReceiptValidator, prepareSnapshot, type PreparedSnapshot, usernamePatternFor } from './schema.ts';
+import {
+  imageReceiptValidator,
+  prepareSnapshot,
+  type PreparedSnapshot,
+  quotesUnnumberedReplies,
+  usernamePatternFor,
+} from './schema.ts';
 import type { ContextInjectionContribution, Injection, InjectionInput } from './index.ts';
 import type { ContextInjector } from '../injector.ts';
 import type { ContextRefStore } from '../refs.ts';
@@ -153,6 +159,7 @@ export function renderInjection(deps: RenderDependencies, config: RawConfig, inp
     timezone: identity.timezone,
     now,
     usernamePattern: usernamePatternFor(identity.hostKind),
+    quoteUnnumberedReplies: quotesUnnumberedReplies(identity.hostKind),
   };
   const format = (snapshot: PreparedSnapshot, inlineReplies: ReadonlySet<string>): string => {
     switch (identity.hostKind) {

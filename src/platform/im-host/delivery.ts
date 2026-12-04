@@ -124,6 +124,13 @@ export interface ImDeliveredMessage {
   readonly messageId: bigint;
   /** When the host accepted the message, in Unix seconds. */
   readonly sentAtSeconds: number;
+  /**
+   * The same moment in Unix milliseconds, for a host whose own clock has that
+   * precision. Message order inside one second depends on it: a record that
+   * floors a reply to the second can sort it before the message it answers.
+   * Absent for a host that only reports seconds.
+   */
+  readonly sentAtMilliseconds?: number;
   /** Largest picture of this message, when it carried one. */
   readonly photo?: ImDeliveredPhoto;
 }

@@ -61,6 +61,8 @@ const guildValidator = Compile(
   }),
 );
 
+const createdMessageValidator = Compile(Type.Object({ id: Snowflake, timestamp: Type.String() }));
+
 export type DiscordAccount = Static<typeof AccountSchema>;
 
 /** A guild channel as the directory remembers it. */
@@ -77,6 +79,22 @@ export function parseCurrentUser(value: unknown): DiscordAccount {
     throw new DiscordPayloadError('an account');
   }
   return { id: value.id, username: value.username };
+}
+
+/**
+ * The message Discord says it accepted: an id the store can number and a time
+ * that parses. An answer that is neither leaves the send's outcome unknown, so
+ * it is checked before anything is allocated for it.
+ */
+export function parseCreatedMessage(value: unknown): { readonly id: string; readonly timestamp: string } {
+  if (
+    !createdMessageValidator.Check(value) ||
+    snowflakeToBigInt(value.id) === undefined ||
+    Number.isNaN(Date.parse(value.timestamp))
+  ) {
+    throw new DiscordPayloadError('a message');
+  }
+  return { id: value.id, timestamp: value.timestamp };
 }
 
 /** What a READY event tells about the bot and its application. */

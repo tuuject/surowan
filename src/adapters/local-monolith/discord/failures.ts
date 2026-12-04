@@ -10,6 +10,7 @@
 import { DiscordAPIError, HTTPError, RateLimitError } from '@discordjs/rest';
 import type { ImConnectionConfigError } from '../../../platform/im-connection.ts';
 import type { ImDeliveryFailure } from '../../../platform/im-host/delivery.ts';
+import { DiscordPayloadError } from './payloads.ts';
 
 /** The token was rejected by the Gateway. */
 export const CLOSE_AUTHENTICATION_FAILED = 4004;
@@ -78,14 +79,18 @@ export class DiscordUnavailableError extends Error {
   }
 }
 
-/** The delivery failure of a request that was aborted before Discord answered. */
-export function abortedDiscordDelivery(): ImDeliveryFailure {
+/**
+ * The delivery failure of a request that was aborted. `requestIssued` says
+ * whether a REST call was already on its way: if it was, Discord may have
+ * accepted it before the abort landed and the outcome is unknown; if the abort
+ * came first, nothing was sent and the refusal is known.
+ */
+export function abortedDiscordDelivery(requestIssued = true): ImDeliveryFailure {
   return {
     reason: 'aborted',
     code: 'discord_aborted',
-    // The request may have reached Discord before the abort landed.
-    outcomeUnknown: true,
-    description: 'the request was aborted',
+    outcomeUnknown: requestIssued,
+    description: requestIssued ? 'the request was aborted' : 'the request was aborted before it was sent',
   };
 }
 
@@ -126,6 +131,16 @@ export function classifyDiscordDeliveryError(error: unknown): ImDeliveryFailure 
   }
   if (error instanceof Error && error.name === 'AbortError') {
     return abortedDiscordDelivery();
+  }
+  if (error instanceof DiscordPayloadError) {
+    // Discord answered with success, but not with anything this client can read:
+    // the message may exist, so a repeat could send it twice.
+    return {
+      reason: 'transient',
+      code: 'discord_response_unreadable',
+      outcomeUnknown: true,
+      description: 'Discord answered the request but its answer could not be read',
+    };
   }
   return { reason: 'network', code: 'discord_network', outcomeUnknown: true, description: 'Discord was unreachable' };
 }

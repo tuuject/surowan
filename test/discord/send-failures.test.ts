@@ -128,7 +128,8 @@ test('an aborted delivery reports the abort and sends nothing', async () => {
     sendId: 1n,
     signal: controller.signal,
   });
-  expect(outcome).toEqual({ kind: 'rejected', failure: abortedDiscordDelivery() });
+  // Nothing was on the wire when the abort landed, so the refusal is a known one.
+  expect(outcome).toEqual({ kind: 'rejected', failure: abortedDiscordDelivery(false) });
   expect(chain.rest.sent).toEqual([]);
   await chain.closeChain();
 });

@@ -13,7 +13,7 @@ import type { ImHost } from '../../../platform/im-host/index.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import { activeSleepUntil } from '../../../store/sleep.ts';
 import type { BusinessStore } from '../../../store/store.ts';
-import { resolveConversation } from '../runtime/support.ts';
+import { logEvent, resolveConversation } from '../runtime/support.ts';
 import type { DiscordEventHandler } from './events.ts';
 import { createInteractionHandler } from './interactions.ts';
 import type { DiscordTransport } from './transport.ts';
@@ -42,7 +42,12 @@ export function createDiscordEventHandler(deps: DiscordEventHandlerDeps): Discor
     wake: deps.wake,
     syncChannels: deps.syncChannels,
   });
-  const after = (result: IngestResult): void => {
+  const after = (result: IngestResult, dispatch: 'MESSAGE_CREATE' | 'MESSAGE_UPDATE'): void => {
+    if (result.malformed === true) {
+      // Only the event's name: the payload is a stranger's text and stays out of the log.
+      logEvent('discord_event_malformed', { dispatch });
+      return;
+    }
     // The Chat row is created by the first message, after the Gateway's guild
     // listing; the title would otherwise wait for the next one.
     if (result.chatCreated === true) {
@@ -54,11 +59,15 @@ export function createDiscordEventHandler(deps: DiscordEventHandlerDeps): Discor
       const target = resolveConversation(deps.store, result.mention);
       deps.host.activity.start({ conversation: target, policy: deps.host.policy(target) }, 'until_delivery');
     }
-    deps.wake();
+    // The scheduler only has something new to look at when a bucket was touched;
+    // a message nobody stored (another channel, an echo, a preview) is not it.
+    if (result.bucketId !== undefined) {
+      deps.wake();
+    }
   };
   return {
-    messageCreate: (message) => after(deps.ingestion.ingest(message)),
-    messageUpdate: (message) => after(deps.ingestion.update(message)),
+    messageCreate: (message) => after(deps.ingestion.ingest(message), 'MESSAGE_CREATE'),
+    messageUpdate: (message) => after(deps.ingestion.update(message), 'MESSAGE_UPDATE'),
     interactionCreate: answerCommand,
   };
 }

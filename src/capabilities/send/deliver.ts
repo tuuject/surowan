@@ -19,7 +19,7 @@ import { isDuplicateSend, repeatsLastSend, wasRejectedByReplyPolicy } from './gu
 import { recordRejectedSend, recordReplayedSend } from './record.ts';
 import {
   completionMention,
-  effectiveTextLimit,
+  composedTextLimit,
   narrowSendInput,
   type OutgoingFile,
   reportsWireIds,
@@ -126,8 +126,8 @@ export async function prepareSend(
   if (textPart !== undefined) {
     // The host owns mention rendering, so the size and shape checks must look
     // at what it will actually put on the wire, prefix included.
-    const textLimit = effectiveTextLimit(environment, target.policy.delivery);
-    if (composedText.length > textLimit) {
+    const textLimit = composedTextLimit(environment, target.policy.delivery);
+    if (textLimit !== undefined && composedText.length > textLimit) {
       recordRejectedSend(environment, toolCallId, input, 'send_text_too_long');
       throw new ToolError(`text length ${composedText.length} exceeds the configured limit of ${textLimit} characters`);
     }

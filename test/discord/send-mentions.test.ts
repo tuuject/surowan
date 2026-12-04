@@ -9,15 +9,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { toSenderId } from '../../src/platform/im-host/identity.ts';
 import type { ImOutgoingPart } from '../../src/platform/im-host/delivery.ts';
-import {
-  ALICE_ID,
-  closeConnectionFixtures,
-  finish,
-  MESSAGE_ID,
-  openChain,
-  sendCall,
-  type SentRequest,
-} from './chain-fixtures.ts';
+import { ALICE_ID, closeConnectionFixtures, finish, MESSAGE_ID, openChain, sendCall } from './chain-fixtures.ts';
+import type { SentRequest } from './rest-fakes.ts';
 import { chainWithInvocation, deliveryTarget, expectLocked } from './send-fixtures.ts';
 
 afterEach(closeConnectionFixtures);

@@ -100,7 +100,7 @@ export function recordOutgoingMessage(
       messageNo: delivered.messageId,
       visible: true,
       sentByBot: true,
-      sentAt: new Date(delivered.sentAtSeconds * 1000).toISOString(),
+      sentAt: new Date(delivered.sentAtMilliseconds ?? delivered.sentAtSeconds * 1000).toISOString(),
       receivedAt: recordedAt,
     })
     .returning({ id: messages.id })

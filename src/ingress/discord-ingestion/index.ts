@@ -16,27 +16,23 @@
  * code never asks for one).
  */
 
-import type { GatewayMessageUpdateDispatchData } from 'discord-api-types/v10';
 import { and, desc, eq } from 'drizzle-orm';
 import { hostIntakeSettings, resolveChatConfig } from '../../platform/config/index.ts';
 import { editedTimestampOf } from '../../platform/discord-fragment.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import { allocateDiscordMessageNo, discordMessageNoOf, recordDiscordChatGuild } from '../../store/discord-numbering.ts';
-import { messageRevisions, messages } from '../../store/schema/index.ts';
+import { chats, messageRevisions, messages } from '../../store/schema/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { InboundIntake, type IntakeResult } from '../intake/index.ts';
 import { DISCORD_INGESTION_HOST_KIND, upsertDiscordChat } from './chat.ts';
-import {
-  type DiscordMessageLike,
-  isBotAuthor,
-  isConversationMessage,
-  isSnowflake,
-  toInboundMessage,
-} from './messages.ts';
+import { isBotAuthor, isConversationMessage, toInboundMessage } from './messages.ts';
+import { parseGatewayMessage } from './payload.ts';
 
 export interface IngestResult extends IntakeResult {
   /** Set when this message created the Chat row, so the connection can title it. */
   readonly chatCreated?: true;
+  /** Set when the payload claimed to be a message but was not readable; nothing was stored. */
+  readonly malformed?: true;
 }
 
 /** Who the bot is, as the Gateway `READY` told the connection. */
@@ -45,61 +41,87 @@ export interface DiscordBotRef {
   readonly username: string | null;
 }
 
+/**
+ * Discord's channel types that hold a conversation: a guild text channel and an
+ * announcement channel (an ordinary text channel whose messages can be followed;
+ * the bot posts and replies in it exactly as in a text channel). Threads, forum
+ * posts, voice channels and the rest are not Phase 1 conversations.
+ */
+const GUILD_TEXT_CHANNEL = 0;
+const GUILD_ANNOUNCEMENT_CHANNEL = 5;
+
+/** Whether Discord's channel type is one a conversation can live in. */
+function isConversationChannel(type: number | undefined): boolean {
+  return type === GUILD_TEXT_CHANNEL || type === GUILD_ANNOUNCEMENT_CHANNEL;
+}
+
 export class DiscordIngestion {
   readonly #store: BusinessStore;
   readonly #configStore: RuntimeConfigurationStore;
   readonly #intake: InboundIntake;
   readonly #bot: DiscordBotRef;
+  readonly #channelType: (channelId: string) => number | undefined;
 
-  constructor(store: BusinessStore, configStore: RuntimeConfigurationStore, bot: DiscordBotRef) {
+  /**
+   * `channelType` says what kind of channel an id is, as far as the Gateway has
+   * told this session: a message does not carry it, and an allowlisted id may
+   * name a thread. A channel it cannot name yet is not ingested.
+   */
+  constructor(
+    store: BusinessStore,
+    configStore: RuntimeConfigurationStore,
+    bot: DiscordBotRef,
+    channelType: (channelId: string) => number | undefined,
+  ) {
     this.#store = store;
     this.#configStore = configStore;
     this.#bot = bot;
+    this.#channelType = channelType;
     this.#intake = new InboundIntake(store, configStore, BigInt(bot.id));
   }
 
   /** A new message of a configured channel. */
-  ingest(message: DiscordMessageLike, receivedAt = new Date()): IngestResult {
+  ingest(message: unknown, receivedAt = new Date()): IngestResult {
     return this.#store.transaction(() => this.#ingest(message, receivedAt, false));
   }
 
   /**
    * An updated message. Discord sends this event for far more than edits (a
    * link preview resolving is an update too, and may carry only part of the
-   * message), so only a payload that is a whole message with a new
+   * message), so only a payload that is a whole message with a newer
    * `edited_timestamp` counts.
    */
-  update(message: GatewayMessageUpdateDispatchData, receivedAt = new Date()): IngestResult {
+  update(message: unknown, receivedAt = new Date()): IngestResult {
     return this.#store.transaction(() => this.#ingest(message, receivedAt, true));
   }
 
-  #ingest(message: DiscordMessageLike, receivedAt: Date, update: boolean): IngestResult {
-    // An update may be partial; none of these fields can be trusted to exist
-    // until they are looked at, and a message without them is not an edit.
-    if (
-      typeof message.guild_id !== 'string' ||
-      !isSnowflake(message.channel_id) ||
-      !isSnowflake(message.id) ||
-      typeof message.author?.id !== 'string' ||
-      !isSnowflake(message.author.id) ||
-      typeof message.content !== 'string' ||
-      !Array.isArray(message.mentions) ||
-      !Array.isArray(message.attachments)
-    ) {
+  #ingest(raw: unknown, receivedAt: Date, update: boolean): IngestResult {
+    // Nothing below may read a field before `parseGatewayMessage` has vouched for it.
+    const parsed = parseGatewayMessage(raw, update);
+    if (parsed.kind === 'malformed') {
+      return { malformed: true };
+    }
+    if (parsed.kind === 'ignored') {
       return {};
     }
+    const { message } = parsed;
     if (update && typeof message.edited_timestamp !== 'string') {
       return {};
     }
     const config = this.#configStore.current().config;
     const hostChatId = BigInt(message.channel_id);
-    // Only configured channels are stored. A thread is a channel of its own with
-    // an id nobody configured, so it falls out here too.
+    // Only configured channels are stored.
     const chatConfig = resolveChatConfig(config, this.#store.orm, {
       hostKind: DISCORD_INGESTION_HOST_KIND,
       hostChatId,
     });
     if (chatConfig === undefined) {
+      return {};
+    }
+    // An allowlisted id is not necessarily a text channel: a thread has an id of
+    // its own that an operator can copy into the configuration. What the channel
+    // is comes from Discord's own listing.
+    if (!isConversationChannel(this.#channelType(message.channel_id))) {
       return {};
     }
     // The gateway echoes the bot's own messages back; they are recorded when
@@ -121,10 +143,21 @@ export class DiscordIngestion {
     if (ignored.has(message.author.id) && (update || !mentionsBot)) {
       return {};
     }
+    // A create the Chat already numbered is a replay: it must not touch the
+    // sender or the conversation, whose rows an old event would roll back to
+    // the name the author had then. Looked up without creating anything.
+    const existingChat = this.#existingChat(hostChatId);
+    if (
+      !update &&
+      existingChat !== undefined &&
+      discordMessageNoOf(this.#store.orm, existingChat, BigInt(message.id))
+    ) {
+      return {};
+    }
     const chat = upsertDiscordChat(this.#store, this.#configStore, hostChatId, receivedAt);
-    recordDiscordChatGuild(this.#store.orm, chat.id, BigInt(message.guild_id));
+    recordDiscordChatGuild(this.#store.orm, chat.id, BigInt(message.guild_id as string));
     const known = discordMessageNoOf(this.#store.orm, chat.id, BigInt(message.id));
-    if (update && known !== undefined && !this.#isNewEdit(chat.id, known, message.edited_timestamp)) {
+    if (update && known !== undefined && !this.#isNewEdit(chat.id, known, message.edited_timestamp as string)) {
       return chat.created ? { chatCreated: true } : {};
     }
     // A message first met as an edit (it was sent while the process was down)
@@ -132,9 +165,7 @@ export class DiscordIngestion {
     const numbered = allocateDiscordMessageNo(this.#store.orm, chat.id, BigInt(message.id));
     const reference = message.message_reference?.message_id;
     const replyToMessageNo =
-      reference !== undefined && isSnowflake(reference)
-        ? discordMessageNoOf(this.#store.orm, chat.id, BigInt(reference))
-        : undefined;
+      reference !== undefined ? discordMessageNoOf(this.#store.orm, chat.id, BigInt(reference)) : undefined;
     const result = this.#intake.ingest(
       toInboundMessage(message, {
         bot: this.#bot,
@@ -151,12 +182,25 @@ export class DiscordIngestion {
     return chat.created ? { ...result, chatCreated: true } : result;
   }
 
+  /** The Chat row of a channel, when the process already stored one. */
+  #existingChat(hostChatId: bigint): bigint | undefined {
+    return this.#store.orm
+      .select({ id: chats.id })
+      .from(chats)
+      .where(and(eq(chats.hostKind, DISCORD_INGESTION_HOST_KIND), eq(chats.hostChatId, hostChatId)))
+      .get()?.id;
+  }
+
   /**
    * Whether an update carries an edit the Chat has not seen: its
-   * `edited_timestamp` differs from the one the stored latest revision carries.
-   * A replayed event and a preview-only update both repeat the stored value.
+   * `edited_timestamp` is later than the one the stored latest revision carries.
+   * A replay (the same time again) and an older edit that arrives behind a newer
+   * one are both stale, and so is a preview-only update that repeats the stored
+   * value; accepting any "different" time would let a replay of an earlier edit
+   * overwrite the current text. An original that was never edited has no time,
+   * so its first edit is always new.
    */
-  #isNewEdit(chatId: bigint, messageNo: bigint, editedTimestamp: string | null): boolean {
+  #isNewEdit(chatId: bigint, messageNo: bigint, editedTimestamp: string): boolean {
     const latest = this.#store.orm
       .select({ rawFragmentJson: messageRevisions.rawFragmentJson })
       .from(messages)
@@ -165,7 +209,15 @@ export class DiscordIngestion {
       .orderBy(desc(messageRevisions.revisionNo))
       .limit(1)
       .get();
-    return latest === undefined || editedTimestampOf(latest.rawFragmentJson) !== editedTimestamp;
+    if (latest === undefined) {
+      return true;
+    }
+    const stored = editedTimestampOf(latest.rawFragmentJson);
+    if (stored === null) {
+      return true;
+    }
+    const storedAt = Date.parse(stored);
+    return Number.isNaN(storedAt) || Date.parse(editedTimestamp) > storedAt;
   }
 
   #sentByBot(chatId: bigint, messageNo: bigint): boolean {

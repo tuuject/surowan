@@ -17,8 +17,8 @@ import {
   type WebSocketShard,
   WebSocketShardEvents,
 } from '@discordjs/ws';
-import { type APIMessage, type GatewayDispatchPayload, GatewayIntentBits, Routes } from 'discord-api-types/v10';
-import { DiscordPayloadError, parseCurrentUser, parseReady } from './payloads.ts';
+import { type GatewayDispatchPayload, GatewayIntentBits, Routes } from 'discord-api-types/v10';
+import { DiscordPayloadError, parseCreatedMessage, parseCurrentUser, parseReady } from './payloads.ts';
 
 /** The bot user a token belongs to. */
 export interface DiscordCurrentUser {
@@ -223,11 +223,14 @@ function restTransport(rest: REST): DiscordTransport {
       return { id: user.id, username: user.username };
     },
     createMessage: async (channelId, message, signal) => {
-      const created = (await rest.post(Routes.channelMessages(channelId), {
-        body: message,
-        ...(signal === undefined ? {} : { signal }),
-      })) as APIMessage;
-      return { id: created.id, timestamp: created.timestamp };
+      // The message may well exist when its answer cannot be read; the caller
+      // reports that as an unknown outcome, never as a failure that is safe to repeat.
+      return parseCreatedMessage(
+        await rest.post(Routes.channelMessages(channelId), {
+          body: message,
+          ...(signal === undefined ? {} : { signal }),
+        }),
+      );
     },
     sendTyping: async (channelId, signal) => {
       await rest.post(Routes.channelTyping(channelId), { signal });
