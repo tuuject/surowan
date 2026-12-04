@@ -87,6 +87,7 @@ node src/cli.ts doctor --config dev-data/config.jsonc
 - 作为 `postinstall` 运行时，CI 环境（`CI` 非空且不为 `0`/`false`）或没有 `.git` 的目录（Docker 构建上下文、源码包）直接跳过；GitHub 不可达、条目被占用等问题只打印警告，不让 `pnpm install` 失败。手动的 `pnpm run skills:sync` 总会执行，有问题时以非零码退出。
 - pnpm 在依赖已是最新时不运行 `postinstall`。只改了 `skills` 字段、新增了仓库 Skill，或在设置了 `CI` 的 Agent 环境里装依赖后，都要手动运行 `pnpm run skills:sync`。
 - 个人使用的 Skill 用 `npx skills add -g` 装到用户目录；在仓库内不加 `-g` 安装会改写共享的 `skills-lock.json`。
+- 不要删除或手改 `skills-lock.json` 来「重新生成」：CLI 只覆盖锁里有记录的目录，`.agents/skills/<name>` 还在而锁里没有它时，该 Skill 会被跳过（只有一行 `Skipped` 警告，CLI 退出码仍是 0），锁文件从此比 `skills` 字段少一条。这样的锁一旦提交，每个新 checkout 都会装上那个 Skill 并出现 `skills-lock.json` 的 diff。脚本在同步后检查这种目录并报告为问题；处理办法是删掉那个目录再运行 `pnpm run skills:sync`，锁补全后再提交。
 - 安装输出里的 `Agent skills awaiting approval` 来自 pnpm 自己对依赖包内 Skill 的审批（`pnpm approve`），与本机制无关；未经审查不要批准。
 
 ## 启动与停止

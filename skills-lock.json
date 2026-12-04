@@ -1,6 +1,14 @@
 {
   "version": 1,
   "skills": {
+    "open-code-review": {
+      "source": "alibaba/open-code-review",
+      "ref": "v1.14.5",
+      "sourceType": "github",
+      "skillPath": "skills/open-code-review/SKILL.md",
+      "computedHash": "7b39aa95fccbfdd32d012073fd3f9dce65f08a7e27b457175a8976677e327b32",
+      "via": "."
+    },
     "tuu-agent-doc-antirot": {
       "source": "tuuject/skills",
       "ref": "v0.4.0",

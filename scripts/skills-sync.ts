@@ -1,5 +1,14 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readlinkSync, symlinkSync, unlinkSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  symlinkSync,
+  unlinkSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 
@@ -91,6 +100,45 @@ function syncExternalSkills(problems: string[]): void {
   }
 }
 
+/**
+ * Reports external skill directories that skills-lock.json does not record.
+ *
+ * The CLI installs only over directories its lock claims. One left behind
+ * without an entry (the lock was deleted or hand-edited, say) is skipped with a
+ * warning and exit code 0, so the lock silently stays short of package.json's
+ * "skills" field. Committed like that, every fresh checkout installs the skill
+ * and shows a skills-lock.json diff.
+ */
+function reportUnrecordedSkills(problems: string[]): void {
+  const [canonicalDir] = agentDirs;
+  if (canonicalDir === undefined) {
+    return;
+  }
+  let recorded: ReadonlySet<string>;
+  try {
+    const lock: unknown = JSON.parse(readFileSync(join(root, 'skills-lock.json'), 'utf8'));
+    const skills = typeof lock === 'object' && lock !== null && 'skills' in lock ? lock.skills : undefined;
+    recorded = new Set(typeof skills === 'object' && skills !== null ? Object.keys(skills) : []);
+  } catch {
+    recorded = new Set();
+  }
+  let names: string[];
+  try {
+    names = readdirSync(canonicalDir);
+  } catch {
+    return;
+  }
+  for (const name of names.sort()) {
+    const path = join(canonicalDir, name);
+    // Links are this script's own repository skills; only real directories are CLI installs.
+    if (lstatSync(path, { throwIfNoEntry: false })?.isDirectory() && !recorded.has(name)) {
+      problems.push(
+        `${relative(root, path)} has no skills-lock.json entry, so the skills CLI skips it and the lock stays incomplete; delete the directory, rerun, and commit the lock only once this is gone`,
+      );
+    }
+  }
+}
+
 const inCi = !['', '0', 'false'].includes(process.env.CI ?? '');
 if (postinstall && (inCi || !existsSync(join(root, '.git')))) {
   console.log('skills-sync: skipped outside a local git checkout; run `pnpm run skills:sync` to install agent skills');
@@ -98,6 +146,7 @@ if (postinstall && (inCi || !existsSync(join(root, '.git')))) {
   const problems: string[] = [];
   linkLocalSkills(problems);
   syncExternalSkills(problems);
+  reportUnrecordedSkills(problems);
   for (const problem of problems) {
     console.warn(`skills-sync: ${problem}`);
   }
