@@ -64,7 +64,7 @@ export function createMemoryAdminHandler(deps: MemoryAdminDeps) {
         return json(createMemory(store.orm, body));
       }
       if (route === 'memories/chats' && request.method === 'GET') {
-        return json({ items: listMemoryChats(store.orm) });
+        return json({ items: listMemoryChats(store.orm, { host: url.searchParams.get('host') }) });
       }
       if (
         segments[0] === 'memories' &&

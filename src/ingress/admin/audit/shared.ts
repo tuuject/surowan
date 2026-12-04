@@ -1,7 +1,7 @@
 import { type SQL, sql } from 'drizzle-orm';
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import { DISCORD_ID_PATTERN } from '../../../platform/config/schema-sections.ts';
-import { MAX_SQLITE_ROW_ID } from '../../../platform/host-profile.ts';
+import { hostExecutionProfile, hostsWhere, MAX_SQLITE_ROW_ID } from '../../../platform/host-profile.ts';
 import { HOST_KINDS, type HostKind } from '../../../platform/im-host/identity.ts';
 import type { Orm } from '../../../store/store.ts';
 
@@ -61,7 +61,10 @@ export interface ListQuery {
   readonly state?: string | null;
   readonly chat?: string | null;
   readonly set?: string | null;
-  /** Invocation host: `telegram` or `playground`. */
+  /**
+   * A host's name. It narrows a listing to that host, and it names the host of
+   * `chat`, which is Telegram's when no host is given.
+   */
   readonly host?: string | null;
   readonly search?: string | null;
   /** Exact `model_calls.model` of the invocation's agent calls. */
@@ -313,9 +316,25 @@ export function parseHostChatId(host: HostKind, value: string, label: string): b
 }
 
 /**
+ * `parseHostChatId` for an endpoint that already read Telegram chat ids before a
+ * second host existed: Telegram keeps that endpoint's own grammar and messages
+ * (`telegram` parses the id as it always did), every other host is read as its
+ * own id. A client written before Discord sees the same answers it always got.
+ */
+export function parseHostChatIdOr(
+  host: HostKind,
+  value: string,
+  label: string,
+  telegram: (value: string) => bigint,
+): bigint {
+  return host === 'telegram' ? telegram(value) : parseHostChatId(host, value, label);
+}
+
+/**
  * The `?chat=` filter of a listing, or undefined without one. A chat id means
  * nothing without its host, so `?host=` names it; Telegram is the default
- * because every client written before a second host existed sends none.
+ * because every client written before a second host existed sends none, and a
+ * Telegram id is read the way every listing read it: any signed 64-bit integer.
  */
 export function parseChatFilter(query: {
   readonly chat?: string | null | undefined;
@@ -326,7 +345,94 @@ export function parseChatFilter(query: {
     return undefined;
   }
   const hostKind = parseHostFilter(query.host) ?? DEFAULT_ADMIN_HOST;
-  return { hostKind, hostChatId: parseHostChatId(hostKind, chat, 'chat') };
+  return { hostKind, hostChatId: parseHostChatIdOr(hostKind, chat, 'chat', (value) => parseId(value, 'chat')) };
+}
+
+/**
+ * `parseChatFilter` for a listing that also covers hosts without chat ids of
+ * their own (a Playground room): `?chat=` names a chat of the host it is read
+ * under, and a host with no such chats has nothing to match, so the filter
+ * selects nothing (undefined) instead of failing. The id is still read as a
+ * Telegram id would be, so a malformed one is refused as ever.
+ */
+export function parseConfiguredChatFilter(query: {
+  readonly chat?: string | null | undefined;
+  readonly host?: string | null | undefined;
+}): HostChatFilter | undefined {
+  const host = parseHostFilter(query.host) ?? DEFAULT_ADMIN_HOST;
+  if (hostExecutionProfile(host).chatSource !== 'config') {
+    parseId(optionalFilter(query.chat) ?? '', 'chat');
+    return undefined;
+  }
+  return parseChatFilter(query);
+}
+
+/**
+ * The hosts a Telegram-shaped listing can show: those whose chats have an id of
+ * their own. `?host=` narrows to one of them, and a Telegram client that names
+ * none keeps seeing Telegram's rows, as it did before a second host existed.
+ */
+export function parseNativeHostScope(query: {
+  readonly chat?: string | null | undefined;
+  readonly host?: string | null | undefined;
+}): HostChatScope {
+  const scope = parseHostScope(query, DEFAULT_ADMIN_HOST);
+  const hostKind = scope.hostKind ?? DEFAULT_ADMIN_HOST;
+  if (hostExecutionProfile(hostKind).chatSource !== 'config') {
+    const hosts = hostsWhere((profile) => profile.chatSource === 'config');
+    throw new AdminQueryError('invalid_host', `host must be one of ${hosts.join(', ')}`);
+  }
+  return scope.hostChatId === undefined ? { hostKind } : { hostKind, hostChatId: scope.hostChatId };
+}
+
+/** A host that has chat ids of its own, and optionally one of its chats. */
+export interface HostChatScope {
+  readonly hostKind: HostKind;
+  readonly hostChatId?: bigint;
+}
+
+/**
+ * How every row names the chat it belongs to once more than one host can own
+ * one: the host, the frozen Telegram name (the chat id of a Telegram chat, null
+ * on any other host) and the id as its own host knows it.
+ */
+export function chatIdentityFields(
+  hostKind: string,
+  hostChatId: bigint | null,
+): {
+  readonly host_kind: string;
+  readonly telegram_chat_id: string | null;
+  readonly host_chat_id: string | null;
+} {
+  return {
+    host_kind: hostKind,
+    telegram_chat_id: telegramChatIdField(hostKind, hostChatId),
+    host_chat_id: hostChatId === null ? null : hostChatId.toString(),
+  };
+}
+
+/** Which chats a listing shows: one chat of its host, or every chat of one host, or (no fields) any host. */
+export interface HostScope {
+  readonly hostKind?: HostKind;
+  readonly hostChatId?: bigint;
+}
+
+/**
+ * The `?host=` / `?chat=` pair of a listing. A chat names its host; `host` alone
+ * narrows to that host's chats; naming neither means `fallbackHost` when the
+ * listing spoke only that host before a second one existed, and every host
+ * otherwise.
+ */
+export function parseHostScope(
+  query: { readonly chat?: string | null | undefined; readonly host?: string | null | undefined },
+  fallbackHost?: HostKind,
+): HostScope {
+  const chat = parseChatFilter(query);
+  if (chat !== undefined) {
+    return chat;
+  }
+  const hostKind = parseHostFilter(query.host) ?? fallbackHost;
+  return hostKind === undefined ? {} : { hostKind };
 }
 
 export function parseLimit(value: string | null | undefined): number {

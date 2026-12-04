@@ -1,4 +1,5 @@
 import type { ModelThinkingLevel } from '@earendil-works/pi-ai';
+import { eq } from 'drizzle-orm';
 import type { SecretStore } from '../../platform/secrets.ts';
 import type { ConfigController, ConfigErrorCode } from '../../platform/config/write.ts';
 import type { RawConfig } from '../../platform/config/index.ts';
@@ -7,6 +8,9 @@ import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts
 import type { BucketScheduler } from '../../orchestration/scheduler/index.ts';
 import type { LongTaskService } from '../../store/long-tasks/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
+import { hostExecutionProfile } from '../../platform/host-profile.ts';
+import { isHostKind } from '../../platform/im-host/identity.ts';
+import { chats, conversations, invocations } from '../../store/schema/index.ts';
 import { wakeFromSleep } from '../../store/sleep.ts';
 import { cancelAlarm, parseAlarmId } from '../../plugins/alarm/admin.ts';
 import { json, readJsonObject, redact, requiredRevision, revisionRequired } from './http.ts';
@@ -22,7 +26,11 @@ import { parseId } from './audit/shared.ts';
 import { cancelOngoingSessions } from './operations.ts';
 import { listProviderPresets, supervisedRestartEnabled } from './providers/read.ts';
 
-/** Why a resume was refused, worded for the operator who clicked it. */
+/**
+ * Why a resume was refused, worded for the operator who clicked it. The one
+ * refusal that names a platform is `host_unavailable`, which `resumeRefusal`
+ * words for the host the invocation ran on; the text here is Telegram's.
+ */
 const RESUME_REFUSALS: Readonly<Record<Exclude<ResumeBlockReason, 'not_found'>, string>> = {
   not_failed: 'Only a failed, aborted or outcome-unknown invocation can be resumed',
   not_latest: 'A later invocation exists in this conversation; only the latest one can be resumed',
@@ -35,6 +43,27 @@ const RESUME_REFUSALS: Readonly<Record<Exclude<ResumeBlockReason, 'not_found'>, 
   chat_paused: 'The chat is paused',
   topic_removed: 'The topic is no longer allowed for this chat',
 };
+
+/** The refusal for `reason`, naming the platform the invocation's chat is on when the reason is about it. */
+function resumeRefusal(
+  orm: BusinessStore['orm'],
+  invocationId: bigint,
+  reason: Exclude<ResumeBlockReason, 'not_found'>,
+): string {
+  if (reason !== 'host_unavailable') {
+    return RESUME_REFUSALS[reason];
+  }
+  const host = orm
+    .select({ hostKind: chats.hostKind })
+    .from(invocations)
+    .innerJoin(conversations, eq(conversations.id, invocations.conversationId))
+    .innerJoin(chats, eq(chats.id, conversations.chatId))
+    .where(eq(invocations.id, invocationId))
+    .get()?.hostKind;
+  return isHostKind(host)
+    ? `${hostExecutionProfile(host).wording.platform} is disabled or not connected, so the run could not start`
+    : RESUME_REFUSALS[reason];
+}
 
 /** Model reference problems are user errors; everything else is a conflict. */
 const MODEL_ERROR_STATUS: Partial<Record<ConfigErrorCode, number>> = {
@@ -244,7 +273,7 @@ export function createControlAdminHandler(deps: ControlAdminDeps) {
         if (!result.ok) {
           return result.reason === 'not_found'
             ? json({ error: 'not_found', message: 'Invocation does not exist' }, 404)
-            : json({ error: `resume_${result.reason}`, message: RESUME_REFUSALS[result.reason] }, 409);
+            : json({ error: `resume_${result.reason}`, message: resumeRefusal(store.orm, source, result.reason) }, 409);
         }
         console.log(
           JSON.stringify({

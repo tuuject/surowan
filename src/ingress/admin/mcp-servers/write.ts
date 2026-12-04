@@ -432,7 +432,8 @@ export function deleteMcpServer(file: FileConfig, alias: string): ConfigEdit[] {
   if (index < 0) {
     throw new AdminQueryError('not_found', `No MCP server named ${alias} is configured`, 404);
   }
-  const boundChats = (file.telegram?.chats ?? []).filter((chat) =>
+  // Every host's chats can bind a server; a Discord channel's binding blocks the delete just the same.
+  const boundChats = [...(file.telegram?.chats ?? []), ...(file.discord?.chats ?? [])].filter((chat) =>
     (chat.mcp ?? []).some((binding) => binding.server === alias),
   );
   if (boundChats.length > 0) {

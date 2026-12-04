@@ -207,6 +207,8 @@ test('audit routes expose tool sessions, messages and sticker cache', async () =
       sleep_until: sleeping.sleepUntil,
       paused_chats: [
         {
+          host_kind: 'telegram',
+          host_chat_id: '123456789',
           telegram_chat_id: '123456789',
           type: 'private',
           title: null,

@@ -1,7 +1,7 @@
 import { type SQL, sql } from 'drizzle-orm';
 import type { RawConfig } from '../../../platform/config/index.ts';
-import { HOST_KINDS, type HostKind } from '../../../platform/im-host/identity.ts';
-import { telegramHostSql, telegramIdentity } from '../../../store/host-scope.ts';
+import type { HostKind } from '../../../platform/im-host/identity.ts';
+import { telegramIdentity } from '../../../store/host-scope.ts';
 import { invocations } from '../../../store/schema/index.ts';
 import type { Orm } from '../../../store/store.ts';
 import {
@@ -12,7 +12,8 @@ import {
   type ListQuery,
   optionalFilter,
   type Page,
-  parseId,
+  parseConfiguredChatFilter,
+  parseHostFilter,
   parseWindow,
   snapshotCounts,
   snapshotPage,
@@ -74,15 +75,15 @@ export function listInvocations(orm: Orm, query: ListQuery, config?: RawConfig):
   if (query.state !== undefined && query.state !== null && query.state.length > 0) {
     conditions.push(sql`i.state = ${assertToken(query.state, 'state')}`);
   }
-  const host = optionalFilter(query.host);
+  const host = parseHostFilter(query.host);
   if (host !== undefined) {
-    if (!(HOST_KINDS as readonly string[]).includes(host)) {
-      throw new AdminQueryError('invalid_host', `host must be one of ${HOST_KINDS.join(', ')}`);
-    }
     conditions.push(sql`ch.host_kind = ${host}`);
   }
-  if (query.chat !== undefined && query.chat !== null && query.chat.length > 0) {
-    conditions.push(sql`${telegramHostSql('ch.host_kind')} AND ch.host_chat_id = ${parseId(query.chat, 'chat')}`);
+  if (optionalFilter(query.chat) !== undefined) {
+    const chat = parseConfiguredChatFilter(query);
+    conditions.push(
+      chat === undefined ? sql`1 = 0` : sql`ch.host_kind = ${chat.hostKind} AND ch.host_chat_id = ${chat.hostChatId}`,
+    );
   }
   const model = optionalFilter(query.model);
   if (model !== undefined) {
@@ -161,18 +162,38 @@ export function listInvocations(orm: Orm, query: ListQuery, config?: RawConfig):
 
 /**
  * Each host names its chat in its own identity column: a Telegram chat by its
- * Telegram id, a room by its own id. The other column is always null, so a
- * reader never mistakes one host's id for the other's.
+ * Telegram id, a room by its own id, any other host's chat by the id that host
+ * knows it by. The columns a host does not own are null (or absent), so a reader
+ * never mistakes one host's id for another's, and `room_id` is only ever a room.
  */
 export function invocationChat(row: InvocationChatColumns): Record<string, unknown> {
-  const telegram = row.host_kind === 'telegram';
-  return {
-    host_kind: row.host_kind,
-    telegram_chat_id: telegram ? telegramIdentity(row.telegram_chat_id, 'chats.host_chat_id').toString() : null,
-    room_id: telegram ? null : row.chat_id.toString(),
+  const common = {
     type: row.chat_type,
     title: row.chat_title,
     username: row.chat_username,
     message_thread_id: Number(row.message_thread_id),
   };
+  switch (row.host_kind) {
+    case 'telegram':
+      return {
+        host_kind: row.host_kind,
+        telegram_chat_id: telegramIdentity(row.telegram_chat_id, 'chats.host_chat_id').toString(),
+        room_id: null,
+        ...common,
+      };
+    case 'playground':
+      return { host_kind: row.host_kind, telegram_chat_id: null, room_id: row.chat_id.toString(), ...common };
+    case 'discord':
+      return {
+        host_kind: row.host_kind,
+        telegram_chat_id: null,
+        room_id: null,
+        host_chat_id: telegramIdentity(row.telegram_chat_id, 'chats.host_chat_id').toString(),
+        ...common,
+      };
+    default: {
+      const unreachable: never = row.host_kind;
+      return unreachable;
+    }
+  }
 }

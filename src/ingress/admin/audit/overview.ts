@@ -2,10 +2,13 @@ import { eq, sql } from 'drizzle-orm';
 import { dailyUsage, mediaAnalyses, messages } from '../../../store/schema/index.ts';
 import { storedSleepUntil } from '../../../store/sleep.ts';
 import type { Orm } from '../../../store/store.ts';
-import { telegramHostSql } from '../../../store/host-scope.ts';
+import { hostsWhere } from '../../../platform/host-profile.ts';
+import { hostKindsSql } from '../../../store/host-scope.ts';
+import { chatIdentityFields } from './shared.ts';
 
 interface PausedChatRow {
-  readonly telegram_chat_id: bigint;
+  readonly host_kind: string;
+  readonly host_chat_id: bigint;
   readonly type: string;
   readonly title: string | null;
   readonly username: string | null;
@@ -42,9 +45,12 @@ export function overview(orm: Orm, now = new Date()): Record<string, unknown> {
   const storedSleep = storedSleepUntil(orm);
   const sleepUntil = storedSleep !== null && storedSleep > now.toISOString() ? storedSleep : null;
   const pausedChats =
-    orm.all<PausedChatRow>(sql`SELECT c.host_chat_id AS telegram_chat_id, c.type, c.title, c.username, p.paused_at
+    orm.all<PausedChatRow>(sql`SELECT c.host_kind, c.host_chat_id, c.type, c.title, c.username, p.paused_at
        FROM chat_pause p JOIN chats c ON c.id = p.chat_id
-       WHERE ${telegramHostSql('c.host_kind')}
+       WHERE ${hostKindsSql(
+         'c.host_kind',
+         hostsWhere((profile) => profile.chatSource === 'config'),
+       )}
        ORDER BY p.paused_at, c.host_chat_id`);
   const messageCount = orm.select({ count: sql<bigint>`count(*)` }).from(messages).get();
   const analysisCount = orm
@@ -67,7 +73,7 @@ export function overview(orm: Orm, now = new Date()): Record<string, unknown> {
       sleeping: sleepUntil !== null,
       sleep_until: sleepUntil,
       paused_chats: pausedChats.map((row) => ({
-        telegram_chat_id: row.telegram_chat_id.toString(),
+        ...chatIdentityFields(row.host_kind, row.host_chat_id),
         type: row.type,
         title: row.title,
         username: row.username,

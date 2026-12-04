@@ -104,7 +104,7 @@ test('ask-only emits sub-path edits and keeps handwritten participation comments
   );
   await writeFile(f.path, bytes);
   const loaded = await loadConfig(f.path);
-  expect(updateChatParticipation(loaded.fileConfig, -100100, { ask_only: true })).toEqual([
+  expect(updateChatParticipation(loaded.fileConfig, 'telegram', -100100, { ask_only: true })).toEqual([
     { path: ['telegram', 'chats', 1, 'participation', 'ask_only'], value: true },
   ]);
   const response = await f.write('/chats/-100100/participation', 'PUT', { ask_only: true }, (await f.view()).revision);

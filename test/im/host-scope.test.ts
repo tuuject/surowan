@@ -7,7 +7,7 @@ import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { listConversationContexts } from '../../src/context/store/queries.ts';
 import { listInvocations } from '../../src/ingress/admin/audit/invocations.ts';
-import { runningInvocationIdsForTelegramChat } from '../../src/ingress/admin/chats.ts';
+import { runningInvocationIdsForChat } from '../../src/ingress/admin/chat-data.ts';
 import { writeTestConfig } from '../helpers.ts';
 
 // (host_kind, host_chat_id) may hold the same native id once per host: a
@@ -50,7 +50,7 @@ test('lookups by a host-native id only match that host', async () => {
 
     // The Admin chat-delete guard waits on the Telegram chat's running work —
     // the other host's running invocation is unrelated and must not block it.
-    expect(runningInvocationIdsForTelegramChat(store, 500n)).toEqual([10n]);
+    expect(runningInvocationIdsForChat(store, 'telegram', 500n)).toEqual([10n]);
 
     // The audit list's `chat` parameter is a Telegram chat id.
     const page = listInvocations(store.orm, { chat: '500' });

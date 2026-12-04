@@ -16,6 +16,7 @@ import {
   AdminQueryError,
   DEFAULT_ADMIN_HOST,
   parseHostChatId,
+  parseHostChatIdOr,
   parseHostFilter,
 } from '../../ingress/admin/audit/shared.ts';
 import { conflictGroupsFromValues, conflictsForScope } from './conflicts.ts';
@@ -33,13 +34,12 @@ import { DictionaryStore } from './store.ts';
  * conflict reporting, injection settings, import/export and the two-step merge.
  * Every scope is explicit here (the panel never infers one), and a group write
  * names its host and that host's chat so an entry can never land in the wrong
- * dictionary. A client that names no host means the default host, as every
- * client written before a second host existed does.
+ * dictionary; naming no host means the default host.
  */
 
 const Strict = { additionalProperties: false } as const;
 const ScopeSchema = Type.Union([Type.Literal('global'), Type.Literal('group')]);
-/** The shape of any host's chat id as text; whether it is a chat id of its host is `resolveScopeChat`'s check. */
+/** Any host's chat id as text; `resolveScopeChat` checks it against the host. */
 const ChatIdSchema = Type.String({ pattern: '^-?[1-9][0-9]{0,18}$' });
 const HostSchema = Type.Unsafe<HostKind>(Type.String({ enum: [...HOST_KINDS] }));
 const DraftSchema = Type.Object(
@@ -135,12 +135,10 @@ export function parseDictionaryDraft(value: unknown): DictionaryDraftBody {
 
 /**
  * Resolves the `scope`, `host_kind` and `chat_id` triple the schema leaves
- * loosely coupled. The draft schema accepts either scope with a null or a
- * non-null chat, so the invalid combinations are rejected here, before any
- * `BigInt` conversion: a group entry must name its chat, a global entry must not
- * name a host or a chat, and the id has to be a chat id of the host it names.
- * `BigInt('')` used to throw an uncaught `SyntaxError` (a 500), and a global
- * draft with a chat silently dropped it.
+ * loosely coupled, before any `BigInt` conversion: a group entry must name its
+ * chat, a global entry must name neither a host nor a chat, and the id has to be
+ * a chat id of the host it names (`BigInt('')` once threw a 500, and a global
+ * draft with a chat silently dropped it).
  */
 function resolveScopeChat(
   scope: DictionaryScope,
@@ -221,7 +219,13 @@ export function parseDictionaryQuery(searchParams: URLSearchParams): DictionaryQ
       throw new AdminQueryError('invalid_chat', 'chat is required for the group scope');
     }
     hostKind = hostParam ?? DEFAULT_ADMIN_HOST;
-    chatId = parseHostChatId(hostKind, chatParam, 'chat');
+    // Telegram keeps its grammar and message; a Snowflake is read as one.
+    chatId = parseHostChatIdOr(hostKind, chatParam, 'chat', (value) => {
+      if (!/^-?[1-9][0-9]{0,15}$/.test(value)) {
+        throw new AdminQueryError('invalid_chat', 'chat is required for the group scope');
+      }
+      return BigInt(value);
+    });
   } else if (chatParam !== null || hostParam !== undefined) {
     throw new AdminQueryError('invalid_chat', 'chat is not valid for the global scope');
   }

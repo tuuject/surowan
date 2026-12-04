@@ -58,6 +58,8 @@ export interface McpAdvertisedToolView {
 /** One Chat that explicitly binds this server. */
 export interface McpBoundChatView {
   readonly chat_id: string;
+  /** Present for a chat of any host but Telegram's (whose ids this list has always carried alone). */
+  readonly host_kind?: string;
   readonly tools: '*' | readonly string[];
   readonly tool_policies:
     | readonly { readonly name: string; readonly read_only: boolean; readonly timeout_seconds: number }[]
@@ -157,7 +159,11 @@ export function mcpServersView(
   const servers = file.mcp?.servers ?? [];
   const states = new Map((options.serverStates ?? []).map((state) => [state.alias, state]));
   const listings = new Map((options.toolListings ?? []).map((listing) => [listing.alias, listing]));
-  const chats = file.telegram?.chats ?? [];
+  // Telegram's chats first, then Discord's: each id is the string its section spells it with.
+  const chats = [
+    ...(file.telegram?.chats ?? []).map((chat) => ({ ...chat, hostKind: 'telegram' as const })),
+    ...(file.discord?.chats ?? []).map((chat) => ({ ...chat, hostKind: 'discord' as const })),
+  ];
   return {
     revision,
     live: options.serverStates !== undefined,
@@ -230,6 +236,8 @@ export function mcpServersView(
             : [
                 {
                   chat_id: String(chat.id),
+                  // Telegram's rows are exactly what they were; only another host's rows name it.
+                  ...(chat.hostKind === 'telegram' ? {} : { host_kind: chat.hostKind }),
                   tools: binding.tools ?? server.tools,
                   tool_policies:
                     binding.tool_policies === undefined ? null : binding.tool_policies.map(namedPolicyView),

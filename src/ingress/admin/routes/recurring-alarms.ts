@@ -51,6 +51,7 @@ export function createRecurringAlarmsAdminHandler(deps: RecurringAlarmsAdminDeps
             offset: url.searchParams.get('offset'),
             as_of: url.searchParams.get('as_of'),
             chat: url.searchParams.get('chat'),
+            host: url.searchParams.get('host'),
             enabled: url.searchParams.get('enabled'),
           },
           load,

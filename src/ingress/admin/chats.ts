@@ -1,26 +1,10 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
 import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
-import type { MemoBlobStore } from '../../context/memo-pad/blobs.ts';
-import type {
-  AgentSettings,
-  FileChat,
-  FileConfig,
-  RawConfig,
-  TelegramSectionConfig,
-} from '../../platform/config/index.ts';
+import type { DiscordFileChat, FileChat, FileConfig, TelegramSectionConfig } from '../../platform/config/index.ts';
+import { DISCORD_ID_PATTERN } from '../../platform/config/schema-sections.ts';
 import type { ConfigEdit } from '../../platform/config/write.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
-import { resolveProactiveReply } from '../../platform/proactive-reply.ts';
-import { supportedThinkingLevels } from '../../platform/thinking-levels.ts';
-import type { BusinessStore } from '../../store/store.ts';
-import { telegramChatIdentity } from '../../store/chat-identity.ts';
-import { telegramHostScope } from '../../store/host-scope.ts';
-import { chatMigrations, chats } from '../../store/schema/index.ts';
-import { conversations, invocations } from '../../store/schema/index.ts';
-import { AdminQueryError } from './audit/shared.ts';
-import { supervisedRestartEnabled } from './providers/read.ts';
-import { resolveAgentSettings } from '../../platform/config/resolve.ts';
+import { AdminQueryError, parseSnowflake } from './audit/shared.ts';
 import { ThinkingLevelSchema } from '../../platform/config/schema-model.ts';
 
 const ChatIdSchema = Type.String({ pattern: '^-?[1-9][0-9]{0,15}$' });
@@ -67,8 +51,54 @@ const CreateSchema = Type.Object({ id: ChatIdSchema, ...SettingsProperties }, { 
 const settingsValidator = Compile(SettingsSchema);
 const createValidator = Compile(CreateSchema);
 
+// A Discord channel has no Topics, so its settings are the model override alone.
+// Its id is a Snowflake: a decimal string the whole way, never a number.
+const DiscordSettingsProperties = {
+  provider: SettingsProperties.provider,
+  model: SettingsProperties.model,
+  thinking_level: SettingsProperties.thinking_level,
+};
+const DiscordSettingsSchema = Type.Object(
+  { ...DiscordSettingsProperties, abort_running: Type.Optional(Type.Boolean()) },
+  { additionalProperties: false },
+);
+const DiscordCreateSchema = Type.Object(
+  { id: Type.String({ pattern: DISCORD_ID_PATTERN }), ...DiscordSettingsProperties },
+  { additionalProperties: false },
+);
+const discordSettingsValidator = Compile(DiscordSettingsSchema);
+const discordCreateValidator = Compile(DiscordCreateSchema);
+
 export type ChatSettingsBody = Static<typeof SettingsSchema>;
 export type CreateChatBody = Static<typeof CreateSchema>;
+export type DiscordChatSettingsBody = Static<typeof DiscordSettingsSchema>;
+export type DiscordCreateChatBody = Static<typeof DiscordCreateSchema>;
+/** The settings body of whichever host's chat is written; Discord's lacks `topic_ids`. */
+export type AnyChatSettingsBody = ChatSettingsBody | DiscordChatSettingsBody;
+export type AnyCreateChatBody = CreateChatBody | DiscordCreateChatBody;
+
+/** The id a chat's configured entry spells it with: a number for Telegram, the Snowflake string for Discord. */
+export type ConfiguredChatId = number | string;
+
+/**
+ * A chat id from an API path, in the shape its host's section spells it. Telegram
+ * ids are numbers (and keep their own grammar and messages); a Snowflake stays a
+ * string, because a number would lose its low digits.
+ */
+export function parseConfiguredChatId(host: HostKind, value: string): ConfiguredChatId {
+  switch (host) {
+    case 'telegram':
+      return parseChatId(value);
+    case 'discord':
+      return parseSnowflake(value, 'chat_id').toString();
+    case 'playground':
+      throw new AdminQueryError('invalid_host', 'A Playground room has no configured chat entry');
+    default: {
+      const unreachable: never = host;
+      return unreachable;
+    }
+  }
+}
 
 /** Configuration IDs are numbers, but HTTP IDs stay strings until the safe-integer check. */
 export function parseChatId(value: string): number {
@@ -78,7 +108,16 @@ export function parseChatId(value: string): number {
   return Number(value);
 }
 
-export function parseChatSettings(value: unknown): ChatSettingsBody {
+export function parseChatSettings(value: unknown, host: HostKind = 'telegram'): AnyChatSettingsBody {
+  if (host === 'discord') {
+    if (!discordSettingsValidator.Check(value)) {
+      throw new AdminQueryError(
+        'invalid_body',
+        'Expected provider, model and thinking_level (and optionally abort_running); use null to inherit',
+      );
+    }
+    return value;
+  }
   if (!settingsValidator.Check(value)) {
     throw new AdminQueryError(
       'invalid_body',
@@ -88,7 +127,13 @@ export function parseChatSettings(value: unknown): ChatSettingsBody {
   return value;
 }
 
-export function parseCreateChat(value: unknown): CreateChatBody {
+export function parseCreateChat(value: unknown, host: HostKind = 'telegram'): AnyCreateChatBody {
+  if (host === 'discord') {
+    if (!discordCreateValidator.Check(value)) {
+      throw new AdminQueryError('invalid_body', 'Expected a string Chat ID and provider, model and thinking_level');
+    }
+    return value;
+  }
   if (!createValidator.Check(value)) {
     throw new AdminQueryError(
       'invalid_body',
@@ -122,7 +167,11 @@ export function parseProactiveReply(value: unknown): ProactiveReplyBody {
   return value;
 }
 
-function managedSettings(body: Omit<ChatSettingsBody, 'abort_running'>): Omit<FileChat, 'id'> {
+function checkModelOverride(body: {
+  readonly provider: string | null;
+  readonly model: string | null;
+  readonly thinking_level: unknown;
+}): void {
   if ((body.provider === null) !== (body.model === null)) {
     throw new AdminQueryError('invalid_model_reference', 'provider and model must both be set or both be null');
   }
@@ -131,6 +180,10 @@ function managedSettings(body: Omit<ChatSettingsBody, 'abort_running'>): Omit<Fi
   if (body.provider !== null && body.thinking_level === null) {
     throw new AdminQueryError('thinking_level_required', 'A Chat model override must also set thinking_level');
   }
+}
+
+function managedSettings(body: Omit<ChatSettingsBody, 'abort_running'>): Omit<FileChat, 'id'> {
+  checkModelOverride(body);
   const topicIds = body.topic_ids?.map((id) => {
     const number = Number(id);
     if (!Number.isSafeInteger(number) || number <= 0) {
@@ -146,154 +199,36 @@ function managedSettings(body: Omit<ChatSettingsBody, 'abort_running'>): Omit<Fi
   };
 }
 
+function managedDiscordSettings(body: Omit<DiscordChatSettingsBody, 'abort_running'>): Omit<DiscordFileChat, 'id'> {
+  checkModelOverride(body);
+  return {
+    ...(body.provider === null ? {} : { provider: body.provider }),
+    ...(body.model === null ? {} : { model: body.model }),
+    ...(body.thinking_level === null ? {} : { thinking_level: body.thinking_level }),
+  };
+}
+
 /** The file's Chat allowlist; a configuration without a `telegram` section has none. */
 function fileChats(file: FileConfig): TelegramSectionConfig['chats'] {
   return file.telegram?.chats ?? [];
 }
 
-export function createChat(file: FileConfig, body: CreateChatBody): ConfigEdit[] {
-  const id = parseChatId(body.id);
-  const chats = fileChats(file);
-  if (chats.some((chat) => chat.id === id)) {
-    throw new AdminQueryError('chat_exists', `Chat ${id} is already configured`, 409);
-  }
-  return [{ path: ['telegram', 'chats', chats.length], value: { id, ...managedSettings(body) } }];
-}
+/** The settings keys the panel manages on one host's chat entry; the rest of the entry is never touched. */
+const MANAGED_KEYS: Readonly<
+  Record<'telegram' | 'discord', readonly ('topic_ids' | 'provider' | 'model' | 'thinking_level')[]>
+> = {
+  telegram: ['topic_ids', 'provider', 'model', 'thinking_level'],
+  discord: ['provider', 'model', 'thinking_level'],
+};
 
-function chatIndex(file: FileConfig, id: number): number {
-  const index = fileChats(file).findIndex((chat) => chat.id === id);
-  if (index < 0) {
-    throw new AdminQueryError('chat_not_found', `Chat ${id} is not configured in the file`, 404);
-  }
-  return index;
-}
-
-export function updateChat(file: FileConfig, id: number, body: ChatSettingsBody): ConfigEdit[] {
-  const index = chatIndex(file, id);
-  const current = fileChats(file)[index];
-  const settings = managedSettings(body);
-  const edits: ConfigEdit[] = [];
-  // Edit only the managed fields, preserving instructions, participation and other Chat settings.
-  for (const key of ['topic_ids', 'provider', 'model', 'thinking_level'] as const) {
-    if (JSON.stringify(current?.[key]) !== JSON.stringify(settings[key])) {
-      edits.push({ path: ['telegram', 'chats', index, key], value: settings[key] });
-    }
-  }
-  return edits;
-}
-
-export function deleteChat(file: FileConfig, id: number): ConfigEdit[] {
-  // Retained data must remain explicitly purgeable after a timed-out delete or
-  // a file-only removal, without restoring the Chat's authorization.
-  const index = fileChats(file).findIndex((chat) => chat.id === id);
-  if (index < 0) {
-    return [];
-  }
-  // The allowlist may become empty: it just means no Chat is processed until one
-  // is added again. The `telegram` section itself stays, because a token may
-  // still be configured and the panel never deletes the section.
-  return [{ path: ['telegram', 'chats', index], value: undefined }];
-}
-
-/** Running invocation ids whose Conversation belongs to the configured Chat. */
-export function runningInvocationIdsForTelegramChat(store: BusinessStore, telegramChatId: bigint): bigint[] {
-  const runtimeIds = telegramChatIdentity(store, [telegramChatId]);
-  return store.orm
-    .select({ id: invocations.id })
-    .from(invocations)
-    .innerJoin(conversations, eq(conversations.id, invocations.conversationId))
-    .innerJoin(chats, eq(chats.id, conversations.chatId))
-    .where(and(telegramHostScope(), inArray(chats.hostChatId, runtimeIds), eq(invocations.state, 'running')))
-    .all()
-    .map((row) => row.id);
-}
-
-/**
- * Deletes one Telegram Chat's stored data after its configuration removal was
- * applied: Memo Pad rows and blob files, conversations, contexts, messages and
- * tasks. A configured Chat id may resolve through `chat_migrations` to the
- * runtime Chat row that actually owns the data, so every matching row is
- * removed. Files are deleted after the rows: a failed file cleanup can only
- * leave an orphan file, never a live row pointing at a missing one.
- */
-export async function deleteTelegramChatData(
-  store: BusinessStore,
-  memoBlobs: MemoBlobStore,
-  telegramChatId: bigint,
-): Promise<boolean> {
-  const runtimeIds = telegramChatIdentity(store, [telegramChatId]);
-  const chatRows = store.orm
-    .select({ id: chats.id })
-    .from(chats)
-    .where(and(eq(chats.hostKind, 'telegram'), inArray(chats.hostChatId, runtimeIds)))
-    .all();
-  if (chatRows.length === 0) {
-    return false;
-  }
-  const blobPaths = chatRows.flatMap((chat) => memoBlobs.storagePaths(chat.id));
-  store.orm.transaction(
-    () => {
-      for (const chat of chatRows) {
-        // Several owned rows use NO ACTION instead of a cascade, so the delete
-        // order matters: host sends and context pointers first, then invocations
-        // (their children cascade), then buckets, then the message/revision cycle
-        // and finally the Chat itself.
-        store.orm.run(sql`
-          DELETE FROM host_sends
-          WHERE conversation_id IN (SELECT id FROM conversations WHERE chat_id = ${chat.id})
-             OR tool_call_id IN (
-               SELECT tc.id FROM tool_calls tc
-               JOIN invocations i ON i.id = tc.invocation_id
-               JOIN conversations v ON v.id = i.conversation_id
-               WHERE v.chat_id = ${chat.id}
-             )
-        `);
-        store.orm.run(sql`
-          UPDATE conversation_contexts SET active_invocation_id = NULL
-          WHERE conversation_id IN (SELECT id FROM conversations WHERE chat_id = ${chat.id})
-        `);
-        store.orm.run(sql`
-          DELETE FROM invocations
-          WHERE conversation_id IN (SELECT id FROM conversations WHERE chat_id = ${chat.id})
-        `);
-        store.orm.run(sql`
-          UPDATE buckets SET merged_into_bucket_id = NULL
-          WHERE conversation_id IN (SELECT id FROM conversations WHERE chat_id = ${chat.id})
-        `);
-        store.orm.run(sql`
-          DELETE FROM buckets
-          WHERE conversation_id IN (SELECT id FROM conversations WHERE chat_id = ${chat.id})
-        `);
-        // `messages.current_revision_id` points back at `message_revisions`;
-        // clear it before the cascade removes both sides of the cycle.
-        store.orm.run(sql`UPDATE messages SET current_revision_id = NULL WHERE chat_id = ${chat.id}`);
-        store.orm.run(sql`DELETE FROM conversations WHERE chat_id = ${chat.id}`);
-        store.orm.delete(chats).where(eq(chats.id, chat.id)).run();
-      }
-      for (const runtimeId of runtimeIds) {
-        store.orm.run(sql`DELETE FROM chat_migrations WHERE old_chat_id = ${runtimeId} OR new_chat_id = ${runtimeId}`);
-      }
-    },
-    { behavior: 'immediate' },
-  );
-  await memoBlobs.removeFiles(blobPaths);
-  return true;
-}
-
-/** The `group_memory` of one configured chat entry, whichever host's section it came from. */
-type FileGroupMemory = NonNullable<FileChat['group_memory']>;
-
-/**
- * A host's configured chats as the file writes them, with the section name every
- * edit path starts with. A host whose chats are not configured has no section.
- */
-function hostFileChats(
-  file: FileConfig,
-  host: HostKind,
-): {
+/** One host's section name and its configured chats, as the file spells them. */
+interface FileSection {
   readonly section: 'telegram' | 'discord';
-  readonly chats: readonly { readonly id: number | string; readonly group_memory?: FileGroupMemory | undefined }[];
-} {
+  readonly chats: readonly (FileChat | DiscordFileChat)[];
+}
+
+/** The section the chats of `host` live in. A Playground room has no configured entry to write. */
+export function fileSection(file: FileConfig, host: HostKind): FileSection {
   switch (host) {
     case 'telegram':
       return { section: 'telegram', chats: fileChats(file) };
@@ -306,6 +241,59 @@ function hostFileChats(
       return unreachable;
     }
   }
+}
+
+export function createChat(file: FileConfig, host: HostKind, body: AnyCreateChatBody): ConfigEdit[] {
+  const { section, chats } = fileSection(file, host);
+  const id = parseConfiguredChatId(host, body.id);
+  if (chats.some((chat) => chat.id === id)) {
+    throw new AdminQueryError('chat_exists', `Chat ${id} is already configured`, 409);
+  }
+  const settings = 'topic_ids' in body ? managedSettings(body) : managedDiscordSettings(body);
+  return [{ path: [section, 'chats', chats.length], value: { id, ...settings } }];
+}
+
+function chatIndex(file: FileConfig, host: HostKind, id: ConfiguredChatId): number {
+  const index = fileSection(file, host).chats.findIndex((chat) => chat.id === id);
+  if (index < 0) {
+    throw new AdminQueryError('chat_not_found', `Chat ${id} is not configured in the file`, 404);
+  }
+  return index;
+}
+
+export function updateChat(
+  file: FileConfig,
+  host: HostKind,
+  id: ConfiguredChatId,
+  body: AnyChatSettingsBody,
+): ConfigEdit[] {
+  const index = chatIndex(file, host, id);
+  const { section, chats } = fileSection(file, host);
+  const current: Partial<Record<(typeof MANAGED_KEYS)['telegram'][number], unknown>> | undefined = chats[index];
+  const settings: Partial<Record<(typeof MANAGED_KEYS)['telegram'][number], unknown>> =
+    'topic_ids' in body ? managedSettings(body) : managedDiscordSettings(body);
+  const edits: ConfigEdit[] = [];
+  // Edit only the managed fields, preserving instructions, participation and other Chat settings.
+  for (const key of MANAGED_KEYS[section]) {
+    if (JSON.stringify(current?.[key]) !== JSON.stringify(settings[key])) {
+      edits.push({ path: [section, 'chats', index, key], value: settings[key] });
+    }
+  }
+  return edits;
+}
+
+export function deleteChat(file: FileConfig, host: HostKind, id: ConfiguredChatId): ConfigEdit[] {
+  // Retained data must remain explicitly purgeable after a timed-out delete or
+  // a file-only removal, without restoring the Chat's authorization.
+  const { section, chats } = fileSection(file, host);
+  const index = chats.findIndex((chat) => chat.id === id);
+  if (index < 0) {
+    return [];
+  }
+  // The allowlist may become empty: it just means no Chat is processed until one
+  // is added again. The section itself stays, because a token may still be
+  // configured and the panel never deletes the section.
+  return [{ path: [section, 'chats', index], value: undefined }];
 }
 
 /**
@@ -323,7 +311,7 @@ export function updateChatGroupMemory(
   id: bigint,
   body: GroupMemoryBody,
 ): ConfigEdit[] {
-  const { section, chats: configured } = hostFileChats(file, host);
+  const { section, chats: configured } = fileSection(file, host);
   const index = configured.findIndex((chat) => BigInt(chat.id) === id);
   if (index < 0) {
     throw new AdminQueryError('chat_not_found', `Chat ${id} is not configured in the file`, 404);
@@ -358,7 +346,7 @@ export function updateChatGroupMemory(
 
 /** Edits only the Chat's `proactive_reply` override, preserving every other field. */
 export function updateChatProactiveReply(file: FileConfig, id: number, body: ProactiveReplyBody): ConfigEdit[] {
-  const index = chatIndex(file, id);
+  const index = chatIndex(file, 'telegram', id);
   const chat = fileChats(file)[index];
   if (chat === undefined) {
     throw new AdminQueryError('chat_not_found', `Chat ${id} is not configured in the file`, 404);
@@ -381,88 +369,4 @@ export function updateChatProactiveReply(file: FileConfig, id: number, body: Pro
     return [];
   }
   return [{ path: ['telegram', 'chats', index, 'proactive_reply'], value }];
-}
-
-/** The API spells a missing identity field as `null`, never as an absent key. */
-function agentSettingsView(config: { agent?: AgentSettings | null }, chat?: FileChat) {
-  const settings = resolveAgentSettings(config, chat);
-  return {
-    provider: settings.provider ?? null,
-    model: settings.model ?? null,
-    thinking_level: settings.thinking_level ?? null,
-  };
-}
-
-function chatSettings(
-  config: { agent?: AgentSettings | null; telegram?: Pick<TelegramSectionConfig, 'proactive_reply'> },
-  chat: FileChat | undefined,
-) {
-  return chat === undefined
-    ? null
-    : {
-        topic_ids: chat.topic_ids?.map(String) ?? null,
-        provider: chat.provider ?? null,
-        model: chat.model ?? null,
-        thinking_level: chat.thinking_level ?? null,
-        participation: chat.participation ?? null,
-        group_memory: chat.group_memory ?? null,
-        proactive_reply: chat.proactive_reply ?? null,
-        effective_proactive_reply: resolveProactiveReply({ proactive_reply: config.telegram?.proactive_reply }, chat),
-        decision_gate: chat.decision_gate ?? null,
-        timezone: chat.timezone ?? null,
-        mcp: chat.mcp ?? null,
-        effective: agentSettingsView(config, chat),
-      };
-}
-
-export function listChats(
-  file: FileConfig,
-  active: RawConfig,
-  store: BusinessStore,
-  revision: string,
-  restartRequired: readonly string[],
-) {
-  const savedChats = new Map((file.telegram?.chats ?? []).map((chat) => [chat.id, chat]));
-  const activeChats = new Map(active.telegram.chats.map((chat) => [chat.id, chat]));
-  return {
-    revision,
-    supervised: supervisedRestartEnabled(),
-    restart_required: restartRequired,
-    timezone: file.timezone,
-    global_participation: file.telegram?.participation ?? null,
-    global_proactive_reply: file.telegram?.proactive_reply ?? null,
-    effective_global_proactive_reply: resolveProactiveReply({ proactive_reply: file.telegram?.proactive_reply }),
-    defaults: agentSettingsView(file),
-    models: Object.entries(file.providers).flatMap(([provider, definition]) =>
-      definition.models
-        .filter((model) => model.input.includes('text'))
-        .map((model) => ({
-          provider,
-          model: model.id,
-          name: model.name ?? model.id,
-          thinking_levels: supportedThinkingLevels(model),
-        })),
-    ),
-    items: [...new Set([...savedChats.keys(), ...activeChats.keys()])].map((id) => {
-      const migration = store.orm
-        .select()
-        .from(chatMigrations)
-        .where(eq(chatMigrations.oldChatId, BigInt(id)))
-        .get();
-      const runtimeId = migration?.newChatId ?? BigInt(id);
-      const known = store.orm
-        .select()
-        .from(chats)
-        .where(and(eq(chats.hostKind, 'telegram'), eq(chats.hostChatId, runtimeId)))
-        .get();
-      return {
-        id: String(id),
-        runtime_chat_id: String(runtimeId),
-        title: known?.title ?? null,
-        type: known?.type ?? null,
-        saved: chatSettings(file, savedChats.get(id)),
-        active: chatSettings(active, activeChats.get(id)),
-      };
-    }),
-  };
 }

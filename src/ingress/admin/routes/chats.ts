@@ -8,9 +8,9 @@ import type { BucketScheduler } from '../../../orchestration/scheduler/index.ts'
 import type { ConfigController, ConfigEdit } from '../../../platform/config/write.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { BusinessStore } from '../../../store/store.ts';
-import { telegramChatIdentity } from '../../../store/chat-identity.ts';
+import type { HostKind } from '../../../platform/im-host/identity.ts';
 import { json, readJsonObject, requiredRevision, revisionRequired } from '../http.ts';
-import { DEFAULT_ADMIN_HOST, parseHostChatId, parseHostFilter } from '../audit/shared.ts';
+import { AdminQueryError, DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../audit/shared.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
 import {
   abortInvocationsLeavingModel,
@@ -18,17 +18,18 @@ import {
   withChatModel,
 } from '../../../orchestration/model-switch.ts';
 import { modelInUseBody } from '../model-switch.ts';
+import { chatStillAuthorized, deleteChatData, runningInvocationIdsForChat } from '../chat-data.ts';
+import { listChats } from '../chat-list.ts';
 import {
+  type ConfiguredChatId,
   createChat,
   deleteChat,
-  deleteTelegramChatData,
-  listChats,
   parseChatId,
   parseChatSettings,
+  parseConfiguredChatId,
   parseCreateChat,
   parseGroupMemory,
   parseProactiveReply,
-  runningInvocationIdsForTelegramChat,
   updateChat,
   updateChatGroupMemory,
   updateChatProactiveReply,
@@ -49,7 +50,7 @@ export interface ChatsAdminDeps {
 export function createChatsAdminHandler(deps: ChatsAdminDeps) {
   const { store, configStore, configReloader, secrets, memoBlobs, scheduler } = deps;
 
-  const chatsView = async (reloader: ConfigController) => {
+  const chatsView = async (reloader: ConfigController, host: HostKind) => {
     const { loaded, revision } = await readConfigFile(reloader, secrets);
     return listChats(
       loaded.fileConfig,
@@ -57,7 +58,15 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
       store,
       revision,
       reloader.status().restartRequired,
+      host,
     );
+  };
+
+  /** The sub-routes only Telegram has: a Discord channel has no proactive replies and no entry gate. */
+  const telegramOnly = (host: HostKind, what: string): void => {
+    if (host !== 'telegram') {
+      throw new AdminQueryError('invalid_host', `${what} is only available for Telegram chats`);
+    }
   };
 
   const writeChats = async (request: Request, segments: readonly string[]): Promise<Response> => {
@@ -65,8 +74,11 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
     if (reloader === undefined) {
       return json({ error: 'chats_unavailable', message: 'Chat management is not wired' }, 503);
     }
+    // Which host's chats this request means: Telegram's unless `?host=` names another, as it was
+    // before a second host existed. The chat id in the path belongs to that host.
+    const host = parseHostFilter(new URL(request.url).searchParams.get('host')) ?? DEFAULT_ADMIN_HOST;
     if (request.method === 'GET' && segments.length === 1) {
-      return json(await chatsView(reloader));
+      return json(await chatsView(reloader, host));
     }
     if (
       !(
@@ -89,43 +101,62 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
     if (revision !== currentRevision) {
       return json({ error: 'config_conflict', message: 'The configuration file changed; reload before editing' }, 409);
     }
-    const deletingChatId = request.method === 'DELETE' ? BigInt(parseChatId(segments[1] ?? '')) : undefined;
+    // The chat a DELETE removes, as the id its host knows it by.
+    const deleting =
+      request.method === 'DELETE'
+        ? { host, hostChatId: BigInt(parseConfiguredChatId(host, segments[1] ?? '')) }
+        : undefined;
     let edits: readonly ConfigEdit[];
     // Set when the admin agreed to stop the runs this write leaves on the
     // Chat's old model.
-    let switchedFrom: { readonly before: RuntimeConfiguration; readonly chatId: number } | undefined;
+    let switchedFrom: { readonly before: RuntimeConfiguration; readonly chatId: ConfiguredChatId } | undefined;
     if (request.method === 'POST') {
-      edits = createChat(loaded.fileConfig, parseCreateChat(await readJsonObject(request)));
+      edits = createChat(loaded.fileConfig, host, parseCreateChat(await readJsonObject(request), host));
     } else if (request.method === 'PUT' && segments[2] === 'group-memory') {
-      // The one per-Chat write that names its host: `?host=` says whose section the
-      // Chat is in, and the id has to be a chat id of that host. Telegram by default.
-      const host = parseHostFilter(new URL(request.url).searchParams.get('host')) ?? DEFAULT_ADMIN_HOST;
+      // The id has to be a chat id of the host `?host=` names. A Telegram client keeps the grammar
+      // and the messages it always had; a Snowflake is read as one, exactly.
       edits = updateChatGroupMemory(
         loaded.fileConfig,
         host,
-        parseHostChatId(host, segments[1] ?? '', 'chat_id'),
+        parseHostChatIdOr(host, segments[1] ?? '', 'chat_id', (value) => BigInt(parseChatId(value))),
         parseGroupMemory(await readJsonObject(request)),
       );
     } else {
-      const id = parseChatId(segments[1] ?? '');
+      const id = parseConfiguredChatId(host, segments[1] ?? '');
       if (request.method === 'DELETE') {
-        edits = deleteChat(loaded.fileConfig, id);
+        edits = deleteChat(loaded.fileConfig, host, id);
       } else if (segments[2] === 'participation') {
-        edits = updateChatParticipation(loaded.fileConfig, id, parseParticipation(await readJsonObject(request)));
+        edits = updateChatParticipation(
+          loaded.fileConfig,
+          host,
+          id,
+          parseParticipation(await readJsonObject(request), host),
+        );
       } else if (segments[2] === 'decision-gate') {
-        edits = updateChatDecisionGate(loaded.fileConfig, id, parseChatDecisionGateBody(await readJsonObject(request)));
+        telegramOnly(host, 'The entry gate');
+        edits = updateChatDecisionGate(
+          loaded.fileConfig,
+          Number(id),
+          parseChatDecisionGateBody(await readJsonObject(request)),
+        );
       } else if (segments[2] === 'mcp') {
         edits = updateChatMcp(
           loaded.fileConfig,
+          host,
           id,
           parseChatMcpBody(await readJsonObject(request)),
           deps.searchProviders,
         );
       } else if (segments[2] === 'proactive-reply') {
-        edits = updateChatProactiveReply(loaded.fileConfig, id, parseProactiveReply(await readJsonObject(request)));
+        telegramOnly(host, 'Proactive replies');
+        edits = updateChatProactiveReply(
+          loaded.fileConfig,
+          Number(id),
+          parseProactiveReply(await readJsonObject(request)),
+        );
       } else {
-        const body = parseChatSettings(await readJsonObject(request));
-        edits = updateChat(loaded.fileConfig, id, body);
+        const body = parseChatSettings(await readJsonObject(request), host);
+        edits = updateChat(loaded.fileConfig, host, id, body);
         const before = configStore.current();
         // The write applies the whole file, so a pending edit to the global
         // model already decides what inheriting this Chat runs on. Resolve the
@@ -165,11 +196,9 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
         CONFIG_WRITE_STATUS[result.code] ?? 409,
       );
     }
-    if (deletingChatId !== undefined) {
-      const stillAuthorized = () => {
-        const identity = new Set(telegramChatIdentity(store, [deletingChatId]));
-        return configStore.current().config.telegram.chats.some((chat) => identity.has(BigInt(chat.id)));
-      };
+    if (deleting !== undefined) {
+      const stillAuthorized = () =>
+        chatStillAuthorized(store, configStore.current().config, deleting.host, deleting.hostChatId);
       if (stillAuthorized()) {
         return json(
           {
@@ -181,7 +210,7 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
       }
       // Publication closes admission first. Include runs that started while
       // writeAndApply was preparing the next configuration, not a pre-write snapshot.
-      const running = runningInvocationIdsForTelegramChat(store, deletingChatId);
+      const running = runningInvocationIdsForChat(store, deleting.host, deleting.hostChatId);
       scheduler?.abortInvocations(running, 'chat_removed');
       const settled = scheduler === undefined ? running.length === 0 : await scheduler.waitForInvocations(running);
       // Another writer may have restored this Chat while handlers unwound.
@@ -195,7 +224,7 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
           409,
         );
       }
-      if (!settled || runningInvocationIdsForTelegramChat(store, deletingChatId).length > 0) {
+      if (!settled || runningInvocationIdsForChat(store, deleting.host, deleting.hostChatId).length > 0) {
         return json(
           {
             error: 'chat_delete_pending',
@@ -205,10 +234,10 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
           409,
         );
       }
-      await deleteTelegramChatData(store, memoBlobs, deletingChatId);
+      await deleteChatData(store, memoBlobs, deleting.host, deleting.hostChatId);
     }
     return json({
-      ...(await chatsView(reloader)),
+      ...(await chatsView(reloader, host)),
       aborted_invocations: aborted,
       apply: { applied: result.applied, restart_required: result.restartRequired, outside_serve: result.outsideServe },
     });

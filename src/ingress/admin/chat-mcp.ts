@@ -11,12 +11,14 @@
 import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
 import { ChatMcpBindingSchema } from '../../platform/config/schema-sections.ts';
-import type { FileChat, FileConfig } from '../../platform/config/index.ts';
+import type { DiscordFileChat, FileChat, FileConfig } from '../../platform/config/index.ts';
+import type { HostKind } from '../../platform/im-host/identity.ts';
 import { validateSemantics } from '../../platform/config/semantics.ts';
 import type { SearchProviderRule } from '../../platform/web-search.ts';
 import type { ConfigEdit } from '../../platform/config/write.ts';
 import { AdminQueryError } from './audit/shared.ts';
 import { invalid } from './mcp-servers/shared.ts';
+import { type ConfiguredChatId, fileSection } from './chats.ts';
 
 const ChatMcpBodySchema = Type.Union([
   Type.Object({ mode: Type.Literal('inherit') }, { additionalProperties: false }),
@@ -43,22 +45,18 @@ export function parseChatMcpBody(value: unknown): ChatMcpBody {
 /** `PUT /api/chats/:id/mcp` — replaces only this Chat's binding list. */
 export function updateChatMcp(
   file: FileConfig,
-  id: number,
+  host: HostKind,
+  id: ConfiguredChatId,
   body: ChatMcpBody,
   /** The deployment's registered search providers, as `validateSemantics` needs them. */
   providers: readonly SearchProviderRule[],
 ): ConfigEdit[] {
-  const chats = file.telegram?.chats ?? [];
+  const { section, chats } = fileSection(file, host);
   const index = chats.findIndex((chat) => chat.id === id);
   if (index < 0) {
     throw new AdminQueryError('chat_not_found', `Chat ${id} is not configured in the file`, 404);
   }
-  const section = file.telegram;
-  // A chat was found above, so the section exists; the guard keeps the type honest.
-  if (section === undefined) {
-    throw new AdminQueryError('chat_not_found', `Chat ${id} is not configured in the file`, 404);
-  }
-  const current = chats[index] as FileChat;
+  const current = chats[index] as FileChat | DiscordFileChat;
   const value =
     body.mode === 'inherit' ? undefined : body.mode === 'none' ? [] : body.bindings.map((binding) => ({ ...binding }));
   if (JSON.stringify(current.mcp) === JSON.stringify(value)) {
@@ -70,11 +68,23 @@ export function updateChatMcp(
   const { mcp: _previous, ...rest } = current;
   const candidateChats = [...chats];
   candidateChats[index] = value === undefined ? rest : { ...rest, mcp: value };
-  const candidate: FileConfig = { ...file, telegram: { ...section, chats: candidateChats } };
+  const candidate: FileConfig =
+    section === 'discord'
+      ? {
+          ...file,
+          discord: {
+            ...(file.discord as NonNullable<FileConfig['discord']>),
+            chats: candidateChats as DiscordFileChat[],
+          },
+        }
+      : {
+          ...file,
+          telegram: { ...(file.telegram as NonNullable<FileConfig['telegram']>), chats: candidateChats as FileChat[] },
+        };
   try {
     validateSemantics(candidate, { searchProviders: providers });
   } catch (error) {
     throw invalid(error instanceof Error ? error.message : String(error));
   }
-  return [{ path: ['telegram', 'chats', index, 'mcp'], value }];
+  return [{ path: [section, 'chats', index, 'mcp'], value }];
 }

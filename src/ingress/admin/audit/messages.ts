@@ -1,17 +1,19 @@
 import { and, eq, type SQL, sql } from 'drizzle-orm';
-import { telegramHostSql } from '../../../store/host-scope.ts';
+import { hostsWhere } from '../../../platform/host-profile.ts';
+import { hostKindsSql } from '../../../store/host-scope.ts';
 import { media, mediaAnalyses, messageRevisions, messages, senders } from '../../../store/schema/index.ts';
 import type { Orm } from '../../../store/store.ts';
 import {
   AdminQueryError,
   bit,
+  chatIdentityFields,
   escapeLike,
   idSnapshot,
   type ListQuery,
   MAX_SEARCH_LENGTH,
   num,
   type Page,
-  parseId,
+  parseNativeHostScope,
   parseWindow,
   snapshotCounts,
   snapshotPage,
@@ -21,11 +23,14 @@ import {
 interface MessageListRow {
   readonly id: bigint;
   readonly telegram_message_id: bigint;
+  /** The Discord message id behind the number; NULL on every other host. */
+  readonly discord_message_id: bigint | null;
   readonly telegram_date: string;
   readonly received_at: string;
   readonly visible: bigint;
   readonly sent_by_bot: bigint;
-  readonly telegram_chat_id: bigint;
+  readonly chat_host_kind: string;
+  readonly host_chat_id: bigint;
   readonly chat_type: string;
   readonly chat_title: string | null;
   readonly message_thread_id: bigint;
@@ -36,8 +41,8 @@ interface MessageListRow {
   readonly reply_to_message_id: bigint | null;
   readonly media_group_id: string | null;
   readonly sender_display_name: string | null;
-  readonly sender_telegram_id: bigint | null;
-  readonly sender_telegram_type: string | null;
+  readonly sender_host_id: bigint | null;
+  readonly sender_host_type: string | null;
   readonly sender_username: string | null;
   readonly sender_is_bot: bigint | null;
   readonly revision_count: bigint;
@@ -45,35 +50,81 @@ interface MessageListRow {
 }
 
 /**
- * The message audit surface reports Telegram chats: it renders Telegram chat
- * ids, message ids and sender ids directly. Virtual rooms have none of those,
- * so those queries state the host they speak instead of reading a Telegram id
- * that a virtual row does not have. Invocations are host-neutral and carry the
- * host in their chat summary instead.
+ * The message audit surface reports the chats that have an id of their own: it
+ * renders chat ids, message numbers and sender ids directly. Virtual rooms have
+ * none of those, so these queries state the hosts they speak instead of reading
+ * an id that a virtual row does not have. Invocations are host-neutral and carry
+ * the host in their chat summary instead.
  */
-const TELEGRAM_HOST = telegramHostSql('ch.host_kind');
+const NATIVE_HOSTS = hostKindsSql(
+  'ch.host_kind',
+  hostsWhere((profile) => profile.chatSource === 'config'),
+);
 
 const MESSAGE_FROM = sql`FROM messages m
        JOIN conversations c ON c.id = m.conversation_id
        JOIN chats ch ON ch.id = m.chat_id
        LEFT JOIN message_revisions r ON r.id = m.current_revision_id
-       LEFT JOIN senders sd ON sd.id = r.sender_id`;
+       LEFT JOIN senders sd ON sd.id = r.sender_id
+       LEFT JOIN discord_message_numbers dn ON dn.chat_id = m.chat_id AND dn.message_no = m.message_no`;
 
-const MESSAGE_SELECT = sql`SELECT m.id, m.message_no AS telegram_message_id, m.sent_at AS telegram_date, m.received_at, m.visible, m.sent_by_bot,
-              ch.host_chat_id AS telegram_chat_id, ch.type AS chat_type, ch.title AS chat_title, c.message_thread_id,
+const MESSAGE_SELECT = sql`SELECT m.id, m.message_no AS telegram_message_id, dn.discord_message_id, m.sent_at AS telegram_date, m.received_at, m.visible, m.sent_by_bot,
+              ch.host_kind AS chat_host_kind, ch.host_chat_id, ch.type AS chat_type, ch.title AS chat_title, c.message_thread_id,
               r.revision_no, r.kind, r.text, r.caption, r.reply_to_message_id, r.media_group_id,
-              sd.display_name AS sender_display_name, sd.host_sender_id AS sender_telegram_id,
-              sd.host_sender_type AS sender_telegram_type, sd.username AS sender_username, sd.is_bot AS sender_is_bot,
+              sd.display_name AS sender_display_name, sd.host_sender_id AS sender_host_id,
+              sd.host_sender_type AS sender_host_type, sd.username AS sender_username, sd.is_bot AS sender_is_bot,
               (SELECT COUNT(*) FROM message_revisions mr WHERE mr.message_id = m.id) AS revision_count,
               (SELECT COUNT(*) FROM media md WHERE md.revision_id = m.current_revision_id) AS media_count
        ${MESSAGE_FROM}`;
 
+/**
+ * The number a message carries and where it is frozen: `telegram_message_id` is
+ * Telegram's own id and stays null on any other host, whose number is
+ * `message_no` (the chat's own count), with the platform's id beside it when the
+ * host has one distinct from the number.
+ */
+function messageNumbers(row: MessageListRow): Record<string, string | null> {
+  const number = row.telegram_message_id.toString();
+  return {
+    telegram_message_id: row.chat_host_kind === 'telegram' ? number : null,
+    message_no: number,
+    ...(row.discord_message_id === null ? {} : { discord_message_id: row.discord_message_id.toString() }),
+  };
+}
+
+function messageChat(row: MessageListRow): Record<string, unknown> {
+  return {
+    ...chatIdentityFields(row.chat_host_kind, row.host_chat_id),
+    type: row.chat_type,
+    title: row.chat_title,
+    message_thread_id: Number(row.message_thread_id),
+  };
+}
+
+/** The frozen `telegram_*` pair holds a Telegram sender only; the host's own id and kind travel beside it. */
+function senderIdentity(
+  hostKind: string,
+  hostId: bigint | null,
+  hostType: string | null,
+): Record<string, string | null> {
+  const telegram = hostKind === 'telegram';
+  return {
+    telegram_id: telegram ? (hostId?.toString() ?? null) : null,
+    telegram_type: telegram ? hostType : null,
+    host_sender_id: hostId?.toString() ?? null,
+    host_sender_type: hostType,
+  };
+}
+
 export function listMessages(orm: Orm, query: ListQuery): Page<Record<string, unknown>> {
   const window = parseWindow(query);
   const snapshot = idSnapshot(orm, messages.id, sql`m.id`, query.as_of);
-  const conditions: SQL[] = [TELEGRAM_HOST];
-  if (query.chat !== undefined && query.chat !== null && query.chat.length > 0) {
-    conditions.push(sql`ch.host_chat_id = ${parseId(query.chat, 'chat')}`);
+  const conditions: SQL[] = [NATIVE_HOSTS];
+  // Telegram's chats unless `?host=` names another host; `?chat=` is a chat of that host.
+  const scope = parseNativeHostScope(query);
+  conditions.push(sql`ch.host_kind = ${scope.hostKind}`);
+  if (scope.hostChatId !== undefined) {
+    conditions.push(sql`ch.host_chat_id = ${scope.hostChatId}`);
   }
   if (query.search !== undefined && query.search !== null && query.search.length > 0) {
     if (query.search.length > MAX_SEARCH_LENGTH) {
@@ -91,17 +142,12 @@ export function listMessages(orm: Orm, query: ListQuery): Page<Record<string, un
   );
   const items = rows.map((row) => ({
     id: row.id.toString(),
-    telegram_message_id: row.telegram_message_id.toString(),
+    ...messageNumbers(row),
     telegram_date: row.telegram_date,
     received_at: row.received_at,
     visible: bit(row.visible),
     sent_by_bot: bit(row.sent_by_bot),
-    chat: {
-      telegram_chat_id: row.telegram_chat_id.toString(),
-      type: row.chat_type,
-      title: row.chat_title,
-      message_thread_id: Number(row.message_thread_id),
-    },
+    chat: messageChat(row),
     revision_no: num(row.revision_no),
     kind: row.kind,
     text: row.text,
@@ -113,8 +159,7 @@ export function listMessages(orm: Orm, query: ListQuery): Page<Record<string, un
         ? null
         : {
             display_name: row.sender_display_name,
-            telegram_id: row.sender_telegram_id?.toString() ?? null,
-            telegram_type: row.sender_telegram_type,
+            ...senderIdentity(row.chat_host_kind, row.sender_host_id, row.sender_host_type),
             username: row.sender_username,
             is_bot: bit(row.sender_is_bot),
           },
@@ -125,9 +170,7 @@ export function listMessages(orm: Orm, query: ListQuery): Page<Record<string, un
 }
 
 export function getMessage(orm: Orm, id: bigint): Record<string, unknown> | null {
-  const message = orm
-    .all<MessageListRow>(sql`${MESSAGE_SELECT} WHERE m.id = ${id} AND ${telegramHostSql('ch.host_kind')}`)
-    .at(0);
+  const message = orm.all<MessageListRow>(sql`${MESSAGE_SELECT} WHERE m.id = ${id} AND ${NATIVE_HOSTS}`).at(0);
   if (message === undefined) {
     return null;
   }
@@ -145,8 +188,8 @@ export function getMessage(orm: Orm, id: bigint): Record<string, unknown> | null
       serviceJson: messageRevisions.serviceJson,
       createdAt: messageRevisions.createdAt,
       senderDisplayName: senders.displayName,
-      senderTelegramId: senders.hostSenderId,
-      senderTelegramType: senders.hostSenderType,
+      senderHostId: senders.hostSenderId,
+      senderHostType: senders.hostSenderType,
       senderUsername: senders.username,
     })
     .from(messageRevisions)
@@ -178,17 +221,12 @@ export function getMessage(orm: Orm, id: bigint): Record<string, unknown> | null
     .all();
   return {
     id: message.id.toString(),
-    telegram_message_id: message.telegram_message_id.toString(),
+    ...messageNumbers(message),
     telegram_date: message.telegram_date,
     received_at: message.received_at,
     visible: bit(message.visible),
     sent_by_bot: bit(message.sent_by_bot),
-    chat: {
-      telegram_chat_id: message.telegram_chat_id.toString(),
-      type: message.chat_type,
-      title: message.chat_title,
-      message_thread_id: Number(message.message_thread_id),
-    },
+    chat: messageChat(message),
     revisions: revisionRows.map((row) => ({
       id: row.id.toString(),
       revision_no: Number(row.revisionNo),
@@ -206,8 +244,7 @@ export function getMessage(orm: Orm, id: bigint): Record<string, unknown> | null
           ? null
           : {
               display_name: row.senderDisplayName,
-              telegram_id: row.senderTelegramId?.toString() ?? null,
-              telegram_type: row.senderTelegramType,
+              ...senderIdentity(message.chat_host_kind, row.senderHostId, row.senderHostType),
               username: row.senderUsername,
             },
     })),

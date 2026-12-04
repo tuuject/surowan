@@ -14,7 +14,8 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     path: 'invocations',
     cli: false,
     params: ['chat', 'state', 'host', 'model', 'search', 'at', 'from', 'to', 'limit', 'offset', 'as-of=as_of'],
-    summary: 'List invocations, optionally filtered by chat, state, host, model, message search or time',
+    summary:
+      'List invocations, optionally filtered by chat, state, host, model, message search or time; chat is a chat id of host (Telegram when none is named)',
   },
   {
     command: 'invocation show',
@@ -170,8 +171,8 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'context list',
     method: 'GET',
     path: 'contexts',
-    params: ['chat', 'limit', 'offset', 'as-of=as_of'],
-    summary: 'List Conversation Contexts',
+    params: ['chat', 'host', 'limit', 'offset', 'as-of=as_of'],
+    summary: 'List Conversation Contexts of one host (Telegram unless host is given)',
   },
   {
     command: 'context show',
@@ -184,8 +185,8 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'message list',
     method: 'GET',
     path: 'messages',
-    params: ['chat', 'search', 'limit', 'offset', 'as-of=as_of'],
-    summary: 'List stored Telegram messages',
+    params: ['chat', 'host', 'search', 'limit', 'offset', 'as-of=as_of'],
+    summary: 'List stored messages of one host (Telegram unless host is given)',
   },
   {
     command: 'message show',
@@ -205,7 +206,7 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'alarm list',
     method: 'GET',
     path: 'alarms',
-    params: ['state', 'chat', 'target', 'limit', 'offset', 'as-of=as_of'],
-    summary: 'List Alarm projections of long-running tasks',
+    params: ['state', 'chat', 'host', 'target', 'limit', 'offset', 'as-of=as_of'],
+    summary: 'List Alarm projections of long-running tasks; chat is a chat id of host (Telegram when none is named)',
   },
 ];

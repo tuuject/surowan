@@ -70,9 +70,10 @@ test('the group-memory list names the host of every row and filters a chat withi
     ((await (await f.call(`/group-memories?${query}`)).json()) as { items: MemoryItem[] }).items.map(
       (item) => item.summary,
     );
-  // A legacy client never sends a host: its chat filter keeps meaning a Telegram chat, which a Snowflake is not.
+  // A legacy client never sends a host: its chat filter keeps meaning a Telegram chat, read as it always was, so
+  // a Snowflake is merely a Telegram id nothing has (not an error, and never the Discord channel).
   expect(await names('chat=123456789')).toEqual(['telegram event']);
-  expect((await f.call(`/group-memories?chat=${TEST_DISCORD_CHANNEL_ID}`)).status).toBe(400);
+  expect(await names(`chat=${TEST_DISCORD_CHANNEL_ID}`)).toEqual([]);
   expect(await names(`chat=${TEST_DISCORD_CHANNEL_ID}&host=discord`)).toEqual(['discord event']);
   expect(await names('host=discord')).toEqual(['discord event']);
   expect((await f.call('/group-memories?host=irc')).status).toBe(400);

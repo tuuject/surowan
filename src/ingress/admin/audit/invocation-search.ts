@@ -1,13 +1,13 @@
 import { type SQL, sql } from 'drizzle-orm';
-import type { RawConfig } from '../../../platform/config/index.ts';
+import { type RawConfig, resolveChatConfig } from '../../../platform/config/index.ts';
 import {
   MessageTimeError,
   type MessageTimeOptions,
   parseMessageTimeInstant,
   parseMessageTimeWindow,
 } from '../../../platform/message-time.ts';
+import { type HostKind, parseHostKind } from '../../../platform/im-host/identity.ts';
 import { telegramHostSql } from '../../../store/host-scope.ts';
-import { configuredTelegramChat } from '../chat-ref.ts';
 import type { Orm } from '../../../store/store.ts';
 import {
   AdminQueryError,
@@ -16,7 +16,7 @@ import {
   MAX_PAYLOAD_PREVIEW_LENGTH,
   MAX_SEARCH_LENGTH,
   optionalFilter,
-  parseId,
+  parseConfiguredChatFilter,
 } from './shared.ts';
 
 /** Keyword/time searches report only the first few matching messages per invocation. */
@@ -127,9 +127,11 @@ function resolveFilterTimezone(orm: Orm, query: ListQuery, config: RawConfig | u
   if (config === undefined) {
     return undefined;
   }
-  const chat = optionalFilter(query.chat);
-  if (chat !== undefined) {
-    const chatTimezone = configuredTelegramChat(config, orm, parseId(chat, 'chat'))?.timezone;
+  if (optionalFilter(query.chat) !== undefined) {
+    // The chat is read under the host the query names (Telegram when none), so a
+    // Discord channel's own timezone applies and a Telegram id never resolves one.
+    const chat = parseConfiguredChatFilter(query);
+    const chatTimezone = chat === undefined ? undefined : resolveChatConfig(config, orm, chat)?.timezone;
     if (chatTimezone !== undefined && chatTimezone.length > 0) {
       return chatTimezone;
     }
@@ -256,13 +258,13 @@ export function loadMatchedMessages(
        WHERE mm.rank_no <= ${BigInt(MAX_MATCHED_MESSAGES)}
        ORDER BY mm.invocation_id, mm.rank_no`,
   );
+  const hosts = invocationHosts(orm, invocationIds);
   for (const row of rows) {
     const key = row.invocation_id.toString();
     const messages = byInvocation.get(key) ?? [];
     messages.push({
       source: row.source,
-      telegram_message_id: row.telegram_message_id === null ? null : row.telegram_message_id.toString(),
-      room_seq: row.room_seq === null ? null : row.room_seq.toString(),
+      ...matchedMessageNumbers(hosts.get(key), row),
       telegram_send_id: row.telegram_send_id === null ? null : row.telegram_send_id.toString(),
       at: row.at,
       text: row.text === null ? null : row.text.slice(0, MAX_PAYLOAD_PREVIEW_LENGTH),
@@ -270,4 +272,41 @@ export function loadMatchedMessages(
     byInvocation.set(key, messages);
   }
   return byInvocation;
+}
+
+/** The host each invocation ran on: one invocation belongs to one conversation, so to one host. */
+function invocationHosts(orm: Orm, invocationIds: readonly bigint[]): Map<string, HostKind> {
+  const rows = orm.all<{ id: bigint; host_kind: string }>(
+    sql`SELECT i.id, c.host_kind FROM invocations i
+        JOIN conversations v ON v.id = i.conversation_id JOIN chats c ON c.id = v.chat_id
+        WHERE i.id IN (${sql.join(
+          invocationIds.map((id) => sql`${id}`),
+          sql`, `,
+        )})`,
+  );
+  return new Map(rows.map((row) => [row.id.toString(), parseHostKind(row.host_kind)]));
+}
+
+/**
+ * The message-number fields of one matched message. Telegram and Playground keep
+ * the frozen pair (`telegram_message_id`, `room_seq`) exactly as they were; a
+ * host with a numbering of its own leaves both null and says what the number is
+ * in `message_no`, with the host beside it, so a Discord number is never read as
+ * a Telegram message id.
+ */
+function matchedMessageNumbers(host: HostKind | undefined, row: MatchedMessageRow): Record<string, string | null> {
+  const telegramMessageId = row.telegram_message_id === null ? null : row.telegram_message_id.toString();
+  const roomSeq = row.room_seq === null ? null : row.room_seq.toString();
+  switch (host) {
+    case 'discord':
+      return { telegram_message_id: null, room_seq: null, host_kind: host, message_no: telegramMessageId ?? roomSeq };
+    case 'telegram':
+    case 'playground':
+    case undefined:
+      return { telegram_message_id: telegramMessageId, room_seq: roomSeq };
+    default: {
+      const unreachable: never = host;
+      return unreachable;
+    }
+  }
 }

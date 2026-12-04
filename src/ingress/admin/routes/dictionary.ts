@@ -38,7 +38,7 @@ import {
   requiredRevision,
   revisionRequired,
 } from '../http.ts';
-import { AdminQueryError, DEFAULT_ADMIN_HOST, parseHostChatId, parseHostFilter } from '../audit/shared.ts';
+import { AdminQueryError, DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../audit/shared.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
 
 /**
@@ -120,10 +120,20 @@ export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
       return json({ error: 'dictionary_unavailable', message: 'Configuration reloading is not wired' }, 503);
     }
     const chatParam = url.searchParams.get('chat');
-    const host = parseHostFilter(url.searchParams.get('host')) ?? DEFAULT_ADMIN_HOST;
+    const hostParam = parseHostFilter(url.searchParams.get('host'));
+    const host = hostParam ?? DEFAULT_ADMIN_HOST;
     let chatId: bigint | null = null;
     if (chatParam !== null && chatParam.length > 0) {
-      chatId = parseHostChatId(host, chatParam, 'chat');
+      // A Telegram client keeps the grammar and the message it always had; a Snowflake is read as one.
+      chatId = parseHostChatIdOr(host, chatParam, 'chat', (value) => {
+        if (!/^-?[1-9][0-9]{0,15}$/.test(value)) {
+          throw new AdminQueryError('invalid_chat', 'chat must be a Telegram chat ID');
+        }
+        return BigInt(value);
+      });
+    } else if (hostParam !== undefined) {
+      // A host names the chat's host; without a chat the request would silently mean the global setting.
+      throw new AdminQueryError('invalid_chat', 'chat is required when host is given');
     }
     if (request.method === 'GET') {
       const { loaded, revision } = await readConfigFile(reloader, secrets);
