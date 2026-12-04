@@ -9,6 +9,26 @@
       "computedHash": "7b39aa95fccbfdd32d012073fd3f9dce65f08a7e27b457175a8976677e327b32",
       "via": "."
     },
+    "surowan-dev-bake-product-knowledge": {
+      "source": "./skills",
+      "sourceType": "local",
+      "computedHash": "3379dfe549cad0e5d34983c6e49d6f9887491dff3dd7b807acb5502a166129a3"
+    },
+    "surowan-dev-deploy-production": {
+      "source": "./skills",
+      "sourceType": "local",
+      "computedHash": "f16f39b6e040ca1e94a5db27257aefe73ad2254f0a51df7e61a776bf55984a55"
+    },
+    "surowan-mcp": {
+      "source": "./skills",
+      "sourceType": "local",
+      "computedHash": "b677d375f8e6228e3405ab06ac84135bb46684b5fa8b6187973f08549b4a4f85"
+    },
+    "surowan-utils": {
+      "source": "./skills",
+      "sourceType": "local",
+      "computedHash": "598d811a763bc7ab3802d8d4ead5ffcce3e052ae46cbed89d788a202f2c18fa0"
+    },
     "tuu-agent-doc-antirot": {
       "source": "tuuject/skills",
       "ref": "v0.4.0",

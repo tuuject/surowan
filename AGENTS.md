@@ -45,7 +45,7 @@ surowan/
 │   ├── manual/             # 构建期生成的用户手册包（gitignored，scripts/manual-prepare.ts；Agent 经 list_documents/read_document 读取）
 │   └── system-resources/   # 随 runtime 发布的 system:/// 只读资源树（System Skills）
 ├── test/                   # vitest 行为测试与 MCP fixture
-├── scripts/                # 维护脚本与常驻工具（audit/、docs/、manual-prepare、skills-sync、git-hooks、file-token-limit、npm-release 等；直连 better-sqlite3，不属于业务层）
+├── scripts/                # 维护脚本与常驻工具（audit/、docs/、manual-prepare、git-hooks、file-token-limit、npm-release 等；直连 better-sqlite3，不属于业务层）
 ├── skills/                 # Coding Agent Skill 源（不是 Bot 的 System Skill）：`surowan-dev-*` 用于开发本仓库，`surowan-mcp`/`surowan-utils` 供外部 Agent 操作实例（随镜像发布，`/mcp` 读取 `surowan-mcp`）；`npx skills add tuuject/surowan` 可直接安装
 ├── apps/admin-next/        # Vite + React + Koi (Panda CSS) Admin Panel 前端（纯静态 SPA）
 ├── apps/docs/              # Rspress 中文官网与用户指南（独立静态站）
