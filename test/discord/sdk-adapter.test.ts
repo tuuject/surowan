@@ -277,3 +277,41 @@ test('a message POST aborted in flight, or to an unreachable Discord, is classif
     outcomeUnknown: true,
   });
 });
+
+test('the interaction routes are authorized by the interaction token in the URL, never by the bot token', async () => {
+  const requests: { method: string; url: string; authorization: string | null; body: unknown }[] = [];
+  const app = new Hono();
+  app.all('*', async (context) => {
+    const text = await context.req.raw.clone().text();
+    requests.push({
+      method: context.req.method,
+      url: new URL(context.req.url).pathname,
+      authorization: context.req.header('authorization') ?? null,
+      body: text.length === 0 ? null : JSON.parse(text),
+    });
+    return new Response(null, { status: 204 });
+  });
+  const { server, port } = await startFixtureServer((request) => app.fetch(request));
+  servers.push(server);
+  const link = createDiscordLink('bot-token-value', { rest: { api: `http://127.0.0.1:${port}/api` } });
+  const lock = { parse: [] } as const;
+
+  await link.transport.respondToInteraction('77', 'tok-1', { type: 5 }, undefined);
+  await link.transport.editInteractionResponse('55', 'tok-1', { content: 'answer', allowed_mentions: lock }, undefined);
+  await link.transport.deleteInteractionResponse('55', 'tok-1', undefined);
+  await link.transport.createInteractionFollowup(
+    '55',
+    'tok-1',
+    { content: 'private', flags: 64, allowed_mentions: lock },
+    undefined,
+  );
+
+  expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+    'POST /api/v10/interactions/77/tok-1/callback',
+    'PATCH /api/v10/webhooks/55/tok-1/messages/%40original',
+    'DELETE /api/v10/webhooks/55/tok-1/messages/%40original',
+    'POST /api/v10/webhooks/55/tok-1',
+  ]);
+  expect(requests.every((request) => request.authorization === null)).toBe(true);
+  expect(requests[3]?.body).toEqual({ content: 'private', flags: 64, allowed_mentions: { parse: [] } });
+});

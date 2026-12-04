@@ -157,7 +157,11 @@ export interface FixtureOptions {
   /** Observes the readiness gate closing after a transition. */
   readonly onSettled?: () => void;
   /** Builds the event handler a connected instance gets, over the channel directory of its session. */
-  readonly createEvents?: (me: DiscordIdentity, channels: DiscordChannelDirectory) => DiscordEventHandler;
+  readonly createEvents?: (
+    me: DiscordIdentity,
+    channels: DiscordChannelDirectory,
+    lifetime: AbortSignal,
+  ) => DiscordEventHandler;
   /**
    * Replaces parts of every link's REST transport with a fake of the test's own.
    * The token check is not replaceable: it is the counted, queued `user` behavior.
@@ -261,6 +265,8 @@ export function buildManagerHarness(parts: ManagerParts, options: FixtureOptions
           registerCommands: () => Promise.resolve(),
           respondToInteraction: () => Promise.resolve(),
           editInteractionResponse: () => Promise.resolve(),
+          deleteInteractionResponse: () => Promise.resolve(),
+          createInteractionFollowup: () => Promise.resolve(),
           ...options.transport,
         } satisfies DiscordTransport,
       };
@@ -284,10 +290,10 @@ export function buildManagerHarness(parts: ManagerParts, options: FixtureOptions
   };
   const manager = new DiscordConnectionManager(managerOptions);
   const hooks: DiscordConnectionHooks = {
-    createEvents: (me, channels) => {
+    createEvents: (me, channels, lifetime) => {
       identities.push(me);
       return (
-        options.createEvents?.(me, channels) ?? {
+        options.createEvents?.(me, channels, lifetime) ?? {
           messageCreate: () => undefined,
           messageUpdate: () => undefined,
           interactionCreate: () => undefined,

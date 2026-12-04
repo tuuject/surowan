@@ -404,7 +404,7 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
   // instance so a replaced token gets a handler that knows its own bot. There is
   // no catch-up: what arrived while the process was down is not recovered.
   const discordStarted = discordConnection.start({
-    createEvents: (me, channels) =>
+    createEvents: (me, channels, lifetime) =>
       createDiscordEventHandler({
         store,
         configStore,
@@ -422,6 +422,8 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
         // leaves by whichever Discord connection is current when it is ready.
         commands,
         transport: () => discord.transport(),
+        lifetime,
+        redact: (text) => secrets.redact(text),
       }),
   });
   // Both connections open their first attempt side by side, so a slow Discord

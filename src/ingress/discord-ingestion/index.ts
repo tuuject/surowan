@@ -24,7 +24,7 @@ import { allocateDiscordMessageNo, discordMessageNoOf, recordDiscordChatGuild } 
 import { chats, messageRevisions, messages } from '../../store/schema/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { InboundIntake, type IntakeResult } from '../intake/index.ts';
-import { DISCORD_INGESTION_HOST_KIND, upsertDiscordChat } from './chat.ts';
+import { DISCORD_INGESTION_HOST_KIND, isConversationChannelType, upsertDiscordChat } from './chat.ts';
 import { isBotAuthor, isConversationMessage, toInboundMessage } from './messages.ts';
 import { parseGatewayMessage } from './payload.ts';
 
@@ -41,18 +41,9 @@ export interface DiscordBotRef {
   readonly username: string | null;
 }
 
-/**
- * Discord's channel types that hold a conversation: a guild text channel and an
- * announcement channel (an ordinary text channel whose messages can be followed;
- * the bot posts and replies in it exactly as in a text channel). Threads, forum
- * posts, voice channels and the rest are not Phase 1 conversations.
- */
-const GUILD_TEXT_CHANNEL = 0;
-const GUILD_ANNOUNCEMENT_CHANNEL = 5;
-
-/** Whether Discord's channel type is one a conversation can live in. */
+/** An unknown channel is not a conversation yet: ingestion waits for the Gateway to list it. */
 function isConversationChannel(type: number | undefined): boolean {
-  return type === GUILD_TEXT_CHANNEL || type === GUILD_ANNOUNCEMENT_CHANNEL;
+  return type !== undefined && isConversationChannelType(type);
 }
 
 export class DiscordIngestion {

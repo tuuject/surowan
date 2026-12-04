@@ -183,12 +183,18 @@ export interface Chain extends ConnectionFixture {
   readonly reloader: ConfigReloader;
   /** Delivers `INTERACTION_CREATE` and waits until the bot has finished answering it. */
   interact(interaction: GatewayInteractionCreateDispatchData): Promise<void>;
+  /** Delivers `INTERACTION_CREATE` and waits only until it is acknowledged; the command behind it may still run. */
+  acknowledge(interaction: GatewayInteractionCreateDispatchData): Promise<void>;
+  /** Waits for every command already acknowledged to be answered. */
+  settled(): Promise<void>;
   /** Delivers `MESSAGE_CREATE` through the Gateway and the connection's event queue. */
   create(message: GatewayMessageCreateDispatchData): Promise<void>;
   /** Delivers `MESSAGE_UPDATE` through the Gateway and the connection's event queue. */
   update(message: GatewayMessageCreateDispatchData): Promise<void>;
-  /** Waits until every event delivered so far has been handled. */
+  /** Waits until every event delivered so far has been handled, and the commands behind them answered. */
   drain(): Promise<void>;
+  /** Every time the handler asked the scheduler to look at new work. */
+  readonly wakes: number[];
   /** Turns the due bucket(s) into invocations as the Scheduler would once the window (15 s) has passed. */
   due(from: Date, afterMs?: number): bigint[];
   /** Runs one invocation against scripted model responses and returns its outcome. */
@@ -258,7 +264,9 @@ export async function openChain(
     models: [{ id: 'agent-model', input: ['text', 'image'], contextWindow: 200_000, maxTokens: 32_768 }],
   });
   let ingestion: DiscordIngestion | undefined;
-  const answering: Promise<void>[] = [];
+  const waiters: (() => void)[] = [];
+  const wakes: number[] = [];
+  let settledCommands: () => Promise<void> = () => Promise.resolve();
   const fixture = await openConnectionFixture({
     ...options,
     transport: {
@@ -267,11 +275,13 @@ export async function openChain(
       registerCommands: rest.registerCommands,
       respondToInteraction: rest.respondToInteraction,
       editInteractionResponse: rest.editInteractionResponse,
+      deleteInteractionResponse: rest.deleteInteractionResponse,
+      createInteractionFollowup: rest.createInteractionFollowup,
       ...options.transport,
     },
     // Built from the identity the session reported, exactly as the composition
     // root does, so a replaced token gets a handler that knows its own bot.
-    createEvents: (me, channels) => {
+    createEvents: (me, channels, lifetime) => {
       ingestion = new DiscordIngestion(
         fixture.store,
         fixture.configStore,
@@ -283,18 +293,30 @@ export async function openChain(
         configStore: fixture.configStore,
         ingestion,
         host,
-        wake: () => undefined,
+        wake: () => wakes.push(Date.now()),
         syncChannels: () => fixture.manager.syncChannels(),
         commands,
         transport: () => fixture.holder.transport(),
+        lifetime,
+        redact: (text) => fixture.secrets.redact(text),
       });
+      // One waiter per dispatched event, taken in the order the connection's
+      // queue hands events over: a test waits for exactly its own event, however
+      // many are queued ahead of it, and never for a fixed number of turns.
+      const handled = async (call: () => void | Promise<void>): Promise<void> => {
+        const waiter = waiters.shift();
+        try {
+          await call();
+        } finally {
+          waiter?.();
+        }
+      };
+      settledCommands = () => handler.settled?.() ?? Promise.resolve();
       return {
-        ...handler,
-        interactionCreate: (interaction) => {
-          const answered = Promise.resolve(handler.interactionCreate(interaction));
-          answering.push(answered);
-          return answered;
-        },
+        messageCreate: (message) => handled(() => handler.messageCreate(message)),
+        messageUpdate: (message) => handled(() => handler.messageUpdate(message)),
+        interactionCreate: (interaction) => handled(() => handler.interactionCreate(interaction)),
+        settled: () => settledCommands(),
       };
     },
   });
@@ -375,12 +397,27 @@ export async function openChain(
     return ingestion;
   };
   let delivered = 0;
-  const dispatch = (
+  const pendingDispatches: Promise<void>[] = [];
+  /** Delivers one event and resolves when the connection's handler has finished with it. */
+  const dispatchAndWait = async (
     t: 'MESSAGE_CREATE' | 'MESSAGE_UPDATE' | 'INTERACTION_CREATE',
     d: GatewayMessageCreateDispatchData | GatewayInteractionCreateDispatchData,
-  ): void => {
+  ): Promise<void> => {
     delivered += 1;
+    let release: () => void = () => undefined;
+    const done = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    waiters.push(release);
+    pendingDispatches.push(done);
     link.gateway.emit({ kind: 'dispatch', payload: { t, d, op: 0, s: delivered } as never });
+    // An event the connection drops before its handler (a stopped instance) never fires its waiter.
+    await Promise.race([
+      done,
+      new Promise<void>((_resolve, reject) =>
+        setTimeout(() => reject(new Error(`the ${t} event was never handled`)), 5_000).unref(),
+      ),
+    ]);
   };
   const chain: Chain = {
     ...fixture,
@@ -395,25 +432,24 @@ export async function openChain(
     commands,
     reloader,
     interact: async (interaction) => {
-      dispatch('INTERACTION_CREATE', interaction);
-      await chain.drain();
-      await Promise.all(answering);
+      // Acknowledged first, then answered behind the acknowledgement: wait for both.
+      await dispatchAndWait('INTERACTION_CREATE', interaction);
+      await settledCommands();
     },
+    acknowledge: (interaction) => dispatchAndWait('INTERACTION_CREATE', interaction),
+    settled: () => settledCommands(),
     create: async (message) => {
-      dispatch('MESSAGE_CREATE', message);
-      await chain.drain();
+      await dispatchAndWait('MESSAGE_CREATE', message);
     },
     update: async (message) => {
-      dispatch('MESSAGE_UPDATE', message);
-      await chain.drain();
+      await dispatchAndWait('MESSAGE_UPDATE', message);
     },
+    wakes,
     drain: async () => {
-      // The instance runs handler calls one after another on its own promise
-      // queue, and the handler itself is synchronous: a few turns of the event
-      // loop are enough for everything delivered so far to have been handled.
-      for (let turn = 0; turn < 5; turn += 1) {
-        await new Promise((resolve) => setImmediate(resolve));
-      }
+      // Whatever was delivered has been handled once its own waiter fired; the
+      // commands behind an acknowledgement are waited for on their own.
+      await Promise.all(pendingDispatches);
+      await settledCommands();
     },
     due: (from, afterMs = 20_000) => core.scheduler.processDue(new Date(from.getTime() + afterMs)),
     run: async (invocationId, responses) => {

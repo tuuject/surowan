@@ -37,7 +37,12 @@ export interface DiscordConnectionHooks {
    * and reads the channel directory of its own session (what Discord says each
    * channel is).
    */
-  readonly createEvents: (me: DiscordIdentity, channels: DiscordChannelDirectory) => DiscordEventHandler;
+  readonly createEvents: (
+    me: DiscordIdentity,
+    channels: DiscordChannelDirectory,
+    /** Ends when this instance stops: work an event started must not begin after it. */
+    lifetime: AbortSignal,
+  ) => DiscordEventHandler;
 }
 
 /** One live bot connection: everything a running instance owns. */
@@ -47,6 +52,8 @@ export interface RunningDiscord {
   readonly link: DiscordLink;
   readonly events: DiscordEventHandler;
   readonly channels: DiscordChannelDirectory;
+  /** Aborted when this instance stops (its Gateway closes, its token is replaced or removed, the process shuts down). */
+  readonly lifetime: AbortController;
   /** Orders handler calls: an asynchronous handler never interleaves with the next event. */
   queue: Promise<void>;
   stopped: boolean;

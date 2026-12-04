@@ -7,7 +7,7 @@ import type {
   ConfigErrorCode,
   ConfiguredChatTarget,
 } from '../../../platform/config/write.ts';
-import { MAX_SQLITE_ROW_ID } from '../../../platform/host-profile.ts';
+import { hostExecutionProfile, MAX_SQLITE_ROW_ID } from '../../../platform/host-profile.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
@@ -172,7 +172,11 @@ export async function writeChatUserIgnored(
   }
   const id = ignoredEntry(section, userId);
   if (id === undefined) {
-    return ctx.reject('config_invalid', `Invalid ${target.hostKind} user ID: ${userId}`, 'config_write_failed');
+    return ctx.reject(
+      'config_invalid',
+      `Invalid ${hostExecutionProfile(target.hostKind).wording.platform} user ID: ${userId}`,
+      'config_write_failed',
+    );
   }
   if (!runningChats(ctx, section).some((chat) => chat.id === target.configuredChatId)) {
     return ctx.reject(

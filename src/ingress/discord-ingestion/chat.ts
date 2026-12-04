@@ -17,6 +17,20 @@ import type { BusinessStore } from '../../store/store.ts';
 export const DISCORD_INGESTION_HOST_KIND = 'discord' satisfies HostKind;
 
 /**
+ * Discord's channel types that hold a conversation: a guild text channel and an
+ * announcement channel (an ordinary text channel whose messages can be followed;
+ * the bot posts and replies in it exactly as in a text channel). Threads, forum
+ * posts, voice channels and the rest are not Phase 1 conversations.
+ */
+const GUILD_TEXT_CHANNEL = 0;
+const GUILD_ANNOUNCEMENT_CHANNEL = 5;
+
+/** Whether Discord's channel type is one a conversation can live in. */
+export function isConversationChannelType(type: number): boolean {
+  return type === GUILD_TEXT_CHANNEL || type === GUILD_ANNOUNCEMENT_CHANNEL;
+}
+
+/**
  * The Chat row of a configured channel, created on first contact. The caller
  * has already established that the channel is configured.
  */

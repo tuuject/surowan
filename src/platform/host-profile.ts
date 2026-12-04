@@ -49,6 +49,15 @@ export interface HostCommandWording {
   readonly accountId: string;
   /** Where `/cut_topic` cuts: a host with a command message cuts at it, one without cuts at the present. */
   readonly cutPoint: string;
+  /**
+   * How much a configuration command's reply says about the configuration it
+   * applied. `detailed` lists every other change the same apply carried in from
+   * the file and the reason a write failed; `counted` reports other changes as a
+   * number only and answers a failure with a generic notice, keeping the detail
+   * for the operator's log. A host whose replies can be seen by every member of a
+   * channel needs the second: the file may name other chats and prompt paths.
+   */
+  readonly configReplies: 'detailed' | 'counted';
 }
 
 /** One stored sender row, as a host names it to the model. */
@@ -194,7 +203,7 @@ export const TELEGRAM_PROFILE: HostExecutionProfile = {
     memberProfileNote:
       'Telegram reports standing and a custom title only while the bot is an administrator, and a bio only in a private chat; the newest profile photo comes back as an attached image.',
   },
-  commandWording: { accountId: 'Telegram 数字 ID', cutPoint: '此消息' },
+  commandWording: { accountId: 'Telegram 数字 ID', cutPoint: '此消息', configReplies: 'detailed' },
 };
 
 export const PLAYGROUND_PROFILE: HostExecutionProfile = {
@@ -242,7 +251,7 @@ export const PLAYGROUND_PROFILE: HostExecutionProfile = {
       'A room knows only the display name, role and join time it was created with; there are no avatars or bios.',
   },
   // A room runs no bot commands; the wording is Telegram's, like its send tools'.
-  commandWording: { accountId: 'Telegram 数字 ID', cutPoint: '此消息' },
+  commandWording: { accountId: 'Telegram 数字 ID', cutPoint: '此消息', configReplies: 'detailed' },
 };
 
 export const DISCORD_PROFILE: HostExecutionProfile = {
@@ -295,7 +304,7 @@ export const DISCORD_PROFILE: HostExecutionProfile = {
       'Discord reports the server nickname, username, whether the member is a bot and the join time; there is no bio, title or standing, and the avatar comes back as an attached image.',
   },
   // A slash command is not a message: it cuts at the latest number the channel has handed out.
-  commandWording: { accountId: 'Discord 用户 ID', cutPoint: '此刻' },
+  commandWording: { accountId: 'Discord 用户 ID', cutPoint: '此刻', configReplies: 'counted' },
 };
 
 const PROFILES: Record<HostKind, HostExecutionProfile> = {

@@ -32,15 +32,21 @@ export interface DiscordEventHandlerDeps {
   readonly commands: BotCommandService;
   /** The REST transport of the connection of the moment; the answer to a command leaves through it. */
   readonly transport: () => DiscordTransport | undefined;
+  /** Ends when the connection this handler belongs to stops. */
+  readonly lifetime: AbortSignal;
+  /** Masks anything the process knows to be secret in a line that is about to be logged. */
+  readonly redact: (text: string) => string;
 }
 
 export function createDiscordEventHandler(deps: DiscordEventHandlerDeps): DiscordEventHandler {
-  const answerCommand = createInteractionHandler({
+  const interactions = createInteractionHandler({
     edge: new DiscordCommandEdge(deps.store, deps.configStore, deps.commands),
     commands: deps.commands,
     transport: deps.transport,
     wake: deps.wake,
     syncChannels: deps.syncChannels,
+    lifetime: deps.lifetime,
+    redact: deps.redact,
   });
   const after = (result: IngestResult, dispatch: 'MESSAGE_CREATE' | 'MESSAGE_UPDATE'): void => {
     if (result.malformed === true) {
@@ -68,6 +74,7 @@ export function createDiscordEventHandler(deps: DiscordEventHandlerDeps): Discor
   return {
     messageCreate: (message) => after(deps.ingestion.ingest(message), 'MESSAGE_CREATE'),
     messageUpdate: (message) => after(deps.ingestion.update(message), 'MESSAGE_UPDATE'),
-    interactionCreate: answerCommand,
+    interactionCreate: interactions.handle,
+    settled: interactions.settled,
   };
 }

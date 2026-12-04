@@ -221,6 +221,19 @@ test('file reloads immediately update ignored users for realtime and catch-up in
   }
 });
 
+test('an invalid Telegram user ID is refused under the display name Telegram always had', async () => {
+  const fixture = await setup();
+  try {
+    expect(await fixture.reloader.setChatUserIgnored(telegramChat(CHAT_ID), 0n, true)).toMatchObject({
+      ok: false,
+      code: 'config_invalid',
+      message: 'Invalid Telegram user ID: 0',
+    });
+  } finally {
+    fixture.store.close();
+  }
+});
+
 test('self-ignore rejects unknown senders, unsafe IDs and missing Chats without changing configuration', async () => {
   const fixture = await setup();
   try {
@@ -285,6 +298,31 @@ test('self-ignore reports apply failures after persisting and repeated commands 
     expect(retried).toContain('立即生效');
     expect(await fixture.readText()).toBe(saved);
     expect(fixture.configStore.current().config.telegram.chats[0]?.ignored_user_ids).toEqual([42]);
+  } finally {
+    fixture.store.close();
+  }
+});
+
+test('Telegram keeps listing the other changes an apply carried in, path by path', async () => {
+  const fixture = await setup();
+  try {
+    // Another hot edit made in the file before the command is run.
+    await fixture.patch((config) => {
+      config.telegram.bucket_window_seconds = 14;
+    });
+
+    const reply = await fixture.commands.run(
+      { name: 'ignoreme' },
+      { hostKind: 'telegram', hostChatId: BigInt(CHAT_ID) },
+      ADMIN,
+    );
+
+    expect(reply).toBe(
+      [
+        '已忽略你在本 Chat 的消息，配置已立即生效。发送 /unignoreme 可恢复。',
+        '同时应用了配置文件中的其它修改: telegram.bucket_window_seconds',
+      ].join('\n'),
+    );
   } finally {
     fixture.store.close();
   }

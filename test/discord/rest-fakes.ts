@@ -8,6 +8,7 @@ import type {
   DiscordCreateMessage,
   DiscordInteractionCallback,
   DiscordInteractionEdit,
+  DiscordInteractionFollowup,
   DiscordTransport,
 } from '../../src/adapters/local-monolith/discord/transport.ts';
 import { assertLockedMentions, type InteractionCall } from './interaction-fakes.ts';
@@ -28,7 +29,13 @@ export class FakeDiscordRest
   implements
     Pick<
       DiscordTransport,
-      'createMessage' | 'sendTyping' | 'registerCommands' | 'respondToInteraction' | 'editInteractionResponse'
+      | 'createMessage'
+      | 'sendTyping'
+      | 'registerCommands'
+      | 'respondToInteraction'
+      | 'editInteractionResponse'
+      | 'deleteInteractionResponse'
+      | 'createInteractionFollowup'
     >
 {
   readonly sent: SentRequest[] = [];
@@ -42,6 +49,16 @@ export class FakeDiscordRest
   readonly failures: unknown[] = [];
   /** Errors thrown by the next interaction callbacks (not the edits), oldest first. */
   readonly callbackFailures: unknown[] = [];
+  /** Called right after a callback was accepted, before its answer: a test acts here while the command is in flight. */
+  onRespond: ((callback: DiscordInteractionCallback) => void) | undefined;
+  /** While set, an edit of a deferred response waits for it (the final REST write is slow). */
+  editGate: Promise<void> | undefined;
+  /** Errors thrown by the next edits of a deferred response, oldest first (after they were recorded). */
+  readonly editFailures: unknown[] = [];
+  /** Errors thrown by the next `deleteInteractionResponse` calls, oldest first. */
+  readonly deleteFailures: unknown[] = [];
+  /** How many follow-ups Discord would have taken for edits of a deferred response (the bot must never cause one). */
+  followupsFoldedIntoEdits = 0;
   /** Errors thrown by the next `registerCommands` calls, oldest first. */
   readonly registerFailures: unknown[] = [];
   /** The time Discord reports for the next accepted message. */
@@ -108,18 +125,57 @@ export class FakeDiscordRest
     token: string,
     callback: DiscordInteractionCallback,
   ): Promise<void> => {
-    // A reply with text carries the same mention lock a message does.
-    if (callback.data?.content !== undefined) {
+    // A reply with text carries the command mention lock; a deferral carries no text.
+    if (callback.type === 4) {
       assertLockedMentions(callback.data.allowed_mentions);
     }
     this.interactions.push({ kind: 'respond', interactionId, token, callback });
+    this.onRespond?.(callback);
     const failure = this.callbackFailures.shift();
     return failure === undefined ? Promise.resolve() : Promise.reject(failure);
   };
 
-  editInteractionResponse = (applicationId: string, token: string, edit: DiscordInteractionEdit): Promise<void> => {
+  editInteractionResponse = async (
+    applicationId: string,
+    token: string,
+    edit: DiscordInteractionEdit,
+  ): Promise<void> => {
     assertLockedMentions(edit.allowed_mentions);
+    await this.editGate;
     this.interactions.push({ kind: 'edit', applicationId, token, edit });
+    const failure = this.editFailures.shift();
+    if (failure !== undefined) {
+      throw failure;
+    }
+  };
+
+  deleteInteractionResponse = (applicationId: string, token: string): Promise<void> => {
+    this.interactions.push({ kind: 'delete', applicationId, token });
+    const failure = this.deleteFailures.shift();
+    return failure === undefined ? Promise.resolve() : Promise.reject(failure);
+  };
+
+  createInteractionFollowup = (
+    applicationId: string,
+    token: string,
+    followup: DiscordInteractionFollowup,
+  ): Promise<void> => {
+    assertLockedMentions(followup.allowed_mentions);
+    // What Discord does and the docs say: right after a deferred response that was never deleted, a
+    // follow-up is an edit of it, whatever audience it asked for. The bot must never rely on that.
+    const deferred = this.interactions.filter((call) => call.kind === 'respond' && call.token === token).at(-1);
+    const removed = this.interactions.some((call) => call.kind === 'delete' && call.token === token);
+    if (deferred?.kind === 'respond' && deferred.callback.type === 5 && !removed) {
+      this.interactions.push({
+        kind: 'edit',
+        applicationId,
+        token,
+        edit: { content: followup.content, allowed_mentions: followup.allowed_mentions },
+      });
+      this.followupsFoldedIntoEdits += 1;
+      return Promise.resolve();
+    }
+    this.interactions.push({ kind: 'followup', applicationId, token, followup });
     return Promise.resolve();
   };
 

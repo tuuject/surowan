@@ -15,6 +15,8 @@ import { botCommandEntry, type ControlCommandName, hostOffers } from './catalog.
 import {
   allowlistChat,
   type BotCommandConfigDeps,
+  CONFIG_FAILED_REPLY,
+  CommandConfigFailure,
   setSelfIgnored,
   switchChatEffort,
   switchChatModel,
@@ -50,6 +52,12 @@ export interface CommandSender {
   readonly name: string;
   readonly username: string | null;
 }
+
+/** What a command came to: a result to show its audience, a refusal, or a failure whose detail is not for them. */
+export type CommandOutcome =
+  | { readonly kind: 'done'; readonly text: string }
+  | { readonly kind: 'refused'; readonly text: string }
+  | { readonly kind: 'failed'; readonly text: string };
 
 const DENIED_REPLY = '该命令仅对本 Bot 的管理员可用。';
 const UNAVAILABLE_REPLY = '该命令在当前平台不可用。';
@@ -90,12 +98,53 @@ export class BotCommandService {
     sender: CommandSender | null,
     now = new Date(),
   ): Promise<string> {
+    return (await this.runOutcome(command, chat, sender, now)).text;
+  }
+
+  /**
+   * `run`, with what happened told apart from what is said: a host that fixes
+   * who can see an answer before it exists needs to know a refusal or a failure
+   * from a result, because only a result belongs to the audience the command
+   * was announced to. `text` is exactly what `run` returns.
+   */
+  async runOutcome(
+    command: ParsedCommand,
+    chat: ChatConfigRef,
+    sender: CommandSender | null,
+    now = new Date(),
+  ): Promise<CommandOutcome> {
     // The catalog is the gate: a command's host, its tier and its advertised
     // place in `/help` cannot drift apart.
     const refused = this.refusal(command.name, chat.hostKind, sender);
     if (refused !== null) {
-      return refused;
+      return { kind: 'refused', text: refused };
     }
+    try {
+      return { kind: 'done', text: await this.#dispatch(command, chat, sender, now) };
+    } catch (error) {
+      if (error instanceof CommandConfigFailure) {
+        // The reason belongs to the operator's log, not to the channel that ran the command.
+        console.log(
+          JSON.stringify({
+            event: 'command_config_failed',
+            command: command.name,
+            host: chat.hostKind,
+            detail: error.message,
+            at: now.toISOString(),
+          }),
+        );
+        return { kind: 'failed', text: CONFIG_FAILED_REPLY };
+      }
+      throw error;
+    }
+  }
+
+  async #dispatch(
+    command: ParsedCommand,
+    chat: ChatConfigRef,
+    sender: CommandSender | null,
+    now: Date,
+  ): Promise<string> {
     switch (command.name) {
       case 'pause':
         return this.#pause(chat, now);

@@ -79,22 +79,42 @@ export interface DiscordCommandDefinition {
 /** Discord's ephemeral message flag: the response is visible to the caller only. */
 export const DISCORD_EPHEMERAL = 64;
 
-/** The first answer to an interaction. */
-export interface DiscordInteractionCallback {
-  /** 4: answer with a message now; 5: acknowledge now and answer by editing later. */
-  readonly type: 4 | 5;
-  readonly data?: {
-    readonly content?: string;
-    /** {@link DISCORD_EPHEMERAL} when only the caller may see the response. */
-    readonly flags?: typeof DISCORD_EPHEMERAL;
-    readonly allowed_mentions?: DiscordAllowedMentions;
-  };
+/**
+ * The mention lock of everything the bot says in answer to a command: it
+ * resolves no user, role or `@everyone` and pings nobody. Unlike a message to
+ * the channel (`DiscordAllowedMentions`) it has no field for an explicit user or
+ * a replied-to author, so no command reply can be typed into one.
+ */
+export interface DiscordCommandMentions {
+  readonly parse: readonly [];
 }
+
+/** The first answer to an interaction. */
+export type DiscordInteractionCallback =
+  /** Answer with a message now. */
+  | {
+      readonly type: 4;
+      readonly data: {
+        readonly content: string;
+        /** {@link DISCORD_EPHEMERAL} when only the caller may see the response. */
+        readonly flags?: typeof DISCORD_EPHEMERAL;
+        readonly allowed_mentions: DiscordCommandMentions;
+      };
+    }
+  /** Acknowledge now and answer by editing later; the visibility chosen here is final. */
+  | { readonly type: 5; readonly data?: { readonly flags: typeof DISCORD_EPHEMERAL } };
 
 /** The final answer of a deferred interaction. */
 export interface DiscordInteractionEdit {
   readonly content: string;
-  readonly allowed_mentions: DiscordAllowedMentions;
+  readonly allowed_mentions: DiscordCommandMentions;
+}
+
+/** A message sent after the first answer; only ever a private one here. */
+export interface DiscordInteractionFollowup {
+  readonly content: string;
+  readonly flags: typeof DISCORD_EPHEMERAL;
+  readonly allowed_mentions: DiscordCommandMentions;
 }
 
 /** What Discord reports about a message it accepted. */
@@ -144,6 +164,28 @@ export interface DiscordTransport {
     applicationId: string,
     interactionToken: string,
     edit: DiscordInteractionEdit,
+    signal: AbortSignal | undefined,
+  ): Promise<void>;
+  /**
+   * Deletes the response of an interaction. A deferred response's visibility
+   * cannot be changed, so a public one that turned out to need a private answer
+   * is removed instead.
+   */
+  deleteInteractionResponse(
+    applicationId: string,
+    interactionToken: string,
+    signal: AbortSignal | undefined,
+  ): Promise<void>;
+  /**
+   * Sends a new, private message in answer to an interaction. Right after a
+   * deferred response this is *not* a new message: Discord treats it as an edit
+   * of the deferred one and ignores the private flag, so it is only used once
+   * that response has been deleted.
+   */
+  createInteractionFollowup(
+    applicationId: string,
+    interactionToken: string,
+    followup: DiscordInteractionFollowup,
     signal: AbortSignal | undefined,
   ): Promise<void>;
 }
@@ -250,6 +292,19 @@ function restTransport(rest: REST): DiscordTransport {
     editInteractionResponse: async (applicationId, interactionToken, edit, signal) => {
       await rest.patch(Routes.webhookMessage(applicationId, interactionToken, '@original'), {
         body: edit,
+        auth: false,
+        ...(signal === undefined ? {} : { signal }),
+      });
+    },
+    deleteInteractionResponse: async (applicationId, interactionToken, signal) => {
+      await rest.delete(Routes.webhookMessage(applicationId, interactionToken, '@original'), {
+        auth: false,
+        ...(signal === undefined ? {} : { signal }),
+      });
+    },
+    createInteractionFollowup: async (applicationId, interactionToken, followup, signal) => {
+      await rest.post(Routes.webhook(applicationId, interactionToken), {
+        body: followup,
         auth: false,
         ...(signal === undefined ? {} : { signal }),
       });

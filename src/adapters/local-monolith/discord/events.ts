@@ -20,7 +20,14 @@ import {
 export interface DiscordEventHandler {
   messageCreate(message: GatewayMessageCreateDispatchData): void | Promise<void>;
   messageUpdate(message: GatewayMessageUpdateDispatchData): void | Promise<void>;
+  /** Resolves once the interaction is acknowledged; a command it started may still be running (see `settled`). */
   interactionCreate(interaction: GatewayInteractionCreateDispatchData): void | Promise<void>;
+  /**
+   * Resolves when work this handler started behind an event has finished (the
+   * commands acknowledged and not yet answered). The connection waits for it
+   * when it stops, so the store is not closed under a command that is running.
+   */
+  readonly settled?: () => Promise<void>;
 }
 
 /**

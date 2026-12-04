@@ -133,7 +133,7 @@ export class DiscordConnector {
         logEvent('discord_connected', { bot_id: session.instance.me.id });
         // Best-effort and in the background: the connection is usable without
         // the menu, and a slow or refused registration must not hold it.
-        void this.#registerCommands(session.instance, signal);
+        void this.#registerCommands(session.instance);
         return { kind: 'connected' };
       case 'rejected':
         await this.#closeGateway(link);
@@ -172,9 +172,12 @@ export class DiscordConnector {
    * connection does it, so a token that belongs to another application gets the
    * commands too; the list replaces whatever the application had.
    */
-  async #registerCommands(instance: RunningDiscord, signal: AbortSignal): Promise<void> {
-    const commands = discordCommandDefinitions();
+  async #registerCommands(instance: RunningDiscord): Promise<void> {
+    const { signal } = instance.lifetime;
     try {
+      // Building the list is part of the best-effort step: a definition that cannot
+      // be built must not escape as an unhandled rejection of a background task.
+      const commands = discordCommandDefinitions();
       await instance.link.transport.registerCommands(instance.me.applicationId, commands, signal);
       logEvent('discord_commands_registered', { commands: commands.map((command) => command.name).join(',') });
     } catch (error) {
@@ -194,12 +197,15 @@ export class DiscordConnector {
     if (this.#instance === instance) {
       this.#adopt(undefined);
     }
+    // What this instance started and has not begun must not begin now.
+    instance.lifetime.abort();
     // Before the session is asked to close, not after: closing can take a
     // while, and a send waiting out a rate limit resumes against whatever the
     // holder offers. The old REST client (and its token) must already be gone.
     this.#fence(instance);
     await this.#closeGateway(instance.link);
     this.#fence(instance);
+    await this.#drainCommands(instance);
   }
 
   /** Cleans a half-built instance that was never announced as connected. */
@@ -214,13 +220,28 @@ export class DiscordConnector {
     this.#instance = undefined;
     if (instance !== undefined) {
       instance.stopped = true;
+      instance.lifetime.abort();
     }
     // Same order as a stop: nothing may publish through this process's REST
     // client while the Gateway takes its time to close.
     this.#options.holder.set(undefined);
     if (instance !== undefined) {
       await this.#closeGateway(instance.link);
+      await this.#drainCommands(instance);
     }
+  }
+
+  /**
+   * Waits for the commands this instance acknowledged and has not finished
+   * (bounded like every other part of a stop): they write to the store, which a
+   * shutdown is about to close.
+   */
+  async #drainCommands(instance: RunningDiscord): Promise<void> {
+    const settled = instance.events.settled?.();
+    if (settled === undefined) {
+      return;
+    }
+    await Promise.race([settled.catch(() => undefined), waitFor(this.#options.stopTimeoutMs)]);
   }
 
   /** Takes this instance's REST client out of the holder, if it is still the one in it. */
@@ -291,16 +312,18 @@ export class DiscordConnector {
   #install(link: DiscordLink, token: string, me: DiscordIdentity): RunningDiscord {
     const hooks = this.#options.hooks();
     const channels = new DiscordChannelDirectory(this.#options.store, this.#options.configStore);
+    const lifetime = new AbortController();
     const instance: RunningDiscord = {
       token,
       me,
       link,
-      events: hooks?.createEvents(me, channels) ?? {
+      events: hooks?.createEvents(me, channels, lifetime.signal) ?? {
         messageCreate: () => undefined,
         messageUpdate: () => undefined,
         interactionCreate: () => undefined,
       },
       channels,
+      lifetime,
       queue: Promise.resolve(),
       stopped: false,
       networkError: false,
@@ -320,6 +343,9 @@ export class DiscordConnector {
         // said about guilds and channels is gone, and the listings follow.
         instance.channels.reset();
         this.#healed(instance);
+        // The same session re-identified (the SDK does it on its own): a
+        // registration that failed the first time gets another chance.
+        void this.#registerCommands(instance);
         return;
       case 'resumed':
         this.#healed(instance);

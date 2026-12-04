@@ -8,8 +8,9 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { CONFIG_FAILED_REPLY } from '../../src/orchestration/bot-commands/config.ts';
 import type { CommandSender } from '../../src/orchestration/bot-commands/index.ts';
-import { CHAT_ID, logEvents, SECOND_MODEL, setup } from '../config/reload-fixtures.ts';
+import { CHAT_ID, customProvider, logEvents, SECOND_MODEL, setup } from '../config/reload-fixtures.ts';
 import { TEST_DISCORD_ADMIN_ID, TEST_DISCORD_CHANNEL_ID } from '../fixtures/discord-config.ts';
 import type { FixtureConfig } from '../helpers.ts';
 
@@ -174,6 +175,59 @@ test('the config writer itself refuses a user id that no Snowflake can be', asyn
       true,
     );
     expect(ok.ok).toBe(true);
+  } finally {
+    fixture.store.close();
+  }
+});
+
+test('on Discord a command that carries other pending changes in reports their number, never their paths', async () => {
+  const fixture = await setup(bothHosts);
+  try {
+    // Another channel's entry was edited in the file before the member ran the command.
+    await fixture.patch((config) => {
+      config.discord!.chats[1]!.ignored_user_ids = [MEMBER_ID, NEIGHBOUR_ID];
+    });
+
+    const reply = await fixture.commands.run({ name: 'ignoreme' }, CHANNEL, MEMBER);
+
+    expect(reply).toBe(
+      [
+        '已忽略你在本 Chat 的消息，配置已立即生效。发送 /unignoreme 可恢复。',
+        '同时应用了配置文件中的其它 1 项修改。',
+      ].join('\n'),
+    );
+    expect(reply).not.toContain(SECOND_CHANNEL_ID);
+    expect(reply).not.toContain('ignored_user_ids');
+  } finally {
+    fixture.store.close();
+  }
+});
+
+test('on Discord a configuration command that fails answers generically and leaves the detail to the operator log', async () => {
+  const fixture = await setup(bothHosts);
+  try {
+    // A valid file whose changed credential the running process cannot resolve.
+    await fixture.patch((config) => {
+      customProvider(config.providers, 'vision').api_key = { jar: 'missing-entry' };
+    });
+
+    const outcome = await fixture.commands.runOutcome({ name: 'ignoreme' }, CHANNEL, MEMBER);
+
+    expect(outcome).toEqual({ kind: 'failed', text: CONFIG_FAILED_REPLY });
+    const logged = logEvents('command_config_failed');
+    expect(logged).toEqual([expect.objectContaining({ command: 'ignoreme', host: 'discord' })]);
+    // The operator's line has the reason; the member's reply has nothing of it.
+    expect(JSON.stringify(logged)).toContain('missing-entry');
+    expect(outcome.text).not.toContain('missing-entry');
+    expect(outcome.text).not.toContain('config.jsonc');
+    // The same failure on Telegram stays as detailed as it always was.
+    const telegram = await fixture.commands.run(
+      { name: 'ignoreme' },
+      { hostKind: 'telegram', hostChatId: BigInt(CHAT_ID) },
+      { id: 42n, name: 'Alice', username: 'alice' },
+    );
+    expect(telegram).toContain('已写入 config.jsonc，但应用失败');
+    expect(telegram).toContain('missing-entry');
   } finally {
     fixture.store.close();
   }

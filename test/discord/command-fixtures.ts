@@ -47,6 +47,14 @@ export interface SlashOptions {
   readonly nick?: string | null;
   /** Interaction type; 2 is a slash command, anything else is not one. */
   readonly type?: number;
+  /** Discord's type of the channel the command came from (0 text, 11 public thread); a guild text channel by default. */
+  readonly channelType?: number;
+  /** `null` builds a guild interaction whose member carries no readable user. */
+  readonly member?: null;
+  /** Leaves the top-level `channel_id` out, as Discord may (it is deprecated next to `channel.id`). */
+  readonly omitChannelId?: boolean;
+  /** Replaces the whole `data.options` list, for payloads Discord would not normally send. */
+  readonly rawOptions?: readonly unknown[];
 }
 
 let interactionCounter = 0;
@@ -56,38 +64,48 @@ export function slashCommand(options: SlashOptions): GatewayInteractionCreateDis
   interactionCounter += 1;
   const user = options.user ?? {};
   const channelId = options.channelId ?? CHANNEL_ID;
+  const account = {
+    id: user.id ?? ALICE_ID,
+    username: user.username ?? 'alice',
+    discriminator: '0',
+    global_name: user.globalName === undefined ? 'Alice' : user.globalName,
+    avatar: null,
+  };
+  const direct = options.guildId === null;
   const payload = {
     id: options.id ?? (1_400_000_000_000_000_000n + BigInt(interactionCounter)).toString(),
     application_id: APPLICATION_ID,
     type: options.type ?? 2,
     token: options.token ?? `interaction-token-${interactionCounter}`,
     version: 1,
-    channel_id: channelId,
-    channel: { id: channelId, type: 0 },
-    ...(options.guildId === null ? {} : { guild_id: options.guildId ?? GUILD_ID }),
-    member: {
-      user: {
-        id: user.id ?? ALICE_ID,
-        username: user.username ?? 'alice',
-        discriminator: '0',
-        global_name: user.globalName === undefined ? 'Alice' : user.globalName,
-        avatar: null,
-      },
-      nick: options.nick ?? null,
-      roles: [],
-      permissions: '0',
-      joined_at: new Date().toISOString(),
-      deaf: false,
-      mute: false,
-      flags: 0,
-    },
+    ...(options.omitChannelId === true ? {} : { channel_id: channelId }),
+    // A guild interaction names a guild channel (or whatever `channelType` says); a direct message names a DM
+    // channel (type 1), has no guild and carries the person as a top-level `user`, not a `member`.
+    channel: { id: channelId, type: direct ? 1 : (options.channelType ?? 0) },
+    ...(direct
+      ? { user: account }
+      : {
+          guild_id: options.guildId ?? GUILD_ID,
+          member: {
+            user: options.member === null ? null : account,
+            nick: options.nick ?? null,
+            roles: [],
+            permissions: '0',
+            joined_at: new Date().toISOString(),
+            deaf: false,
+            mute: false,
+            flags: 0,
+          },
+        }),
     data: {
       id: '1400000000000000100',
       name: options.name,
       type: 1,
-      ...(options.options === undefined
-        ? {}
-        : { options: options.options.map((option) => ({ name: option.name, type: 3, value: option.value })) }),
+      ...(options.rawOptions !== undefined
+        ? { options: options.rawOptions }
+        : options.options === undefined
+          ? {}
+          : { options: options.options.map((option) => ({ name: option.name, type: 3, value: option.value })) }),
     },
     locale: 'en-US',
     app_permissions: '0',

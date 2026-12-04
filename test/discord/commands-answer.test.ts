@@ -87,19 +87,25 @@ describe('how a command is answered', () => {
 
   test('a reply longer than a Discord message is cut to what Discord accepts', async () => {
     const chain = await openChain();
-    vi.spyOn(chain.commands, 'run').mockResolvedValue('x'.repeat(2_500));
+    vi.spyOn(chain.commands, 'runOutcome').mockResolvedValue({ kind: 'done', text: 'x'.repeat(2_500) });
     await chain.interact(slashCommand({ name: 'status', user: ADMIN }));
     expect(lastEdit(chain)).toHaveLength(2_000);
     expect(lastEdit(chain).endsWith('…')).toBe(true);
   });
 
-  test('a command that throws is answered with a failure notice and the interaction is not left hanging', async () => {
+  test('a command that throws is answered privately with a failure notice and the interaction is not left hanging', async () => {
     const chain = await openChain();
-    vi.spyOn(chain.commands, 'run').mockRejectedValue(new Error('boom'));
-    await chain.interact(slashCommand({ name: 'pause', user: ADMIN }));
+    vi.spyOn(chain.commands, 'runOutcome').mockRejectedValue(new Error('boom'));
+    await chain.interact(slashCommand({ name: 'pause', user: ADMIN, token: 'tok-throws' }));
     expect(callbacks(chain)).toHaveLength(1);
-    expect(lastEdit(chain)).toBe('命令执行失败，请稍后再试。');
-    expect(lastEdit(chain)).not.toContain('boom');
+    // The public deferral is dismissed and the notice goes to the caller alone, never into the channel.
+    expect(chain.rest.interactions.map((call) => call.kind)).toEqual(['respond', 'delete', 'followup']);
+    expect(chain.rest.interactions.at(-1)).toMatchObject({
+      kind: 'followup',
+      followup: { content: '命令执行失败，请稍后再试。', flags: EPHEMERAL, allowed_mentions: { parse: [] } },
+    });
+    expect(edits(chain)).toEqual([]);
+    expect(chain.rest.followupsFoldedIntoEdits).toBe(0);
   });
 
   test('a command that cannot even be screened is still answered, privately', async () => {

@@ -3,6 +3,7 @@ import type { AgentSettings, ChatConfigEntry, ChatConfigRef, RawConfig } from '.
 import { configuredChatPath, resolveChatConfig } from '../../platform/config/index.ts';
 import { completeAgentSettings, resolveAgentSettings } from '../../platform/config/resolve.ts';
 import type { BotCommandConfigWriter, ConfiguredChatTarget } from '../../platform/config/write.ts';
+import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { modelDisplayLabel } from '../../platform/models/label.ts';
 import type { AgentModelOption, AgentModelSwitcher } from '../../platform/models/switch.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
@@ -23,6 +24,39 @@ export interface BotCommandConfigDeps {
 }
 
 const MODEL_PAGE_SIZE = 20;
+
+/** What a member is told when a configuration command could not be applied and the detail is for the operator alone. */
+export const CONFIG_FAILED_REPLY = '配置未能应用，详情已记入运维日志。';
+
+/**
+ * A configuration command that failed on a host whose replies are seen by the
+ * whole channel. The reason (a file path, another chat's id, a prompt location)
+ * is the operator's to read; `BotCommandService` logs it and answers with
+ * {@link CONFIG_FAILED_REPLY}.
+ */
+export class CommandConfigFailure extends Error {
+  constructor(operatorDetail: string) {
+    super(operatorDetail);
+    this.name = 'CommandConfigFailure';
+  }
+}
+
+/** Whether this host's command replies may carry configuration detail. */
+function detailedReplies(host: ChatConfigRef['hostKind']): boolean {
+  return hostExecutionProfile(host).commandWording.configReplies === 'detailed';
+}
+
+/**
+ * The reply of a configuration write that failed. A host that keeps detail from
+ * the channel reports the failure as a generic one and gives the detail to the
+ * operator's log; the others reply with `detailed`, exactly as before.
+ */
+function failedWrite(ref: ChatConfigRef, detailed: string, operatorDetail: string): string {
+  if (detailedReplies(ref.hostKind)) {
+    return detailed;
+  }
+  throw new CommandConfigFailure(operatorDetail);
+}
 
 /**
  * The entry the config writer addresses: the Chat's own host section and its id
@@ -93,9 +127,11 @@ export async function setSelfIgnored(
   const target = writeTarget(ref, chat);
   const result = await reloader.setChatUserIgnored(target, sender.id, ignored);
   if (!result.ok) {
-    return result.fileWritten
-      ? `已写入 config.jsonc，但应用失败: ${result.message}`
-      : `更新忽略名单失败: ${result.message}`;
+    return failedWrite(
+      ref,
+      result.fileWritten ? `已写入 config.jsonc，但应用失败: ${result.message}` : `更新忽略名单失败: ${result.message}`,
+      result.message,
+    );
   }
   const lines = [
     ignored
@@ -105,12 +141,23 @@ export async function setSelfIgnored(
   const written = `${configuredChatPath(target.hostKind, target.configuredChatId)}.ignored_user_ids`;
   const other = result.applied.filter((path) => path !== written);
   if (other.length > 0) {
-    lines.push(`同时应用了配置文件中的其它修改: ${other.join(', ')}`);
+    lines.push(otherChangesLine(ref.hostKind, other));
   }
   if (result.restartRequired.length > 0) {
     lines.push(`另有 ${result.restartRequired.length} 项配置需要重启后生效。`);
   }
   return lines.join('\n');
+}
+
+/**
+ * The line that says the same apply carried other changes in from the file.
+ * The paths name other chats, sections and prompt files, so a host whose replies
+ * the whole channel reads gets the number alone.
+ */
+function otherChangesLine(host: ChatConfigRef['hostKind'], other: readonly string[]): string {
+  return detailedReplies(host)
+    ? `同时应用了配置文件中的其它修改: ${other.join(', ')}`
+    : `同时应用了配置文件中的其它 ${other.length} 项修改。`;
 }
 
 /**
@@ -176,7 +223,7 @@ export async function switchChatModel(
     const failure = result.fileWritten
       ? `已写入 config.jsonc，但应用失败: ${result.message}`
       : `${reset ? '恢复' : '切换'}失败: ${result.message}`;
-    return stopped === null ? failure : `${failure}\n${stopped}`;
+    return failedWrite(ref, stopped === null ? failure : `${failure}\n${stopped}`, result.message);
   }
   const current = deps.configStore.current().config;
   const settings = resolveAgentSettings(current, resolveChatConfig(current, deps.store.orm, ref));
@@ -192,7 +239,7 @@ export async function switchChatModel(
   if (stopped !== null) {
     lines.push(stopped);
   }
-  lines.push(...applyReport(result.applied, paths, result.restartRequired));
+  lines.push(...applyReport(ref.hostKind, result.applied, paths, result.restartRequired));
   return lines.join('\n');
 }
 
@@ -249,11 +296,16 @@ export async function switchChatEffort(
   }
   const result = await reloader.setChatThinkingLevel(target, requested);
   if (!result.ok) {
-    return result.fileWritten ? `已写入 config.jsonc，但应用失败: ${result.message}` : `设置失败: ${result.message}`;
+    return failedWrite(
+      ref,
+      result.fileWritten ? `已写入 config.jsonc，但应用失败: ${result.message}` : `设置失败: ${result.message}`,
+      result.message,
+    );
   }
   const lines = [`已为本群设置思考强度: ${requested}，已写入 config.jsonc，将在下一次 agent session 生效。`];
   lines.push(
     ...applyReport(
+      ref.hostKind,
       result.applied,
       new Set([`${configuredChatPath(target.hostKind, target.configuredChatId)}.thinking_level`]),
       result.restartRequired,
@@ -274,7 +326,11 @@ async function resetChatEffort(
   }
   const result = await reloader.resetChatThinkingLevel(target);
   if (!result.ok) {
-    return result.fileWritten ? `已写入 config.jsonc，但应用失败: ${result.message}` : `恢复失败: ${result.message}`;
+    return failedWrite(
+      ref,
+      result.fileWritten ? `已写入 config.jsonc，但应用失败: ${result.message}` : `恢复失败: ${result.message}`,
+      result.message,
+    );
   }
   const current = deps.configStore.current().config;
   const inherited = resolveAgentSettings(current, resolveChatConfig(current, deps.store.orm, ref));
@@ -283,6 +339,7 @@ async function resetChatEffort(
   ];
   lines.push(
     ...applyReport(
+      ref.hostKind,
       result.applied,
       new Set([`${configuredChatPath(target.hostKind, target.configuredChatId)}.thinking_level`]),
       result.restartRequired,
@@ -313,6 +370,7 @@ function effortMenu(
 
 /** Changes the same apply carried in from the configuration file, and pending restarts. */
 function applyReport(
+  host: ChatConfigRef['hostKind'],
   applied: readonly string[],
   written: ReadonlySet<string>,
   restartRequired: readonly string[],
@@ -320,7 +378,7 @@ function applyReport(
   const lines: string[] = [];
   const other = applied.filter((path) => !written.has(path));
   if (other.length > 0) {
-    lines.push(`同时应用了配置文件中的其它修改: ${other.join(', ')}`);
+    lines.push(otherChangesLine(host, other));
   }
   if (restartRequired.length > 0) {
     lines.push(`另有 ${restartRequired.length} 项配置需要重启后生效。`);
