@@ -32,6 +32,7 @@ Surowan 目前有两个 `HostKind`：`telegram` 与 `playground`。用户希望�
 14. **预算**：Discord 的每日预算使用独立的记账空间，不与 Telegram 共用。
 15. **回复通知**：Bot 回复某条消息时通知被回复者。
 16. **命令回复的可见范围**：只与调用者有关的命令用 ephemeral 回复（仅调用者可见），改变群状态的命令公开回复。
+17. **面板配置与热重载**：Discord Bot 的配置要能在 Admin Panel 里完成，并且热重载生效；边界情况的处理参照 Telegram 的经验。细则见[面板配置与热重载](#面板配置与热重载)。
 
 以下是 AI 在讨论中提出的默认做法，用户看过且没有反对，但没有逐条明确同意：
 
@@ -207,7 +208,7 @@ Discord 段里的所有 ID（`chats[].id`、`admins[]`、`ignored_user_ids[]`）
 - `src/platform/config/resolve.ts:169` 的 `resolveBucketTiming`：参数类型加上 `discord`，分支读 `discord.*`，默认值规则与 Telegram 相同（`bucket_max_seconds` 缺省等于窗口）。
 - `src/platform/config/semantics.ts`：Discord 段的 `bucket_max_seconds >= bucket_window_seconds`、Chat ID 唯一、ID 格式。`idle_grace_seconds` 的校验按 `HOST_KINDS` 循环，自动覆盖。
 - `src/platform/config/validate.ts:106` 的 `plaintextSecrets`：加上 `discord.token`。
-- `src/platform/config/diff-merge.ts` 的 `HOT_PATHS`：把 Discord 的 token、三个 Bucket 字段与 Chat 增删加进白名单，对齐 Telegram 的同名项。没列进去的字段默认需要重启。`test/docs/lifecycle.test.ts` 会复核生命周期矩阵。
+- 热更新白名单见[面板配置与热重载](#面板配置与热重载)。
 - `src/adapters/local-monolith/runtime/index.ts:34-43` 的启动守卫：「面板关闭且 Telegram 停用」改成「面板关闭且所有连接型宿主都停用」。
 
 ### 字数上限警告
@@ -215,6 +216,101 @@ Discord 段里的所有 ID（`chats[].id`、`admins[]`、`ignored_user_ids[]`）
 - `src/platform/warning-catalog.ts` 加一个 standing 警告码：配置了 Discord，且 `agent.send_max_text_length` 显式设置并大于 2000 时出现，载荷带上设置值与 2000。没有显式设置时不警告。
 - 面板的 warning card 逐码手写渲染（`apps/admin-next/src/components/warnings/warning-card.tsx`），四个 locale 都要加文案。
 - Harness 页该字段旁可以再加一行前端提示，但服务端警告是必须的。
+
+## 面板配置与热重载
+
+用户要求 Discord Bot 的配置能在面板里完成并热重载，边界情况参照 Telegram。Telegram 这一套的现行规则在 [configuration.md](../configuration.md#运行时配置热更新) 与 [operations.md](../operations.md#telegram-停用)，实现在 `src/adapters/local-monolith/telegram/{index,connection-*}.ts`。下面逐条列出 Discord 要对齐的行为。总原则：同名字段的生命周期与 Telegram 相同，不要因为是新代码就另立一套。
+
+### 字段的生命周期
+
+| 字段 | 生命周期 | 生效方式 |
+| --- | --- | --- |
+| `discord.token` | 热 | 交给连接管理器，见下 |
+| `discord.chats` 的新增与删除 | 热 | 白名单、参与规则、`resolveChatConfig` 都读发布后的配置 |
+| `discord.chats[<id>]` 的 `instructions_file`、`provider`、`model`、`thinking_level`、`ignored_user_ids`、`dictionary_injection_mode` | 热 | 仅限发布前后都存在的 Chat |
+| `discord.participation` 与 `discord.chats[<id>].participation` | 热 | `ParticipationRegistry` 按发布代数重编译 |
+| `discord.chats[<id>].group_memory` | 热 | 开关变化时走 fence、中止、等落定、重建 Context 的切替 |
+| `discord.chats[<id>].mcp` | 热 | 绑定收窄会停掉该 Chat 的运行并重建 Context |
+| 三个 Bucket 字段 | 热 | 只作用于之后新开的 Bucket；开桶时的值写在 Bucket 行里 |
+| `discord.admins` | 热 | 命令执行时直接读运行中的配置 |
+| `discord.chats[<id>].timezone` | 重启 | 与 Telegram 一致 |
+| `process_bot_messages`、`mention_typing_enabled` | 重启 | 与 Telegram 一致，不在白名单里 |
+
+实现位置：
+
+- `src/platform/config/diff-merge.ts`：`HOT_PATHS`、`HOT_PREFIXES` 与按 Chat 的正则各加 Discord 的对应项。正则目前匹配 `\[-?\d+\]`，Discord 的 ID 是纯数字，写法要核对。
+- `src/platform/config/diff.ts`：`mergeTelegram`、`mergeChats`、`mergeChat` 各需要 Discord 的对应逻辑。token 的整个 SecretRef 当作一个值比较，不逐个合并 `jar`、`env`、`command`。
+- 没列进白名单的字段默认需要重启，这是现有规则。表里三项需要重启的字段，用户看过并接受：要让它们热更新就得连 Telegram 一起改，不放进 Phase 1。
+- `test/docs/lifecycle.test.ts` 复核文档里的生命周期矩阵，用户文档的矩阵要同步。
+
+应用流程本身（两遍校验、`candidate_invalid`、待重启字段的记录、原子发布、失败码、`publish_incomplete` 的重跑）是宿主中立的，Discord 不另写。
+
+### token 与连接管理器
+
+组合根只对连接管理器调用三件事：启动、应用 token、关闭。照 `TelegramConnectionManager` 的做法，下面每一条都是 Telegram 已经踩过的边界：
+
+1. **应用不等连接。** 配置应用把解析后的 token 交给管理器就返回，HTTP 响应不等连接结果。连接失败是连接状态，不是应用失败。
+2. **坏的 SecretRef 不让应用失败。** token 的解析放在 reload 的 `prepare` 钩子里（`serve-run.ts` 的 `telegramConfig`），取不到值时发布 `config_error`（`token_unreadable`）并停掉现有实例，本次应用照常成功。
+3. **按解析后的值判等。** 新 token 与运行中实例的 token 相同时什么都不做。所以换一种 SecretRef 写法但值不变不会重连；被引用的 keychain 条目轮换则会。
+4. **最新的配置赢。** 新请求到来时中止上一个请求还在等的东西（退避中的重连），请求经一条串行队列执行，相同的待处理请求去重。
+5. **切换期间不开工。** 从开始应用到连接结果落定（包括重试期间），就绪闸门保持关闭，调度器不为 Discord 启动任何工作。
+6. **启动不被慢连接拖住。** 启动时只等第一次尝试落定（连上、配置错误或第一次网络失败），之后的重试在后台进行。
+7. **网络失败退避重试。** 状态为 `network_error`，指数退避，上限 60 秒，服务端给了重试延迟就按它来。
+8. **配置错误不重试。** token 无效（4004）与 intent 未开启（4014）发布 `config_error` 并停掉实例，等用户改配置。
+9. **停用是运行状态。** 清空 token 或删掉整段即停用：停掉实例，状态为 `disabled`，不发警告。之后在面板保存 token 就重新连上，不需要重启进程。
+10. **发布状态时保留上一个 Bot 身份**，仅限 `disabled` 与 `config_error`，方便面板显示。启动阶段的 `network_error` 不能带旧身份，否则调度器会以为宿主就绪。
+11. **token 进脱敏名单。** 拿到 token 后登记到 `SecretStore`，所有错误输出经 `redact`。
+
+Discord 与 Telegram 的两处差别：
+
+- **连接中途的状态来源不同。** Telegram 靠 `TelegramPoller` 监视 long polling。Discord 的断线重连与 resume 由 SDK 自己做，管理器要把 SDK 的事件映射成连接状态：就绪与恢复对应 `connected`，断开与重连中对应 `network_error`，不可恢复的关闭码对应 `config_error`。管理器自己的退避重试只负责首次连接。
+- **没有 `conflict`。** Telegram 用同一个 token 开两个 long polling 会得到 409。Discord 允许同一个 token 开多个 Gateway 会话，两个进程都会收到事件，不会报错。单实例锁只保护同一个 `data_dir`，用另一份配置启动的第二个实例发现不了。写进用户文档的注意事项。
+
+### 停止一个实例
+
+token 被替换、清空或变得不可读时，管理器先跑一遍固定的停止流程，再连接新 token。参照 `connection-stop.ts`：
+
+1. 标记实例已停止，关闭 Gateway 连接，停掉 typing。
+2. 在一个事务里：让 Discord 会话下收集中与排队中的 Bucket 过期，中止排队中的 Invocation。
+3. 中断运行中的 Invocation，原因码用 Discord 自己的（对应 `telegram_stopped`），最多等 10 秒让它们落定。
+4. 把确实没开始投递的长任务回执退回 `pending`，实例恢复后再投递。这一步保证闹钟不会因为换 token 而丢失。
+5. 记录一条停止日志，带上各项数量。
+
+要点：
+
+- 范围只限 Discord 的会话。Telegram 的查询用 `telegramHostSql` 限定，Discord 的版本同样按宿主限定，不能碰 Telegram 与 Playground 的队列。
+- 这样做的目的是：换了一个 Bot 之后，旧 Bot 已经排队的回复不会由新 Bot 发出去。
+- **进程关闭不走这套流程。** 关闭只停连接，不作废已存的工作，重启后按现有的崩溃恢复继续。
+- 新 token 属于另一个应用时，Bot 的用户 ID 与应用 ID 都会变。连接成功后重新注册命令，自身消息的判定改用新 ID。历史里旧 Bot 发的消息靠已存的 `sent_by_bot` 标记识别，不受影响。
+
+### 调度器与未就绪的宿主
+
+现有规则对 Discord 原样适用，实现上只需要 `isHostReady` 的 Discord 分支：
+
+- 调度器的到期处理、启动、回执认领、图片 worker 只放行已就绪的宿主。Discord 未就绪时，它的排队 Invocation、到期回执与排队中的图片生成保持原样，不跳过也不执行。
+- timer 照常到点完成，回执留在 `pending`。
+- 启动时的崩溃恢复按静态宿主范围运行，宿主未就绪也会关闭上个进程留下的工作。
+
+### Chat 的增删
+
+参照 `serve-run.ts` 的 `onPublished` 钩子：
+
+- 删除 Chat 在发布时停掉该 Chat 的运行中 Invocation 与长任务（原因 `chat_removed`），并让它的 Memo 列表刷新，但不删除已存数据。数据只在面板的删除操作里清除。
+- 钩子里的 `removedTelegramChatIds`、`addedTelegramChatIds` 是 Telegram 专用的，Discord 需要对应的一份，或者改成按宿主遍历。
+- 钩子必须能对同一份配置重复执行，因为 `publish_incomplete` 之后下一次应用会重跑。
+
+### 面板
+
+- **Discord 页**以 Telegram 页为模板（`src/ingress/admin/telegram.ts` 与 `apps/admin-next/src/pages/telegram.tsx`）：
+  - 读取：`revision`、连接状态、段是否存在、token 是否已配置、token 来源（只对面板 Session 返回）、Bucket 时间的已保存值与运行值。
+  - 写 token：请求体是明文、已有 keychain 条目的引用，或 `null`。明文写进 keychain，配置文件里只留条目名。清除是幂等的。明文先校验格式（非空、无空白与控制字符、长度上限）。
+  - 写 Bucket 时间：单独的端点。
+  - 没有重连端点。token 是热字段，保存即生效。
+- **状态展示**：连接状态要能区分停用、已连接、网络异常与各种配置错误。Discord 多出的「intent 未开启」要有自己的说明文案，并指向 Developer Portal 的开关。
+- **已保存值与运行值**：热字段保存后两者一致；待重启字段沿用现有的「Running: X」提示与 `RestartBanner`。
+- **并发写入**：沿用 `If-Match` 与 config revision。没有 reloader 时返回 503 `config_reload_unavailable`。
+- **Chat 管理**：新增与删除保存后立即热应用。面板删除还要清除该 Chat 的数据，见[连接页与 Chat 管理](#连接页与-chat-管理)。
+- **通过命令写配置**：`/model`、`/effort`、`/ignoreme`、`/unignoreme` 写文件后走同一套热应用，写入接口要带宿主，见[需要改的 Telegram 假设](#需要改的-telegram-假设)。
 
 ## 消息编号
 
@@ -287,7 +383,7 @@ Snowflake 的高 42 位是毫秒时间戳，两条相隔 1 毫秒的消息 ID �
 
 - `src/platform/im-connection.ts`：`ImConnectionState` 的 `config_error` 原因目前是 `unauthorized | conflict | token_unreadable`，加一个表示 intent 未开启的原因。
 - `src/platform/warning-catalog.ts:144-147` 的 `connectionWarnings` 是对 `HostKind` 全量的记录，加 `discord` 一行，对应两个新警告码（网络错误、配置错误）。
-- 连接管理器的生命周期对齐 Telegram：解析 token、连接、发布状态、token 热替换、停止时放弃在途工作。Telegram 的停止逻辑在 `connection-stop.ts`（`abandonTelegramWork`、`TELEGRAM_STOPPED_REASON`），Discord 需要等价的一套，按宿主限定范围。
+- 连接管理器的生命周期对齐 Telegram，逐条规则见[面板配置与热重载](#面板配置与热重载)。
 
 ### 运行时装配点
 
@@ -710,6 +806,15 @@ Admin 的 Invocation 媒体读取器（`src/ingress/admin/invocation-media.ts:13
 - **插件与记忆**：闹钟在 Discord 上创建、到期、带提及投递；`read_group_messages` 在连续序号上读取；`search_member_messages` 用 `uid:<Snowflake>` 找到 Discord 成员，且找不到另一个宿主上数值相同的发送者；群聊记忆的整理与搜索；Memo Pad 写入不被判成 Chat 已移除。
 - **配置**：字符串 ID 无损往返；Discord 段拒绝 `ask_only`，Telegram 段拒绝 `at_only`；只配 Discord 能启动；两段都没有 token 且面板关闭时拒绝启动。
 - **警告**：字数上限警告只在约定条件下出现；连接错误的两个警告码。
+- **热重载**（模板见 `test/telegram/connection-fixtures.ts` 与用它的测试）：
+  - 保存 token 后不重启就连上；清空 token 后停用且不报警告；换 token 后旧实例先停、新实例再连。
+  - token 值不变时不重连；坏的 SecretRef 让状态变成 `config_error`，但应用本身成功。
+  - 连续两次应用时后一次生效，前一次的重试被中止。
+  - 停止流程只作废 Discord 的 Bucket 与 Invocation，Telegram 与 Playground 的队列不变；没开始投递的回执回到 `pending`，实例恢复后投递。
+  - 切换与重试期间调度器不为 Discord 启动工作；进程关闭不作废已存的工作。
+  - 热增 Chat 后下一条消息即被接收；热删 Chat 停掉它的运行与长任务，数据保留；面板删除才清数据。
+  - Bucket 时间修改只影响之后新开的 Bucket。
+  - 每个字段的生命周期与文档矩阵一致。
 - **既有契约**：`test/im/pinned-surface.test.ts` 的 Telegram 字节不变；`test/im/raw-fragments.test.ts`、`test/im/strict-host-kind.test.ts`、`test/playground/host-profile.test.ts`、`test/config/projection.test.ts` 补上 Discord。
 
 顺手修掉两处过期注释：`test/im/strict-host-kind.test.ts:4` 与 `test/im/fixtures.ts:2-4` 还在说 `host_kind` 有 CHECK。
@@ -736,7 +841,7 @@ Admin 的 Invocation 媒体读取器（`src/ingress/admin/invocation-media.ts:13
 这项工作横跨十几个模块，建议拆成几个可以独立合并的 PR。每个 PR 结束时测试、类型检查与 lint 全绿。
 
 1. **骨架**：`HOST_KINDS`、profile、policy、配置段与字符串 ID、projection 与各穷举 switch 的分支、边界测试。此时 Discord 可配置但没有连接，`unwiredImHost` 兜底。配置类型放宽是这一步的主要工作量。
-2. **收发主链路**：编号迁移、transport 与连接管理器、ingestion、`ImDelivery`、按宿主的 Bot 身份、快照写入器、`send` 的策略上限与按宿主 Schema、typing。
+2. **收发主链路**：编号迁移、transport 与连接管理器（含 token 热替换与停止流程）、ingestion、`ImDelivery`、按宿主的 Bot 身份、快照写入器、`send` 的策略上限与按宿主 Schema、typing。其余字段的热更新白名单也在这一步落地，面板页面留到第 6 步。
 3. **参与与命令**：`at_only`、slash command、命令目录的宿主范围、配置写入接口带宿主。
 4. **媒体与成员资料**：下载器、图片发送、`ImMemberProfiles`。
 5. **插件与记忆**：挂载声明、alarm、dictionary 迁移、群聊记忆、Memo Pad、循环闹钟。
