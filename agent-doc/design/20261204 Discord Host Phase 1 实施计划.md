@@ -1,6 +1,6 @@
 # Discord Host Phase 1 实施计划
 
-没有对应 PRD。本文是 AI 直出的实施契约，来源是 2026-12-04 与用户的讨论；用户在讨论中确认的内容见[已确认](#已确认)，其余内容未经逐条审核，其中需要用户拍板的列在[未经确认的推断](#未经确认的推断)。判断现状仍以源码为准。
+没有对应 PRD。本文是 AI 直出的实施契约，来源是 2026-12-04 与用户的讨论；用户在讨论中确认的内容见[已确认](#已确认)，其余内容未经逐条审核，范围见[未经确认的推断](#未经确认的推断)。判断现状仍以源码为准。
 
 文中的 `path:line` 大多取自提交 `b8db9188`，其中一部分来自只读调研而非逐行复核。行号会漂移，实施前按标识符重新定位，不要把行号当事实。
 
@@ -42,6 +42,7 @@ Surowan 目前有两个 `HostKind`：`telegram` 与 `playground`。用户希望�
 24. 允许只配 Discord、只配 Telegram，或两者同时运行。
 25. Playground 房间也加 `[Playground]` 前缀。
 26. Discord 贴纸（至少在 Phase 1）不支持。
+27. `proactive_reply` 与 Decisions 入场闸门（`decision_gate`）不进 Phase 1。
 
 ## 范围
 
@@ -848,11 +849,13 @@ Admin 的 Invocation 媒体读取器（`src/ingress/admin/invocation-media.ts:13
 
 ## 未经确认的推断
 
-只剩一条没有得到用户的明确答复：
+讨论中提出的决策点都已得到用户的明确答复，见[已确认](#已确认)。仍未经用户逐条确认的只有[命令回复的可见范围](#执行与回复)里 AI 在用户决定之上的两处延伸：各命令具体归入哪一类（表中的划分），以及拒绝提示一律仅调用者可见。
 
-- **`proactive_reply` 不进 Phase 1。** 用户没有提到它，本文按「不进」处理。
+除此之外，各章节里的实现做法（表结构、改动点、测试清单等）是 AI 的设计，用户没有逐条审核。
 
-Decisions 入场闸门不进 Phase 1 则是用户在了解下面的情况后明确决定的。它被排除是出于范围，不是因为难。核对源码的结论，供之后接入时参考：
+### 入场闸门之后接入时的参考
+
+Decisions 入场闸门不进 Phase 1 是用户在了解下面的情况后决定的。它被排除是出于范围，不是因为难。核对源码的结论：
 
 - **引擎可以原样复用。** `src/orchestration/decision-gate/` 按 `hostKind` 取设置（`hostIntakeSettings(...).decision_gate` 与 `resolveChatConfig`），查询只碰 `messages`、`buckets` 与修订，没有宿主限定。回复关联用 `message_no = reply_to_message_id`（`query.ts` 的 `REPLY_JOIN`），配合连续序号成立。直接触发的旁路走 `rawFragmentReader(hostKind)`，Phase 1 本来就要实现。
 - **配置位置绑在 Telegram 段。** 行为字段与连接字段（`model`、`base_url`、`api_key`、`timeout_ms`）都在 `telegram.decision_gate` 下。校验（`semantics-decision-gate.ts`）用 `chat.id < 0` 与 `chat.id > 0` 区分群与私聊，`validate.ts` 按名字列出 `telegram.decision_gate.api_key`。建议 Discord 段有自己完整的一份 `decision_gate`，API key 引用同一个 keychain 条目。
@@ -862,8 +865,6 @@ Decisions 入场闸门不进 Phase 1 则是用户在了解下面的情况后明�
 - `at_only` 的 Chat 用不到闸门：只有直接触发才开桶，而直接触发本来就绕过闸门。
 
 无论是否接入闸门，Discord 边缘生成的 `replySnapshotJson` 都要与现有读者兼容：`request.ts` 与 Context 渲染读的是 `sender` 与 `content` 两个字符串字段。
-
-另外，[命令回复的可见范围](#执行与回复)里有两处是 AI 在用户决定之上的延伸，用户没有逐条确认：各命令具体归入哪一类（表中的划分），以及拒绝提示一律仅调用者可见。
 
 ## 调研时核对过的外部事实
 
