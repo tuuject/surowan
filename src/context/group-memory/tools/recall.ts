@@ -32,11 +32,11 @@ import {
 export function createSearchTool(
   env: GroupMemoryReadEnvironment,
 ): AgentTool<typeof SearchGroupMemoryInputSchema, { count: number }> {
-  const platform = hostExecutionProfile(env.context.hostKind).wording.platform;
+  const { wording } = hostExecutionProfile(env.context.hostKind);
   return {
     name: 'search_group_memory',
     label: 'Search group memory',
-    description: `Search this Chat's long-term group memory: dated event summaries written while the Chat was quiet. Each result carries the ${platform} message-id range of the original discussion. Use it when the user refers to something from before, asks what happened on a day, or when past group context would change your answer. Dates are Chat-local YYYY-MM-DD; keywords match summaries case-insensitively (with several keywords at least half must match). Call read_group_messages with a result's range to replay the raw messages. This is not the Memo Pad: notes the bot saved deliberately live in search_memory.`,
+    description: `Search this Chat's long-term group memory: dated event summaries written while the Chat was quiet. Each result carries the ${wording.messageIdRange} of the original discussion. Use it when the user refers to something from before, asks what happened on a day, or when past group context would change your answer. Dates are Chat-local YYYY-MM-DD; keywords match summaries case-insensitively (with several keywords at least half must match). Call read_group_messages with a result's range to replay the raw messages. This is not the Memo Pad: notes the bot saved deliberately live in search_memory.`,
     parameters: SearchGroupMemoryInputSchema,
     executionMode: 'sequential',
     execute: async (toolCallId, input) => {

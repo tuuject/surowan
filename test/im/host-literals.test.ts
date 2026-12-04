@@ -35,6 +35,7 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   'capabilities/media/local-assets.ts': 'the room-asset resolver owns the on-disk images/playground path',
   'capabilities/media/sticker-index.ts': "sticker media rows are Telegram's own subsystem",
   'context/builder/render.ts': 'exhaustive per-host switches render host-native history rows',
+  'context/builder/senders.ts': 'the exhaustive per-host switch that names who the model may address',
   'context/builder/schema.ts': 'the room snapshot schema pins host: playground and an exhaustive validator switch',
   'tui/': 'the setup wizard writes telegram.* configuration',
   'doctor.ts': 'diagnostics wire the Telegram bot explicitly',

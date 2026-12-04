@@ -8,6 +8,7 @@ import { escapeXml } from '../../platform/spoilers.ts';
 import { LongTaskService } from '../../store/long-tasks/index.ts';
 import type { Orm } from '../../store/store.ts';
 import { ADMIN_SCHEDULED_TASK_STATE, adminScheduledTask } from './admin-task.ts';
+import { loadSenderIdentities } from './senders.ts';
 import { resumeRuntimeState } from './resume.ts';
 import { formatRoomSnapshot, formatSnapshot, renderCurrentTime } from './format.ts';
 import {
@@ -40,13 +41,6 @@ interface StickerCatalogRow {
   readonly note: string | null;
   readonly id: bigint;
   readonly emoji: string | null;
-}
-
-interface SenderIdentityRow {
-  readonly message_id: bigint;
-  readonly sender_id: bigint | null;
-  readonly display_name: string;
-  readonly username: string | null;
 }
 
 /**
@@ -89,41 +83,7 @@ export function renderInjection(deps: RenderDependencies, config: RawConfig, inp
          WHERE im.invocation_id = ${identity.invocationId} AND (im.source_bucket_id = ${input.bucketId} OR im.section = 'history')
          ORDER BY im.sequence_no`,
   );
-  // Telegram and Discord expose the platform user id as `uid:`; a room must
-  // not, because its member ids are internal. Each host keeps its own sender
-  // projection; Discord's senders carry the same `user` type and native id.
-  const senderRows = deps.orm.all<SenderIdentityRow>(
-    (() => {
-      switch (identity.hostKind) {
-        case 'telegram':
-        case 'discord':
-          return sql`SELECT im.message_id, s.host_sender_id AS sender_id, s.display_name, s.username
-           FROM invocation_messages im
-           JOIN message_revisions r ON r.id = im.revision_id
-           JOIN senders s ON s.id = r.sender_id
-           WHERE im.invocation_id = ${identity.invocationId} AND s.host_sender_type = 'user'`;
-        case 'playground':
-          return sql`SELECT im.message_id, NULL AS sender_id, s.display_name, NULL AS username
-           FROM invocation_messages im
-           JOIN message_revisions r ON r.id = im.revision_id
-           JOIN senders s ON s.id = r.sender_id
-           WHERE im.invocation_id = ${identity.invocationId} AND s.host_kind = ${identity.hostKind}`;
-        default:
-          return unreachableHostKind(identity.hostKind);
-      }
-    })(),
-  );
-  const senderByMessage = new Map<string, VisibleSender>();
-  for (const sender of senderRows) {
-    if (sender.sender_id === null) {
-      continue;
-    }
-    senderByMessage.set(sender.message_id.toString(), {
-      userId: sender.sender_id,
-      displayName: sender.display_name,
-      username: sender.username,
-    });
-  }
+  const senderByMessage = loadSenderIdentities(deps.orm, identity);
   const mediaIds = new Map<string, bigint>();
   const prepared = rows.map((row) => ({
     section: row.section,

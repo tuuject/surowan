@@ -38,6 +38,14 @@ export interface HostWording {
   readonly memberFormat: string;
   /** `read_member_profile` description: what the host can expose. */
   readonly memberProfileNote: string;
+  /**
+   * What a group-memory event cites, as the consolidation prompt names it: the
+   * number a message header leads with. A host whose headers also carry a user
+   * id says which one is meant.
+   */
+  readonly messageIds: string;
+  /** The same, as `search_group_memory` describes the range a result carries. */
+  readonly messageIdRange: string;
 }
 
 /**
@@ -233,6 +241,8 @@ export const TELEGRAM_PROFILE: HostExecutionProfile = {
     memberFormat: '`uid:<n>`',
     memberProfileNote:
       'Telegram reports standing and a custom title only while the bot is an administrator, and a bio only in a private chat; the newest profile photo comes back as an attached image.',
+    messageIds: 'Telegram message ids',
+    messageIdRange: 'Telegram message-id range',
   },
   commandWording: { accountId: 'Telegram 数字 ID', cutPoint: '此消息', configReplies: 'detailed' },
 };
@@ -282,6 +292,8 @@ export const PLAYGROUND_PROFILE: HostExecutionProfile = {
     memberFormat: '`member:member_<n>` (the bare `member_<n>` is accepted too)',
     memberProfileNote:
       'A room knows only the display name, role and join time it was created with; there are no avatars or bios.',
+    messageIds: 'Telegram message ids',
+    messageIdRange: 'Telegram message-id range',
   },
   // A room runs no bot commands; the wording is Telegram's, like its send tools'.
   commandWording: { accountId: 'Telegram 数字 ID', cutPoint: '此消息', configReplies: 'detailed' },
@@ -338,6 +350,8 @@ export const DISCORD_PROFILE: HostExecutionProfile = {
     memberFormat: '`uid:<n>`',
     memberProfileNote:
       'Discord reports the server nickname, username, whether the member is a bot and the join time; there is no bio, title or standing, and the avatar comes back as an attached image.',
+    messageIds: 'channel message numbers (the leading number of each message header, never the uid)',
+    messageIdRange: 'channel message-number range (the leading numbers of the message headers, never the uid)',
   },
   // A slash command is not a message: it cuts at the latest number the channel has handed out.
   commandWording: { accountId: 'Discord 用户 ID', cutPoint: '此刻', configReplies: 'counted' },

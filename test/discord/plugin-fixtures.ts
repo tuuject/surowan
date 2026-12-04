@@ -1,15 +1,18 @@
 /**
  * The Discord main chain with the built-in plugins mounted the way the
  * composition root mounts them, so a faux model can reach `execute` and the
- * capabilities behind it (alarm, dictionary) on a Discord conversation.
+ * capabilities behind it on a Discord conversation: the alarm and dictionary
+ * always, web search with the chain's secret store, and image generation when
+ * the test supplies the image bridge (without one the image plugin contributes
+ * nothing, exactly as in a process that has no image service).
  *
- * Only the wire and the model are fake; the plugin list, the long-task service
- * and the scheduler that fires the alarms are the real ones.
+ * Only the wire, the model and the image bridge are fake; the plugin list, the
+ * long-task service and the scheduler that fires the alarms are the real ones.
  */
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
 import type { CapabilityToolFactory } from '../../src/orchestration/agent-runtime/types.ts';
 import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';
-import { loadPlugins } from '../../src/plugins/plugin.ts';
+import { type ImagePluginBridge, loadPlugins } from '../../src/plugins/plugin.ts';
 import type { FixtureOptions } from './connection-fixtures.ts';
 import { openChain } from './chain-fixtures.ts';
 import type { Chain } from './chain-types.ts';
@@ -18,15 +21,15 @@ import type { Chain } from './chain-types.ts';
 export const callCapability = (tool: string, input: Record<string, string | number | boolean | string[]>) =>
   fauxAssistantMessage(fauxToolCall('execute', { action: 'call', tool, input }), { stopReason: 'toolUse' });
 
-/** A Discord chain whose invocations can reach every plugin mounted on Discord. */
-export async function openPluginChain(options: FixtureOptions = {}): Promise<Chain> {
-  const plugins = loadPlugins(BUILTIN_PLUGINS);
+/** A Discord chain whose invocations can reach the plugins mounted on Discord; `image` is the bridge the image plugin needs. */
+export async function openPluginChain(options: FixtureOptions = {}, image?: ImagePluginBridge): Promise<Chain> {
+  const plugins = loadPlugins(BUILTIN_PLUGINS, image === undefined ? {} : { image });
   let chain: Chain | undefined;
   const capabilityTools: CapabilityToolFactory = (context, deadline, capabilities, live) => {
     if (chain === undefined) {
       throw new Error('the chain is not open yet');
     }
-    const { configStore, core, store } = chain;
+    const { configStore, core, secrets, store } = chain;
     return [
       ...plugins.capabilities(
         store,
@@ -37,6 +40,7 @@ export async function openPluginChain(options: FixtureOptions = {}): Promise<Cha
         capabilities.resolveMedia,
         {
           readConfig: () => configStore.current().config,
+          secrets,
           ...(live?.steer === undefined ? {} : { steer: live.steer }),
         },
       ),

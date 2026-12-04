@@ -199,7 +199,11 @@ test('a finished day of a Discord channel is consolidated into events that cite 
   expect(shownIds(prompt)).toEqual([1, 2, 3, 4, 5]);
   expect(prompt).toContain(`uid:${BOB_ID}`);
   expect(instructions).toContain('long-term group memory of a Discord bot');
-  expect(instructions).toContain('range of Discord message ids');
+  // Discord's ids are the channel's own numbers, the first thing in a header: the model is told so, and not to take the uid.
+  expect(instructions).toContain(
+    'range of channel message numbers (the leading number of each message header, never the uid) it covers',
+  );
+  expect(instructions).not.toContain('Discord message ids');
   expect(instructions).not.toContain('Telegram');
 
   // Persisted: one event citing numbers 2 to 4, committed together with the lane and the run audit.
@@ -243,7 +247,7 @@ test('the group-memory tools word the platform as the host they run on', async (
   const invocationId = memory.invocation();
   const discord = groupMemoryReadToolDefinitions(memory.readEnvironment(invocationId));
   expect(toolNamed(discord, 'search_group_memory').description).toContain(
-    'Each result carries the Discord message-id range of the original discussion.',
+    'Each result carries the channel message-number range (the leading numbers of the message headers, never the uid) of the original discussion.',
   );
   for (const tool of discord) {
     expect(tool.description).not.toContain('Telegram');

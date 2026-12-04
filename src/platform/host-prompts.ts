@@ -1,6 +1,6 @@
 import { CAPABILITIES_PROMPT, CORE_AGENT_PROTOCOL } from './agent-protocol.ts';
 import type { HostKind } from './im-host/identity.ts';
-import { SYSTEM_URI_PREFIX, type SystemResources } from './system-resources.ts';
+import { SYSTEM_URI_PREFIX, type SystemResources, type SystemSkill } from './system-resources.ts';
 import { DISCORD_PROMPT_VARIANT } from './prompts/discord-variant.ts';
 import { PRODUCT_KNOWLEDGE_INDEX } from './product-knowledge.ts';
 
@@ -90,6 +90,31 @@ export function hostPromptLayers(host: HostKind): HostPromptLayers {
         };
   cache.set(host, layers);
   return layers;
+}
+
+/**
+ * The skill index as `host` reads it. The index shows each skill's one-line
+ * description, which is the first line of its document's front matter, so a
+ * skill whose edits reach that line is listed with the edited line and the
+ * document and the index never disagree. Every skill the host words the same
+ * is the very same object, and a host without skill edits gets `skills` itself.
+ */
+export function hostSkillIndex(skills: readonly SystemSkill[], host: HostKind): readonly SystemSkill[] {
+  const edits = VARIANTS[host]?.skills;
+  if (edits === undefined || Object.keys(edits).length === 0) {
+    return skills;
+  }
+  return skills.map((skill) => {
+    const inDescription = (Object.hasOwn(edits, skill.name) ? edits[skill.name] : undefined)?.filter((edit) =>
+      skill.description.includes(edit.find),
+    );
+    return inDescription === undefined || inDescription.length === 0
+      ? skill
+      : {
+          ...skill,
+          description: applyPromptEdits(`${skill.name} skill description`, skill.description, inDescription),
+        };
+  });
 }
 
 /**

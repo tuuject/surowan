@@ -51,6 +51,37 @@ export const DISCORD_PROMPT_VARIANT: HostPromptVariant = {
         replace: '`target_user_id` MUST be a visible Discord user;',
       },
     ],
+    // A send result on Discord names the channel's own message numbers, and a picture is kept as uploaded.
+    'image-generation': [
+      {
+        find: 'lists the earlier Telegram delivery message ids without posting again',
+        replace: 'lists the earlier delivery message numbers without posting again',
+      },
+      {
+        find: 'Pictures sent with `kind:"image"` are compressed by Telegram. Only when a user explicitly asks for the original or for the picture as a file, use',
+        replace:
+          'Pictures sent with `kind:"image"` reach Discord exactly as uploaded, without recompression. Only when a user explicitly asks for the picture as a separate file, use',
+      },
+      {
+        find: 'to send every output of that generation uncompressed;',
+        replace: 'to send every output of that generation as file attachments;',
+      },
+    ],
+    // Discord has no stickers: the image skill is about attachments, and the sticker capability is not registered.
+    'image-inspection': [
+      {
+        find: 'Analyze one visible Telegram image or sticker on demand with the read_image capability.',
+        replace: 'Analyze one visible Discord image on demand with the read_image capability.',
+      },
+      {
+        find: 'a visible Telegram Photo, image Document, or Sticker',
+        replace: 'a visible Discord image attachment',
+      },
+      {
+        find: '`img_` refs are read-only and MUST NOT be sent as stickers — to send a sticker, you MUST use the `search_stickers` capability instead.',
+        replace: '`img_` refs are read-only.',
+      },
+    ],
   },
   productKnowledgeNote: `## On Discord
 

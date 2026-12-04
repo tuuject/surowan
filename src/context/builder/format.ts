@@ -226,6 +226,8 @@ function forwardOriginName(value: unknown): string | null {
 export interface RenderedHeader {
   readonly message_id: string;
   readonly sender: { readonly id: string | null; readonly name: string; readonly username: string | null };
+  /** Present, and `true`, only when the header carries the runtime's `bot` token: the platform classifies this sender as a bot. */
+  readonly bot?: true;
 }
 
 /**
@@ -249,6 +251,7 @@ export function parseSnapshotLines(text: string): RenderedHeader[] {
     const username = tokens.find((token) => token.startsWith('@'));
     headers.push({
       message_id: messageId,
+      ...(tokens.includes('bot') ? { bot: true as const } : {}),
       sender: {
         id: uid === undefined ? null : uid.slice(4),
         name: unescapeXml(name),

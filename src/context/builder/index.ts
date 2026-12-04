@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { type AgentPromptLayers, composeAgentPrompt } from '../../platform/agent-prompt.ts';
 import { configuredModel, type RawConfig } from '../../platform/config/index.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
-import { hostPromptLayers } from '../../platform/host-prompts.ts';
+import { hostPromptLayers, hostSkillIndex } from '../../platform/host-prompts.ts';
 import { parseHostKind, type HostKind } from '../../platform/im-host/identity.ts';
 import type { CompletionContext, DirectImage, VisibleSender } from '../../platform/invocation-context.ts';
 import { resolveInvocationPolicy, type InvocationPolicy } from '../../platform/invocation-policy.ts';
@@ -232,7 +232,9 @@ export class ContextBuilder {
     // to the sticker catalog's presence restarts each Conversation Context on its
     // next invocation. Scene tests reuse the same current layers, with only the
     // global/group templates replaceable.
-    const skillIndex = options?.skillFilter === undefined ? this.#skills : this.#skills.filter(options.skillFilter);
+    // The index as this host reads it: a skill the host words differently is listed with its wording.
+    const hostSkills = hostSkillIndex(this.#skills, identity.hostKind);
+    const skillIndex = options?.skillFilter === undefined ? hostSkills : hostSkills.filter(options.skillFilter);
     const promptLayers: AgentPromptLayers = {
       prefix: [
         hostPrompts.core,
@@ -293,7 +295,8 @@ export class ContextBuilder {
     const senders = new Map<string, VisibleSender>();
     for (const snapshot of parseSnapshotLines(text)) {
       const sender = snapshot.sender;
-      if (sender.id === null) {
+      // A bot is shown in the batch but is never someone the model may address, as when the run rendered it.
+      if (sender.id === null || snapshot.bot === true) {
         continue;
       }
       senders.set(sender.id, {

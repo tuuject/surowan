@@ -4,7 +4,7 @@
  * through the real ingestion edge, so the numbers they carry are the ones the
  * edge allocated.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { InvocationContextState, unavailableCapabilities } from '../../src/platform/invocation-context.ts';
 import type { GroupMemoryReadEnvironment } from '../../src/context/group-memory/tools/shared.ts';
 import { chats, conversations } from '../../src/store/schema/index.ts';
@@ -46,8 +46,14 @@ export interface MemoryChain {
 }
 
 /** Ingests `script` in order through the Gateway and returns the chain with its stored Chat. */
-export async function openMemoryChain(script: readonly Spoken[], options: FixtureOptions = {}): Promise<MemoryChain> {
+export async function openMemoryChain(
+  script: readonly Spoken[],
+  options: FixtureOptions = {},
+  /** Runs before the script is ingested: rows another host or thread leaves in the store first. */
+  before?: (chain: Chain) => void,
+): Promise<MemoryChain> {
   const chain = await openChain(options);
+  before?.(chain);
   for (const [index, spoken] of script.entries()) {
     const person = PEOPLE[spoken.who];
     const message: MessageOptions = {
@@ -58,12 +64,21 @@ export async function openMemoryChain(script: readonly Spoken[], options: Fixtur
     };
     await chain.create(discordMessage(message));
   }
+  // A native chat id is unique within its host only, and a chat may hold several conversations: the
+  // chat is the Discord one, the conversation is the channel's own (a Discord channel has no threads).
   const [chat] = chain.store.orm
     .select()
     .from(chats)
-    .where(eq(chats.hostChatId, BigInt(CHANNEL_ID)))
+    .where(and(eq(chats.hostKind, 'discord'), eq(chats.hostChatId, BigInt(CHANNEL_ID))))
     .all();
-  const [conversation] = chain.store.orm.select().from(conversations).all();
+  const [conversation] =
+    chat === undefined
+      ? []
+      : chain.store.orm
+          .select()
+          .from(conversations)
+          .where(and(eq(conversations.chatId, chat.id), eq(conversations.messageThreadId, 0n)))
+          .all();
   if (chat === undefined || conversation === undefined) {
     throw new Error('the script stored no conversation');
   }
