@@ -174,8 +174,9 @@ export class InboundIntake {
         receivedAt: message.receivedAt,
         eligibleHuman: stored.eligibleHuman,
       });
-      if (schedule && (!rule?.askOnly || decision.bucketCreationAllowed)) {
-        bucketId = appendToBucket(this.#deps, message, stored, decision.bucketCreationAllowed, rule?.askOnly === true);
+      const explicitOnly = rule !== undefined && rule.explicitTrigger !== null;
+      if (schedule && (!explicitOnly || decision.bucketCreationAllowed)) {
+        bucketId = appendToBucket(this.#deps, message, stored, decision.bucketCreationAllowed, explicitOnly);
       }
       mentioned =
         bucketId !== undefined &&

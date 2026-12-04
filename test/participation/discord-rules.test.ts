@@ -2,7 +2,8 @@
  * Participation rules compile per host from each host's own section: a Discord
  * channel's schedule, keywords and attention window come from `discord.*`, a
  * Telegram chat's from `telegram.*`, and neither host's global defaults reach
- * the other. (`at_only` itself is parsed but not yet compiled into a rule.)
+ * the other. `at_only` compiles into the explicit trigger `mention` and
+ * Telegram's `ask_only` into `ask`; neither host's switch reaches the other.
  */
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -80,6 +81,50 @@ test('each host compiles its own schedule, keywords and attention window', async
     expect(
       registry.ruleFor(store.orm, { hostKind: 'telegram', hostChatId: BigInt(TEST_DISCORD_CHANNEL_ID) }, 'supergroup'),
     ).toBeUndefined();
+  } finally {
+    store.close();
+  }
+});
+
+test('at_only and ask_only compile to their own explicit trigger, and a chat overrides the section', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'surowan-participation-explicit-'));
+  directories.push(directory);
+  const configPath = join(directory, 'config.jsonc');
+  await writeTestConfig(
+    directory,
+    configPath,
+    testConfigJsonc(directory, (config) => {
+      config.telegram.participation = { ask_only: true };
+      config.telegram.chats = [{ id: GROUP_CHAT_ID }, { id: GROUP_CHAT_ID - 1, participation: { ask_only: false } }];
+      config.discord = {
+        process_bot_messages: false,
+        bucket_window_seconds: 15,
+        participation: { at_only: true },
+        chats: [
+          { id: TEST_DISCORD_CHANNEL_ID },
+          { id: '1122334455667788991', participation: { at_only: false } },
+          { id: '1122334455667788992', participation: { attention_window_seconds: 90 } },
+        ],
+      };
+    }),
+  );
+  const loaded = await loadConfig(configPath);
+  const configStore = await testConfigStore(loaded);
+  const store = await SqliteStore.open(loaded.config);
+  try {
+    const registry = new ParticipationRegistry(configStore);
+    const rule = (hostKind: 'telegram' | 'discord', id: string | number, type: string) =>
+      registry.ruleFor(store.orm, { hostKind, hostChatId: BigInt(id) }, type);
+    expect(rule('telegram', GROUP_CHAT_ID, 'supergroup')?.explicitTrigger).toBe('ask');
+    expect(rule('discord', TEST_DISCORD_CHANNEL_ID, 'group')?.explicitTrigger).toBe('mention');
+    // `false` at the chat level wins over the section default; with nothing else configured there is no rule.
+    expect(rule('discord', '1122334455667788991', 'group')).toBeUndefined();
+    expect(rule('telegram', GROUP_CHAT_ID - 1, 'supergroup')).toBeUndefined();
+    // A chat that only sets a window still inherits the section's switch.
+    expect(rule('discord', '1122334455667788992', 'group')).toMatchObject({
+      explicitTrigger: 'mention',
+      windowSeconds: 90,
+    });
   } finally {
     store.close();
   }

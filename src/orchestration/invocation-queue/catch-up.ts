@@ -5,6 +5,7 @@ import type { BotIdentity } from '../../platform/im-host/cues.ts';
 import { forHost, type PerHost } from '../../platform/per-host.ts';
 import { type HostKind, parseHostKind } from '../../platform/im-host/identity.ts';
 import { hostExecutionProfile, hostsWhere } from '../../platform/host-profile.ts';
+import { type ExplicitTrigger, matchTriggerKind } from '../../platform/participation.ts';
 import { rawFragmentReader } from '../../platform/raw-fragments.ts';
 import { isConversationActive } from '../../store/participation.ts';
 import { bucketMessages, buckets } from '../../store/schema/index.ts';
@@ -120,17 +121,18 @@ export function selectCatchUpMessages(
       { hostKind: parseHostKind(message.host_kind), hostChatId: message.telegram_chat_id },
       message.chat_type,
     );
-    if (!rule?.askOnly) {
+    if (rule === undefined || rule.explicitTrigger === null) {
       continue;
     }
-    for (const ask of selectCatchUpAsks(
+    for (const trigger of selectCatchUpTriggers(
       deps,
       sessionMessages,
       message.conversation_id,
       config.agent.history_messages,
+      rule.explicitTrigger,
     )) {
-      if (!selectedIds.has(ask.id)) {
-        selected.push(ask);
+      if (!selectedIds.has(trigger.id)) {
+        selected.push(trigger);
       }
     }
   }
@@ -145,12 +147,16 @@ export function selectCatchUpMessages(
   });
 }
 
-/** Scan bounded pages so ordinary traffic cannot evict an ask or require loading the whole backlog. */
-function selectCatchUpAsks(
+/**
+ * Scan bounded pages so ordinary traffic cannot evict an explicit trigger or
+ * require loading the whole backlog.
+ */
+function selectCatchUpTriggers(
   deps: InvocationQueueDeps,
   source: SQL,
   conversationId: bigint,
   limit: number,
+  trigger: ExplicitTrigger,
 ): CatchUpMessageRow[] {
   const asks: CatchUpMessageRow[] = [];
   const pageSize = Math.min(limit, 100);
@@ -165,7 +171,7 @@ function selectCatchUpAsks(
       SELECT * FROM session_messages WHERE conversation_id = ${conversationId} AND eligible_human = 1
       ${cursor} ORDER BY telegram_date DESC, telegram_message_id DESC LIMIT ${BigInt(pageSize)}`);
     for (const message of page) {
-      if (isOriginalAskCue(deps.bot, message)) {
+      if (isOriginalExplicitTrigger(deps.bot, trigger, message)) {
         asks.push(message);
       }
       if (asks.length === limit) {
@@ -181,16 +187,23 @@ function selectCatchUpAsks(
 }
 
 /**
- * Whether the row's original revision was an `/ask` to this bot, read through
- * the host's narrow ask cue: the backlog scan never extracts the other cues.
- * Without a bot identity nothing can ask.
+ * Whether the row's original revision was the explicit trigger the chat's rule
+ * names. An `/ask` is read through the host's narrow ask cue, so the backlog
+ * scan never extracts the other cues; an @mention needs the full cue read,
+ * through the same `matchTriggerKind` the live gate uses. Without a bot
+ * identity nothing can ask or mention it.
  */
-function isOriginalAskCue(bot: PerHost<BotIdentity> | undefined, message: CatchUpMessageRow): boolean {
+function isOriginalExplicitTrigger(
+  bot: PerHost<BotIdentity> | undefined,
+  trigger: ExplicitTrigger,
+  message: CatchUpMessageRow,
+): boolean {
   const host = parseHostKind(message.host_kind);
-  return rawFragmentReader(host).asks(
-    message.raw_fragment_json,
-    bot === undefined ? { id: 0n, username: null } : forHost(bot, host),
-  );
+  const identity = bot === undefined ? { id: 0n, username: null } : forHost(bot, host);
+  const reader = rawFragmentReader(host);
+  return trigger === 'ask'
+    ? reader.asks(message.raw_fragment_json, identity)
+    : matchTriggerKind(reader.cues(message.raw_fragment_json, identity), []) === trigger;
 }
 
 /** Turns selected messages into one catch-up bucket per Conversation. */
@@ -228,9 +241,13 @@ export function materializeCatchUpBuckets(
       { hostKind: parseHostKind(latest.host_kind), hostChatId: latest.telegram_chat_id },
       latest.chat_type,
     );
-    const batchMessages = rule?.askOnly
-      ? messages.filter((message) => message.eligible_human === 1n && isOriginalAskCue(deps.bot, message))
-      : messages;
+    const explicitTrigger = rule?.explicitTrigger ?? null;
+    const batchMessages =
+      explicitTrigger === null
+        ? messages
+        : messages.filter(
+            (message) => message.eligible_human === 1n && isOriginalExplicitTrigger(deps.bot, explicitTrigger, message),
+          );
     const catchUpChat = resolveChatConfig(configStore.current().config, store.orm, {
       hostKind: parseHostKind(latest.host_kind),
       hostChatId: latest.telegram_chat_id,
@@ -244,7 +261,7 @@ export function materializeCatchUpBuckets(
             ? 'chat_paused'
             : sleepUntil !== null
               ? 'sleeping'
-              : (rule?.askOnly ? batchMessages.length === 0 : participationBlocks(deps, latest, now))
+              : (explicitTrigger === null ? participationBlocks(deps, latest, now) : batchMessages.length === 0)
                 ? 'participation_gated'
                 : undefined;
     const created =
@@ -316,7 +333,7 @@ export function materializeCatchUpBuckets(
             latest.conversation_id,
             parseHostKind(latest.host_kind),
             now,
-            rule?.askOnly === true,
+            explicitTrigger !== null,
           ),
         );
       } else {
