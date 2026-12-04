@@ -85,6 +85,21 @@ export const DISCORD_MAX_ATTACHMENTS = 10;
  */
 export const DISCORD_MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 /**
+ * Largest whole Create Message request: the files, the JSON part and the
+ * multipart envelope together. A per-file limit alone does not bound it, since
+ * ten files can each be inside theirs.
+ */
+export const DISCORD_MAX_REQUEST_BYTES = 25 * 1024 * 1024;
+/**
+ * What a request holds besides the file bytes, rounded up so the check stays on
+ * the safe side of an exact encoding: the `payload_json` part (a 2000-character
+ * body that is all control characters escapes to about 12 KB) and, for each
+ * file, its part headers (the boundary, a `Content-Disposition` carrying a name
+ * of up to 255 characters that may be percent-encoded, a `Content-Type`).
+ */
+export const DISCORD_REQUEST_BASE_OVERHEAD_BYTES = 16 * 1024;
+export const DISCORD_REQUEST_FILE_OVERHEAD_BYTES = 2 * 1024;
+/**
  * A virtual room has no wire to refresh, so its working indicator is only
  * local state. It expires on its own rather than being retried, long enough
  * for a normal run and short enough that a wedged one does not hang around.

@@ -39,6 +39,8 @@ export const MessageSnapshotSchema = Type.Object(
         id: Type.Union([Type.String(), Type.Null()]),
         name: Type.Union([Type.String(), Type.Null()]),
         username: Type.Union([Type.String(), Type.Null()]),
+        // Written by the runtime from the platform's own classification; present only for a bot.
+        is_bot: Type.Optional(Type.Literal(true)),
       },
       Strict,
     ),
@@ -210,7 +212,7 @@ export function prepareSnapshot(
     telegram_date: string;
     sent_at: string;
     sent_by_bot: boolean;
-    sender: { id: string | null; name: string | null; username: string | null };
+    sender: { id: string | null; name: string | null; username: string | null; is_bot?: true };
     kind: string;
     text: string | null;
     caption: string | null;

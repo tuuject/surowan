@@ -19,9 +19,12 @@
 import type { GatewayMessageCreateDispatchData } from 'discord-api-types/v10';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
+import { DISCORD_WIRE_SNOWFLAKE_PATTERN } from '../../platform/discord-media-ref.ts';
 import { MAX_SQLITE_ROW_ID } from '../../platform/host-profile.ts';
 
-const Snowflake = Type.String({ pattern: '^[1-9][0-9]{0,19}$' });
+const Snowflake = Type.String({ pattern: DISCORD_WIRE_SNOWFLAKE_PATTERN });
+/** An attachment id is only ever text, so it has the wire range and no store bound. */
+const AttachmentId = Type.String({ pattern: DISCORD_WIRE_SNOWFLAKE_PATTERN });
 const OptionalText = Type.Optional(Type.Union([Type.String(), Type.Null()]));
 
 const User = Type.Object({
@@ -37,7 +40,7 @@ const Mention = Type.Object({
   member: Type.Optional(Type.Object({ nick: OptionalText })),
 });
 const Attachment = Type.Object({
-  id: Snowflake,
+  id: AttachmentId,
   filename: Type.String(),
   content_type: OptionalText,
   size: Type.Integer({ minimum: 0 }),

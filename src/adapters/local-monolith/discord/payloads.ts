@@ -15,11 +15,14 @@
 
 import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
+import { DISCORD_WIRE_SNOWFLAKE_PATTERN } from '../../../platform/discord-media-ref.ts';
 import { MAX_SQLITE_ROW_ID } from '../../../platform/host-profile.ts';
 
 /** A Snowflake as Discord writes it in JSON: a positive decimal string of at most twenty digits. */
-const SNOWFLAKE_PATTERN = '^[1-9][0-9]{0,19}$';
+const SNOWFLAKE_PATTERN = DISCORD_WIRE_SNOWFLAKE_PATTERN;
 const Snowflake = Type.String({ pattern: SNOWFLAKE_PATTERN });
+/** An attachment id is only ever kept as text: the wire range is all it has to satisfy. */
+const AttachmentId = Snowflake;
 
 /**
  * The Snowflake as the store keeps it, or `undefined` when it does not fit the
@@ -63,19 +66,21 @@ const guildValidator = Compile(
 
 const createdAttachmentValidator = Compile(
   Type.Object({
-    id: Snowflake,
+    id: AttachmentId,
     width: Type.Optional(Type.Union([Type.Integer({ minimum: 1 }), Type.Null()])),
     height: Type.Optional(Type.Union([Type.Integer({ minimum: 1 }), Type.Null()])),
     content_type: Type.Optional(Type.Union([Type.String({ maxLength: 256 }), Type.Null()])),
   }),
 );
+// The message's own identity is what makes it accepted; its attachments are
+// ancillary and parsed on their own, so a malformed list cannot undo that.
 const createdMessageValidator = Compile(
-  Type.Object({ id: Snowflake, timestamp: Type.String(), attachments: Type.Optional(Type.Array(Type.Unknown())) }),
+  Type.Object({ id: Snowflake, timestamp: Type.String(), attachments: Type.Optional(Type.Unknown()) }),
 );
 
 const fetchedAttachmentValidator = Compile(
   Type.Object({
-    id: Snowflake,
+    id: AttachmentId,
     url: Type.String({ minLength: 1, maxLength: 4096 }),
     size: Type.Optional(Type.Integer({ minimum: 0 })),
   }),
@@ -127,19 +132,25 @@ export interface DiscordCreatedAttachment {
   readonly contentType: string | null;
 }
 
-/** The message Discord says it accepted, as far as the host records it. */
+/**
+ * The message Discord says it accepted, as far as the host records it.
+ * `attachments` keeps the positions of the upload: an entry that could not be
+ * read is `null` in its own slot, never squeezed out, so a position still means
+ * "the n-th file that was sent".
+ */
 export interface DiscordAcceptedMessage {
   readonly id: string;
   readonly timestamp: string;
-  readonly attachments: readonly DiscordCreatedAttachment[];
+  readonly attachments: readonly (DiscordCreatedAttachment | null)[];
 }
 
 /**
  * The message Discord says it accepted: an id the store can number and a time
  * that parses. An answer that is neither leaves the send's outcome unknown, so
- * it is checked before anything is allocated for it. An attachment entry that
- * cannot be read is dropped on its own: the message exists either way, and what
- * is lost is only the address of that picture.
+ * it is checked before anything is allocated for it. The attachments are read
+ * after that and cannot undo it: an entry that cannot be read leaves an empty
+ * slot, and a list that is not a list leaves no slots, because the message
+ * exists either way and what is lost is only the address of a picture.
  */
 export function parseCreatedMessage(value: unknown): DiscordAcceptedMessage {
   if (
@@ -149,18 +160,23 @@ export function parseCreatedMessage(value: unknown): DiscordAcceptedMessage {
   ) {
     throw new DiscordPayloadError('a message');
   }
-  const attachments: DiscordCreatedAttachment[] = [];
-  for (const entry of value.attachments ?? []) {
-    if (createdAttachmentValidator.Check(entry) && snowflakeToBigInt(entry.id) !== undefined) {
-      attachments.push({
-        id: entry.id,
-        width: entry.width ?? null,
-        height: entry.height ?? null,
-        contentType: entry.content_type ?? null,
-      });
-    }
+  return { id: value.id, timestamp: value.timestamp, attachments: parseCreatedAttachments(value.attachments) };
+}
+
+function parseCreatedAttachments(value: unknown): (DiscordCreatedAttachment | null)[] {
+  if (!Array.isArray(value)) {
+    return [];
   }
-  return { id: value.id, timestamp: value.timestamp, attachments };
+  return value.map((entry: unknown) =>
+    createdAttachmentValidator.Check(entry)
+      ? {
+          id: entry.id,
+          width: entry.width ?? null,
+          height: entry.height ?? null,
+          contentType: entry.content_type ?? null,
+        }
+      : null,
+  );
 }
 
 /** One attachment of a message, with the freshly signed address Discord just gave it. */
@@ -188,7 +204,7 @@ export function parseFetchedMessage(value: unknown): DiscordFetchedMessage {
   }
   const attachments: DiscordFetchedAttachment[] = [];
   for (const entry of value.attachments ?? []) {
-    if (fetchedAttachmentValidator.Check(entry) && snowflakeToBigInt(entry.id) !== undefined) {
+    if (fetchedAttachmentValidator.Check(entry)) {
       attachments.push({ id: entry.id, url: entry.url, size: entry.size ?? null });
     }
   }

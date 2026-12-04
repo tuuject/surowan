@@ -1,6 +1,6 @@
 import { chmod, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ImageContent } from '@earendil-works/pi-ai';
+import type { ImageContent, TextContent } from '@earendil-works/pi-ai';
 import { eq } from 'drizzle-orm';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { type HostKind, parseHostKind, unreachableHostKind } from '../../platform/im-host/identity.ts';
@@ -10,7 +10,7 @@ import { ToolError } from '../../platform/tool-error.ts';
 import { media as mediaTable } from '../../store/schema/index.ts';
 import type { BusinessStore, Orm } from '../../store/store.ts';
 import type { LocalAssetResolver } from './index.ts';
-import { type MediaDownloader, mediaTooLarge, mediaTooLargeText } from './download.ts';
+import { type MediaDownloader, MediaUnavailableError, mediaTooLarge, mediaTooLargeText } from './download.ts';
 import { MAX_DOWNLOAD_BYTES, type NormalizedImage, normalizeImage, prepareMediaImage } from './image.ts';
 
 /**
@@ -120,17 +120,25 @@ export async function prepareImageBytes(
   }
 }
 
+/**
+ * The attachments of one batch, in figure order. A picture its host no longer
+ * has (a deleted message, a removed attachment) is marked in its own slot with a
+ * short text block instead of failing the batch or being left out: the model
+ * pairs attachments with the `figure_N` lines by position, so dropping one would
+ * make every later figure point at the wrong picture. Any other failure, and an
+ * abort, still ends the load.
+ */
 export async function loadDirectImages(
   deps: MediaImageInputDeps,
   images: readonly DirectImage[],
   signal: AbortSignal,
-): Promise<ImageContent[]> {
+): Promise<(ImageContent | TextContent)[]> {
   if (images.length === 0) {
     return [];
   }
   const temporaryDirectory = await createWorkDirectory(deps.configStore, 'direct-');
   try {
-    const content: ImageContent[] = [];
+    const content: (ImageContent | TextContent)[] = [];
     for (const [index, image] of images.entries()) {
       const media = selectMediaRow(deps.store.orm, image.mediaId);
       if (media === undefined || media.kind === 'sticker') {
@@ -141,12 +149,21 @@ export async function loadDirectImages(
       }
       const imageDirectory = join(temporaryDirectory, String(index));
       await mkdir(imageDirectory, { mode: 0o700 });
-      const normalized = await prepareRowImage(deps, media, join(imageDirectory, 'input'), imageDirectory, signal);
-      content.push({
-        type: 'image',
-        data: Buffer.from(await readFile(normalized.path)).toString('base64'),
-        mimeType: normalized.mimeType,
-      });
+      try {
+        const normalized = await prepareRowImage(deps, media, join(imageDirectory, 'input'), imageDirectory, signal);
+        content.push({
+          type: 'image',
+          data: Buffer.from(await readFile(normalized.path)).toString('base64'),
+          mimeType: normalized.mimeType,
+        });
+      } catch (error) {
+        if (!(error instanceof MediaUnavailableError)) {
+          throw error;
+        }
+        // A cancelled run reports the cancellation, whatever else was failing.
+        signal.throwIfAborted();
+        content.push({ type: 'text', text: `[${image.imageRef} is no longer available: its attachment was removed]` });
+      }
     }
     return content;
   } finally {

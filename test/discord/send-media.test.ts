@@ -7,11 +7,10 @@
  * Driven through the real `send` and `send_reply` tools, the real host and the
  * real store; only the REST wire is a fake.
  */
-import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
 import sharp from 'sharp';
 import { afterEach, expect, test } from 'vitest';
 import type { ImOutgoingPart } from '../../src/platform/im-host/delivery.ts';
-import { hostSends, media, toolCalls } from '../../src/store/schema/index.ts';
+import { media, toolCalls } from '../../src/store/schema/index.ts';
 import {
   CHANNEL_ID,
   closeConnectionFixtures,
@@ -23,45 +22,16 @@ import {
   sendCall,
 } from './chain-fixtures.ts';
 import { chainWithInvocation, deliveryTarget, expectLocked, toolAudit } from './send-fixtures.ts';
+import {
+  attachmentIdOf,
+  GENERATION,
+  generation,
+  hostSendRows,
+  pictureBytes,
+  sendReplyCall,
+} from './send-media-fixtures.ts';
 
 afterEach(closeConnectionFixtures);
-
-const GENERATION = '00000000-0000-4000-8000-0000000000a1';
-/** The id the fake gives the n-th attachment it accepts. */
-const attachmentIdOf = (n: number): string => (1_400_000_000_000_000_000n + BigInt(n)).toString();
-
-async function pictureBytes(): Promise<Uint8Array> {
-  return new Uint8Array(
-    await sharp({ create: { width: 16, height: 12, channels: 3, background: { r: 10, g: 120, b: 200 } } })
-      .png()
-      .toBuffer(),
-  );
-}
-
-/** What the image generation service hands the send tool for one finished generation. */
-function generation(pictures: readonly { readonly bytes: Uint8Array }[]) {
-  return {
-    resolve: (generationId: string) =>
-      generationId === GENERATION
-        ? pictures.map((picture, index) => ({
-            assetId: `asset-${index + 1}`,
-            bytes: picture.bytes,
-            fileName: `image-${index + 1}.png`,
-            mime: 'image/png',
-          }))
-        : undefined,
-  };
-}
-
-const sendReplyCall = (input: Parameters<typeof fauxToolCall>[1]) =>
-  fauxAssistantMessage(fauxToolCall('send_reply', input), { stopReason: 'toolUse' });
-
-const hostSendRows = (chain: Awaited<ReturnType<typeof openChain>>) =>
-  chain.store.orm
-    .select({ kind: hostSends.kind, state: hostSends.state, messageNo: hostSends.messageNo, code: hostSends.errorCode })
-    .from(hostSends)
-    .orderBy(hostSends.id)
-    .all();
 
 test('a picture goes out as one message with its caption in content, one number, and a row the bot can read back', async () => {
   const bytes = await pictureBytes();
@@ -307,7 +277,8 @@ test('a reply that mixes text, a generated picture and a picture of the conversa
   expect(chain.rest.sent.map((request) => [request.body.content, request.files.map((file) => file.name)])).toEqual([
     ['here you go', []],
     ['blue', ['image-1.png']],
-    ['and your original', [expect.stringMatching(/^photo-\d+\.png$/)]],
+    // The picture goes back under the name its sender gave it.
+    ['and your original', ['cat.png']],
   ]);
   expectLocked(chain.rest.sent[0]!, { replied: true });
   expectLocked(chain.rest.sent[1]!);

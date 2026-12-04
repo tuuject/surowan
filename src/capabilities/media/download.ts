@@ -1,4 +1,4 @@
-import { open, unlink } from 'node:fs/promises';
+import { type FileHandle, open, unlink } from 'node:fs/promises';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { parseHostKind } from '../../platform/im-host/identity.ts';
 import { ToolError } from '../../platform/tool-error.ts';
@@ -22,9 +22,32 @@ export interface MediaDownloader {
  * words that platform's wording table gives it.
  */
 export class MediaTooLargeError extends ToolError {
-  constructor(platform: string) {
-    super(`${platform} media exceeds 20 MB`);
+  /** `limitBytes` is the ceiling that was passed; the ordinary one is 20 MB, and the message names the one in force. */
+  constructor(platform: string, limitBytes: number = DEFAULT_MEDIA_LIMIT_BYTES) {
+    super(`${platform} media exceeds ${describeLimit(limitBytes)}`);
     this.name = 'MediaTooLargeError';
+  }
+}
+
+const DEFAULT_MEDIA_LIMIT_BYTES = 20 * 1024 * 1024;
+
+/** A whole number of MiB reads as "N MB" (the wording this limit has always had); anything else is in bytes. */
+function describeLimit(bytes: number): string {
+  const mebibytes = bytes / (1024 * 1024);
+  return Number.isInteger(mebibytes) ? `${mebibytes} MB` : `${bytes} bytes`;
+}
+
+/**
+ * The media is gone from where its host keeps it: the message was deleted or the
+ * attachment removed. Unlike a failed download it is not worth retrying, and a
+ * batch that holds other pictures can go on without this one. Only a host whose
+ * downloader can tell the two apart raises it; every other failure stays the
+ * plain error it always was.
+ */
+export class MediaUnavailableError extends ToolError {
+  constructor(platform: string) {
+    super(`${platform} media is no longer available`);
+    this.name = 'MediaUnavailableError';
   }
 }
 
@@ -57,15 +80,24 @@ export async function readBoundedBody(
   sink: (chunk: Uint8Array) => Promise<void> | void,
   beforeBody?: () => Promise<void>,
 ): Promise<void> {
-  if (response.body === null) {
+  const { body } = response;
+  if (body === null) {
     throw new Error('the response has no body');
   }
+  // Whatever ends this read before the body is consumed lets the connection go.
+  const release = (): Promise<void> => body.cancel().catch(() => undefined);
   const contentLength = Number(response.headers.get('content-length'));
   if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    await release();
     throw tooLarge();
   }
-  await beforeBody?.();
-  const reader = response.body.getReader();
+  try {
+    await beforeBody?.();
+  } catch (error) {
+    await release();
+    throw error;
+  }
+  const reader = body.getReader();
   let size = 0;
   try {
     while (true) {
@@ -85,6 +117,18 @@ export async function readBoundedBody(
   }
 }
 
+/** Writes all of `chunk`: a write may accept only part of it, and the rest is not dropped. */
+async function writeFully(file: FileHandle, chunk: Uint8Array): Promise<void> {
+  let offset = 0;
+  while (offset < chunk.byteLength) {
+    const { bytesWritten } = await file.write(chunk, offset, chunk.byteLength - offset);
+    if (bytesWritten <= 0) {
+      throw new Error('writing the download made no progress');
+    }
+    offset += bytesWritten;
+  }
+}
+
 /**
  * Writes a response body to `destination` under the size limit. The file is
  * created exclusively, owner-only, and removed again when the body is not
@@ -96,25 +140,38 @@ export async function writeBoundedBody(
   maxBytes: number,
   tooLarge: () => Error,
 ): Promise<void> {
-  let handle: Awaited<ReturnType<typeof open>> | undefined;
-  let completed = false;
+  let file: FileHandle | undefined;
+  let failure: { readonly error: unknown } | undefined;
   try {
     await readBoundedBody(
       response,
       maxBytes,
       tooLarge,
       async (chunk) => {
-        await handle?.write(chunk);
+        if (file !== undefined) {
+          await writeFully(file, chunk);
+        }
       },
       async () => {
-        handle = await open(destination, 'wx', 0o600);
+        file = await open(destination, 'wx', 0o600);
       },
     );
-    completed = true;
-  } finally {
-    await handle?.close();
-    if (handle !== undefined && !completed) {
+  } catch (error) {
+    failure = { error };
+  }
+  try {
+    await file?.close();
+  } catch (error) {
+    // A close that fails after a stream failure must not hide it; after a
+    // complete body the failed close is the failure, because the file may not
+    // hold everything that was written.
+    failure ??= { error };
+  }
+  if (failure !== undefined) {
+    // Best effort: the failure being reported is the one that came first.
+    if (file !== undefined) {
       await unlink(destination).catch(() => undefined);
     }
+    throw failure.error;
   }
 }

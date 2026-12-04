@@ -24,12 +24,15 @@ export const DISCORD_PROMPT_VARIANT: HostPromptVariant = {
     {
       find: "uid:N is the sender's user ID (member:ref in Playground rooms), a header marked you is a message you already published, not unfinished work, and a header marked service is an event Telegram reported (such as a member joining or leaving), whose content the runtime wrote rather than the sender.",
       replace:
-        "uid:N is the sender's user ID, and a header marked you is a message you already published, not unfinished work.",
+        "uid:N is the sender's user ID, a header marked bot is a message from a bot account or webhook (Discord's own classification, written by the runtime), and a header marked you is a message you already published, not unfinished work.",
     },
-    // Discord text has no spoiler tag of the runtime's: `||...||` reaches the model as typed.
+    // Discord classifies bots itself, and the header says so; a username says nothing.
+    { find: '(username ending in "bot")', replace: '(a header marked bot)' },
+    // Discord has no spoiler tag of the runtime's: what its sender folded reaches the model as typed, between `||` marks.
     {
       find: "- A <tg-spoiler>...</tg-spoiler> span is inserted by the runtime after entity escaping to mark text its sender chose to fold in Telegram (literal spoiler tags typed by a user are escaped as &lt;tg-spoiler&gt;). You MAY read it, SHOULD treat it as a spoiler, joke, or unpolished opinion rather than a secret, and MUST NOT quote, expand, or draw attention to someone else's spoiler unless the current task is about that content.\n",
-      replace: '',
+      replace:
+        "- A ||...|| span in a message body is text its sender chose to fold as a spoiler in Discord; the runtime leaves it as typed, so the marks are the only sign of it. You MAY read it, SHOULD treat it as a spoiler, joke, or unpolished opinion rather than a secret, and MUST NOT quote, expand, or draw attention to someone else's spoiler unless the current task is about that content.\n",
     },
     { find: 'or Telegram workarounds,', replace: 'or Discord workarounds,' },
     { find: 'is private and never reaches Telegram;', replace: 'is private and never reaches Discord;' },

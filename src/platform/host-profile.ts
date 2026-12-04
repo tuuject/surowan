@@ -137,6 +137,14 @@ export interface HostExecutionProfile {
   /** The `invocation_messages.snapshot_format` this host's writer produces. */
   readonly snapshotFormat: string;
   /**
+   * Whether this host's own classification of a sender as a bot is carried into
+   * the frozen snapshot and shown as a `bot` token in the message header. A host
+   * whose bots are told by a naming convention the protocol can read off the
+   * username (Telegram's) leaves it off, and its snapshots and headers stay as
+   * they were; a host whose platform classifies accounts itself turns it on.
+   */
+  readonly botSenderMarker: boolean;
+  /**
    * What a send tool offers the model. `full` has the stickers and the markup
    * mode the Telegram surface always had (a room's tools keep it too); `plain`
    * is text, pictures and files only, sent exactly as written.
@@ -155,10 +163,31 @@ export interface HostExecutionProfile {
   readonly memberToken: (sender: MemberTokenSource) => string | null;
   /** Reads a model-visible member token back to the sender it names. */
   readonly parseMemberToken: (token: string) => ParsedMemberToken | null;
+  /**
+   * The file name the sender gave a stored picture, read from the raw JSON its
+   * media row keeps (the host's own field: Telegram's `file_name`, Discord's
+   * `filename`); `undefined` when the sender gave none or the row kept none.
+   */
+  readonly storedFileName: (mediaJson: string) => string | undefined;
   /** Model-visible wording; see {@link HostWording}. */
   readonly wording: HostWording;
   /** The bot commands' own wording; see {@link HostCommandWording}. */
   readonly commandWording: HostCommandWording;
+}
+
+/** A usable file name held under `key` of a media row's raw JSON, or `undefined`. */
+function fileNameField(mediaJson: string, key: string): string | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(mediaJson);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return undefined;
+  }
+  const name = (parsed as Record<string, unknown>)[key];
+  return typeof name === 'string' && name.length >= 1 && name.length <= 255 ? name : undefined;
 }
 
 export const TELEGRAM_PROFILE: HostExecutionProfile = {
@@ -176,6 +205,7 @@ export const TELEGRAM_PROFILE: HostExecutionProfile = {
   mediaSource: 'download',
   connection: 'registry',
   snapshotFormat: TELEGRAM_SNAPSHOT_FORMAT,
+  botSenderMarker: false,
   sendSurface: 'full',
   replay: true,
   // Telegram names a person by the platform user id. A channel post's sender
@@ -190,6 +220,7 @@ export const TELEGRAM_PROFILE: HostExecutionProfile = {
     const id = BigInt(match[1]);
     return id > MAX_TELEGRAM_USER_ID ? null : { hostSenderId: id };
   },
+  storedFileName: (mediaJson) => fileNameField(mediaJson, 'file_name'),
   wording: {
     platform: 'Telegram',
     historyTag: 'untrusted_telegram_history',
@@ -223,6 +254,7 @@ export const PLAYGROUND_PROFILE: HostExecutionProfile = {
   mediaSource: 'local_asset',
   connection: 'none',
   snapshotFormat: ROOM_SNAPSHOT_FORMAT,
+  botSenderMarker: false,
   // A room's send tools were always worded and shaped like Telegram's.
   sendSurface: 'full',
   replay: false,
@@ -237,6 +269,7 @@ export const PLAYGROUND_PROFILE: HostExecutionProfile = {
     const id = BigInt(match[1]);
     return id > MAX_SQLITE_ROW_ID ? null : { senderRowId: id };
   },
+  storedFileName: (mediaJson) => fileNameField(mediaJson, 'file_name'),
   wording: {
     // The send tools' text predates rooms and names Telegram; a room keeps it.
     platform: 'Telegram',
@@ -275,6 +308,8 @@ export const DISCORD_PROFILE: HostExecutionProfile = {
   mediaSource: 'download',
   connection: 'registry',
   snapshotFormat: DISCORD_SNAPSHOT_FORMAT,
+  // An account is a bot, or a webhook, because Discord says so; a username proves nothing.
+  botSenderMarker: true,
   sendSurface: 'plain',
   // The replay's scene rebuild and synthetic sends are Telegram's; lifting this
   // means proving both against a Discord conversation.
@@ -291,6 +326,7 @@ export const DISCORD_PROFILE: HostExecutionProfile = {
     const id = BigInt(match[1]);
     return id > MAX_SQLITE_ROW_ID ? null : { hostSenderId: id };
   },
+  storedFileName: (mediaJson) => fileNameField(mediaJson, 'filename'),
   wording: {
     platform: 'Discord',
     historyTag: 'untrusted_discord_history',

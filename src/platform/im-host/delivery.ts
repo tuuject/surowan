@@ -178,6 +178,16 @@ export interface ImDelivery {
    */
   compose(part: ImOutgoingPart, policy: ImDeliveryPolicy): ImComposedPart;
   /**
+   * The refusal `deliver` would give a part from the part alone, before it
+   * touches the wire (a file over the platform's limit, too many attachments),
+   * or `undefined` when nothing about it is refused up front. It is pure and
+   * does no I/O, so a caller that is about to publish several parts can run it
+   * for every one of them first and publish none when a later part would be
+   * refused. A host that has no such limits leaves it out. Failures that depend
+   * on the wire (a rate limit, a network error) are never reported here.
+   */
+  validate?(part: ImOutgoingPart): ImDeliveryFailure | undefined;
+  /**
    * Publishes every part in order. A rejection reports the first part that did
    * not go out; already-published parts stay published, and the host must not
    * undo them.

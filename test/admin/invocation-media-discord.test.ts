@@ -3,6 +3,7 @@
  * downloader, chosen by the media row's host, and never hands a Discord file id
  * to another host's downloader.
  */
+import { eq } from 'drizzle-orm';
 import { afterEach, expect, test, vi } from 'vitest';
 import sharp from 'sharp';
 import type { MediaDownloader } from '../../src/capabilities/media/download.ts';
@@ -99,5 +100,29 @@ test('a host without a downloader is a generic download failure, not a wrong hos
   expect(failure).toBeInstanceOf(AdminQueryError);
   expect(failure).toMatchObject({ code: 'media_download_failed', status: 502 });
   expect(telegram.download).not.toHaveBeenCalled();
+  await chain.closeChain();
+});
+
+test('a media row that names another host than its message is not served, whichever downloader would take it', async () => {
+  const { chain, invocationId, mediaId } = await discordInvocationWithPicture();
+  const telegram: MediaDownloader = { download: vi.fn(() => Promise.resolve()) };
+  const reader = createInvocationMediaReader({
+    orm: chain.store.orm,
+    downloaders: { telegram, discord: chain.downloader },
+    shutdownSignal: new AbortController().signal,
+  });
+  // Inconsistent data nothing here writes: the row says Telegram, its message says Discord.
+  chain.store.orm.update(media).set({ hostKind: 'telegram' }).where(eq(media.id, mediaId)).run();
+
+  expect(listInvocationMedia(chain.store.orm, invocationId).items).toEqual([]);
+  const failure = await reader(invocationId, mediaId, 'original', new AbortController().signal).catch(
+    (error: unknown) => error,
+  );
+
+  expect(failure).toBeInstanceOf(AdminQueryError);
+  expect(failure).toMatchObject({ code: 'not_found', status: 404 });
+  // Neither host's client was handed the row's file id.
+  expect(telegram.download).not.toHaveBeenCalled();
+  expect(chain.rest.fetched).toEqual([]);
   await chain.closeChain();
 });

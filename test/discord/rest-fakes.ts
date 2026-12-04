@@ -4,6 +4,7 @@
  */
 import type {
   DiscordCommandDefinition,
+  DiscordCreatedAttachment,
   DiscordCreatedMessage,
   DiscordCreateMessage,
   DiscordFetchedMessage,
@@ -70,8 +71,8 @@ export class FakeDiscordRest
   readonly members = new Map<string, DiscordGuildMember>();
   /** Errors thrown by the next `getMessage` calls, oldest first. */
   readonly fetchFailures: unknown[] = [];
-  /** The attachment URL the next `getMessage` answers with, instead of a freshly signed one. */
-  nextAttachmentUrl: string | undefined;
+  /** Per attachment id: the address the next `getMessage` that lists it answers with, instead of a freshly signed one. */
+  readonly #urlOverrides = new Map<string, string>();
   readonly #held = new Map<string, readonly HeldAttachment[]>();
   #urls = 0;
   #attachments = 0;
@@ -98,6 +99,13 @@ export class FakeDiscordRest
   readonly registerFailures: unknown[] = [];
   /** The time Discord reports for the next accepted message. */
   timestamp: () => string = () => new Date().toISOString();
+  /**
+   * Reshapes the attachments of every accepted answer before it is returned, in upload order
+   * (`null` is a slot the host could not read): a test of what the host does with a partial answer.
+   */
+  shapeCreatedAttachments:
+    | ((attachments: readonly DiscordCreatedAttachment[]) => readonly (DiscordCreatedAttachment | null)[])
+    | undefined;
   /** Overrides the id of the next accepted message (a test of what the host does with one it cannot number). */
   nextId: string | undefined;
   /** Called with every message request before it is answered (for a test that must act while one is in flight). */
@@ -155,20 +163,27 @@ export class FakeDiscordRest
         ...(image ? { width: 640, height: 480 } : {}),
       };
     });
-    if (attachments.length > 0) {
-      this.hold(channelId, id, attachments);
-    }
-    return Promise.resolve({
-      id,
-      timestamp: this.timestamp(),
-      attachments: attachments.map((attachment) => ({
+    // Every message Discord accepted can be asked for again, a text one with no attachments.
+    this.hold(channelId, id, attachments);
+    const reported = attachments.map(
+      (attachment): DiscordCreatedAttachment => ({
         id: attachment.id,
         contentType: attachment.contentType ?? null,
         width: attachment.width ?? null,
         height: attachment.height ?? null,
-      })),
+      }),
+    );
+    return Promise.resolve({
+      id,
+      timestamp: this.timestamp(),
+      attachments: this.shapeCreatedAttachments?.(reported) ?? reported,
     });
   };
+
+  /** Makes the next `getMessage` that lists this attachment answer with `url` for it (once), whatever its own address is. */
+  overrideAttachmentUrl(attachmentId: string, url: string): void {
+    this.#urlOverrides.set(attachmentId, url);
+  }
 
   /** Makes the attachments of one message something Discord can be asked for again. */
   hold(channelId: string, messageId: string, attachments: readonly HeldAttachment[]): void {
@@ -180,7 +195,11 @@ export class FakeDiscordRest
    * URLs signed on the spot, every one of them different from the last, and
    * their bytes served by the fake CDN. A message nobody holds is Discord's 404.
    */
-  getMessage = (channelId: string, messageId: string, _signal: AbortSignal): Promise<DiscordFetchedMessage> => {
+  getMessage = (channelId: string, messageId: string, signal: AbortSignal): Promise<DiscordFetchedMessage | null> => {
+    // A call that was cancelled before it started never reaches Discord, and so is not on the record.
+    if (signal.aborted) {
+      return Promise.reject(signal.reason as Error);
+    }
     this.fetched.push({ channelId, messageId });
     const failure = this.fetchFailures.shift();
     if (failure !== undefined) {
@@ -188,17 +207,20 @@ export class FakeDiscordRest
     }
     const held = this.#held.get(`${channelId}:${messageId}`);
     if (held === undefined) {
-      return Promise.reject(new Error('404: Unknown Message'));
+      // Discord's 404 for a message that is gone; the transport reports it as `null`.
+      return Promise.resolve(null);
     }
-    const override = this.nextAttachmentUrl;
-    this.nextAttachmentUrl = undefined;
     return Promise.resolve({
       id: messageId,
       attachments: held.map((attachment) => {
         this.#urls += 1;
-        const url =
-          override ??
-          `https://cdn.discordapp.com/attachments/${channelId}/${attachment.id}/${attachment.filename}?ex=${this.#urls}&is=${this.#urls}&hm=${this.#urls}`;
+        // The address the downloader will request: the file name is a path segment, so it is encoded as one.
+        const signed = new URL(
+          `https://cdn.discordapp.com/attachments/${channelId}/${attachment.id}/${encodeURIComponent(attachment.filename)}`,
+        );
+        signed.search = `?ex=${this.#urls}&is=${this.#urls}&hm=${this.#urls}`;
+        const url = this.#urlOverrides.get(attachment.id) ?? signed.href;
+        this.#urlOverrides.delete(attachment.id);
         this.cdn.serve(url, attachment.bytes, attachment.contentType ?? 'application/octet-stream');
         return { id: attachment.id, url, size: attachment.size ?? attachment.bytes.byteLength };
       }),
@@ -206,7 +228,10 @@ export class FakeDiscordRest
   };
 
   /** `GET /guilds/{guild}/members/{user}`; `null` is Discord's 404 for a user who is not in the guild. */
-  getGuildMember = (guildId: string, userId: string, _signal: AbortSignal): Promise<DiscordGuildMember | null> => {
+  getGuildMember = (guildId: string, userId: string, signal: AbortSignal): Promise<DiscordGuildMember | null> => {
+    if (signal.aborted) {
+      return Promise.reject(signal.reason as Error);
+    }
     this.memberLookups.push({ guildId, userId });
     return Promise.resolve(this.members.get(`${guildId}:${userId}`) ?? null);
   };

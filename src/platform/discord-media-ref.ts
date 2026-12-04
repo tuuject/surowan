@@ -14,6 +14,15 @@
 const SNOWFLAKE = '[1-9][0-9]{0,19}';
 const MEDIA_REF = new RegExp(`^(${SNOWFLAKE}):(${SNOWFLAKE}):(${SNOWFLAKE})$`);
 
+/**
+ * The one range a Snowflake that is only ever kept as text may have on the wire:
+ * a positive decimal string of at most twenty digits. An attachment id is such a
+ * value (it lives in a `file_id` string and nowhere numeric), so the Gateway and
+ * REST parsers both check it against this and nothing narrower; the signed
+ * 64-bit bound belongs to ids the store keeps as integers.
+ */
+export const DISCORD_WIRE_SNOWFLAKE_PATTERN = `^${SNOWFLAKE}$`;
+
 /** The message and attachment a stored Discord media row points at. */
 export interface DiscordMediaRef {
   readonly channelId: string;

@@ -89,6 +89,9 @@ export interface DiscordCommandDefinition {
   readonly options?: readonly DiscordCommandOption[];
 }
 
+/** The JSON error code for a user who is not a member of the guild. */
+const DISCORD_UNKNOWN_MEMBER = 10007;
+
 /** Discord's ephemeral message flag: the response is visible to the caller only. */
 export const DISCORD_EPHEMERAL = 64;
 
@@ -135,8 +138,11 @@ export interface DiscordCreatedMessage {
   readonly id: string;
   /** ISO 8601 time the message was created. */
   readonly timestamp: string;
-  /** What Discord kept of the files uploaded with it, in upload order; absent for a text message. */
-  readonly attachments?: readonly DiscordCreatedAttachment[];
+  /**
+   * What Discord kept of the files uploaded with it, in upload order, with an
+   * empty (`null`) slot for one that could not be read; absent for a text message.
+   */
+  readonly attachments?: readonly (DiscordCreatedAttachment | null)[];
 }
 
 /**
@@ -156,9 +162,13 @@ export interface DiscordTransport {
   /**
    * One message read back by id. Its attachments carry freshly signed URLs,
    * which is the only way to read an attachment whose old URL has expired.
+   * `null` when Discord no longer has the message (deleted, or its channel is gone).
    */
-  getMessage(channelId: string, messageId: string, signal: AbortSignal): Promise<DiscordFetchedMessage>;
-  /** One member of a guild; `null` when Discord has no such member (they left, or never joined). */
+  getMessage(channelId: string, messageId: string, signal: AbortSignal): Promise<DiscordFetchedMessage | null>;
+  /**
+   * One member of a guild; `null` when Discord says there is no such member
+   * (they left, or never joined). A guild it does not know is a failure, not that answer.
+   */
   getGuildMember(guildId: string, userId: string, signal: AbortSignal): Promise<DiscordGuildMember | null>;
   /** Shows the typing indicator in a channel for about ten seconds. */
   sendTyping(channelId: string, signal: AbortSignal): Promise<void>;
@@ -296,14 +306,24 @@ function restTransport(rest: REST): DiscordTransport {
         }),
       );
     },
-    getMessage: async (channelId, messageId, signal) =>
-      parseFetchedMessage(await rest.get(Routes.channelMessage(channelId, messageId), { signal })),
+    getMessage: async (channelId, messageId, signal) => {
+      try {
+        return parseFetchedMessage(await rest.get(Routes.channelMessage(channelId, messageId), { signal }));
+      } catch (error) {
+        // A 404 (Unknown Message, or Unknown Channel once it is deleted) says the message is gone.
+        if (error instanceof DiscordAPIError && error.status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    },
     getGuildMember: async (guildId, userId, signal) => {
       try {
         return parseGuildMember(await rest.get(Routes.guildMember(guildId, userId), { signal }));
       } catch (error) {
-        // 404 is Discord's answer for someone who is not (or no longer) in the guild.
-        if (error instanceof DiscordAPIError && error.status === 404) {
+        // Unknown Member (10007) is Discord's answer for someone who is not (or no longer) in the
+        // guild. Unknown Guild (10004) is also a 404 and means something else is wrong.
+        if (error instanceof DiscordAPIError && error.status === 404 && error.code === DISCORD_UNKNOWN_MEMBER) {
           return null;
         }
         throw error;

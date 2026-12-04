@@ -14,6 +14,7 @@
 import {
   type MediaDownloader,
   MediaTooLargeError,
+  MediaUnavailableError,
   readBoundedBody,
   writeBoundedBody,
 } from '../../../capabilities/media/download.ts';
@@ -70,7 +71,7 @@ export async function fetchDiscordCdnBytes(
   await readBoundedBody(
     response,
     options.maxBytes,
-    () => new MediaTooLargeError('Discord'),
+    () => new MediaTooLargeError('Discord', options.maxBytes),
     (chunk) => {
       chunks.push(chunk);
     },
@@ -108,10 +109,12 @@ export class DiscordMediaClient implements MediaDownloader {
       throw new Error('this process has no Discord media transport');
     }
     const message = await transport.getMessage(ref.channelId, ref.messageId, signal);
+    // A deleted message, a deleted channel and a removed attachment are one case:
+    // the picture is gone, which is not a failure of the download.
     const attachment =
-      message.id === ref.messageId ? message.attachments.find((entry) => entry.id === ref.attachmentId) : undefined;
+      message?.id === ref.messageId ? message.attachments.find((entry) => entry.id === ref.attachmentId) : undefined;
     if (attachment === undefined) {
-      throw new Error('the Discord message no longer carries this attachment');
+      throw new MediaUnavailableError('Discord');
     }
     if (attachment.size !== null && attachment.size > DISCORD_MAX_DOWNLOAD_BYTES) {
       throw new MediaTooLargeError('Discord');

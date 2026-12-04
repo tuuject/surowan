@@ -26,6 +26,7 @@ export interface MessageSnapshotRow {
   readonly sender_host_id: bigint | null;
   readonly sender_display_name: string | null;
   readonly sender_username: string | null;
+  readonly sender_is_bot: bigint | null;
   readonly source_bucket_id: bigint | null;
 }
 
@@ -67,7 +68,8 @@ export function snapshotInvocation(
                 r.id AS revision_id, m.message_no, m.sent_at, m.sent_by_bot,
                 r.revision_no, r.kind, r.text, r.caption, r.raw_fragment_json, r.reply_to_message_id, r.reply_snapshot_json,
                 r.forward_origin_json, r.media_group_id, s.host_sender_id AS sender_host_id,
-                s.display_name AS sender_display_name, s.username AS sender_username, NULL AS source_bucket_id
+                s.display_name AS sender_display_name, s.username AS sender_username, s.is_bot AS sender_is_bot,
+                NULL AS source_bucket_id
          FROM messages m
          JOIN conversations v ON v.id = m.conversation_id
          JOIN message_revisions r ON r.id = m.current_revision_id
@@ -90,7 +92,8 @@ export function snapshotInvocation(
             r.id AS revision_id, m.message_no, m.sent_at, m.sent_by_bot,
             r.revision_no, r.kind, r.text, r.caption, r.raw_fragment_json, r.reply_to_message_id, r.reply_snapshot_json,
             r.forward_origin_json, r.media_group_id, s.host_sender_id AS sender_host_id,
-            s.display_name AS sender_display_name, s.username AS sender_username, bm.source_bucket_id
+            s.display_name AS sender_display_name, s.username AS sender_username, s.is_bot AS sender_is_bot,
+            bm.source_bucket_id
        FROM bucket_messages bm
        JOIN messages m ON m.id = bm.message_id
        JOIN conversations v ON v.id = m.conversation_id
@@ -169,6 +172,9 @@ function insertSnapshot(
       id: message.sender_host_id?.toString() ?? null,
       name: message.sender_display_name,
       username: message.sender_username,
+      // Only where the host's platform classifies bots itself, and only for one: every other
+      // host's snapshots are written exactly as before.
+      ...(hostExecutionProfile(host).botSenderMarker && message.sender_is_bot === 1n ? { is_bot: true } : {}),
     },
     kind: message.kind,
     text: body.text,

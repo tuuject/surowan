@@ -4,9 +4,62 @@
  */
 
 import type { Static } from 'typebox';
-import type { SendReplyInputSchema } from './index.ts';
+import type { ImOutgoingPart } from '../../platform/im-host/delivery.ts';
+import { imageDeliveryState } from '../../store/image-delivery.ts';
+import { heldFileSource } from './files.ts';
+import type { SendReplyInputSchema, SendToolInput } from './index.ts';
 import { isDuplicateSend, repeatsLastSend, sendContentKey, wasRejectedByReplyPolicy } from './guards.ts';
-import { effectiveTextLimit, narrowSendInput, type SendToolEnvironment } from './support.ts';
+import { effectiveTextLimit, narrowSendInput, resolveOutgoingPart, type SendToolEnvironment } from './support.ts';
+
+/**
+ * The media part `send` would hand the host for this input, built from what is
+ * already in hand and nothing that needs I/O: the generated outputs the ledger
+ * has not delivered yet (or all of them for a resend), or the files a file send
+ * holds. `undefined` when there is nothing to inspect up front (the picture has
+ * to be downloaded first, a replay would send nothing, or the send will be
+ * refused for its own reasons when its turn comes).
+ */
+function previewMediaPart(
+  environment: SendToolEnvironment,
+  send: Extract<SendToolInput, { kind: 'image' | 'file' }>,
+  conversationId: bigint,
+): ImOutgoingPart | undefined {
+  if (send.kind === 'file') {
+    const source = heldFileSource(environment, send);
+    return source === undefined || 'errorCode' in source
+      ? undefined
+      : resolveOutgoingPart({
+          textPart: undefined,
+          stickerFileId: undefined,
+          generationPictures: undefined,
+          files: source.files,
+          send,
+        });
+  }
+  let pictures: ReturnType<NonNullable<SendToolEnvironment['imageGeneration']>['resolve']>;
+  try {
+    pictures = environment.imageGeneration?.resolve(send.image_generation_id, environment.context.conversationId);
+  } catch {
+    return undefined;
+  }
+  if (pictures === undefined || pictures.length === 0) {
+    return undefined;
+  }
+  if (send.resend !== true) {
+    const delivered = imageDeliveryState(environment.store.orm, conversationId, send.image_generation_id).delivered;
+    pictures = pictures.filter((picture) => !delivered.has(picture.assetId));
+    if (pictures.length === 0) {
+      return undefined;
+    }
+  }
+  return resolveOutgoingPart({
+    textPart: undefined,
+    stickerFileId: undefined,
+    generationPictures: pictures,
+    files: undefined,
+    send,
+  });
+}
 
 export function checkReplyParts(
   environment: SendToolEnvironment,
@@ -90,25 +143,39 @@ export function checkReplyParts(
           `${label} ${send.kind} caption must not exceed ${policy.maxCaptionLength} characters`,
         );
       }
-      // A file read may download, so only its authorization is checked here;
-      // the read itself waits for this part's turn.
-      if (!('image_generation_id' in send)) {
-        if (environment.capabilities.resolveMedia(send.image_ref) === undefined) {
-          reject('image_ref_not_authorized', `${label} image_ref is not visible in this conversation context`);
+      if ('image_generation_id' in send) {
+        let pictures: ReturnType<NonNullable<SendToolEnvironment['imageGeneration']>['resolve']>;
+        try {
+          pictures = environment.imageGeneration?.resolve(send.image_generation_id, environment.context.conversationId);
+        } catch {
+          reject('image_generation_unavailable', `${label} generated output files could not be read`);
         }
-        continue;
+        if (pictures === undefined || pictures.length === 0) {
+          reject(
+            'image_generation_not_authorized',
+            `${label} image_generation_id does not name a finished generation of this conversation`,
+          );
+        }
+      } else if (environment.capabilities.resolveMedia(send.image_ref) === undefined) {
+        // A file read may download, so only its authorization is checked here;
+        // the read itself waits for this part's turn.
+        reject('image_ref_not_authorized', `${label} image_ref is not visible in this conversation context`);
       }
-      let pictures: ReturnType<NonNullable<SendToolEnvironment['imageGeneration']>['resolve']>;
-      try {
-        pictures = environment.imageGeneration?.resolve(send.image_generation_id, environment.context.conversationId);
-      } catch {
-        reject('image_generation_unavailable', `${label} generated output files could not be read`);
-      }
-      if (pictures === undefined || pictures.length === 0) {
-        reject(
-          'image_generation_not_authorized',
-          `${label} image_generation_id does not name a finished generation of this conversation`,
-        );
+    }
+    // What the host refuses from the part alone (a file over its limit, too many
+    // attachments, an oversized request) is refused here for every part, so no
+    // earlier part publishes when a later one would be turned away. Failures
+    // that depend on the wire stay where they are: they are the partial-send case.
+    if (send.kind === 'image' || send.kind === 'file') {
+      const targetConversationId =
+        index === 0 && send.reply_to_message_id !== undefined
+          ? (environment.capabilities.resolveReplyTarget(send.reply_to_message_id)?.conversationId ??
+            environment.context.conversationId)
+          : environment.context.conversationId;
+      const media = previewMediaPart(environment, send, targetConversationId);
+      const refusal = media === undefined ? undefined : environment.host.delivery.validate?.(media);
+      if (refusal !== undefined) {
+        reject(refusal.code, `${label} ${refusal.description}`);
       }
     }
   }

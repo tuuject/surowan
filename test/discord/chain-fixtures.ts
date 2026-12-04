@@ -19,6 +19,7 @@ import { resolveConversation } from '../../src/adapters/local-monolith/runtime/s
 import { DiscordIngestion } from '../../src/ingress/discord-ingestion/index.ts';
 import type { AgentRuntimeOptions } from '../../src/orchestration/agent-runtime/types.ts';
 import { BotCommandService } from '../../src/orchestration/bot-commands/index.ts';
+import { capability } from '../../src/capabilities/execute-tool.ts';
 import { type CoreRuntimeOptions, createCoreRuntime } from '../../src/orchestration/runtime.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
@@ -212,6 +213,19 @@ export const sendCall = (input: Parameters<typeof fauxToolCall>[1]) =>
 export const finish = () => fauxAssistantMessage('done');
 
 /**
+ * The runtime options a test may supply on top of what the chain builds. The
+ * chain owns the store, configuration, secrets, hosts, conversation and bot
+ * (the ingestion side is built from the same store, so replacing any of them
+ * would leave two halves that disagree) and the media wiring that goes with its
+ * downloader; everything else is the test's to give, and what it gives is used
+ * exactly as given.
+ */
+export type ChainCoreOptions = Omit<
+  Partial<CoreRuntimeOptions>,
+  'store' | 'configStore' | 'secrets' | 'hosts' | 'conversation' | 'bot' | 'mediaFiles' | 'toolImageStore'
+>;
+
+/**
  * Opens the whole chain with a connected Discord instance. `options.config`
  * edits the fixture configuration before it is written.
  */
@@ -226,7 +240,11 @@ export async function openChain(
      */
     readonly channels?: readonly { readonly id: string; readonly type: number }[];
     /** Extra options of the core runtime: what the composition root would wire besides the host. */
-    readonly core?: Partial<CoreRuntimeOptions>;
+    readonly core?: ChainCoreOptions;
+    /** Attaches the pictures of the newest batch to the model input, as the composition root does. */
+    readonly directImages?: boolean;
+    /** Registers `read_image` behind `execute`, as the composition root's tooling does. */
+    readonly readImage?: boolean;
   } = {},
 ): Promise<Chain> {
   const rest = new FakeDiscordRest();
@@ -319,12 +337,22 @@ export async function openChain(
     // The composition root's media wiring: files are read through the real downloader, avatars land as Chat-owned assets.
     mediaFiles: { read: (mediaId, signal) => media.readOriginalFile(mediaId, signal) },
     toolImageStore,
-    ...runtime.core,
     systemResources: {
       skills: [],
       resolve: resolveSystemResource,
       readText: () => Promise.reject(new Error('no system resources in this fixture')),
     },
+    ...(runtime.directImages === true
+      ? { directImageLoader: (context, signal) => media.loadDirectImages(context.directImages, signal) }
+      : {}),
+    ...(runtime.readImage === true
+      ? {
+          capabilityTools: (context, deadline, capabilities) => [
+            capability(media.createReadImageTool(context, capabilities, deadline), false),
+          ],
+        }
+      : {}),
+    ...runtime.core,
   });
   const modelSwitcher = new AgentModelSwitcher(fixture.configStore);
   const loaded = await loadConfig(fixture.configPath);

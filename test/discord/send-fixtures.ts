@@ -3,11 +3,11 @@
  * answered, the delivery target of its conversation, the audit rows a send
  * leaves, and the one rule every outbound request must obey.
  */
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { expect } from 'vitest';
 import { identityConversation } from '../../src/platform/im-host/identity.ts';
 import type { ImDeliveryTarget } from '../../src/platform/im-host/policy.ts';
-import { chats, conversations, toolCalls } from '../../src/store/schema/index.ts';
+import { chats, conversations, invocations, toolCalls } from '../../src/store/schema/index.ts';
 import { discordMessage, MESSAGE_ID } from './chain-fixtures.ts';
 import type { Chain } from './chain-types.ts';
 import type { SentRequest } from './rest-fakes.ts';
@@ -49,6 +49,25 @@ export async function chainWithInvocation(chain: Chain): Promise<bigint> {
     throw new Error('expected an invocation');
   }
   return invocationId;
+}
+
+/**
+ * Ends an invocation the way the scheduler does once its run returned, so the
+ * conversation is free for the next batch. `chain.run` drives the runtime alone,
+ * and a run left `running` would have the next message attach to it instead.
+ */
+export function settleInvocation(chain: Chain, invocationId: bigint): void {
+  const finishedAt = new Date().toISOString();
+  chain.store.orm
+    .update(invocations)
+    .set({ state: 'completed', completionReason: 'completed', finishedAt })
+    .where(eq(invocations.id, invocationId))
+    .run();
+  chain.store.orm.run(
+    sql`UPDATE buckets SET state = 'completed', finished_at = ${finishedAt}, updated_at = ${finishedAt}
+         WHERE state = 'running'
+           AND id IN (SELECT bucket_id FROM invocation_buckets WHERE invocation_id = ${invocationId})`,
+  );
 }
 
 /** The `send` rows of the audit trail, in order. */

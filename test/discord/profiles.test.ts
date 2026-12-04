@@ -8,10 +8,11 @@
  * the REST wire and the CDN are fakes.
  */
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
+import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { afterEach, expect, test } from 'vitest';
 import type { DiscordGuildMember } from '../../src/adapters/local-monolith/discord/transport.ts';
-import { invocations, toolCalls } from '../../src/store/schema/index.ts';
+import { invocations, messageRevisions, senders, toolCalls } from '../../src/store/schema/index.ts';
 import {
   ALICE_ID,
   BOB_ID,
@@ -206,6 +207,65 @@ test('a member who has left the guild is still described by what the channel sto
     joined_at: null,
     avatar: 'none',
   });
+  await chain.closeChain();
+});
+
+/** What another guild's message does to the one sender row Discord's accounts share across guilds. */
+function nickedElsewhere(chain: Awaited<ReturnType<typeof openChain>>, nick: string): void {
+  chain.store.orm
+    .update(senders)
+    .set({ displayName: nick })
+    .where(eq(senders.hostSenderId, BigInt(ALICE_ID)))
+    .run();
+}
+
+test('the fallback names the account, never a nickname another guild gave the shared sender row', async () => {
+  const { chain, invocationId } = await chainWithAlice();
+  nickedElsewhere(chain, 'Ali from the other server');
+  // Discord has no such member any more: the lookup is a 404 and the stored row is all there is.
+
+  await chain.run(invocationId, [profileCall(`uid:${ALICE_ID}`), finish()]);
+
+  expect(JSON.parse(profileCalls(chain)[0]?.result ?? '{}')).toMatchObject({
+    display_name: 'Alice',
+    username: 'alice',
+  });
+  expect(profileCalls(chain)[0]?.result).not.toContain('other server');
+  await chain.closeChain();
+});
+
+test('the fallback uses the username when the account has no display name, and for a row stored before names were kept', async () => {
+  const chain = await openChain();
+  const received = new Date();
+  await chain.create(
+    discordMessage({ id: MESSAGE_ID(1), content: 'hi', timestamp: received, author: { globalName: null } }),
+  );
+  const [invocationId] = chain.due(received);
+  if (invocationId === undefined) {
+    throw new Error('expected an invocation');
+  }
+  nickedElsewhere(chain, 'Ali from the other server');
+
+  await chain.run(invocationId, [profileCall(`uid:${ALICE_ID}`), finish()]);
+  // The same, for a fragment written before the account's name was kept in it.
+  for (const row of chain.store.orm.select().from(messageRevisions).all()) {
+    const fragment = JSON.parse(row.rawFragmentJson ?? '{}') as { author: Record<string, unknown> };
+    delete fragment.author.global_name;
+    chain.store.orm
+      .update(messageRevisions)
+      .set({ rawFragmentJson: JSON.stringify(fragment) })
+      .where(eq(messageRevisions.id, row.id))
+      .run();
+  }
+  const reader = chain.host.profiles?.();
+  const profile = await reader?.read({
+    conversation: deliveryTarget(chain).ref,
+    ref: `uid:${ALICE_ID}`,
+    signal: new AbortController().signal,
+  });
+
+  expect(JSON.parse(profileCalls(chain)[0]?.result ?? '{}')).toMatchObject({ display_name: 'alice' });
+  expect(profile).toMatchObject({ displayName: 'alice', username: 'alice' });
   await chain.closeChain();
 });
 

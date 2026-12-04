@@ -15,7 +15,8 @@
  * above 2^53.
  */
 
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
+import { accountNameFromDiscordFragment } from '../../../platform/discord-fragment.ts';
 import { MAX_SQLITE_ROW_ID } from '../../../platform/host-profile.ts';
 import type { ImConversationRef, SenderId } from '../../../platform/im-host/identity.ts';
 import type { ImMemberProfile, ImMemberProfileRequest, ImMemberProfiles } from '../../../platform/im-host/profiles.ts';
@@ -52,10 +53,20 @@ export function parseDiscordSenderRef(ref: string): SenderId | null {
   return id > MAX_SQLITE_ROW_ID ? null : (id as SenderId);
 }
 
-/** What the channel stored about a member who spoke in it; `undefined` when nobody by that id did. */
+/**
+ * What the channel stored about a member who spoke in it; `undefined` when nobody
+ * by that id did. The name is the account's own (the display name every server
+ * shows, else the username): the sender row's `displayName` is shared across
+ * every guild the account speaks in and holds whichever nickname spoke last, so
+ * it can be another server's and is never returned.
+ */
 function knownMember(store: BusinessStore, conversationId: bigint, userId: bigint) {
-  return store.orm
-    .select({ displayName: senders.displayName, username: senders.username, isBot: senders.isBot })
+  const row = store.orm
+    .select({
+      username: senders.username,
+      isBot: senders.isBot,
+      fragment: messageRevisions.rawFragmentJson,
+    })
     .from(messages)
     .innerJoin(messageRevisions, eq(messageRevisions.id, messages.currentRevisionId))
     .innerJoin(senders, eq(senders.id, messageRevisions.senderId))
@@ -67,8 +78,18 @@ function knownMember(store: BusinessStore, conversationId: bigint, userId: bigin
         eq(senders.hostSenderId, userId),
       ),
     )
+    .orderBy(desc(messages.messageNo))
     .limit(1)
     .get();
+  if (row === undefined) {
+    return undefined;
+  }
+  const username = row.username ?? '';
+  return {
+    displayName: accountNameFromDiscordFragment(row.fragment) ?? (username.length > 0 ? username : String(userId)),
+    username: row.username,
+    isBot: row.isBot,
+  };
 }
 
 /** The Chat a conversation belongs to: the guild is recorded per Chat. */

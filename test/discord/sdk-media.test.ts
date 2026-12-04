@@ -57,7 +57,7 @@ const ACCEPTED = {
   attachments: [
     { id: '1400000000000000001', filename: 'a.png', content_type: 'image/png', width: 64, height: 48, size: 3 },
     { id: '1400000000000000002', filename: 'b.png', content_type: 'image/png', width: null, height: null },
-    // An entry that cannot be read is dropped; the message is still numbered.
+    // An entry that cannot be read keeps its slot, empty; the message is still numbered.
     { id: 5, filename: 'bad' },
   ],
 };
@@ -86,6 +86,7 @@ test('an upload is one multipart POST: the locked message as payload_json, each 
     attachments: [
       { id: '1400000000000000001', width: 64, height: 48, contentType: 'image/png' },
       { id: '1400000000000000002', width: null, height: null, contentType: 'image/png' },
+      null,
     ],
   });
   expect(requests).toHaveLength(1);
@@ -219,4 +220,98 @@ test('Discord’s 404 for a member is an answer; any other failure is still a fa
   expect(await link.transport.getGuildMember('1', '2', signal)).toBeNull();
   await expect(link.transport.getGuildMember('1', '2', signal)).rejects.toBeInstanceOf(DiscordAPIError);
   await expect(link.transport.getGuildMember('1', '2', signal)).rejects.toBeInstanceOf(DiscordPayloadError);
+});
+
+const accepted = (attachments: unknown) => ({
+  id: '1300000000000000001',
+  timestamp: '2026-12-04T10:00:00Z',
+  attachments,
+});
+const upload = [{ name: 'a.png', data: new Uint8Array([1]), contentType: 'image/png' }];
+const channelMessage = { content: '', allowed_mentions: { parse: [] } } as const;
+
+test('an unreadable first attachment keeps its place, so a later one is never taken for the first upload', async () => {
+  const { api } = await discordApi(() =>
+    Response.json(
+      accepted([{ id: 'nope' }, { id: '1400000000000000002', width: 4, height: 3, content_type: 'image/jpeg' }]),
+    ),
+  );
+  const link = createDiscordLink('token', { rest: { api } });
+
+  const created = await link.transport.createMessage('1', channelMessage, undefined, upload);
+
+  expect(created.attachments).toEqual([
+    null,
+    { id: '1400000000000000002', width: 4, height: 3, contentType: 'image/jpeg' },
+  ]);
+});
+
+test('a malformed attachments field does not make an accepted message unreadable', async () => {
+  const { api } = await discordApi(() => Response.json(accepted({ not: 'a list' })));
+  const link = createDiscordLink('token', { rest: { api } });
+
+  const created = await link.transport.createMessage(
+    '1',
+    { content: 'hi', allowed_mentions: { parse: [] } },
+    undefined,
+  );
+
+  expect(created).toEqual({ id: '1300000000000000001', timestamp: '2026-12-04T10:00:00Z', attachments: [] });
+});
+
+test('a message without a usable id or time is still an unreadable payload, whatever its attachments say', async () => {
+  const { api } = await discordApi(() =>
+    Response.json({ id: '1300000000000000001', timestamp: 'never', attachments: [] }),
+  );
+  const link = createDiscordLink('token', { rest: { api } });
+
+  await expect(link.transport.createMessage('1', channelMessage, undefined, upload)).rejects.toBeInstanceOf(
+    DiscordPayloadError,
+  );
+});
+
+// The widest id the wire can carry: twenty digits, above the signed 64-bit range a stored row number must fit.
+const WIDE_ATTACHMENT_ID = '18446744073709551615';
+
+test('an attachment id is a decimal Snowflake on the wire, whatever the store could hold as a number', async () => {
+  const { api } = await discordApi((request) =>
+    new URL(request.url).pathname.endsWith('/messages')
+      ? Response.json(accepted([{ id: WIDE_ATTACHMENT_ID, width: 2, height: 2 }]))
+      : Response.json({
+          id: '1200000000000000001',
+          attachments: [{ id: WIDE_ATTACHMENT_ID, url: 'https://cdn.discordapp.com/attachments/1/2/a.png?ex=a' }],
+        }),
+  );
+  const link = createDiscordLink('token', { rest: { api } });
+
+  const created = await link.transport.createMessage('1', channelMessage, undefined, upload);
+  const fetched = await link.transport.getMessage('1', '1200000000000000001', new AbortController().signal);
+
+  expect(created.attachments?.map((attachment) => attachment?.id)).toEqual([WIDE_ATTACHMENT_ID]);
+  expect(fetched?.attachments.map((attachment) => attachment.id)).toEqual([WIDE_ATTACHMENT_ID]);
+});
+
+test('a message Discord no longer has is an answer (null), and any other failure is still a failure', async () => {
+  const responses = [
+    Response.json({ message: 'Unknown Message', code: 10008 }, { status: 404 }),
+    Response.json({ message: 'Unknown Channel', code: 10003 }, { status: 404 }),
+    Response.json({ message: 'Missing Access', code: 50001 }, { status: 403 }),
+  ];
+  const { api } = await discordApi(() => responses.shift() ?? new Response(null, { status: 500 }));
+  const link = createDiscordLink('token', { rest: { api } });
+  const signal = new AbortController().signal;
+
+  expect(await link.transport.getMessage('1', '2', signal)).toBeNull();
+  expect(await link.transport.getMessage('1', '2', signal)).toBeNull();
+  await expect(link.transport.getMessage('1', '2', signal)).rejects.toBeInstanceOf(DiscordAPIError);
+});
+
+test('an unknown guild is not an unknown member: only code 10007 is the member answer', async () => {
+  const { api } = await discordApi(() => Response.json({ message: 'Unknown Guild', code: 10004 }, { status: 404 }));
+  const link = createDiscordLink('token', { rest: { api } });
+
+  await expect(link.transport.getGuildMember('1', '2', new AbortController().signal)).rejects.toMatchObject({
+    name: 'DiscordAPIError[10004]',
+    code: 10004,
+  });
 });

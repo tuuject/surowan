@@ -153,7 +153,12 @@ export function fragmentOf(message: DiscordMessageLike, context: InboundContext)
     id: message.id,
     channel_id: message.channel_id,
     type: message.type,
-    author: { id: message.author.id, username: message.author.username, bot: isBotAuthor(message) },
+    author: {
+      id: message.author.id,
+      username: message.author.username,
+      global_name: message.author.global_name ?? null,
+      bot: isBotAuthor(message),
+    },
     content: message.content,
     body: bodyOf(message, mentions),
     mentions,

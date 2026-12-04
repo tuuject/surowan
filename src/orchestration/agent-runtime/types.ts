@@ -1,5 +1,5 @@
 import type { Agent, AgentContext, AgentMessage, AgentTool } from '@earendil-works/pi-agent-core';
-import type { Api, ImageContent, Model } from '@earendil-works/pi-ai';
+import type { Api, ImageContent, Model, TextContent } from '@earendil-works/pi-ai';
 import type { ExecutableCapability } from '../../capabilities/execute-tool.ts';
 import type { McpSkillSource } from '../../capabilities/mcp/skill-source.ts';
 import type { SendToolEnvironment } from '../../capabilities/send/support.ts';
@@ -65,7 +65,14 @@ export type CapabilityToolFactory = (
   capabilities: CapabilityRefResolver,
   live?: CapabilityLiveContext,
 ) => readonly ExecutableCapability[];
-export type DirectImageLoader = (context: InvocationContext, signal: AbortSignal) => Promise<readonly ImageContent[]>;
+/**
+ * The attachments of the newest batch in figure order: pictures, and a short
+ * text block in the place of one the host no longer has.
+ */
+export type DirectImageLoader = (
+  context: InvocationContext,
+  signal: AbortSignal,
+) => Promise<readonly (ImageContent | TextContent)[]>;
 /** Normalizes and stores one tool image for one Chat, returning its reference. */
 export type ToolImageStore = (chatId: bigint, bytes: Uint8Array, signal: AbortSignal) => Promise<ToolImageReference>;
 

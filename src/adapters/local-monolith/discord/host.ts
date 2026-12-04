@@ -30,7 +30,10 @@ import {
   DISCORD_ACTIVITY_CAP_MS,
   DISCORD_ACTIVITY_REFRESH_MS,
   DISCORD_MAX_ATTACHMENTS,
+  DISCORD_MAX_REQUEST_BYTES,
   DISCORD_MAX_UPLOAD_BYTES,
+  DISCORD_REQUEST_BASE_OVERHEAD_BYTES,
+  DISCORD_REQUEST_FILE_OVERHEAD_BYTES,
   type ImConversationPolicy,
   type ImSendRatePolicy,
   resolveConversationPolicy,
@@ -92,37 +95,75 @@ export function lockedMentions(mention: ImMentionRequest | undefined, replying: 
   };
 }
 
-/** The files of one media part, or the refusal that stops it before anything is sent. */
-function uploadsOf(
+/** The files one media part uploads, in order. */
+function itemsOf(
   part: ImPhotoPart | ImPhotoAlbumPart | ImDocumentPart,
-): { readonly files: readonly DiscordUploadFile[] } | { readonly failure: ImDeliveryFailure } {
-  const items = part.kind === 'photo' ? [part] : part.kind === 'photo_album' ? part.pictures : part.files;
-  const refuse = (code: string, description: string) => ({
-    failure: { reason: 'permanent', code, outcomeUnknown: false, description } satisfies ImDeliveryFailure,
+): readonly { readonly bytes: Uint8Array; readonly fileName: string; readonly mime?: string }[] {
+  return part.kind === 'photo' ? [part] : part.kind === 'photo_album' ? part.pictures : part.files;
+}
+
+const MIB = 1024 * 1024;
+
+/**
+ * What Discord would refuse about one part from the part alone, so it is
+ * refused before anything is on the wire and, for a multi-part reply, before the
+ * first part is published. Besides the per-file and attachment-count limits it
+ * measures the whole request: Discord caps the Create Message request itself,
+ * and the files of one message share it.
+ */
+export function validateDiscordPart(part: ImOutgoingPart): ImDeliveryFailure | undefined {
+  const refuse = (code: string, description: string): ImDeliveryFailure => ({
+    reason: 'permanent',
+    code,
+    outcomeUnknown: false,
+    description,
   });
-  if (items.length === 0) {
-    return refuse('discord_no_files', 'a media delivery needs at least one file');
+  switch (part.kind) {
+    case 'text':
+      return undefined;
+    // A sticker never exists on Discord.
+    case 'sticker':
+      return { ...refuse('send_unsupported', 'Discord cannot deliver stickers'), reason: 'unsupported' };
+    case 'photo':
+    case 'photo_album':
+    case 'document': {
+      const items = itemsOf(part);
+      if (items.length === 0) {
+        return refuse('discord_no_files', 'a media delivery needs at least one file');
+      }
+      if (items.length > DISCORD_MAX_ATTACHMENTS) {
+        return refuse(
+          'discord_too_many_attachments',
+          `a Discord message carries at most ${DISCORD_MAX_ATTACHMENTS} attachments, not ${items.length}`,
+        );
+      }
+      const oversized = items.find((item) => item.bytes.byteLength > DISCORD_MAX_UPLOAD_BYTES);
+      if (oversized !== undefined) {
+        return refuse(
+          'discord_upload_too_large',
+          `${oversized.fileName} is ${oversized.bytes.byteLength} bytes; Discord accepts at most ${DISCORD_MAX_UPLOAD_BYTES / MIB} MiB per file`,
+        );
+      }
+      const total = items.reduce((sum, item) => sum + item.bytes.byteLength, 0);
+      const request = total + DISCORD_REQUEST_BASE_OVERHEAD_BYTES + items.length * DISCORD_REQUEST_FILE_OVERHEAD_BYTES;
+      if (request > DISCORD_MAX_REQUEST_BYTES) {
+        return refuse(
+          'discord_request_too_large',
+          `the ${items.length} file(s) total ${total} bytes; Discord accepts at most ${DISCORD_MAX_REQUEST_BYTES / MIB} MiB for one message including its envelope, so send fewer or smaller files`,
+        );
+      }
+      return undefined;
+    }
   }
-  if (items.length > DISCORD_MAX_ATTACHMENTS) {
-    return refuse(
-      'discord_too_many_attachments',
-      `a Discord message carries at most ${DISCORD_MAX_ATTACHMENTS} attachments, not ${items.length}`,
-    );
-  }
-  const oversized = items.find((item) => item.bytes.byteLength > DISCORD_MAX_UPLOAD_BYTES);
-  if (oversized !== undefined) {
-    return refuse(
-      'discord_upload_too_large',
-      `${oversized.fileName} is ${oversized.bytes.byteLength} bytes; Discord accepts at most ${DISCORD_MAX_UPLOAD_BYTES / (1024 * 1024)} MiB per file`,
-    );
-  }
-  return {
-    files: items.map((item) => ({
-      name: item.fileName,
-      data: item.bytes,
-      ...(item.mime === undefined ? {} : { contentType: item.mime }),
-    })),
-  };
+}
+
+/** The files of one media part, in the shape the transport uploads. */
+function uploadsOf(part: ImPhotoPart | ImPhotoAlbumPart | ImDocumentPart): readonly DiscordUploadFile[] {
+  return itemsOf(part).map((item) => ({
+    name: item.fileName,
+    data: item.bytes,
+    ...(item.mime === undefined ? {} : { contentType: item.mime }),
+  }));
 }
 
 /**
@@ -133,10 +174,10 @@ function uploadsOf(
 function deliveredPhoto(
   channelId: string,
   messageId: string,
-  attachment: DiscordCreatedAttachment | undefined,
+  attachment: DiscordCreatedAttachment | null | undefined,
   sentAs: string | undefined,
 ): ImDeliveredPhoto | undefined {
-  if (attachment === undefined || attachment.width === null || attachment.height === null) {
+  if (attachment === undefined || attachment === null || attachment.width === null || attachment.height === null) {
     return undefined;
   }
   const mimeType = attachment.contentType ?? sentAs;
@@ -212,6 +253,7 @@ export function createDiscordHost(options: DiscordHostOptions): DiscordHost {
 
   const delivery: ImDelivery = {
     compose: composeDiscordPart,
+    validate: validateDiscordPart,
     // A channel is the whole conversation: nothing can address another one.
     crossConversationTargets: false,
     deliver: async (request: ImDeliveryRequest): Promise<ImDeliveryOutcome> => {
@@ -241,21 +283,15 @@ export function createDiscordHost(options: DiscordHostOptions): DiscordHost {
       if (aborted()) {
         return rejected(abortedDiscordDelivery(false));
       }
-      if (part.kind === 'sticker') {
-        // A sticker never exists on Discord.
-        return rejected({
-          reason: 'unsupported',
-          code: 'send_unsupported',
-          outcomeUnknown: false,
-          description: 'Discord cannot deliver stickers',
-        });
+      // A sticker, and a picture, an album or a file Discord would refuse, are
+      // refused before anything is on the wire (and, for a multi-part reply, by
+      // the same check before its first part is published).
+      const refusal = validateDiscordPart(part);
+      if (refusal !== undefined) {
+        return rejected(refusal);
       }
-      // A picture, an album and a file are all one message with attachments. They
-      // are checked against what Discord accepts before anything is on the wire.
-      const uploads = part.kind === 'text' ? undefined : uploadsOf(part);
-      if (uploads !== undefined && 'failure' in uploads) {
-        return rejected(uploads.failure);
-      }
+      // A picture, an album and a file are all one message with attachments.
+      const uploads = part.kind === 'text' || part.kind === 'sticker' ? undefined : uploadsOf(part);
       const chatId = chatOf(request.target.conversation);
       if (chatId === undefined) {
         return rejected({
@@ -284,7 +320,7 @@ export function createDiscordHost(options: DiscordHostOptions): DiscordHost {
       };
       let created: DiscordCreatedMessage;
       try {
-        created = await requireTransport().createMessage(channel, body, signal, uploads?.files);
+        created = await requireTransport().createMessage(channel, body, signal, uploads);
       } catch (error) {
         // An abort while the request was on its way: Discord may have it.
         return rejected(aborted() ? abortedDiscordDelivery(true) : classifyDiscordDeliveryError(error));

@@ -12,7 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterEach, expect, test } from 'vitest';
-import { MediaTooLargeError, mediaTooLargeText } from '../../src/capabilities/media/download.ts';
+import { fetchDiscordCdnBytes } from '../../src/adapters/local-monolith/discord/media.ts';
+import { MediaTooLargeError, MediaUnavailableError, mediaTooLargeText } from '../../src/capabilities/media/download.ts';
 import { media, messageRevisions } from '../../src/store/schema/index.ts';
 import { CHANNEL_ID, closeConnectionFixtures, discordMessage, MESSAGE_ID, openChain } from './chain-fixtures.ts';
 
@@ -128,7 +129,7 @@ const REFUSED_URLS: readonly (readonly [string, string])[] = [
 for (const [name, url] of REFUSED_URLS) {
   test(`a download never leaves Discord's CDN: ${name}`, async () => {
     const { chain } = await chainWithPicture();
-    chain.rest.nextAttachmentUrl = url;
+    chain.rest.overrideAttachmentUrl(ATTACHMENT_ID, url);
     const target = destination('refused');
 
     await expect(chain.downloader.download(FILE_ID, target, new AbortController().signal)).rejects.toThrow(
@@ -144,7 +145,7 @@ for (const [name, url] of REFUSED_URLS) {
 test('Discord’s media host is as good as its CDN host', async () => {
   const { chain, bytes } = await chainWithPicture();
   const url = 'https://media.discordapp.net/attachments/1/2/cat.png?ex=1&is=1&hm=1';
-  chain.rest.nextAttachmentUrl = url;
+  chain.rest.overrideAttachmentUrl(ATTACHMENT_ID, url);
   const target = destination('media-host');
 
   await chain.downloader.download(FILE_ID, target, new AbortController().signal);
@@ -158,7 +159,7 @@ test('Discord’s media host is as good as its CDN host', async () => {
 test('a redirect from the CDN is not followed', async () => {
   const { chain, bytes } = await chainWithPicture();
   const url = 'https://cdn.discordapp.com/attachments/1/2/cat.png?ex=9&is=9&hm=9';
-  chain.rest.nextAttachmentUrl = url;
+  chain.rest.overrideAttachmentUrl(ATTACHMENT_ID, url);
   chain.cdn.redirect(url, 'https://evil.example/steal.png');
   chain.cdn.serve('https://evil.example/steal.png', bytes);
   const target = destination('redirect');
@@ -167,6 +168,23 @@ test('a redirect from the CDN is not followed', async () => {
 
   // Only the first hop was requested: the redirect target was never contacted.
   expect(chain.cdn.requests.map((request) => request.url)).toEqual([url]);
+  expect(await exists(target)).toBe(false);
+  await chain.closeChain();
+});
+
+test('a download cancelled while its body streams stops, reports the cancellation and leaves no file', async () => {
+  const { chain } = await chainWithPicture();
+  const url = 'https://cdn.discordapp.com/attachments/1/2/long.png?ex=9&is=9&hm=9';
+  chain.rest.overrideAttachmentUrl(ATTACHMENT_ID, url);
+  chain.cdn.serveStream(url, 1_000, 1024);
+  const target = destination('cancelled');
+  const controller = new AbortController();
+  const reason = new Error('the run was stopped');
+
+  const download = chain.downloader.download(FILE_ID, target, controller.signal);
+  controller.abort(reason);
+
+  await expect(download).rejects.toThrow('the run was stopped');
   expect(await exists(target)).toBe(false);
   await chain.closeChain();
 });
@@ -199,7 +217,7 @@ test('a message that is gone, or no longer carries the attachment, cannot be rea
   // Deleted: Discord answers 404 and nothing is fetched from the CDN.
   await expect(
     chain.downloader.download(`${CHANNEL_ID}:${MESSAGE_ID(9)}:${ATTACHMENT_ID}`, target, new AbortController().signal),
-  ).rejects.toThrow();
+  ).rejects.toBeInstanceOf(MediaUnavailableError);
   // Edited: the message is there but this attachment was removed from it.
   await expect(
     chain.downloader.download(
@@ -207,7 +225,12 @@ test('a message that is gone, or no longer carries the attachment, cannot be rea
       target,
       new AbortController().signal,
     ),
-  ).rejects.toThrow(/no longer carries/);
+  ).rejects.toBeInstanceOf(MediaUnavailableError);
+  // Anything else that goes wrong is a failure of the download, not a picture that is gone.
+  chain.rest.fetchFailures.push(new Error('Discord is unreachable'));
+  const failure = await chain.downloader.download(FILE_ID, target, new AbortController().signal).catch((e) => e);
+  expect(failure).toBeInstanceOf(Error);
+  expect(failure).not.toBeInstanceOf(MediaUnavailableError);
 
   expect(chain.cdn.requests).toEqual([]);
   expect(await exists(target)).toBe(false);
@@ -231,7 +254,7 @@ test('an attachment Discord says is over 20 MB is refused without touching the C
 test('a body that outgrows what Discord declared is cut off and leaves no partial file', async () => {
   const { chain } = await chainWithPicture({ size: 10 });
   const url = 'https://cdn.discordapp.com/attachments/1/2/big.png?ex=1&is=1&hm=1';
-  chain.rest.nextAttachmentUrl = url;
+  chain.rest.overrideAttachmentUrl(ATTACHMENT_ID, url);
   // No content-length and 21 MiB of body: only the streamed count can catch it.
   chain.cdn.serveStream(url, 21, 1024 * 1024);
   const target = destination('streamed');
@@ -264,4 +287,26 @@ test('the size error names the platform of the row, and Telegram keeps its words
   expect(mediaTooLargeText('playground')).toBe('Telegram media exceeds 20 MB');
   expect(mediaTooLargeText('discord')).toBe('Discord media exceeds 20 MB');
   expect(mediaTooLargeText(undefined)).toBe('Media exceeds 20 MB');
+});
+
+test('an avatar over its own cap says so with that cap, while an attachment keeps the 20 MB wording', async () => {
+  const { chain } = await chainWithPicture();
+  const url = 'https://cdn.discordapp.com/avatars/1/abc.png?size=512';
+  chain.cdn.serve(url, new Uint8Array(3 * 1024 * 1024 + 1));
+  const signal = new AbortController().signal;
+
+  const failure = await fetchDiscordCdnBytes(url, { signal, maxBytes: 3 * 1024 * 1024, fetch: chain.cdn.fetch }).catch(
+    (error: unknown) => error,
+  );
+  // A cap that is not a whole number of MiB is reported in bytes, not rounded into a wrong figure.
+  const odd = await fetchDiscordCdnBytes(url, { signal, maxBytes: 1_500_000, fetch: chain.cdn.fetch }).catch(
+    (error: unknown) => error,
+  );
+
+  expect(failure).toBeInstanceOf(MediaTooLargeError);
+  expect((failure as Error).message).toBe('Discord media exceeds 3 MB');
+  expect((odd as Error).message).toBe('Discord media exceeds 1500000 bytes');
+  expect(new MediaTooLargeError('Discord').message).toBe('Discord media exceeds 20 MB');
+  expect(mediaTooLargeText('discord')).toBe('Discord media exceeds 20 MB');
+  await chain.closeChain();
 });

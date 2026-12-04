@@ -134,7 +134,10 @@ interface AuthorizedMediaRow {
 /**
  * The one authorization query: every join condition is an invariant the API
  * claims, so a row that cannot satisfy them is invisible rather than repaired.
- * `media` is reached only through the snapshotted revision of the snapshot row.
+ * `media` is reached only through the snapshotted revision of the snapshot row,
+ * and only when it names the host its message belongs to: the row's host picks
+ * the downloader that is handed its file id, so a row that disagrees with its
+ * message is invisible rather than read by the wrong host's client.
  */
 const AUTHORIZED_MEDIA_SELECT = sql`
   SELECT im.sequence_no, im.snapshot_json,
@@ -143,8 +146,8 @@ const AUTHORIZED_MEDIA_SELECT = sql`
          md.file_id, md.file_unique_id, md.telegram_json, md.host_kind
   FROM invocation_messages im
   JOIN message_revisions r ON r.id = im.revision_id AND r.message_id = im.message_id
-  JOIN media md ON md.revision_id = im.revision_id
   JOIN messages m ON m.id = im.message_id
+  JOIN media md ON md.revision_id = im.revision_id AND md.host_kind = m.host_kind
 `;
 
 function authorizedMediaRows(

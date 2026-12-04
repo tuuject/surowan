@@ -1,5 +1,5 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
-import type { ImageContent } from '@earendil-works/pi-ai';
+import type { ImageContent, TextContent } from '@earendil-works/pi-ai';
 import { AsyncSemaphore, type KeyedSemaphore } from '../../platform/concurrency.ts';
 import { configuredToolSchemaKeywords } from '../../platform/config/index.ts';
 import type { CapabilityRefResolver, DirectImage, InvocationContext } from '../../platform/invocation-context.ts';
@@ -152,7 +152,7 @@ export class MediaService {
     return await readOriginalFile(this.#deps(), mediaId, signal);
   }
 
-  async loadDirectImages(images: readonly DirectImage[], signal: AbortSignal): Promise<ImageContent[]> {
+  async loadDirectImages(images: readonly DirectImage[], signal: AbortSignal): Promise<(ImageContent | TextContent)[]> {
     return await loadDirectImages(this.#deps(), images, signal);
   }
 

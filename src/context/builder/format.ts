@@ -23,6 +23,12 @@ export function formatSnapshot(snapshot: PreparedSnapshot, options: FormatOption
   if (snapshot.kind === 'service') {
     tokens.push('service');
   }
+  // The platform's own word that this account is a bot, written by the runtime
+  // (only a host that classifies bots itself ever freezes one). A message the bot
+  // published itself is already `you`.
+  if (snapshot.sender.is_bot === true && !snapshot.sent_by_bot) {
+    tokens.push('bot');
+  }
   if (snapshot.reply_to_message_id !== null) {
     tokens.push(`re:${snapshot.reply_to_message_id}`);
   }

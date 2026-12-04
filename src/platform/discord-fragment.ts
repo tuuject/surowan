@@ -36,7 +36,16 @@ export interface DiscordFragment {
   readonly channel_id: string;
   /** Discord's message type; the edge only stores plain messages (0) and replies (19). */
   readonly type: number;
-  readonly author: { readonly id: string; readonly username: string; readonly bot: boolean };
+  readonly author: {
+    readonly id: string;
+    readonly username: string;
+    /**
+     * The account's own display name, the same in every server. Never the server
+     * nickname, which belongs to one guild and is not kept here.
+     */
+    readonly global_name: string | null;
+    readonly bot: boolean;
+  };
   /** The text exactly as Discord delivered it, mention and emoji markup included. */
   readonly content: string;
   /** The text the model reads: `<@id>` is `@name`, a custom emoji is `:name:`. */
@@ -69,6 +78,21 @@ function parse(rawFragmentJson: string | null | undefined): Record<string, unkno
 export function editedTimestampOf(rawFragmentJson: string | null | undefined): string | null {
   const edited = parse(rawFragmentJson)?.edited_timestamp;
   return typeof edited === 'string' ? edited : null;
+}
+
+/**
+ * The account-level display name a stored fragment kept for its author: the name
+ * the account has in every server, never a server nickname. `null` when the
+ * account has none, and for a fragment written before the name was kept.
+ */
+export function accountNameFromDiscordFragment(rawFragmentJson: string | null | undefined): string | null {
+  const author = parse(rawFragmentJson)?.author;
+  const name = isRecord(author) ? author.global_name : undefined;
+  if (typeof name !== 'string') {
+    return null;
+  }
+  const folded = name.replace(/\s+/g, ' ').trim();
+  return folded.length > 0 ? folded : null;
 }
 
 /**
