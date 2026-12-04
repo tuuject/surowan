@@ -98,10 +98,10 @@ describe('host execution profile', () => {
   });
 
   test('hostsWhere selects hosts by trait in a stable order', () => {
-    expect(hostsWhere((profile) => profile.chatSource === 'config')).toEqual(['telegram']);
+    expect(hostsWhere((profile) => profile.chatSource === 'config')).toEqual(['telegram', 'discord']);
     expect(hostsWhere((profile) => profile.connection === 'none')).toEqual(['playground']);
-    expect(hostsWhere((profile) => profile.mediaSource === 'download')).toEqual(['telegram']);
-    expect(hostsWhere((profile) => profile.sleep)).toEqual(['telegram']);
+    expect(hostsWhere((profile) => profile.mediaSource === 'download')).toEqual(['telegram', 'discord']);
+    expect(hostsWhere((profile) => profile.sleep)).toEqual(['telegram', 'discord']);
   });
 
   test('policyScopeChatId picks the id the host is addressed by', () => {
@@ -123,7 +123,8 @@ describe('host execution profile', () => {
 
   test('plugin hosts are declared explicitly and validated', () => {
     expect(pluginHosts({ id: 'listed', hosts: ['playground'] })).toEqual(['playground']);
-    expect(() => pluginHosts({ id: 'bad', hosts: ['discord' as never] })).toThrow(/unknown host/);
+    expect(pluginHosts({ id: 'listed', hosts: ['discord'] })).toEqual(['discord']);
+    expect(() => pluginHosts({ id: 'bad', hosts: ['matrix' as never] })).toThrow(/unknown host/);
   });
 
   test('capabilities do not leak Telegram-only plugins into a room', async () => {
@@ -162,7 +163,7 @@ describe('host execution profile', () => {
     expect(() => service.invocationScope('web-fetch', live, ['telegram', 'playground'])).not.toThrow();
   });
 
-  test('the Playground budget is accumulated on its own scope', async () => {
+  test('each host accumulates its budget on its own scope', async () => {
     const { store } = await openStore();
     const day = new Date('2026-10-17T04:00:00Z');
     const utcDate = day.toISOString().slice(0, 10);
@@ -178,12 +179,31 @@ describe('host execution profile', () => {
           amount: 7n,
           updatedAt: day.toISOString(),
         },
+        // A Discord channel Snowflake as the resource: its own ledger, never Telegram's.
+        {
+          utcDate,
+          scope: 'discord',
+          resource: '1122334455667788990',
+          metric: 'model_tokens',
+          amount: 31n,
+          updatedAt: day.toISOString(),
+        },
       ])
       .run();
 
     expect(readDailyTokenBudget(store.orm, 1000, { scope: 'chat', now: day }).usedTokens).toBe(100n);
     expect(readDailyTokenBudget(store.orm, 1000, { scope: 'playground', now: day }).usedTokens).toBe(7n);
-    expect(readDailyTokenBudget(store.orm, 1000, { now: day }).usedTokens).toBe(100n);
+    expect(readDailyTokenBudget(store.orm, 1000, { scope: 'discord', now: day }).usedTokens).toBe(31n);
+    // Every host reads the scope its profile names, so no host can drain another's budget.
+    for (const [kind, used] of [
+      ['telegram', 100n],
+      ['playground', 7n],
+      ['discord', 31n],
+    ] as const) {
+      expect(
+        readDailyTokenBudget(store.orm, 1000, { scope: hostExecutionProfile(kind).budgetScope, now: day }).usedTokens,
+      ).toBe(used);
+    }
   });
 
   test('a context injector runs only on the hosts its plugin runs on', () => {

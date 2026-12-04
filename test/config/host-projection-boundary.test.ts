@@ -1,8 +1,9 @@
 /**
- * The IMH-04 boundary test: core code must not read the `telegram` config
- * section directly. Any `.telegram.` / `.telegram?.` property access, a
- * `['telegram']` bracket access or a `RawConfig['telegram']` indexed type
- * outside the allowlist fails this file.
+ * The IMH-04 boundary test: core code must not read a host's config section
+ * (`telegram`, `discord`) directly. Any `.telegram.` / `.telegram?.` property
+ * access, a `['telegram']` bracket access or a `RawConfig['telegram']` indexed
+ * type — and the same shapes for `discord` — outside the allowlist fails this
+ * file.
  *
  * Allowed instead: the projection accessors in `src/platform/config/`
  * (`configuredChats`, `allConfiguredChats`, `mapConfiguredChats`,
@@ -15,17 +16,19 @@ import { describe, expect, test } from 'vitest';
 const SRC_ROOT = join(import.meta.dirname, '..', '..', 'src');
 
 /**
- * Every path where a `telegram` config read is a boundary rather than core
- * logic, with the reason it stays. A prefix entry (trailing `/`) covers a
+ * Every path where a host config read is a boundary rather than core logic,
+ * with the reason it stays. A prefix entry (trailing `/`) covers a
  * whole directory; keep this list as short as the real boundaries allow.
  */
 const ALLOWLIST: Readonly<Record<string, string>> = {
   'platform/config/': 'the projection layer and the config schema/resolve/diff internals themselves',
   'adapters/local-monolith/config/': 'the config file layer reads and writes telegram.* paths',
   'adapters/local-monolith/telegram/': "the Telegram adapter wires its own host's config",
+  'adapters/local-monolith/discord/': "the Discord adapter wires its own host's config",
   'adapters/local-monolith/runtime/sticker-sets.ts': 'the Telegram-only sticker-set module named in the plan',
   'capabilities/stickers/': 'the Telegram-only sticker subsystem reads its own section',
   'ingress/telegram-ingestion/': "Telegram intake is Telegram's own edge",
+  'ingress/discord-ingestion/': "Discord intake is Discord's own edge",
   'ingress/admin/': 'Admin routes and queries are the product API layer',
   'tui/': 'the setup wizard writes telegram.* configuration',
   'doctor.ts': 'diagnostics wire the Telegram bot explicitly',
@@ -142,12 +145,13 @@ function blankStrings(source: string): string {
  * section. They are the only non-config `.telegram` receivers that exist; any
  * other `.telegram.` access is treated as a config read.
  */
-const SERVICE_REGISTRY_RECEIVERS = /\b(?:services|assembly)\.telegram\b/g;
+const SERVICE_REGISTRY_RECEIVERS = /\b(?:services|assembly)\.(?:telegram|discord)\b/g;
 
-const DOT_ACCESS = /\.telegram\??\.|\.telegram\b(?!\.)/g;
-const BRACKET_ACCESS = /[\w$)\]]\s*\[\s*['"`]telegram['"`]\s*\]|RawConfig\s*\[\s*['"`]telegram['"`]\s*\]/g;
+const DOT_ACCESS = /\.(?:telegram|discord)\??\.|\.(?:telegram|discord)\b(?!\.)/g;
+const BRACKET_ACCESS =
+  /[\w$)\]]\s*\[\s*['"`](?:telegram|discord)['"`]\s*\]|RawConfig\s*\[\s*['"`](?:telegram|discord)['"`]\s*\]/g;
 
-/** The 1-based lines in `source` that read the telegram config section. */
+/** The 1-based lines in `source` that read a host's config section. */
 function findSectionReads(source: string): readonly number[] {
   const uncommented = stripComments(source);
   // Pass 1: dotted member access, string contents ignored, service-registry
@@ -183,7 +187,7 @@ function* sourceFiles(directory: string): Generator<string> {
 }
 
 describe('config projection boundary', () => {
-  test('no telegram-section read survives outside the allowlist', () => {
+  test('no host config-section read survives outside the allowlist', () => {
     const offenders: string[] = [];
     for (const file of sourceFiles(SRC_ROOT)) {
       const path = relative(SRC_ROOT, file).split(sep).join('/');
@@ -218,6 +222,14 @@ describe('config projection boundary', () => {
     expect(findSectionReads('RawConfig["telegram"]')).toEqual([1]);
     expect(findSectionReads('file.telegram.chats')).toEqual([1]);
     expect(findSectionReads('return config.telegram')).toEqual([1]);
+    expect(findSectionReads('config.discord.chats')).toEqual([1]);
+    expect(findSectionReads('config.discord?.chats')).toEqual([1]);
+    expect(findSectionReads("config['discord'].chats")).toEqual([1]);
+    expect(findSectionReads('config[ "discord" ].chats')).toEqual([1]);
+    expect(findSectionReads("RawConfig['discord']")).toEqual([1]);
+    expect(findSectionReads('RawConfig["discord"]')).toEqual([1]);
+    expect(findSectionReads('file.discord.chats')).toEqual([1]);
+    expect(findSectionReads('return config.discord')).toEqual([1]);
   });
 
   test('the scanner ignores comments, object keys and service registries', () => {
@@ -227,9 +239,16 @@ describe('config projection boundary', () => {
     expect(findSectionReads("const s = 'config.telegram.chats';")).toEqual([]);
     expect(findSectionReads('services.telegram.current')).toEqual([]);
     expect(findSectionReads('assembly.telegram.identity')).toEqual([]);
+    expect(findSectionReads('// config.discord.chats\nconst a = 1;')).toEqual([]);
+    expect(findSectionReads('const a = { discord: { chats: [] } };')).toEqual([]);
+    expect(findSectionReads("const s = 'config.discord.chats';")).toEqual([]);
+    expect(findSectionReads('services.discord.current')).toEqual([]);
+    expect(findSectionReads('assembly.discord.identity')).toEqual([]);
+    expect(findSectionReads("const plugin = { hosts: ['discord'] };")).toEqual([]);
     // A `hosts: [...]` mount is a declaration, not a section access.
     expect(findSectionReads("const plugin = { hosts: ['telegram'] };")).toEqual([]);
     // A config read still fails when it shares a line with a registry access.
     expect(findSectionReads('services.telegram.send(config.telegram.chats)')).toEqual([1]);
+    expect(findSectionReads('services.discord.send(config.discord.chats)')).toEqual([1]);
   });
 });

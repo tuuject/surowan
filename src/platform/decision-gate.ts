@@ -1,4 +1,4 @@
-import type { DecisionGateChatConfig, DecisionGateConfig, FileChat } from './config/index.ts';
+import type { DecisionGateChatConfig, DecisionGateChatOverride, DecisionGateConfig } from './config/index.ts';
 
 /**
  * The Decisions entry gate's configuration: the defaults, the per-Chat
@@ -62,10 +62,7 @@ export interface DecisionGateScope {
  * cannot point the gate at another endpoint or credential, so they are read
  * from the global section alone.
  */
-export function resolveDecisionGate(
-  config: DecisionGateScope,
-  chat?: Pick<FileChat, 'decision_gate'>,
-): DecisionGateSettings {
+export function resolveDecisionGate(config: DecisionGateScope, chat?: DecisionGateChatOverride): DecisionGateSettings {
   const global: DecisionGateConfig | undefined = config.decision_gate;
   const local: DecisionGateChatConfig | undefined = chat?.decision_gate;
   return {

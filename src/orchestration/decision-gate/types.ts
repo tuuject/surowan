@@ -1,5 +1,5 @@
 import type { DecisionGateSettings } from '../../platform/decision-gate.ts';
-import type { FileChat } from '../../platform/config/index.ts';
+import type { DecisionGateChatOverride } from '../../platform/config/index.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 
@@ -40,7 +40,7 @@ export interface DecisionCandidate {
   readonly hostChatId: bigint;
   readonly hostKind: HostKind;
   readonly chatType: string;
-  readonly chat: Pick<FileChat, 'decision_gate'>;
+  readonly chat: DecisionGateChatOverride;
   /** Participation keywords of the Chat; a direct cue anywhere skips the gate. */
   readonly keywords: readonly string[];
   readonly now: Date;

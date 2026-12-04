@@ -17,7 +17,7 @@ import type { RegistryValidator } from '../../src/capabilities/mcp/support.ts';
 import type { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
 import type { ConversationRuntime } from '../../src/orchestration/conversation-runtime.ts';
 import type { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
-import type { HostKind } from '../../src/platform/im-host/identity.ts';
+import { HOST_KINDS, type HostKind } from '../../src/platform/im-host/identity.ts';
 import type { InvocationContext } from '../../src/platform/invocation-context.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { testConfigStore, writeTestConfig } from '../helpers.ts';
@@ -60,9 +60,9 @@ test('the registry validator previews each binding under its own host', async ()
     if (validator === undefined) {
       throw new Error('Expected a registry validator');
     }
-    // The base registry is checked once per host: a fixed-Telegram preview
-    // would leave 'playground' unvalidated.
-    expect(previewHosts).toEqual(['telegram', 'playground']);
+    // The base registry is checked once per host kind: a fixed-Telegram preview
+    // would leave every other host unvalidated.
+    expect(previewHosts).toEqual([...HOST_KINDS]);
     // A binding hands ITS OWN host to validation, so the built-ins measured
     // are that host's.
     previewHosts.length = 0;

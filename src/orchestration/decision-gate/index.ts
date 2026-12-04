@@ -1,5 +1,10 @@
 import { sql } from 'drizzle-orm';
-import { hostIntakeSettings, type FileChat, type RawConfig, resolveChatConfig } from '../../platform/config/index.ts';
+import {
+  type DecisionGateChatOverride,
+  hostIntakeSettings,
+  type RawConfig,
+  resolveChatConfig,
+} from '../../platform/config/index.ts';
 import {
   type DecisionGateSettings,
   renderDecisionGateInstructions,
@@ -84,7 +89,7 @@ export class DecisionGate {
    * longer samples proactive replies: a batch sampled out and then dropped
    * would burn the pity counter for nothing.
    */
-  enforcesBatch(bucketId: bigint, hostKind: HostKind, chat: Pick<FileChat, 'decision_gate'>): boolean {
+  enforcesBatch(bucketId: bigint, hostKind: HostKind, chat: DecisionGateChatOverride): boolean {
     if (this.#stopped) {
       return false;
     }
@@ -382,7 +387,7 @@ export class DecisionGate {
     );
   }
 
-  #settings(config: RawConfig, hostKind: HostKind, chat: Pick<FileChat, 'decision_gate'>): DecisionGateSettings {
+  #settings(config: RawConfig, hostKind: HostKind, chat: DecisionGateChatOverride): DecisionGateSettings {
     return resolveDecisionGate({ decision_gate: hostIntakeSettings(config, hostKind).decision_gate }, chat);
   }
 

@@ -50,7 +50,8 @@ export interface ChatMcpToolSet {
 export interface ToolSetResolution {
   /** The host whose configured Chats resolve to this set; a set never spans hosts. */
   readonly host: HostKind;
-  readonly chatIds: readonly number[];
+  /** The configured ids as the file writes them: numbers for Telegram, decimal strings for Discord. */
+  readonly chatIds: readonly (number | string)[];
   readonly toolSet: ChatMcpToolSet;
 }
 

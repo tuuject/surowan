@@ -1,9 +1,10 @@
 /**
  * Strict `host_kind` parsing.
  *
- * `chats.host_kind` is a CHECK-constrained enumeration, but storage is a file
- * another build may have written first: a kind this build does not know must
- * be rejected where it is read, never coerced into a known host. The sites
+ * `chats.host_kind` is free text in storage (no CHECK constrains it), and the
+ * file may have been written first by another build: a kind this build does not
+ * know must be rejected where it is read, never coerced into a known host. The
+ * sites
  * below are every place a stored kind decides scheduling, delivery, model
  * accounting or media access — each one fails loudly on an unknown value for
  * a single operation, while batch paths answer "not served here" so one bad
@@ -40,7 +41,8 @@ import {
 test('parseHostKind accepts known kinds and rejects everything else by name', () => {
   expect(parseHostKind('telegram')).toBe('telegram');
   expect(parseHostKind('playground')).toBe('playground');
-  for (const value of ['discord', '', 'Telegram', null, undefined, 7]) {
+  expect(parseHostKind('discord')).toBe('discord');
+  for (const value of ['matrix', '', 'Telegram', 'Discord', null, undefined, 7]) {
     expect(() => parseHostKind(value)).toThrow(/host kind/i);
   }
 });
@@ -129,7 +131,7 @@ test('a task scope is never built for an unknown or missing conversation host', 
   corruptHostKind(store, chatId);
   const tasks = new LongTaskService(store.orm);
   const context = { ...previewContext('telegram'), conversationId };
-  // 'discord' used to read as 'telegram' here, so the plugin check passed.
+  // An unknown kind used to read as 'telegram' here, so the plugin check passed.
   expect(() => tasks.invocationScope('alarm', context, ['telegram', 'playground'])).toThrow(/host kind/i);
   // A missing conversation row must not default to a host either.
   expect(() =>
@@ -185,7 +187,7 @@ test('the context builder refuses an invocation on an unknown host_kind', async 
   corruptHostKind(store, chatId);
   seedInvocation(store, 5n, conversationId);
   const builder = new ContextBuilder(store, new ContextRefStore(store, { ttlHours: () => 72 }));
-  // The declared row type made 'discord' a HostKind without a runtime check.
+  // The declared row type made any stored string a HostKind without a runtime check.
   expect(() => builder.identity(config, 5n)).toThrow(/host kind/i);
 });
 
@@ -196,7 +198,7 @@ test('a delivery target with an unknown host_kind is rejected, not delivered as 
     deliveryBlockReason(store.orm, config, {
       conversationId: 1n,
       chatId: 1n,
-      hostKind: 'discord',
+      hostKind: 'matrix',
       hostChatId: 123456789n,
       messageThreadId: 0n,
     }),
@@ -215,7 +217,7 @@ function mediaDeps(store: SqliteStore): MediaImageInputDeps {
 test('media reads reject an unknown host_kind instead of downloading as Telegram', async () => {
   const { store } = await openTestStore();
   const { chatId, conversationId } = seedTelegramConversation(store);
-  const mediaId = seedMedia(store, { mediaId: 9n, conversationId, chatId, hostKind: 'discord' });
+  const mediaId = seedMedia(store, { mediaId: 9n, conversationId, chatId, hostKind: 'matrix' });
   // Used to fall into the Telegram downloader for any non-'playground' kind.
   await expect(readOriginalFile(mediaDeps(store), mediaId, new AbortController().signal)).rejects.toThrow(/host kind/i);
   await expect(
@@ -229,7 +231,7 @@ test('media reads reject an unknown host_kind instead of downloading as Telegram
         mimeType: null,
         fileSize: null,
         telegramJson: '{}',
-        hostKind: 'discord',
+        hostKind: 'matrix',
         localAssetId: null,
       },
       'input',

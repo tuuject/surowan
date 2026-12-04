@@ -236,7 +236,11 @@ export function prepareSnapshot(
         media: media(room.media),
       };
     }
-    case 'telegram': {
+    // A Discord snapshot keeps the Telegram row shape once its edge numbers a
+    // channel's messages continuously, so the two share one validator; the
+    // frozen `snapshot_format` string above still keeps them apart.
+    case 'telegram':
+    case 'discord': {
       if (!snapshotValidator.Check(parsed)) {
         throw new Error('Stored invocation message does not match its schema');
       }

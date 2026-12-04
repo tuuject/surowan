@@ -45,6 +45,15 @@ export const RAW_FRAGMENT_READERS: Record<HostKind, RawFragmentReader> = {
     asks: () => false,
     body: (_rawFragmentJson, stored) => ({ text: stored.text, caption: stored.caption }),
   },
+  discord: {
+    // A Discord fragment is not Telegram's message JSON, and `/ask` does not
+    // exist there, so the Telegram parsers must never see one. Until the
+    // Discord edge defines its own fragment shape, the reader degrades the way
+    // a missing fragment does: no cues, no ask, and the stored body.
+    cues: () => EMPTY_MESSAGE_CUES,
+    asks: () => false,
+    body: (_rawFragmentJson, stored) => ({ text: stored.text, caption: stored.caption }),
+  },
 };
 
 export function rawFragmentReader(host: HostKind): RawFragmentReader {

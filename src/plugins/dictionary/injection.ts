@@ -1,5 +1,5 @@
 import { configuredChats, resolveChatConfig } from '../../platform/config/index.ts';
-import type { DictionaryInjectionMode, FileChat } from '../../platform/config/index.ts';
+import type { DictionaryInjectionMode } from '../../platform/config/index.ts';
 import { escapeXml } from '../../platform/spoilers.ts';
 import type { ContextInjector } from '../../context/injector.ts';
 import type { DictionaryEntryRecord } from './tools.ts';
@@ -139,7 +139,11 @@ export function resolveDictionaryInjectionMode(
   config: {
     readonly dictionary?: { readonly injection_mode?: DictionaryInjectionMode };
   },
-  chats: readonly Pick<FileChat, 'id' | 'dictionary_injection_mode'>[],
+  chats: readonly {
+    /** The id as the file writes it: a number for Telegram, a decimal string for Discord. */
+    readonly id: number | string;
+    readonly dictionary_injection_mode?: DictionaryInjectionMode | undefined;
+  }[],
   chatId: bigint,
 ): DictionaryInjectionMode {
   const chat = chats.find((candidate) => BigInt(candidate.id) === chatId);

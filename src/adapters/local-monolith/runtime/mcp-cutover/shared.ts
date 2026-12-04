@@ -59,7 +59,7 @@ export interface SkippedResume {
 }
 
 export interface McpConfigPublishResult {
-  readonly affectedChats: readonly number[];
+  readonly affectedChats: readonly (number | string)[];
   readonly conversations: number;
   readonly stoppedInvocations: number;
   /** Contexts rebuilt before this call returned; 0 while `settled` is false. */

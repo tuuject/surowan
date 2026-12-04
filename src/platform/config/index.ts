@@ -1,6 +1,6 @@
 import type { Static } from 'typebox';
 import { deprecatedConfigFields } from './deprecated.ts';
-import { resolveAgentSection, resolveTelegramSection, resolveVisionSection } from './resolve.ts';
+import { resolveAgentSection, resolveDiscordSection, resolveTelegramSection, resolveVisionSection } from './resolve.ts';
 import type { ConfigSchema } from './schema.ts';
 import type {
   CustomProviderApiSchema,
@@ -15,6 +15,7 @@ import type {
   DecisionGateChatSchema,
   DecisionGateSchema,
   DictionaryInjectionModeSchema,
+  DiscordParticipationSchema,
   EmptyTextSendStrategySchema,
   ParticipationSchema,
   ParticipationWindowSchema,
@@ -34,6 +35,9 @@ export type FileConfig = Static<typeof ConfigSchema>;
 /** The file layer may omit the whole section; everything inside it is required as before. */
 export type TelegramSectionConfig = NonNullable<FileConfig['telegram']>;
 export type FileChat = TelegramSectionConfig['chats'][number];
+/** The file layer may omit the `discord` section too; inside a present one the required fields stay required. */
+export type DiscordSectionConfig = NonNullable<FileConfig['discord']>;
+export type DiscordFileChat = DiscordSectionConfig['chats'][number];
 /**
  * The model identity triple as configured: every field may be absent, and only a
  * fully specified one can run an invocation (`completeAgentSettings` is the
@@ -119,6 +123,16 @@ export interface VisionRuntimeConfig {
 }
 
 export type ParticipationConfig = Static<typeof ParticipationSchema>;
+export type DiscordParticipationConfig = Static<typeof DiscordParticipationSchema>;
+/**
+ * The participation block of either host, as the host-neutral compile path
+ * reads it. Each host's own field is absent on the other, so a reader can name
+ * `ask_only` or `at_only` without narrowing first: the schemas keep them from
+ * ever appearing together.
+ */
+export type HostParticipationConfig =
+  | (ParticipationConfig & { readonly at_only?: undefined })
+  | (DiscordParticipationConfig & { readonly ask_only?: undefined });
 export type ParticipationWindowConfig = Static<typeof ParticipationWindowSchema>;
 /** The panel section as the runtime reads it: `enabled` is always concrete. */
 export type AdminRuntimeConfig = Omit<FileConfig['admin'], 'enabled'> & { readonly enabled: boolean };
@@ -131,15 +145,32 @@ export type TelegramRuntimeConfig = Omit<TelegramSectionConfig, 'chats'> & {
   chats: Array<Omit<FileChat, 'instructions_file'> & { instructions: string }>;
 };
 /**
+ * The runtime half of an optional `discord` section, resolved like Telegram's:
+ * always present, with `chats: []` and the documented defaults when the file
+ * leaves it out. The Telegram-only chat fields exist as absent so a reader of a
+ * host-neutral {@link ChatConfigEntry} needs no narrowing to look for them.
+ */
+export type DiscordRuntimeConfig = Omit<DiscordSectionConfig, 'chats'> & {
+  chats: Array<
+    Omit<DiscordFileChat, 'instructions_file'> & {
+      instructions: string;
+      readonly topic_ids?: undefined;
+      readonly proactive_reply?: undefined;
+      readonly decision_gate?: undefined;
+    }
+  >;
+};
+/**
  * `agent.system_prompt` and each chat's `instructions` hold the prompt files as
  * written, HTML comments included; `composeAgentPrompt` strips the comments
  * when it builds the agent's system prompt.
  */
-export type RawConfig = Omit<FileConfig, 'agent' | 'vision' | 'telegram' | 'developer' | 'admin'> & {
+export type RawConfig = Omit<FileConfig, 'agent' | 'vision' | 'telegram' | 'discord' | 'developer' | 'admin'> & {
   developer: { record_model_payloads: boolean; record_agent_thinking: boolean; agentation: boolean };
   agent: AgentRuntimeConfig & { readonly system_prompt: string };
   vision: VisionRuntimeConfig;
   telegram: TelegramRuntimeConfig;
+  discord: DiscordRuntimeConfig;
   admin: AdminRuntimeConfig;
   /**
    * The deprecated file-level fields this generation carries, derived by
@@ -152,8 +183,38 @@ export type RawConfig = Omit<FileConfig, 'agent' | 'vision' | 'telegram' | 'deve
 export type ImageConfig = RawConfig['image'];
 export type ProviderConfig = RawConfig['providers'][string];
 export type McpServerConfig = NonNullable<RawConfig['mcp']>['servers'][number];
-/** One configured chat entry: the `telegram.chats` shape today's config-sourced host resolves. */
-export type ChatConfigEntry = TelegramRuntimeConfig['chats'][number];
+/**
+ * One configured chat entry of a config-sourced host. `id` is a number for
+ * Telegram and a decimal string for Discord, so a host-neutral reader compares
+ * it as `BigInt(entry.id)` and never converts it with `Number`.
+ */
+export type TelegramChatEntry = TelegramRuntimeConfig['chats'][number];
+export type DiscordChatEntry = DiscordRuntimeConfig['chats'][number];
+export type ChatConfigEntry = TelegramChatEntry | DiscordChatEntry;
+
+/**
+ * What a reader of the entry gate needs from a Chat entry: the override as
+ * Telegram writes it, or nothing. Written with an explicit `undefined` so a
+ * Discord entry, which has no gate and carries the field as absent, fits too.
+ */
+export interface DecisionGateChatOverride {
+  readonly decision_gate?: DecisionGateChatConfig | undefined;
+}
+
+/** The same for proactive replies, which Discord does not have either. */
+export interface ProactiveReplyChatOverride {
+  readonly proactive_reply?: ProactiveReplyConfig | undefined;
+}
+
+/**
+ * The prompt texts read from each chat's `instructions_file`, keyed by the
+ * entry's own id as the file writes it. The two hosts keep separate maps so a
+ * Telegram number and a Discord string never share a key space.
+ */
+export interface ChatInstructions {
+  readonly telegram: ReadonlyMap<number, string>;
+  readonly discord: ReadonlyMap<string, string>;
+}
 
 /**
  * Combines a validated `FileConfig` with already-read prompt texts.
@@ -167,12 +228,17 @@ export type ChatConfigEntry = TelegramRuntimeConfig['chats'][number];
 export function assembleRawConfig(
   fileConfig: FileConfig,
   systemPrompt: string,
-  instructionsByChatId: ReadonlyMap<number, string>,
+  instructions: ChatInstructions,
 ): RawConfig {
   const telegram = resolveTelegramSection(fileConfig.telegram);
   const chats = telegram.chats.map((chat) => {
     const { instructions_file, ...rest } = chat;
-    return { ...rest, instructions: instructionsByChatId.get(chat.id) ?? '' };
+    return { ...rest, instructions: instructions.telegram.get(chat.id) ?? '' };
+  });
+  const discord = resolveDiscordSection(fileConfig.discord);
+  const discordChats = discord.chats.map((chat) => {
+    const { instructions_file, ...rest } = chat;
+    return { ...rest, instructions: instructions.discord.get(chat.id) ?? '' };
   });
   return {
     ...fileConfig,
@@ -185,6 +251,7 @@ export function assembleRawConfig(
     vision: resolveVisionSection(fileConfig.vision),
     admin: { ...fileConfig.admin, enabled: fileConfig.admin.enabled !== false },
     telegram: { ...telegram, chats },
+    discord: { ...discord, chats: discordChats },
     deprecated_fields: deprecatedConfigFields(fileConfig).map((field) => field.path),
   };
 }

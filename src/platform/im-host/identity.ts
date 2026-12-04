@@ -1,5 +1,5 @@
 /** Where a conversation physically lives. The tuple is the one source; the union derives from it. */
-export const HOST_KINDS = ['telegram', 'playground'] as const;
+export const HOST_KINDS = ['telegram', 'playground', 'discord'] as const;
 
 export type HostKind = (typeof HOST_KINDS)[number];
 
@@ -41,7 +41,10 @@ declare const internalIdBrand: unique symbol;
 
 type Branded<Kind extends string, Value> = Value & { readonly [internalIdBrand]: Kind };
 
-/** Host-native chat identifier. Telegram: a decimal string, negative for groups. */
+/**
+ * Host-native chat identifier. Telegram: a decimal string, negative for groups.
+ * Discord: the decimal Snowflake of the channel.
+ */
 export type ChatId = Branded<'chat', string>;
 
 /** Storage identifier of the resolved conversation row. */
@@ -146,6 +149,11 @@ function wireChatId(
     case 'telegram':
       if (target.hostChatId === null) {
         throw new Error(`Telegram target ${target.internalChatId} has no host chat id`);
+      }
+      return target.hostChatId.toString();
+    case 'discord':
+      if (target.hostChatId === null) {
+        throw new Error(`Discord target ${target.internalChatId} has no host chat id`);
       }
       return target.hostChatId.toString();
     case 'playground':

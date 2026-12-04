@@ -1,4 +1,4 @@
-import type { FileChat, ProactiveReplyConfig } from './config/index.ts';
+import type { ProactiveReplyChatOverride, ProactiveReplyConfig } from './config/index.ts';
 
 export interface ProactiveReplySettings {
   readonly enabled: boolean;
@@ -30,7 +30,7 @@ export interface ProactiveReplyScope {
  */
 export function resolveProactiveReply(
   config: ProactiveReplyScope,
-  chat?: Pick<FileChat, 'proactive_reply'>,
+  chat?: ProactiveReplyChatOverride,
 ): ProactiveReplySettings {
   const global: ProactiveReplyConfig | undefined = config.proactive_reply;
   const local: ProactiveReplyConfig | undefined = chat?.proactive_reply;

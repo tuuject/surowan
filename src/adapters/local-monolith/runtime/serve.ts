@@ -164,6 +164,10 @@ export async function startServeServices(session: ServeContext, environment: Ser
     switch (host) {
       case 'telegram':
         return telegramReadiness.isReady();
+      case 'discord':
+        // This process serves no Discord connection yet, so nothing of
+        // Discord's may run; `servedHosts` does not list it either.
+        return false;
       case 'playground':
         return true;
       default:

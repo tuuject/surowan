@@ -24,7 +24,7 @@ import type { ContextHeader } from '../../context/store/types.ts';
 import type { RawConfig } from '../../platform/config/index.ts';
 import { hostExecutionProfile, policyScopeChatId } from '../../platform/host-profile.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
-import type { ImHost } from '../../platform/im-host/index.ts';
+import { type ImHost, unwiredImHost } from '../../platform/im-host/index.ts';
 import {
   type CapabilityRefResolver,
   type InvocationContext,
@@ -86,7 +86,11 @@ export function validateAdditionalTools(
   model: Model<Api>,
 ): void {
   const config = services.configStore.current().config;
-  const host = hostFor(services, context.hostKind);
+  // The fit check only sizes tool definitions and never reaches a transport, so
+  // a host this process does not carry (its connection is not wired here) is
+  // measured through an unwired one instead of failing the check.
+  const host =
+    services.hosts[context.hostKind] ?? unwiredImHost(context.hostKind, 'The registry fit check never delivers');
   const { send, sendReply } = createSendTools({
     store: services.store,
     host,

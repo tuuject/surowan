@@ -219,7 +219,10 @@ export function definitions(
  * so the union is validated whenever such a Chat exists.
  */
 export function resolutions(state: McpState, config: RawConfig): ToolSetResolution[] {
-  const resolved = new Map<string, { host: ToolSetResolution['host']; chatIds: number[]; toolSet: ChatMcpToolSet }>();
+  const resolved = new Map<
+    string,
+    { host: ToolSetResolution['host']; chatIds: (number | string)[]; toolSet: ChatMcpToolSet }
+  >();
   for (const { host, chat } of allConfiguredChats(config)) {
     // Same gate createTools applies: a host without the mcp trait contributes
     // no tool set at all.

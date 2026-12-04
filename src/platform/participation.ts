@@ -1,4 +1,4 @@
-import type { ParticipationConfig, ParticipationWindowConfig } from './config/index.ts';
+import type { HostParticipationConfig, ParticipationWindowConfig } from './config/index.ts';
 import type { MessageCues } from './im-host/cues.ts';
 
 /** Default length of the post-trigger attention window, in seconds. */
@@ -35,8 +35,8 @@ export interface ParticipationRule {
  * the chat on the unrestricted default behavior.
  */
 export function compileParticipation(options: {
-  readonly global: ParticipationConfig | undefined;
-  readonly chat: ParticipationConfig | undefined;
+  readonly global: HostParticipationConfig | undefined;
+  readonly chat: HostParticipationConfig | undefined;
   readonly timezone: string;
 }): ParticipationRule | undefined {
   const { global, chat, timezone } = options;

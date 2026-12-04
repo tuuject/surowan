@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { hostIntakeSettings } from '../platform/config/index.ts';
-import type { FileChat } from '../platform/config/index.ts';
+import type { ProactiveReplyChatOverride } from '../platform/config/index.ts';
 import type { BotIdentity } from '../platform/im-host/cues.ts';
 import type { HostKind } from '../platform/im-host/identity.ts';
 import type { TriggerKind } from '../platform/participation.ts';
@@ -53,7 +53,7 @@ export class ProactiveReplyGate {
     readonly hostChatId: bigint;
     readonly chatType: string;
     readonly conversationId: bigint;
-    readonly chat: Pick<FileChat, 'proactive_reply'>;
+    readonly chat: ProactiveReplyChatOverride;
     readonly keywords: readonly string[];
     readonly now: Date;
   }): ProactiveReplyDecision {

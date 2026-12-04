@@ -292,5 +292,20 @@ function buildCandidateRaw(active: ConfigSource, file: ConfigSource, candidateFi
   for (const chat of candidateFile.telegram?.chats ?? []) {
     instructions.set(chat.id, fileInstructions.get(chat.id) ?? activeInstructions.get(chat.id) ?? '');
   }
-  return assembleRawConfig(candidateFile, file.raw.agent.system_prompt, instructions);
+  // Every `discord` path is restart-only for now (the generic field merge keeps
+  // the active value), so the candidate's Discord chats are the active ones and
+  // keep the active prompt texts: the file's text belongs to a restart.
+  const fileDiscordInstructions = new Map(file.raw.discord.chats.map((chat) => [chat.id, chat.instructions]));
+  const activeDiscordInstructions = new Map(active.raw.discord.chats.map((chat) => [chat.id, chat.instructions]));
+  const discordInstructions = new Map<string, string>();
+  for (const chat of candidateFile.discord?.chats ?? []) {
+    discordInstructions.set(
+      chat.id,
+      activeDiscordInstructions.get(chat.id) ?? fileDiscordInstructions.get(chat.id) ?? '',
+    );
+  }
+  return assembleRawConfig(candidateFile, file.raw.agent.system_prompt, {
+    telegram: instructions,
+    discord: discordInstructions,
+  });
 }

@@ -57,7 +57,7 @@ test('scene guards report missing, unfinished, unconfigured, invalid and empty s
 
 test('a stored invocation on a host this build does not know is refused with replay_host_unsupported', async () => {
   const f = await fixture();
-  f.store.db.prepare("UPDATE chats SET host_kind = 'discord' WHERE id = ?").run(f.seed.chatId);
+  f.store.db.prepare("UPDATE chats SET host_kind = 'matrix' WHERE id = ?").run(f.seed.chatId);
   expect(f.runner.inspect(f.seed.invocationA)).toMatchObject({
     available: false,
     reason: 'replay_host_unsupported',

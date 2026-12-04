@@ -136,12 +136,13 @@ export function affectedMcpChatIds(
   next: RawConfig,
   /** Aliases whose secret references rotated: every Chat reaching one is affected. */
   rotated: ReadonlySet<string> = new Set(),
-): number[] {
+): (number | string)[] {
   // A configured id is only unique inside its own host, so the lookup key
-  // carries the host prefix; the reported id stays the configured number the
+  // carries the host prefix; the reported id stays the configured id as the
+  // file writes it (a number for Telegram, a string for Discord) that the
   // caller (Telegram cutover today) names Chats by.
   const before = new Map(allConfiguredChats(previous).map(({ host, chat }) => [`${host}:${chat.id}`, chat]));
-  const affected: number[] = [];
+  const affected: (number | string)[] = [];
   for (const { host, chat } of allConfiguredChats(next)) {
     const previousChat = before.get(`${host}:${chat.id}`);
     if (previousChat !== undefined && chatMcpChanged(previous, next, previousChat, chat, rotated)) {

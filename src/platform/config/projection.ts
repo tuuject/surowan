@@ -22,9 +22,11 @@ import { type HostKind, unreachableHostKind } from '../im-host/identity.ts';
 import type {
   ChatConfigEntry,
   DecisionGateConfig,
-  ParticipationConfig,
+  DiscordChatEntry,
+  HostParticipationConfig,
   ProactiveReplyConfig,
   RawConfig,
+  TelegramChatEntry,
 } from './index.ts';
 import { type BucketTiming, resolveBucketTiming } from './resolve.ts';
 
@@ -35,11 +37,20 @@ export interface ChatConfigRef {
   readonly hostChatId: bigint | null;
 }
 
-/** The configured chat entries of one host, in file order; a room host has none. */
+/**
+ * The configured chat entries of one host, in file order; a room host has none.
+ * A caller that names its host as a literal gets that host's own entry type, so
+ * Telegram-only fields stay typed where only Telegram can reach them.
+ */
+export function configuredChats(config: RawConfig, host: 'telegram'): readonly TelegramChatEntry[];
+export function configuredChats(config: RawConfig, host: 'discord'): readonly DiscordChatEntry[];
+export function configuredChats(config: RawConfig, host: HostKind): readonly ChatConfigEntry[];
 export function configuredChats(config: RawConfig, host: HostKind): readonly ChatConfigEntry[] {
   switch (host) {
     case 'telegram':
       return config.telegram.chats;
+    case 'discord':
+      return config.discord.chats;
     case 'playground':
       return [];
     default: {
@@ -61,6 +72,11 @@ export function allConfiguredChats(
 /**
  * Maps every configured chat entry through `map` and returns the new config.
  * Only chat entries change; every other field is shared with the input.
+ *
+ * `map` receives the entry's host and must return an entry of that same host:
+ * it rewrites fields, it never turns a Discord entry into a Telegram one. The
+ * union return type cannot say so, so each host's branch re-narrows the result
+ * here, the one place that knows which section it is writing back.
  */
 export function mapConfiguredChats(
   config: RawConfig,
@@ -84,7 +100,15 @@ function mapHostChats(
         ...config,
         telegram: {
           ...config.telegram,
-          chats: config.telegram.chats.map((chat) => map(chat, host)),
+          chats: config.telegram.chats.map((chat) => map(chat, host) as TelegramChatEntry),
+        },
+      };
+    case 'discord':
+      return {
+        ...config,
+        discord: {
+          ...config.discord,
+          chats: config.discord.chats.map((chat) => map(chat, host) as DiscordChatEntry),
         },
       };
     case 'playground':
@@ -106,10 +130,11 @@ export interface HostIntakeSettings {
   readonly process_bot_messages: boolean;
   readonly sticker_trigger_enabled: boolean | undefined;
   readonly mention_typing_enabled: boolean | undefined;
-  readonly participation: ParticipationConfig | undefined;
+  readonly participation: HostParticipationConfig | undefined;
   readonly proactive_reply: ProactiveReplyConfig | undefined;
   readonly decision_gate: DecisionGateConfig | undefined;
-  readonly admins: readonly number[];
+  /** The host's bot administrators, as the exact native ids the file lists. */
+  readonly admins: readonly bigint[];
 }
 
 export function hostIntakeSettings(config: RawConfig, host: HostKind): HostIntakeSettings {
@@ -123,7 +148,19 @@ export function hostIntakeSettings(config: RawConfig, host: HostKind): HostIntak
         participation: config.telegram.participation,
         proactive_reply: config.telegram.proactive_reply,
         decision_gate: config.telegram.decision_gate,
-        admins: config.telegram.admins ?? [],
+        admins: (config.telegram.admins ?? []).map((id) => BigInt(id)),
+      };
+    case 'discord':
+      return {
+        bucketTiming: resolveBucketTiming(config, host),
+        process_bot_messages: config.discord.process_bot_messages,
+        // Stickers, proactive replies and the entry gate do not exist on Discord.
+        sticker_trigger_enabled: undefined,
+        mention_typing_enabled: config.discord.mention_typing_enabled,
+        participation: config.discord.participation,
+        proactive_reply: undefined,
+        decision_gate: undefined,
+        admins: (config.discord.admins ?? []).map((id) => BigInt(id)),
       };
     case 'playground':
       return {
@@ -153,6 +190,17 @@ export function hostIntakeSettings(config: RawConfig, host: HostKind): HostIntak
  * its branch: a migrated supergroup resolves the entry authored for the
  * predecessor id, exactly as before.
  */
+export function resolveChatConfig(
+  config: RawConfig,
+  orm: Orm,
+  chat: ChatConfigRef & { readonly hostKind: 'telegram' },
+): TelegramChatEntry | undefined;
+export function resolveChatConfig(
+  config: RawConfig,
+  orm: Orm,
+  chat: ChatConfigRef & { readonly hostKind: 'discord' },
+): DiscordChatEntry | undefined;
+export function resolveChatConfig(config: RawConfig, orm: Orm, chat: ChatConfigRef): ChatConfigEntry | undefined;
 export function resolveChatConfig(config: RawConfig, orm: Orm, chat: ChatConfigRef): ChatConfigEntry | undefined {
   if (hostExecutionProfile(chat.hostKind).chatSource !== 'config' || chat.hostChatId === null) {
     return undefined;
@@ -173,6 +221,10 @@ export function resolveChatConfig(config: RawConfig, orm: Orm, chat: ChatConfigR
         ? undefined
         : config.telegram.chats.find((entry) => BigInt(entry.id) === migration.oldChatId);
     }
+    case 'discord':
+      // A Snowflake never migrates, so there is no alias graph to follow: the
+      // entry matches the channel id itself or nothing.
+      return config.discord.chats.find((entry) => BigInt(entry.id) === hostChatId);
     case 'playground':
       return undefined;
     default: {
@@ -204,6 +256,14 @@ export function storedChatsForConfig(
         .all()
         .map((row) => ({ id: row.id, hostChatId: row.hostChatId as bigint }));
     }
+    case 'discord':
+      // No migration aliases: the stored row is the configured channel itself.
+      return store.orm
+        .select({ id: chats.id, hostChatId: chats.hostChatId })
+        .from(chats)
+        .where(and(eq(chats.hostKind, 'discord'), eq(chats.hostChatId, configuredId)))
+        .all()
+        .map((row) => ({ id: row.id, hostChatId: row.hostChatId as bigint }));
     case 'playground':
       return [];
     default:

@@ -123,7 +123,7 @@ export class BotCommandService {
     // The whitelist is the host's `admins` intake setting, read from the live
     // configuration so a hot-applied list change takes effect on the next command.
     const admins = hostIntakeSettings(this.#configStore.current().config, hostKind).admins;
-    return admins.some((id) => BigInt(id) === sender.id);
+    return admins.includes(sender.id);
   }
 
   #help(chat: ChatConfigRef, sender: CommandSender | null): string {

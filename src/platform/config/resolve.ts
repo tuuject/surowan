@@ -3,6 +3,9 @@ import type {
   AgentRuntimeConfig,
   AgentSectionConfig,
   AgentSettings,
+  DiscordFileChat,
+  DiscordRuntimeConfig,
+  DiscordSectionConfig,
   FileChat,
   TelegramRuntimeConfig,
   TelegramSectionConfig,
@@ -29,7 +32,7 @@ export function completeAgentSettings(settings: AgentSettings): ActiveAgentSetti
 /** Resolves Chat overrides, or the global defaults when no Chat is supplied. */
 export function resolveAgentSettings(
   config: { readonly agent?: AgentSettings | null },
-  chat?: Pick<FileChat, 'provider' | 'model' | 'thinking_level'>,
+  chat?: Pick<FileChat | DiscordFileChat, 'provider' | 'model' | 'thinking_level'>,
 ): AgentSettings {
   const agent = config.agent ?? undefined;
   const provider = chat?.provider ?? agent?.provider;
@@ -132,6 +135,28 @@ export function resolveTelegramSection(
 }
 
 /**
+ * Values a configuration gets when it has no `discord` section at all. Like
+ * Telegram's, the section's presence is not a feature switch: the token and the
+ * channel allowlist decide whether anything runs.
+ */
+export const DISCORD_DEFAULTS = {
+  process_bot_messages: false,
+  bucket_window_seconds: 15,
+} as const;
+
+/** Fills the optional `discord` section, keeping an absent token absent. */
+export function resolveDiscordSection(
+  section: DiscordSectionConfig | null | undefined,
+): Omit<DiscordRuntimeConfig, 'chats'> & { chats: DiscordSectionConfig['chats'] } {
+  return {
+    ...(section ?? {}),
+    process_bot_messages: section?.process_bot_messages ?? DISCORD_DEFAULTS.process_bot_messages,
+    bucket_window_seconds: section?.bucket_window_seconds ?? DISCORD_DEFAULTS.bucket_window_seconds,
+    chats: section?.chats ?? [],
+  };
+}
+
+/**
  * The adaptive batch timing's optional fields as resolved when omitted.
  * `bucket_max_seconds` is not here on purpose: it follows the configured window
  * rather than a constant, so a configuration written before the adaptive fields
@@ -158,18 +183,22 @@ export interface BucketTiming {
 /**
  * The batch timing a host collects with.
  *
- * Telegram keeps the configured timing. `bucket_max_seconds` defaults to the
- * window rather than to a constant, so a configuration written before the
- * adaptive fields existed keeps its fixed window whatever length it chose. A
- * room is sealed when its input is released, so it collects nothing. There is
- * no default case: a new host kind does not compile until it names its timing,
- * because config validation checks `agent.context.idle_grace_seconds` against
- * every host's.
+ * Telegram and Discord keep their own configured timing, each read from its own
+ * section. `bucket_max_seconds` defaults to the window rather than to a
+ * constant, so a configuration written before the adaptive fields existed keeps
+ * its fixed window whatever length it chose. A room is sealed when its input is
+ * released, so it collects nothing. There is no default case: a new host kind
+ * does not compile until it names its timing, because config validation checks
+ * `agent.context.idle_grace_seconds` against every host's.
  */
 export function resolveBucketTiming(
   config: {
     readonly telegram: Pick<
       TelegramRuntimeConfig,
+      'bucket_window_seconds' | 'bucket_max_seconds' | 'bucket_bump_seconds'
+    >;
+    readonly discord: Pick<
+      DiscordRuntimeConfig,
       'bucket_window_seconds' | 'bucket_max_seconds' | 'bucket_bump_seconds'
     >;
   },
@@ -182,6 +211,14 @@ export function resolveBucketTiming(
         windowSeconds,
         maxSeconds: config.telegram.bucket_max_seconds ?? windowSeconds,
         bumpSeconds: config.telegram.bucket_bump_seconds ?? BUCKET_TIMING_DEFAULTS.bucket_bump_seconds,
+      };
+    }
+    case 'discord': {
+      const windowSeconds = config.discord.bucket_window_seconds;
+      return {
+        windowSeconds,
+        maxSeconds: config.discord.bucket_max_seconds ?? windowSeconds,
+        bumpSeconds: config.discord.bucket_bump_seconds ?? BUCKET_TIMING_DEFAULTS.bucket_bump_seconds,
       };
     }
     case 'playground':

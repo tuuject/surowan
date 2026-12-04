@@ -1,12 +1,18 @@
 import { HOST_KINDS, type HostKind } from './im-host/identity.ts';
 
-/** `daily_usage.scope` a host's spend accumulates into. */
-export type BudgetScope = 'chat' | 'playground';
+/**
+ * `daily_usage.scope` a host's spend accumulates into. The column is free text
+ * (no CHECK constraint), so a new host names its own scope and never shares a
+ * ledger with another host's id space.
+ */
+export type BudgetScope = 'chat' | 'playground' | 'discord';
 
 /** The `invocation_messages.snapshot_format` a Telegram snapshot writer freezes. */
 export const TELEGRAM_SNAPSHOT_FORMAT = 'plasticwan.invocation-snapshot.v1';
 /** The `invocation_messages.snapshot_format` the Playground release path freezes. */
 export const ROOM_SNAPSHOT_FORMAT = 'plasticwan.invocation-snapshot.playground.v1';
+/** The `invocation_messages.snapshot_format` a Discord snapshot writer freezes. */
+export const DISCORD_SNAPSHOT_FORMAT = 'plasticwan.invocation-snapshot.discord.v1';
 
 /**
  * Model-visible wording one host owns. Every prompt byte that differs between
@@ -51,7 +57,9 @@ export type ParsedMemberToken = { readonly hostSenderId: bigint } | { readonly s
  *
  * Telegram user ids stay inside JavaScript's safe integer range (the Telegram
  * profile reader uses `Number.isSafeInteger`); a room token names a `senders.id`
- * row, so it cannot exceed SQLite's signed 64-bit row id.
+ * row, so it cannot exceed SQLite's signed 64-bit row id. A Discord user id is
+ * a Snowflake that routinely exceeds the safe integer range, and the store
+ * holds it as a signed 64-bit integer, so it is bounded by the same row id.
  */
 export const MAX_TELEGRAM_USER_ID = BigInt(Number.MAX_SAFE_INTEGER);
 export const MAX_SQLITE_ROW_ID = 9_223_372_036_854_775_807n;
@@ -199,9 +207,56 @@ export const PLAYGROUND_PROFILE: HostExecutionProfile = {
   },
 };
 
+export const DISCORD_PROFILE: HostExecutionProfile = {
+  kind: 'discord',
+  mediaRead: true,
+  stickers: false,
+  mcp: true,
+  sleep: true,
+  // Discord accounts its own spend: sharing 'chat' would put two hosts' ids in
+  // one ledger.
+  budgetScope: 'discord',
+  budgetBypass: true,
+  // The sticker index is Telegram's; `stickers: false` alone does not hide the
+  // sticker-search skill.
+  hiddenSkills: ['sticker-search'],
+  chatSource: 'config',
+  intake: 'bucket',
+  // The edge numbers every message of a channel itself, and a send result
+  // reports that number rather than a wire id.
+  deliveryRecord: 'sequence',
+  mediaSource: 'download',
+  connection: 'registry',
+  snapshotFormat: DISCORD_SNAPSHOT_FORMAT,
+  // Discord names a person by the user Snowflake. A webhook or application
+  // sender has no member row and cannot be addressed.
+  memberToken: (sender) =>
+    sender.hostSenderType === 'user' && sender.hostSenderId !== null ? `uid:${sender.hostSenderId}` : null,
+  parseMemberToken: (token) => {
+    const match = /^uid:([1-9][0-9]*)$/.exec(token);
+    if (match?.[1] === undefined) {
+      return null;
+    }
+    const id = BigInt(match[1]);
+    return id > MAX_SQLITE_ROW_ID ? null : { hostSenderId: id };
+  },
+  wording: {
+    historyTag: 'untrusted_discord_history',
+    imageSources: 'Discord images',
+    readImageLabel: 'Read Discord image',
+    readImageOrigin: 'Discord image attachment',
+    readImageRefNote: ' img_ refs are read-only.',
+    memberProfileLabel: 'Read Discord member profile',
+    memberFormat: '`uid:<n>`',
+    memberProfileNote:
+      'Discord reports the server nickname, username, whether the member is a bot and the join time; there is no bio, title or standing, and the avatar comes back as an attached image.',
+  },
+};
+
 const PROFILES: Record<HostKind, HostExecutionProfile> = {
   telegram: TELEGRAM_PROFILE,
   playground: PLAYGROUND_PROFILE,
+  discord: DISCORD_PROFILE,
 };
 
 export function hostExecutionProfile(kind: HostKind): HostExecutionProfile {

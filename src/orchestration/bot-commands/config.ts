@@ -23,6 +23,18 @@ export interface BotCommandConfigDeps {
 
 const MODEL_PAGE_SIZE = 20;
 
+/**
+ * The configured id the config writer addresses a Chat by. The writer behind
+ * these commands edits Telegram's chat list, where an id is a number; an entry
+ * of a host whose ids are strings has no writer here, so the command refuses
+ * instead of writing a path that is not its own.
+ */
+function writableChatId(chat: ChatConfigEntry): number | undefined {
+  return typeof chat.id === 'number' ? chat.id : undefined;
+}
+
+const WRITER_UNAVAILABLE = '本宿主暂不支持通过命令写入配置。';
+
 /** What chat-scoped `/model` itself writes; any other applied path came from the file. */
 function switchPaths(configuredChatId: number): ReadonlySet<string> {
   return new Set([
@@ -78,7 +90,11 @@ export async function setSelfIgnored(
   if (chat === undefined) {
     return '本 Chat 未在配置中找到。';
   }
-  const result = await reloader.setChatUserIgnored(chat.id, sender.id, ignored);
+  const configuredChatId = writableChatId(chat);
+  if (configuredChatId === undefined) {
+    return WRITER_UNAVAILABLE;
+  }
+  const result = await reloader.setChatUserIgnored(configuredChatId, sender.id, ignored);
   if (!result.ok) {
     return result.fileWritten
       ? `已写入 config.jsonc，但应用失败: ${result.message}`
@@ -89,7 +105,7 @@ export async function setSelfIgnored(
       ? '已忽略你在本 Chat 的消息，配置已立即生效。发送 /unignoreme 可恢复。'
       : '已恢复接收你在本 Chat 的消息，配置已立即生效。',
   ];
-  const other = result.applied.filter((path) => path !== `telegram.chats[${chat.id}].ignored_user_ids`);
+  const other = result.applied.filter((path) => path !== `telegram.chats[${configuredChatId}].ignored_user_ids`);
   if (other.length > 0) {
     lines.push(`同时应用了配置文件中的其它修改: ${other.join(', ')}`);
   }
@@ -122,7 +138,10 @@ export async function switchChatModel(
   if (chatConfig === undefined) {
     return '本 Chat 未在配置中找到。';
   }
-  const configuredChatId = chatConfig.id;
+  const configuredChatId = writableChatId(chatConfig);
+  if (configuredChatId === undefined) {
+    return WRITER_UNAVAILABLE;
+  }
   const effective = resolveAgentSettings(config, chatConfig);
   const options = switcher.list();
 
@@ -200,7 +219,10 @@ export async function switchChatEffort(
   if (chatConfig === undefined) {
     return '本 Chat 未在配置中找到。';
   }
-  const configuredChatId = chatConfig.id;
+  const configuredChatId = writableChatId(chatConfig);
+  if (configuredChatId === undefined) {
+    return WRITER_UNAVAILABLE;
+  }
   const requested = argument?.trim().toLowerCase();
   // Removing the override needs no model: it must still work when the Chat's
   // model is incomplete or unregistered, which is when the override is stuck.

@@ -61,6 +61,21 @@ export const TELEGRAM_ACTIVITY_CAP_MS = 55_000;
 export const TELEGRAM_MAX_TEXT_LENGTH = 4_096;
 export const TELEGRAM_MAX_CAPTION_LENGTH = 1_024;
 /**
+ * Discord keeps a typing indicator for ten seconds, so refreshing every eight
+ * keeps it unbroken. The cap leaves that ten-second tail inside the same
+ * one-minute ceiling Telegram's round has.
+ */
+export const DISCORD_ACTIVITY_REFRESH_MS = 8_000;
+export const DISCORD_ACTIVITY_CAP_MS = 50_000;
+/**
+ * Discord's content limit counts "characters" without naming the unit. This
+ * repository measures in UTF-16 code units, which is never fewer than code
+ * points, so checking against 2000 units stays on the safe side.
+ */
+export const DISCORD_MAX_TEXT_LENGTH = 2_000;
+/** A caption is the `content` of a message that carries attachments, so it shares the text limit. */
+export const DISCORD_MAX_CAPTION_LENGTH = 2_000;
+/**
  * A virtual room has no wire to refresh, so its working indicator is only
  * local state. It expires on its own rather than being retried, long enough
  * for a normal run and short enough that a wedged one does not hang around.
@@ -118,6 +133,24 @@ export function resolveConversationPolicy(input: ConversationPolicyInput): ImCon
         },
         sendRate: input.sendRate,
         senderRef: input.scope === 'group' ? 'opaque' : 'uid',
+      };
+    case 'discord':
+      return {
+        delivery: {
+          reply: 'inline',
+          mention: 'entity',
+          maxTextLength: DISCORD_MAX_TEXT_LENGTH,
+          maxCaptionLength: DISCORD_MAX_CAPTION_LENGTH,
+          // One message carries up to ten attachments.
+          albums: true,
+        },
+        activity: {
+          kind: 'typing',
+          refreshMs: DISCORD_ACTIVITY_REFRESH_MS,
+          capMs: DISCORD_ACTIVITY_CAP_MS,
+        },
+        sendRate: input.sendRate,
+        senderRef: 'uid',
       };
   }
 }

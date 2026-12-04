@@ -173,7 +173,7 @@ export function configuredAgentModels(
 export function modelsForChats(
   config: RawConfig,
   models: readonly Model<Api>[],
-  chatIds: readonly number[],
+  chatIds: readonly (number | string)[],
   host: HostKind,
 ): Model<Api>[] {
   const wanted = new Set(chatIds.map((id) => String(id)));

@@ -32,6 +32,9 @@ export const WARNING_DEFINITIONS = {
   // an incident log: the warning exists exactly while the registry says so.
   telegram_network_error: { kind: 'standing', category: 'runtime', severity: 'warning' },
   telegram_config_error: { kind: 'standing', category: 'runtime', severity: 'critical' },
+  // Discord's Gateway connection is a live condition on the same terms.
+  discord_network_error: { kind: 'standing', category: 'runtime', severity: 'warning' },
+  discord_config_error: { kind: 'standing', category: 'runtime', severity: 'critical' },
   api_key_invalid_permissions: { kind: 'standing', category: 'security', severity: 'warning' },
   // Deprecated file-level fields are accepted for upgrade compatibility; the
   // warning names them for as long as the active configuration keeps them.
@@ -143,6 +146,7 @@ export function standingWarnings(
   // inheriting another host's warnings or breaking this endpoint at runtime.
   const connectionWarnings: Record<HostKind, { network: WarningCode; config: WarningCode } | null> = {
     telegram: { network: 'telegram_network_error', config: 'telegram_config_error' },
+    discord: { network: 'discord_network_error', config: 'discord_config_error' },
     playground: null,
   };
   for (const host of hostsWhere((profile) => profile.connection === 'registry')) {

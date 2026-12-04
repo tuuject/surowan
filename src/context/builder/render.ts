@@ -83,12 +83,14 @@ export function renderInjection(deps: RenderDependencies, config: RawConfig, inp
          WHERE im.invocation_id = ${identity.invocationId} AND (im.source_bucket_id = ${input.bucketId} OR im.section = 'history')
          ORDER BY im.sequence_no`,
   );
-  // Telegram exposes numeric user ids as `uid:`; a room must not, because its
-  // member ids are internal. Each host keeps its own sender projection.
+  // Telegram and Discord expose the platform user id as `uid:`; a room must
+  // not, because its member ids are internal. Each host keeps its own sender
+  // projection; Discord's senders carry the same `user` type and native id.
   const senderRows = deps.orm.all<SenderIdentityRow>(
     (() => {
       switch (identity.hostKind) {
         case 'telegram':
+        case 'discord':
           return sql`SELECT im.message_id, s.host_sender_id AS sender_id, s.display_name, s.username
            FROM invocation_messages im
            JOIN message_revisions r ON r.id = im.revision_id
@@ -154,6 +156,9 @@ export function renderInjection(deps: RenderDependencies, config: RawConfig, inp
   const format = (snapshot: PreparedSnapshot, inlineReplies: ReadonlySet<string>): string => {
     switch (identity.hostKind) {
       case 'telegram':
+      case 'discord':
+        // Continuous per-channel numbers give a Discord row the shape of a
+        // Telegram one, so both render through the same row formatter.
         return formatSnapshot(snapshot, { ...formatSnapshotOptions, inlineReplies });
       case 'playground':
         return formatRoomSnapshot(snapshot, { ...formatSnapshotOptions, inlineReplies });

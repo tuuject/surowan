@@ -7,25 +7,32 @@ import {
 } from '../builtin-providers.ts';
 import type {
   AgentRuntimeConfig,
-  AgentSettings,
+  DiscordFileChat,
   FileChat,
   FileConfig,
   McpServerConfig,
   ModelFileConfig,
-  ParticipationConfig,
   ProviderApi,
   ProviderConfig,
 } from './index.ts';
 import {
   activeVisionModel,
   resolveAgentSection,
-  resolveAgentSettings,
   resolveBucketTiming,
+  resolveDiscordSection,
   resolveTelegramSection,
 } from './resolve.ts';
-import { HOST_KINDS } from '../im-host/identity.ts';
-import { supportedThinkingLevels } from '../thinking-levels.ts';
+import { HOST_KINDS, type HostKind } from '../im-host/identity.ts';
 import { validateWebSearchSection, type SearchProviderRule } from '../web-search.ts';
+import {
+  assertUnique,
+  validateAgentThinkingLevel,
+  validateChatAgentOverrides,
+  validateModelReference,
+  validateParticipation,
+  validateTimezone,
+} from './checks.ts';
+import { validateDiscordSection } from './discord-semantics.ts';
 import { validateDecisionGate, validateDecisionGateChat } from './semantics-decision-gate.ts';
 
 /**
@@ -92,17 +99,34 @@ export function validateSemantics(config: FileConfig, options: ValidateSemantics
   }
   validateWebSearchSection(config.web_search, options.searchProviders);
   const telegram = resolveTelegramSection(config.telegram);
+  const discord = resolveDiscordSection(config.discord);
   validateTimezone(config.timezone, 'timezone');
   validateParticipation(telegram.participation, 'telegram.participation');
+  validateParticipation(discord.participation, 'discord.participation');
   validateDecisionGate(telegram);
   // The ceiling is counted from the batch's first message, so one below the
   // window would contradict it instead of capping anything.
-  const bucketTiming = resolveBucketTiming({ telegram }, 'telegram');
+  const bucketTiming = resolveBucketTiming({ telegram, discord }, 'telegram');
   if (bucketTiming.maxSeconds < bucketTiming.windowSeconds) {
     throw new Error('telegram.bucket_max_seconds must be at least telegram.bucket_window_seconds');
   }
+  const discordTiming = resolveBucketTiming({ telegram, discord }, 'discord');
+  if (discordTiming.maxSeconds < discordTiming.windowSeconds) {
+    throw new Error('discord.bucket_max_seconds must be at least discord.bucket_window_seconds');
+  }
   const agent = resolveAgentSection(config.agent);
-  validateContextConfig({ telegram }, agent);
+  // An absent section carries only defaults: it is not a host the operator
+  // configured, so its timing must not constrain the hosts that are. That keeps
+  // a file that validated before Discord existed valid, and lets a Discord-only
+  // deployment ignore Telegram's default window.
+  const unconfiguredHosts: HostKind[] = [];
+  if (config.telegram === undefined) {
+    unconfiguredHosts.push('telegram');
+  }
+  if (config.discord === undefined) {
+    unconfiguredHosts.push('discord');
+  }
+  validateContextConfig({ telegram, discord }, agent, unconfiguredHosts);
   const chatIds = new Set<number>();
   for (const chat of telegram.chats) {
     if (!Number.isSafeInteger(chat.id) || chat.id === 0) {
@@ -130,21 +154,14 @@ export function validateSemantics(config: FileConfig, options: ValidateSemantics
         throw new Error(`Invalid ignored Telegram user ID in chat ${chat.id}: ${ignoredUserId}`);
       }
     }
-    if (chat.provider !== undefined || chat.model !== undefined) {
-      if (chat.provider === undefined || chat.model === undefined) {
-        throw new Error(`Chat ${chat.id}: provider and model must both be set when overriding agent settings`);
-      }
-      validateModelReference(config, chat.provider, chat.model, `chat ${chat.id}`, ['text']);
-    }
-    if (chat.provider !== undefined || chat.thinking_level !== undefined) {
-      validateAgentThinkingLevel(config, resolveAgentSettings(config, chat), `chat ${chat.id}`);
-    }
+    validateChatAgentOverrides(config, chat);
   }
   for (const adminId of telegram.admins ?? []) {
     if (!Number.isSafeInteger(adminId) || adminId === 0) {
       throw new Error(`Invalid Telegram admin user ID: ${adminId}`);
     }
   }
+  validateDiscordSection(config, discord);
   assertUnique(telegram.sticker_sets ?? [], (item) => item.alias, 'sticker set alias');
   // Telegram resolves set names case-insensitively, and the store identifies a
   // set by its name, so two spellings of one name would be the same set.
@@ -229,7 +246,7 @@ export function validateSemantics(config: FileConfig, options: ValidateSemantics
       }
     }
   }
-  validateChatMcpBindings(servers, telegram.chats);
+  validateChatMcpBindings(servers, [...telegram.chats, ...discord.chats]);
 }
 
 /**
@@ -239,7 +256,10 @@ export function validateSemantics(config: FileConfig, options: ValidateSemantics
  * wildcard default). A binding that names `*` cannot be checked offline; the
  * manager verifies the selected tools against discovery instead.
  */
-function validateChatMcpBindings(servers: readonly McpServerConfig[], chats: readonly FileChat[]): void {
+function validateChatMcpBindings(
+  servers: readonly McpServerConfig[],
+  chats: readonly (FileChat | DiscordFileChat)[],
+): void {
   const byAlias = new Map(servers.map((server) => [server.alias, server]));
   for (const chat of chats) {
     const bindings = chat.mcp;
@@ -285,28 +305,6 @@ function validateChatMcpBindings(servers: readonly McpServerConfig[], chats: rea
           );
         }
       }
-    }
-  }
-}
-
-function validateModelReference(
-  config: FileConfig,
-  providerAlias: string,
-  modelId: string,
-  role: string,
-  requiredInputs: readonly ('text' | 'image')[],
-): void {
-  const provider = config.providers[providerAlias];
-  if (provider === undefined) {
-    throw new Error(`${role}.provider references unknown alias ${providerAlias}`);
-  }
-  const model = provider.models.find((candidate) => candidate.id === modelId);
-  if (model === undefined) {
-    throw new Error(`${role}.model ${modelId} is absent from provider ${providerAlias}`);
-  }
-  for (const requiredInput of requiredInputs) {
-    if (!model.input.includes(requiredInput)) {
-      throw new Error(`${role}.model ${modelId} lacks ${requiredInput} input capability`);
     }
   }
 }
@@ -358,29 +356,6 @@ export function assertModelConfig(api: ProviderApi, model: ModelFileConfig, labe
   }
 }
 
-/**
- * The configured level has to be one the agent model accepts: Pi would otherwise
- * clamp it on some adapters and send it unchanged on others.
- */
-function validateAgentThinkingLevel(config: FileConfig, settings: AgentSettings, label: string): void {
-  const { provider, model: modelId, thinking_level: level } = settings;
-  // An incomplete identity never runs, so there is nothing to check the level
-  // against; the file stays loadable instead of rejecting a legal section.
-  if (provider === undefined || modelId === undefined || level === undefined) {
-    return;
-  }
-  const model = config.providers[provider]?.models.find((candidate) => candidate.id === modelId);
-  if (model === undefined) {
-    return;
-  }
-  const supported = supportedThinkingLevels(model);
-  if (!supported.includes(level)) {
-    throw new Error(
-      `${label}.thinking_level ${level} is not supported by ${provider}/${modelId} (supported: ${supported.join(', ')})`,
-    );
-  }
-}
-
 function validateEndpoint(value: string, label: string, options: { allowQuery?: boolean } = {}): void {
   let url: URL;
   try {
@@ -401,16 +376,6 @@ function validateEndpoint(value: string, label: string, options: { allowQuery?: 
   }
 }
 
-// A zero-length window can never match, so it is a configuration mistake
-// rather than a quiet way to disable one entry.
-function validateParticipation(participation: ParticipationConfig | undefined, label: string): void {
-  for (const window of participation?.active_windows ?? []) {
-    if (window.start === window.end) {
-      throw new Error(`${label} has an empty active window: ${window.start}-${window.end}`);
-    }
-  }
-}
-
 /**
  * Conversation Context invariants. `idle_grace_seconds = 0` is the supported way
  * to turn long-lived invocations off, but a grace shorter than the longest a
@@ -420,7 +385,11 @@ function validateParticipation(participation: ParticipationConfig | undefined, l
  * is open when a round ends keeps being extended by new messages up to that
  * ceiling. The grace is shared by every host, so it has to cover each host's.
  */
-function validateContextConfig(timings: Parameters<typeof resolveBucketTiming>[0], agent: AgentRuntimeConfig): void {
+function validateContextConfig(
+  timings: Parameters<typeof resolveBucketTiming>[0],
+  agent: AgentRuntimeConfig,
+  unconfiguredHosts: readonly HostKind[],
+): void {
   const context = agent.context;
   if (context.retained_sends_target >= context.retained_sends_max) {
     throw new Error('agent.context.retained_sends_target must be smaller than retained_sends_max');
@@ -429,6 +398,9 @@ function validateContextConfig(timings: Parameters<typeof resolveBucketTiming>[0
     throw new Error('agent.context.hard_token_ratio must not exceed agent.context_stop_ratio');
   }
   for (const hostKind of HOST_KINDS) {
+    if (unconfiguredHosts.includes(hostKind)) {
+      continue;
+    }
     if (
       context.idle_grace_seconds > 0 &&
       context.idle_grace_seconds < resolveBucketTiming(timings, hostKind).maxSeconds
@@ -440,24 +412,5 @@ function validateContextConfig(timings: Parameters<typeof resolveBucketTiming>[0
   }
   if (context.max_wall_clock_seconds <= context.idle_grace_seconds) {
     throw new Error('agent.context.max_wall_clock_seconds must exceed idle_grace_seconds');
-  }
-}
-
-function validateTimezone(value: string, label: string): void {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: value }).format();
-  } catch {
-    throw new Error(`Invalid ${label}: ${value}`);
-  }
-}
-
-function assertUnique<T>(items: readonly T[], select: (item: T) => string, label: string): void {
-  const values = new Set<string>();
-  for (const item of items) {
-    const value = select(item);
-    if (values.has(value)) {
-      throw new Error(`Duplicate ${label}: ${value}`);
-    }
-    values.add(value);
   }
 }

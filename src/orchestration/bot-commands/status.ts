@@ -3,6 +3,7 @@ import type { ConversationContextStore } from '../../context/store/index.ts';
 import { listConversationContexts } from '../../context/store/queries.ts';
 import type { ChatConfigEntry, ChatConfigRef } from '../../platform/config/index.ts';
 import { resolveAgentSettings } from '../../platform/config/resolve.ts';
+import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { modelDisplayLabel } from '../../platform/models/label.ts';
 import { isWithinActiveWindows } from '../../platform/participation.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
@@ -27,6 +28,8 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
   }
   const date = now.toISOString().slice(0, 10);
   const chatId = deps.internalChatId(ref);
+  // The host's own ledger: its spend is accounted under the scope its profile names.
+  const budgetScope = hostExecutionProfile(ref.hostKind).budgetScope;
   const tokens =
     deps.store.orm
       .select({ amount: dailyUsage.amount })
@@ -34,7 +37,7 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
       .where(
         and(
           eq(dailyUsage.utcDate, date),
-          eq(dailyUsage.scope, 'chat'),
+          eq(dailyUsage.scope, budgetScope),
           eq(dailyUsage.resource, (ref.hostChatId ?? 0n).toString()),
           eq(dailyUsage.metric, 'model_tokens'),
         ),
@@ -43,7 +46,7 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
   const dailyBudget = readDailyTokenBudget(
     deps.store.orm,
     deps.configStore.current().config.agent.daily_budget.max_tokens,
-    { now },
+    { scope: budgetScope, now },
   );
   const dailyBudgetBasisPoints =
     (dailyBudget.usedTokens * 10_000n + dailyBudget.maxTokens / 2n) / dailyBudget.maxTokens;

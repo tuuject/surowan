@@ -1,7 +1,7 @@
 /**
  * The IMH-03 boundary test: core code must not branch on a host literal. Any
- * `'telegram'` / `'playground'` string (all three quote styles) or a SQL
- * `host_kind = '` literal outside the allowlist fails this file.
+ * `'telegram'` / `'playground'` / `'discord'` string (all three quote styles)
+ * or a SQL `host_kind = '` literal outside the allowlist fails this file.
  *
  * Allowed forms instead: read a trait from `hostExecutionProfile(kind)`, or an
  * exhaustive `switch (kind)` inside one of the boundary files listed below.
@@ -23,9 +23,11 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   'platform/config/': 'config.jsonc keeps its telegram.* shape; this is the projection layer',
   'adapters/local-monolith/telegram/': 'the Telegram adapter names its own host',
   'adapters/local-monolith/playground/': 'the Playground adapter names its own host',
+  'adapters/local-monolith/discord/': 'the Discord adapter names its own host',
   'adapters/local-monolith/config/': 'the adapter config layer writes telegram.* paths',
   'adapters/local-monolith/runtime/': 'the composition root wires per-host readiness',
   'ingress/telegram-ingestion/': "Telegram intake is Telegram's own edge, including its getUpdates catch-up passes",
+  'ingress/discord-ingestion/': "Discord intake is Discord's own edge",
   'ingress/playground.ts': 'the room ingress writes the room host kind',
   'ingress/admin/': 'Admin routes and queries are the per-host HTTP surface',
   'store/playground/': 'the room store writes its own host kind',
@@ -109,14 +111,14 @@ function stripComments(source: string): string {
   return out.join('');
 }
 
-const LITERAL_PATTERN = /['"`](?:telegram|playground)['"`]|host_kind\s*=\s*'/g;
+const LITERAL_PATTERN = /['"`](?:telegram|playground|discord)['"`]|host_kind\s*=\s*'/g;
 
 /**
  * A `hosts: [...]` mount declaration whose value is only host strings. The
  * mount contract is data, not a branch, so these literals are exempt anywhere
  * they appear — a plugin tree no longer needs a directory allowlist.
  */
-const HOSTS_DECLARATION = /\bhosts\s*:\s*\[(?:\s*['"](?:telegram|playground)['"]\s*,?)*\s*\]/g;
+const HOSTS_DECLARATION = /\bhosts\s*:\s*\[(?:\s*['"](?:telegram|playground|discord)['"]\s*,?)*\s*\]/g;
 
 /** The 1-based lines in `source` that carry a host literal, comments stripped. */
 function findHostLiterals(source: string): readonly number[] {
@@ -181,6 +183,10 @@ describe('host literal boundary', () => {
     expect(findHostLiterals('const a = `telegram`;')).toEqual([1]);
     expect(findHostLiterals("sql`WHERE host_kind = 'telegram'`")).toEqual([1]);
     expect(findHostLiterals("eq(chats.hostKind, 'playground')")).toEqual([1]);
+    expect(findHostLiterals("if (kind === 'discord') { return 1; }")).toEqual([1]);
+    expect(findHostLiterals('const a = "discord";')).toEqual([1]);
+    expect(findHostLiterals('const a = `discord`;')).toEqual([1]);
+    expect(findHostLiterals("sql`WHERE host_kind = 'discord'`")).toEqual([1]);
   });
 
   test('the scanner ignores comments, identifiers and longer strings', () => {
@@ -188,6 +194,10 @@ describe('host literal boundary', () => {
     expect(findHostLiterals("/* a 'playground' literal\nin prose */ const a = 1;")).toEqual([]);
     expect(findHostLiterals('const a = { telegram: 1, playground: 2 };')).toEqual([]);
     expect(findHostLiterals("const a = 'telegram_network_error';")).toEqual([]);
+    expect(findHostLiterals("const a = 'discord_network_error';")).toEqual([]);
+    expect(findHostLiterals("// mounted on 'discord' only\nconst a = 1;")).toEqual([]);
+    expect(findHostLiterals('const a = { discord: 1 };')).toEqual([]);
+    expect(findHostLiterals('const url = "https://discord.com/api";')).toEqual([]);
     expect(findHostLiterals('const url = "https://api.telegram.org/file";')).toEqual([]);
   });
 
@@ -196,6 +206,8 @@ describe('host literal boundary', () => {
     expect(findHostLiterals("const injector = {\n  hosts: ['telegram'],\n};")).toEqual([]);
     expect(findHostLiterals("if (kind === 'telegram') { return 1; }")).toEqual([1]);
     expect(findHostLiterals("const plugin = { hosts: ['telegram'], pick: 'telegram' };")).toEqual([1]);
+    expect(findHostLiterals("const plugin = { hosts: ['telegram', 'discord'] };")).toEqual([]);
+    expect(findHostLiterals("const plugin = { hosts: ['discord'], pick: 'discord' };")).toEqual([1]);
     // An array that mixes a variable in is not a pure mount declaration.
     expect(findHostLiterals("const plugin = { hosts: ['telegram', other] };")).toEqual([1]);
   });
