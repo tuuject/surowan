@@ -3,6 +3,7 @@ import type { RawConfig } from './config/index.ts';
 import { hostsWhere } from './host-profile.ts';
 import type { HostKind } from './im-host/identity.ts';
 import type { ImConnectionRegistry } from './im-connection.ts';
+import { DISCORD_MAX_TEXT_LENGTH } from './im-host/policy.ts';
 
 /**
  * The warning catalog is the stable contract between runtime modules and the
@@ -35,6 +36,9 @@ export const WARNING_DEFINITIONS = {
   // Discord's Gateway connection is a live condition on the same terms.
   discord_network_error: { kind: 'standing', category: 'runtime', severity: 'warning' },
   discord_config_error: { kind: 'standing', category: 'runtime', severity: 'critical' },
+  // `agent.send_max_text_length` may be set up to 4096 for Telegram's sake, but Discord rejects a
+  // message past 2000: a value above that is a setting the Discord side can never use.
+  discord_send_max_text_length: { kind: 'standing', category: 'runtime', severity: 'warning' },
   api_key_invalid_permissions: { kind: 'standing', category: 'security', severity: 'warning' },
   // Deprecated file-level fields are accepted for upgrade compatibility; the
   // warning names them for as long as the active configuration keeps them.
@@ -106,6 +110,32 @@ export interface McpServerAvailability {
 }
 
 /**
+ * Which hosts have a text limit below the shared setting's range, and the warning that says so. The map
+ * is total over `HostKind` so a new host must state `null` rather than inherit another host's warning.
+ */
+const hostTextLimitWarnings: Record<HostKind, { code: WarningCode; limit: number } | null> = {
+  telegram: null,
+  discord: { code: 'discord_send_max_text_length', limit: DISCORD_MAX_TEXT_LENGTH },
+  playground: null,
+};
+
+/** Whether the deployment uses a host: it has a token, or channels that only a token could serve. */
+function hostConfigured(config: RawConfig, host: HostKind): boolean {
+  switch (host) {
+    case 'telegram':
+      return config.telegram.token !== undefined || config.telegram.chats.length > 0;
+    case 'discord':
+      return config.discord.token !== undefined || config.discord.chats.length > 0;
+    case 'playground':
+      return false;
+    default: {
+      const unreachable: never = host;
+      return unreachable;
+    }
+  }
+}
+
+/**
  * Conditions that are true right now, in display order. A condition that clears
  * simply stops being returned; there is no resolved/opened history.
  */
@@ -160,6 +190,17 @@ export function standingWarnings(
     }
     if (state.status === 'config_error') {
       standing.push(entry(names.config, { reason: state.reason }));
+    }
+  }
+  // A host whose own limit is lower than the shared setting's ceiling says so when it is configured and
+  // the setting is explicitly above it. An unset value follows each host's own limit and never warns.
+  const configuredTextLength = config.agent.send_max_text_length;
+  if (configuredTextLength !== undefined) {
+    for (const host of hostsWhere((profile) => profile.connection === 'registry')) {
+      const limit = hostTextLimitWarnings[host];
+      if (limit !== null && hostConfigured(config, host) && configuredTextLength > limit.limit) {
+        standing.push(entry(limit.code, { configured: configuredTextLength, limit: limit.limit }));
+      }
     }
   }
   const deprecatedRequired = (config.mcp?.servers ?? [])

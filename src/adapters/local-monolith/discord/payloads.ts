@@ -46,6 +46,13 @@ export class DiscordPayloadError extends Error {
 
 const AccountSchema = Type.Object({ id: Snowflake, username: Type.String({ minLength: 1, maxLength: 256 }) });
 const currentUserValidator = Compile(AccountSchema);
+const currentApplicationValidator = Compile(
+  Type.Object({
+    id: Snowflake,
+    flags: Type.Optional(Type.Integer({ minimum: 0 })),
+    interactions_endpoint_url: Type.Optional(Type.Union([Type.String({ maxLength: 4096 }), Type.Null()])),
+  }),
+);
 const readyValidator = Compile(Type.Object({ user: AccountSchema, application: Type.Object({ id: Snowflake }) }));
 
 const ChannelSchema = Type.Object({
@@ -121,6 +128,27 @@ export function parseCurrentUser(value: unknown): DiscordAccount {
     throw new DiscordPayloadError('an account');
   }
   return { id: value.id, username: value.username };
+}
+
+/** The application a `/applications/@me` answer describes, as far as the doctor checks it. */
+export interface DiscordApplicationInfo {
+  readonly id: string;
+  /** The application flags bit field; absent from the answer reads as none set. */
+  readonly flags: number;
+  /** Where Discord sends interactions instead of the Gateway; null while it is empty. */
+  readonly interactionsEndpointUrl: string | null;
+}
+
+export function parseCurrentApplication(value: unknown): DiscordApplicationInfo {
+  if (!currentApplicationValidator.Check(value) || snowflakeToBigInt(value.id) === undefined) {
+    throw new DiscordPayloadError('an application');
+  }
+  const url = value.interactions_endpoint_url;
+  return {
+    id: value.id,
+    flags: value.flags ?? 0,
+    interactionsEndpointUrl: url === undefined || url === null || url.length === 0 ? null : url,
+  };
 }
 
 /** One attachment of a message Discord accepted: what it kept of an upload. */

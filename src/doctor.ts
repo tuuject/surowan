@@ -1,6 +1,5 @@
-import { mkdir, mkdtemp, rm, stat, statfs, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { mkdir, stat, statfs } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import {
   type Api,
   type AssistantMessage,
@@ -11,7 +10,6 @@ import {
   type ModelThinkingLevel,
   type ThinkingLevel,
 } from '@earendil-works/pi-ai';
-import Database from 'better-sqlite3';
 import { Bot } from 'grammy';
 import sharp from 'sharp';
 import Type from 'typebox';
@@ -20,6 +18,8 @@ import { SqliteStore } from './adapters/local-monolith/database.ts';
 import { BUNDLED_MANUAL_DIR, bundledManualSpace, FileSystemDocSpaces } from './adapters/local-monolith/doc-spaces.ts';
 import { resolveConversation } from './adapters/local-monolith/runtime/support.ts';
 import { probeDoctorDecisionGate } from './doctor-decisions.ts';
+import { runDependency, verifyFtsTrigram, verifyLottie } from './doctor-dependencies.ts';
+import { probeDoctorDiscord, resolveDoctorDiscord } from './doctor-discord.ts';
 import { BUNDLED_SYSTEM_RESOURCES_DIR, FileSystemResources } from './adapters/local-monolith/system-resources.ts';
 import { resolveTelegramTokenSource } from './adapters/local-monolith/telegram/connection-token.ts';
 import { grammyTelegramTransport } from './adapters/local-monolith/telegram/grammy-transport.ts';
@@ -27,7 +27,6 @@ import { createTelegramHost } from './adapters/local-monolith/telegram/host.ts';
 import { awaitServerAttempts } from './capabilities/mcp/availability.ts';
 import { McpManager } from './capabilities/mcp/index.ts';
 import { TelegramMediaClient } from './adapters/local-monolith/telegram/media.ts';
-import { createLottieCommand } from './capabilities/media/image.ts';
 import { MediaService } from './capabilities/media/index.ts';
 import { AgentRuntime } from './orchestration/agent-runtime/index.ts';
 import { KeyedSemaphore } from './platform/concurrency.ts';
@@ -41,7 +40,6 @@ import type { PromptTemplateValues } from './platform/prompt-template.ts';
 import { buildModelRegistry, configuredAgentModels, modelsForChats } from './platform/providers.ts';
 import { RuntimeConfigurationStore } from './platform/runtime-config.ts';
 import { SecretStore } from './platform/secrets.ts';
-import { pickEnv, spawnProcess } from './platform/subprocess.ts';
 import { BUILTIN_PLUGINS } from './plugins/builtin.ts';
 import { loadPlugins } from './plugins/plugin.ts';
 
@@ -77,6 +75,7 @@ async function runDoctorChecks(
   outputAgentPrompt: boolean,
 ): Promise<void> {
   const telegram = await resolveDoctorTelegram(config, secrets);
+  const discord = await resolveDoctorDiscord(config, secrets);
   const decisionGate = await probeDoctorDecisionGate(config, secrets);
   await resolveAllSecrets(config.providers, config.mcp?.servers ?? [], secrets);
   const registry = await buildModelRegistry(config, null, secrets);
@@ -190,6 +189,8 @@ async function runDoctorChecks(
     // probe and still validates the provider, vision (above) and MCP surface.
     const telegramBot = telegram.kind === 'token' ? { bot: new Bot(telegram.token), token: telegram.token } : undefined;
     const me = telegramBot === undefined ? undefined : await telegramBot.bot.api.getMe();
+    // Discord is optional too: with no token the service runs without it, and only the probe is skipped.
+    const discordReport = await probeDoctorDiscord(discord);
     const modelGate = new KeyedSemaphore();
     const media =
       telegramBot === undefined
@@ -207,9 +208,15 @@ async function runDoctorChecks(
       store,
       configStore,
       secrets,
+      // The doctor never delivers (the registry fit check below is the only thing that reads a host), so
+      // Discord is wired as unwired whether or not its probe ran: the check needs the host's tool surface,
+      // not a connection.
       hosts:
         telegramBot === undefined
-          ? { telegram: unwiredImHost('telegram', 'Telegram is disabled') }
+          ? {
+              telegram: unwiredImHost('telegram', 'Telegram is disabled'),
+              discord: unwiredImHost('discord', 'The doctor does not connect Discord'),
+            }
           : {
               telegram: createTelegramHost({
                 transport: grammyTelegramTransport(telegramBot.bot.api),
@@ -218,6 +225,7 @@ async function runDoctorChecks(
                   windowSeconds: config.agent.rate_limits.window_seconds,
                 }),
               }),
+              discord: unwiredImHost('discord', 'The doctor does not connect Discord'),
             },
       conversation: (target) => resolveConversation(store, target),
       bot:
@@ -285,6 +293,11 @@ async function runDoctorChecks(
         mcp_unavailable: unreachableMcp.map((server) => `${server.alias}:${server.error_code ?? 'unreachable'}`),
         telegram_status: me === undefined ? 'disabled' : 'connected',
         telegram_bot_id: me === undefined ? null : String(me.id),
+        discord_status: discordReport.status,
+        discord_bot_id: discordReport.status === 'connected' ? discordReport.botId : null,
+        discord_application_id: discordReport.status === 'connected' ? discordReport.applicationId : null,
+        discord_message_content_intent: discordReport.status === 'connected' ? true : null,
+        discord_hints: discordReport.hints,
         decision_gate: decisionGate,
         config_hash: configHash,
         ...(outputAgentPrompt ? { agent_prompt: renderDoctorAgentPrompt(config) } : {}),
@@ -411,66 +424,3 @@ async function resolveAllSecrets(
     }
   }
 }
-
-function verifyFtsTrigram(): void {
-  const database = new Database(':memory:');
-  database.defaultSafeIntegers(true);
-  try {
-    database.exec("CREATE VIRTUAL TABLE probe USING fts5(value, tokenize='trigram');");
-    database.prepare('INSERT INTO probe(value) VALUES (?)').run('telegram sticker');
-    const result = database
-      .prepare<[], { count: bigint }>("SELECT COUNT(*) AS count FROM probe WHERE probe MATCH 'stick'")
-      .get();
-    if (result?.count !== 1n) {
-      throw new Error('SQLite FTS5 trigram probe returned an invalid result');
-    }
-  } finally {
-    database.close();
-  }
-}
-
-async function verifyLottie(dataDir: string): Promise<void> {
-  const directory = await mkdtemp(join(dataDir, 'doctor-lottie-'));
-  try {
-    const input = join(directory, 'fixture.tgs');
-    const output = join(directory, 'fixture.svg');
-    const fixture = JSON.stringify({
-      v: '5.7.4',
-      fr: 30,
-      ip: 0,
-      op: 1,
-      w: 1,
-      h: 1,
-      nm: 'doctor',
-      ddd: 0,
-      assets: [],
-      layers: [],
-    });
-    await writeFile(input, gzipSync(fixture));
-    await runDependency(createLottieCommand([input, output]));
-    const rendered = await sharp(output).png().toBuffer({ resolveWithObject: true });
-    if (rendered.info.format !== 'png') {
-      throw new Error('lottie_convert.py did not produce a renderable SVG');
-    }
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-}
-
-async function runDependency(argv: readonly string[]): Promise<void> {
-  const processHandle = spawnProcess(argv, { env: pickEnv(DEPENDENCY_ENV_NAMES), stdout: 'ignore' });
-  const timeout = setTimeout(() => processHandle.kill(), 10_000);
-  try {
-    const exitCode = await processHandle.exited;
-    if (exitCode !== 0) {
-      throw new Error(`${argv[0] ?? 'Dependency'} probe failed with exit code ${exitCode}`);
-    }
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-const DEPENDENCY_ENV_NAMES =
-  process.platform === 'win32'
-    ? ['PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP']
-    : ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR'];

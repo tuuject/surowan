@@ -19,6 +19,10 @@ import { loadEnvFiles } from '../src/platform/load-env.ts';
  *   TELEGRAM_BOT_TOKEN        required; referenced as an env SecretRef, never written
  *   DEEPSEEK_API_KEY          required; referenced as an env SecretRef, never written
  *   BRAVE_API_KEY             optional; when set, the Brave Search MCP is added
+ *   DISCORD_BOT_TOKEN         optional; when set, a `discord` section is written with it as an env SecretRef
+ *   SUROWAN_DEV_DISCORD_CHANNEL_IDS
+ *                             optional; comma-separated Discord channel ids (Snowflakes, kept as strings),
+ *                             written into discord.chats (also adds the section when there is no token)
  *
  * An existing config is only replaced with `--force`; an existing prompt file
  * is always kept. The result is loaded through `loadConfig` before exiting.
@@ -97,7 +101,8 @@ function describeMissingEnv(error: MissingEnvError): string {
     ...lines,
     '',
     'or export them in your shell. Optional: SUROWAN_DEV_ADMIN_IDS (admin user IDs),',
-    'BRAVE_API_KEY (adds the Brave Search MCP).',
+    'BRAVE_API_KEY (adds the Brave Search MCP), DISCORD_BOT_TOKEN and',
+    'SUROWAN_DEV_DISCORD_CHANNEL_IDS (add a Discord section beside the Telegram one).',
   ].join('\n');
 }
 
@@ -110,6 +115,21 @@ function idList(name: string): number[] {
     const id = Number(part.trim());
     if (!Number.isSafeInteger(id)) {
       throw new Error(`${name} contains an invalid ID: ${part.trim()}`);
+    }
+    return id;
+  });
+}
+
+/** Discord ids are Snowflakes: kept as the decimal strings they are written in, never turned into numbers. */
+function snowflakeList(name: string): string[] {
+  const raw = process.env[name]?.trim() ?? '';
+  if (raw.length === 0) {
+    return [];
+  }
+  return raw.split(',').map((part) => {
+    const id = part.trim();
+    if (!/^[1-9][0-9]{16,19}$/.test(id)) {
+      throw new Error(`${name} contains an invalid Discord ID: ${id}`);
     }
     return id;
   });
@@ -178,6 +198,16 @@ function seedConfig(dir: string): FileConfig {
     },
     developer: { record_model_payloads: true },
   };
+  const discordChannels = snowflakeList('SUROWAN_DEV_DISCORD_CHANNEL_IDS');
+  const hasDiscordToken = (process.env.DISCORD_BOT_TOKEN?.length ?? 0) > 0;
+  if (discordChannels.length > 0 || hasDiscordToken) {
+    config.discord = {
+      ...(hasDiscordToken ? { token: { env: 'DISCORD_BOT_TOKEN' } } : {}),
+      process_bot_messages: false,
+      bucket_window_seconds: 15,
+      chats: discordChannels.map((id) => ({ id })),
+    };
+  }
   if (process.env.BRAVE_API_KEY !== undefined && process.env.BRAVE_API_KEY.length > 0) {
     config.mcp = {
       servers: [
@@ -246,6 +276,7 @@ async function main(): Promise<void> {
       hash: loaded.hash,
       prompt: promptSeeded ? 'seeded' : 'kept',
       chats: (config.telegram?.chats ?? []).map((chat) => chat.id),
+      discord_chats: (config.discord?.chats ?? []).map((chat) => chat.id),
       mcp: config.mcp?.servers.map((server) => server.alias) ?? [],
       warnings: loaded.warnings,
     }),
