@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { ConversationContextStore } from '../../context/store/index.ts';
 import type { ChatConfigRef } from '../../platform/config/index.ts';
+import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { chatPause, conversationContextCutoffs, conversations } from '../../store/schema/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import type { ConversationRuntime } from '../conversation-runtime.ts';
@@ -61,9 +62,11 @@ export function resumeChat(deps: BotCommandSessionDeps, chat: ChatConfigRef): st
   return '已恢复本群互动。';
 }
 
-// Cuts one Conversation's agent-session history at the command message itself:
-// the cutoff row stores the command's Telegram message ID, so the command and
-// everything before it in the same topic drop out of future invocations. Other
+// Cuts one Conversation's agent-session history at `messageId`: the cutoff row
+// stores that message number, so it and everything before it in the same topic
+// drop out of future invocations. Telegram passes the command message itself;
+// a host whose commands are not messages passes the latest number it handed
+// out, which cuts everything up to now. Other
 // topics of the chat keep their history, matching the Context clear below.
 // Replying is safe even when this chat has never triggered the agent.
 //
@@ -78,7 +81,7 @@ export function cutTopic(
   now: Date,
 ): string {
   if (messageId === undefined) {
-    throw new Error(`cut_topic command is missing its Telegram message ID`);
+    throw new Error('cut_topic command is missing the message number to cut at');
   }
   const chatId = deps.internalChatId(chat);
   if (chatId === null) {
@@ -126,7 +129,7 @@ export function cutTopic(
     // Drop the in-memory transcript too; the canonical history is the truth.
     deps.conversationRuntime?.forget(conversationId);
   }
-  return '已切掉此消息及更早的历史，并清空该话题的连续 Context。';
+  return `已切掉${hostExecutionProfile(chat.hostKind).commandWording.cutPoint}及更早的历史，并清空该话题的连续 Context。`;
 }
 
 // Discards one Conversation's continuous Context without moving the chat

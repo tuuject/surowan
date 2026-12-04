@@ -22,9 +22,11 @@ export interface ModelSwitchScope {
   /**
    * Only consider runs in this configured Chat (migrated ids included). A Chat
    * switch applies the whole file, so without it a pending hand edit applied
-   * along the way could stop runs elsewhere that nobody asked about.
+   * along the way could stop runs elsewhere that nobody asked about. The id is
+   * compared as its section spells it (a number in Telegram's, a string in
+   * Discord's), so one host's id never selects another host's Chat.
    */
-  readonly configuredChatId?: number;
+  readonly configuredChatId?: number | string;
 }
 
 interface RunningInvocationRow {
@@ -151,7 +153,7 @@ export function withAgentModel(config: RawConfig, provider: string, model: strin
  */
 export function withChatModel(
   config: RawConfig,
-  configuredChatId: number,
+  configuredChatId: number | string,
   provider: string | null,
   model: string | null,
 ): RawConfig {

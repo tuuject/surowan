@@ -109,7 +109,10 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
  * how many sends are inside the GC window, and when the last collection ran.
  */
 function contextLines(deps: BotCommandStatusDeps, ref: ChatConfigRef): string[] {
-  const rows = ref.hostChatId === null ? [] : listConversationContexts(deps.store, { hostChatId: ref.hostChatId });
+  const rows =
+    ref.hostChatId === null
+      ? []
+      : listConversationContexts(deps.store, { chat: { hostKind: ref.hostKind, hostChatId: ref.hostChatId } });
   if (rows.length === 0) {
     return ['Context: 尚未建立'];
   }

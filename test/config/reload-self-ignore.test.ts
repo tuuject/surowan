@@ -1,7 +1,16 @@
 import { expect, test } from 'vitest';
-import type { CommandSender } from '../../src/orchestration/bot-commands/index.ts';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import { CHAT_ID, ADMIN, customProvider, logEvents, textUpdate, groupUpdate, setup } from './reload-fixtures.ts';
+import type { CommandSender } from '../../src/orchestration/bot-commands/index.ts';
+import {
+  ADMIN,
+  CHAT_ID,
+  customProvider,
+  groupUpdate,
+  logEvents,
+  setup,
+  telegramChat,
+  textUpdate,
+} from './reload-fixtures.ts';
 
 test('non-admin members can persist self-ignore, stay audited, and opt back in without a restart', async () => {
   const fixture = await setup({
@@ -221,7 +230,7 @@ test('self-ignore rejects unknown senders, unsafe IDs and missing Chats without 
       await fixture.commands.run({ name: 'ignoreme' }, { hostKind: 'telegram', hostChatId: BigInt(CHAT_ID) }, null),
     ).toContain('无法识别发送者');
     for (const id of [0n, -1n, BigInt(Number.MAX_SAFE_INTEGER) + 1n]) {
-      expect(await fixture.reloader.setChatUserIgnored(CHAT_ID, id, true)).toMatchObject({
+      expect(await fixture.reloader.setChatUserIgnored(telegramChat(CHAT_ID), id, true)).toMatchObject({
         ok: false,
         code: 'config_invalid',
         fileWritten: false,

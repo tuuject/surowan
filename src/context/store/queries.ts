@@ -1,5 +1,6 @@
 import { type SQL, sql } from 'drizzle-orm';
-import { telegramHostSql } from '../../store/host-scope.ts';
+import type { HostKind } from '../../platform/im-host/identity.ts';
+import { hostKindsSql } from '../../store/host-scope.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import type { ConversationContextSummary } from './types.ts';
 
@@ -19,16 +20,22 @@ interface ConversationContextSummaryRow {
 /** Read-only projection used by `/status` and the Admin Panel. */
 export function listConversationContexts(
   store: BusinessStore,
-  filter: { readonly conversationId?: bigint; readonly hostChatId?: bigint; readonly limit?: number } = {},
+  filter: {
+    readonly conversationId?: bigint;
+    /** One host's chat by its native id: both halves, since the same native id may exist once per host. */
+    readonly chat?: { readonly hostKind: HostKind; readonly hostChatId: bigint };
+    readonly limit?: number;
+  } = {},
 ): ConversationContextSummary[] {
   const conditions: SQL[] = [];
   if (filter.conversationId !== undefined) {
     conditions.push(sql`cc.conversation_id = ${filter.conversationId}`);
   }
-  if (filter.hostChatId !== undefined) {
-    // The filter holds a Telegram chat id: the same native id may exist once
-    // per host, so scoping to Telegram rows is part of the lookup.
-    conditions.push(telegramHostSql('c.host_kind'), sql`c.host_chat_id = ${filter.hostChatId}`);
+  if (filter.chat !== undefined) {
+    conditions.push(
+      hostKindsSql('c.host_kind', [filter.chat.hostKind]),
+      sql`c.host_chat_id = ${filter.chat.hostChatId}`,
+    );
   }
   const where = conditions.length === 0 ? sql`1 = 1` : sql.join(conditions, sql` AND `);
   return store.orm

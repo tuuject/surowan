@@ -1,6 +1,14 @@
 import type { ModelThinkingLevel } from '@earendil-works/pi-ai';
-import type { AgentSettings, FileChat } from '../../../platform/config/index.ts';
-import type { ConfigApplyResult, ConfigEdit, ConfigErrorCode } from '../../../platform/config/write.ts';
+import type { AgentSettings, DiscordFileChat, FileChat } from '../../../platform/config/index.ts';
+import { DISCORD_ID_PATTERN } from '../../../platform/config/schema-sections.ts';
+import type {
+  ConfigApplyResult,
+  ConfigEdit,
+  ConfigErrorCode,
+  ConfiguredChatTarget,
+} from '../../../platform/config/write.ts';
+import { MAX_SQLITE_ROW_ID } from '../../../platform/host-profile.ts';
+import type { HostKind } from '../../../platform/im-host/identity.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import { readConfigRevision } from './file.ts';
@@ -11,8 +19,10 @@ import { messageOf } from './reload-apply.ts';
  * Chat-scoped edits to the configuration file.
  *
  * Every writer reads the file under the reloader's lock, locates the Chat by
- * ID (array order may differ from the active configuration), pins the revision
- * and applies the result through the same pipeline as any other write.
+ * ID in its own host's section (array order may differ from the active
+ * configuration), pins the revision and applies the result through the same
+ * pipeline as any other write. The ID is compared as the section spells it, so
+ * a Telegram number can never address a Discord channel or the reverse.
  */
 export interface ChatWriteContext {
   readonly configPath: string;
@@ -29,18 +39,69 @@ export interface ChatWriteContext {
   reject(code: ConfigErrorCode, message: string, event?: string): ConfigApplyResult;
 }
 
+/** The file sections that hold configured Chats. */
+type ChatSection = 'telegram' | 'discord';
+
 interface LocatedChat {
+  readonly section: ChatSection;
   readonly revision: string;
   readonly index: number;
-  readonly chat: FileChat;
+  readonly chat: FileChat | DiscordFileChat;
+}
+
+/** The section that holds a host's Chats; a host whose chats are not configured has none. */
+function sectionOf(host: HostKind): ChatSection | undefined {
+  switch (host) {
+    case 'telegram':
+      return 'telegram';
+    case 'discord':
+      return 'discord';
+    case 'playground':
+      return undefined;
+    default: {
+      const unreachable: never = host;
+      return unreachable;
+    }
+  }
+}
+
+/** What the running process lists in a section, for the "is it live" check. */
+function runningChats(ctx: ChatWriteContext, section: ChatSection): readonly { readonly id: number | string }[] {
+  const config = ctx.store.current().config;
+  return section === 'telegram' ? config.telegram.chats : config.discord.chats;
+}
+
+function unconfiguredHost(ctx: ChatWriteContext, host: HostKind, rejectedEvent?: string): ConfigApplyResult {
+  return ctx.reject('config_invalid', `The ${host} host has no configured Chats to write to`, rejectedEvent);
+}
+
+/**
+ * How a member id is spelled in a section's `ignored_user_ids`, or `undefined`
+ * when no member of that host can have it. Telegram lists numbers inside the
+ * safe-integer range; Discord lists the Snowflake as a string, bounded by what
+ * the store holds and by the id shape the schema accepts.
+ */
+function ignoredEntry(section: ChatSection, userId: bigint): number | string | undefined {
+  switch (section) {
+    case 'telegram':
+      return userId > 0n && userId <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(userId) : undefined;
+    case 'discord': {
+      const id = userId.toString();
+      return userId <= MAX_SQLITE_ROW_ID && new RegExp(DISCORD_ID_PATTERN).test(id) ? id : undefined;
+    }
+  }
 }
 
 /** The file's Chat entry located by configured ID, or the refusal to report. */
 async function readChat(
   ctx: ChatWriteContext,
-  configuredChatId: number,
+  target: ConfiguredChatTarget,
   rejectedEvent?: string,
 ): Promise<LocatedChat | ConfigApplyResult> {
+  const section = sectionOf(target.hostKind);
+  if (section === undefined) {
+    return unconfiguredHost(ctx, target.hostKind, rejectedEvent);
+  }
   let revision: string;
   let loaded: LoadedConfig;
   try {
@@ -49,19 +110,20 @@ async function readChat(
   } catch (error) {
     return ctx.reject('config_invalid', messageOf(error), rejectedEvent);
   }
-  const chats = loaded.fileConfig.telegram?.chats ?? [];
-  const index = chats.findIndex((chat) => chat.id === configuredChatId);
+  const chats: readonly (FileChat | DiscordFileChat)[] = loaded.fileConfig[section]?.chats ?? [];
+  const index = chats.findIndex((chat) => chat.id === target.configuredChatId);
   const chat = chats[index];
   if (chat === undefined) {
     return ctx.reject(
       'config_invalid',
-      `Chat ${configuredChatId} is no longer present in the configuration file`,
+      `Chat ${target.configuredChatId} is no longer present in the configuration file`,
       rejectedEvent,
     );
   }
-  return { revision, index, chat };
+  return { section, revision, index, chat };
 }
 
+/** Telegram's `/allowlist`: the one write that adds a Chat. A Discord channel is added in the panel or the file. */
 export async function addChatToFile(ctx: ChatWriteContext, configuredChatId: number): Promise<ConfigApplyResult> {
   if (!Number.isSafeInteger(configuredChatId) || configuredChatId === 0) {
     return ctx.reject('config_invalid', `Invalid Telegram chat ID: ${configuredChatId}`);
@@ -82,36 +144,55 @@ export async function addChatToFile(ctx: ChatWriteContext, configuredChatId: num
   return await ctx.writeAndApply(edits, revision);
 }
 
+/** The Chat both the running process and the file name, or the refusal to report. */
+async function locateRunningChat(
+  ctx: ChatWriteContext,
+  target: ConfiguredChatTarget,
+): Promise<LocatedChat | ConfigApplyResult> {
+  const section = sectionOf(target.hostKind);
+  if (section === undefined) {
+    return unconfiguredHost(ctx, target.hostKind);
+  }
+  if (!runningChats(ctx, section).some((chat) => chat.id === target.configuredChatId)) {
+    return ctx.reject('config_invalid', `Chat ${target.configuredChatId} is not configured in the running process`);
+  }
+  return await readChat(ctx, target);
+}
+
 /** Adds or removes the sender from one Chat's `ignored_user_ids`. */
 export async function writeChatUserIgnored(
   ctx: ChatWriteContext,
-  configuredChatId: number,
+  target: ConfiguredChatTarget,
   userId: bigint,
   ignored: boolean,
 ): Promise<ConfigApplyResult> {
-  if (userId <= 0n || userId > BigInt(Number.MAX_SAFE_INTEGER)) {
-    return ctx.reject('config_invalid', `Invalid Telegram user ID: ${userId}`, 'config_write_failed');
+  const section = sectionOf(target.hostKind);
+  if (section === undefined) {
+    return unconfiguredHost(ctx, target.hostKind, 'config_write_failed');
   }
-  if (!ctx.store.current().config.telegram.chats.some((chat) => chat.id === configuredChatId)) {
+  const id = ignoredEntry(section, userId);
+  if (id === undefined) {
+    return ctx.reject('config_invalid', `Invalid ${target.hostKind} user ID: ${userId}`, 'config_write_failed');
+  }
+  if (!runningChats(ctx, section).some((chat) => chat.id === target.configuredChatId)) {
     return ctx.reject(
       'config_invalid',
-      `Chat ${configuredChatId} is not configured in the running process`,
+      `Chat ${target.configuredChatId} is not configured in the running process`,
       'config_write_failed',
     );
   }
-  const located = await readChat(ctx, configuredChatId, 'config_write_failed');
+  const located = await readChat(ctx, target, 'config_write_failed');
   if (!('chat' in located)) {
     return located;
   }
-  const id = Number(userId);
-  const ids = located.chat.ignored_user_ids ?? [];
+  const ids: readonly (number | string)[] = located.chat.ignored_user_ids ?? [];
   if (ids.includes(id) === ignored) {
     return await ctx.applyFile();
   }
   return await ctx.writeAndApply(
     [
       {
-        path: ['telegram', 'chats', located.index, 'ignored_user_ids'],
+        path: [located.section, 'chats', located.index, 'ignored_user_ids'],
         value: ignored ? [...ids, id] : ids.filter((entry) => entry !== id),
       },
     ],
@@ -122,13 +203,10 @@ export async function writeChatUserIgnored(
 /** Rewrites `provider`, `model` and `thinking_level` of one Chat; `null` removes all three. */
 export async function writeChatSettings(
   ctx: ChatWriteContext,
-  configuredChatId: number,
+  target: ConfiguredChatTarget,
   settings: AgentSettings | null,
 ): Promise<ConfigApplyResult> {
-  if (!ctx.store.current().config.telegram.chats.some((chat) => chat.id === configuredChatId)) {
-    return ctx.reject('config_invalid', `Chat ${configuredChatId} is not configured in the running process`);
-  }
-  const located = await readChat(ctx, configuredChatId);
+  const located = await locateRunningChat(ctx, target);
   if (!('chat' in located)) {
     return located;
   }
@@ -136,7 +214,7 @@ export async function writeChatSettings(
   for (const key of ['provider', 'model', 'thinking_level'] as const) {
     const value = settings?.[key];
     if (located.chat[key] !== value) {
-      edits.push({ path: ['telegram', 'chats', located.index, key], value });
+      edits.push({ path: [located.section, 'chats', located.index, key], value });
     }
   }
   return edits.length === 0
@@ -151,13 +229,10 @@ export async function writeChatSettings(
  */
 export async function writeChatThinkingLevel(
   ctx: ChatWriteContext,
-  configuredChatId: number,
+  target: ConfiguredChatTarget,
   level: ModelThinkingLevel | undefined,
 ): Promise<ConfigApplyResult> {
-  if (!ctx.store.current().config.telegram.chats.some((chat) => chat.id === configuredChatId)) {
-    return ctx.reject('config_invalid', `Chat ${configuredChatId} is not configured in the running process`);
-  }
-  const located = await readChat(ctx, configuredChatId);
+  const located = await locateRunningChat(ctx, target);
   if (!('chat' in located)) {
     return located;
   }
@@ -167,7 +242,7 @@ export async function writeChatThinkingLevel(
     return await ctx.applyFile();
   }
   return await ctx.writeAndApply(
-    [{ path: ['telegram', 'chats', located.index, 'thinking_level'], value: level }],
+    [{ path: [located.section, 'chats', located.index, 'thinking_level'], value: level }],
     located.revision,
   );
 }

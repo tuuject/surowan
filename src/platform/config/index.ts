@@ -283,10 +283,11 @@ export function configuredToolSchemaKeywords(
 
 // The projection lives in its own module but exports through the same barrel.
 export {
-  type ChatConfigRef,
-  type HostIntakeSettings,
   allConfiguredChats,
+  type ChatConfigRef,
+  configuredChatPath,
   configuredChats,
+  type HostIntakeSettings,
   hostIntakeSettings,
   mapConfiguredChats,
   resolveChatConfig,

@@ -1,8 +1,17 @@
-import { BOT_COMMAND_CATALOG, type BotCommandCatalogEntry, type BotCommandTier } from './catalog.ts';
+import type { HostKind } from '../../platform/im-host/identity.ts';
+import {
+  type BotCommandCatalogEntry,
+  type BotCommandTier,
+  commandDescription,
+  commandsFor,
+  hostOffers,
+} from './catalog.ts';
 
 export const IGNORED_HELP_HINT = '你已让 Bot 忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。';
 
 export interface HelpAccess {
+  /** The host the reply is for: it decides which commands exist and how they are worded. */
+  readonly hostKind: HostKind;
   /** Whether the sender is in the host's live `admins` list. */
   readonly isAdmin: boolean;
   /** Whether the sender's ID is in this chat's live `ignored_user_ids`. */
@@ -17,12 +26,12 @@ export interface HelpAccess {
  * listing them would send them into a void; only the passthrough commands stay.
  */
 export function renderHelp(access: HelpAccess): string {
-  const available = visibleCommands(BOT_COMMAND_CATALOG, access);
+  const available = visibleCommands(commandsFor(access.hostKind), access);
   const memberCommands = available.filter((entry) => entry.tier !== 'admin');
   const adminCommands = available.filter((entry) => entry.tier === 'admin');
-  const lines = memberCommands.map(commandLine);
+  const lines = memberCommands.map((entry) => commandLine(entry, access.hostKind));
   if (adminCommands.length > 0) {
-    lines.push('', '管理员命令：', ...adminCommands.map(commandLine));
+    lines.push('', '管理员命令：', ...adminCommands.map((entry) => commandLine(entry, access.hostKind)));
   }
   if (access.isIgnored) {
     lines.push('', IGNORED_HELP_HINT);
@@ -40,12 +49,14 @@ export function visibleCommands(
 ): readonly BotCommandCatalogEntry[] {
   return catalog.filter(
     (entry) =>
-      tierAllows(entry.tier, access.isAdmin, access.identified) && (!access.isIgnored || entry.ignoredPassthrough),
+      hostOffers(entry, access.hostKind) &&
+      tierAllows(entry.tier, access.isAdmin, access.identified) &&
+      (!access.isIgnored || entry.ignoredPassthrough),
   );
 }
 
-function commandLine(entry: BotCommandCatalogEntry): string {
-  return `/${entry.name} — ${entry.description}`;
+function commandLine(entry: BotCommandCatalogEntry, host: HostKind): string {
+  return `/${entry.name} — ${commandDescription(entry, host)}`;
 }
 
 function tierAllows(tier: BotCommandTier, isAdmin: boolean, identified: boolean): boolean {

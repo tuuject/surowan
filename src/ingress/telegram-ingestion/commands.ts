@@ -7,14 +7,14 @@
  */
 
 import type { Message } from 'grammy/types';
-import { botCommandToken } from '../../platform/telegram-markdown/cues.ts';
 import {
-  ADMIN_DESCRIPTION_SUFFIX,
-  BOT_COMMAND_CATALOG,
   type ControlCommandName,
+  commandListing,
+  commandsFor,
   isControlCommandName,
 } from '../../orchestration/bot-commands/catalog.ts';
 import type { CommandSender, ParsedCommand } from '../../orchestration/bot-commands/index.ts';
+import { botCommandToken } from '../../platform/telegram-markdown/cues.ts';
 
 /**
  * The Conversation a Telegram message belongs to, as a thread id.
@@ -59,12 +59,12 @@ export interface BotCommandRegistration {
   readonly description: string;
 }
 
-// Single source of truth for the Telegram command menu: the neutral catalog,
-// with the admin marker appended to admin-only descriptions. Everything here is
-// either recognized as a control command or model-facing /ask.
-export const BOT_COMMANDS: readonly BotCommandRegistration[] = BOT_COMMAND_CATALOG.map((entry) => ({
+// Single source of truth for the Telegram command menu: the neutral catalog's
+// Telegram entries, with the admin marker appended to admin-only descriptions.
+// Everything here is either recognized as a control command or model-facing /ask.
+export const BOT_COMMANDS: readonly BotCommandRegistration[] = commandsFor('telegram').map((entry) => ({
   command: entry.name,
-  description: entry.tier === 'admin' ? `${entry.description}${ADMIN_DESCRIPTION_SUFFIX}` : entry.description,
+  description: commandListing(entry, 'telegram'),
 }));
 
 export interface CommandRegistrationApi {

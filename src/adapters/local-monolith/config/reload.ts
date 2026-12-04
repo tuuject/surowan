@@ -9,6 +9,7 @@ import type {
   ConfigEdit,
   ConfigErrorCode,
   ConfigStatus,
+  ConfiguredChatTarget,
   KeychainChange,
   KeychainPurgeResult,
   KeychainSnapshot,
@@ -226,27 +227,27 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     return this.#withLock(() => this.#setModel(provider, model, expectedRevision));
   }
 
-  /** The ID is the configured Chat ID, after resolving any Telegram group migration. */
-  setChatModel(configuredChatId: number, provider: string, model: string): Promise<ConfigApplyResult> {
-    return this.#withLock(() => this.#setModel(provider, model, undefined, configuredChatId));
+  /** The target is the configured Chat entry, after resolving any Telegram group migration. */
+  setChatModel(chat: ConfiguredChatTarget, provider: string, model: string): Promise<ConfigApplyResult> {
+    return this.#withLock(() => this.#setModel(provider, model, undefined, chat));
   }
 
   /** Removes all three overrides; if absent, still applies other pending file changes without rewriting. */
-  resetChatModel(configuredChatId: number): Promise<ConfigApplyResult> {
-    return this.#withLock(() => writeChatSettings(this.#chatWrites(), configuredChatId, null));
+  resetChatModel(chat: ConfiguredChatTarget): Promise<ConfigApplyResult> {
+    return this.#withLock(() => writeChatSettings(this.#chatWrites(), chat, null));
   }
 
   /**
    * Writes only the Chat's `thinking_level` override and applies the file, so a
    * Chat can tune its thinking level without touching the model overrides.
    */
-  setChatThinkingLevel(configuredChatId: number, level: ModelThinkingLevel): Promise<ConfigApplyResult> {
-    return this.#withLock(() => writeChatThinkingLevel(this.#chatWrites(), configuredChatId, level));
+  setChatThinkingLevel(chat: ConfiguredChatTarget, level: ModelThinkingLevel): Promise<ConfigApplyResult> {
+    return this.#withLock(() => writeChatThinkingLevel(this.#chatWrites(), chat, level));
   }
 
   /** Removes only the thinking-level override; the Chat follows `agent.thinking_level` again. */
-  resetChatThinkingLevel(configuredChatId: number): Promise<ConfigApplyResult> {
-    return this.#withLock(() => writeChatThinkingLevel(this.#chatWrites(), configuredChatId, undefined));
+  resetChatThinkingLevel(chat: ConfiguredChatTarget): Promise<ConfigApplyResult> {
+    return this.#withLock(() => writeChatThinkingLevel(this.#chatWrites(), chat, undefined));
   }
 
   /**
@@ -261,15 +262,15 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
   }
 
   /** Reads the latest file under the write lock so concurrent members cannot overwrite each other's IDs. */
-  setChatUserIgnored(configuredChatId: number, userId: bigint, ignored: boolean): Promise<ConfigApplyResult> {
-    return this.#withLock(() => writeChatUserIgnored(this.#chatWrites(), configuredChatId, userId, ignored));
+  setChatUserIgnored(chat: ConfiguredChatTarget, userId: bigint, ignored: boolean): Promise<ConfigApplyResult> {
+    return this.#withLock(() => writeChatUserIgnored(this.#chatWrites(), chat, userId, ignored));
   }
 
   async #setModel(
     provider: string,
     model: string,
     expectedRevision?: string,
-    configuredChatId?: number,
+    chat?: ConfiguredChatTarget,
   ): Promise<ConfigApplyResult> {
     try {
       this.#modelSwitcher.option(provider, model);
@@ -288,9 +289,9 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     // model must already fit the MCP tool set it would get there.
     const current = this.#store.current().config;
     const prospective =
-      configuredChatId === undefined
+      chat === undefined
         ? withAgentModel(current, provider, model)
-        : withChatModel(current, configuredChatId, provider, model);
+        : withChatModel(current, chat.configuredChatId, provider, model);
     try {
       this.#validateAgentModel(prospective, resolved);
     } catch (error) {
@@ -298,8 +299,8 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     }
     const levels = getSupportedThinkingLevels(resolved);
     const [weakest = 'off'] = levels;
-    if (configuredChatId !== undefined) {
-      return await writeChatSettings(this.#chatWrites(), configuredChatId, {
+    if (chat !== undefined) {
+      return await writeChatSettings(this.#chatWrites(), chat, {
         provider,
         model,
         thinking_level: weakest,

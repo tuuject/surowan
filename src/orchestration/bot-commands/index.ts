@@ -1,8 +1,9 @@
 import { and, eq } from 'drizzle-orm';
 import { ConversationContextStore } from '../../context/store/index.ts';
-import { hostIntakeSettings, resolveChatConfig } from '../../platform/config/index.ts';
 import type { ChatConfigEntry, ChatConfigRef } from '../../platform/config/index.ts';
+import { hostIntakeSettings, resolveChatConfig } from '../../platform/config/index.ts';
 import type { BotCommandConfigWriter } from '../../platform/config/write.ts';
+import type { HostKind } from '../../platform/im-host/identity.ts';
 import type { AgentModelSwitcher } from '../../platform/models/switch.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import { ParticipationRegistry } from '../../store/participation.ts';
@@ -10,6 +11,7 @@ import { chats } from '../../store/schema/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import type { ConversationRuntime } from '../conversation-runtime.ts';
 import type { BucketScheduler } from '../scheduler/index.ts';
+import { botCommandEntry, type ControlCommandName, hostOffers } from './catalog.ts';
 import {
   allowlistChat,
   type BotCommandConfigDeps,
@@ -17,7 +19,6 @@ import {
   switchChatEffort,
   switchChatModel,
 } from './config.ts';
-import { type ControlCommandName, botCommandEntry } from './catalog.ts';
 import { renderHelp } from './help.ts';
 import { type BotCommandSessionDeps, cutTopic, pauseChat, rebuildContext, resumeChat } from './session.ts';
 import { type BotCommandStatusDeps, chatStatus } from './status.ts';
@@ -25,7 +26,11 @@ import { type BotCommandStatusDeps, chatStatus } from './status.ts';
 export interface ParsedCommand {
   readonly name: ControlCommandName;
   readonly argument?: string;
-  /** Telegram message ID of the command message itself; used by cut_topic. */
+  /**
+   * The message number `cut_topic` cuts at. Telegram passes the command message
+   * itself; a host whose commands are not messages passes the latest number it
+   * has handed out in the Chat.
+   */
   readonly messageId?: bigint;
   /**
    * Forum topic the command was sent in; the Conversation Context to cut. Absent
@@ -47,6 +52,7 @@ export interface CommandSender {
 }
 
 const DENIED_REPLY = '该命令仅对本 Bot 的管理员可用。';
+const UNAVAILABLE_REPLY = '该命令在当前平台不可用。';
 
 // Chat-scoped control commands. State changes and replies are deterministic
 // bot responses, not model output, so they bypass the agent send tool.
@@ -84,10 +90,11 @@ export class BotCommandService {
     sender: CommandSender | null,
     now = new Date(),
   ): Promise<string> {
-    // The catalog is the gate: a command's tier and its advertised place in
-    // `/help` cannot drift apart.
-    if (botCommandEntry(command.name).tier === 'admin' && !this.#isAdmin(sender, chat.hostKind)) {
-      return DENIED_REPLY;
+    // The catalog is the gate: a command's host, its tier and its advertised
+    // place in `/help` cannot drift apart.
+    const refused = this.refusal(command.name, chat.hostKind, sender);
+    if (refused !== null) {
+      return refused;
     }
     switch (command.name) {
       case 'pause':
@@ -116,7 +123,25 @@ export class BotCommandService {
     }
   }
 
-  #isAdmin(sender: CommandSender | null, hostKind: ChatConfigRef['hostKind']): boolean {
+  /**
+   * The reply that refuses `name` for this sender on this host, or `null` when
+   * the catalog lets it run. `run` applies it first; an edge that must answer
+   * before it runs anything (a host whose reply visibility is fixed when the
+   * answer starts) asks the same question through here instead of keeping a
+   * copy of the permission rules.
+   */
+  refusal(name: ControlCommandName, hostKind: HostKind, sender: CommandSender | null): string | null {
+    const entry = botCommandEntry(name);
+    if (!hostOffers(entry, hostKind)) {
+      return UNAVAILABLE_REPLY;
+    }
+    if (entry.tier === 'admin' && !this.#isAdmin(sender, hostKind)) {
+      return DENIED_REPLY;
+    }
+    return null;
+  }
+
+  #isAdmin(sender: CommandSender | null, hostKind: HostKind): boolean {
     if (sender === null) {
       return false;
     }
@@ -128,6 +153,7 @@ export class BotCommandService {
 
   #help(chat: ChatConfigRef, sender: CommandSender | null): string {
     return renderHelp({
+      hostKind: chat.hostKind,
       isAdmin: this.#isAdmin(sender, chat.hostKind),
       isIgnored: this.#isIgnored(chat, sender),
       identified: sender !== null,

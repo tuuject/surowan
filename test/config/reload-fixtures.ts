@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { fauxProvider, type MutableModels } from '@earendil-works/pi-ai';
 import type { Update } from 'grammy/types';
 import { afterAll, afterEach, vi } from 'vitest';
-import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import type { DiscordConfigGateway, TelegramConfigGateway } from '../../src/adapters/local-monolith/config/gateways.ts';
+import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { jarEntryDigests } from '../../src/adapters/local-monolith/config/reload-apply.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
@@ -36,6 +36,8 @@ import {
 
 const directories: string[] = [];
 export const CHAT_ID = 123456789;
+/** The writer's address of a Telegram chat entry. */
+export const telegramChat = (configuredChatId: number) => ({ hostKind: 'telegram', configuredChatId }) as const;
 export const ADMIN: CommandSender = { id: 42n, name: 'Alice', username: 'alice' };
 export const AGENT_MODEL = 'deepseek-v4-flash';
 export const SECOND_MODEL = 'agent-model-2';

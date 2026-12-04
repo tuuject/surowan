@@ -40,6 +40,17 @@ export interface HostWording {
   readonly memberProfileNote: string;
 }
 
+/**
+ * User-visible wording of the bot commands that names a host's own concepts.
+ * Everything else a command says reads the same on every host.
+ */
+export interface HostCommandWording {
+  /** What `/whoami` reports, as its description names it. */
+  readonly accountId: string;
+  /** Where `/cut_topic` cuts: a host with a command message cuts at it, one without cuts at the present. */
+  readonly cutPoint: string;
+}
+
 /** One stored sender row, as a host names it to the model. */
 export interface MemberTokenSource {
   /** `senders.id`: a host that addresses members internally names this row. */
@@ -137,6 +148,8 @@ export interface HostExecutionProfile {
   readonly parseMemberToken: (token: string) => ParsedMemberToken | null;
   /** Model-visible wording; see {@link HostWording}. */
   readonly wording: HostWording;
+  /** The bot commands' own wording; see {@link HostCommandWording}. */
+  readonly commandWording: HostCommandWording;
 }
 
 export const TELEGRAM_PROFILE: HostExecutionProfile = {
@@ -181,6 +194,7 @@ export const TELEGRAM_PROFILE: HostExecutionProfile = {
     memberProfileNote:
       'Telegram reports standing and a custom title only while the bot is an administrator, and a bio only in a private chat; the newest profile photo comes back as an attached image.',
   },
+  commandWording: { accountId: 'Telegram 数字 ID', cutPoint: '此消息' },
 };
 
 export const PLAYGROUND_PROFILE: HostExecutionProfile = {
@@ -227,6 +241,8 @@ export const PLAYGROUND_PROFILE: HostExecutionProfile = {
     memberProfileNote:
       'A room knows only the display name, role and join time it was created with; there are no avatars or bios.',
   },
+  // A room runs no bot commands; the wording is Telegram's, like its send tools'.
+  commandWording: { accountId: 'Telegram 数字 ID', cutPoint: '此消息' },
 };
 
 export const DISCORD_PROFILE: HostExecutionProfile = {
@@ -278,6 +294,8 @@ export const DISCORD_PROFILE: HostExecutionProfile = {
     memberProfileNote:
       'Discord reports the server nickname, username, whether the member is a bot and the join time; there is no bio, title or standing, and the avatar comes back as an attached image.',
   },
+  // A slash command is not a message: it cuts at the latest number the channel has handed out.
+  commandWording: { accountId: 'Discord 用户 ID', cutPoint: '此刻' },
 };
 
 const PROFILES: Record<HostKind, HostExecutionProfile> = {

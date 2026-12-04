@@ -1,8 +1,8 @@
 import { getSupportedThinkingLevels, type ModelThinkingLevel } from '@earendil-works/pi-ai';
 import type { AgentSettings, ChatConfigEntry, ChatConfigRef, RawConfig } from '../../platform/config/index.ts';
-import { resolveChatConfig } from '../../platform/config/index.ts';
+import { configuredChatPath, resolveChatConfig } from '../../platform/config/index.ts';
 import { completeAgentSettings, resolveAgentSettings } from '../../platform/config/resolve.ts';
-import type { BotCommandConfigWriter } from '../../platform/config/write.ts';
+import type { BotCommandConfigWriter, ConfiguredChatTarget } from '../../platform/config/write.ts';
 import { modelDisplayLabel } from '../../platform/models/label.ts';
 import type { AgentModelOption, AgentModelSwitcher } from '../../platform/models/switch.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
@@ -10,6 +10,7 @@ import { isThinkingLevel } from '../../platform/thinking-levels.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { abortInvocationsLeavingModel } from '../model-switch.ts';
 import type { BucketScheduler } from '../scheduler/index.ts';
+import { botCommandEntry, hostOffers } from './catalog.ts';
 import type { CommandSender } from './index.ts';
 
 export interface BotCommandConfigDeps {
@@ -24,24 +25,17 @@ export interface BotCommandConfigDeps {
 const MODEL_PAGE_SIZE = 20;
 
 /**
- * The configured id the config writer addresses a Chat by. The writer behind
- * these commands edits Telegram's chat list, where an id is a number; an entry
- * of a host whose ids are strings has no writer here, so the command refuses
- * instead of writing a path that is not its own.
+ * The entry the config writer addresses: the Chat's own host section and its id
+ * as that section spells it. The writer edits that section and no other.
  */
-function writableChatId(chat: ChatConfigEntry): number | undefined {
-  return typeof chat.id === 'number' ? chat.id : undefined;
+function writeTarget(ref: ChatConfigRef, chat: ChatConfigEntry): ConfiguredChatTarget {
+  return { hostKind: ref.hostKind, configuredChatId: chat.id };
 }
 
-const WRITER_UNAVAILABLE = '本宿主暂不支持通过命令写入配置。';
-
 /** What chat-scoped `/model` itself writes; any other applied path came from the file. */
-function switchPaths(configuredChatId: number): ReadonlySet<string> {
-  return new Set([
-    `telegram.chats[${configuredChatId}].provider`,
-    `telegram.chats[${configuredChatId}].model`,
-    `telegram.chats[${configuredChatId}].thinking_level`,
-  ]);
+function switchPaths(chat: ConfiguredChatTarget): ReadonlySet<string> {
+  const entry = configuredChatPath(chat.hostKind, chat.configuredChatId);
+  return new Set([`${entry}.provider`, `${entry}.model`, `${entry}.thinking_level`]);
 }
 
 // The one command that may run in a chat the allowlist does not yet name:
@@ -49,6 +43,12 @@ function switchPaths(configuredChatId: number): ReadonlySet<string> {
 // allowlist itself. The entry is appended to `telegram.chats` as `{ id }` and
 // hot-applied, so the chat joins the normal ingestion path without a restart.
 export async function allowlistChat(deps: BotCommandConfigDeps, ref: ChatConfigRef): Promise<string> {
+  // The writer below adds a numeric Telegram entry. The service already refuses a
+  // host the catalog does not list, but a Discord reference must never reach the
+  // number conversion, whoever dispatches this.
+  if (!hostOffers(botCommandEntry('allowlist'), ref.hostKind)) {
+    return '该命令在当前平台不可用。';
+  }
   if (resolveChatConfig(deps.configStore.current().config, deps.store.orm, ref) !== undefined) {
     return '本群已在白名单中。';
   }
@@ -90,11 +90,8 @@ export async function setSelfIgnored(
   if (chat === undefined) {
     return '本 Chat 未在配置中找到。';
   }
-  const configuredChatId = writableChatId(chat);
-  if (configuredChatId === undefined) {
-    return WRITER_UNAVAILABLE;
-  }
-  const result = await reloader.setChatUserIgnored(configuredChatId, sender.id, ignored);
+  const target = writeTarget(ref, chat);
+  const result = await reloader.setChatUserIgnored(target, sender.id, ignored);
   if (!result.ok) {
     return result.fileWritten
       ? `已写入 config.jsonc，但应用失败: ${result.message}`
@@ -105,7 +102,8 @@ export async function setSelfIgnored(
       ? '已忽略你在本 Chat 的消息，配置已立即生效。发送 /unignoreme 可恢复。'
       : '已恢复接收你在本 Chat 的消息，配置已立即生效。',
   ];
-  const other = result.applied.filter((path) => path !== `telegram.chats[${configuredChatId}].ignored_user_ids`);
+  const written = `${configuredChatPath(target.hostKind, target.configuredChatId)}.ignored_user_ids`;
+  const other = result.applied.filter((path) => path !== written);
   if (other.length > 0) {
     lines.push(`同时应用了配置文件中的其它修改: ${other.join(', ')}`);
   }
@@ -138,10 +136,7 @@ export async function switchChatModel(
   if (chatConfig === undefined) {
     return '本 Chat 未在配置中找到。';
   }
-  const configuredChatId = writableChatId(chatConfig);
-  if (configuredChatId === undefined) {
-    return WRITER_UNAVAILABLE;
-  }
+  const chatTarget = writeTarget(ref, chatConfig);
   const effective = resolveAgentSettings(config, chatConfig);
   const options = switcher.list();
 
@@ -166,13 +161,15 @@ export async function switchChatModel(
   }
   const result =
     option === undefined
-      ? await reloader.resetChatModel(configuredChatId)
-      : await reloader.setChatModel(configuredChatId, option.provider, option.model);
+      ? await reloader.resetChatModel(chatTarget)
+      : await reloader.setChatModel(chatTarget, option.provider, option.model);
   // `publish_incomplete` means the hook after publication failed: the Chat's
   // new model is already active, so the runs on the old one still stop.
   const published = deps.configStore.current().hash !== before.hash;
   const aborted = published
-    ? abortInvocationsLeavingModel(deps.store.orm, deps.configStore, deps.scheduler, config, { configuredChatId })
+    ? abortInvocationsLeavingModel(deps.store.orm, deps.configStore, deps.scheduler, config, {
+        configuredChatId: chatTarget.configuredChatId,
+      })
     : 0;
   const stopped = aborted > 0 ? `已终止 ${aborted} 个仍在使用旧模型的会话，它们正在处理的消息不会再得到回复。` : null;
   if (!result.ok) {
@@ -185,7 +182,7 @@ export async function switchChatModel(
   const settings = resolveAgentSettings(current, resolveChatConfig(current, deps.store.orm, ref));
   const active = completeAgentSettings(settings);
   const target = active === undefined ? '未配置' : modelDisplayLabel(current, active.provider, active.model);
-  const paths = switchPaths(configuredChatId);
+  const paths = switchPaths(chatTarget);
   const lines = reset
     ? [`已清除本群模型覆盖，跟随全局 ${target}，已立即生效。`]
     : [
@@ -202,7 +199,7 @@ export async function switchChatModel(
 /**
  * `/effort`: the thinking level of this Chat's effective model. Without an
  * argument it lists the levels that model accepts; with one it writes the Chat's
- * `telegram.chats[<id>].thinking_level` override, and `default` removes that
+ * Chat entry's `thinking_level` override, and `default` removes that
  * override so the Chat follows `agent.thinking_level` again.
  */
 export async function switchChatEffort(
@@ -219,15 +216,12 @@ export async function switchChatEffort(
   if (chatConfig === undefined) {
     return '本 Chat 未在配置中找到。';
   }
-  const configuredChatId = writableChatId(chatConfig);
-  if (configuredChatId === undefined) {
-    return WRITER_UNAVAILABLE;
-  }
+  const target = writeTarget(ref, chatConfig);
   const requested = argument?.trim().toLowerCase();
   // Removing the override needs no model: it must still work when the Chat's
   // model is incomplete or unregistered, which is when the override is stuck.
   if (requested === 'default') {
-    return await resetChatEffort(deps, configuredChatId, ref);
+    return await resetChatEffort(deps, target, ref);
   }
   const effective = resolveAgentSettings(config, chatConfig);
   const { provider, model: modelId, thinking_level: level } = effective;
@@ -253,7 +247,7 @@ export async function switchChatEffort(
   if (!supported.includes(requested)) {
     return `${modelDisplayLabel(config, provider, modelId)} 不支持思考强度 ${requested}。可选: ${supported.join(', ')}`;
   }
-  const result = await reloader.setChatThinkingLevel(configuredChatId, requested);
+  const result = await reloader.setChatThinkingLevel(target, requested);
   if (!result.ok) {
     return result.fileWritten ? `已写入 config.jsonc，但应用失败: ${result.message}` : `设置失败: ${result.message}`;
   }
@@ -261,7 +255,7 @@ export async function switchChatEffort(
   lines.push(
     ...applyReport(
       result.applied,
-      new Set([`telegram.chats[${configuredChatId}].thinking_level`]),
+      new Set([`${configuredChatPath(target.hostKind, target.configuredChatId)}.thinking_level`]),
       result.restartRequired,
     ),
   );
@@ -271,14 +265,14 @@ export async function switchChatEffort(
 /** `/effort default`: removes the Chat's thinking-level override. */
 async function resetChatEffort(
   deps: BotCommandConfigDeps,
-  configuredChatId: number,
+  target: ConfiguredChatTarget,
   ref: ChatConfigRef,
 ): Promise<string> {
   const reloader = deps.configReloader;
   if (reloader === undefined) {
     return '运行时配置应用不可用。';
   }
-  const result = await reloader.resetChatThinkingLevel(configuredChatId);
+  const result = await reloader.resetChatThinkingLevel(target);
   if (!result.ok) {
     return result.fileWritten ? `已写入 config.jsonc，但应用失败: ${result.message}` : `恢复失败: ${result.message}`;
   }
@@ -290,7 +284,7 @@ async function resetChatEffort(
   lines.push(
     ...applyReport(
       result.applied,
-      new Set([`telegram.chats[${configuredChatId}].thinking_level`]),
+      new Set([`${configuredChatPath(target.hostKind, target.configuredChatId)}.thinking_level`]),
       result.restartRequired,
     ),
   );

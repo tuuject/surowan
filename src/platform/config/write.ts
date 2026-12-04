@@ -1,5 +1,6 @@
 import type { ModelThinkingLevel } from '@earendil-works/pi-ai';
 import type { JSONPath } from 'jsonc-parser';
+import type { HostKind } from '../im-host/identity.ts';
 import type { ExternalSecretReference } from '../keychain.ts';
 import type { FileConfig, RawConfig } from './index.ts';
 
@@ -156,13 +157,28 @@ export type BotCommandConfigWriteResult =
       readonly fileWritten: boolean;
     };
 
+/**
+ * The Chat entry a write addresses: the host whose section holds it and the id
+ * exactly as that section spells it — a number in Telegram's, a Snowflake
+ * string in Discord's. Neither is ever converted to the other.
+ */
+export interface ConfiguredChatTarget {
+  readonly hostKind: HostKind;
+  readonly configuredChatId: number | string;
+}
+
 export interface BotCommandConfigWriter {
+  /** Telegram's `/allowlist`: the only write that adds a Chat, and Telegram's alone. */
   addChat(configuredChatId: number): Promise<BotCommandConfigWriteResult>;
-  setChatUserIgnored(configuredChatId: number, userId: bigint, ignored: boolean): Promise<BotCommandConfigWriteResult>;
-  setChatModel(configuredChatId: number, provider: string, model: string): Promise<BotCommandConfigWriteResult>;
-  resetChatModel(configuredChatId: number): Promise<BotCommandConfigWriteResult>;
-  setChatThinkingLevel(configuredChatId: number, level: ModelThinkingLevel): Promise<BotCommandConfigWriteResult>;
-  resetChatThinkingLevel(configuredChatId: number): Promise<BotCommandConfigWriteResult>;
+  setChatUserIgnored(
+    chat: ConfiguredChatTarget,
+    userId: bigint,
+    ignored: boolean,
+  ): Promise<BotCommandConfigWriteResult>;
+  setChatModel(chat: ConfiguredChatTarget, provider: string, model: string): Promise<BotCommandConfigWriteResult>;
+  resetChatModel(chat: ConfiguredChatTarget): Promise<BotCommandConfigWriteResult>;
+  setChatThinkingLevel(chat: ConfiguredChatTarget, level: ModelThinkingLevel): Promise<BotCommandConfigWriteResult>;
+  resetChatThinkingLevel(chat: ConfiguredChatTarget): Promise<BotCommandConfigWriteResult>;
 }
 
 /** Reading, editing and applying the persisted configuration on behalf of the Admin Panel. */

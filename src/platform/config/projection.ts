@@ -71,6 +71,26 @@ export function allConfiguredChats(
 }
 
 /**
+ * The dot path an apply report names one configured chat entry by, for example
+ * `telegram.chats[-100123]` or `discord.chats[<snowflake>]`. A caller that
+ * wrote a field of the entry recognizes its own change by this prefix.
+ */
+export function configuredChatPath(host: HostKind, configuredChatId: number | string): string {
+  switch (host) {
+    case 'telegram':
+      return `telegram.chats[${configuredChatId}]`;
+    case 'discord':
+      return `discord.chats[${configuredChatId}]`;
+    case 'playground':
+      throw new Error('a room has no configured chat entry');
+    default: {
+      const unreachable: never = host;
+      return unreachable;
+    }
+  }
+}
+
+/**
  * Maps every configured chat entry through `map` and returns the new config.
  * Only chat entries change; every other field is shared with the input.
  *
