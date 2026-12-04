@@ -31,6 +31,8 @@ export const common: CompleteCatalog<typeof commonEn> = {
   telegramUserId: 'معرّف مستخدم Telegram',
   telegramChatId: 'معرّف محادثة Telegram',
   telegramSenderId: 'معرّف مرسل Telegram',
+  discordUserId: 'معرّف مستخدم Discord',
+  discordSenderId: 'معرّف مرسل Discord',
   copyValue: 'نسخ {{label}} {{value}}',
   copied: 'نُسخ إلى الحافظة',
   copyFailed: 'فشل النسخ. حدّد المعرّف وانسخه يدويًا.',

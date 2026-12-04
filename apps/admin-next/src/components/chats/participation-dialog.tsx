@@ -12,6 +12,7 @@ import { WeekWindowsChart } from '@/components/chats/week-windows-chart';
 import type { ChatEntry, ChatsView, ParticipationView, ParticipationWindow } from '@/lib/api/chats.ts';
 import { updateChatParticipation } from '@/lib/api/chats.ts';
 import { errorMessage } from '@/lib/errors';
+import type { ChatHost } from '@/lib/host.ts';
 import { isConfigConflict } from '@/lib/model-manager';
 import { summarizeWindows } from '@/lib/participation';
 import { toast } from '@/lib/toast.ts';
@@ -48,8 +49,16 @@ function windowFromDraft(draft: WindowDraft): ParticipationWindow | undefined {
   return days.length === 7 ? { start: draft.start, end } : { start: draft.start, end, days };
 }
 
-function initialMode(participation: ParticipationView | null): ParticipationMode {
-  if (participation?.ask_only) {
+/**
+ * Telegram's trigger-only switch is `ask_only` (the `/ask` command); a Discord
+ * channel's is `at_only` (an @mention of the bot). Each host rejects the other's.
+ */
+function onlySwitch(host: ChatHost, participation: ParticipationView | null | undefined): boolean | undefined {
+  return host === 'discord' ? participation?.at_only : participation?.ask_only;
+}
+
+function initialMode(participation: ParticipationView | null, only: boolean): ParticipationMode {
+  if (only) {
     return 'ask';
   }
   const windows = participation?.active_windows;
@@ -148,11 +157,11 @@ function ParticipationForm({
   const summarize = (windows: readonly ParticipationWindow[]): string =>
     summarizeWindows(windows, { dayLabels, dailyLabel, separator: t('common.separator') });
   const globalWindows = view.global_participation?.active_windows ?? [];
+  const host = view.host_kind;
   const [mode, setMode] = useState<ParticipationMode>(
     initialMode(
-      (participation?.ask_only ?? view.global_participation?.ask_only)
-        ? { ...participation, ask_only: true }
-        : participation,
+      participation,
+      (onlySwitch(host, participation) ?? onlySwitch(host, view.global_participation)) === true,
     ),
   );
   const [drafts, setDrafts] = useState<WindowDraft[]>(() =>
@@ -175,10 +184,12 @@ function ParticipationForm({
     mutationFn: () => {
       const activeWindows =
         mode === 'unrestricted' ? null : mode === 'none' ? [] : (drafts.map(windowFromDraft) as ParticipationWindow[]);
-      const askOnly = mode === 'ask' ? true : view.global_participation?.ask_only === true ? false : null;
+      const only = mode === 'ask' ? true : onlySwitch(host, view.global_participation) === true ? false : null;
+      const onlyField = host === 'discord' ? { at_only: only } : { ask_only: only };
       return updateChatParticipation(
+        host,
         chat.id,
-        mode === 'ask' ? { ask_only: true } : { active_windows: activeWindows, ask_only: askOnly },
+        mode === 'ask' ? onlyField : { active_windows: activeWindows, ...onlyField },
         view.revision,
       );
     },
@@ -243,7 +254,9 @@ function ParticipationForm({
                   ? t('pages.chats.modeUnrestrictedHint')
                   : t('pages.chats.modeUnrestrictedHintGlobal', { windows: summarize(globalWindows) }),
             },
-            { value: 'ask', label: t('pages.chats.modeAskOnly') },
+            host === 'discord'
+              ? { value: 'ask', label: t('pages.chats.modeAtOnly'), description: t('pages.chats.modeAtOnlyHint') }
+              : { value: 'ask', label: t('pages.chats.modeAskOnly') },
             { value: 'none', label: t('pages.chats.modeNone'), description: t('pages.chats.modeNoneHint') },
             { value: 'custom', label: t('pages.chats.modeCustom'), description: t('pages.chats.modeCustomHint') },
           ]}

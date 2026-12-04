@@ -21,6 +21,7 @@ import eye from '@iconify-icons/fa7-solid/eye';
 import eyeSlash from '@iconify-icons/fa7-solid/eye-slash';
 import gear from '@iconify-icons/fa7-solid/gear';
 import gripLines from '@iconify-icons/fa7-solid/grip-lines';
+import headset from '@iconify-icons/fa7-solid/headset';
 import heartPulse from '@iconify-icons/fa7-solid/heart-pulse';
 import images from '@iconify-icons/fa7-solid/images';
 import language from '@iconify-icons/fa7-solid/language';
@@ -65,6 +66,7 @@ export const DatabaseIcon = icon(database);
 export const MediaIcon = icon(images);
 export const SlidersIcon = icon(sliders);
 export const TelegramIcon = icon(paperPlane);
+export const DiscordIcon = icon(headset);
 export const SettingsIcon = icon(gear);
 
 /**

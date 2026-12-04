@@ -8,6 +8,7 @@ import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DictionaryExportFormat, DictionaryScope } from '@/lib/api/dictionary.ts';
 import { fetchDictionaryExport } from '@/lib/api/dictionary.ts';
+import type { ChatRef } from '@/lib/host.ts';
 import { dictionaryErrorMessage } from '@/lib/dictionary.ts';
 import { downloadTextFile } from '@/lib/download.ts';
 import { toast } from '@/lib/toast.ts';
@@ -21,19 +22,19 @@ export function ExportDialog({
   open,
   onOpenChange,
   scope,
-  chatId,
+  chat,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly scope: DictionaryScope;
-  readonly chatId: string | null;
+  readonly chat: ChatRef | null;
 }): ReactElement {
   const { t } = useTranslation();
   const [format, setFormat] = useState<DictionaryExportFormat>('csv');
   const [error, setError] = useState<unknown>(null);
 
   const download = useMutation({
-    mutationFn: () => fetchDictionaryExport({ scope, chat: chatId, format }),
+    mutationFn: () => fetchDictionaryExport({ scope, chat, format }),
     onSuccess: (file) => {
       downloadTextFile(file.filename, file.text);
       toast.success(t('dictionary.export.downloaded', { name: file.filename }));

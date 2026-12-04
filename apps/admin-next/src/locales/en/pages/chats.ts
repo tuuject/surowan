@@ -16,6 +16,7 @@ export const chats = {
   configConflictEdit:
     'The settings changed elsewhere while you were editing. Nothing was saved; reopen the Chat to see the current settings.',
   invalidChatId: 'Enter a Telegram Chat ID: a whole number other than 0.',
+  invalidDiscordChatId: 'Enter a Discord channel ID: 17 to 19 digits.',
   invalidTopicIds: 'Enter Topic IDs as positive whole numbers without repeats, separated by commas or spaces.',
   thinkingRequired: "Choose a thinking effort for this Chat's own model.",
   thinkingUnsupported: 'Choose a thinking effort supported by the selected model.',
@@ -24,6 +25,11 @@ export const chats = {
   chatIdLabel: 'Telegram Chat ID',
   chatIdPlaceholder: 'e.g. -1001234567890',
   chatIdHint: 'Negative for groups, positive for private Chats. It cannot change after saving.',
+  discordChatIdLabel: 'Discord channel ID',
+  discordChatIdPlaceholder: 'e.g. 1122334455667788990',
+  discordChatIdHint:
+    'Turn on Developer Mode in Discord, right-click the channel and choose Copy Channel ID. It cannot change after saving.',
+  hostSwitch: 'Chat platform',
   topicIdsLabel: 'Topic IDs',
   topicIdsHint: 'Leave empty to allow all topics. Otherwise, only the listed Topic IDs are allowed.',
   agentModelLabel: 'Agent model',
@@ -67,6 +73,8 @@ export const chats = {
   modeUnrestrictedHint: "Remove this Chat's periods. Without a global schedule the bot stays active around the clock.",
   modeUnrestrictedHintGlobal: "Remove this Chat's periods; the global periods ({{windows}}) keep applying.",
   modeAskOnly: 'Only /ask',
+  modeAtOnly: 'Only @mentions',
+  modeAtOnlyHint: 'Only a message that @mentions the bot opens a batch.',
   modeNone: 'No active periods',
   modeNoneHint: 'Ordinary messages never wake the bot; only @mentions, replies or trigger keywords do.',
   modeCustom: 'Custom periods',

@@ -18,6 +18,7 @@ import type {
   DictionaryScope,
 } from '@/lib/api/dictionary.ts';
 import { importDictionaryEntries, previewDictionaryImport } from '@/lib/api/dictionary.ts';
+import type { ChatRef } from '@/lib/host.ts';
 import { dictionaryErrorMessage } from '@/lib/dictionary.ts';
 import { toast } from '@/lib/toast.ts';
 
@@ -33,21 +34,21 @@ export function ImportDialog({
   onOpenChange,
   chats,
   defaultScope,
-  defaultChatId,
+  defaultChat,
   onImported,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly chats: readonly DictionaryChatOption[];
   readonly defaultScope: DictionaryScope;
-  readonly defaultChatId: string | null;
+  readonly defaultChat: ChatRef | null;
   readonly onImported: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [format, setFormat] = useState<DictionaryExportFormat>('csv');
   const [scope, setScope] = useState<DictionaryScope>(defaultScope);
-  const [chatId, setChatId] = useState<string | null>(defaultChatId);
+  const [chat, setChat] = useState<ChatRef | null>(defaultChat);
   const [content, setContent] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);
   const [preview, setPreview] = useState<DictionaryImportPreview | null>(null);
@@ -61,7 +62,7 @@ export function ImportDialog({
   const reset = (): void => {
     setFormat('csv');
     setScope(defaultScope);
-    setChatId(defaultChatId);
+    setChat(defaultChat);
     setContent('');
     setFileName(null);
     setPreview(null);
@@ -76,7 +77,8 @@ export function ImportDialog({
         format,
         content,
         scope,
-        chat_id: scope === 'global' ? null : chatId,
+        host_kind: scope === 'global' ? null : (chat?.host ?? null),
+        chat_id: scope === 'global' ? null : (chat?.chat ?? null),
       }),
     onSuccess: (result) => {
       setPreview(result);
@@ -114,11 +116,12 @@ export function ImportDialog({
     }
   }
 
-  const targetChatId = scope === 'global' ? null : chatId;
+  const target = scope === 'global' ? null : chat;
   const draftEntries = (preview?.entries ?? []).map((entry) => ({
     ...entry,
     scope,
-    chat_id: targetChatId,
+    host_kind: target?.host ?? null,
+    chat_id: target?.chat ?? null,
   }));
 
   return (
@@ -229,11 +232,11 @@ export function ImportDialog({
         <ScopePicker
           label={t('dictionary.import.scopeLabel')}
           scope={scope}
-          chatId={chatId}
+          chat={chat}
           chats={chats}
-          onChange={(nextScope, nextChatId) => {
+          onChange={(nextScope, nextChat) => {
             setScope(nextScope);
-            setChatId(nextChatId);
+            setChat(nextChat);
             setPreview(null);
           }}
         />

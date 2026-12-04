@@ -68,7 +68,7 @@ export const harness = {
     },
     send_max_text_length: {
       label: 'Max text length',
-      description: 'Longest text of a single message, in characters (1–4096).',
+      description: 'Longest text of a single message, in characters (1–4096). Discord accepts at most 2000.',
     },
     send_disallow_blank_lines: {
       label: 'Disallow blank lines',

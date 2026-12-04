@@ -32,9 +32,17 @@ export function SendsTab({ invocation }: { readonly invocation: InvocationDetail
         }
       : {
           key: 'message',
-          title: t('invocations.invocationDetail.sendColumns.telegramMessage'),
+          title:
+            invocation.chat.host_kind === 'discord'
+              ? t('invocations.invocationDetail.sendColumns.message')
+              : t('invocations.invocationDetail.sendColumns.telegramMessage'),
           width: 144,
-          render: (row) => <TextValue value={row.telegram_message_id} className={css({ whiteSpace: 'normal' })} />,
+          render: (row) => (
+            <TextValue
+              value={row.telegram_message_id ?? row.message_no ?? null}
+              className={css({ whiteSpace: 'normal' })}
+            />
+          ),
         },
     {
       key: 'tool-call',

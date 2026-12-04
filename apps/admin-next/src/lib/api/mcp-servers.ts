@@ -1,4 +1,5 @@
 import { call, writeHeaders } from './core.ts';
+import type { ChatHost } from '../host.ts';
 import type { ChatWriteResponse } from './chats.ts';
 import type { ModelApplySummary } from './models.ts';
 import type { SecretInput, SecretSource } from './keychain.ts';
@@ -65,6 +66,8 @@ export interface McpAdvertisedToolView {
 
 export interface McpBoundChatView {
   readonly chat_id: string;
+  /** Absent for a Telegram chat (whose ids this list has always carried); another host's rows name it. */
+  readonly host_kind?: ChatHost;
   readonly tools: '*' | readonly string[];
   readonly tool_policies: readonly McpToolPolicyView[] | null;
 }
@@ -207,8 +210,13 @@ export type ChatMcpWrite =
     };
 
 /** Sets one Chat's MCP bindings; the response is the refreshed Chats view. */
-export function updateMcpChatBinding(chatId: string, body: ChatMcpWrite, revision: string): Promise<ChatWriteResponse> {
-  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(chatId)}/mcp`, {
+export function updateMcpChatBinding(
+  host: ChatHost,
+  chatId: string,
+  body: ChatMcpWrite,
+  revision: string,
+): Promise<ChatWriteResponse> {
+  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(chatId)}/mcp?host=${host}`, {
     method: 'PUT',
     headers: writeHeaders(revision),
     body: JSON.stringify(body),

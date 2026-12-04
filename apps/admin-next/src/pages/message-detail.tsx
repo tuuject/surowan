@@ -3,6 +3,7 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  ChatLabel,
   type ColumnSpec,
   CopyableValue,
   DetailError,
@@ -19,6 +20,7 @@ import {
 import { Panel } from '@/components/layout/panel';
 import type { MediaEntry, MessageDetail, RevisionEntry } from '@/lib/api/messages.ts';
 import { formatNumber, kindLabel } from '@/lib/format';
+import { hostChatId, senderHostId, senderIdLabelKey } from '@/lib/host';
 import { messageQuery } from '@/lib/queries';
 
 function YesNoBadge({ value }: { readonly value: boolean }): ReactElement {
@@ -37,17 +39,30 @@ function DetailHeader({ message }: { readonly message: MessageDetail }): ReactEl
       <div className={css({ display: 'flex', flexDirection: 'column', gap: '5' })}>
         <KvList
           items={[
-            {
-              label: t('invocations.messageDetail.kv.telegramMessageId'),
-              value: <MonoValue value={message.telegram_message_id} />,
-            },
+            message.telegram_message_id === null
+              ? {
+                  label: t('invocations.messageDetail.kv.messageNo'),
+                  value: <MonoValue value={message.message_no} />,
+                }
+              : {
+                  label: t('invocations.messageDetail.kv.telegramMessageId'),
+                  value: <MonoValue value={message.telegram_message_id} />,
+                },
+            ...(message.discord_message_id === undefined
+              ? []
+              : [
+                  {
+                    label: t('invocations.messageDetail.kv.discordMessageId'),
+                    value: <MonoValue value={message.discord_message_id} />,
+                  },
+                ]),
             {
               label: t('invocations.messageDetail.kv.chat'),
-              value: <TextValue value={message.chat.title ?? message.chat.telegram_chat_id} />,
+              value: <ChatLabel chat={message.chat} />,
             },
             {
               label: t('invocations.messageDetail.kv.chatId'),
-              value: <MonoValue value={message.chat.telegram_chat_id} />,
+              value: <MonoValue value={hostChatId(message.chat)} />,
             },
             { label: t('invocations.messageDetail.kv.chatType'), value: <TextValue value={message.chat.type} /> },
             { label: t('invocations.messageDetail.kv.topic'), value: String(message.chat.message_thread_id) },
@@ -84,8 +99,8 @@ function RevisionsTable({ message }: { readonly message: MessageDetail }): React
           <TextValue value={row.sender?.display_name ?? null} />
           {row.sender === null ? null : (
             <CopyableValue
-              label={t(row.sender.telegram_type === 'sender_chat' ? 'common.telegramChatId' : 'common.telegramUserId')}
-              value={row.sender.telegram_id}
+              label={t(senderIdLabelKey(message.chat.host_kind, row.sender.telegram_type))}
+              value={senderHostId(row.sender)}
             />
           )}
         </div>

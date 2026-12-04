@@ -62,6 +62,7 @@ export const layout: typeof layoutEn = {
     media: '媒体',
     agentSetup: '机器人',
     telegram: 'Telegram',
+    discord: 'Discord',
     system: '系统',
   },
   nav: {
@@ -91,6 +92,7 @@ export const layout: typeof layoutEn = {
     searchSettings: '网络搜索',
     mcpServers: 'MCP 服务器',
     telegram: 'Telegram',
+    discord: 'Discord',
     chats: '会话',
     prompts: '提示词',
     harness: '运行参数',
@@ -127,6 +129,7 @@ export const layout: typeof layoutEn = {
     all: '全部',
     chat: '会话',
     chatNameOrId: '会话名称或 ID',
+    host: '来源',
     chatIdRequired: '请从列表中选择会话，或输入数字会话 ID',
     clearChatFilter: '清除会话筛选',
     tree: '树形',

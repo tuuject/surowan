@@ -41,6 +41,8 @@ export const warnings = {
     openSettings: 'Open settings',
     openMcpServers: 'Open MCP servers',
     openTelegram: 'Open Telegram settings',
+    openDiscord: 'Open Discord settings',
+    openHarness: 'Open run settings',
     openApiKeys: 'Open API keys',
   },
   codes: {
@@ -80,6 +82,32 @@ export const warnings = {
         token_unreadable:
           'The configured token source could not be read. Check the saved token, environment variable or command it points to.',
       },
+    },
+    discord_network_error: {
+      title: 'Could not connect to Discord',
+      body: 'The bot keeps retrying. It reconnects automatically once Discord is reachable.',
+    },
+    discord_config_error: {
+      title: 'Discord configuration error',
+      unauthorized: 'Your Discord token has been revoked or is invalid',
+      token_unreadable: 'The Discord token could not be read',
+      intent_missing: 'Message Content Intent is off for the Discord application',
+      gateway_refused: 'Discord refused the bot’s session',
+      body: {
+        unknown: 'Discord cannot start with the current token configuration.',
+        unauthorized:
+          'Reset the token on the Bot page of the application in the Discord Developer Portal, then save the new one on the Discord page.',
+        token_unreadable:
+          'The configured token source could not be read. Check the saved token, environment variable or command it points to.',
+        intent_missing:
+          'Switch on Message Content Intent under Privileged Gateway Intents on the Bot page of the application in the Discord Developer Portal, then save the token again on the Discord page.',
+        gateway_refused:
+          'Discord closed the session over its sharding, API version or intent settings (close code 4010 to 4013). Check the application in the Discord Developer Portal, then save the token again on the Discord page.',
+      },
+    },
+    discord_send_max_text_length: {
+      title: 'The send length limit is above what Discord accepts',
+      body: 'The message length limit is {{configured}}, but Discord accepts at most {{limit}} characters, so longer messages are refused on Discord. Telegram keeps using the configured value.',
     },
     api_key_invalid_permissions: {
       title: 'API keys with invalid permissions',

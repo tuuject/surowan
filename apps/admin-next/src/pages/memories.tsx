@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import {
   ChatFilter,
   ConfirmDialog,
+  HostSelectField,
   ListPageHeader,
   ListSearchForm,
   QuerySelectField,
@@ -16,6 +17,7 @@ import {
 import type { MemoryDraft, MemoryEntry, MemoryUpdate } from '@/lib/api/memories.ts';
 import { createMemory, deleteMemory, updateMemory } from '@/lib/api/memories.ts';
 import { errorMessage } from '@/lib/errors';
+import { parseChatRefValue } from '@/lib/host';
 import { chatQuery, optionalQuery, useListQuery } from '@/lib/list-query';
 import { daysToTtlSeconds, editTtlDays, editTtlSeconds } from '@/lib/memory-ttl';
 import { memoriesQuery } from '@/lib/queries';
@@ -25,14 +27,17 @@ import { MemoryFormDialog, MemoryViewDialog } from './memories-dialogs.tsx';
 import { EMPTY_FORM, type MemoryFormErrors, type MemoryFormValues, validateMemoryForm } from './memories-form.ts';
 import { MEMORY_STATES, STATE_LABEL_KEYS } from './memories-status.tsx';
 
-const EMPTY_FILTERS = { state: '', chat: '' };
+const EMPTY_FILTERS = { state: '', chat: '', host: '' };
 
 export default function MemoriesPage(): ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const query = useListQuery(EMPTY_FILTERS);
-  const { state, chat } = query.value;
-  const filters = useMemo(() => ({ state: optionalQuery(state), chat: chatQuery(chat) }), [state, chat]);
+  const { state, chat, host } = query.value;
+  const filters = useMemo(
+    () => ({ state: optionalQuery(state), chat: chatQuery(chat), host: optionalQuery(host) }),
+    [state, chat, host],
+  );
 
   // Each dialog keeps `open` apart from the data it shows, so closing never blanks it mid-fade.
   const [formOpen, setFormOpen] = useState(false);
@@ -52,8 +57,11 @@ export default function MemoriesPage(): ReactElement {
   const create = useMutation({
     mutationFn: (values: MemoryFormValues) => {
       const ttlSeconds = daysToTtlSeconds(values.ttl_days.trim().length === 0 ? undefined : Number(values.ttl_days));
+      // The form carries the chat as one `host:id` value, so a Discord channel and a Telegram chat of the same digits differ.
+      const target = parseChatRefValue(values.chat_id);
       const draft: MemoryDraft = {
-        chat_id: values.chat_id,
+        ...(target === null ? {} : { host_kind: target.host }),
+        chat_id: target === null ? values.chat_id : target.chat,
         summary: values.summary.trim(),
         detail: values.detail,
         ...(ttlSeconds === undefined ? {} : { ttl_seconds: ttlSeconds }),
@@ -149,7 +157,8 @@ export default function MemoriesPage(): ReactElement {
       <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply}>
         {({ draft, change }) => (
           <>
-            <ChatFilter value={draft.chat} onChange={(chat) => change({ chat })} />
+            <HostSelectField value={draft.host} onChange={(host) => change({ host, chat: '' })} />
+            <ChatFilter value={draft.chat} host={draft.host} onChange={(chat) => change({ chat })} />
             <QuerySelectField
               label={t('pages.memories.filterState')}
               value={draft.state}

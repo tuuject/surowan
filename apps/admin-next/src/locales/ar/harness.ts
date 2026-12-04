@@ -71,7 +71,7 @@ export const harness: CompleteCatalog<typeof harnessEn> = {
     },
     send_max_text_length: {
       label: 'أقصى طول للنص',
-      description: 'أطول نص لرسالة واحدة، بالأحرف (1–4096).',
+      description: 'أطول نص لرسالة واحدة، بالأحرف (1–4096). يقبل Discord 2000 حرف على الأكثر.',
     },
     send_disallow_blank_lines: {
       label: 'منع الأسطر الفارغة',

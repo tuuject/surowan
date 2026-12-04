@@ -6,6 +6,8 @@
  */
 
 export { TechText } from './bidi-text';
+export { ChatLabel } from './chat-label';
+export { HostTabs } from './host-tabs';
 export { type ChartDatum, ChartPanel, type ChartSeries, TimeSeriesChart } from './chart-card';
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog';
 export { CopyableIdentity, IdentityText } from './copyable-identity';
@@ -29,6 +31,7 @@ export { PasskeysCard } from './passkeys-card';
 export { PrivateReasoningTag } from './private-reasoning';
 export {
   ChatFilter,
+  HostSelectField,
   ListSearchForm,
   type QueryFormValues,
   QuerySelectField,

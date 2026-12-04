@@ -67,6 +67,7 @@ export const layout = {
     media: 'Media',
     agentSetup: 'Agent setup',
     telegram: 'Telegram',
+    discord: 'Discord',
     system: 'System',
   },
   nav: {
@@ -96,6 +97,7 @@ export const layout = {
     searchSettings: 'Web search',
     mcpServers: 'MCP servers',
     telegram: 'Telegram',
+    discord: 'Discord',
     chats: 'Chats',
     prompts: 'Prompts',
     harness: 'Harness tuning',
@@ -132,6 +134,7 @@ export const layout = {
     all: 'All',
     chat: 'Chat',
     chatNameOrId: 'Chat name or ID',
+    host: 'Host',
     chatIdRequired: 'Pick a chat from the list or enter its numeric ID',
     clearChatFilter: 'Clear chat filter',
     tree: 'Tree',

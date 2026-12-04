@@ -4,6 +4,7 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  ChatLabel,
   type ColumnSpec,
   DetailError,
   DetailSkeleton,
@@ -25,6 +26,7 @@ import type {
   ConversationContextRefEntry,
 } from '@/lib/api/contexts.ts';
 import { formatNumber, kindLabel, roleLabel } from '@/lib/format';
+import { hostChatId } from '@/lib/host';
 import { conversationContextQuery } from '@/lib/queries';
 
 function RoleBadge({ role }: { readonly role: string }): ReactElement {
@@ -217,9 +219,9 @@ export function ContextDetailView({ id }: { readonly id: string }): ReactElement
               },
               {
                 label: t('invocations.contextDetail.kv.chat'),
-                value: <TextValue value={data.chat_title ?? data.telegram_chat_id} />,
+                value: <ChatLabel chat={{ ...data, title: data.chat_title }} />,
               },
-              { label: t('invocations.contextDetail.kv.chatId'), value: <MonoValue value={data.telegram_chat_id} /> },
+              { label: t('invocations.contextDetail.kv.chatId'), value: <MonoValue value={hostChatId(data)} /> },
               { label: t('invocations.contextDetail.kv.chatType'), value: <TextValue value={data.chat_type} /> },
               { label: t('invocations.contextDetail.kv.topic'), value: String(data.message_thread_id) },
               { label: t('invocations.contextDetail.kv.sendsTotal'), value: formatNumber(data.send_count_total) },

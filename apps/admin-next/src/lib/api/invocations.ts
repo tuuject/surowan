@@ -1,13 +1,17 @@
 import type { ContextMessageEntry } from './contexts.ts';
+import type { HostKind } from '../host.ts';
 import { call, type ListFilters, listPath, type Page } from './core.ts';
 
 /**
  * The chat an invocation ran in. Each host fills only its own identity: a
- * Telegram chat its `telegram_chat_id`, a Playground room its `room_id`.
+ * Telegram chat its `telegram_chat_id`, a Discord channel its `host_chat_id`,
+ * a Playground room its `room_id`.
  */
 export interface InvocationChatSummary {
-  readonly host_kind: 'telegram' | 'playground';
+  readonly host_kind: HostKind;
   readonly telegram_chat_id: string | null;
+  /** Present on Discord chats only; Telegram's wire shape is unchanged. */
+  readonly host_chat_id?: string | null;
   readonly room_id: string | null;
   readonly type: string;
   readonly title: string | null;
@@ -116,6 +120,10 @@ export interface TelegramSendEntry {
   readonly telegram_message_id: string | null;
   /** The room's message sequence of a Playground delivery; null on Telegram. */
   readonly room_seq: string | null;
+  /** A host with its own numbering (Discord) reports the message's number here; the two fields above stay null. */
+  readonly message_no?: string | null;
+  /** The Snowflake behind a Discord message number, when it is recorded. */
+  readonly discord_message_id?: string | null;
   readonly error_code: string | null;
   readonly created_at: string;
   readonly finished_at: string | null;

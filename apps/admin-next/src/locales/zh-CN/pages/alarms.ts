@@ -8,7 +8,7 @@ export const alarms: typeof alarmsEn = {
   labelAlarmId: '提醒 ID',
   labelConversationId: '上下文 ID',
   labelScheduledUtc: '计划时间（UTC）',
-  labelTelegramChat: 'Telegram 会话与话题',
+  labelChat: '会话与话题',
   labelTargetUserId: '目标用户 ID',
   labelSummary: '摘要',
   labelCreated: '创建时间',

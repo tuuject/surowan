@@ -29,10 +29,6 @@ export const invocations: CompleteCatalog<typeof invocationsEn> = {
     statePlaceholder: 'الحالة',
     hostPlaceholder: 'المضيف',
     modelPlaceholder: 'النموذج',
-    hosts: {
-      telegram: 'Telegram',
-      playground: 'الملعب',
-    },
   },
   invocationDetail: {
     summary: 'الملخص',
@@ -139,6 +135,7 @@ export const invocations: CompleteCatalog<typeof invocationsEn> = {
       noContent: 'لم يُسجّل أي محتوى للإرسال',
       replyTo: 'رد على رسالة Telegram {{id}}',
       replyToRoom: 'رد على رسالة الغرفة #{{id}}',
+      replyToMessage: 'رد على الرسالة #{{id}}',
       messageLabel: 'الرسالة {{id}}',
       roomMessageLabel: 'رسالة الغرفة #{{id}}',
     },
@@ -219,6 +216,7 @@ export const invocations: CompleteCatalog<typeof invocationsEn> = {
       state: 'الحالة',
       telegramMessage: 'رسالة Telegram',
       roomMessage: 'رسالة الغرفة',
+      message: 'الرسالة',
       toolCall: 'استدعاء الأداة',
       error: 'الخطأ',
       created: 'أُنشئ',
@@ -249,6 +247,7 @@ export const invocations: CompleteCatalog<typeof invocationsEn> = {
       revisions: 'المراجعات',
       media: 'الوسائط',
       telegramId: 'معرّف رسالة Telegram',
+      messageNo: 'رقم الرسالة',
       received: 'استُلمت',
     },
     searchPlaceholder: 'ابحث في النص أو التعليق',
@@ -267,6 +266,8 @@ export const invocations: CompleteCatalog<typeof invocationsEn> = {
     no: 'لا',
     kv: {
       telegramMessageId: 'معرّف رسالة Telegram',
+      messageNo: 'رقم الرسالة',
+      discordMessageId: 'معرّف رسالة Discord',
       chat: 'المحادثة',
       chatId: 'معرّف المحادثة',
       chatType: 'نوع المحادثة',

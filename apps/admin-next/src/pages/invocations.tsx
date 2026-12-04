@@ -3,6 +3,7 @@ import { type ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChatFilter,
+  ChatLabel,
   type ColumnSpec,
   ListPageHeader,
   ListSearchForm,
@@ -11,12 +12,12 @@ import {
   SnapshotList,
   StateBadge,
   TableShell,
-  TechText,
   TimeText,
 } from '@/components/business';
 import { AutoRefreshSwitch } from '@/components/invocations/auto-refresh-switch';
 import { AppLink } from '@/components/router-links';
 import type { InvocationListItem } from '@/lib/api/invocations.ts';
+import { HOST_KINDS, hostName } from '@/lib/host';
 import { formatCost, formatNumber, stateLabel } from '@/lib/format';
 import { chatQuery, optionalQuery, useListQuery } from '@/lib/list-query';
 import { invocationsQuery } from '@/lib/queries';
@@ -31,7 +32,6 @@ const INVOCATION_STATES = [
   'skipped_budget',
 ] as const;
 
-const INVOCATION_HOSTS = ['telegram', 'playground'] as const;
 const EMPTY_FILTERS = { state: '', host: '', chat: '', model: '' };
 
 export default function InvocationsPage(): ReactElement {
@@ -71,11 +71,10 @@ export default function InvocationsPage(): ReactElement {
       title: t('invocations.invocations.columns.chat'),
       render: (row) => (
         <div className={css({ minWidth: '0' })}>
-          <div dir="auto" className={css({ truncate: true })}>
-            {row.chat.title ?? <TechText>{row.chat.telegram_chat_id ?? row.chat.room_id}</TechText>}
+          <div className={css({ truncate: true })}>
+            <ChatLabel chat={row.chat} />
           </div>
           <div className={css({ display: 'flex', gap: '2', textStyle: 'small', color: 'text-muted' })}>
-            {row.chat.host_kind === 'playground' ? <span>{t('invocations.invocations.hosts.playground')}</span> : null}
             <span>{row.chat.type}</span>
             {row.chat.message_thread_id === 0 ? null : (
               <span>{t('invocations.invocations.topicLabel', { id: row.chat.message_thread_id })}</span>
@@ -157,9 +156,9 @@ export default function InvocationsPage(): ReactElement {
               label={t('invocations.invocations.hostPlaceholder')}
               value={draft.host}
               onChange={(host) => change({ host })}
-              options={INVOCATION_HOSTS.map((value) => ({ value, label: t(`invocations.invocations.hosts.${value}`) }))}
+              options={HOST_KINDS.map((value) => ({ value, label: hostName(value) }))}
             />
-            <ChatFilter value={draft.chat} onChange={(chat) => change({ chat })} />
+            <ChatFilter value={draft.chat} host={draft.host} onChange={(chat) => change({ chat })} />
             <QueryTextField
               label={t('invocations.invocations.modelPlaceholder')}
               value={draft.model}

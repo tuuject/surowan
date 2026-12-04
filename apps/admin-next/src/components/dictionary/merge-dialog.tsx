@@ -18,6 +18,8 @@ import type {
   DictionaryScope,
 } from '@/lib/api/dictionary.ts';
 import { mergeDictionaryEntries, previewDictionaryMerge } from '@/lib/api/dictionary.ts';
+import type { ChatRef } from '@/lib/host.ts';
+import { hostPrefix } from '@/lib/host.ts';
 import { dictionaryErrorMessage } from '@/lib/dictionary.ts';
 import { toast } from '@/lib/toast.ts';
 
@@ -40,7 +42,7 @@ export function MergeDialog({
   entries,
   chats,
   defaultScope,
-  defaultChatId,
+  defaultChat,
   onMerged,
 }: {
   readonly open: boolean;
@@ -48,7 +50,7 @@ export function MergeDialog({
   readonly entries: readonly DictionaryEntry[];
   readonly chats: readonly DictionaryChatOption[];
   readonly defaultScope: DictionaryScope;
-  readonly defaultChatId: string | null;
+  readonly defaultChat: ChatRef | null;
   readonly onMerged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -58,7 +60,7 @@ export function MergeDialog({
   const [definition, setDefinition] = useState('');
   const [aliases, setAliases] = useState<readonly string[]>([]);
   const [scope, setScope] = useState<DictionaryScope>(defaultScope);
-  const [chatId, setChatId] = useState<string | null>(defaultChatId);
+  const [chat, setChat] = useState<ChatRef | null>(defaultChat);
   const [deleteSources, setDeleteSources] = useState(false);
 
   const [saveError, setSaveError] = useState<unknown>(null);
@@ -95,7 +97,8 @@ export function MergeDialog({
           definition: definition.trim(),
           aliases,
           scope,
-          chat_id: scope === 'global' ? null : chatId,
+          host_kind: scope === 'global' ? null : (chat?.host ?? null),
+          chat_id: scope === 'global' ? null : (chat?.chat ?? null),
           enabled: true,
         },
         sources: preview.sources.map((source) => ({ id: source.id, revision: source.revision })),
@@ -120,7 +123,7 @@ export function MergeDialog({
 
   const preview = step.kind === 'ready' ? step.preview : null;
   const canSave = preview !== null && term.trim().length > 0 && definition.trim().length > 0;
-  const scopeReady = scope === 'global' || (chatId !== null && chatId.length > 0);
+  const scopeReady = scope === 'global' || (chat !== null && chat.chat.length > 0);
 
   // Base UI keeps the popup mounted while it fades out, so this component and
   // the last suggestion outlive a session. They are replaced on the open edge —
@@ -138,7 +141,7 @@ export function MergeDialog({
       setDefinition('');
       setAliases([]);
       setScope(defaultScope);
-      setChatId(defaultChatId);
+      setChat(defaultChat);
       setDeleteSources(false);
     }
   }
@@ -212,7 +215,7 @@ export function MergeDialog({
                 <span className={css({ textStyle: 'small', color: 'text-muted', display: 'block' })}>
                   {entry.scope === 'global'
                     ? t('dictionary.page.globalBadge')
-                    : `${t('dictionary.page.groupBadge')} ${entry.chat_id ?? ''}`}
+                    : `${t('dictionary.page.groupBadge')} ${entry.host_kind === null ? '' : hostPrefix(entry.host_kind)} ${entry.chat_id ?? ''}`}
                 </span>
               </li>
             ))}
@@ -263,11 +266,11 @@ export function MergeDialog({
             <ScopePicker
               label={t('dictionary.merge.targetScopeLabel')}
               scope={scope}
-              chatId={chatId}
+              chat={chat}
               chats={chats}
-              onChange={(nextScope, nextChatId) => {
+              onChange={(nextScope, nextChat) => {
                 setScope(nextScope);
-                setChatId(nextChatId);
+                setChat(nextChat);
               }}
             />
             <Checkbox

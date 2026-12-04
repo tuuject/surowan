@@ -8,6 +8,7 @@ import { sizes } from '@tuuject/koi-tokens/dimensions';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
+  ChatLabel,
   type ColumnSpec,
   ConfirmDialog,
   ListPageHeader,
@@ -20,7 +21,8 @@ import {
 } from '@/components/business';
 import { ForwardIcon } from '@/components/icons';
 import { AppLink } from '@/components/router-links';
-import { TelegramStatusBadge, TelegramStatusReason, telegramBotLabel } from '@/components/telegram/telegram-status.tsx';
+import { DiscordStatusReason } from '@/components/discord/discord-status.tsx';
+import { botLabel, ConnectionStatusBadge, TelegramStatusReason } from '@/components/telegram/telegram-status.tsx';
 import { WarningCard } from '@/components/warnings/warning-card';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
 import type { InvocationListItem } from '@/lib/api/invocations.ts';
@@ -30,7 +32,8 @@ import type { EventWarning } from '@/lib/api/warnings.ts';
 import { markWarningRead } from '@/lib/api/warnings.ts';
 import { errorMessage } from '@/lib/errors';
 import { formatNumber, formatTime } from '@/lib/format';
-import { overviewQuery, telegramQuery, warningsSummaryQuery } from '@/lib/queries';
+import { hostChatKey } from '@/lib/host';
+import { discordQuery, overviewQuery, telegramQuery, warningsSummaryQuery } from '@/lib/queries';
 import { toast } from '@/lib/toast.ts';
 
 function SleepBadge({ sleeping }: { readonly sleeping: boolean }): ReactElement {
@@ -110,6 +113,8 @@ export default function OverviewPage(): ReactElement {
   const overview = useQuery(overviewQuery);
   const warnings = useQuery(warningsSummaryQuery);
   const telegram = useQuery(telegramQuery);
+  // A deployment that cannot answer (no config reloader) simply has no Discord row.
+  const discord = useQuery({ ...discordQuery, retry: false });
   const recent = useQuery({
     queryKey: ['invocations', 'recent', 5],
     queryFn: () => listInvocations({ limit: 5 }),
@@ -179,8 +184,8 @@ export default function OverviewPage(): ReactElement {
       title: t('invocations.invocations.columns.chat'),
       render: (row) => (
         <div className={css({ minWidth: '0' })}>
-          <div dir="auto" className={css({ truncate: true })}>
-            {row.chat.title ?? <TechText>{row.chat.telegram_chat_id ?? row.chat.room_id}</TechText>}
+          <div className={css({ truncate: true })}>
+            <ChatLabel chat={row.chat} />
           </div>
           {/* The type line is one word ("supergroup"): truncate it like the title above instead of
               letting the narrow card push it into the next column. */}
@@ -402,14 +407,32 @@ export default function OverviewPage(): ReactElement {
                   </span>
                 ) : (
                   <div className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2' })}>
-                    <TelegramStatusBadge state={telegram.data.status} />
+                    <ConnectionStatusBadge state={telegram.data.status} />
                     <TelegramStatusReason state={telegram.data.status} />
                     {telegram.data.status.bot === undefined ? null : (
-                      <MonoValue value={telegramBotLabel(telegram.data.status.bot)} />
+                      <MonoValue value={botLabel(telegram.data.status.bot)} />
                     )}
                   </div>
                 )}
               </dd>
+              {/* Discord is optional: its row appears once the deployment has a Discord section. */}
+              {discord.data === undefined ||
+              !(discord.data.discord_section_present || discord.data.status.status !== 'disabled') ? null : (
+                <>
+                  <dt className={css({ color: 'text-muted', whiteSpace: 'nowrap' })}>
+                    {t('pages.overview.fieldDiscord')}
+                  </dt>
+                  <dd className={css({ margin: '0', minWidth: '0' })}>
+                    <div className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2' })}>
+                      <ConnectionStatusBadge state={discord.data.status} />
+                      <DiscordStatusReason state={discord.data.status} />
+                      {discord.data.status.bot === undefined ? null : (
+                        <MonoValue value={botLabel(discord.data.status.bot)} />
+                      )}
+                    </div>
+                  </dd>
+                </>
+              )}
               <dt className={css({ color: 'text-muted', whiteSpace: 'nowrap' })}>{t('pages.overview.adminPauses')}</dt>
               <dd className={css({ margin: '0', minWidth: '0' })}>
                 {data.runtime_status.paused_chats.length === 0 ? (
@@ -417,9 +440,14 @@ export default function OverviewPage(): ReactElement {
                 ) : (
                   <ul className={css({ display: 'flex', flexDirection: 'column', gap: '2' })}>
                     {data.runtime_status.paused_chats.map((chat) => (
-                      <li key={chat.telegram_chat_id}>
+                      <li key={hostChatKey(chat)}>
                         <div>
-                          {chat.title ?? (chat.username === null ? chat.telegram_chat_id : `@${chat.username}`)}
+                          <ChatLabel
+                            chat={{
+                              ...chat,
+                              title: chat.title ?? (chat.username === null ? null : `@${chat.username}`),
+                            }}
+                          />
                         </div>
                         <div className={css({ textStyle: 'small', color: 'text-muted' })}>
                           <Trans

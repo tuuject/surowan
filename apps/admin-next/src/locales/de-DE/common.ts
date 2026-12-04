@@ -31,6 +31,8 @@ export const common: Catalog<typeof commonEn> = {
   telegramUserId: 'Telegram-Benutzer-ID',
   telegramChatId: 'Telegram-Chat-ID',
   telegramSenderId: 'Telegram-Absender-ID',
+  discordUserId: 'Discord-Benutzer-ID',
+  discordSenderId: 'Discord-Absender-ID',
   copyValue: '{{label}} {{value}} kopieren',
   copied: 'In die Zwischenablage kopiert',
   copyFailed: 'Kopieren fehlgeschlagen. ID auswählen und manuell kopieren.',

@@ -1,3 +1,4 @@
+import type { HostKind } from '../host.ts';
 import { call } from './core.ts';
 
 export interface LabelCount {
@@ -23,7 +24,9 @@ export interface WakeResult {
 }
 
 export interface PausedChat {
-  readonly telegram_chat_id: string;
+  readonly host_kind: HostKind;
+  readonly telegram_chat_id: string | null;
+  readonly host_chat_id: string | null;
   readonly type: string;
   readonly title: string | null;
   readonly username: string | null;

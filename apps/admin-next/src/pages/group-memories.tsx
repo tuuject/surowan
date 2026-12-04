@@ -9,15 +9,16 @@ import { type ReactElement, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChatFilter,
+  ChatLabel,
   type ColumnSpec,
   ConfirmDialog,
+  HostSelectField,
   ListPageHeader,
   ListSearchForm,
   QueryTextField,
   RowActions,
   SnapshotList,
   TableShell,
-  TechText,
   TimeText,
 } from '@/components/business';
 import { GroupMemoryProgressPanel } from '@/components/group-memories/progress-panel';
@@ -30,16 +31,21 @@ import { groupMemoriesQuery } from '@/lib/queries';
 import { toast } from '@/lib/toast.ts';
 
 const SUMMARY_MAX_LENGTH = 200;
-const EMPTY_FILTERS = { chat: '', day: '', search: '' };
+const EMPTY_FILTERS = { chat: '', host: '', day: '', search: '' };
 
 export default function GroupMemoriesPage(): ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const query = useListQuery(EMPTY_FILTERS);
-  const { chat, day, search } = query.value;
+  const { chat, host, day, search } = query.value;
   const filters = useMemo(
-    () => ({ chat: chatQuery(chat), day: optionalQuery(day), search: optionalQuery(search) }),
-    [chat, day, search],
+    () => ({
+      chat: chatQuery(chat),
+      host: optionalQuery(host),
+      day: optionalQuery(day),
+      search: optionalQuery(search),
+    }),
+    [chat, host, day, search],
   );
   // Each dialog keeps `open` apart from its entry, so closing never blanks the content mid-fade.
   const [editing, setEditing] = useState<GroupMemoryEntry | null>(null);
@@ -90,10 +96,10 @@ export default function GroupMemoriesPage(): ReactElement {
       width: 200,
       render: (row) => (
         <div className={css({ minWidth: '0' })}>
-          <div dir="auto" className={css({ truncate: true })}>
-            {row.chat.title ?? <TechText>{row.chat.telegram_chat_id}</TechText>}
+          <div className={css({ truncate: true })}>
+            <ChatLabel chat={row.chat} />
           </div>
-          <div className={css({ textStyle: 'small', color: 'text-muted' })}>{row.chat.telegram_chat_id}</div>
+          <div className={css({ textStyle: 'small', color: 'text-muted' })}>{row.chat.host_chat_id}</div>
         </div>
       ),
     },
@@ -177,7 +183,8 @@ export default function GroupMemoriesPage(): ReactElement {
       <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply}>
         {({ draft, change }) => (
           <>
-            <ChatFilter value={draft.chat} onChange={(chat) => change({ chat })} />
+            <HostSelectField showAll value={draft.host} onChange={(host) => change({ host, chat: '' })} />
+            <ChatFilter value={draft.chat} host={draft.host} onChange={(chat) => change({ chat })} />
             <QueryTextField
               label={t('pages.groupMemories.searchPlaceholder')}
               value={draft.search}

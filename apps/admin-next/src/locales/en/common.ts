@@ -33,6 +33,8 @@ export const common = {
   telegramUserId: 'Telegram user ID',
   telegramChatId: 'Telegram chat ID',
   telegramSenderId: 'Telegram sender ID',
+  discordUserId: 'Discord user ID',
+  discordSenderId: 'Discord sender ID',
   copyValue: 'Copy {{label}} {{value}}',
   copied: 'Copied to clipboard',
   copyFailed: 'Copy failed. Select the ID and copy it manually.',

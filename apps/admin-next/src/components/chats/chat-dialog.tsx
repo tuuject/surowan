@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { thinkingLevelLabel } from '@/lib/format';
 import type { ChatEntry, ChatSettings, ChatsView } from '@/lib/api/chats.ts';
 import { createChat, updateChat } from '@/lib/api/chats.ts';
+import type { ChatHost } from '@/lib/host.ts';
 import { ModelSwitchConfirmDialog } from '@/components/models/model-switch-confirm-dialog';
 import type { ThinkingLevel } from '@/lib/api/models.ts';
 import { errorMessage } from '@/lib/errors';
@@ -27,6 +28,15 @@ function validId(value: string, positive = false): boolean {
     BigInt(value) <= 9007199254740991n &&
     BigInt(value) >= -9007199254740991n
   );
+}
+
+/** A Discord Snowflake is 17 to 19 digits and stays a string: it is compared as a BigInt, never read as a number. */
+function validSnowflake(value: string): boolean {
+  return /^[1-9][0-9]{16,18}$/.test(value);
+}
+
+function validChatId(host: ChatHost, value: string): boolean {
+  return host === 'discord' ? validSnowflake(value) : validId(value);
 }
 
 export interface ChatDialogProps {
@@ -102,6 +112,7 @@ function ChatForm({
 }): ReactElement {
   const { t } = useTranslation();
   const write = useProviderWrite();
+  const host = view.host_kind;
   const [id, setId] = useState(chat?.id ?? '');
   const [topics, setTopics] = useState(chat?.saved?.topic_ids?.join(', ') ?? '');
   const saved = chat?.saved ?? null;
@@ -125,8 +136,13 @@ function ChatForm({
   const save = useMutation({
     mutationFn: ({ settings, abortRunning }: { settings: ChatSettings; abortRunning?: boolean }) =>
       chat === null
-        ? createChat({ id: id.trim(), ...settings }, view.revision)
-        : updateChat(chat.id, abortRunning === true ? { ...settings, abort_running: true } : settings, view.revision),
+        ? createChat(host, { id: id.trim(), ...settings }, view.revision)
+        : updateChat(
+            host,
+            chat.id,
+            abortRunning === true ? { ...settings, abort_running: true } : settings,
+            view.revision,
+          ),
     onMutate: () => onPendingChange(true),
     onSuccess: (result) => {
       setInUseOpen(false);
@@ -154,11 +170,12 @@ function ChatForm({
     onSettled: () => onPendingChange(false),
   });
   const submit = (): void => {
-    if (!validId(id.trim())) {
-      setValidation(t('pages.chats.invalidChatId'));
+    if (!validChatId(host, id.trim())) {
+      setValidation(host === 'discord' ? t('pages.chats.invalidDiscordChatId') : t('pages.chats.invalidChatId'));
       return;
     }
-    const topicIds = topics.trim().length === 0 ? null : topics.trim().split(/[\s,]+/);
+    // A Discord channel has no Topics: its form has no such field and sends none.
+    const topicIds = host === 'discord' || topics.trim().length === 0 ? null : topics.trim().split(/[\s,]+/);
     if (
       topicIds !== null &&
       (topicIds.some((topic) => !validId(topic, true)) || new Set(topicIds).size !== topicIds.length)
@@ -184,7 +201,7 @@ function ChatForm({
     setValidation(null);
     save.mutate({
       settings: {
-        topic_ids: topicIds,
+        ...(host === 'discord' ? {} : { topic_ids: topicIds }),
         provider: override?.provider ?? null,
         model: override?.model ?? null,
         thinking_level: thinking === 'inherit' ? null : thinking,
@@ -204,23 +221,30 @@ function ChatForm({
         disabled={save.isPending}
         className={css({ minInlineSize: '0', '& > :not(:last-child)': { marginBlockEnd: '5' } })}
       >
-        <Field label={t('pages.chats.chatIdLabel')} help={t('pages.chats.chatIdHint')}>
+        <Field
+          label={host === 'discord' ? t('pages.chats.discordChatIdLabel') : t('pages.chats.chatIdLabel')}
+          help={host === 'discord' ? t('pages.chats.discordChatIdHint') : t('pages.chats.chatIdHint')}
+        >
           <Input
             value={id}
             readOnly={chat !== null}
-            placeholder={t('pages.chats.chatIdPlaceholder')}
+            placeholder={
+              host === 'discord' ? t('pages.chats.discordChatIdPlaceholder') : t('pages.chats.chatIdPlaceholder')
+            }
             onChange={(event) => setId(event.target.value)}
             dir="ltr"
           />
         </Field>
-        <Field label={t('pages.chats.topicIdsLabel')} help={t('pages.chats.topicIdsHint')}>
-          <Input
-            value={topics}
-            placeholder={t('pages.chats.allTopics')}
-            onChange={(event) => setTopics(event.target.value)}
-            dir="ltr"
-          />
-        </Field>
+        {host === 'discord' ? null : (
+          <Field label={t('pages.chats.topicIdsLabel')} help={t('pages.chats.topicIdsHint')}>
+            <Input
+              value={topics}
+              placeholder={t('pages.chats.allTopics')}
+              onChange={(event) => setTopics(event.target.value)}
+              dir="ltr"
+            />
+          </Field>
+        )}
         <Field label={t('pages.chats.agentModelLabel')} help={t('pages.chats.modelHint')}>
           <Select
             value={model}

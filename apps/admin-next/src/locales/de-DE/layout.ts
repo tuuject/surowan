@@ -65,6 +65,7 @@ export const layout: Catalog<typeof layoutEn> = {
     media: 'Medien',
     agentSetup: 'Agent-Einrichtung',
     telegram: 'Telegram',
+    discord: 'Discord',
     system: 'System',
   },
   nav: {
@@ -94,6 +95,7 @@ export const layout: Catalog<typeof layoutEn> = {
     searchSettings: 'Websuche',
     mcpServers: 'MCP-Server',
     telegram: 'Telegram',
+    discord: 'Discord',
     chats: 'Chats',
     prompts: 'Prompts',
     harness: 'Harness-Parameter',
@@ -130,6 +132,7 @@ export const layout: Catalog<typeof layoutEn> = {
     all: 'Alle',
     chat: 'Chat',
     chatNameOrId: 'Chat-Name oder ID',
+    host: 'Host',
     chatIdRequired: 'Chat aus der Liste wählen oder die numerische ID eingeben',
     clearChatFilter: 'Chat-Filter löschen',
     tree: 'Baum',

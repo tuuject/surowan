@@ -10,7 +10,9 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListFilterCard } from '@/components/business/list-page';
 import { ResetIcon } from '@/components/icons';
+import { CHAT_HOSTS, type ChatHost, chatLabelText, hostName } from '@/lib/host';
 import { memoryChatsQuery } from '@/lib/queries';
+import { useDiscordInUse } from '@/lib/use-hosts';
 
 export type QueryFormValues = Record<string, string>;
 
@@ -215,17 +217,66 @@ export function QuerySelectField({
   );
 }
 
-/** A draft-only native combobox; selecting a suggestion never applies the query. */
-export function ChatFilter({
+/**
+ * The platform a filter reads its chat ids under. Telegram's lists default to
+ * Telegram, so the field is empty for it: a link made before a second platform
+ * existed keeps its meaning, and only Discord names itself in the URL.
+ */
+export function chatHostOf(value: string): ChatHost {
+  return value === 'discord' ? 'discord' : 'telegram';
+}
+
+/**
+ * The platform choice for a list that shows one platform at a time. It appears
+ * only once the deployment has a Discord section (or the URL already names
+ * Discord), so a Telegram-only panel looks as it always did. `showAll` is for a
+ * list that spans platforms, where an empty value means every one of them.
+ */
+export function HostSelectField({
   value,
   onChange,
+  showAll = false,
 }: {
   readonly value: string;
   readonly onChange: (value: string) => void;
+  readonly showAll?: boolean;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const discordInUse = useDiscordInUse();
+  if (!discordInUse && value !== 'discord') {
+    return null;
+  }
+  return (
+    <QuerySelectField
+      label={t('layout.business.host')}
+      value={value}
+      showAll={showAll}
+      onChange={onChange}
+      options={CHAT_HOSTS.map((host) => ({
+        value: host === 'telegram' && !showAll ? '' : host,
+        label: hostName(host),
+      }))}
+    />
+  );
+}
+
+/**
+ * A draft-only native combobox; selecting a suggestion never applies the query.
+ * It lists the chats of `host` (Telegram when empty): a chat id belongs to one
+ * platform, and the lists read `chat` under the `host` they are given.
+ */
+export function ChatFilter({
+  value,
+  onChange,
+  host = '',
+}: {
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly host?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const listId = useId();
-  const chats = useQuery(memoryChatsQuery);
+  const chats = useQuery(memoryChatsQuery(chatHostOf(host)));
   const label = t('layout.business.chat');
 
   return (
@@ -247,15 +298,19 @@ export function ChatFilter({
         dir="auto"
       />
       <datalist id={listId}>
-        {(chats.data?.items ?? []).map((chat) => (
-          <option
-            key={chat.telegram_chat_id}
-            value={chat.telegram_chat_id}
-            label={[chat.title ?? chat.telegram_chat_id, chat.type, chat.username === null ? null : `@${chat.username}`]
-              .filter((part) => part !== null)
-              .join(t('common.separator'))}
-          />
-        ))}
+        {(chats.data?.items ?? []).flatMap((chat) =>
+          chat.host_chat_id === null
+            ? []
+            : [
+                <option
+                  key={`${chat.host_kind}:${chat.host_chat_id}`}
+                  value={chat.host_chat_id}
+                  label={[chatLabelText(chat), chat.type, chat.username === null ? null : `@${chat.username}`]
+                    .filter((part) => part !== null)
+                    .join(t('common.separator'))}
+                />,
+              ],
+        )}
       </datalist>
     </Field>
   );

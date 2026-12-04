@@ -38,6 +38,8 @@ export const warnings: typeof warningsEn = {
     openSettings: '打开设置',
     openMcpServers: '打开 MCP 服务器',
     openTelegram: '打开 Telegram 设置',
+    openDiscord: '打开 Discord 设置',
+    openHarness: '打开运行参数',
     openApiKeys: '打开 API 密钥',
   },
   codes: {
@@ -76,6 +78,30 @@ export const warnings: typeof warningsEn = {
         conflict: '另一个进程正在用这个 Token 收消息。请停掉它，或换一个 Token。',
         token_unreadable: '无法读取配置的 Token 来源，请检查保存的 Token、环境变量或命令。',
       },
+    },
+    discord_network_error: {
+      title: '无法连接 Discord 服务器',
+      body: '机器人会持续重试，Discord 恢复可达后自动重新连接。',
+    },
+    discord_config_error: {
+      title: 'Discord 配置异常',
+      unauthorized: '你的 Discord Token 已被撤销或无效',
+      token_unreadable: '无法读取 Discord Token',
+      intent_missing: 'Discord 应用没有开启 Message Content Intent',
+      gateway_refused: 'Discord 拒绝了机器人的会话',
+      body: {
+        unknown: '当前的 Token 配置无法启动 Discord。',
+        unauthorized: '请到 Discord Developer Portal 里应用的 Bot 页面重置 Token，再在 Discord 页面保存新的 Token。',
+        token_unreadable: '无法读取已配置的 Token 来源。请检查已保存的 Token，或它指向的环境变量、命令。',
+        intent_missing:
+          '请到 Discord Developer Portal 里应用的 Bot 页面，在 Privileged Gateway Intents 下打开 Message Content Intent，再回到 Discord 页面重新保存一次 Token。',
+        gateway_refused:
+          'Discord 因分片、API 版本或 Intent 设置关闭了会话（关闭码 4010 到 4013）。请到 Discord Developer Portal 检查这个应用，再在 Discord 页面重新保存 Token。',
+      },
+    },
+    discord_send_max_text_length: {
+      title: '发送字数上限超过了 Discord 能接受的范围',
+      body: '消息字数上限设为 {{configured}}，但 Discord 最多接受 {{limit}} 个字符，更长的消息在 Discord 上会被拒绝。Telegram 仍按设置的值生效。',
     },
     api_key_invalid_permissions: {
       title: 'API 密钥权限无效',

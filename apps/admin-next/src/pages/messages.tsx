@@ -3,24 +3,26 @@ import { type ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChatFilter,
+  ChatLabel,
   type ColumnSpec,
   CopyableValue,
   ListPageHeader,
   ListSearchForm,
   QueryTextField,
   SnapshotList,
+  HostSelectField,
   TableShell,
-  TechText,
   TimeText,
   ToneBadge,
 } from '@/components/business';
 import { AppLink } from '@/components/router-links';
 import type { MessageListItem } from '@/lib/api/messages.ts';
 import { formatNumber, kindLabel } from '@/lib/format';
+import { senderHostId, senderIdLabelKey } from '@/lib/host';
 import { chatQuery, optionalQuery, useListQuery } from '@/lib/list-query';
 import { messagesQuery } from '@/lib/queries';
 
-const EMPTY_FILTERS = { search: '', chat: '' };
+const EMPTY_FILTERS = { search: '', chat: '', host: '' };
 
 /** Text or caption; non-text kinds carry a neutral kind badge so a sticker row isn't just a dash. */
 function MessageCell({ row }: { readonly row: MessageListItem }): ReactElement {
@@ -42,8 +44,13 @@ function MessageCell({ row }: { readonly row: MessageListItem }): ReactElement {
 export default function MessagesPage(): ReactElement {
   const { t } = useTranslation();
   const query = useListQuery(EMPTY_FILTERS);
-  const { search, chat } = query.value;
-  const filters = useMemo(() => ({ search: optionalQuery(search), chat: chatQuery(chat) }), [search, chat]);
+  const { search, chat, host } = query.value;
+  const filters = useMemo(
+    () => ({ search: optionalQuery(search), chat: chatQuery(chat), host: optionalQuery(host) }),
+    [search, chat, host],
+  );
+  // The list shows one platform at a time; Telegram's id column is its own message id, Discord's is the channel's number.
+  const discord = host === 'discord';
 
   const COLUMNS: readonly ColumnSpec<MessageListItem>[] = [
     {
@@ -62,8 +69,8 @@ export default function MessagesPage(): ReactElement {
       title: t('invocations.messages.columns.chat'),
       render: (row) => (
         <div className={css({ minWidth: '0' })}>
-          <div dir="auto" className={css({ truncate: true })}>
-            {row.chat.title ?? <TechText>{row.chat.telegram_chat_id}</TechText>}
+          <div className={css({ truncate: true })}>
+            <ChatLabel chat={row.chat} />
           </div>
           <div
             className={css({
@@ -102,8 +109,8 @@ export default function MessagesPage(): ReactElement {
               {row.sender.is_bot === true ? <ToneBadge tone="neutral">bot</ToneBadge> : null}
             </div>
             <CopyableValue
-              label={t(row.sender.telegram_type === 'sender_chat' ? 'common.telegramChatId' : 'common.telegramUserId')}
-              value={row.sender.telegram_id}
+              label={t(senderIdLabelKey(row.chat.host_kind, row.sender.telegram_type))}
+              value={senderHostId(row.sender)}
             />
           </div>
         ),
@@ -128,10 +135,10 @@ export default function MessagesPage(): ReactElement {
       render: (row) => formatNumber(row.media_count),
     },
     {
-      key: 'telegram_message_id',
-      title: t('invocations.messages.columns.telegramId'),
+      key: 'message_no',
+      title: discord ? t('invocations.messages.columns.messageNo') : t('invocations.messages.columns.telegramId'),
       width: 136,
-      render: (row) => row.telegram_message_id,
+      render: (row) => row.message_no,
     },
     {
       key: 'received_at',
@@ -153,7 +160,8 @@ export default function MessagesPage(): ReactElement {
               value={draft.search}
               onChange={(search) => change({ search })}
             />
-            <ChatFilter value={draft.chat} onChange={(chat) => change({ chat })} />
+            <HostSelectField value={draft.host} onChange={(host) => change({ host, chat: '' })} />
+            <ChatFilter value={draft.chat} host={draft.host} onChange={(chat) => change({ chat })} />
           </>
         )}
       </ListSearchForm>

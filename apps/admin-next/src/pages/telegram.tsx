@@ -4,7 +4,7 @@ import { Button } from '@tuuject/koi-react/button';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog, KvList, ListPageHeader, MonoValue, TimeText } from '@/components/business';
+import { ConfirmDialog, KvList, ListPageHeader, TimeText } from '@/components/business';
 import { Panel } from '@/components/layout/panel';
 import {
   initialSecretDraft,
@@ -13,28 +13,12 @@ import {
   secretValueOf,
 } from '@/components/secret-input/secret-field.tsx';
 import { BucketTimingPanel } from '@/components/telegram/bucket-timing.tsx';
-import { TelegramStatusBadge, TelegramStatusReason, telegramBotLabel } from '@/components/telegram/telegram-status.tsx';
-import type { TelegramConnectionState, TelegramView } from '@/lib/api/telegram.ts';
+import { BotIdentity, ConnectionStatusBadge, TelegramStatusReason } from '@/components/telegram/telegram-status.tsx';
+import type { TelegramView } from '@/lib/api/telegram.ts';
 import { putTelegram } from '@/lib/api/telegram.ts';
 import { errorMessage } from '@/lib/errors';
 import { keychainQuery, telegramQuery } from '@/lib/queries';
 import { toast } from '@/lib/toast.ts';
-
-function BotIdentity({ state }: { readonly state: TelegramConnectionState }): ReactElement {
-  const { t } = useTranslation();
-  const bot = state.bot;
-  if (bot === undefined) {
-    return <span className={css({ textStyle: 'body', color: 'text-muted' })}>{t('pages.telegram.noBot')}</span>;
-  }
-  return (
-    <span className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2' })}>
-      <MonoValue value={telegramBotLabel(bot)} />
-      {bot.username === null ? null : (
-        <span className={css({ textStyle: 'small', color: 'text-muted' })}>{bot.id}</span>
-      )}
-    </span>
-  );
-}
 
 function TelegramSettings({ view }: { readonly view: TelegramView }): ReactElement {
   const { t } = useTranslation();
@@ -95,7 +79,7 @@ function TelegramSettings({ view }: { readonly view: TelegramView }): ReactEleme
               label: t('pages.telegram.fieldStatus'),
               value: (
                 <span className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2' })}>
-                  <TelegramStatusBadge state={view.status} />
+                  <ConnectionStatusBadge state={view.status} />
                   <TelegramStatusReason state={view.status} />
                 </span>
               ),
@@ -104,7 +88,7 @@ function TelegramSettings({ view }: { readonly view: TelegramView }): ReactEleme
               label: t('pages.telegram.fieldSince'),
               value: <TimeText value={view.status.since} />,
             },
-            { label: t('pages.telegram.fieldBot'), value: <BotIdentity state={view.status} /> },
+            { label: t('pages.telegram.fieldBot'), value: <BotIdentity bot={view.status.bot} /> },
           ]}
         />
       </Panel>
@@ -218,7 +202,7 @@ export default function TelegramPage(): ReactElement {
             </Alert>
           ) : null}
           <TelegramSettings view={query.data} />
-          <BucketTimingPanel view={query.data} />
+          <BucketTimingPanel view={query.data} host="telegram" />
         </>
       )}
     </div>

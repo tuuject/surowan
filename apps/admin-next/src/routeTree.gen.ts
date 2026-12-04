@@ -18,6 +18,7 @@ import { Route as ContextsRouteImport } from './routes/contexts'
 import { Route as DecisionGateRouteImport } from './routes/decision-gate'
 import { Route as DeveloperRouteImport } from './routes/developer'
 import { Route as DictionaryRouteImport } from './routes/dictionary'
+import { Route as DiscordRouteImport } from './routes/discord'
 import { Route as GroupMemoriesRouteImport } from './routes/group-memories'
 import { Route as HarnessRouteImport } from './routes/harness'
 import { Route as ImageAssetsRouteImport } from './routes/image-assets'
@@ -90,6 +91,11 @@ const DeveloperRoute = DeveloperRouteImport.update({
 const DictionaryRoute = DictionaryRouteImport.update({
   id: '/dictionary',
   path: '/dictionary',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DiscordRoute = DiscordRouteImport.update({
+  id: '/discord',
+  path: '/discord',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GroupMemoriesRoute = GroupMemoriesRouteImport.update({
@@ -244,6 +250,7 @@ export interface FileRoutesByFullPath {
   '/decision-gate': typeof DecisionGateRoute
   '/developer': typeof DeveloperRoute
   '/dictionary': typeof DictionaryRoute
+  '/discord': typeof DiscordRoute
   '/group-memories': typeof GroupMemoriesRoute
   '/harness': typeof HarnessRoute
   '/image-assets': typeof ImageAssetsRoute
@@ -283,6 +290,7 @@ export interface FileRoutesByTo {
   '/decision-gate': typeof DecisionGateRoute
   '/developer': typeof DeveloperRoute
   '/dictionary': typeof DictionaryRoute
+  '/discord': typeof DiscordRoute
   '/group-memories': typeof GroupMemoriesRoute
   '/harness': typeof HarnessRoute
   '/image-assets': typeof ImageAssetsRoute
@@ -323,6 +331,7 @@ export interface FileRoutesById {
   '/decision-gate': typeof DecisionGateRoute
   '/developer': typeof DeveloperRoute
   '/dictionary': typeof DictionaryRoute
+  '/discord': typeof DiscordRoute
   '/group-memories': typeof GroupMemoriesRoute
   '/harness': typeof HarnessRoute
   '/image-assets': typeof ImageAssetsRoute
@@ -364,6 +373,7 @@ export interface FileRouteTypes {
     | '/decision-gate'
     | '/developer'
     | '/dictionary'
+    | '/discord'
     | '/group-memories'
     | '/harness'
     | '/image-assets'
@@ -403,6 +413,7 @@ export interface FileRouteTypes {
     | '/decision-gate'
     | '/developer'
     | '/dictionary'
+    | '/discord'
     | '/group-memories'
     | '/harness'
     | '/image-assets'
@@ -442,6 +453,7 @@ export interface FileRouteTypes {
     | '/decision-gate'
     | '/developer'
     | '/dictionary'
+    | '/discord'
     | '/group-memories'
     | '/harness'
     | '/image-assets'
@@ -482,6 +494,7 @@ export interface RootRouteChildren {
   DecisionGateRoute: typeof DecisionGateRoute
   DeveloperRoute: typeof DeveloperRoute
   DictionaryRoute: typeof DictionaryRoute
+  DiscordRoute: typeof DiscordRoute
   GroupMemoriesRoute: typeof GroupMemoriesRoute
   HarnessRoute: typeof HarnessRoute
   ImageAssetsRoute: typeof ImageAssetsRoute
@@ -575,6 +588,13 @@ declare module '@tanstack/react-router' {
       path: '/dictionary'
       fullPath: '/dictionary'
       preLoaderRoute: typeof DictionaryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/discord': {
+      id: '/discord'
+      path: '/discord'
+      fullPath: '/discord'
+      preLoaderRoute: typeof DiscordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/group-memories': {
@@ -786,6 +806,7 @@ const rootRouteChildren: RootRouteChildren = {
   DecisionGateRoute: DecisionGateRoute,
   DeveloperRoute: DeveloperRoute,
   DictionaryRoute: DictionaryRoute,
+  DiscordRoute: DiscordRoute,
   GroupMemoriesRoute: GroupMemoriesRoute,
   HarnessRoute: HarnessRoute,
   ImageAssetsRoute: ImageAssetsRoute,

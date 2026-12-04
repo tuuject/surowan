@@ -29,10 +29,6 @@ export const invocations: Catalog<typeof invocationsEn> = {
     statePlaceholder: 'Status',
     hostPlaceholder: 'Host',
     modelPlaceholder: 'Modell',
-    hosts: {
-      telegram: 'Telegram',
-      playground: 'Playground',
-    },
   },
   invocationDetail: {
     summary: 'Zusammenfassung',
@@ -103,6 +99,7 @@ export const invocations: Catalog<typeof invocationsEn> = {
       noContent: 'Kein Sendeinhalt aufgezeichnet',
       replyTo: 'Antwort auf Telegram-Nachricht {{id}}',
       replyToRoom: 'Antwort auf Raumnachricht #{{id}}',
+      replyToMessage: 'Antwort auf Nachricht #{{id}}',
       messageLabel: 'Nachricht {{id}}',
       roomMessageLabel: 'Raumnachricht #{{id}}',
     },
@@ -177,6 +174,7 @@ export const invocations: Catalog<typeof invocationsEn> = {
       state: 'Status',
       telegramMessage: 'Telegram-Nachricht',
       roomMessage: 'Raumnachricht',
+      message: 'Nachricht',
       toolCall: 'Tool-Aufruf',
       error: 'Fehler',
       created: 'Erstellt',
@@ -207,6 +205,7 @@ export const invocations: Catalog<typeof invocationsEn> = {
       revisions: 'Revisionen',
       media: 'Medien',
       telegramId: 'Telegram-Nachrichten-ID',
+      messageNo: 'Nachrichtennr.',
       received: 'Empfangen',
     },
     searchPlaceholder: 'Text oder Bildunterschrift suchen',
@@ -225,6 +224,8 @@ export const invocations: Catalog<typeof invocationsEn> = {
     no: 'nein',
     kv: {
       telegramMessageId: 'Telegram-Nachrichten-ID',
+      messageNo: 'Nachrichtennummer',
+      discordMessageId: 'Discord-Nachrichten-ID',
       chat: 'Chat',
       chatId: 'Chat-ID',
       chatType: 'Chat-Typ',

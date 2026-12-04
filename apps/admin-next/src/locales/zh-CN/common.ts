@@ -31,6 +31,8 @@ export const common: typeof commonEn = {
   telegramUserId: 'Telegram 用户 ID',
   telegramChatId: 'Telegram 会话 ID',
   telegramSenderId: 'Telegram 发送者 ID',
+  discordUserId: 'Discord 用户 ID',
+  discordSenderId: 'Discord 发送者 ID',
   copyValue: '复制{{label}} {{value}}',
   copied: '已复制到剪贴板',
   copyFailed: '复制失败，请选中 ID 手动复制。',

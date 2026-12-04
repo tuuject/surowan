@@ -9,6 +9,7 @@ import type { TFunction } from 'i18next';
 import { type ReactElement, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RecurringTargetOption } from '@/lib/api/recurring-alarms.ts';
+import { chatLabelText } from '@/lib/host.ts';
 import {
   formRules,
   incompleteBuilder,
@@ -34,13 +35,17 @@ export function targetLabel(
   t: TFunction,
   option: Pick<
     RecurringTargetOption,
-    'host_kind' | 'chat_title' | 'telegram_chat_id' | 'chat_id' | 'message_thread_id'
+    'host_kind' | 'chat_title' | 'telegram_chat_id' | 'host_chat_id' | 'chat_id' | 'message_thread_id'
   >,
 ): string {
-  if (option.host_kind === 'playground') {
-    return t('pages.recurringAlarms.roomLabel', { title: option.chat_title ?? option.chat_id });
-  }
-  const chat = option.chat_title ?? option.telegram_chat_id ?? option.chat_id;
+  // `chat_id` is the row's own id: a room has no other, so it stands in as the room's id.
+  const chat = chatLabelText({
+    host_kind: option.host_kind,
+    title: option.chat_title,
+    telegram_chat_id: option.telegram_chat_id,
+    host_chat_id: option.host_chat_id,
+    room_id: option.host_kind === 'playground' ? option.chat_id : null,
+  });
   return option.message_thread_id === '0'
     ? chat
     : [chat, t('pages.recurringAlarms.topicLabel', { id: option.message_thread_id })].join(t('common.separator'));

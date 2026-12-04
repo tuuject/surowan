@@ -16,6 +16,7 @@ export const chats: Catalog<typeof chatsEn> = {
   configConflictEdit:
     'Die Einstellungen wurden während der Bearbeitung an anderer Stelle geändert. Es wurde nichts gespeichert; den Chat erneut öffnen, um die aktuellen Einstellungen zu sehen.',
   invalidChatId: 'Eine Telegram-Chat-ID eingeben: eine ganze Zahl außer 0.',
+  invalidDiscordChatId: 'Eine Discord-Kanal-ID eingeben: 17 bis 19 Ziffern.',
   invalidTopicIds:
     'Topic-IDs als positive ganze Zahlen ohne Wiederholungen eingeben, getrennt durch Kommas oder Leerzeichen.',
   thinkingRequired: 'Für das eigene Modell dieses Chats einen Denkaufwand wählen.',
@@ -25,6 +26,11 @@ export const chats: Catalog<typeof chatsEn> = {
   chatIdLabel: 'Telegram-Chat-ID',
   chatIdPlaceholder: 'z. B. -1001234567890',
   chatIdHint: 'Negativ für Gruppen, positiv für private Chats. Nach dem Speichern nicht mehr änderbar.',
+  discordChatIdLabel: 'Discord-Kanal-ID',
+  discordChatIdPlaceholder: 'z. B. 1122334455667788990',
+  discordChatIdHint:
+    'In Discord den Entwicklermodus einschalten, den Kanal mit der rechten Maustaste anklicken und „Kanal-ID kopieren“ wählen. Nach dem Speichern nicht mehr änderbar.',
+  hostSwitch: 'Chat-Plattform',
   topicIdsLabel: 'Topic-IDs',
   topicIdsHint: 'Leer lassen, um alle Topics zuzulassen. Andernfalls sind nur die aufgeführten Topic-IDs erlaubt.',
   agentModelLabel: 'Agent-Modell',
@@ -71,6 +77,8 @@ export const chats: Catalog<typeof chatsEn> = {
   modeUnrestrictedHintGlobal:
     'Die Zeitfenster dieses Chats entfernen; die globalen Zeitfenster ({{windows}}) gelten weiter.',
   modeAskOnly: 'Nur /ask',
+  modeAtOnly: 'Nur @-Erwähnungen',
+  modeAtOnlyHint: 'Nur eine Nachricht, die den Bot per @ erwähnt, öffnet ein Paket.',
   modeNone: 'Keine aktiven Zeitfenster',
   modeNoneHint:
     'Gewöhnliche Nachrichten wecken den Bot nie; nur @Erwähnungen, Antworten oder Auslöse-Schlüsselwörter tun das.',

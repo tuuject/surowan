@@ -3,10 +3,11 @@ import { toast } from '@/lib/toast.ts';
 import type { ModelApplySummary } from './api/models.ts';
 import { applyFeedback } from './model-manager.ts';
 import {
-  chatsQuery,
+  CHATS_KEY,
   configStatusQuery,
   decisionGateQuery,
   developerQuery,
+  discordQuery,
   harnessQuery,
   mcpServersQuery,
   providersQuery,
@@ -29,11 +30,12 @@ export function useProviderWrite(): ProviderWriteFeedback {
   const queryClient = useQueryClient();
   const refresh = (): void => {
     void queryClient.invalidateQueries({ queryKey: providersQuery.queryKey });
-    void queryClient.invalidateQueries({ queryKey: chatsQuery.queryKey });
+    void queryClient.invalidateQueries({ queryKey: CHATS_KEY });
     void queryClient.invalidateQueries({ queryKey: configStatusQuery.queryKey });
     void queryClient.invalidateQueries({ queryKey: developerQuery.queryKey });
     void queryClient.invalidateQueries({ queryKey: harnessQuery.queryKey });
     void queryClient.invalidateQueries({ queryKey: telegramQuery.queryKey });
+    void queryClient.invalidateQueries({ queryKey: discordQuery.queryKey });
     void queryClient.invalidateQueries({ queryKey: mcpServersQuery.queryKey });
     void queryClient.invalidateQueries({ queryKey: decisionGateQuery.queryKey });
   };

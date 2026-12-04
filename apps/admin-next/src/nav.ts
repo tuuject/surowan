@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import {
   ActivityIcon,
   DatabaseIcon,
+  DiscordIcon,
   MediaIcon,
   MonitorIcon,
   SettingsIcon,
@@ -38,6 +39,7 @@ export type NavTo =
   | '/mcp-servers'
   | '/search-settings'
   | '/telegram'
+  | '/discord'
   | '/chats'
   | '/admins'
   | '/api-keys'
@@ -132,6 +134,11 @@ export const NAV_GROUPS: readonly NavGroupDefinition[] = [
       { titleKey: 'botAdmins', to: '/admins' },
       { titleKey: 'botStickerSets', to: '/stickers' },
     ],
+  },
+  {
+    labelKey: 'discord',
+    icon: DiscordIcon,
+    items: [{ titleKey: 'discord', to: '/discord' }],
   },
   {
     labelKey: 'system',

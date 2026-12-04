@@ -9,7 +9,7 @@ export const alarms: CompleteCatalog<typeof alarmsEn> = {
   labelAlarmId: 'معرّف المنبه',
   labelConversationId: 'معرّف المحادثة',
   labelScheduledUtc: 'مجدول (UTC)',
-  labelTelegramChat: 'محادثة / خيط Telegram',
+  labelChat: 'محادثة / خيط',
   labelTargetUserId: 'معرّف المستخدم المستهدف',
   labelSummary: 'الملخص',
   labelCreated: 'أُنشئ',

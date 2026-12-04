@@ -8,7 +8,7 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import { Textarea } from '@tuuject/koi-react/textarea';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MonoValue, TimeText } from '@/components/business';
+import { ChatLabel, MonoValue, TimeText } from '@/components/business';
 import type { MemoryEntry } from '@/lib/api/memories.ts';
 import { errorMessage } from '@/lib/errors';
 import {
@@ -18,7 +18,9 @@ import {
   TTL_MAX_DAYS,
   TTL_MIN_DAYS,
 } from '@/lib/memory-ttl';
+import { chatLabelText, chatRefValue } from '@/lib/host';
 import { memoryChatsQuery } from '@/lib/queries';
+import { useDiscordInUse } from '@/lib/use-hosts';
 import { MemoryDetail } from './memories-detail.tsx';
 import type { MemoryFormErrors, MemoryFormValues } from './memories-form.ts';
 import { MemoryStatus } from './memories-status.tsx';
@@ -58,11 +60,21 @@ export function MemoryFormDialog({
   readonly onSubmit: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const chats = useQuery({ ...memoryChatsQuery, enabled: open && editing === null });
-  const chatOptions = (chats.data?.items ?? []).map((chat) => ({
-    value: chat.telegram_chat_id,
-    label: `${chat.title ?? chat.telegram_chat_id}（${chat.type}${chat.username === null ? '' : ` @${chat.username}`}）`,
-  }));
+  const discordInUse = useDiscordInUse();
+  // A memo belongs to one chat of one host; the form offers every host's chats, each under its own name.
+  const telegramChats = useQuery({ ...memoryChatsQuery('telegram'), enabled: open && editing === null });
+  const discordChats = useQuery({ ...memoryChatsQuery('discord'), enabled: open && editing === null && discordInUse });
+  const chats = telegramChats;
+  const chatOptions = [...(telegramChats.data?.items ?? []), ...(discordChats.data?.items ?? [])].flatMap((chat) =>
+    chat.host_chat_id === null
+      ? []
+      : [
+          {
+            value: chatRefValue({ host: chat.host_kind, chat: chat.host_chat_id }),
+            label: `${chatLabelText(chat)}（${chat.type}${chat.username === null ? '' : ` @${chat.username}`}）`,
+          },
+        ],
+  );
 
   return (
     <Dialog
@@ -199,7 +211,7 @@ export function MemoryViewDialog({
           >
             <dt className={s.detailLabel}>{t('pages.memories.colChat')}</dt>
             <dd className={s.detailValue}>
-              {entry.chat.title ?? entry.chat.telegram_chat_id}（{entry.chat.telegram_chat_id}）
+              <ChatLabel chat={entry.chat} />（{entry.chat.host_chat_id}）
             </dd>
             <dt className={s.detailLabel}>{t('pages.memories.colStatus')}</dt>
             <dd className={s.detailValue}>

@@ -19,6 +19,7 @@ import {
   ScrollIcon,
   SparklesIcon,
 } from '@/components/icons';
+import { isGroupChat } from '@/components/chats/facts';
 import type { ChatEntry } from '@/lib/api/chats.ts';
 
 export interface ChatRowMenuProps {
@@ -49,6 +50,10 @@ export function ChatRowMenu({
 }: ChatRowMenuProps): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  // A chat id means nothing without its host: Telegram is the default the audit pages read, so only
+  // another host names itself, and Telegram's links stay exactly as they were.
+  const hostSearch = row.host_kind === 'telegram' ? {} : { host: row.host_kind };
+  const hostParam = row.host_kind === 'telegram' ? '' : `&host=${row.host_kind}`;
   const quickLink = (
     value: string,
     label: string,
@@ -60,7 +65,7 @@ export function ChatRowMenu({
     value,
     label,
     icon,
-    href: `${to}?chat=${encodeURIComponent(chatId)}`,
+    href: `${to}?chat=${encodeURIComponent(chatId)}${hostParam}`,
     onSelect: (_itemValue: string, _item: unknown, details: { readonly event: Event }) => {
       const event = details.event as MouseEvent;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
@@ -83,7 +88,7 @@ export function ChatRowMenu({
         {
           label: t('pages.chats.settingsGroup'),
           items: [
-            ...(row.id.startsWith('-')
+            ...(isGroupChat(row)
               ? [
                   {
                     value: 'active-hours',
@@ -91,18 +96,24 @@ export function ChatRowMenu({
                     icon: <ClockIcon />,
                     onSelect: () => onSchedule(row),
                   },
-                  {
-                    value: 'proactive',
-                    label: t('pages.chats.editProactiveReply'),
-                    icon: <SparklesIcon />,
-                    onSelect: () => onProactive(row),
-                  },
-                  {
-                    value: 'decision-gate',
-                    label: t('pages.chats.editDecisionGate'),
-                    icon: <GateIcon />,
-                    onSelect: () => onDecisionGate(row),
-                  },
+                  // Proactive replies and the entry gate are Telegram's: the server answers `invalid_host` for a
+                  // Discord channel, so the panel does not offer them.
+                  ...(row.host_kind === 'telegram'
+                    ? [
+                        {
+                          value: 'proactive',
+                          label: t('pages.chats.editProactiveReply'),
+                          icon: <SparklesIcon />,
+                          onSelect: () => onProactive(row),
+                        },
+                        {
+                          value: 'decision-gate',
+                          label: t('pages.chats.editDecisionGate'),
+                          icon: <GateIcon />,
+                          onSelect: () => onDecisionGate(row),
+                        },
+                      ]
+                    : []),
                   {
                     value: 'group-memory',
                     label: t('pages.chats.editGroupMemory'),
@@ -122,21 +133,26 @@ export function ChatRowMenu({
         {
           label: t('pages.chats.quickLinks'),
           items: [
-            quickLink(
-              'prompts',
-              t('layout.nav.prompts'),
-              <ScrollIcon />,
-              '/prompts',
-              row.id,
-              () => void navigate({ to: '/prompts', search: { chat: row.id } }),
-            ),
+            // A group prompt is kept per Telegram chat id; there is no per-chat prompt page for another host.
+            ...(row.host_kind === 'telegram'
+              ? [
+                  quickLink(
+                    'prompts',
+                    t('layout.nav.prompts'),
+                    <ScrollIcon />,
+                    '/prompts',
+                    row.id,
+                    () => void navigate({ to: '/prompts', search: { chat: row.id } }),
+                  ),
+                ]
+              : []),
             quickLink(
               'dictionary',
               t('layout.nav.dictionary'),
               <BookOpenIcon />,
               '/dictionary',
               row.runtime_chat_id,
-              () => void navigate({ to: '/dictionary', search: { chat: row.runtime_chat_id } }),
+              () => void navigate({ to: '/dictionary', search: { chat: row.runtime_chat_id, ...hostSearch } }),
             ),
             quickLink(
               'memories',
@@ -144,7 +160,7 @@ export function ChatRowMenu({
               <BrainIcon />,
               '/memories',
               row.runtime_chat_id,
-              () => void navigate({ to: '/memories', search: { chat: row.runtime_chat_id } }),
+              () => void navigate({ to: '/memories', search: { chat: row.runtime_chat_id, ...hostSearch } }),
             ),
             quickLink(
               'group-memories',
@@ -152,7 +168,7 @@ export function ChatRowMenu({
               <LibraryIcon />,
               '/group-memories',
               row.runtime_chat_id,
-              () => void navigate({ to: '/group-memories', search: { chat: row.runtime_chat_id } }),
+              () => void navigate({ to: '/group-memories', search: { chat: row.runtime_chat_id, ...hostSearch } }),
             ),
             quickLink(
               'messages',
@@ -160,7 +176,7 @@ export function ChatRowMenu({
               <ChatTextIcon />,
               '/messages',
               row.runtime_chat_id,
-              () => void navigate({ to: '/messages', search: { chat: row.runtime_chat_id } }),
+              () => void navigate({ to: '/messages', search: { chat: row.runtime_chat_id, ...hostSearch } }),
             ),
             quickLink(
               'invocations',
@@ -168,7 +184,7 @@ export function ChatRowMenu({
               <PulseIcon />,
               '/invocations',
               row.runtime_chat_id,
-              () => void navigate({ to: '/invocations', search: { chat: row.runtime_chat_id } }),
+              () => void navigate({ to: '/invocations', search: { chat: row.runtime_chat_id, ...hostSearch } }),
             ),
             quickLink(
               'alarms',
@@ -176,7 +192,7 @@ export function ChatRowMenu({
               <AlarmIcon />,
               '/alarms',
               row.runtime_chat_id,
-              () => void navigate({ to: '/alarms', search: { chat: row.runtime_chat_id } }),
+              () => void navigate({ to: '/alarms', search: { chat: row.runtime_chat_id, ...hostSearch } }),
             ),
           ],
         },

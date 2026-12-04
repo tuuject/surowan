@@ -53,6 +53,8 @@ export const warnings: CompleteCatalog<typeof warningsEn> = {
     openSettings: 'فتح الإعدادات',
     openMcpServers: 'فتح خوادم MCP',
     openTelegram: 'فتح إعدادات Telegram',
+    openDiscord: 'فتح إعدادات Discord',
+    openHarness: 'فتح معاملات التشغيل',
     openApiKeys: 'فتح مفاتيح API',
   },
   codes: {
@@ -98,6 +100,32 @@ export const warnings: CompleteCatalog<typeof warningsEn> = {
         token_unreadable:
           'تعذّرت قراءة مصدر الرمز المُعدّ. تحقق من الرمز المحفوظ أو متغيّر البيئة أو الأمر الذي يشير إليه.',
       },
+    },
+    discord_network_error: {
+      title: 'تعذّر الاتصال بخادم Discord',
+      body: 'يواصل الروبوت المحاولة ويعيد الاتصال تلقائيًا بمجرد أن يصبح Discord متاحًا.',
+    },
+    discord_config_error: {
+      title: 'خطأ في إعدادات Discord',
+      unauthorized: 'رمز Discord أُلغي أو غير صالح',
+      token_unreadable: 'تعذّرت قراءة رمز Discord',
+      intent_missing: 'خيار Message Content Intent غير مفعّل لتطبيق Discord',
+      gateway_refused: 'رفض Discord جلسة الروبوت',
+      body: {
+        unknown: 'لا يمكن لـ Discord أن يبدأ بإعدادات الرمز الحالية.',
+        unauthorized:
+          'أعد تعيين الرمز من صفحة Bot للتطبيق في Discord Developer Portal، ثم احفظ الرمز الجديد في صفحة Discord.',
+        token_unreadable:
+          'تعذّرت قراءة مصدر الرمز المضبوط. تحقق من الرمز المحفوظ أو متغير البيئة أو الأمر الذي يشير إليه.',
+        intent_missing:
+          'فعّل Message Content Intent ضمن Privileged Gateway Intents في صفحة Bot للتطبيق في Discord Developer Portal، ثم احفظ الرمز مرة أخرى في صفحة Discord.',
+        gateway_refused:
+          'أغلق Discord الجلسة بسبب إعدادات التجزئة أو إصدار API أو الـ Intents (رمز الإغلاق من 4010 إلى 4013). راجع التطبيق في Discord Developer Portal ثم احفظ الرمز مرة أخرى في صفحة Discord.',
+      },
+    },
+    discord_send_max_text_length: {
+      title: 'حدّ طول الإرسال أعلى مما يقبله Discord',
+      body: 'حدّ طول الرسالة المضبوط هو {{configured}}، لكن Discord يقبل {{limit}} حرفًا على الأكثر، لذا تُرفض الرسائل الأطول على Discord. يواصل Telegram استخدام القيمة المضبوطة.',
     },
     api_key_invalid_permissions: {
       title: 'مفاتيح API بصلاحيات غير صالحة',

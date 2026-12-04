@@ -32,10 +32,6 @@ export const invocations = {
     statePlaceholder: 'State',
     hostPlaceholder: 'Host',
     modelPlaceholder: 'Model',
-    hosts: {
-      telegram: 'Telegram',
-      playground: 'Playground',
-    },
   },
   invocationDetail: {
     summary: 'Summary',
@@ -106,6 +102,7 @@ export const invocations = {
       noContent: 'No send content recorded',
       replyTo: 'Reply to Telegram message {{id}}',
       replyToRoom: 'Reply to room message #{{id}}',
+      replyToMessage: 'Reply to message #{{id}}',
       messageLabel: 'Message {{id}}',
       roomMessageLabel: 'Room message #{{id}}',
     },
@@ -180,6 +177,7 @@ export const invocations = {
       state: 'State',
       telegramMessage: 'Telegram message',
       roomMessage: 'Room message',
+      message: 'Message',
       toolCall: 'Tool call',
       error: 'Error',
       created: 'Created',
@@ -210,6 +208,7 @@ export const invocations = {
       revisions: 'Revisions',
       media: 'Media',
       telegramId: 'Telegram message ID',
+      messageNo: 'Message no.',
       received: 'Received',
     },
     searchPlaceholder: 'Search text or caption',
@@ -228,6 +227,8 @@ export const invocations = {
     no: 'no',
     kv: {
       telegramMessageId: 'Telegram message ID',
+      messageNo: 'Message number',
+      discordMessageId: 'Discord message ID',
       chat: 'Chat',
       chatId: 'Chat ID',
       chatType: 'Chat type',

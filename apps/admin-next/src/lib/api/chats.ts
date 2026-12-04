@@ -1,3 +1,4 @@
+import type { ChatHost } from '../host.ts';
 import { call, writeHeaders } from './core.ts';
 import type { AbortRunningOption, ModelApplySummary, ThinkingLevel } from './models.ts';
 import type { AgentModelReference, ProviderModelReference } from './providers.ts';
@@ -9,9 +10,14 @@ export interface ParticipationWindow {
   readonly days?: readonly number[];
 }
 
-/** The chat-level `participation` section; `null` when the chat configures none. */
+/**
+ * The chat-level `participation` section; `null` when the chat configures none.
+ * `ask_only` is Telegram's (the `/ask` command); a Discord channel has `at_only`
+ * instead, which makes an @mention of the bot the only thing that opens a batch.
+ */
 export interface ParticipationView {
   readonly ask_only?: boolean;
+  readonly at_only?: boolean;
   readonly active_windows?: readonly ParticipationWindow[];
   readonly trigger_keywords?: readonly string[];
   readonly attention_window_seconds?: number;
@@ -66,6 +72,17 @@ export interface ProactiveReplySettingsView {
   readonly hard_pity: number;
 }
 
+/**
+ * What a view without proactive replies reads as. Only a Discord view lacks them and its page never
+ * opens the proactive dialog; this keeps the Telegram-only editor total instead of asserting.
+ */
+export const NO_PROACTIVE_REPLY: ProactiveReplySettingsView = {
+  enabled: false,
+  base_probability: 0,
+  increment: 0,
+  hard_pity: 1,
+};
+
 export type ProactiveReplyWrite =
   | { readonly mode: 'inherit' }
   | { readonly mode: 'off' }
@@ -76,25 +93,37 @@ export type ProactiveReplyWrite =
       readonly hard_pity: number;
     };
 
+/** What a Chat create or update writes. A Discord channel has no Topics, so it sends no `topic_ids`. */
 export interface ChatSettings {
-  readonly topic_ids: readonly string[] | null;
+  readonly topic_ids?: readonly string[] | null;
   readonly provider: string | null;
   readonly model: string | null;
   readonly thinking_level: ThinkingLevel | null;
 }
 
-export interface ChatSettingsView extends ChatSettings {
+/**
+ * One side (saved or running) of a Chat's settings. The Topic list, proactive
+ * replies and the entry gate belong to Telegram: a Discord channel's view has no
+ * such keys at all, so a reader never takes one for a Telegram setting.
+ */
+export interface ChatSettingsView {
+  readonly topic_ids?: readonly string[] | null;
+  readonly provider: string | null;
+  readonly model: string | null;
+  readonly thinking_level: ThinkingLevel | null;
   readonly participation: ParticipationView | null;
   readonly group_memory: GroupMemoryView | null;
-  readonly proactive_reply: ProactiveReplyView | null;
-  readonly effective_proactive_reply: ProactiveReplySettingsView;
-  readonly decision_gate: ChatDecisionGateView | null;
+  readonly proactive_reply?: ProactiveReplyView | null;
+  readonly effective_proactive_reply?: ProactiveReplySettingsView;
+  readonly decision_gate?: ChatDecisionGateView | null;
   readonly timezone: string | null;
   readonly mcp: readonly McpChatBindingView[] | null;
   readonly effective: AgentModelReference;
 }
 
 export interface ChatEntry {
+  readonly host_kind: ChatHost;
+  /** The chat id as its host spells it; a Discord Snowflake is only ever a string. */
   readonly id: string;
   readonly runtime_chat_id: string;
   readonly title: string | null;
@@ -104,14 +133,16 @@ export interface ChatEntry {
 }
 
 export interface ChatsView {
+  readonly host_kind: ChatHost;
   readonly revision: string;
   readonly supervised: boolean;
   readonly restart_required: readonly string[];
   /** Global default timezone; per-chat overrides ride on each item. */
   readonly timezone: string;
   readonly global_participation: ParticipationView | null;
-  readonly global_proactive_reply: ProactiveReplyView | null;
-  readonly effective_global_proactive_reply: ProactiveReplySettingsView;
+  /** Telegram only: a Discord view has no proactive replies. */
+  readonly global_proactive_reply?: ProactiveReplyView | null;
+  readonly effective_global_proactive_reply?: ProactiveReplySettingsView;
   readonly defaults: AgentModelReference;
   readonly models: readonly (ProviderModelReference & {
     readonly name: string;
@@ -126,12 +157,24 @@ export interface ChatWriteResponse extends ChatsView {
   readonly aborted_invocations?: number;
 }
 
-export function getChats(): Promise<ChatsView> {
-  return call<ChatsView>('/chats');
+/**
+ * Every call names its host: the id in the path is that host's own (a Telegram
+ * integer or a Discord Snowflake string), and `?host=` picks the config section it is written to.
+ */
+function hostQuery(host: ChatHost): string {
+  return `?host=${host}`;
 }
 
-export function createChat(body: ChatSettings & { readonly id: string }, revision: string): Promise<ChatWriteResponse> {
-  return call<ChatWriteResponse>('/chats', {
+export function getChats(host: ChatHost): Promise<ChatsView> {
+  return call<ChatsView>(`/chats${hostQuery(host)}`);
+}
+
+export function createChat(
+  host: ChatHost,
+  body: ChatSettings & { readonly id: string },
+  revision: string,
+): Promise<ChatWriteResponse> {
+  return call<ChatWriteResponse>(`/chats${hostQuery(host)}`, {
     method: 'POST',
     headers: writeHeaders(revision),
     body: JSON.stringify(body),
@@ -139,24 +182,33 @@ export function createChat(body: ChatSettings & { readonly id: string }, revisio
 }
 
 export function updateChat(
+  host: ChatHost,
   id: string,
   body: ChatSettings & AbortRunningOption,
   revision: string,
 ): Promise<ChatWriteResponse> {
-  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}`, {
+  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}${hostQuery(host)}`, {
     method: 'PUT',
     headers: writeHeaders(revision),
     body: JSON.stringify(body),
   });
 }
 
-/** `active_windows: null` removes the chat's windows; an empty array keeps the gate with no schedule. */
+/**
+ * `active_windows: null` removes the chat's windows; an empty array keeps the gate with no schedule.
+ * Telegram takes `ask_only`, Discord takes `at_only`; each host rejects the other's switch.
+ */
 export function updateChatParticipation(
+  host: ChatHost,
   id: string,
-  body: { readonly active_windows?: readonly ParticipationWindow[] | null; readonly ask_only?: boolean | null },
+  body: {
+    readonly active_windows?: readonly ParticipationWindow[] | null;
+    readonly ask_only?: boolean | null;
+    readonly at_only?: boolean | null;
+  },
   revision: string,
 ): Promise<ChatWriteResponse> {
-  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}/participation`, {
+  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}/participation${hostQuery(host)}`, {
     method: 'PUT',
     headers: writeHeaders(revision),
     body: JSON.stringify(body),
@@ -168,6 +220,7 @@ export function updateChatParticipation(
  * `idle_minutes: null` and `thirty_hour_clock: 'off'` remove it.
  */
 export function updateChatGroupMemory(
+  host: ChatHost,
   id: string,
   body: {
     readonly enabled: boolean;
@@ -176,7 +229,7 @@ export function updateChatGroupMemory(
   },
   revision: string,
 ): Promise<ChatWriteResponse> {
-  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}/group-memory`, {
+  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}/group-memory${hostQuery(host)}`, {
     method: 'PUT',
     headers: writeHeaders(revision),
     body: JSON.stringify(body),
@@ -211,8 +264,8 @@ export function updateChatDecisionGate(
   });
 }
 
-export function deleteChat(id: string, revision: string): Promise<ChatWriteResponse> {
-  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}`, {
+export function deleteChat(host: ChatHost, id: string, revision: string): Promise<ChatWriteResponse> {
+  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}${hostQuery(host)}`, {
     method: 'DELETE',
     headers: writeHeaders(revision),
   });

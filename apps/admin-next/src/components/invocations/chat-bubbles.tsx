@@ -74,7 +74,13 @@ export function MemberMessage({
                 <span>{messageLabel(invocation.chat, message.hostMessageId, t)}</span>
               )}
               <CopyableValue
-                label={room ? t('invocations.invocationDetail.roomMemberRef') : t('common.telegramSenderId')}
+                label={
+                  room
+                    ? t('invocations.invocationDetail.roomMemberRef')
+                    : invocation.chat.host_kind === 'discord'
+                      ? t('common.discordSenderId')
+                      : t('common.telegramSenderId')
+                }
                 value={message.senderId}
               />
               <MessageRecordLink chat={invocation.chat} messageId={item.event.message.message_id} className={linkClass}>
@@ -163,7 +169,9 @@ export function BotReply({
                   {t(
                     isRoom(invocation.chat)
                       ? 'invocations.invocationDetail.send.replyToRoom'
-                      : 'invocations.invocationDetail.send.replyTo',
+                      : invocation.chat.host_kind === 'discord'
+                        ? 'invocations.invocationDetail.send.replyToMessage'
+                        : 'invocations.invocationDetail.send.replyTo',
                     { id: replyTo },
                   )}
                 </span>
@@ -175,7 +183,7 @@ export function BotReply({
                 </span>
               ) : (
                 item.sends.map((send) => {
-                  const id = send.telegram_message_id ?? send.room_seq;
+                  const id = send.telegram_message_id ?? send.room_seq ?? send.message_no ?? null;
                   return (
                     <span key={send.id} className={deliveryClass}>
                       <StateBadge state={send.state} />

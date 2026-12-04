@@ -65,6 +65,7 @@ export const layout: CompleteCatalog<typeof layoutEn> = {
     media: 'الوسائط',
     agentSetup: 'إعداد الوكيل',
     telegram: 'Telegram',
+    discord: 'Discord',
     system: 'النظام',
   },
   nav: {
@@ -94,6 +95,7 @@ export const layout: CompleteCatalog<typeof layoutEn> = {
     searchSettings: 'البحث في الويب',
     mcpServers: 'خوادم MCP',
     telegram: 'Telegram',
+    discord: 'Discord',
     chats: 'المحادثات',
     prompts: 'التوجيهات',
     harness: 'إعدادات التشغيل',
@@ -148,6 +150,7 @@ export const layout: CompleteCatalog<typeof layoutEn> = {
     all: 'الكل',
     chat: 'المحادثة',
     chatNameOrId: 'اسم المحادثة أو معرّفها',
+    host: 'المضيف',
     chatIdRequired: 'اختر محادثة من القائمة أو أدخل معرّفها الرقمي',
     clearChatFilter: 'مسح تصفية المحادثة',
     tree: 'شجرة',

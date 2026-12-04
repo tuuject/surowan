@@ -39,6 +39,7 @@ export const overview: Catalog<typeof overviewEn> = {
   wakeNow: 'Jetzt wecken',
   fieldState: 'Status',
   fieldTelegram: 'Telegram',
+  fieldDiscord: 'Discord',
   sleepUntil: 'bis <time>{{time}}</time>',
   adminPauses: 'Pausen durch Administratoren',
   none: 'Keine',

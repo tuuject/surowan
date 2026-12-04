@@ -8,6 +8,7 @@ import { type ReactElement, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChatFilter,
+  HostSelectField,
   type ColumnSpec,
   ConfirmDialog,
   ListPageHeader,
@@ -49,7 +50,7 @@ import {
 } from '@/lib/recurring-form.ts';
 import { toast } from '@/lib/toast.ts';
 
-const EMPTY_FILTERS = { enabled: '', chat: '' };
+const EMPTY_FILTERS = { enabled: '', chat: '', host: '' };
 const KNOWN_ERRORS = ['previous_pending', 'target_unavailable', 'too_many_recurring_alarms'] as const;
 
 function useRecurringErrorMessage(): (error: unknown) => string {
@@ -66,8 +67,12 @@ export default function RecurringAlarmsPage(): ReactElement {
   const recurringError = useRecurringErrorMessage();
   const query = useListQuery(EMPTY_FILTERS);
   const filters = useMemo(
-    () => ({ enabled: optionalQuery(query.value.enabled), chat: chatQuery(query.value.chat) }),
-    [query.value.enabled, query.value.chat],
+    () => ({
+      enabled: optionalQuery(query.value.enabled),
+      chat: chatQuery(query.value.chat),
+      host: optionalQuery(query.value.host),
+    }),
+    [query.value.enabled, query.value.chat, query.value.host],
   );
   const targets = useQuery({ queryKey: ['recurring-alarms', 'targets'], queryFn: listRecurringTargets });
   const [snapshotKey, setSnapshotKey] = useState(0);
@@ -304,7 +309,8 @@ export default function RecurringAlarmsPage(): ReactElement {
                 { value: 'false', label: t('pages.recurringAlarms.statusDisabled') },
               ]}
             />
-            <ChatFilter value={draft.chat} onChange={(chat) => change({ chat })} />
+            <HostSelectField showAll value={draft.host} onChange={(host) => change({ host, chat: '' })} />
+            <ChatFilter value={draft.chat} host={draft.host} onChange={(chat) => change({ chat })} />
           </>
         )}
       </ListSearchForm>

@@ -2,7 +2,7 @@ import { IconButton } from '@tuuject/koi-react/button';
 import { css, cx } from '@tuuject/koi-react/styled-system/css';
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KvList, MonoValue, RowActions, TechText, ToneBadge } from '@/components/business';
+import { ChatLabel, KvList, MonoValue, RowActions, TechText, ToneBadge } from '@/components/business';
 import { ChatRowMenu } from '@/components/chats/chat-row-menu';
 import {
   type ChatFact,
@@ -187,13 +187,13 @@ export function ChatIdentity({
   const settings = shownSettings(row);
   const topics = settings === null ? null : facts.topics(settings);
   const topicsText = (value: ChatSettingsView): string =>
-    value.topic_ids === null
+    value.topic_ids === undefined || value.topic_ids === null
       ? t('pages.chats.allTopics')
       : t('pages.chats.topicsLimited', { ids: value.topic_ids.join(facts.separator) });
   return (
     <div className={css({ minWidth: '0' })}>
       <p className={cx(css({ margin: '0', overflowWrap: 'anywhere' }), row.title === null ? quiet : undefined)}>
-        <bdi>{row.title ?? t('pages.chats.unknownChat')}</bdi>
+        <ChatLabel chat={{ host_kind: row.host_kind, title: row.title }} fallback={t('pages.chats.unknownChat')} />
       </p>
       <div
         className={css({
@@ -444,7 +444,8 @@ export function ChatSettingsDetails({
   const diff = (saved: string, active: string | undefined): string | null =>
     active === undefined || active === saved ? null : active;
   const items = [
-    ...(isGroupChat(row) || topics.source === 'chat'
+    // Only a host with Topics has this fact; a Discord channel's settings carry no Topic list.
+    ...(topics !== null && (isGroupChat(row) || topics.source === 'chat')
       ? [
           {
             label: topics.label,

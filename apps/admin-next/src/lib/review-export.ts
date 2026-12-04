@@ -1,4 +1,5 @@
 import type { InvocationDetail } from './api/invocations.ts';
+import { hostChatId, hostName, hostPrefix } from './host.ts';
 import { reviewPromptSections } from './review-prompt.ts';
 import {
   type InvocationTimelineEvent,
@@ -41,7 +42,8 @@ export interface ReviewComment {
 export interface ReviewedInvocationMeta {
   readonly id: string;
   readonly chatLabel: string;
-  readonly hostKind: 'telegram' | 'playground';
+  /** The chat's host as the server named it; an unknown host is kept under its own name. */
+  readonly hostKind: string;
   readonly chatRef: string | null;
   readonly topicId: number;
   readonly createdAt: string;
@@ -75,7 +77,7 @@ export interface ReviewExportCommentJson {
 export interface ReviewExportInvocationJson {
   readonly id: string;
   readonly chat_label: string;
-  readonly host_kind: 'telegram' | 'playground';
+  readonly host_kind: string;
   readonly chat_ref: string | null;
   readonly topic_id: number;
   readonly created_at: string;
@@ -171,13 +173,15 @@ export function formatExportCommentLabel(comment: Pick<ReviewComment, 'kind' | '
 
 export function snapshotInvocationMeta(invocation: InvocationDetail): ReviewedInvocationMeta {
   const { chat } = invocation;
-  const chatRef = chat.host_kind === 'playground' ? chat.room_id : chat.telegram_chat_id;
-  const chatLabel = chat.title ?? chat.telegram_chat_id ?? chat.room_id ?? invocation.id;
+  const chatRef = hostChatId(chat);
+  // The name only: the host prefix is put in front when it is shown or exported, so a draft saved
+  // before a host was tagged reads the same as one saved today.
+  const chatLabel = chat.title ?? chatRef ?? invocation.id;
   return {
     id: invocation.id,
     chatLabel,
     hostKind: chat.host_kind,
-    chatRef: chatRef ?? null,
+    chatRef,
     topicId: chat.message_thread_id,
     createdAt: invocation.created_at,
   };
@@ -360,13 +364,13 @@ export function buildReviewMarkdown(draft: ReviewDraftData, generatedAt: Date): 
   ];
 
   for (const invocation of sortedInvocations) {
-    const hostLabel = invocation.hostKind === 'playground' ? 'Playground' : 'Telegram';
+    const hostLabel = hostName(invocation.hostKind);
     const chatRefText = invocation.chatRef === null ? hostLabel : `${hostLabel} ${inlineCodeSpan(invocation.chatRef)}`;
     sections.push(
       '',
       `### Invocation ${normalizeInlineMetadata(invocation.id)}`,
       '',
-      `- Chat: ${inlineCodeSpan(invocation.chatLabel)} (${chatRefText}, topic ${invocation.topicId})`,
+      `- Chat: ${inlineCodeSpan(`${hostPrefix(invocation.hostKind)} ${invocation.chatLabel}`)} (${chatRefText}, topic ${invocation.topicId})`,
       `- Created: ${inlineCodeSpan(invocation.createdAt)}`,
     );
 

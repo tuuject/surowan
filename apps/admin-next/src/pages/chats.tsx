@@ -5,7 +5,7 @@ import { Skeleton } from '@tuuject/koi-react/skeleton';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog, ListFooter, ListPageHeader, useClientPagination } from '@/components/business';
+import { ConfirmDialog, HostTabs, ListFooter, ListPageHeader, useClientPagination } from '@/components/business';
 import { ChatCardList } from '@/components/chats/card-list';
 import { ChatDialog } from '@/components/chats/chat-dialog';
 import { ChatTable } from '@/components/chats/chat-table';
@@ -21,14 +21,17 @@ import type { ChatEntry, ChatsView } from '@/lib/api/chats.ts';
 import { deleteChat } from '@/lib/api/chats.ts';
 import { restartServer } from '@/lib/api/config.ts';
 import { errorMessage } from '@/lib/errors';
+import type { ChatHost } from '@/lib/host.ts';
 import { useListQuery } from '@/lib/list-query';
 import { isConfigConflict } from '@/lib/model-manager';
 import { chatsQuery, decisionGateQuery } from '@/lib/queries';
 import { waitForAdminServer } from '@/lib/restart';
 import { toast } from '@/lib/toast.ts';
+import { useDiscordInUse } from '@/lib/use-hosts.ts';
 import { useProviderWrite } from '@/lib/use-provider-write';
 
-const EMPTY_FILTERS = { search: '' };
+/** `host` is empty for Telegram, so the links that existed before a second host keep working. */
+const EMPTY_FILTERS = { search: '', host: '' };
 
 /**
  * The table needs this much width for its five columns to read without
@@ -40,11 +43,15 @@ const listShown = css({ '@container (min-width: 920px)': { display: 'none' } });
 
 export default function ChatsPage(): ReactElement {
   const { t } = useTranslation();
-  const query = useQuery(chatsQuery);
-  // The Chats view leaves out the global entry gate; without it a row names only its own overrides.
-  const gate = useQuery(decisionGateQuery);
   const listQuery = useListQuery(EMPTY_FILTERS);
   const search = listQuery.value.search;
+  // One host's chats at a time: their ids, settings and writes are that host's own.
+  const host: ChatHost = listQuery.value.host === 'discord' ? 'discord' : 'telegram';
+  const discordInUse = useDiscordInUse();
+  const query = useQuery(chatsQuery(host));
+  // The Chats view leaves out the global entry gate; without it a row names only its own overrides.
+  // A Discord channel has no entry gate.
+  const gate = useQuery({ ...decisionGateQuery, enabled: host === 'telegram' });
   const write = useProviderWrite();
   // Every editor stays mounted so its dialog can play the exit transition; `open`
   // is separate state, and the captured target survives the close until the next open
@@ -89,7 +96,7 @@ export default function ChatsPage(): ReactElement {
   const [removeOpen, setRemoveOpen] = useState(false);
   const remove = useMutation({
     mutationFn: (target: { readonly chat: ChatEntry; readonly revision: string }) =>
-      deleteChat(target.chat.id, target.revision),
+      deleteChat(target.chat.host_kind, target.chat.id, target.revision),
     onSuccess: (result) => {
       // Only the visibility flips: the snapshot keeps feeding the title during the exit fade.
       setRemoveOpen(false);
@@ -185,6 +192,13 @@ export default function ChatsPage(): ReactElement {
   return (
     <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
       <ListPageHeader title={t('pages.chats.allowlistTitle')} />
+      {discordInUse || host === 'discord' ? (
+        <HostTabs
+          label={t('pages.chats.hostSwitch')}
+          value={host}
+          onChange={(next) => listQuery.apply({ search: '', host: next === 'telegram' ? '' : next })}
+        />
+      ) : null}
       <RestartBanner
         paths={view.restart_required}
         supervised={view.supervised}
@@ -193,7 +207,7 @@ export default function ChatsPage(): ReactElement {
       />
       <ChatsToolbar
         search={search}
-        onSearch={(next) => listQuery.apply({ search: next })}
+        onSearch={(next) => listQuery.apply({ search: next, host: listQuery.value.host })}
         onAdd={() => {
           setEditing((previous) => ({ view, chat: null, nonce: (previous?.nonce ?? 0) + 1 }));
           setChatOpen(true);
@@ -239,20 +253,25 @@ export default function ChatsPage(): ReactElement {
         chat={scheduling?.chat ?? null}
         formKey={scheduling?.nonce ?? 0}
       />
-      <ProactiveReplyDialog
-        open={proactiveOpen}
-        onOpenChange={setProactiveOpen}
-        view={proactive?.view ?? view}
-        chat={proactive?.chat ?? null}
-        formKey={proactive?.nonce ?? 0}
-      />
-      <DecisionGateDialog
-        open={decisionGateOpen}
-        onOpenChange={setDecisionGateOpen}
-        view={decisionGate?.view ?? view}
-        chat={decisionGate?.chat ?? null}
-        formKey={decisionGate?.nonce ?? 0}
-      />
+      {/* Proactive replies and the entry gate are Telegram's: a Discord channel has neither. */}
+      {host === 'telegram' ? (
+        <>
+          <ProactiveReplyDialog
+            open={proactiveOpen}
+            onOpenChange={setProactiveOpen}
+            view={proactive?.view ?? view}
+            chat={proactive?.chat ?? null}
+            formKey={proactive?.nonce ?? 0}
+          />
+          <DecisionGateDialog
+            open={decisionGateOpen}
+            onOpenChange={setDecisionGateOpen}
+            view={decisionGate?.view ?? view}
+            chat={decisionGate?.chat ?? null}
+            formKey={decisionGate?.nonce ?? 0}
+          />
+        </>
+      ) : null}
       <GroupMemoryDialog
         open={groupMemoryOpen}
         onOpenChange={setGroupMemoryOpen}

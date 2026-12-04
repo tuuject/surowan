@@ -15,7 +15,6 @@ export const recurringAlarms: CompleteCatalog<typeof recurringAlarmsEn> = {
   colEnabled: 'مفعّل',
   colLast: 'آخر تشغيل',
   colAction: 'الإجراءات',
-  roomLabel: 'الغرفة: {{title}}',
   topicLabel: 'الموضوع {{id}}',
   edit: 'تعديل',
   runNow: 'تشغيل الآن',

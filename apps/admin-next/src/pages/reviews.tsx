@@ -10,6 +10,7 @@ import { type ReactElement, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type BadgeSemantic,
+  ChatLabel,
   ConfirmDialog,
   LazyDetails,
   ListPageHeader,
@@ -97,8 +98,8 @@ function ReviewedInvocationSection({ invocation }: { readonly invocation: Review
           <AppLink to="/invocations/$invocationId" params={{ invocationId: invocation.id }}>
             {t('invocations.invocationDetail.title', { id: invocation.id })}
           </AppLink>
-          <span dir="auto" className={css({ textStyle: 'body', color: 'text-muted', fontWeight: 'normal' })}>
-            {invocation.chatLabel}
+          <span className={css({ textStyle: 'body', color: 'text-muted', fontWeight: 'normal' })}>
+            <ChatLabel chat={{ host_kind: invocation.hostKind, title: invocation.chatLabel }} />
           </span>
         </span>
       }

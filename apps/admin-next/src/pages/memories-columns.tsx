@@ -2,7 +2,7 @@ import { IconButton } from '@tuuject/koi-react/button';
 import { TrashIcon } from '@tuuject/koi-react/icons';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import type { TFunction } from 'i18next';
-import { type ColumnSpec, MonoValue, RowActions, TechText, TimeText } from '@/components/business';
+import { ChatLabel, type ColumnSpec, MonoValue, RowActions, TimeText } from '@/components/business';
 import { EditIcon, EyeIcon } from '@/components/icons';
 import type { MemoryEntry } from '@/lib/api/memories.ts';
 import { MemoryStatus } from './memories-status.tsx';
@@ -40,10 +40,10 @@ export function memoryColumns(t: TFunction, actions: MemoryColumnActions): reado
       title: t('pages.memories.colChat'),
       render: (row) => (
         <div className={css({ minWidth: '0' })}>
-          <div dir="auto" className={css({ truncate: true })}>
-            {row.chat.title ?? <TechText>{row.chat.telegram_chat_id}</TechText>}
+          <div className={css({ truncate: true })}>
+            <ChatLabel chat={row.chat} />
           </div>
-          <div className={secondaryLine}>{row.chat.telegram_chat_id}</div>
+          <div className={secondaryLine}>{row.chat.host_chat_id}</div>
         </div>
       ),
     },
