@@ -31,7 +31,7 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   'ingress/discord-ingestion/': "Discord intake is Discord's own edge",
   'ingress/admin/': 'Admin routes and queries are the product API layer',
   'tui/': 'the setup wizard writes telegram.* configuration',
-  'doctor.ts': 'diagnostics wire the Telegram bot explicitly',
+  'doctor/index.ts': 'diagnostics wire the Telegram bot explicitly',
 };
 
 /** `dir/` or an exact file path. */

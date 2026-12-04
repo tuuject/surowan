@@ -31,7 +31,7 @@ Config + SecretStore
 `src/orchestration/runtime.ts` 的 `createCoreRuntime` 接收已经准备好的业务 Store、运行时配置、模型与工具工厂、SecretStore、只读 SystemResources 与一份「本进程能承载的宿主」映射（`hosts`：一个或两个 `ImHost`），统一创建 ConversationRuntime、AgentRuntime、LongTaskService 与 BucketScheduler。装配本身不读取配置或资源目录，不启动 Scheduler，也不取得进程锁；初始化、启动、停止和释放依赖由宿主负责。调度和执行只有这一套实现，没有第二套 Bucket/Invocation 状态机。——映射里的键同时也是 Scheduler 的处理范围：它只 recover/due/launch/skip 这些宿主的 Invocation、Bucket 与回执，其它宿主的工作保持原样。`serve` 每个进程都同时绑定 telegram 与 playground 宿主；Telegram 停用、网络异常或配置异常时 Scheduler 只放行 Playground 工作，Telegram 的 Invocation、Bucket 与回执不 launch、不 claim、不跳过。唯一例外是 Scheduler 启动时的一次崩溃恢复：它按静态宿主范围收掉上个进程留下的 running/queued 工作（`process_restart`/`recovery_age`），否则死进程的 running 行会永远堵住该 Chat（见 [operations.md](operations.md#telegram-停用)）。`ImHost` 按 Conversation 的 `host_kind` 选择，缺项时投递明确失败而不是落到另一个平台上。
 
 - `src/store/store.ts` 的 `BusinessStore` 只暴露 ORM 与 IMMEDIATE transaction；业务查询与审计 helper 留在共享层。SQLite 打开、PRAGMA、迁移、备份、checkpoint/close 与 ServeLock 位于 `adapters/local-monolith/database.ts`。
-- `platform/config/index.ts` 保留配置类型，Schema、默认值解析与纯校验在 `platform/config/schema*.ts`、`platform/config/resolve.ts`、`platform/config/semantics.ts`、`platform/config/validate.ts`；`platform/runtime-config.ts` 管理源无关的快照发布。JSONC、权限、相对路径、Prompt 文件读取和配置写回/热重载归 `adapters/local-monolith/config/`。Bot 命令与 Admin Panel 只依赖 `platform/config/write.ts` 的契约（`BotCommandConfigWriter`、`ConfigController`、`ConfigEdit`/`secretEdit`），由 adapter 的 `ConfigReloader` 实现并在装配时注入；业务模块不导入 `adapters/local-monolith`，例外仅限宿主侧入口（`cli.ts`、`doctor.ts`、`tui/`、离线 `admin-account` 的 `ingress/admin/account.ts`、`pairing`/`clients` 服务端 CLI 的 `ingress/admin/clients/cli.ts`）。
+- `platform/config/index.ts` 保留配置类型，Schema、默认值解析与纯校验在 `platform/config/schema*.ts`、`platform/config/resolve.ts`、`platform/config/semantics.ts`、`platform/config/validate.ts`；`platform/runtime-config.ts` 管理源无关的快照发布。JSONC、权限、相对路径、Prompt 文件读取和配置写回/热重载归 `adapters/local-monolith/config/`。Bot 命令与 Admin Panel 只依赖 `platform/config/write.ts` 的契约（`BotCommandConfigWriter`、`ConfigController`、`ConfigEdit`/`secretEdit`），由 adapter 的 `ConfigReloader` 实现并在装配时注入；业务模块不导入 `adapters/local-monolith`，例外仅限宿主侧入口（`cli.ts`、`doctor/`、`tui/`、离线 `admin-account` 的 `ingress/admin/account.ts`、`pairing`/`clients` 服务端 CLI 的 `ingress/admin/clients/cli.ts`）。
 - `platform/system-resources.ts` 定义只读资源契约和 URI 解析；目录扫描、Skill frontmatter 校验和文件读取由 `adapters/local-monolith/system-resources.ts` 的 FileSystemResources 承担。AgentRuntime 和 ReplayRunner 必须显式接收资源，不隐式扫描目录。
 - `platform/recurring-schedule.ts` 定义循环闹钟的 cron 方言白名单、上限与 `RecurringScheduleEngine` 契约（纯函数，无 IO）；`adapters/local-monolith/recurring-schedule.ts` 用 croner 实现它，是全仓唯一引用 `croner` 的文件（`test/recurring-alarms/schedule.test.ts` 断言这一点），在 `runtime/serve.ts` 装配时注入 `RecurringAlarmService`。唤醒只依赖持久化的 `recurring_alarms.next_fire_at`，不依赖引擎：本地由 Scheduler 循环读它，换成别的宿主（例如 Cloudflare Durable Object alarm）时可以直接用同一列定时，只需另写一个引擎实现。方言在 platform 层固定，换引擎算出的时间不变。
 
@@ -46,7 +46,7 @@ IM Host 身份与能力按下面几层解耦，全部以 `HostKind` 为轴。`sr
 
 - `test/im/host-literals.test.ts`：core 不得出现 `'telegram'`/`'playground'` 字面量分支或 `host_kind = '…'` SQL 字面量；豁免只有 `hosts: [...]` 插件挂载声明与 allowlist 内的边界文件（Host 自己的 adapter/ingestion、特征表、投影层、Admin 产品面等）。
 - `test/config/host-projection-boundary.test.ts`：core 不得直接读 `config.telegram`（点访问、方括号、`RawConfig['telegram']` 索引类型都算）；`services.telegram`/`assembly.telegram` 是宿主服务注册表字段，不是配置读。
-- `test/im/transport-imports.test.ts`：`grammy` 只能被 `adapters/local-monolith/telegram/`、`ingress/telegram-ingestion/` 与 `doctor.ts` import。
+- `test/im/transport-imports.test.ts`：`grammy` 只能被 `adapters/local-monolith/telegram/`、`ingress/telegram-ingestion/` 与 `doctor/index.ts` import。
 
 ### 新增一个 Host 的固定清单
 
@@ -118,7 +118,7 @@ Admin 的 Invocation 重放是新的内存 Agent 循环，不是生产 Conversat
 
 ## 模块职责
 
-代码按层组织，依赖只允许自上而下：`ingress/` → `orchestration/` → `capabilities/` → `context/` → `store/` → `platform/`；`plugins/` 只被组合根引用，可依赖 `capabilities/` 及以下各层；宿主适配层 `adapters/local-monolith/`（`runtime/index.ts` 是 `serve` 的组合根）与 `src` 根的宿主入口（`cli.ts`、`doctor.ts`、`tui/`）可以引用所有层；业务层不反向导入 adapter，例外见上方 [Runtime 与宿主边界](#runtime-与宿主边界)。
+代码按层组织，依赖只允许自上而下：`ingress/` → `orchestration/` → `capabilities/` → `context/` → `store/` → `platform/`；`plugins/` 只被组合根引用，可依赖 `capabilities/` 及以下各层；宿主适配层 `adapters/local-monolith/`（`runtime/index.ts` 是 `serve` 的组合根）与 `src` 根的宿主入口（`cli.ts`、`doctor/`、`tui/`）可以引用所有层；业务层不反向导入 adapter，例外见上方 [Runtime 与宿主边界](#runtime-与宿主边界)。
 
 | 层 | 职责 |
 | --- | --- |
@@ -153,7 +153,7 @@ Admin 的 Invocation 重放是新的内存 Agent 循环，不是生产 Conversat
 - 与目录同名的入口文件叫 `index.ts`：写成 `runtime/index.ts`、`store/long-tasks/index.ts`、`capabilities/send/index.ts`，而不是 `runtime-host.ts`、`store/long-tasks.ts`、`capabilities/send-tool.ts`。
 - 只去掉「目录自己的名字」这个前缀；子话题前缀保留，它仍然携带信息：`telegram/connection-*.ts` 是连接生命周期的阶段，`agent-runtime/run-*.ts` 是运行循环的阶段，`replay/tools-*.ts` 是 Replay 的三个 Tool 面。
 - 目录内的共享 helper 叫 `shared.ts`（`store/playground/shared.ts`、`ingress/admin/audit/shared.ts`），不要用只放 helper 的 `index.ts` 顶替；角色后缀 `-support`、`-types`、`-schema`、`-fixtures` 同样保留。
-- `ingress/admin/` 另有 `routes/`（路由表，文件名即路由域）与按域聚合的 `providers/`、`playground/`，处理函数直接以域命名（`chats.ts`、`image.ts`）。
+- `ingress/admin/` 另有 `routes/`（路由表，文件名即路由域）与按域聚合的 `providers/`、`playground/`，处理函数直接以域命名（`chat/`、`image.ts`）。
 - 少于三件的散件保持平铺，不为对称再造目录；只有一个读者的模块不必单独成层。
 - 测试镜像同一分组：`test/<主题>/`，文件名去掉主题前缀（`test/context/store-conversation.test.ts`），共享 helper 留在 `test/helpers.ts`，跨域 fixture 在 `test/fixtures/`。
 - `apps/admin-next/src/routes/` 与 `pages/` 的文件名承载 URL 语义（TanStack Router 文件路由），不参与这套重命名；`src/lib/api/` 是一域一文件。

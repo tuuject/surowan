@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import { probeDoctorDecisionGate } from '../../src/doctor-decisions.ts';
+import { probeDoctorDecisionGate } from '../../src/doctor/decisions.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { type FixtureConfig, testConfigJsonc, writeTestConfig, writeTestKeychain } from '../helpers.ts';

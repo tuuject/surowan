@@ -8,8 +8,8 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import Database from 'better-sqlite3';
 import sharp from 'sharp';
-import { createLottieCommand } from './capabilities/media/image.ts';
-import { pickEnv, spawnProcess } from './platform/subprocess.ts';
+import { createLottieCommand } from '../capabilities/media/image.ts';
+import { pickEnv, spawnProcess } from '../platform/subprocess.ts';
 
 export function verifyFtsTrigram(): void {
   const database = new Database(':memory:');

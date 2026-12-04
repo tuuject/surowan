@@ -13,35 +13,40 @@ import {
 import { Bot } from 'grammy';
 import sharp from 'sharp';
 import Type from 'typebox';
-import { assertConfigPermissions, loadConfig } from './adapters/local-monolith/config/index.ts';
-import { SqliteStore } from './adapters/local-monolith/database.ts';
-import { BUNDLED_MANUAL_DIR, bundledManualSpace, FileSystemDocSpaces } from './adapters/local-monolith/doc-spaces.ts';
-import { resolveConversation } from './adapters/local-monolith/runtime/support.ts';
-import { probeDoctorDecisionGate } from './doctor-decisions.ts';
-import { runDependency, verifyFtsTrigram, verifyLottie } from './doctor-dependencies.ts';
-import { probeDoctorDiscord, resolveDoctorDiscord } from './doctor-discord.ts';
-import { BUNDLED_SYSTEM_RESOURCES_DIR, FileSystemResources } from './adapters/local-monolith/system-resources.ts';
-import { resolveTelegramTokenSource } from './adapters/local-monolith/telegram/connection-token.ts';
-import { grammyTelegramTransport } from './adapters/local-monolith/telegram/grammy-transport.ts';
-import { createTelegramHost } from './adapters/local-monolith/telegram/host.ts';
-import { awaitServerAttempts } from './capabilities/mcp/availability.ts';
-import { McpManager } from './capabilities/mcp/index.ts';
-import { TelegramMediaClient } from './adapters/local-monolith/telegram/media.ts';
-import { MediaService } from './capabilities/media/index.ts';
-import { AgentRuntime } from './orchestration/agent-runtime/index.ts';
-import { KeyedSemaphore } from './platform/concurrency.ts';
-import { configuredModel, type McpServerConfig, type ProviderConfig, type RawConfig } from './platform/config/index.ts';
-import { HOST_KINDS } from './platform/im-host/identity.ts';
-import { unwiredImHost } from './platform/im-host/index.ts';
-import { previewContext } from './platform/invocation-context.ts';
-import { keychainPath, migrateKeychain } from './platform/keychain.ts';
-import { renderOperatorPrompt } from './platform/agent-prompt.ts';
-import type { PromptTemplateValues } from './platform/prompt-template.ts';
-import { buildModelRegistry, configuredAgentModels, modelsForChats } from './platform/providers.ts';
-import { RuntimeConfigurationStore } from './platform/runtime-config.ts';
-import { SecretStore } from './platform/secrets.ts';
-import { BUILTIN_PLUGINS } from './plugins/builtin.ts';
-import { loadPlugins } from './plugins/plugin.ts';
+import { assertConfigPermissions, loadConfig } from '../adapters/local-monolith/config/index.ts';
+import { SqliteStore } from '../adapters/local-monolith/database.ts';
+import { BUNDLED_MANUAL_DIR, bundledManualSpace, FileSystemDocSpaces } from '../adapters/local-monolith/doc-spaces.ts';
+import { resolveConversation } from '../adapters/local-monolith/runtime/support.ts';
+import { probeDoctorDecisionGate } from './decisions.ts';
+import { runDependency, verifyFtsTrigram, verifyLottie } from './dependencies.ts';
+import { probeDoctorDiscord, resolveDoctorDiscord } from './discord.ts';
+import { BUNDLED_SYSTEM_RESOURCES_DIR, FileSystemResources } from '../adapters/local-monolith/system-resources.ts';
+import { resolveTelegramTokenSource } from '../adapters/local-monolith/telegram/connection-token.ts';
+import { grammyTelegramTransport } from '../adapters/local-monolith/telegram/grammy-transport.ts';
+import { createTelegramHost } from '../adapters/local-monolith/telegram/host.ts';
+import { awaitServerAttempts } from '../capabilities/mcp/availability.ts';
+import { McpManager } from '../capabilities/mcp/index.ts';
+import { TelegramMediaClient } from '../adapters/local-monolith/telegram/media.ts';
+import { MediaService } from '../capabilities/media/index.ts';
+import { AgentRuntime } from '../orchestration/agent-runtime/index.ts';
+import { KeyedSemaphore } from '../platform/concurrency.ts';
+import {
+  configuredModel,
+  type McpServerConfig,
+  type ProviderConfig,
+  type RawConfig,
+} from '../platform/config/index.ts';
+import { HOST_KINDS } from '../platform/im-host/identity.ts';
+import { unwiredImHost } from '../platform/im-host/index.ts';
+import { previewContext } from '../platform/invocation-context.ts';
+import { keychainPath, migrateKeychain } from '../platform/keychain.ts';
+import { renderOperatorPrompt } from '../platform/agent-prompt.ts';
+import type { PromptTemplateValues } from '../platform/prompt-template.ts';
+import { buildModelRegistry, configuredAgentModels, modelsForChats } from '../platform/providers.ts';
+import { RuntimeConfigurationStore } from '../platform/runtime-config.ts';
+import { SecretStore } from '../platform/secrets.ts';
+import { BUILTIN_PLUGINS } from '../plugins/builtin.ts';
+import { loadPlugins } from '../plugins/plugin.ts';
 
 export async function runDoctor(configPath: string, outputAgentPrompt = false): Promise<void> {
   const loaded = await loadConfig(configPath);

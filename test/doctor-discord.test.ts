@@ -16,7 +16,7 @@ import {
   type DiscordProbeApi,
   hasMessageContentIntent,
 } from '../src/adapters/local-monolith/discord/probe.ts';
-import { probeDoctorDiscord, resolveDoctorDiscord } from '../src/doctor-discord.ts';
+import { probeDoctorDiscord, resolveDoctorDiscord } from '../src/doctor/discord.ts';
 import { SecretStore } from '../src/platform/secrets.ts';
 import { testDiscordConfigJsonc } from './fixtures/discord-config.ts';
 import { testConfigJsonc, writeTestConfig } from './helpers.ts';

@@ -12,15 +12,15 @@ import type {
   FileConfig,
   RawConfig,
   TelegramSectionConfig,
-} from '../../platform/config/index.ts';
-import { resolveAgentSettings } from '../../platform/config/resolve.ts';
-import type { HostKind } from '../../platform/im-host/identity.ts';
-import { resolveProactiveReply } from '../../platform/proactive-reply.ts';
-import { supportedThinkingLevels } from '../../platform/thinking-levels.ts';
-import { chatMigrations, chats } from '../../store/schema/index.ts';
-import type { BusinessStore } from '../../store/store.ts';
-import { AdminQueryError } from './audit/shared.ts';
-import { supervisedRestartEnabled } from './providers/read.ts';
+} from '../../../platform/config/index.ts';
+import { resolveAgentSettings } from '../../../platform/config/resolve.ts';
+import type { HostKind } from '../../../platform/im-host/identity.ts';
+import { resolveProactiveReply } from '../../../platform/proactive-reply.ts';
+import { supportedThinkingLevels } from '../../../platform/thinking-levels.ts';
+import { chatMigrations, chats } from '../../../store/schema/index.ts';
+import type { BusinessStore } from '../../../store/store.ts';
+import { AdminQueryError } from '../audit/shared.ts';
+import { supervisedRestartEnabled } from '../providers/read.ts';
 
 /** The API spells a missing identity field as `null`, never as an absent key. */
 function agentSettingsView(

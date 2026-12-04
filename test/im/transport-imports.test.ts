@@ -20,7 +20,7 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   'adapters/local-monolith/telegram/': 'the Telegram adapter owns the grammY transport and its live-update handler',
   'ingress/telegram-ingestion/':
     'Telegram intake, its catch-up drains and cue/command extraction read Update and Message',
-  'doctor.ts': 'diagnostics probe Telegram with a real grammY Bot',
+  'doctor/index.ts': 'diagnostics probe Telegram with a real grammY Bot',
 };
 
 /** `dir/` or an exact file path. */

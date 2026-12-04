@@ -38,7 +38,7 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   'context/builder/senders.ts': 'the exhaustive per-host switch that names who the model may address',
   'context/builder/schema.ts': 'the room snapshot schema pins host: playground and an exhaustive validator switch',
   'tui/': 'the setup wizard writes telegram.* configuration',
-  'doctor.ts': 'diagnostics wire the Telegram bot explicitly',
+  'doctor/index.ts': 'diagnostics wire the Telegram bot explicitly',
   'cli.ts': 'the CLI wires Telegram-only commands',
 };
 

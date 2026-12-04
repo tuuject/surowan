@@ -7,7 +7,7 @@ import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { listConversationContexts } from '../../src/context/store/queries.ts';
 import { listInvocations } from '../../src/ingress/admin/audit/invocations.ts';
-import { runningInvocationIdsForChat } from '../../src/ingress/admin/chat-data.ts';
+import { runningInvocationIdsForChat } from '../../src/ingress/admin/chat/data.ts';
 import { writeTestConfig } from '../helpers.ts';
 
 // (host_kind, host_chat_id) may hold the same native id once per host: a

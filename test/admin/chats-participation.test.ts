@@ -1,4 +1,4 @@
-import { updateChatParticipation } from '../../src/ingress/admin/chat-participation.ts';
+import { updateChatParticipation } from '../../src/ingress/admin/chat/participation.ts';
 import { expect, test } from 'vitest';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { FileConfig } from '../../src/platform/config/index.ts';

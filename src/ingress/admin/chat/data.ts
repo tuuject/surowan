@@ -5,13 +5,13 @@
  * configuration still authorizes it, and the data itself.
  */
 import { and, eq, sql } from 'drizzle-orm';
-import type { MemoBlobStore } from '../../context/memo-pad/blobs.ts';
-import { configuredChats, type RawConfig } from '../../platform/config/index.ts';
-import type { HostKind } from '../../platform/im-host/identity.ts';
-import { telegramChatIdentity } from '../../store/chat-identity.ts';
-import { hostChatScope } from '../../store/host-scope.ts';
-import { chats, conversations, invocations } from '../../store/schema/index.ts';
-import type { BusinessStore } from '../../store/store.ts';
+import type { MemoBlobStore } from '../../../context/memo-pad/blobs.ts';
+import { configuredChats, type RawConfig } from '../../../platform/config/index.ts';
+import type { HostKind } from '../../../platform/im-host/identity.ts';
+import { telegramChatIdentity } from '../../../store/chat-identity.ts';
+import { hostChatScope } from '../../../store/host-scope.ts';
+import { chats, conversations, invocations } from '../../../store/schema/index.ts';
+import type { BusinessStore } from '../../../store/store.ts';
 
 /**
  * The chat ids one configured chat is stored under: Telegram follows a group's

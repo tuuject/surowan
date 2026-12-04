@@ -1,17 +1,17 @@
 /**
  * The doctor's Discord half: which token to probe, and what the probe asks Discord.
- * Kept beside `doctor.ts` the way `doctor-decisions.ts` is, so the run itself stays
+ * Kept beside `index.ts` the way `decisions.ts` is, so the run itself stays
  * the list of checks and each host's rules live in one place.
  */
-import { resolveDiscordTokenSource } from './adapters/local-monolith/discord/connection-token.ts';
+import { resolveDiscordTokenSource } from '../adapters/local-monolith/discord/connection-token.ts';
 import {
   type DiscordProbeApi,
   type DiscordProbeResult,
   probeDiscord,
   restDiscordProbeApi,
-} from './adapters/local-monolith/discord/probe.ts';
-import type { RawConfig } from './platform/config/index.ts';
-import type { SecretStore } from './platform/secrets.ts';
+} from '../adapters/local-monolith/discord/probe.ts';
+import type { RawConfig } from '../platform/config/index.ts';
+import type { SecretStore } from '../platform/secrets.ts';
 
 /**
  * What the doctor should probe for Discord, with the same three outcomes as

@@ -32,7 +32,7 @@ surowan/
 ├── src/                    # Node.js/TypeScript 运行时代码；依赖自上而下
 │   ├── adapters/local-monolith/ # 本地组合根：配置文件、SQLite、资源目录与进程生命周期
 │   ├── cli.ts              # serve/check-config/doctor/backup/configure/admin-account/pairing/clients 入口
-│   ├── doctor.ts           # 真实依赖与外部连接诊断
+│   ├── doctor/             # 真实依赖与外部连接诊断（index、decisions、dependencies、discord）
 │   ├── ingress/telegram-ingestion/catch-up/ # 启动与运行中补偿拉取（getUpdates 积压归并、有限 backlog）
 │   ├── tui/                # 交互式配置向导
 │   ├── ingress/            # telegram-ingestion（Telegram 边缘）、intake（宿主中立入库）、playground.ts 与 admin/（Panel 认证、审计查询、HTTP 边界）

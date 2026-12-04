@@ -10,15 +10,15 @@
  */
 import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
-import { ChatMcpBindingSchema } from '../../platform/config/schema-sections.ts';
-import type { DiscordFileChat, FileChat, FileConfig } from '../../platform/config/index.ts';
-import type { HostKind } from '../../platform/im-host/identity.ts';
-import { validateSemantics } from '../../platform/config/semantics.ts';
-import type { SearchProviderRule } from '../../platform/web-search.ts';
-import type { ConfigEdit } from '../../platform/config/write.ts';
-import { AdminQueryError } from './audit/shared.ts';
-import { invalid } from './mcp-servers/shared.ts';
-import { type ConfiguredChatId, fileSection } from './chats.ts';
+import { ChatMcpBindingSchema } from '../../../platform/config/schema-sections.ts';
+import type { DiscordFileChat, FileChat, FileConfig } from '../../../platform/config/index.ts';
+import type { HostKind } from '../../../platform/im-host/identity.ts';
+import { validateSemantics } from '../../../platform/config/semantics.ts';
+import type { SearchProviderRule } from '../../../platform/web-search.ts';
+import type { ConfigEdit } from '../../../platform/config/write.ts';
+import { AdminQueryError } from '../audit/shared.ts';
+import { invalid } from '../mcp-servers/shared.ts';
+import { type ConfiguredChatId, fileSection } from './index.ts';
 
 const ChatMcpBodySchema = Type.Union([
   Type.Object({ mode: Type.Literal('inherit') }, { additionalProperties: false }),

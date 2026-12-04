@@ -1,6 +1,6 @@
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
-import { parseChatMcpBody, updateChatMcp } from '../chat-mcp.ts';
-import { parseParticipation, updateChatParticipation } from '../chat-participation.ts';
+import { parseChatMcpBody, updateChatMcp } from '../chat/mcp.ts';
+import { parseParticipation, updateChatParticipation } from '../chat/participation.ts';
 import { parseChatDecisionGateBody, updateChatDecisionGate } from '../decision-gate/index.ts';
 import type { RuntimeConfiguration, RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { MemoBlobStore } from '../../../context/memo-pad/blobs.ts';
@@ -18,8 +18,8 @@ import {
   withChatModel,
 } from '../../../orchestration/model-switch.ts';
 import { modelInUseBody } from '../model-switch.ts';
-import { chatStillAuthorized, deleteChatData, runningInvocationIdsForChat } from '../chat-data.ts';
-import { listChats } from '../chat-list.ts';
+import { chatStillAuthorized, deleteChatData, runningInvocationIdsForChat } from '../chat/data.ts';
+import { listChats } from '../chat/list.ts';
 import {
   type ConfiguredChatId,
   createChat,
@@ -33,7 +33,7 @@ import {
   updateChat,
   updateChatGroupMemory,
   updateChatProactiveReply,
-} from '../chats.ts';
+} from '../chat/index.ts';
 
 export interface ChatsAdminDeps {
   readonly store: BusinessStore;

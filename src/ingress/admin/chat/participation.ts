@@ -1,10 +1,10 @@
 import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
-import type { FileConfig } from '../../platform/config/index.ts';
-import type { ConfigEdit } from '../../platform/config/write.ts';
-import type { HostKind } from '../../platform/im-host/identity.ts';
-import { AdminQueryError } from './audit/shared.ts';
-import { type ConfiguredChatId, fileSection } from './chats.ts';
+import type { FileConfig } from '../../../platform/config/index.ts';
+import type { ConfigEdit } from '../../../platform/config/write.ts';
+import type { HostKind } from '../../../platform/im-host/identity.ts';
+import { AdminQueryError } from '../audit/shared.ts';
+import { type ConfiguredChatId, fileSection } from './index.ts';
 
 // Mirrors the config file's ParticipationWindowSchema so the panel cannot write
 // windows the configuration would reject. `end` additionally accepts `24:00`.
