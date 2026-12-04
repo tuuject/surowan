@@ -3,7 +3,8 @@
  * reply policy and the text constraints the model must respect.
  */
 
-import type { SendToolEnvironment } from './support.ts';
+import type { ImDeliveryPolicy } from '../../platform/im-host/policy.ts';
+import { effectiveTextLimit, FULL_SURFACE_TEXT_LENGTH, type SendToolEnvironment } from './support.ts';
 
 /** What the reply policy allows in this configuration, in the model's terms. */
 export function replyPolicyText(environment: SendToolEnvironment): string {
@@ -20,11 +21,15 @@ export function replyPolicyText(environment: SendToolEnvironment): string {
 }
 
 /** What the text may contain in this configuration, in the model's terms. */
-export function textConstraintsText(environment: SendToolEnvironment): string {
+export function textConstraintsText(environment: SendToolEnvironment, policy: ImDeliveryPolicy): string {
+  const limit = effectiveTextLimit(environment, policy);
   return [
-    environment.maxTextLength === undefined
+    // The schema already carries the full surface's own limit; a limit the
+    // model could not see there (a configured one, or a platform's lower one)
+    // is stated.
+    environment.maxTextLength === undefined && limit === FULL_SURFACE_TEXT_LENGTH
       ? 'Text MUST fit the schema limit.'
-      : `Text MUST NOT exceed ${environment.maxTextLength} characters.`,
+      : `Text MUST NOT exceed ${limit} characters.`,
     environment.disallowBlankLines ? 'Text MUST NOT contain blank lines; use single newlines between paragraphs.' : '',
   ]
     .filter((part) => part.length > 0)

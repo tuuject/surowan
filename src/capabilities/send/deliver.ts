@@ -19,13 +19,15 @@ import { isDuplicateSend, repeatsLastSend, wasRejectedByReplyPolicy } from './gu
 import { recordRejectedSend, recordReplayedSend } from './record.ts';
 import {
   completionMention,
+  effectiveTextLimit,
   narrowSendInput,
   type OutgoingFile,
   reportsWireIds,
   SEND_BARRIER_TEXT,
   SEND_BYPASS_TEXT,
-  SEND_DUPLICATE_TEXT,
-  SEND_REPEAT_TEXT,
+  sendDuplicateText,
+  sendRepeatText,
+  sendPlatform,
   sentDetails,
   type SendDetails,
   type SendToolEnvironment,
@@ -124,11 +126,10 @@ export async function prepareSend(
   if (textPart !== undefined) {
     // The host owns mention rendering, so the size and shape checks must look
     // at what it will actually put on the wire, prefix included.
-    if (environment.maxTextLength !== undefined && composedText.length > environment.maxTextLength) {
+    const textLimit = effectiveTextLimit(environment, target.policy.delivery);
+    if (composedText.length > textLimit) {
       recordRejectedSend(environment, toolCallId, input, 'send_text_too_long');
-      throw new ToolError(
-        `text length ${composedText.length} exceeds the configured limit of ${environment.maxTextLength} characters`,
-      );
+      throw new ToolError(`text length ${composedText.length} exceeds the configured limit of ${textLimit} characters`);
     }
     if (environment.disallowBlankLines && /\n[ \t]*\n/.test(composedText)) {
       recordRejectedSend(environment, toolCallId, input, 'send_blank_lines');
@@ -162,9 +163,10 @@ export async function prepareSend(
     recordRejectedSend(environment, toolCallId, input, 'image_generation_no_outputs');
     throw new ToolError('that generation produced no pictures to send');
   }
-  if ((send.kind === 'image' || send.kind === 'file') && (send.text?.length ?? 0) > 1024) {
+  const captionLimit = target.policy.delivery.maxCaptionLength;
+  if ((send.kind === 'image' || send.kind === 'file') && (send.text?.length ?? 0) > captionLimit) {
     recordRejectedSend(environment, toolCallId, input, 'send_caption_too_long');
-    throw new ToolError(`${send.kind} caption must not exceed 1024 characters`);
+    throw new ToolError(`${send.kind} caption must not exceed ${captionLimit} characters`);
   }
   // Reading a file may download it, so every check below runs after the wait,
   // the barrier included.
@@ -209,7 +211,7 @@ export async function prepareSend(
       generationPictures = generationPictures.filter((picture) => !delivery.delivered.has(picture.assetId));
       if (generationPictures.length === 0 && firstMessageId !== undefined) {
         const text = reportsWireIds(environment.host)
-          ? `Images already delivered; Telegram delivery message(s): ${messageIds.join(', ')}. No new message was sent.`
+          ? `Images already delivered; ${sendPlatform(environment.host)} delivery message(s): ${messageIds.join(', ')}. No new message was sent.`
           : `Images already delivered; message(s): ${messageIds.join(', ')}. No new message was sent.`;
         recordReplayedSend(environment, toolCallId, send, text);
         return {
@@ -227,7 +229,7 @@ export async function prepareSend(
   if (isDuplicateSend(environment, send)) {
     recordRejectedSend(environment, toolCallId, input, 'send_duplicate');
     environment.duplicateSendGuard?.onRejected();
-    throw new ToolError(SEND_DUPLICATE_TEXT);
+    throw new ToolError(sendDuplicateText(sendPlatform(environment.host)));
   }
   // The reply policy's "do not bypass a rejection by omitting or changing
   // reply_to_message_id" is enforced: rejected content stays unsendable for
@@ -240,7 +242,7 @@ export async function prepareSend(
   if (repeatsLastSend(environment, send)) {
     recordRejectedSend(environment, toolCallId, input, 'send_duplicate');
     environment.duplicateSendGuard?.onRejected();
-    throw new ToolError(SEND_REPEAT_TEXT);
+    throw new ToolError(sendRepeatText(sendPlatform(environment.host)));
   }
   // Reject known duplicates before spending the barrier. The barrier commits
   // bucket attachments before queueing them in memory, so it must run outside

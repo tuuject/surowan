@@ -2,6 +2,7 @@ import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { type HostKind, unreachableHostKind } from '../../platform/im-host/identity.ts';
+import { DISCORD_USERNAME, TELEGRAM_USERNAME } from './format.ts';
 import type { ContextRefStore } from '../refs.ts';
 import type { ContextHeader } from '../store/types.ts';
 
@@ -124,6 +125,8 @@ export interface PreparedSnapshot extends Omit<MessageSnapshot, 'revision' | 'me
 }
 
 export interface FormatOptions {
+  /** Which usernames the header may show; Telegram's rule when absent. */
+  readonly usernamePattern?: RegExp;
   readonly timezone: string;
   readonly now: Date;
   /** Message IDs rendered in the same batch; replies to them skip the quote. */
@@ -133,6 +136,19 @@ export interface FormatOptions {
 export interface ReplySnapshot {
   readonly sender: string;
   readonly content: string;
+}
+
+/** The usernames one host's message header may show. */
+export function usernamePatternFor(hostKind: HostKind): RegExp {
+  switch (hostKind) {
+    case 'telegram':
+    case 'playground':
+      return TELEGRAM_USERNAME;
+    case 'discord':
+      return DISCORD_USERNAME;
+    default:
+      return unreachableHostKind(hostKind);
+  }
 }
 
 /**

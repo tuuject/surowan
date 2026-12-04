@@ -8,6 +8,7 @@
  * and the stored body, never a crash.
  */
 
+import { cuesFromDiscordFragment } from './discord-fragment.ts';
 import { type BotIdentity, EMPTY_MESSAGE_CUES, type MessageCues } from './im-host/cues.ts';
 import type { HostKind } from './im-host/identity.ts';
 import { bodyFromFragment, type RenderedBody } from './telegram-markdown/index.ts';
@@ -46,11 +47,11 @@ export const RAW_FRAGMENT_READERS: Record<HostKind, RawFragmentReader> = {
     body: (_rawFragmentJson, stored) => ({ text: stored.text, caption: stored.caption }),
   },
   discord: {
-    // A Discord fragment is not Telegram's message JSON, and `/ask` does not
-    // exist there, so the Telegram parsers must never see one. Until the
-    // Discord edge defines its own fragment shape, the reader degrades the way
-    // a missing fragment does: no cues, no ask, and the stored body.
-    cues: () => EMPTY_MESSAGE_CUES,
+    // A Discord fragment is not Telegram's message JSON, so the Telegram
+    // parsers never see one. `/ask` does not exist there, and the stored body is
+    // already the text the model reads (mentions and emoji written out), so
+    // there is no formatting left to recover from the fragment.
+    cues: cuesFromDiscordFragment,
     asks: () => false,
     body: (_rawFragmentJson, stored) => ({ text: stored.text, caption: stored.caption }),
   },

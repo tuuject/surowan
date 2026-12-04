@@ -20,6 +20,8 @@ export const DISCORD_SNAPSHOT_FORMAT = 'plasticwan.invocation-snapshot.discord.v
  * in exactly one place and a new host cannot inherit another host's phrasing.
  */
 export interface HostWording {
+  /** The platform's name in the send tools' descriptions and results. */
+  readonly platform: string;
   /** Tag wrapping the untrusted history block in the rendered injection. */
   readonly historyTag: string;
   /** Noun phrase the system prompt uses for the host's image sources. */
@@ -115,6 +117,18 @@ export interface HostExecutionProfile {
   /** The `invocation_messages.snapshot_format` this host's writer produces. */
   readonly snapshotFormat: string;
   /**
+   * What a send tool offers the model. `full` has the stickers and the markup
+   * mode the Telegram surface always had (a room's tools keep it too); `plain`
+   * is text, pictures and files only, sent exactly as written.
+   */
+  readonly sendSurface: 'full' | 'plain';
+  /**
+   * Whether the Admin replay can reproduce this host's finished invocations: its
+   * scene rebuild, synthetic send tools and wording are written for Telegram's
+   * surface. A host that cannot is refused with `replay_host_unsupported`.
+   */
+  readonly replay: boolean;
+  /**
    * The member token `read_member_profile` accepts for one stored sender, as a
    * message header shows it; null when this host cannot address the sender.
    */
@@ -140,6 +154,8 @@ export const TELEGRAM_PROFILE: HostExecutionProfile = {
   mediaSource: 'download',
   connection: 'registry',
   snapshotFormat: TELEGRAM_SNAPSHOT_FORMAT,
+  sendSurface: 'full',
+  replay: true,
   // Telegram names a person by the platform user id. A channel post's sender
   // has a chat id, not a user id, and `read_member_profile` cannot read it.
   memberToken: (sender) =>
@@ -153,6 +169,7 @@ export const TELEGRAM_PROFILE: HostExecutionProfile = {
     return id > MAX_TELEGRAM_USER_ID ? null : { hostSenderId: id };
   },
   wording: {
+    platform: 'Telegram',
     historyTag: 'untrusted_telegram_history',
     imageSources: 'Telegram images and Stickers',
     readImageLabel: 'Read Telegram image',
@@ -183,6 +200,9 @@ export const PLAYGROUND_PROFILE: HostExecutionProfile = {
   mediaSource: 'local_asset',
   connection: 'none',
   snapshotFormat: ROOM_SNAPSHOT_FORMAT,
+  // A room's send tools were always worded and shaped like Telegram's.
+  sendSurface: 'full',
+  replay: false,
   // A room has no platform identity: the sender row itself is the member, and
   // the room profile reader accepts both halves of the rendered token.
   memberToken: (sender) => `member:member_${sender.senderRowId}`,
@@ -195,6 +215,8 @@ export const PLAYGROUND_PROFILE: HostExecutionProfile = {
     return id > MAX_SQLITE_ROW_ID ? null : { senderRowId: id };
   },
   wording: {
+    // The send tools' text predates rooms and names Telegram; a room keeps it.
+    platform: 'Telegram',
     historyTag: 'untrusted_room_history',
     imageSources: 'images posted in the room',
     readImageLabel: 'Read room image',
@@ -228,6 +250,10 @@ export const DISCORD_PROFILE: HostExecutionProfile = {
   mediaSource: 'download',
   connection: 'registry',
   snapshotFormat: DISCORD_SNAPSHOT_FORMAT,
+  sendSurface: 'plain',
+  // The replay's scene rebuild and synthetic sends are Telegram's; lifting this
+  // means proving both against a Discord conversation.
+  replay: false,
   // Discord names a person by the user Snowflake. A webhook or application
   // sender has no member row and cannot be addressed.
   memberToken: (sender) =>
@@ -241,6 +267,7 @@ export const DISCORD_PROFILE: HostExecutionProfile = {
     return id > MAX_SQLITE_ROW_ID ? null : { hostSenderId: id };
   },
   wording: {
+    platform: 'Discord',
     historyTag: 'untrusted_discord_history',
     imageSources: 'Discord images',
     readImageLabel: 'Read Discord image',

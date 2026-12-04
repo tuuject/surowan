@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { TELEGRAM_SNAPSHOT_FORMAT, hostsWhere } from '../platform/host-profile.ts';
+import { hostExecutionProfile, hostsWhere } from '../platform/host-profile.ts';
 import type { HostKind } from '../platform/im-host/identity.ts';
 import { rawFragmentReader } from '../platform/raw-fragments.ts';
 import type { BusinessStore } from './store.ts';
@@ -55,10 +55,11 @@ export function snapshotInvocation(
   // still collecting in another batch stay out too: that batch delivers them as
   // new later, and a run opened beside it (a receipt, a resume) would otherwise
   // show them twice, once as history and once as new.
-  // This writer only knows the Telegram snapshot format: a room's messages are
-  // frozen by the Playground release path under its own format, so rows of any
-  // host writing another format stay out of both reads here.
-  const snapshotHosts = hostsWhere((profile) => profile.snapshotFormat === TELEGRAM_SNAPSHOT_FORMAT);
+  // This writer freezes the hosts whose messages arrive through Buckets, each
+  // under its own snapshot format (see `insertSnapshot`). A room's messages are
+  // frozen by the Playground release path, so rows of a release host stay out of
+  // both reads here.
+  const snapshotHosts = hostsWhere((profile) => profile.intake === 'bucket');
   const history = includeHistory
     ? store.orm
         .all<MessageSnapshotRow>(
@@ -191,6 +192,9 @@ function insertSnapshot(
       sequenceNo: sequence,
       sourceBucketId: message.source_bucket_id,
       snapshotJson: snapshot,
+      // Named, never left to the column default: the default is Telegram's, and a
+      // snapshot read back under another host's format is refused.
+      snapshotFormat: hostExecutionProfile(host).snapshotFormat,
     })
     .run();
 }

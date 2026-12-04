@@ -6,7 +6,7 @@
 import type { Static } from 'typebox';
 import type { SendReplyInputSchema } from './index.ts';
 import { isDuplicateSend, repeatsLastSend, sendContentKey, wasRejectedByReplyPolicy } from './guards.ts';
-import { narrowSendInput, type SendToolEnvironment } from './support.ts';
+import { effectiveTextLimit, narrowSendInput, type SendToolEnvironment } from './support.ts';
 
 export function checkReplyParts(
   environment: SendToolEnvironment,
@@ -18,6 +18,9 @@ export function checkReplyParts(
    */
   partNumbers?: readonly number[],
 ): void {
+  // Every part goes to the conversation this host carries, so one policy holds for all.
+  const policy = environment.host.policy(environment.conversation).delivery;
+  const textLimit = effectiveTextLimit(environment, policy);
   const partKeys = new Set<string>();
   let previousPartKey: string | null = null;
   for (const [index, part] of input.parts.entries()) {
@@ -67,10 +70,10 @@ export function checkReplyParts(
       previousPartKey = contentKey;
     }
     if (send.kind === 'text') {
-      if (environment.maxTextLength !== undefined && send.text.length > environment.maxTextLength) {
+      if (send.text.length > textLimit) {
         reject(
           'send_text_too_long',
-          `${label} text length ${send.text.length} exceeds the configured limit of ${environment.maxTextLength} characters`,
+          `${label} text length ${send.text.length} exceeds the configured limit of ${textLimit} characters`,
         );
       }
       if (environment.disallowBlankLines && /\n[ \t]*\n/.test(send.text)) {
@@ -81,8 +84,11 @@ export function checkReplyParts(
         reject('sticker_ref_not_authorized', `${label} sticker_ref is not authorized in this conversation context`);
       }
     } else {
-      if ((send.text?.length ?? 0) > 1024) {
-        reject('send_caption_too_long', `${label} ${send.kind} caption must not exceed 1024 characters`);
+      if ((send.text?.length ?? 0) > policy.maxCaptionLength) {
+        reject(
+          'send_caption_too_long',
+          `${label} ${send.kind} caption must not exceed ${policy.maxCaptionLength} characters`,
+        );
       }
       // A file read may download, so only its authorization is checked here;
       // the read itself waits for this part's turn.

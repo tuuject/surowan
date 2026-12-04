@@ -2,6 +2,7 @@ import { type SQL, sql } from 'drizzle-orm';
 import { completeAgentSettings, resolveAgentSettings } from '../../platform/config/resolve.ts';
 import { hostIntakeSettings, resolveChatConfig } from '../../platform/config/index.ts';
 import type { BotIdentity } from '../../platform/im-host/cues.ts';
+import { forHost, type PerHost } from '../../platform/per-host.ts';
 import { type HostKind, parseHostKind } from '../../platform/im-host/identity.ts';
 import { hostExecutionProfile, hostsWhere } from '../../platform/host-profile.ts';
 import { rawFragmentReader } from '../../platform/raw-fragments.ts';
@@ -184,10 +185,11 @@ function selectCatchUpAsks(
  * the host's narrow ask cue: the backlog scan never extracts the other cues.
  * Without a bot identity nothing can ask.
  */
-function isOriginalAskCue(bot: BotIdentity | undefined, message: CatchUpMessageRow): boolean {
-  return rawFragmentReader(parseHostKind(message.host_kind)).asks(
+function isOriginalAskCue(bot: PerHost<BotIdentity> | undefined, message: CatchUpMessageRow): boolean {
+  const host = parseHostKind(message.host_kind);
+  return rawFragmentReader(host).asks(
     message.raw_fragment_json,
-    bot ?? { id: 0n, username: null },
+    bot === undefined ? { id: 0n, username: null } : forHost(bot, host),
   );
 }
 

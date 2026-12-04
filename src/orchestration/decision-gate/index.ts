@@ -11,6 +11,7 @@ import {
   resolveDecisionGate,
 } from '../../platform/decision-gate.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
+import { forHost } from '../../platform/per-host.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { bucketDirectTriggerKind } from '../direct-trigger.ts';
@@ -209,7 +210,8 @@ export class DecisionGate {
         },
       };
     }
-    const bot = { name: this.#options.bot.displayName, username: this.#options.bot.username ?? '' };
+    const account = forHost(this.#options.bot, candidate.hostKind);
+    const bot = { name: account.displayName, username: account.username ?? '' };
     const messages = readDecisionMessages({
       orm: this.#store.orm,
       bucketId: candidate.bucketId,
@@ -381,7 +383,7 @@ export class DecisionGate {
         config: this.#configStore.current().config,
         hostKind: candidate.hostKind,
         bucketId: candidate.bucketId,
-        bot: this.#options.bot,
+        bot: forHost(this.#options.bot, candidate.hostKind),
         keywords: candidate.keywords,
       }) !== null
     );

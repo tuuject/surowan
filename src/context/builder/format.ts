@@ -29,7 +29,10 @@ export function formatSnapshot(snapshot: PreparedSnapshot, options: FormatOption
   if (snapshot.sender.id !== null) {
     tokens.push(`uid:${snapshot.sender.id}`);
   }
-  if (snapshot.sender.username !== null && USERNAME.test(snapshot.sender.username)) {
+  if (
+    snapshot.sender.username !== null &&
+    (options.usernamePattern ?? TELEGRAM_USERNAME).test(snapshot.sender.username)
+  ) {
     tokens.push(`@${snapshot.sender.username}`);
   }
   const name = escapeXml(singleLine(snapshot.sender.name ?? 'unknown'));
@@ -138,7 +141,10 @@ function renderBody(
   return { text: text + stretch(cursor, content.length), placed: slots.length };
 }
 
-const USERNAME = /^[A-Za-z0-9_]+$/;
+/** What Telegram allows in a username; a header only shows a username that matches, so none can carry markup. */
+export const TELEGRAM_USERNAME = /^[A-Za-z0-9_]+$/;
+/** What Discord allows in a username: 2 to 32 lowercase letters, digits, underscores and dots. */
+export const DISCORD_USERNAME = /^[a-z0-9_.]{2,32}$/;
 const HEADER = /^\[([1-9][0-9]*) ([^\]\n]*)\] (.*)$/;
 
 function singleLine(value: string): string {

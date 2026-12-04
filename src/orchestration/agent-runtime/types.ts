@@ -20,6 +20,7 @@ import type {
   InvocationContextState,
 } from '../../platform/invocation-context.ts';
 import type { InvocationConfigSnapshot, RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
+import type { PerHost } from '../../platform/per-host.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import type { SkillVisibilityTarget, SystemResources, SystemSkill } from '../../platform/system-resources.ts';
 import type { ToolImageReference } from '../../platform/tool-images.ts';
@@ -90,7 +91,13 @@ export interface AgentRuntimeOptions {
     readonly threadId: bigint;
     readonly conversationId: bigint;
   }) => ImConversationRef;
-  readonly bot: { readonly id: bigint; readonly displayName: string; readonly username: string | null };
+  /**
+   * The bot account each host speaks as. Every host connection has its own, so a
+   * runtime serving several hosts passes a function that answers for the
+   * conversation's host; the answer is read on use, never copied, so a replaced
+   * token renames the bot without a reload.
+   */
+  readonly bot: PerHost<{ readonly id: bigint; readonly displayName: string; readonly username: string | null }>;
   /** The bundled system:/// resource tree: read primitive backend plus skill index. */
   readonly systemResources: SystemResources;
   /** Per-batch context injectors from the loaded plugins; names key the carried-signature state. */

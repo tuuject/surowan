@@ -35,7 +35,7 @@ import { scopedSystemResources } from '../../platform/system-resources.ts';
 import { agentMessages, buckets, invocations } from '../../store/schema/index.ts';
 import { createZzzTool, isLowDailyTokenBudget, readDailyTokenBudget } from '../../store/sleep.ts';
 import { createToolAudit } from '../../store/tool-audit.ts';
-import { duplicateSendGuard, emptyTextHandling } from '../../capabilities/send/support.ts';
+import { duplicateSendGuard, emptyTextHandling, type SendToolEnvironment } from '../../capabilities/send/support.ts';
 import type { RuntimeServices } from './types.ts';
 
 /**
@@ -55,6 +55,28 @@ function memberProfileTool(services: RuntimeServices, host: ImHost, context: Inv
     profiles: profiles ?? (() => undefined),
     ...(storeImage === undefined ? {} : { storeImage }),
   });
+}
+
+/**
+ * The bot account of one host as the send tool reads it. A per-host source is
+ * read on every access, not copied: a replaced token renames the bot without a
+ * new tool.
+ */
+function liveBot(source: RuntimeServices['bot'], host: HostKind): SendToolEnvironment['bot'] {
+  if (typeof source !== 'function') {
+    return source;
+  }
+  return {
+    get id() {
+      return source(host).id;
+    },
+    get displayName() {
+      return source(host).displayName;
+    },
+    get username() {
+      return source(host).username;
+    },
+  };
 }
 
 /** The host bound to one kind of conversation, or a clear failure. */
@@ -103,7 +125,7 @@ export function validateAdditionalTools(
     allowReplyMessageMultipleTimes: config.agent.allow_reply_message_multiple_times === true,
     ...duplicateSendGuard(config.agent.send_duplicate_guard_enabled),
     deadline: Number.MAX_SAFE_INTEGER,
-    bot: services.bot,
+    bot: liveBot(services.bot, context.hostKind),
   });
   const memoPad = new MemoPadStore(services.store.orm);
   validateToolRegistry(
@@ -233,7 +255,7 @@ export function buildTools(
     ...emptyTextHandling(config.agent),
     ...(onSendOutcome === undefined ? {} : { onSendOutcome }),
     deadline,
-    bot: services.bot,
+    bot: liveBot(services.bot, target.hostKind),
     ...(holdForNewMessages === undefined ? {} : { holdForNewMessages }),
     ...(services.imageGeneration === undefined ? {} : { imageGeneration: services.imageGeneration }),
     ...(services.mediaFiles === undefined ? {} : { mediaFiles: services.mediaFiles }),

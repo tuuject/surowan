@@ -18,15 +18,15 @@ import type {
   ImMentionRequest,
   ImOutgoingPart,
 } from '../../../platform/im-host/delivery.ts';
-import { conversationKey, type ImConversationRef, type SenderId } from '../../../platform/im-host/identity.ts';
-import type { ActivityLifetime, ImActivity, ImHost } from '../../../platform/im-host/index.ts';
+import type { ImConversationRef, SenderId } from '../../../platform/im-host/identity.ts';
+import type { ImActivity, ImHost } from '../../../platform/im-host/index.ts';
 import {
   type ImConversationPolicy,
-  type ImDeliveryTarget,
   type ImSendRatePolicy,
   resolveConversationPolicy,
 } from '../../../platform/im-host/policy.ts';
 import type { ImMemberProfiles } from '../../../platform/im-host/profiles.ts';
+import { createActivityRounds } from '../activity-rounds.ts';
 import { UnsafeTopicIdError, wireThreadId } from './grammy-transport.ts';
 import { abortedTelegramDelivery, classifyTelegramDeliveryError } from './host-failures.ts';
 
@@ -191,80 +191,19 @@ export function createTelegramHost(options: TelegramHostOptions): TelegramHost {
     });
   };
 
-  /** One chat action round per conversation; repeats refresh the same round. */
-  const activityRounds = new Map<
-    string,
-    { readonly controller: AbortController; readonly lifetime: ActivityLifetime; readonly stop: () => void }
-  >();
-
-  const activity: ImActivity = {
-    start: (target: ImDeliveryTarget, lifetime: ActivityLifetime) => {
-      const key = conversationKey(target.conversation);
-      const existing = activityRounds.get(key);
-      if (existing !== undefined) {
-        // A model-requested status outlives sends, so it replaces a mention
-        // round with a fresh one of its own, as the separate loops used to.
-        if (existing.lifetime !== 'until_delivery' || lifetime !== 'until_stop') {
-          return;
-        }
-        stopRound(key);
-      }
-      if (transport.sendTyping === undefined || target.policy.activity.kind === 'none') {
-        return;
-      }
-      const controller = new AbortController();
-      const expiresAt = now() + (target.policy.activity.capMs ?? CAP_MILLISECONDS);
-      const refreshMs = target.policy.activity.refreshMs ?? REFRESH_MILLISECONDS;
-      const chatId = target.conversation.chatId.toString();
-      const threadId = target.conversation.topicId ?? 0n;
-      const ping = (): void => {
-        void Promise.resolve()
-          .then(() => {
-            if (controller.signal.aborted || now() >= expiresAt) {
-              return undefined;
-            }
-            return transport.sendTyping?.(chatId, threadId, controller.signal);
-          })
-          .catch(() => undefined);
-      };
-      ping();
-      const refresh = setInterval(ping, refreshMs);
-      const cap = setTimeout(() => stopRound(key), Math.max(0, expiresAt - now()));
-      refresh.unref?.();
-      cap.unref?.();
-      activityRounds.set(key, {
-        controller,
-        lifetime,
-        stop: () => {
-          clearInterval(refresh);
-          clearTimeout(cap);
-          controller.abort();
-        },
-      });
+  // Publishing clears Telegram's status, so only a round that ends there stops.
+  const { activity, endDeliveryRound } = createActivityRounds({
+    pingFor: () => {
+      const sendTyping = transport.sendTyping?.bind(transport);
+      return sendTyping === undefined
+        ? undefined
+        : (target, signal) =>
+            sendTyping(target.conversation.chatId.toString(), target.conversation.topicId ?? 0n, signal);
     },
-    stop: (conversation: ImConversationRef) => stopRound(conversationKey(conversation)),
-    stopAll: () => {
-      for (const key of [...activityRounds.keys()]) {
-        stopRound(key);
-      }
-    },
-  };
-
-  /** Publishing clears Telegram's status, so only a round that ends there stops. */
-  function endDeliveryRound(key: string): void {
-    if (activityRounds.get(key)?.lifetime === 'until_delivery') {
-      stopRound(key);
-    }
-  }
-
-  function stopRound(key: string): void {
-    const round = activityRounds.get(key);
-    if (round === undefined) {
-      return;
-    }
-    activityRounds.delete(key);
-    round.stop();
-  }
+    refreshMs: REFRESH_MILLISECONDS,
+    capMs: CAP_MILLISECONDS,
+    now,
+  });
 
   const delivery: ImDelivery = {
     compose: composeTelegramPart,
@@ -331,13 +270,13 @@ export function createTelegramHost(options: TelegramHostOptions): TelegramHost {
           }
           // A published part already cleared the chat action; keep it that way.
           if (messages.length > 0) {
-            endDeliveryRound(conversationKey(request.target.conversation));
+            endDeliveryRound(request.target.conversation);
           }
           return { kind: 'rejected', failure: classifyTelegramDeliveryError(error) };
         }
       }
       // Telegram keeps showing the action for a moment after the message lands.
-      endDeliveryRound(conversationKey(request.target.conversation));
+      endDeliveryRound(request.target.conversation);
       return { kind: 'delivered', messages, recordedByHost: false };
     },
   };

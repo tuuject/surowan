@@ -11,7 +11,13 @@
 
 import { REST, type RESTOptions } from '@discordjs/rest';
 import { type CreateWebSocketManagerOptions, WebSocketManager, WebSocketShardEvents } from '@discordjs/ws';
-import { type APIUser, GatewayIntentBits, type GatewayDispatchPayload, Routes } from 'discord-api-types/v10';
+import {
+  type APIMessage,
+  type APIUser,
+  GatewayIntentBits,
+  type GatewayDispatchPayload,
+  Routes,
+} from 'discord-api-types/v10';
 
 /** The bot user a token belongs to. */
 export interface DiscordCurrentUser {
@@ -20,13 +26,55 @@ export interface DiscordCurrentUser {
 }
 
 /**
- * The REST operations the connection lifecycle uses. Sending, reading
- * messages and the other calls the host makes extend this interface where they
- * are first needed; the lifecycle itself needs only the token check.
+ * Which mentions Discord may resolve in a message.
+ *
+ * `parse` is typed as the empty list on purpose: a request can never ask
+ * Discord to resolve every user, role or `@everyone` in the body, whatever the
+ * text says. Only the listed user ids and (for a reply) the replied-to author
+ * are ever pinged.
+ */
+export interface DiscordAllowedMentions {
+  readonly parse: readonly [];
+  readonly users?: readonly string[];
+  readonly replied_user?: boolean;
+}
+
+/** The reply reference of a message. */
+export interface DiscordMessageReference {
+  readonly message_id: string;
+  /** A reply to a message that no longer exists is still sent, as a plain message. */
+  readonly fail_if_not_exists: false;
+}
+
+/** The body of one message creation; `allowed_mentions` is required so none can leave without it. */
+export interface DiscordCreateMessage {
+  readonly content: string;
+  readonly allowed_mentions: DiscordAllowedMentions;
+  readonly message_reference?: DiscordMessageReference;
+}
+
+/** What Discord reports about a message it accepted. */
+export interface DiscordCreatedMessage {
+  readonly id: string;
+  /** ISO 8601 time the message was created. */
+  readonly timestamp: string;
+}
+
+/**
+ * The REST operations the process uses. Every call takes the abort signal of
+ * the work it belongs to, so a stopped run cannot leave a request behind.
  */
 export interface DiscordTransport {
   /** The bot user of the token; the first request of every connection attempt. */
   getCurrentUser(signal: AbortSignal): Promise<DiscordCurrentUser>;
+  /** Publishes one message into a channel. */
+  createMessage(
+    channelId: string,
+    message: DiscordCreateMessage,
+    signal: AbortSignal | undefined,
+  ): Promise<DiscordCreatedMessage>;
+  /** Shows the typing indicator in a channel for about ten seconds. */
+  sendTyping(channelId: string, signal: AbortSignal): Promise<void>;
 }
 
 /** One thing the Gateway session reports. */
@@ -101,6 +149,16 @@ function restTransport(rest: REST): DiscordTransport {
     getCurrentUser: async (signal) => {
       const user = (await rest.get(Routes.user('@me'), { signal })) as APIUser;
       return { id: user.id, username: user.username };
+    },
+    createMessage: async (channelId, message, signal) => {
+      const created = (await rest.post(Routes.channelMessages(channelId), {
+        body: message,
+        ...(signal === undefined ? {} : { signal }),
+      })) as APIMessage;
+      return { id: created.id, timestamp: created.timestamp };
+    },
+    sendTyping: async (channelId, signal) => {
+      await rest.post(Routes.channelTyping(channelId), { signal });
     },
   };
 }

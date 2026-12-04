@@ -6,18 +6,21 @@
 import { reconcileStickerSets } from '../../../capabilities/stickers/sets.ts';
 import { ConversationContextStore } from '../../../context/store/index.ts';
 import { WEB_SEARCH_PROVIDERS } from '../../../plugins/web-search/extension.ts';
+import { DiscordIngestion } from '../../../ingress/discord-ingestion/index.ts';
 import { runStartupCatchUp } from '../../../ingress/telegram-ingestion/catch-up/startup.ts';
 import { runRuntimeCatchUp } from '../../../ingress/telegram-ingestion/catch-up/runtime.ts';
 import { recordPromptVersionsFromConfig } from '../../../store/prompt-versions.ts';
 import type { ImageService } from '../../../image/service.ts';
 import { BotCommandService } from '../../../orchestration/bot-commands/index.ts';
 import { type CoreRuntime, createCoreRuntime } from '../../../orchestration/runtime.ts';
-import { type ImHost, unwiredImHost } from '../../../platform/im-host/index.ts';
+import { type HostKind, unreachableHostKind } from '../../../platform/im-host/identity.ts';
+import type { ImHost } from '../../../platform/im-host/index.ts';
 import { webSearchAvailable } from '../../../platform/web-search.ts';
 import { ConfigReloader } from '../config/reload.ts';
 import { resolveDiscordTokenSource } from '../discord/connection-token.ts';
-import { discardDiscordEvents } from '../discord/events.ts';
-import { DISCORD_HOST_KIND } from '../discord/identity.ts';
+import { createDiscordHost } from '../discord/host.ts';
+import { DiscordConnectionIdentity } from '../discord/identity.ts';
+import { createDiscordEventHandler } from '../discord/updates.ts';
 import { imageDeliveryResolver } from '../host-tooling.ts';
 import { createPlaygroundHost } from '../playground/index.ts';
 import { createRoomProfiles } from '../playground/profiles.ts';
@@ -103,13 +106,40 @@ export function connectServeHosts(session: ServeContext, services: ServeServices
     }),
   });
   state.roomHost = playgroundHost;
-  // Discord has a live connection but no delivery yet: every send is refused
-  // and audited as unsupported instead of reaching a wire that is not built,
-  // and its typing indicator is a no-op. The connection, readiness and the
-  // stop pass around it are real; delivery replaces this one value.
-  const discordHost = unwiredImHost(DISCORD_HOST_KIND, 'Discord delivery is not available in this build');
+  // Discord is the same shape: whichever Gateway connection is current carries
+  // the delivery and the typing indicator, and with none every send is refused
+  // as `discord_unavailable`. Messages it accepts are numbered in the store.
+  const discordHost = createDiscordHost({
+    store: services.store,
+    transport: () => services.discord.transport(),
+    sendRate: () => ({
+      sendsPerWindow: services.configStore.current().config.agent.rate_limits.sends_per_window,
+      windowSeconds: services.configStore.current().config.agent.rate_limits.window_seconds,
+    }),
+  });
   state.discordHost = discordHost;
   return { telegramHost, playgroundHost, discordHost };
+}
+
+/**
+ * The bot account each host speaks as, resolved on every use so a replaced token
+ * renames the bot without a reload.
+ */
+function botDirectory<Telegram extends object, Discord extends object>(
+  telegram: Telegram,
+  discord: Discord,
+): (host: HostKind) => Telegram | Discord {
+  return (host) => {
+    switch (host) {
+      case 'telegram':
+      case 'playground':
+        return telegram;
+      case 'discord':
+        return discord;
+      default:
+        return unreachableHostKind(host);
+    }
+  };
 }
 
 /**
@@ -138,6 +168,7 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
     telegram,
     telegramConnection,
     discordConnection,
+    connections,
     isHostReady,
     modelSwitcher,
     mcpManager,
@@ -159,7 +190,9 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
       : {
           imageGeneration: imageDeliveryResolver(imageBridge),
         }),
-    bot: new TelegramConnectionIdentity(telegram),
+    // Each host speaks as its own account. A room shows the Telegram bot's
+    // identity, so a mixed deployment reads as one bot.
+    bot: botDirectory(new TelegramConnectionIdentity(telegram), new DiscordConnectionIdentity(connections)),
     isHostReady,
     modelGate,
     systemResources,
@@ -378,9 +411,19 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
       });
     },
   });
-  // Discord's ingestion edge is not wired yet: the connection is live and its
-  // events are accepted, but nothing is stored until a handler replaces this one.
-  const discordStarted = discordConnection.start({ createEvents: () => discardDiscordEvents });
+  // Discord's events enter through its own ingestion edge, built per identified
+  // instance so a replaced token gets a handler that knows its own bot. There is
+  // no catch-up: what arrived while the process was down is not recovered.
+  const discordStarted = discordConnection.start({
+    createEvents: (me) =>
+      createDiscordEventHandler({
+        store,
+        ingestion: new DiscordIngestion(store, configStore, { id: me.id, username: me.username }),
+        host: discordHost,
+        wake: () => startedScheduler.wake(),
+        syncChannels: () => discordConnection.syncChannels(),
+      }),
+  });
   // Both connections open their first attempt side by side, so a slow Discord
   // never delays Telegram (or the other way round).
   await Promise.all([telegramStarted, discordStarted]);

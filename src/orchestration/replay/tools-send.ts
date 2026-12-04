@@ -19,6 +19,9 @@ import {
 } from '../../capabilities/send/support.ts';
 import { sendContentKey } from '../../capabilities/send/guards.ts';
 
+/** Replay reproduces Telegram invocations only (see `HostExecutionProfile.replay`), so its sends are worded as Telegram's. */
+const REPLAY_PLATFORM = 'Telegram';
+
 export function replaySendTool(definition: ReplayToolDefinition, state: ReplayState): AgentTool {
   return {
     ...replayToolBase(definition),
@@ -32,7 +35,7 @@ export function replaySendTool(definition: ReplayToolDefinition, state: ReplaySt
         state.dispatches.push({ tool_call_id: toolCallId, tool_name: 'send', mode: 'synthetic' });
         state.options.onSendOutcome?.('silent');
         return {
-          content: [{ type: 'text' as const, text: silentSendText() }],
+          content: [{ type: 'text' as const, text: silentSendText(REPLAY_PLATFORM) }],
           details: {},
         };
       }
@@ -98,7 +101,7 @@ export function replaySendReplyTool(definition: ReplayToolDefinition, state: Rep
       const silentNotes: string[] = [];
       for (const [index, part] of parts.entries()) {
         if (skipped.has(index)) {
-          silentNotes.push(` ${silentSendText(index + 1)}`);
+          silentNotes.push(` ${silentSendText(REPLAY_PLATFORM, index + 1)}`);
           continue;
         }
         messageIds.push(recordReplaySend(`${toolCallId}:${index + 1}`, part, state));

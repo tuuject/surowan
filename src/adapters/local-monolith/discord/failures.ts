@@ -7,7 +7,8 @@
  * close codes, and nothing else: a message string is never parsed.
  */
 
-import { DiscordAPIError, RateLimitError } from '@discordjs/rest';
+import { DiscordAPIError, HTTPError, RateLimitError } from '@discordjs/rest';
+import type { ImDeliveryFailure } from '../../../platform/im-host/delivery.ts';
 import type { ImConnectionConfigError } from '../../../platform/im-connection.ts';
 
 /** The token was rejected by the Gateway. */
@@ -42,4 +43,68 @@ export function discordRetryDelayMs(error: unknown): number | undefined {
     return Math.max(0, error.retryAfter);
   }
   return undefined;
+}
+
+/**
+ * Raised when the host has no live Discord connection to publish through. It is
+ * a connection state, not a network failure: nothing was sent, and the caller
+ * must be told so, so the delivery is a known permanent refusal.
+ */
+export class DiscordUnavailableError extends Error {
+  constructor() {
+    super('this process has no Discord connection');
+    this.name = 'DiscordUnavailableError';
+  }
+}
+
+/** The delivery failure of a request that was aborted before Discord answered. */
+export function abortedDiscordDelivery(): ImDeliveryFailure {
+  return {
+    reason: 'aborted',
+    code: 'discord_aborted',
+    // The request may have reached Discord before the abort landed.
+    outcomeUnknown: true,
+    description: 'the request was aborted',
+  };
+}
+
+/**
+ * What a failed Discord request means for the send that made it.
+ *
+ * The REST client is built to surface every failure instead of retrying it, so
+ * the class and status here are all the evidence there is: a 429 (or the
+ * client refusing to send because the route is exhausted) never reached
+ * Discord and carries the wait it asked for; a 5xx may have been accepted
+ * before it failed, so its outcome is unknown; any other status is a rejection
+ * of this very request. Anything without a status never produced an answer.
+ */
+export function classifyDiscordDeliveryError(error: unknown): ImDeliveryFailure {
+  if (error instanceof DiscordUnavailableError) {
+    return { reason: 'permanent', code: 'discord_unavailable', outcomeUnknown: false, description: error.message };
+  }
+  if (error instanceof RateLimitError) {
+    return {
+      reason: 'rate_limited',
+      code: 'discord_429',
+      outcomeUnknown: false,
+      retryAfterSeconds: Math.max(0, Math.ceil(error.retryAfter / 1_000)),
+      description: 'Discord asked the bot to slow down',
+    };
+  }
+  if (error instanceof DiscordAPIError || error instanceof HTTPError) {
+    const code = `discord_${error.status}`;
+    if (error.status >= 500) {
+      return { reason: 'transient', code, outcomeUnknown: true, description: error.message };
+    }
+    return {
+      reason: 'permanent',
+      code,
+      outcomeUnknown: false,
+      description: error instanceof DiscordAPIError ? `${error.message} (Discord error ${error.code})` : error.message,
+    };
+  }
+  if (error instanceof Error && error.name === 'AbortError') {
+    return abortedDiscordDelivery();
+  }
+  return { reason: 'network', code: 'discord_network', outcomeUnknown: true, description: 'Discord was unreachable' };
 }

@@ -45,7 +45,11 @@ import {
   taskReceipts,
 } from '../../src/store/schema/index.ts';
 import { testConfigStore, writeTestConfig, writeTestKeychain } from '../helpers.ts';
-import { testDiscordConfigJsonc, TEST_DISCORD_CHANNEL_ID } from '../fixtures/discord-config.ts';
+import {
+  type DiscordOnlyFixtureConfig,
+  testDiscordConfigJsonc,
+  TEST_DISCORD_CHANNEL_ID,
+} from '../fixtures/discord-config.ts';
 
 export type FixtureTokenMode = 'jar' | 'absent' | 'unreadable';
 
@@ -165,6 +169,10 @@ export interface FixtureOptions {
   readonly onSettled?: () => void;
   /** Builds the event handler a connected instance gets. */
   readonly createEvents?: (me: DiscordIdentity) => DiscordEventHandler;
+  /** Replaces parts of every link's REST transport (sending, typing) with a fake of the test's own. */
+  readonly transport?: Partial<DiscordTransport>;
+  /** Edits the fixture's configuration before it is written. */
+  readonly config?: (config: DiscordOnlyFixtureConfig) => void;
 }
 
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -248,6 +256,10 @@ export function buildManagerHarness(parts: ManagerParts, options: FixtureOptions
             link.tokenChecks += 1;
             return await user(value, signal);
           },
+          // The lifecycle tests never publish; delivery has its own fake.
+          createMessage: () => Promise.reject(new Error('this fake link does not send')),
+          sendTyping: () => Promise.resolve(),
+          ...options.transport,
         } satisfies DiscordTransport,
       };
       links.push(link);
@@ -329,6 +341,7 @@ export async function openConnectionFixture(options: FixtureOptions = {}): Promi
     if (mode === 'unreadable') {
       config.discord.token = { jar: 'not-in-the-key-jar' };
     }
+    options.config?.(config);
   });
   await writeTestConfig(directory, configPath, json);
   await writeTestKeychain(directory, { discord: DISCORD_TOKEN });
