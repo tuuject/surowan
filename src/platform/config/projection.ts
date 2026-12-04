@@ -61,6 +61,26 @@ export function configuredChats(config: RawConfig, host: HostKind): readonly Cha
   }
 }
 
+/**
+ * Whether the deployment uses a host: its section has a token, or channels that
+ * only a token could serve. A host with no section of its own (a room) is never
+ * "configured": it needs nothing to run.
+ */
+export function hostConfigured(config: RawConfig, host: HostKind): boolean {
+  switch (host) {
+    case 'telegram':
+      return config.telegram.token !== undefined || config.telegram.chats.length > 0;
+    case 'discord':
+      return config.discord.token !== undefined || config.discord.chats.length > 0;
+    case 'playground':
+      return false;
+    default: {
+      const unreachable: never = host;
+      return unreachable;
+    }
+  }
+}
+
 /** Every configured chat entry across hosts, each tagged with its owning host. */
 export function allConfiguredChats(
   config: RawConfig,

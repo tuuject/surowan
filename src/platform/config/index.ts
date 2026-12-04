@@ -289,6 +289,7 @@ export {
   configuredChatPath,
   configuredChats,
   type HostIntakeSettings,
+  hostConfigured,
   hostIntakeSettings,
   mapConfiguredChats,
   resolveChatConfig,

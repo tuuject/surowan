@@ -1,5 +1,5 @@
 import { activeVisionModel } from './config/resolve.ts';
-import type { RawConfig } from './config/index.ts';
+import { hostConfigured, type RawConfig } from './config/index.ts';
 import { hostsWhere } from './host-profile.ts';
 import type { HostKind } from './im-host/identity.ts';
 import type { ImConnectionRegistry } from './im-connection.ts';
@@ -118,22 +118,6 @@ const hostTextLimitWarnings: Record<HostKind, { code: WarningCode; limit: number
   discord: { code: 'discord_send_max_text_length', limit: DISCORD_MAX_TEXT_LENGTH },
   playground: null,
 };
-
-/** Whether the deployment uses a host: it has a token, or channels that only a token could serve. */
-function hostConfigured(config: RawConfig, host: HostKind): boolean {
-  switch (host) {
-    case 'telegram':
-      return config.telegram.token !== undefined || config.telegram.chats.length > 0;
-    case 'discord':
-      return config.discord.token !== undefined || config.discord.chats.length > 0;
-    case 'playground':
-      return false;
-    default: {
-      const unreachable: never = host;
-      return unreachable;
-    }
-  }
-}
 
 /**
  * Conditions that are true right now, in display order. A condition that clears
