@@ -91,6 +91,7 @@ surowan-utils prompt save global --file prompt.md --set note='更简短' --json 
 # 破坏性或计费操作：缺少 --yes 时在发请求前以 confirmation_required（退出码 2）拒绝
 surowan-utils chat delete -1009876543210 --yes --json
 surowan-utils telegram token clear --yes --json
+surowan-utils discord token clear --yes --json
 surowan-utils provider health-check --set provider=openrouter --set model=deepseek/deepseek-v4-flash-0731 --yes --json
 surowan-utils invocation replay 12345 --yes --json
 surowan-utils mouthpiece draft --set intent='周六我过去' --set material='这周末来玩吗？' --timeout-ms 150000 --yes --json   # 计费；只返回草稿，不发布

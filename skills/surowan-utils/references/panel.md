@@ -65,6 +65,11 @@ surowan-utils chat decision-gate <telegram chat id> --set-json enabled=true --dr
 
 # 消息批次节拍：热应用，只影响之后新开的批次；null 删除可选字段
 surowan-utils telegram bucket-timing --set-json bucket_bump_seconds=5 --set-json bucket_max_seconds=60 --dry-run --json
+surowan-utils discord bucket-timing --set-json bucket_bump_seconds=5 --dry-run --json   # Discord 段的节拍，同样热应用
+
+# 宿主：Chat 相关命令缺省按 Telegram 读；Discord 频道加 --host discord，Chat ID 是 Snowflake 字符串（不是数字）
+surowan-utils chat list --host discord --json
+surowan-utils chat participation 1122334455667788990 --host discord --set-json at_only=true --dry-run --json
 
 # Prompt 编辑：--file 读原始 Markdown，- 表示 stdin；可同时写 note
 surowan-utils prompt save global --file prompt.md --set note='更简短' --json
@@ -95,6 +100,7 @@ printf '%s' "$NEW_PROMPT" | surowan-utils prompt save global --file - --json
 | `prompt cancel-running` | 只取消仍按旧 Prompt 运行的 Invocation；已发出的消息不撤回 |
 | `session cancel` | 中止全部 running/queued Invocation 并过期其 Bucket |
 | `restart` | 进程以退出码 75 退出，依赖外部 supervisor 拉起；未声明 `PLASTICWAN_SUPERVISED=1` 时返回 409 |
+| `discord token clear` | 删除 Discord Bot Token（keychain 条目保留）；Discord 随即停用且不产生警告。设置新 token 用 `discord token`，保存即连接，不需要 `--yes` |
 | `telegram token clear` | 删除 Bot Token（keychain 条目保留，等面板「密钥」页清理）；Telegram 随即停用。设置新 token 用 `telegram token`，不需要 `--yes` |
 | `developer clear-payloads` | 分批清空历史模型报文，审计行保留但报文不可恢复 |
 | `warning clear` / `group-memory delete` / `memo delete` | 删除事件告警 / 群聊记忆事件 / Memo 条目及其孤立 Blob |
