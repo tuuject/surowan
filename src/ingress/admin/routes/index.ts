@@ -19,6 +19,7 @@ import type { AdminPasskeys } from '../passkeys.ts';
 import type { PlaygroundAdminDeps } from '../playground/index.ts';
 import { createPlaygroundAdminHandler } from '../playground/index.ts';
 import { createStaticAssetHandler } from '../static.ts';
+import { createDiscordAdminHandler } from '../discord.ts';
 import { createTelegramAdminHandler } from '../telegram.ts';
 import { createWarningsAdminHandler } from '../warnings.ts';
 import { createAdminsAdminHandler } from './admins.ts';
@@ -189,6 +190,12 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       secrets,
     }),
     telegram: createTelegramAdminHandler({
+      connections,
+      configStore: options.configStore,
+      configReloader: reloader,
+      secrets,
+    }),
+    discord: createDiscordAdminHandler({
       connections,
       configStore: options.configStore,
       configReloader: reloader,

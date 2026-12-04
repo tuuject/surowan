@@ -86,6 +86,7 @@ export const textEn: CatalogText = {
     harness: 'Harness tuning and debug recording',
     search: 'Web search',
     telegram: 'Telegram',
+    discord: 'Discord',
     'sticker-sets': 'Sticker sets',
     'mcp-servers': 'Outbound MCP servers',
     admins: 'Bot admins',
