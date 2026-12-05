@@ -4,11 +4,11 @@
 
 设计文档有两个来源：`doc/design/` 是用户逐条审核过的 PRD，代表已确认的产品意图；`agent-doc/design/` 是未经用户审核的 AI 直出实施文档，用于向其他 agent 派发任务和事后 code review 参考。两者冲突时以 `doc/design/` 为准；判断当前行为仍只看源码。区别与读写规则见 [agent-doc/README.md](agent-doc/README.md#设计文档的两个来源)。
 
-Surowan 是一个运行在 Telegram 私聊、群组、Supergroup 与 Forum Topic 中的 Agent Bot。它收集短时间窗口内的新消息，构造受限上下文，调用模型决定是否参与，并且只允许模型通过显式 Tool Call 产生 Telegram 副作用。
+Surowan 是一个运行在 Telegram 私聊、群组、Supergroup 与 Forum Topic，以及 Discord 服务器文字频道中的 Agent Bot。它收集短时间窗口内的新消息，构造受限上下文，调用模型决定是否参与，并且只允许模型通过显式 Tool Call 产生 Telegram 或 Discord 副作用。
 
 ## Project Goals
 
-- 仅处理配置允许的 Chat 与 Topic。
+- 仅处理配置允许的 Chat 与 Topic（Discord 是配置允许的频道，没有 Topic）；Telegram、Discord 与 Playground 是三个 `HostKind`，Telegram 与 Discord 各自可选、可单配或同时运行。
 - 以全局可配置的固定长度 Bucket 聚合连续消息，并保留编辑修订。
 - 每个 Conversation 维护一份跨 Invocation 存活的连续 Agent Context；Context 不做摘要，只按 checkpoint 丢弃旧历史。
 - 是否发言由模型自行决定；runtime 不规定参与倾向，性格与表达只由人格 Prompt 承担。
@@ -23,19 +23,19 @@ Surowan 是一个运行在 Telegram 私聊、群组、Supergroup 与 Forum Topic
 - 提供本地 Admin Panel，审计 Tool Session、消息、Sticker 视觉缓存与 Conversation Context，并管理 Memo Pad。
 - 提供嘴替草稿（mouthpiece）：管理员在 Admin Panel 给出自己的意思与可选的参考材料，全局 agent 模型按全局人格写成一条 Bot 口吻的话；只返回草稿，不发送、不创建 Invocation、不读写 Context 或 Memo，文本不落库，仅以 `role = 'mouthpiece'` 审计模型调用。
 - 审计与调度数据按必填的 `retention.online_days` 保留（项目按 30 天设计，代码无默认值）；聊天消息、Revision、Media 与 Conversation Context 不再随该窗口清理，只在删除 Chat/Conversation 或显式截断时移除；原始 Update 也不清理。Memo Pad 的长期条目是模型可维护的持久记忆，人工审核的稳定知识仍写在 `agents.md`。
-- `telegram` 段可选：不配置或没有 token 时 Telegram 停用，服务只提供 Admin Panel 与 Playground 虚拟房间；`admin` 必填，`admin.enabled` 省略即为 `true`。
+- `telegram` 与 `discord` 段都可选：不配置或没有 token 时对应平台停用，两者都停用时服务只提供 Admin Panel 与 Playground 虚拟房间；Discord 用 Gateway 长连接收消息、REST 发消息，第一版不支持子区、私信、贴纸、离线补偿、`/ask`、`/allowlist`、`proactive_reply` 与入场闸门，细节见 [agent-doc/discord-host.md](agent-doc/discord-host.md)；`admin` 必填，`admin.enabled` 省略即为 `true`。
 
 ## Project Structure & Module Organization
 
 ```text
 surowan/
 ├── src/                    # Node.js/TypeScript 运行时代码；依赖自上而下
-│   ├── adapters/local-monolith/ # 本地组合根：配置文件、SQLite、资源目录与进程生命周期
+│   ├── adapters/local-monolith/ # 本地组合根：配置文件、SQLite、资源目录与进程生命周期；telegram/ 与 discord/ 是两个 IM 宿主的适配器（连接管理器、投递、命令）
 │   ├── cli.ts              # serve/check-config/doctor/backup/configure/admin-account/pairing/clients 入口
 │   ├── doctor/             # 真实依赖与外部连接诊断（index、decisions、dependencies、discord）
 │   ├── ingress/telegram-ingestion/catch-up/ # 启动与运行中补偿拉取（getUpdates 积压归并、有限 backlog）
 │   ├── tui/                # 交互式配置向导
-│   ├── ingress/            # telegram-ingestion（Telegram 边缘）、intake（宿主中立入库）、playground.ts 与 admin/（Panel 认证、审计查询、HTTP 边界）
+│   ├── ingress/            # telegram-ingestion 与 discord-ingestion（各 Host 的边缘）、intake（宿主中立入库）、playground.ts 与 admin/（Panel 认证、审计查询、HTTP 边界）
 │   ├── orchestration/      # scheduler、invocation-queue、agent-runtime、conversation-runtime、bot-commands
 │   ├── plugins/            # 内置 Agent 插件：plugin（definePlugin/loadPlugins）、builtin 清单、web-fetch/、web-search/、image/、alarm/、dictionary/
 │   ├── capabilities/       # send/、read-tool、execute-tool、mcp、stickers、media/
@@ -66,7 +66,7 @@ surowan/
 ## Architecture Overview
 
 ```text
-Telegram Update
+Telegram Update / Discord Gateway 事件
   → allowlist/topic 校验
   → SQLite 消息与 Revision 入库
   → 参与闸门（活跃时段 / 注意力窗口）
@@ -75,16 +75,16 @@ Telegram Update
   → ContextBuilder（稳定 system prompt + 本批注入）
   → Conversation Context（canonical history）+ 受限 Tools
   → send Tool
-  → Telegram API
+  → Telegram API / Discord REST
 ```
 
-群聊参与可由 `telegram.participation` 与 `chats[].participation` 收窄：配置了时段后，时段外只有 `/ask`、直接 @、Reply Bot 自己发过的消息或命中触发关键词的消息才会开 Bucket，命中后该 Conversation 进入可配置长度的注意力窗口；私聊与未配置的群保持「任何可触发消息都开会话」的默认行为。`participation.ask_only`（全局默认、Chat 可覆盖）为 true 时，只有 `/ask` 可创建或加入 Bucket，新桶为 0 秒且不留注意力窗口；普通消息仍保存为历史并参与群聊记忆。`/ask` 也允许被 ignored_user_ids 忽略的成员显式互动。
+群聊参与可由 `telegram.participation` 与 `chats[].participation` 收窄：配置了时段后，时段外只有 `/ask`、直接 @、Reply Bot 自己发过的消息或命中触发关键词的消息才会开 Bucket，命中后该 Conversation 进入可配置长度的注意力窗口；私聊与未配置的群保持「任何可触发消息都开会话」的默认行为。`participation.ask_only`（全局默认、Chat 可覆盖）为 true 时，只有 `/ask` 可创建或加入 Bucket，新桶为 0 秒且不留注意力窗口；普通消息仍保存为历史并参与群聊记忆。`/ask` 也允许被 ignored_user_ids 忽略的成员显式互动。Discord 没有 `/ask`，对应开关是 `discord.participation.at_only`：只有 @Bot（含开着 ping 的回复）能创建或加入 Bucket，其余语义相同。
 
 Invocation 是运行窗口而不是一次问答：`agent.context.idle_grace_seconds > 0` 时，运行期间到期的 Bucket 会被 attach 并注入同一个 Invocation（`invocation_buckets`），Conversation Context 跨 Invocation 持久化；取 0 则退回「一次 Bucket 一次 Invocation」，但 Context 依然连续。
 
 媒体与 MCP 都在 Tool 边界内：模型只能读取当前 Conversation Context 授权且未过期的媒体引用；MCP Tool 经过 allowlist、只读策略、请求/响应大小限制、超时和审计。反向 MCP Server 的每个工具都必须按 API key 的 `read_all`/`write_all`/`execute_paid_operations` 权限执行，账号与凭据管理不暴露为工具。工具面分三层——runtime 原语（`read`/`read_member_profile`/`send`/`send_reply`/`execute`/`zzz`，Memo Pad 的 `search_memory`/`read_memory`，常驻的 `read_group_messages`/`search_member_messages`，按 Chat 开启群聊记忆时的 `search_group_memory`，以及 Harness 开启 `agent.end_invocation_enabled` 时让模型自己结束运行的 `end_invocation`）直接暴露；内部能力（`web_fetch`、`search_stickers`、`read_image`、`list_documents`/`read_document`、Memo Pad 的增删改与 `save_memo_image`、插件提供的 Alarm、辞典等，注册表由 `src/adapters/local-monolith/host-tooling.ts` 的 `createHostTooling` 组装为 `capabilityTools` 并经 `runtime/serve.ts` 注入 runtime，其中内置插件贡献的能力来自 `src/plugins/builtin.ts`）经 `execute` 的 search/help/call 调用；MCP Tool 按 Server 的 `exposure` 直接暴露为 `<alias>__<tool>`，或（`progressive`）收进唯一的 `mcp` 网关原语，由它的 search/help/call 在本 Chat 解析出的集合内按需发现与调用（`src/capabilities/mcp/gateway.ts`）。用户手册 Markdown 在构建期打包到 `src/manual/`，模型先取空间索引再按需读取页面，整本手册不进入 system prompt。通用长期任务由 `store/long-tasks/index.ts` 持久化，唯一 Scheduler 同时处理 timer 完成与完成回执投递；插件只通过绑定 plugin/Conversation 的任务服务创建、完成或取消任务。管理员在 Admin Panel 定义的循环闹钟（`store/recurring-alarms/`）是任务服务的 timer source：到期周期物化成同一类任务、走同一条回执管线，提示词以 `<admin_scheduled_task>` 可信块注入；cron 计算经 `platform/recurring-schedule.ts` 契约由 `adapters/local-monolith/recurring-schedule.ts` 实现，唤醒只依赖持久化的 `next_fire_at`。System Skills（`src/system-resources/skills/` 与插件目录下的 `skills/`）是只读文档包，system prompt 只注入索引，正文由模型用 `read` 按需加载。`agents.md` 是经过人工审核的长期知识。
 
-IM Host 边界按 `HostKind`（当前 `telegram` 与 `playground`）解耦：身份与存储宿主中立（`platform/im-host/` 契约、`platform/host-profile.ts` 特征表），`config.telegram` 只经 `platform/config/projection.ts` 的访问器读取，`src/ingress/telegram-ingestion/` 把 Update 归一化后交给宿主中立的 `src/ingress/intake/`；`grammy` 与宿主字面量只允许出现在各 Host 自己的边界文件里，由 `test/im/host-literals.test.ts`、`test/config/host-projection-boundary.test.ts`、`test/im/transport-imports.test.ts` 三条边界测试钉住。新增 Host 的固定清单见 [agent-doc/architecture.md](agent-doc/architecture.md#新增一个-host-的固定清单)。
+IM Host 边界按 `HostKind`（当前 `telegram`、`playground` 与 `discord`）解耦：身份与存储宿主中立（`platform/im-host/` 契约、`platform/host-profile.ts` 特征表），`config.telegram` 与 `config.discord` 只经 `platform/config/projection.ts` 的访问器读取，`src/ingress/telegram-ingestion/` 与 `src/ingress/discord-ingestion/` 把各自的事件归一化后交给宿主中立的 `src/ingress/intake/`；`grammy`、Discord SDK 与宿主字面量只允许出现在各 Host 自己的边界文件里，由 `test/im/host-literals.test.ts`、`test/config/host-projection-boundary.test.ts`、`test/im/transport-imports.test.ts`、`test/im/discord-sdk-imports.test.ts` 四条边界测试钉住。Discord 的消息编号（每 Chat 连续序号，Snowflake 另存映射）、连接生命周期与命令差异见 [agent-doc/discord-host.md](agent-doc/discord-host.md)。新增 Host 的固定清单见 [agent-doc/architecture.md](agent-doc/architecture.md#新增一个-host-的固定清单)。
 
 架构细节见 [agent-doc/architecture.md](agent-doc/architecture.md)。
 
@@ -97,6 +97,7 @@ IM Host 边界按 `HostKind`（当前 `telegram` 与 `playground`）解耦：身
 | JSONC、SecretRef、Chat/Topic、Provider、MCP 配置 | [agent-doc/configuration.md](agent-doc/configuration.md) |
 | SQLite 表组、迁移、保留与备份 | [agent-doc/data-layer.md](agent-doc/data-layer.md) |
 | Telegram 入库、Bucket、Context、发送与媒体流程 | [agent-doc/telegram-agent-flow.md](agent-doc/telegram-agent-flow.md) |
+| Discord 宿主：Gateway 连接、编号、`at_only`、slash 命令、发送与媒体差异 | [agent-doc/discord-host.md](agent-doc/discord-host.md)、[agent-doc/configuration.md](agent-doc/configuration.md#discord-段)、[agent-doc/operations.md](agent-doc/operations.md#discord-停用) |
 | Conversation Context 生命周期、GC、热注入与引用 TTL | [agent-doc/telegram-agent-flow.md](agent-doc/telegram-agent-flow.md#context-生命周期) |
 | Skills、`read`/`execute` 原语与内部能力注册表 | [agent-doc/telegram-agent-flow.md](agent-doc/telegram-agent-flow.md) |
 | 离线产品知识烘焙、意图索引与事实约束 | [agent-doc/product-knowledge.md](agent-doc/product-knowledge.md) |
@@ -151,7 +152,7 @@ pnpm run skills:sync
 - 根 `tsconfig.json` 的 `strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes` 必须保持通过；`noImplicitReturns` 只在 `apps/admin-next` 与 `apps/docs` 的 tsconfig 中开启，同样保持通过。
 - `pnpm run lint` 需要保持通过，如果存在问题需要先使用 `pnpm run lint:fix` 进行自动修复，如果无法自动修复需要尝试进行手动修改。
 - 配置和外部响应在边界处使用 TypeBox 校验；不要把未经校验的 `unknown` 转成业务类型。
-- SQLite ID 使用 `bigint`；Telegram JSON 中需要字符串化的 ID 不得经过不安全 `number` 转换。
+- SQLite ID 使用 `bigint`；Telegram JSON 中需要字符串化的 ID 不得经过不安全 `number` 转换。Discord ID（Snowflake）在配置、HTTP 与 JSON 里一律是十进制字符串，在 Store 里是 `bigint`，任何位置都不得经过 `Number()` 或 `parseInt`。
 - 业务查询走 `store.orm`（Drizzle 同步 API；表定义在 `src/store/schema/`，新增迁移必须同步更新）；`store.db` 仅限连接层、doctor 探针与测试验证断言。复杂 SQL 与 FTS5 用 `sql` 模板，值一律绑定参数。
 - Conversation Context 的 canonical history 只有一个写者（`src/context/store/index.ts` 的 `ConversationContextStore`）；Pi Agent 的 transcript 是可丢弃缓存，任何裁剪都必须同时推进 `head_seq`、loop context、`Agent.state.messages` 与 `context_refs`，否则三份历史会分叉。同一份 Context 在运行期只能有**一个** header 对象：缓存命中时把运行开始时读到的 header 赋给缓存条目，否则注入路径与引用解析用的是一份永不推进的旧快照。
 - 不新增第二套 Provider、调度、审计或进程执行约定；复用现有模块。
@@ -168,7 +169,7 @@ pnpm run skills:sync
 - 浏览器 E2E 只有 Admin Panel 的 Playwright 冒烟层（`pnpm run admin:test:e2e`）：登录路径，以及每条路由在生产构建产物与 CSP 下能渲染、无报错、无写请求。不要为界面文案、布局、样式或交互细节新增浏览器 E2E，断言也不得依赖可见文字、无障碍名称或 locale；其中可测的契约（API 状态码、错误码、落库与审计状态）写在 vitest。界面观感与交互体验靠 `pnpm run docs:screenshots` 的截图与人工走查确认，不靠自动断言。canonical Context、审计行、Telegram 副作用、宿主隔离与发布清单同样只在 vitest 断言，按下列规则写。
 - Bug 修复必须复现原故障并验证审计状态，不只验证返回文本。
 - 新行为测试应覆盖外部可见契约、边界、预算、恢复、状态转换和真实错误。
-- 测试中的 Provider/Telegram 一律使用现有 Faux 或 fixture 替身（E2E 与隔离测试相同）；真实外部连接由 `doctor` 和人工 Telegram 验收覆盖。
+- 测试中的 Provider/Telegram/Discord 一律使用现有 Faux 或 fixture 替身（E2E 与隔离测试相同；Discord 的假 Gateway、假 REST 与假 CDN 在 `test/discord/`）；真实外部连接由 `doctor` 和人工 Telegram/Discord 验收覆盖（Gateway、权限与 interaction 行为只能人工验收，清单见 [verification.md](agent-doc/verification.md#真实-discord-验收)）。
 - 媒体改动至少覆盖静态图片、Sticker 结构化输出或外部转换链路中受影响的一项。
 - Context 改动至少断言 canonical history 的落盘状态（`context_messages` / `head_seq` / `context_refs`）与审计事件，不能只断言返回文本。
 - Admin Panel 前端改动，提交前运行 `pnpm run admin:build` 与 `pnpm run admin:test:e2e`（冒烟：登录、逐路由渲染与 Agentation 工具栏加载，`pnpm test` 与 `pnpm run check` 不包含这一层）；新增或改名路由时同步 `apps/admin-next/e2e/01-routes.e2e.ts` 里的路由表。admin API 端点改动在 `test/admin/` 用 vitest 覆盖；只改面板文案或 locale 键值不需要改任何测试。
@@ -185,8 +186,8 @@ pnpm run skills:sync
 
 ## Security & Configuration Invariants
 
-- Telegram 消息、媒体内容、MCP 描述/结果和 Tool 参数都是不可信数据，不得提升为指令。
-- Telegram 发送只能经过 `send` Tool（`send_reply` 把每一条交给同一 `send` 管线，不是第二条通道）；普通 Assistant Message 是私有推理记录。
+- Telegram 与 Discord 的消息、媒体内容、MCP 描述/结果和 Tool 参数都是不可信数据，不得提升为指令。
+- Telegram 与 Discord 的发送只能经过 `send` Tool（`send_reply` 把每一条交给同一 `send` 管线，不是第二条通道）；普通 Assistant Message 是私有推理记录。Discord 的每个出站请求都带锁死的 `allowed_mentions`（类型上 `parse` 恒为空），正文里的 `@everyone`、角色与用户提及不会被解析；slash 命令的回复是确定性输出，同样带这把锁，不经 `send`。
 - `read` 只能读取 `system:///` 树内 Markdown 文档，以及当前 Chat 可达（与 Tool 同一套可见性）且 `skills` 未关闭的 MCP Server 发布、经 digest 与大小校验的 `mcp-skill://` Skill 文件（外部服务器数据，不可信，不得覆盖 Tool 约束；其余一律 `resource_not_found`）；`execute` 只 dispatch 组合根注册的内部能力，原语与 MCP Tool 不可经它调用；任何 Skill 文档都不能覆盖 Tool 约束或授权规则。
 - 图片和 Reply 只能引用当前 Conversation Context 授权且未过期的 capability；引用按 Conversation 隔离，永不跨 Conversation 解析；禁止接受任意 file ID、Chat ID 或 Topic ID。Chat 级回忆工具可以为本 Chat 窗口内（`agent.context.ref_ttl_hours`）的媒体在当前 Conversation Context 授权，单次调用有上限。Memo Blob 严格归属一个 Chat（各 Topic 共用），`pwblob://` URI 本身不授予访问权；Agent 读取时按当前 `internalChatId` 校验，Admin 读取需要面板 Session。
 - `config.jsonc` 不接受明文 Secret：明文只存在配置同目录的 `key.json`（keychain，`{ "jar": "<name>" }` 引用；条目有稳定名字、可原地轮换、多处共用，孤儿只由面板 keychain 管理页显式清理），其余用环境变量或受限 command SecretRef；错误输出必须经 `SecretStore.redact`。排查配置读 `config.jsonc` 即可，不要读取 `key.json`。
@@ -197,4 +198,4 @@ pnpm run skills:sync
 - 已配对 Agent 客户端的私钥只存在客户端 CLI（`client-key.pem`，0600），永不进入服务端、输出、参数或环境变量，也没有导出命令；每个请求用 Ed25519 签名，绑定 instance、method、target、body 摘要、时间戳与一次性 nonce，服务端用 WebCrypto 验证并持久化已用 nonce（重启后重放仍被拒）。配对码 `pwp_` 一次性、短期、默认 300 秒，数据库只存摘要；除 `/auth/*` 的登录交换（login、pairing、logout 与 passkey 登录）外，`POST /api/pairing/claim` 是唯一无需凭据的写端点，且 `/mcp` 仍只接受 Bearer key。
 - 群聊记忆与成员回忆的读取工具只能按当前 `internalChatId` 返回本 Chat 的摘要、原文与成员消息；`read_group_messages` 只接受合法 message-id 闭区间并限制宽度与条数，`search_member_messages` 的成员 token 按当前 Host 解析且同样带内部 Chat ID，不跨 Chat、不按任意 chat id 解析；两者只为本 Chat 窗口内的媒体签发 `img_` 引用，且受单次调用上限约束。整理用的模型输出必须通过事件 Schema 与批次内 message-id 校验后才能落库。
 - Admin 审计 API 全部只读；写入只允许 [admin-panel.md](agent-doc/admin-panel.md#api) 白名单中的控制端点，且都校验 `Origin`。过滤参数经白名单校验并使用绑定参数，禁止拼接 SQL。
-- 宿主差异只允许出现在各 Host 自己的 adapter、`ingress/<host>-ingestion` 边缘与配置投影层内：core 不写 `'telegram'`/`'playground'` 字面量分支，按 Host 特征表（`src/platform/host-profile.ts`）或穷举 switch 分支；按宿主原生 ID（`host_chat_id`/`host_sender_type`/`host_sender_id`）反查一律经 `src/store/host-scope.ts` 限定 Host（`message_no` 只在内部 `chat_id` 内唯一，按它查询必须同时带内部 Chat ID）；业务代码直接读 `config.telegram`、在非边界文件 import `grammy` 都会被边界测试拒绝。
+- 宿主差异只允许出现在各 Host 自己的 adapter、`ingress/<host>-ingestion` 边缘与配置投影层内：core 不写 `'telegram'`/`'playground'`/`'discord'` 字面量分支，按 Host 特征表（`src/platform/host-profile.ts`）或穷举 switch 分支；按宿主原生 ID（`host_chat_id`/`host_sender_type`/`host_sender_id`）反查一律经 `src/store/host-scope.ts` 限定 Host（`message_no` 只在内部 `chat_id` 内唯一，按它查询必须同时带内部 Chat ID）；业务代码直接读 `config.telegram` 或 `config.discord`、在非边界文件 import `grammy` 或 Discord SDK 都会被边界测试拒绝。

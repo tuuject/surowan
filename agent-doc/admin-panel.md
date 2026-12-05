@@ -210,6 +210,8 @@ Invocation 列表与详情的统计按 `invocation_id` 查询 `model_calls` / `t
 
 `GET /telegram` 是 Telegram 设置页的读端点（面板 Session，或带 `read` 权限的程序化凭据：API key 或已配对客户端），读磁盘上的 `config.jsonc`，返回 `{ revision, status, telegram_section_present, token_configured, bucket_timing }`。`status` 是进程内连接状态登记处的快照（`disabled`/`connected`/`network_error`/`config_error`，`config_error` 带 `reason`，连接过时带 `bot`）；`token_configured` 只表示文件里有没有 `telegram.token`，永远是布尔值，不说明是 jar、env 还是 command，也不回显值。`bucket_timing` 是 `{ saved, active }`，两边都是 `{ bucket_window_seconds, bucket_max_seconds, bucket_bump_seconds }`：`saved` 来自磁盘文件（整段缺失时按默认值解析），`active` 来自当前发布的配置；缺省的 `bucket_max_seconds` 报 `null`（跟随窗口），缺省的 `bucket_bump_seconds` 报 `0`。页面在两者不一致时显示运行中的值。`ConfigReloader` 未接线时返回 503 `config_reload_unavailable`。
 
+`GET /discord` 是 Discord 页的读端点，与 `GET /telegram` 是同一个处理器（`src/ingress/admin/host-connection.ts`：两个宿主只在段名、新明文写进 keychain 的条目名与 Bucket 字段的校验器上不同），权限同上。响应 `{ revision, status, discord_section_present, token_configured, token_source?, bucket_timing }`：`status` 来自进程内连接状态登记处（Discord 的 `config_error` 原因是 `intent_missing`、`gateway_refused`、`unauthorized` 或 `token_unreadable`，连过时带 `bot`），`token_source`（token 是 jar、env 还是 command 引用）只对面板 Session 返回，其余字段与 `GET /telegram` 同义。前端 `/discord` 页读它；侧栏 Discord 组的「Channels」不是独立页面，而是同一个 Chats 页的 Discord 视图（`/chats?host=discord`）。
+
 **写端点是白名单例外**，只有这些：
 
 | 路由 | 非显然的语义 |

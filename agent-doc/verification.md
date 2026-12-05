@@ -62,6 +62,8 @@ pnpm test test/plugins   # 插件依赖、扩展点与贡献冲突
 pnpm test test/operations test/runtime/retention test/serve-signals test/foundation test/schema test/load-env
 pnpm test packages/image-service/test test/image test/admin/image-
 pnpm test test/admin/admin test/admin/auth test/admin/audit test/admin/context test/admin/passkeys test/admin/recovery test/admin/sessions test/admin/providers test/admin/config test/admin/chats test/admin/harness test/admin/telegram test/admin/model-switch test/prompts/admin test/models/switch
+pnpm test test/discord test/im test/config/discord test/participation/discord-rules test/bot-commands test/prompts test/dictionary test/schema/migrations-dictionary-host test/alarm test/media/bounded-body test/runtime/connection-shutdown   # Discord 宿主：身份与特征表、编号、连接管理器与热重载、入库、命令、发送、媒体、插件与记忆、提示分层
+pnpm test test/scripts   # `pnpm run dev:seed` 对 Discord 频道 ID 的校验
 pnpm test test/admin/discord test/admin/connection-resave test/admin/chats-discord test/admin/audit-hosts test/admin/hosts-memory test/admin/hosts-legacy test/admin/recurring-hosts test/warnings-discord test/doctor-discord   # 面板的 Discord 后端：连接页、Chat 管理、按宿主的审计列表与警告、doctor 探针
 pnpm test test/warnings test/admin/warnings
 pnpm test test/keychain test/admin/keychain test/admin/secret-caller
@@ -207,6 +209,7 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids test/confi
 | `discord/direct-images.test.ts` | 直接附在批次上的图片：一张已消失（消息删除或附件移除）的图只让模型少一张，文本和其余图片都在，缺的那张在自己的位置上用一段文字标注、`figure_N` 不错位，调用返回 `completed` 而非 `invocation_error`；其余失败（Discord 不可达）仍使加载失败 |
 | `discord/bot-marker.test.ts` | Discord 自己对 Bot 的分类进入快照头：`author.bot` 与 webhook 的消息头带 `bot` 记号（快照 `sender.is_bot` 由运行时写入），用户名恰好以 bot 结尾的真人没有；没有 Bot 时快照与消息头同以往一致；Discord 规则改写成「消息头标了 bot」而不是用户名 |
 | `discord/fakes.test.ts` | Discord 测试替身自己的合同：CDN 替身按 `Request` 继承并由 `init` 覆盖重定向模式与头，`manual` 交回 3xx、跟随有上限，取消在开始前与流式传输中都生效；REST 替身对每条接受的消息（含文本）都可读回，附件地址按下载器真实请求的形式（文件名当路径段编码）并支持逐附件覆盖，开始前已取消的调用被拒且不入记录；`openChain` 的 `core` 选项只收它能一致支持的字段、`systemResources` 覆盖生效 |
+| `test/discord/*-fixtures.ts`、`chain-*.ts`、`rest-fakes.ts`、`interaction-fakes.ts`、`media-fakes.ts`，`test/fixtures/discord-config.ts`、`discord-seed.ts` | Discord 测试的共享替身与夹具（不是测试文件）：假 Gateway 与假 REST（对任何缺 `allowed_mentions` 锁的请求抛错）、假 CDN、interaction 夹具、真实组件的主链路 `chain-*`、只含 Discord 的配置夹具（`testDiscordConfigJsonc`/`withDiscordSection`，Snowflake 取 2^53 以上的值）与手写的 Discord 行夹具。新增 Discord 测试复用它们，不再另造替身 |
 | `scheduler/catch-up-scope.test.ts` | 追赶只扫调用方 Host 且仅 `intake: 'bucket'` 的 Host 执行；release Host 完不成启动排空（状态标记存活）、运行时 pass 不碰共享睡眠状态 |
 | `playground/*.test.ts` | Playground 虚拟房间：上下文投影用房间 token 而非 Telegram uid、reply ref 不透明、超预算批次在登记引用前拒绝、Memo 列表守 10% 预算、不提供 Sticker 目录；入库 hold/release（请求 key 只收一次、revision 不符或竞争 release 拒绝、重试快照、只有房间人类成员可提交、不接受他房间资产、retention 可见地过期）；虚拟投递（房间身份、reply 序号、跨房间目标/房间无法显示的媒体/超长文本/非房间会话拒绝、同一投递 key 不重复发布）；媒体按真实字节校验并只在本地读取、去重与 sweep 保护；生图开关同时切换 Skill 索引、注册表与付费提交；Scheduler 对 release 只启动一次且重启后恢复、不读写全局睡眠；Host 特征表与插件按 Host 隔离；Telegram 停用时 `serve` 只运行面板与房间，面板与 Telegram 都没有时拒绝启动 |
 | `admin/playground*.test.ts` | Playground 房间 API：房间的 Invocation 审计按房间自身身份对 Session 与 API key 作答，路径里每个嵌套 id 都必须属于该房间，非规范十进制 id 拒绝，比端点更深的路由 404 且不执行，read key 可列房间但创建被写权限拒绝；按请求 key 创建房间与身份、接收消息，复用 key 但内容不同被拒，房间创建重放与详情报告真实计数，字符数到上限的消息不论编码大小都接受，成员名都到上限的房间仍能创建，房间列表带每个标题且详情计入持有的输入（`rooms`）；每个 key 只 release 一次、过期边界拒绝，准备与发送 Release 之间的 Bot 输出不移动边界，attempt key 指一次 release 的一次重试，release key 只重放它释放的 revision（`releases`）；上传图片并提供字节、拒绝存储拒绝的内容，带 revision 切换图片开关并保留归属，房间数据混入不破坏 Telegram 范围的列表，时间线每条消息只带自己的图片，retention 移除图片后图片消息仍可按 key 重放（`media`）；时间线把输入链接到它的 Release、Bot 输出链接到它的运行，Invocation 读取只列该运行，Release 详情计入它封存的全部输入（`inspector`） |
@@ -377,6 +380,8 @@ pnpm test test/im test/intake test/schema/migrations-host-neutral-ids test/confi
 | `admin/hosts-memory.test.ts` | 两宿主部署下的群聊记忆与循环闹钟 Admin：列表、进度、批次按宿主标注并过滤，Discord 事件可编辑、按编号区间回放源消息与删除；面板开关 `PUT /chats/:id/group-memory?host=discord` 写进 `discord.chats[]`（ID 为字符串），Telegram 不受影响；循环闹钟 targets 含已配置的 Discord 频道，移出配置后不再提供 |
 | `admin/audit-hosts.test.ts` | 一次真实的 Discord Invocation（Gateway 事件 → Bucket → faux 模型 → `send` → REST）之后，经真实 `AdminServer` 读各审计列表：`/messages`、`/contexts`、`/invocations`、`/overview` 暂停列表与 `/memories` 各自带 `host_kind`，Discord 行的 `telegram_*` 冻结字段为 `null`、改由 `message_no` / `discord_message_id` / `host_chat_id` / `host_sender_id` 表达（Snowflake 逐位精确）；`?chat=` 缺省按 Telegram 读、`?host=discord` 才读 Discord，数值相同的两个 Chat 互不串行，`host=playground` 的 Invocation 过滤返回空列表而不是错误；Invocation 的 `chat` 对 Discord 不填 `room_id`、Telegram/Playground 字节不变；裸时间按 `?host` + `?chat` 指向的频道时区解析；`matched_messages` 与详情 `telegram_sends[]` 的 Discord 行；Memo Pad 按宿主创建/列出/改/删；Discord 的续跑拒绝文案点名 Discord；`/config/view` 的 `discord` 段 ID 是字符串且无 token |
 | `admin/discord.test.ts` | `GET/PUT /discord` 与 `/discord/bucket-timing`：状态来自实时注册表而 token 答案与 revision 来自磁盘、`token_source` 只给面板会话；明文写进 key jar 且文件只留 `{jar}`、响应与日志无明文，已有条目引用只给面板会话，过期/缺失 `If-Match` 与非法 token 拒绝且不写文件，`null` 幂等清除并停用连接而不产生警告，缺段按 `DISCORD_DEFAULTS` 建段，读不出的 SecretRef 只是连接状态；Bucket 节拍热应用并只作用于 Discord 段（Telegram 的节拍与文件不变）、校验整份文件；没有 reloader 时 503 `config_reload_unavailable`、没有重连端点；面板保存 token 后真实连接管理器立即连上、清除后停用 |
+| `admin/discord-bucket-timing.test.ts` | `PUT /discord/bucket-timing`：只写 `discord` 段并立即热应用，`resolveBucketTiming` 两个宿主各读各的、Telegram 段文本不变；`null` 删除可选字段、没有变化时不写文件、`apply` 为空；缺 revision、过期 revision、空 body、混入别的字段、越界值、整份文件拒绝的组合（`max` 小于窗口、大于 `idle_grace_seconds`）被拒且文件不变，错误信息带 `discord.` 前缀 |
+| `scripts/seed-dev-data.test.ts` | `dev:seed` 的 Discord 输入：超过 int64、重复或其中一项不合法的 `SUROWAN_DEV_DISCORD_CHANNEL_IDS` 在动目录之前整体拒绝，`--force` 也不会用坏配置替换能用的 `config.jsonc`；合法列表按字符串写入且产物能被 `loadConfig` 加载 |
 | `admin/connection-resave.test.ts` | 显式重新保存 token 是配置错误连接的重试：真实 reloader、AdminServer 与 Discord 连接管理器（Gateway 先以 4014 关闭、随后可连）下，保存同一条目让管理器用同一 token 新开一次会话并回到 `connected`、文件与 revision 不动；连接为 `connected`/`network_error` 时未变的 token 不交给管理器，`config_error`（`intent_missing`/`gateway_refused`/`unauthorized`）时各交一次，一次性、之后的普通应用不重复；Telegram 同一规则 |
 | `admin/chats-discord.test.ts` | `?host=discord` 的 Chat 管理：列表一次一个宿主（Discord 项没有 Telegram 专有字段）、增删改写 `discord.chats[]` 且 ID 全程是字符串（数字 ID、`topic_ids`、重复被拒）并热应用；`participation` 对 Discord 收 `at_only`、拒 `ask_only`（Telegram 反之）；`mcp`、`group-memory` 写进 Discord 条目，`decision-gate` / `proactive-reply` 对 Discord 返回 `invalid_host`；删除 Discord 频道清掉其数据（含消息编号与公会记录、Memo）而数值相同的 Telegram Chat 完好 |
 | `admin/recurring-hosts.test.ts` | 已保存的循环闹钟视图：Discord 闹钟的 `telegram_chat_id` 为 `null`、`host_chat_id` 是频道 Snowflake（列表、详情一致），Telegram 行不变；列表 `?chat=` 随 `?host=` 读，非法值 400 |
@@ -453,6 +458,7 @@ node src/cli.ts check-config --config dev-data/config.jsonc
 - 工具注册表容量：每个已配置的 Agent 模型在每个 Host 下的基础注册表（不含 MCP Tool）都须在注册表上限内（工具数，以及估算 token 不超过模型 context window 的 10%），否则失败。
 - Vision 图片请求（仅在配置了 Vision 模型时发送；未配置时 JSON 报告 `vision: null`）。
 - Telegram Bot Token：没有 `telegram` 段或没有 token 时跳过探针，JSON 报告 `telegram_status = "disabled"`、`telegram_bot_id = null`；有 token 时执行 `getMe`，成功报告 `telegram_status = "connected"` 与 Bot ID；SecretRef 无法解析时 Doctor 失败。
+- Discord：没有 `discord` 段或没有 token 时跳过探针，JSON 报告 `discord_status = "disabled"`；有 token 时向 Discord REST 取 Bot 自身与应用信息，成功报告 `"connected"`、`discord_bot_id`、`discord_application_id` 与 `discord_message_content_intent = true`；token 被拒绝（401）或应用没有开启 Message Content intent 都是 Doctor 失败，SecretRef 无法解析同样失败；应用设置了 Interactions Endpoint URL 不失败，但 `discord_hints` 说明命令因此收不到，并常驻提醒频道权限与双实例没有冲突检测。Doctor 不连 Gateway，也读不到具体频道的权限覆盖，这些只能在真实环境验收（见下）。工具注册表容量检查按每个 Host 做，Discord 用 `unwiredImHost`。
 - 全部已配置 MCP Server（Telegram 停用时仍检查；不可达报告为警告项而非失败）。
 - 入场闸门：`telegram.decision_gate` 开启（全局或任意 Chat）时解析 `api_key` 并向 `base_url` 发一次最小决策请求，成功报告 `decision_gate.status = "connected"` 与模型/地址；未开启时报告 `"disabled"` 且不发请求。引用悬空、鉴权失败（401/402）、网络错误或响应不合法都是 Doctor 失败，不降级为警告；这是唯一能发现「闸门静默失效」的自动检查。
 
@@ -462,7 +468,7 @@ Doctor 成功只证明连接与最小能力，不证明真实群聊调度、Repl
 
 按[运行与运维：启动与停止](operations.md#启动与停止)启动服务。以下是通过标准；运行方式、停止步骤与 lock 排障以该页为准：
 
-1. Telegram 已启用且首次连接成功时，出现一次 `startup_catch_up_completed`，随后出现一次 `serve_started`（`mode = "connected"`）。Telegram 停用（没有 `telegram` 段或没有 token）时不做补拉，只出现一次 `serve_started`，`mode = "disabled"`、`bot_id = null`。`mode` 取 Telegram 连接状态：`connected`、`disabled`、`network_error` 或 `config_error`（后者另带 `reason`）。
+1. Telegram 已启用且首次连接成功时，出现一次 `startup_catch_up_completed`，随后出现一次 `serve_started`（`mode = "connected"`）。Telegram 停用（没有 `telegram` 段或没有 token）时不做补拉，只出现一次 `serve_started`，`mode = "disabled"`、`bot_id = null`。`mode` 取 Telegram 连接状态：`connected`、`disabled`、`network_error` 或 `config_error`（后者另带 `reason`）；同一条事件还带 `discord_mode`（同样四种取值，`config_error` 另带 `discord_reason`）与 `discord_bot_id`，两个宿主的连接互不影响。
 2. Telegram 已连接时 `bot_id` 与预期 Bot 一致；`config_hash` 与 `check-config` 一致。
 3. 运行 30 秒以上没有退出/重启。
 4. 同一 `data_dir` 上启动第二实例被 `ServeLock` 拒绝；带 `--takeover` 启动会停掉运行中的实例并在同一 `data_dir` 上接管（旧进程 `takeover_requested`、新进程 `takeover_completed`）。
@@ -626,6 +632,48 @@ pnpm run admin:test:e2e     # Playwright 冒烟套件（apps/admin-next/e2e/**/*
 - 未配置策略/超时/超大小结果被拒绝。
 - Streamable HTTP 重定向被拒绝；静态 Header 生效且不进入日志。
 
+## 真实 Discord 验收
+
+测试替身（假 Gateway、假 REST、假 CDN、假 interaction）覆盖不了 Discord 自己的行为与权限，下面这些必须在一个真实的测试 server 里用一只专用的 Bot 走一遍，并把结果写进 PR。每一项后面是通过标准。
+
+### 连接与权限
+
+- **Gateway 握手与关闭码**：在 Developer Portal 里先关掉 Message Content Intent 再连：Gateway 以 4014 关闭，状态 `config_error`/`intent_missing`，警告页出现 `discord_config_error`，`doctor` 失败；打开 intent 后在面板重新保存 token 即连上，不需要重启，状态回到 `connected`。用一个无效 token：REST 401（或 Gateway 4004）得到 `unauthorized`，不重试。断网再恢复：状态 `network_error` 后自动回到 `connected`（SDK 自己 resume），没有重复入库。
+- **Bot 身份**：连上后面板显示的 Bot 名与 ID 与 Portal 一致；换成另一个应用的 token 后旧实例先停（排队中的旧回复不会由新 Bot 发出），新实例连上并重新注册命令。
+- **Interactions Endpoint URL**：留空时 slash 命令经 Gateway 到达；填一个地址后命令不再到达，`doctor` 输出对应提示。
+- **频道权限**：在频道里去掉 Read Message History，图片附件读取失败（Bot 读图要重新取消息），消息文字仍正常；去掉 Send Messages 时发送被 Discord 拒绝，审计里是 `discord_<状态码>` 的永久失败而不是静默成功。`doctor` 不报告这类频道级权限，必须靠这一步。
+- **同一 token 两个实例**：另起一个用同 token 的进程，两边都会收到事件、都会回复，**没有任何报错或状态变化**；这是已知限制，验收只确认文档里的警告与现状一致。
+
+### 消息与编号
+
+- 在已配置频道发普通消息与回复：`messages.message_no` 从 1 起连续，`discord_message_numbers` 有对应 Snowflake；Bot 自己的发送接在同一个计数器后面，没有空号与重号。
+- 子区、论坛帖子、私信与未配置的频道：不入库；子区里发命令得到 `暂不支持在子区或论坛帖子中使用该命令。`。
+- `at_only`：只有 @Bot（含开着 ping 的回复）开桶且是 0 秒窗口；不带 ping 的回复、`@everyone`、角色提及与普通消息只入库。
+- 真实编辑只产生一条新 revision；链接预览解析（`MESSAGE_UPDATE` 但不是编辑）不产生。
+- **成员的 `user.bot`**：用另一个 Bot 与一个 webhook 在频道里发消息：`process_bot_messages: false` 时被丢弃，`true` 时入库、快照头带 `bot` 记号且不能开桶；一个用户名恰好以 `bot` 结尾的真人没有这个记号。Discord 在 guild 成员对象里报告的 `user.bot` 与消息 `author.bot` 的一致性只能在真实环境确认。
+
+### 命令
+
+- 注册：命令清单出现在输入框里，只含 Discord 提供的命令（没有 `/ask`、`/allowlist`），`/help` 按身份列出可用命令。
+- **私下应答路径**：让一个公开命令（如 `/pause`）在延迟响应之后被二次准入拒绝（确认后立刻把频道移出配置、或撤销调用者的管理员权限）：频道里那条公开占位被**删除**，调用者收到一条 ephemeral 追加消息，命令不执行；占位删不掉时频道只留 `命令未能执行。`。仅调用者可见的命令（`/status`、`/whoami`）与所有拒绝提示别的成员都看不到。
+- 3 秒期限：在配置写入较慢时（`/model` 切换）命令仍先以延迟响应确认，不出现「应用没有响应」。
+- `/model`/`/effort`/`/ignoreme` 写入 `discord.chats[…]`，ID 以字符串写回，Telegram 段不变；`/cut_topic` 之后新会话看不到此刻以前的历史。
+
+### 发送与媒体
+
+- 文本：2000 字符发得出，2001 字被拒并审计 `send_text_too_long`；`agent.send_max_text_length` 显式设为大于 2000 时警告页出现 `discord_send_max_text_length`。正文里的 `@everyone`、角色提及与用户提及都不会真的通知任何人，回复通知被回复者。
+- **附件大小**：恰好 20 MiB 的单个文件发得出（所有 server 共有的保底上限，Bot 无法知道实际档位）；超过 20 MiB 在请求前被拒（`discord_upload_too_large`）。几个各自不超 20 MiB 但合计逼近 **25 MiB 整个请求上限**的文件：本地的保守余量估算与 Discord 实际是否接受要在真实环境对一次，估算偏紧只会多拒绝，不应出现 Discord 拒绝而本地放行。
+- 入站图片：JPEG/PNG/WebP 能被读到（需要 Read Message History），旧的签名 URL 过期后仍能读；GIF 与其他附件不读取。出站图片与文件作为附件发出，之后同一张图可以被读回。
+- typing：Bot 处理期间频道里持续显示「正在输入」，发送后停止。
+- 成员资料：`read_member_profile` 用 `uid:<Snowflake>` 读到服务器昵称、用户名与是否 Bot；webhook 与应用账号不能被指名。
+
+### 面板与长跑
+
+- 面板 Discord 页保存 token、批次时间与频道增删立即生效；删除频道停掉它的运行与长任务但保留数据，面板删除才清数据。
+- 审计列表（Messages、Contexts、Tool sessions、Overview）显示 `[Discord]` 前缀，两个宿主上数值相同的 ID 不串。
+- 群聊记忆、Memo Pad、Alarm（带提及投递）与循环闹钟在 Discord 频道里各走一遍；Discord 的预算单独记账，不消耗 Telegram 的。
+- 运行一晚：没有重复回复、没有 Gateway 重连风暴、`discord_mode` 保持 `connected`。
+
 ## 审计验收
 
 对一次真实交互至少核对：
@@ -639,6 +687,8 @@ telegram_updates
   → tool_calls
   → host_sends 或 media_analyses
 ```
+
+Discord 没有 `telegram_updates` 这类原始 Update 表：它的链路从 `messages`/`message_revisions`（`message_no` 是频道连续序号，Snowflake 在 `discord_message_numbers`，原始载荷的子集在 revision 的 `raw_fragment_json`）开始，往后一致；被丢弃的事件（未配置频道、子区、他 Bot、被忽略成员）不留审计行，只有形状不对的载荷写一条脱敏日志。
 
 `invocations` 不再与 Bucket 一一对应：`invocation_buckets` 记录哪些 Bucket 进入过哪次运行，只有 `injected_at` 非 NULL 的批次才真正送达模型。模型实际保留的输入不在这条链上，而在 `conversation_contexts`/`context_messages`/`context_refs`：判断“模型现在还看得见什么、还能用哪些引用”要看这里，不要从 `invocation_messages` 推断。
 

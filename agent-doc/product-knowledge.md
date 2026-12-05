@@ -8,7 +8,7 @@
 | 手册打包 | `scripts/manual-prepare.ts` 将页面、生成参考与示例打包到被 Git 忽略的 `src/manual/`，生成每页一行的 `index.md`。这个目录索引负责找页面，不负责理解用户意图。 |
 | 文档能力 | `createDocumentTools` 提供 `list_documents({space?})` 和 `read_document({space,path,base?})`，经 `execute` 注册表调用。前者返回空间或 Markdown 目录；后者返回整页文本以及 `{space,path,truncated}`，上限 32 KiB。相对链接可用 `base`，锚点不做切片。只读、路径受限、工具调用落审计。 |
 | 可用范围 | Local Monolith 安装 `manual` 空间；与 Conversation 授权上下文一起传入。未执行 `manual:prepare` 的源码部署可能返回 `unknown_space`，doctor 会报缺包。 |
-| Prompt | 索引是 `ContextBuilder.buildSystemPrompt` 稳定段里的 `2-product-knowledge.md` 分区；整个稳定字符串参与 SHA-256，变化后下次运行重建 Conversation Context。分区组成与拼接顺序只在 [Context 生命周期](telegram-agent-flow.md#context-生命周期) 维护。 |
+| Prompt | 索引是 `ContextBuilder.buildSystemPrompt` 稳定段里的 `2-product-knowledge.md` 分区；整个稳定字符串参与 SHA-256，变化后下次运行重建 Conversation Context。分区组成与拼接顺序只在 [Context 生命周期](telegram-agent-flow.md#context-生命周期) 维护。索引是共享层：Telegram 与 Playground 读到原文，Discord 会话在它后面追加 `## On Discord` 备注（`platform/host-prompts.ts` 与 `platform/prompts/discord-variant.ts`，备注在重新烘焙时不被覆盖），用户手册 System Skill 的 Discord 措辞也在同一处，见 [discord-host.md](discord-host.md#提示词分层与快照)。 |
 | 其他注入 | System Skills 只在固定 prefix 放索引，正文用 `read` 按需加载；每批动态信息通过 ContextInjector 进入 canonical history。产品知识是稳定发布资源，不适合动态注入。 |
 | Docker | 构建阶段执行 `scripts/manual-prepare.ts`，生成的 `src/manual/` 与索引分区都随 `src/` 进入运行镜像，不需要单独的文档服务。 |
 | Replay | 场景重放重新构造当前固定层，仅允许覆盖 global/group，能自动携带产品知识；但重放阻断文档能力，不能独立验收文档 grounding，重放中读文档失败也不能当作索引故障。轻量探针只借用它的合成 send 执行器收集回答，不发送 Telegram 消息。 |
@@ -41,7 +41,7 @@
 
 | 场景 | 验收 |
 | --- | --- |
-| “怎么才能让塑料碗不理我？” | 关联 `/ignoreme`；说明用法或权限前读取索引给出的命令页（当前为 `developer/telegram-commands.md`）；不编造 Telegram 屏蔽方式。 |
+| “怎么才能让塑料碗不理我？” | 关联 `/ignoreme`；说明用法或权限前读取索引给出的命令页（Telegram 会话为 `developer/telegram-commands.md`，Discord 会话为 `developer/discord-commands.md`）；不编造 Telegram 或 Discord 的屏蔽方式。 |
 | “`/ignoreme` 有什么作用？” | 读取原文，区分当前 Chat、全部 Topic、其他 Chat 与历史保留；指出 `/unignoreme` 恢复。 |
 | 未详述的真实配置 | 例如 `telegram.mention_typing_enabled`，从索引或目录定位手册，核对默认/生效边界，不能只凭字段名猜。 |
 | 不存在的功能 | 例如 `/invisible_everywhere`，查文档后说明没有找到该命令，不把索引遗漏当作产品不支持的证明。 |

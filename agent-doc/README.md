@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | [20261106 MCP 精简入口实施计划](design/20261106%20MCP%20精简入口实施计划.md) | `/mcp` 精简为 4 个 dispatcher 工具、`/mcp/full` 保留逐路由工具（没有对应 PRD） | 未实施 |
 | [20261121 SuroScript Code Mode 提示词与探针场景草稿](design/20261121%20SuroScript%20Code%20Mode%20提示词与探针场景草稿.md) | PRD `../doc/design/20261121-suroscript-code-mode.md` 待定项的提示词与探针草稿 | 讨论稿，未实施 |
-| [20261204 Discord Host Phase 1 实施计划](design/20261204%20Discord%20Host%20Phase%201%20实施计划.md) | 新增第三个 `HostKind` Discord：每 Chat 连续消息序号、`at_only`、slash command、全部插件与群聊记忆（没有对应 PRD） | 未实施 |
+| [20261204 Discord Host Phase 1 实施计划](design/20261204%20Discord%20Host%20Phase%201%20实施计划.md) | 新增第三个 `HostKind` Discord：每 Chat 连续消息序号、`at_only`、slash command、全部插件与群聊记忆（没有对应 PRD） | Phase 1 已实现（当前行为见 [discord-host.md](discord-host.md)）；真实 Discord 环境验收待做，见 [verification.md](verification.md#真实-discord-验收) |
 
 ## 设计文档的两个来源
 
@@ -46,7 +46,9 @@
 | 修改 JSONC、Provider、Chat/Topic、Sticker Set 或 MCP | [configuration.md](configuration.md) |
 | 修改 SQLite、迁移、保留、备份或审计 | [data-layer.md](data-layer.md) |
 | 修改 Telegram 入库、调度、Context、Tool 或媒体 | [telegram-agent-flow.md](telegram-agent-flow.md) |
-| 修改 Bot 命令、自助忽略与恢复 | [telegram-agent-flow.md](telegram-agent-flow.md#bot-commands)、[configuration.md](configuration.md#运行时配置热更新) |
+| 修改 Bot 命令、自助忽略与恢复 | [telegram-agent-flow.md](telegram-agent-flow.md#bot-commands)、[discord-host.md](discord-host.md#bot-命令)、[configuration.md](configuration.md#运行时配置热更新) |
+| 修改 Discord 宿主：Gateway 连接与 token 热更新、入库与编号、`at_only`、slash 命令、发送与媒体 | [discord-host.md](discord-host.md)、[configuration.md](configuration.md#discord-段)、[data-layer.md](data-layer.md#discord-消息编号迁移-072) |
+| 部署 Discord Bot（特权 intent、Interactions Endpoint URL、频道权限、双实例）与排障 | [operations.md](operations.md#discord-停用)、[verification.md](verification.md#真实-discord-验收) |
 | 修改 Conversation Context、GC、热注入或引用 TTL | [telegram-agent-flow.md](telegram-agent-flow.md#context-生命周期) |
 | 修改群聊记忆、sleeping 整理或按需回忆 | [telegram-agent-flow.md](telegram-agent-flow.md#群聊记忆sleeping)、[data-layer.md](data-layer.md#群聊记忆迁移-048054) |
 | 实现/排查 Skills、`read`/`execute` 原语与内部能力注册表 | [telegram-agent-flow.md](telegram-agent-flow.md#skills-与受控能力调用) |

@@ -45,6 +45,8 @@ pnpm run manual:prepare
 # 一键生成 dev-data/config.jsonc 与起步 agent-prompt.md（DeepSeek deepseek-flash 同时做 agent 与 vision）：
 # 必需 SUROWAN_DEV_CHAT_IDS（逗号分隔）、TELEGRAM_BOT_TOKEN、DEEPSEEK_API_KEY，缺失时打印配置说明并退出；
 # 后两者只以 env SecretRef 写入。可选 SUROWAN_DEV_ADMIN_IDS；设置了 BRAVE_API_KEY 才加入 Brave MCP。
+# 可选 DISCORD_BOT_TOKEN 与 SUROWAN_DEV_DISCORD_CHANNEL_IDS（逗号分隔的频道 Snowflake，按字符串写入）：任一设置就在 Telegram 旁边加一个 discord 段；
+# 列表里有不合法或重复的 ID 时先报错退出，不改写已有的 config.jsonc。
 # 已有 config.jsonc 时需加 --force 覆盖；已有 prompt 文件始终保留。
 pnpm run dev:seed            # 或 pnpm run dev:seed -- --dir <目录> --force
 node src/cli.ts check-config --config dev-data/config.jsonc
@@ -103,7 +105,7 @@ node src/cli.ts serve --config dev-data/config.jsonc
 
 - Scheduler 的 due / launch、睡眠跳过、回执压制与 claim、图片 worker 与对账只放行连接已就绪的宿主；Telegram 未就绪（停用、网络异常或配置异常）时，Telegram 的 queued Invocation、到期回执与 queued 图片生成保持原样，不会被跳过或执行；timer 照常到点完成，回执留在 `pending`。启动时的崩溃恢复是例外：它只关闭上个进程留下的工作、不执行任何东西，所以按静态宿主范围运行，Telegram 未就绪时也会把死进程的 running Invocation、带 claimed 回执的 queued Invocation 标记为 `process_restart`，并按 `recovery_age` 过期陈旧 Bucket。`createCoreRuntime` 要求传入的 `LongTaskService` 与运行时绑定的宿主集合一致，否则直接报错。
 - 配置应用（Admin「应用配置文件」、`/model`）按本进程绑定的宿主校验工具注册表，Telegram 停用不影响面板与房间。
-- `admin` 段必填，`admin.enabled` 省略即为 `true`。只有「面板显式关闭且 Telegram 停用」才拒绝启动（`Surowan is useless if neither admin panel is enabled nor telegram is configured`）；Telegram 处于网络异常或配置异常不算停用，照常启动。
+- `admin` 段必填，`admin.enabled` 省略即为 `true`。只有「面板显式关闭，且 Telegram 与 Discord 都停用」才拒绝启动（`Surowan is useless if neither admin panel is enabled nor telegram is configured, and discord is not configured either`）；只配 Discord 能正常启动，Telegram 或 Discord 处于网络异常或配置异常不算停用，照常启动。
 
 启动成功标志：
 
@@ -121,11 +123,11 @@ Telegram 正常连接时先包含启动追赶完成，`mode` 为 `connected`、`
 
 人工前台运行使用 `Ctrl+C`。服务会：
 
-1. 停止 Telegram 连接：long polling、Sticker worker 与 Telegram 的 typing 循环随之停止（在此之前先停掉接管请求 watcher、警告服务与保留清理的定时器）。
+1. 停止 IM 连接：Telegram 的 long polling、Sticker worker 与 Discord 的 Gateway 会话同时开始停止并都等到结算，其一报错只写脱敏日志、不拖累后面的步骤（在此之前先停掉接管请求 watcher、警告服务与保留清理的定时器）。进程关闭只停连接，不作废已存的工作。
 2. 停止 Admin Panel HTTP server（同一端口上的 `/mcp` 一并停止）。
 3. 最多等待 Scheduler 30 秒。
 4. 停止群聊记忆的 sleeping worker。
-5. 清空 Telegram 与 Playground 两个宿主剩余的 typing 状态。
+5. 清空 Telegram、Playground 与 Discord 三个宿主剩余的 typing 状态。
 6. 停止 Image worker 与图片服务（它借用 SQLite 连接，必须在关库前落地中断标记）。
 7. 停止 MCP Client。
 8. 关闭 SQLite。
@@ -135,7 +137,26 @@ Telegram 正常连接时先包含启动追赶完成，`mode` 为 `connected`、`
 
 不想等这份预算时，前台再按一次 `Ctrl+C`（或对进程再发一次 `SIGTERM`）会立即退出并跳过剩余收尾（信号监听一直保留到上面第 9 步结束，排空期间同样有效），日志 `shutdown_forced` 带信号名，退出码 130（`SIGINT`）/143（`SIGTERM`）；被跳过的 Invocation 同样留给下次启动的 `recover()` 按 `process_restart` 恢复。
 
-不要启动第二份实例。单实例由 `ServeLock` 在 `data_dir` 的 `serve.lock.sqlite` 上持有的 SQLite `EXCLUSIVE` 事务保证：进程退出时内核自动释放它，崩溃、`SIGKILL`、容器重建都一样，所以不存在需要手工删除的陈旧锁。`serve.lock` 只记录持有者的 PID，供人和 `--takeover` 识别，进程不靠它判断实例是否存活。绕过锁会造成 Telegram long polling 竞争和未知副作用。需要替换运行中的实例时用下面的 `--takeover`。
+不要启动第二份实例。单实例由 `ServeLock` 在 `data_dir` 的 `serve.lock.sqlite` 上持有的 SQLite `EXCLUSIVE` 事务保证：进程退出时内核自动释放它，崩溃、`SIGKILL`、容器重建都一样，所以不存在需要手工删除的陈旧锁。`serve.lock` 只记录持有者的 PID，供人和 `--takeover` 识别，进程不靠它判断实例是否存活。绕过锁会造成 Telegram long polling 竞争、Discord 双实例重复回复和未知副作用。需要替换运行中的实例时用下面的 `--takeover`。
+
+### Discord 停用
+
+`discord` 段与 `telegram` 段独立（可以只配 Discord、只配 Telegram 或两者同时运行），停用规则相同：整段省略，或段内不写 `token`（解析为空串同样算）都是 Discord 停用。服务照常启动，Admin Panel 与虚拟房间可用，但没有 Gateway 会话、不注册 slash 命令、不启动 Discord ingestion 或任何 Discord 网络请求。`serve_started` 总是带三个 Discord 字段：`discord_mode`（`disabled`、`connected`、`network_error`、`config_error`）、`discord_reason`（仅 `config_error`）与 `discord_bot_id`（未连接为 `null`），Telegram 的 `mode`、`bot_id` 不变：
+
+```json
+{"event":"serve_started","mode":"disabled","bot_id":null,"discord_mode":"connected","discord_bot_id":"...","config_hash":"..."}
+```
+
+停用同样是运行状态：在面板 Discord 页保存 token 就连上，不需要重启进程；清空 token 停止会话并作废排队中的 Discord Invocation，停用本身不发警告。Scheduler 的就绪规则与 Telegram 相同（Discord 未就绪时它的排队 Invocation、到期回执与排队中的图片生成保持原样，timer 照常到点、回执留在 `pending`；启动时的崩溃恢复按静态宿主范围，Discord 未就绪也会收掉死进程留下的工作）。连接管理器的细节见 [discord-host.md](discord-host.md#连接生命周期)。
+
+**部署注意事项**（Discord 自己的运维面）：
+
+- **网络**：Bot 主动外连，不需要公网地址、入站端口或反向代理。要放行到 `discord.com`（REST 与 Gateway 地址发现）、Gateway 的 WebSocket（`wss`，443，长连接，SDK 自己 resume/重连）与附件 CDN（`cdn.discordapp.com`、`media.discordapp.net`）的出站 HTTPS/WSS；经代理时代理必须支持 WebSocket。`docker-compose.yml` 不需要为 Discord 改动。
+- **特权 intent**：在 Discord Developer Portal 的 **Bot → Privileged Gateway Intents** 里打开 **Message Content Intent**。没开时 Discord 以 4014 关闭 Gateway 会话，连接状态是 `config_error`/`intent_missing`，面板与警告页给出说明，`doctor` 直接失败。Server Members 与 Presence 不需要。应用进入 Discord 的验证流程后该 intent 需要 Discord 批准，由运营者按 Discord 的规则处理。
+- **Interactions Endpoint URL 必须留空**：填了它，Discord 把 slash 命令发往那个 HTTP 地址，不再走 Gateway，命令永远不会到达。`doctor` 在发现它被设置时输出提示（不算失败，因为消息仍然正常）。
+- **频道权限**：Bot 在每个配置的频道里需要 View Channel、Send Messages、Read Message History 与 Attach Files（成员需要 Use Application Commands 才能用命令）。**Read Message History 不是可选项**：图片附件的 CDN 地址带签名且会过期，读图时 Bot 重新取那条消息拿新地址，没有这个权限就读不到图片。Discord 不会报告缺了哪条频道权限，排查时对照频道权限覆盖。
+- **没有 409 式的冲突检测**：Telegram 用同一个 token 开两个 long polling 会得到 409（连接状态 `conflict`）。Discord 允许同一个 token 开多个 Gateway 会话，两个进程都会收到事件、都会回复，不会报错；单实例锁只保护同一个 `data_dir`，用另一份配置起的实例发现不了，`--takeover` 也找不到它。本地开发实例必须用另一只 Bot 的 token。
+- **slash 命令注册**：每次连上 Discord 都会把命令清单整体重新注册一次（全局应用命令，覆盖式），不需要手工注册；清单只含 Discord 提供的命令。
 
 ### 接管已运行的实例
 
@@ -143,14 +164,14 @@ Telegram 正常连接时先包含启动追赶完成，`mode` 为 `connected`、`
 node src/cli.ts serve --config dev-data/config.jsonc --takeover
 ```
 
-`--takeover` 用于本地调试时替换同一个 `data_dir` 上的实例。它先完成启动流程中不需要锁的那部分工作（完整 `loadConfig`、配置权限、`key.json` 的 keychain 格式迁移；`admin.enabled` 为 `false` 时还会解析 Telegram token 来源，确认 Telegram 没有停用，默认路径下 token 不可读只表现为连接状态，不阻止接管），通过后向 `data_dir` 写一个 `serve.stop` 请求文件，再等待对方释放互斥锁，日志 `takeover_completed` 的 `stopped` 表示是否停掉了实例，`stopped_pid` 是被停实例的 PID（对方恰好处在拿锁后、写 PID 文件前，或已删 PID 文件、尚未放锁时为 `null`）。被接管的实例在轮询中看到请求后先记录 `takeover_requested`，然后走上面同一套优雅关闭流程（随后出现 `shutdown_requested`）。持有者刚启动时它的 watcher 会把已存在的请求当残留删掉，接管方等待期间发现请求文件消失会重新写入。互斥锁空闲时（含容器重建后留下 `serve.lock` 的情况）接管方直接返回，不会写请求也不会空等；残留的 PID 文件不在这里删（锁外删除可能误删刚拿到锁的新实例的文件），由下一次拿锁覆写。PID 文件只在持锁期间写入或删除：`ServeLock.release` 先删 PID 文件再放锁。
+`--takeover` 用于本地调试时替换同一个 `data_dir` 上的实例。它先完成启动流程中不需要锁的那部分工作（完整 `loadConfig`、配置权限、`key.json` 的 keychain 格式迁移；`admin.enabled` 为 `false` 时还会解析 Telegram 与 Discord 的 token 来源，确认两者没有都停用，默认路径下 token 不可读只表现为连接状态，不阻止接管），通过后向 `data_dir` 写一个 `serve.stop` 请求文件，再等待对方释放互斥锁，日志 `takeover_completed` 的 `stopped` 表示是否停掉了实例，`stopped_pid` 是被停实例的 PID（对方恰好处在拿锁后、写 PID 文件前，或已删 PID 文件、尚未放锁时为 `null`）。被接管的实例在轮询中看到请求后先记录 `takeover_requested`，然后走上面同一套优雅关闭流程（随后出现 `shutdown_requested`）。持有者刚启动时它的 watcher 会把已存在的请求当残留删掉，接管方等待期间发现请求文件消失会重新写入。互斥锁空闲时（含容器重建后留下 `serve.lock` 的情况）接管方直接返回，不会写请求也不会空等；残留的 PID 文件不在这里删（锁外删除可能误删刚拿到锁的新实例的文件），由下一次拿锁覆写。PID 文件只在持锁期间写入或删除：`ServeLock.release` 先删 PID 文件再放锁。
 
 请求是文件而不是信号：Windows 没有可捕获的 `SIGTERM`，只有目标进程自己能跑关闭流程。对方 60 秒内没有释放锁（进程卡住或被暂停）时接管方报错退出，不会强杀；这一步也不会误伤其它进程——写下的请求文件只有持有该 `data_dir` 锁的进程会读，接管方在返回前把它清掉，下次启动时残留的请求文件会被丢弃而不是照做。
 
 两点边界：
 
 - 被接管的进程按正常退出结束（退出码 0，不是重启码 75）。有 supervisor 的部署不要用 `--takeover`：supervisor 会把退出的进程重新拉起，与新实例抢锁。
-- 只处理持有**同一 `data_dir` 锁**的实例。用其它 `data_dir`（例如另写一份配置）启动的实例不会被发现，它与新实例的冲突表现为 Telegram long polling 的 409。
+- 只处理持有**同一 `data_dir` 锁**的实例。用其它 `data_dir`（例如另写一份配置）启动的实例不会被发现，它与新实例的冲突在 Telegram 表现为 long polling 的 409，在 Discord 上没有任何报错（两个实例都会回复）。
 
 ### 立即重启与进程监督
 
@@ -192,6 +213,7 @@ Doctor 是对已配置运行环境执行的真实依赖检查，不是静态 lin
 输出是一个 JSON 文档。两个字段用来区分「停用」与「故障」：
 
 - `telegram_status` / `telegram_bot_id`：没有 `telegram` 段、没有 token 或 token 解析为空串时是 `"disabled"` / `null`，只跳过 Telegram 探针，其余检查照常；有 token 且 `getMe` 成功时是 `"connected"` / Bot ID 字符串。token 的 SecretRef 无法解析（环境变量未设、jar 无此项、命令失败）时 Doctor 直接报错，不把它当成停用。
+- `discord_status` / `discord_bot_id` / `discord_application_id` / `discord_message_content_intent` / `discord_hints`：没有 `discord` 段或没有 token 时是 `"disabled"`、其余为 `null`/空，只跳过 Discord 探针；有 token 时向 Discord 取自身信息与应用信息，成功报告 `"connected"`、Bot ID、应用 ID 与 Message Content intent 状态（`true`）。token 被 Discord 拒绝，或应用没有开启 Message Content intent（Gateway 会拒绝会话，服务永远读不到消息），Doctor 失败；应用设置了 Interactions Endpoint URL 不算失败，但 `discord_hints` 会提示命令因此收不到，并常驻提醒频道权限（View Channel、Send Messages、Read Message History、Attach Files）与双实例没有冲突检测。token 的 SecretRef 无法解析时 Doctor 直接报错，不把它当成停用。Doctor 不连接 Gateway，也不检查具体频道的权限。
 - `decision_gate`：闸门开启且探针成功时为 `{ "status": "connected", "model": …, "base_url": … }`，未开启时为 `{ "status": "disabled", … }`。闸门在运行时按「异常一律送入」处理，引用悬空、鉴权失败这类静默失效只有 Doctor 能暴露为失败。
 
 失败时按报错定位：SecretRef 无法解析见[配置：SecretRef](configuration.md#secretref)；媒体依赖缺失见[运行时依赖](#运行时依赖)；手册包缺失运行 `pnpm run manual:prepare`；配置文件与 `data_dir` 的权限要求见[验证：Doctor](verification.md#doctor)。
@@ -340,6 +362,10 @@ surowan-utils doctor --json
 4. `sends_used = 0`：Agent 主动不发言。
 5. 有 `tool_calls` 时继续检查 `send`/`read_image`/MCP 状态；image-capable Agent 的图片直传失败时检查 Invocation 的 `completion_reason`。
 6. 看到成片 `state = failed` 且快速失败：`completion_reason = invocation_error` 表示运行时异常，到日志里搜 `agent_invocation_error` 拿消息与堆栈；`model_error` 才是 Provider 侧问题。若是解不开的 `context_messages`（日志里报 `does not match its schema`），`/cut_topic` 或清空该 Conversation 的 canonical history 能让对话先恢复。
+
+### Discord 不回复或连不上
+
+先看 `serve_started` 的 `discord_mode`（以及 `discord_reason`）或面板 Discord 页、警告页的状态：`config_error` 的 `intent_missing` 是 Message Content intent 没开，`unauthorized` 是 token 被拒（Portal 里重置后在面板重新保存），`gateway_refused` 是 Gateway 拒绝了会话形态，`token_unreadable` 是 SecretRef 取不到值（见 [配置：SecretRef](configuration.md#secretref)）；`network_error` 表示连不上 Discord，会自动退避重试。已连接仍沉默时按顺序查：频道 ID 是否以字符串写在 `discord.chats`、`discord.chats` 里是否带了子区 ID（子区不入库）、Bot 在频道里是否有 View Channel/Send Messages/Read Message History、`at_only` 是否开着而消息没有 @ Bot、命令不工作时 Interactions Endpoint URL 是否为空，然后按上面「Bot 没有回复」的审计顺序查 Invocation；同一个 token 是否另有实例在回复。`doctor` 的 `discord_hints` 会列出这些常见原因。
 
 ### 图片或 Sticker 理解失败
 
