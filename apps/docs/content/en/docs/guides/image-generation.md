@@ -65,6 +65,7 @@ Boundaries worth knowing:
 - **You can use pictures from the current conversation or from the shared image library.** Private and archived images and prompt assets are not available in chat.
 - **At most 3 generations in progress at once per invocation.** Each finished generation frees its slot, so asking for one revision after another never runs out; a fourth request sent while three are still running waits until one of them finishes. Resuming a failed run does not redo a generation it already submitted, and does not bill again; clicking Generate again, or having the model submit again, creates a new billed generation.
 - **Delivered pictures are not re-delivered by default**: the same output of the same generation is not sent twice because of a repeated call or a late receipt.
+- **Pictures too large are reduced before they go out as photos**: a generated picture over the platform's photo limits (Telegram: 10 MB each, width plus height at most 10000, aspect ratio at most 20; Discord: 20 MiB per file, and an album's files together must fit one 25 MiB request) is compressed to a smaller copy before sending, usually a JPEG; a picture with transparency is flattened onto white on Telegram and keeps its transparency (WebP) on Discord. A picture that already fits is sent unchanged, and the original in the library is never changed, so the original can still be sent as a file. When a picture cannot be made to fit (an extreme aspect ratio or too many pixels), the send is refused before any request and the model falls back to a file.
 - **Asking for the original file** is covered below.
 - A failed generation is explained in the model's own words; it does not retry in a loop.
 - Disabling image generation removes the capability from the model and the panel immediately; re-enabling restores it immediately.
@@ -75,6 +76,7 @@ Telegram compresses pictures sent as photos. Only when a user explicitly asks fo
 
 - Pictures the bot generated: the original files produced by the image service. Replying "send the original" to that picture sends every original of that delivery.
 - If the original has been cleaned up, the model says it is unavailable instead of substituting the compressed copy.
+- Originals are never compressed: Telegram takes at most 50 MB per file, Discord 20 MiB per file (about 25 MiB of files in one message). A larger file is refused before any request, and the model sends that picture as an image instead, which reduces it to fit.
 - A file send does not count as an image delivery, so it does not affect the duplicate-delivery rule.
 - Playground rooms have no file messages, so this does not work there.
 

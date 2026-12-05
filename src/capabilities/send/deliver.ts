@@ -16,11 +16,13 @@ import type { SendInputSchema, SendToolInput } from './index.ts';
 import { claimSend, rejectDuplicateReply } from './claim.ts';
 import { type FileSendSource, namedByType, resolveFileSource } from './files.ts';
 import { isDuplicateSend, repeatsLastSend, wasRejectedByReplyPolicy } from './guards.ts';
+import { type PictureCompression, planPictures } from './photos.ts';
 import { recordRejectedSend, recordReplayedSend } from './record.ts';
 import {
   completionMention,
   composedTextLimit,
   narrowSendInput,
+  type GeneratedPicture,
   type OutgoingFile,
   reportsWireIds,
   SEND_BARRIER_TEXT,
@@ -40,7 +42,8 @@ export type PreparedSend = {
   readonly send: SendToolInput;
   readonly textPart: ImOutgoingPart | undefined;
   readonly stickerFileId: string | undefined;
-  readonly generationPictures: ReturnType<NonNullable<SendToolEnvironment['imageGeneration']>['resolve']>;
+  /** The pictures as they will be published: a smaller copy where the host needs one, the original otherwise. */
+  readonly generationPictures: readonly GeneratedPicture[] | undefined;
   readonly files: readonly OutgoingFile[] | undefined;
   readonly composedText: string;
   readonly mention: ImMentionRequest | null;
@@ -53,6 +56,17 @@ export type PreparedSend = {
 export type PreparedOutcome =
   | { readonly kind: 'replay'; readonly result: { content: { type: 'text'; text: string }[]; details: SendDetails } }
   | { readonly kind: 'ready'; readonly prepared: PreparedSend };
+
+/** Why a send must not start now: the run was cancelled or its deadline has passed. */
+function stopReason(
+  environment: Pick<SendToolEnvironment, 'deadline'>,
+  signal: AbortSignal | undefined,
+): 'aborted' | 'deadline_exceeded' | undefined {
+  if (signal?.aborted === true) {
+    return 'aborted';
+  }
+  return Date.now() >= environment.deadline ? 'deadline_exceeded' : undefined;
+}
 
 export async function prepareSend(
   environment: SendToolEnvironment,
@@ -142,7 +156,7 @@ export async function prepareSend(
     recordRejectedSend(environment, toolCallId, input, 'sticker_ref_not_authorized');
     throw new ToolError('sticker_ref is not authorized in this conversation context');
   }
-  let resolvedPictures: ReturnType<NonNullable<SendToolEnvironment['imageGeneration']>['resolve']>;
+  let resolvedPictures: readonly GeneratedPicture[] | undefined;
   try {
     resolvedPictures =
       send.kind === 'image'
@@ -154,7 +168,8 @@ export async function prepareSend(
     recordRejectedSend(environment, toolCallId, input, 'image_generation_unavailable');
     throw new ToolError('image_generation_unavailable: generated output files could not be read');
   }
-  let generationPictures = send.kind === 'image' ? (resolvedPictures === undefined ? [] : resolvedPictures) : undefined;
+  const generationPictures =
+    send.kind === 'image' ? (resolvedPictures === undefined ? [] : resolvedPictures) : undefined;
   if (send.kind === 'image' && resolvedPictures === undefined) {
     recordRejectedSend(environment, toolCallId, input, 'image_generation_not_authorized');
     throw new ToolError(
@@ -188,94 +203,133 @@ export async function prepareSend(
     recordRejectedSend(environment, toolCallId, input, errorCode);
     throw new ToolError(`Not sent: ${errorCode}`);
   }
-  if (send.kind === 'image' && generationPictures !== undefined) {
-    if (send.resend === true && (completion !== null || environment.context.callerUserId === null)) {
-      recordRejectedSend(environment, toolCallId, input, 'image_resend_requires_user');
-      throw new ToolError('resend:true requires an explicit new user request, not a completion receipt');
-    }
-    const delivery = imageDeliveryState(environment.store.orm, targetConversationId, send.image_generation_id);
-    // A prior uncertain attempt is not permission to try again, even when a
-    // model asks for a resend. The user must resolve that outcome first.
-    if (delivery.unknownAssets || generationPictures.some((picture) => delivery.uncertain.has(picture.assetId))) {
-      recordRejectedSend(environment, toolCallId, input, 'image_delivery_unknown');
-      throw new ToolError('An earlier image delivery is pending or has an unknown outcome; do not resend blindly');
-    }
-    if (send.resend !== true) {
-      const messageIds = [
-        ...new Set(
-          generationPictures.flatMap((picture) => {
-            const messageId = delivery.delivered.get(picture.assetId);
-            return messageId === undefined ? [] : [messageId];
-          }),
-        ),
-      ];
-      const firstMessageId = messageIds[0];
-      generationPictures = generationPictures.filter((picture) => !delivery.delivered.has(picture.assetId));
-      if (generationPictures.length === 0 && firstMessageId !== undefined) {
-        const text = reportsWireIds(environment.host)
-          ? `Images already delivered; ${sendPlatform(environment.host)} delivery message(s): ${messageIds.join(', ')}. No new message was sent.`
-          : `Images already delivered; message(s): ${messageIds.join(', ')}. No new message was sent.`;
-        recordReplayedSend(environment, toolCallId, send, text);
-        return {
-          kind: 'replay',
-          result: {
-            content: [{ type: 'text', text }],
-            details: sentDetails(environment.host, firstMessageId, true),
-          },
-        };
+  // The decision is made from the ledger as it stands, in one synchronous step up to the claim; a picture
+  // that has to be re-encoded sends it round again once its fit has settled.
+  for (;;) {
+    let pictures = generationPictures;
+    if (send.kind === 'image' && pictures !== undefined) {
+      if (send.resend === true && (completion !== null || environment.context.callerUserId === null)) {
+        recordRejectedSend(environment, toolCallId, input, 'image_resend_requires_user');
+        throw new ToolError('resend:true requires an explicit new user request, not a completion receipt');
+      }
+      const delivery = imageDeliveryState(environment.store.orm, targetConversationId, send.image_generation_id);
+      // A prior uncertain attempt is not permission to try again, even when a
+      // model asks for a resend. The user must resolve that outcome first.
+      if (delivery.unknownAssets || pictures.some((picture) => delivery.uncertain.has(picture.assetId))) {
+        recordRejectedSend(environment, toolCallId, input, 'image_delivery_unknown');
+        throw new ToolError('An earlier image delivery is pending or has an unknown outcome; do not resend blindly');
+      }
+      if (send.resend !== true) {
+        const messageIds = [
+          ...new Set(
+            pictures.flatMap((picture) => {
+              const messageId = delivery.delivered.get(picture.assetId);
+              return messageId === undefined ? [] : [messageId];
+            }),
+          ),
+        ];
+        const firstMessageId = messageIds[0];
+        pictures = pictures.filter((picture) => !delivery.delivered.has(picture.assetId));
+        if (pictures.length === 0 && firstMessageId !== undefined) {
+          const text = reportsWireIds(environment.host)
+            ? `Images already delivered; ${sendPlatform(environment.host)} delivery message(s): ${messageIds.join(', ')}. No new message was sent.`
+            : `Images already delivered; message(s): ${messageIds.join(', ')}. No new message was sent.`;
+          recordReplayedSend(environment, toolCallId, send, text);
+          return {
+            kind: 'replay',
+            result: {
+              content: [{ type: 'text', text }],
+              details: sentDetails(environment.host, firstMessageId, true),
+            },
+          };
+        }
       }
     }
-  }
-  // Tools run sequentially within one invocation, so this check needs no
-  // transaction: no other send of the same run can land in between.
-  if (isDuplicateSend(environment, send)) {
-    recordRejectedSend(environment, toolCallId, input, 'send_duplicate');
-    environment.duplicateSendGuard?.onRejected();
-    throw new ToolError(sendDuplicateText(sendPlatform(environment.host)));
-  }
-  // The reply policy's "do not bypass a rejection by omitting or changing
-  // reply_to_message_id" is enforced: rejected content stays unsendable for
-  // the rest of this run, whichever target the retry aims at.
-  if (wasRejectedByReplyPolicy(environment, send)) {
-    recordRejectedSend(environment, toolCallId, input, 'send_bypass');
-    environment.duplicateSendGuard?.onRejected();
-    throw new ToolError(SEND_BYPASS_TEXT);
-  }
-  if (repeatsLastSend(environment, send)) {
-    recordRejectedSend(environment, toolCallId, input, 'send_duplicate');
-    environment.duplicateSendGuard?.onRejected();
-    throw new ToolError(sendRepeatText(sendPlatform(environment.host)));
-  }
-  // Reject known duplicates before spending the barrier. The barrier commits
-  // bucket attachments before queueing them in memory, so it must run outside
-  // the send transaction: a later audit failure must not undo those attachments.
-  const duplicate = rejectDuplicateReply(environment, toolCallId, input, send, targetConversationId);
-  if (duplicate !== undefined) {
-    throw new ToolError(duplicate.error);
-  }
-  if (barrier && environment.holdForNewMessages?.() === true) {
-    recordRejectedSend(environment, toolCallId, input, 'send_barrier');
-    throw new ToolError(SEND_BARRIER_TEXT);
-  }
-  const pending = claimSend(environment, toolCallId, input, send, targetConversationId, generationPictures, fileSource);
-  if ('error' in pending) {
-    throw new ToolError(pending.error);
-  }
-  return {
-    kind: 'ready',
-    prepared: {
-      target,
-      targetConversationId,
+    // Tools run sequentially within one invocation, so this check needs no
+    // transaction: no other send of the same run can land in between.
+    if (isDuplicateSend(environment, send)) {
+      recordRejectedSend(environment, toolCallId, input, 'send_duplicate');
+      environment.duplicateSendGuard?.onRejected();
+      throw new ToolError(sendDuplicateText(sendPlatform(environment.host)));
+    }
+    // The reply policy's "do not bypass a rejection by omitting or changing
+    // reply_to_message_id" is enforced: rejected content stays unsendable for
+    // the rest of this run, whichever target the retry aims at.
+    if (wasRejectedByReplyPolicy(environment, send)) {
+      recordRejectedSend(environment, toolCallId, input, 'send_bypass');
+      environment.duplicateSendGuard?.onRejected();
+      throw new ToolError(SEND_BYPASS_TEXT);
+    }
+    if (repeatsLastSend(environment, send)) {
+      recordRejectedSend(environment, toolCallId, input, 'send_duplicate');
+      environment.duplicateSendGuard?.onRejected();
+      throw new ToolError(sendRepeatText(sendPlatform(environment.host)));
+    }
+    // Reject known duplicates before spending the barrier. The barrier commits
+    // bucket attachments before queueing them in memory, so it must run outside
+    // the send transaction: a later audit failure must not undo those attachments.
+    const duplicate = rejectDuplicateReply(environment, toolCallId, input, send, targetConversationId);
+    if (duplicate !== undefined) {
+      throw new ToolError(duplicate.error);
+    }
+    // Pictures are fitted to the host's photo budget before anything is claimed
+    // or checked against the wire, so every later check sees the bytes that will
+    // be published. A picture that needs re-encoding is waited for here, then the
+    // whole decision is made again from the ledger: the ledger check and the claim
+    // below must stay in one synchronous step, so a send never waits between them.
+    // The barrier below still comes last, after the wait.
+    let compressed: readonly PictureCompression[] = [];
+    if (send.kind === 'image' && pictures !== undefined) {
+      const plan = planPictures(environment, target.policy.delivery, pictures);
+      if (plan.kind === 'pending') {
+        await plan.settled;
+        const stopped = stopReason(environment, signal);
+        if (stopped !== undefined) {
+          recordRejectedSend(environment, toolCallId, input, stopped);
+          throw new ToolError(`Not sent: ${stopped}`);
+        }
+        continue;
+      }
+      if (plan.fitted.kind === 'refused') {
+        recordRejectedSend(environment, toolCallId, input, plan.fitted.code);
+        throw new ToolError(plan.fitted.message);
+      }
+      pictures = plan.fitted.pictures;
+      compressed = plan.fitted.compressed;
+    }
+    if (barrier && environment.holdForNewMessages?.() === true) {
+      recordRejectedSend(environment, toolCallId, input, 'send_barrier');
+      throw new ToolError(SEND_BARRIER_TEXT);
+    }
+    const pending = claimSend(
+      environment,
+      toolCallId,
+      input,
       send,
-      textPart,
-      stickerFileId,
-      generationPictures,
-      files: fileSource?.files,
-      composedText,
-      mention,
-      completion,
-      toolId: pending.toolId,
-      sendId: pending.sendId,
-    },
-  };
+      targetConversationId,
+      pictures,
+      compressed,
+      fileSource,
+    );
+    if ('error' in pending) {
+      throw new ToolError(pending.error);
+    }
+    return {
+      kind: 'ready',
+      prepared: {
+        target,
+        targetConversationId,
+        send,
+        textPart,
+        stickerFileId,
+        generationPictures: pictures,
+        files: fileSource?.files,
+        composedText,
+        mention,
+        completion,
+        toolId: pending.toolId,
+        sendId: pending.sendId,
+      },
+    };
+  }
 }

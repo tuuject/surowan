@@ -141,7 +141,7 @@ Telegram's `ask_only` and Discord's `at_only` are each accepted only by their ow
 The bot speaks through the `send` tool exactly as on Telegram, but Discord has limits of its own:
 
 - **A message is at most 2000 characters.** `agent.send_max_text_length` can still be set up to 4096 (kept for Telegram); what applies on Discord is the smaller of that and 2000. A longer message is rejected (`send_text_too_long` in the audit) and the model is told the limit; it is neither truncated nor split automatically. When you **explicitly** set `agent.send_max_text_length` above 2000, the Warnings page shows `discord_send_max_text_length`: the value can never be used on Discord. Leaving it unset raises no warning.
-- One message carries at most 10 attachments, each file at most 20 MiB, and the whole request at most 25 MiB.
+- One message carries at most 10 attachments, each file at most 20 MiB, and the whole request at most 25 MiB. A generated picture sent as an image is compressed into these limits first (JPEG, or WebP when it has transparency), and an album's pictures share the request's allowance equally; an original sent as a file is never compressed and is refused before any request when it is over a limit.
 - Text goes out as written; there is no `parse_mode` or similar format switch.
 - Replying to a message notifies the person replied to. An `@everyone`, `@here` or role mention the bot writes mentions nobody, and a user mention takes effect only when the bot explicitly asks for it.
 - The bot shows "typing" while it works on messages.

@@ -5,7 +5,6 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { inputError, storageFailure } from './errors.ts';
 
-export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 export type AllowedMime = 'image/png' | 'image/jpeg' | 'image/webp';
 
 /** Structural subset of sharp's metadata that this project relies on. */
@@ -129,9 +128,6 @@ export class ImageStore {
   async verifyBytes(bytes: Buffer): Promise<VerifiedImage> {
     if (bytes.length === 0) {
       throw inputError('invalid_image', '图片内容为空');
-    }
-    if (bytes.length > MAX_IMAGE_BYTES) {
-      throw inputError('payload_too_large', '图片超过 20MiB 上限');
     }
     let metadata: SharpMetadata;
     try {

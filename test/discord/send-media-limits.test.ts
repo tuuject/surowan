@@ -41,13 +41,15 @@ test('a message whose files together pass the 25 MiB request limit is refused be
   );
   const invocationId = await chainWithInvocation(chain);
 
-  await chain.run(invocationId, [sendCall({ kind: 'image', image_generation_id: GENERATION }), finish()]);
+  // Files are originals, which are never compressed to fit the request (a picture
+  // sent as an image is: see send-media-fit.test.ts).
+  await chain.run(invocationId, [sendCall({ kind: 'file', image_generation_id: GENERATION }), finish()]);
 
   // Each file is inside the 20 MiB limit; the request they make together is not.
   expect(sentNames(chain)).toEqual([]);
   expect(toolAudit(chain)).toEqual([expect.objectContaining({ state: 'error', code: 'discord_request_too_large' })]);
   expect(hostSendRows(chain)).toEqual([
-    { kind: 'image', state: 'error', messageNo: null, code: 'discord_request_too_large' },
+    { kind: 'file', state: 'error', messageNo: null, code: 'discord_request_too_large' },
   ]);
   expect(numbersOf(chain).map((row) => row.no)).toEqual([1n]);
   await chain.closeChain();
@@ -93,7 +95,7 @@ test('send_reply refuses a later part Discord would refuse before any earlier pa
 
   await chain.run(invocationId, [
     sendReplyCall({
-      parts: [{ text: 'here is the album' }, { kind: 'image', image_generation_id: GENERATION, text: 'two pictures' }],
+      parts: [{ text: 'here are the files' }, { kind: 'file', image_generation_id: GENERATION, text: 'two originals' }],
     }),
     finish(),
   ]);

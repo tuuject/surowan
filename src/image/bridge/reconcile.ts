@@ -124,9 +124,14 @@ export function createReconcile(deps: ReconcileDeps) {
   }
 
   /** Missing output files must fail delivery, not silently shrink the picture set. */
-  function assetContent(assetId: string): { readonly bytes: Buffer; readonly mime: string } {
+  function assetContent(assetId: string): {
+    readonly bytes: Buffer;
+    readonly mime: string;
+    readonly width: number;
+    readonly height: number;
+  } {
     const { asset, bytes } = core.images.readContent(assetId);
-    return { bytes, mime: asset.mime };
+    return { bytes, mime: asset.mime, width: asset.width, height: asset.height };
   }
 
   /** Reconciles every waiting image task after a restart. */

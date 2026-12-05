@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, count, desc, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
-import { AGENT_PROMPT_PREVIEW_LENGTH } from './contracts.ts';
+import { AGENT_PROMPT_PREVIEW_LENGTH, maxUploadImageBytes } from './contracts.ts';
 import type {
   AgentAssetSummary,
   AgentPromptAsset,
@@ -13,7 +13,7 @@ import type {
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { ImageDatabase } from './db.ts';
 import { conflict, inputError, notFound, storageFailure } from './errors.ts';
-import { type AllowedMime, decodeBase64Image, type ImageStore, MAX_IMAGE_BYTES } from './image-store.ts';
+import { type AllowedMime, decodeBase64Image, type ImageStore } from './image-store.ts';
 import { images, prompts } from './schema.ts';
 
 function escapeLike(value: string): string {
@@ -283,7 +283,7 @@ export function createImageService(deps: { db: ImageDatabase; store: ImageStore 
 
   async function create(input: CreateImageInput): Promise<ImageAsset> {
     const bytes = decodeBase64Image(input.base64);
-    if (bytes.length > MAX_IMAGE_BYTES) {
+    if (bytes.length > maxUploadImageBytes) {
       throw inputError('payload_too_large', '图片超过 20MiB 上限');
     }
     const stored = await store.store({ bytes, expectedMime: input.mime });

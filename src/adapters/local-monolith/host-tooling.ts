@@ -180,7 +180,14 @@ export function imageDeliveryResolver(bridge: ImageBridge): NonNullable<AgentRun
       }
       return outputs.map((output) => {
         const content = bridge.assetContent(output.asset_id);
-        return { assetId: output.asset_id, bytes: content.bytes, fileName: output.file_name, mime: content.mime };
+        return {
+          assetId: output.asset_id,
+          bytes: content.bytes,
+          fileName: output.file_name,
+          mime: content.mime,
+          width: content.width,
+          height: content.height,
+        };
       });
     },
   };

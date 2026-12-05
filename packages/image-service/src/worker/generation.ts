@@ -7,7 +7,7 @@ import type { ImageDatabase } from '../db.ts';
 import { AppError, storageFailure } from '../errors.ts';
 import { type AttemptRow, attemptColumns, type GenerationRow } from '../generations.ts';
 import type { AllowedMime } from '../image-store.ts';
-import { decodeBase64Image, type ImageStore, MAX_IMAGE_BYTES } from '../image-store.ts';
+import { decodeBase64Image, type ImageStore } from '../image-store.ts';
 import type {
   ImageProviderAdapter,
   ProviderExchangeCapture,
@@ -270,9 +270,6 @@ async function storeOutput(deps: GenerationExecution, row: GenerationRow, itemIn
     bytes = decodeBase64Image(result.base64);
   } catch {
     throw storageFailure('output_decode_failed', '上游返回的图像数据无法解码');
-  }
-  if (bytes.length > MAX_IMAGE_BYTES) {
-    throw storageFailure('output_too_large', '输出图片超过 20MiB 上限');
   }
   let verified: Awaited<ReturnType<ImageStore['verifyBytes']>>;
   try {

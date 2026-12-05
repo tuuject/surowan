@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomFillSync } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -299,4 +299,15 @@ export async function waitFor<T>(check: () => T | null | undefined | false, time
       setTimeout(resolve, 25);
     });
   }
+}
+
+/**
+ * An incompressible PNG written without deflate, so a picture of any size is
+ * built in milliseconds: the file is about `width * height * channels` bytes.
+ */
+export async function noisePng(width: number, height: number): Promise<Buffer> {
+  const raw = randomFillSync(Buffer.alloc(width * height * 3));
+  return sharp(raw, { raw: { width, height, channels: 3 } })
+    .png({ compressionLevel: 0 })
+    .toBuffer();
 }

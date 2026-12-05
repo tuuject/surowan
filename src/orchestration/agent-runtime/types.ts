@@ -114,19 +114,7 @@ export interface AgentRuntimeOptions {
   /** Per-invocation skill visibility rule; hides skills of disabled capabilities. */
   readonly skillVisibility?: (skill: SystemSkill, target: SkillVisibilityTarget) => boolean;
   /** Resolves generated pictures for the send tool; absent without image generation. */
-  readonly imageGeneration?: {
-    readonly resolve: (
-      generationId: string,
-      conversationId: bigint,
-    ) =>
-      | readonly {
-          readonly assetId: string;
-          readonly bytes: Uint8Array;
-          readonly fileName: string;
-          readonly mime: string;
-        }[]
-      | undefined;
-  };
+  readonly imageGeneration?: SendToolEnvironment['imageGeneration'];
   /** Reads conversation pictures unaltered for a file send; absent without media access. */
   readonly mediaFiles?: SendToolEnvironment['mediaFiles'];
   /** Directly exposed non-primitive tools (allowlisted MCP tools). */

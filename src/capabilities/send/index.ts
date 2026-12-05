@@ -242,7 +242,7 @@ export function createSendReplyTool(
         // is published; a silent part publishes nothing, so it needs no check.
         // The first outgoing part takes the reply target, and rejections keep
         // the model's own part numbers.
-        checkReplyParts(environment, { ...input, parts: outgoing }, reject, outgoingNumbers);
+        await checkReplyParts(environment, { ...input, parts: outgoing }, reject, outgoingNumbers);
         if (signal?.aborted === true || Date.now() >= environment.deadline) {
           reject(signal?.aborted === true ? 'aborted' : 'deadline_exceeded', 'the run was cancelled or timed out');
         }

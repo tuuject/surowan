@@ -238,17 +238,7 @@ export interface SendToolEnvironment {
    * Absent when the host runs without image generation.
    */
   readonly imageGeneration?: {
-    readonly resolve: (
-      generationId: string,
-      conversationId: bigint,
-    ) =>
-      | readonly {
-          readonly assetId: string;
-          readonly bytes: Uint8Array;
-          readonly fileName: string;
-          readonly mime: string;
-        }[]
-      | undefined;
+    readonly resolve: (generationId: string, conversationId: bigint) => readonly GeneratedPicture[] | undefined;
   };
   /**
    * Reads one conversation-authorized media row as the host stored it, never
@@ -257,6 +247,20 @@ export interface SendToolEnvironment {
   readonly mediaFiles?: {
     readonly read: (mediaId: bigint, signal: AbortSignal) => Promise<OutgoingFile>;
   };
+}
+
+/**
+ * One output of a finished generation, as the library holds it. The size is what
+ * the library recorded when it verified the file; a resolver that does not know
+ * it leaves it out, and only the byte limit is then judged without decoding.
+ */
+export interface GeneratedPicture {
+  readonly assetId: string;
+  readonly bytes: Uint8Array;
+  readonly fileName: string;
+  readonly mime: string;
+  readonly width?: number;
+  readonly height?: number;
 }
 
 /** One file a send delivers as it is. */
@@ -379,9 +383,7 @@ export class DeliveryRejected extends Error {
 export function resolveOutgoingPart(input: {
   readonly textPart: ImOutgoingPart | undefined;
   readonly stickerFileId: string | undefined;
-  readonly generationPictures:
-    | readonly { readonly bytes: Uint8Array; readonly fileName: string; readonly mime: string }[]
-    | undefined;
+  readonly generationPictures: readonly GeneratedPicture[] | undefined;
   readonly files: readonly OutgoingFile[] | undefined;
   readonly send: Static<typeof SendInputSchema>;
 }): ImOutgoingPart {

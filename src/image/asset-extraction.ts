@@ -1,6 +1,7 @@
 import { KEYWORDS_LINE_MAX } from '@surowan/image-service';
 import type { Models } from '@earendil-works/pi-ai';
 import { eq } from 'drizzle-orm';
+import { FitImageError, fitImage, type ImageFitLimits, MAX_FIT_INPUT_PIXELS } from '../capabilities/media/fit-image.ts';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
 import {
@@ -24,6 +25,25 @@ import { modelCalls } from '../store/schema/index.ts';
 
 const MAX_OUTPUT_TOKENS = 1_024;
 const TIMEOUT_MS = 60_000;
+
+/**
+ * What a library picture is cut down to before a vision model sees it. A
+ * keyword proposal does not need more detail than this, and the original may be
+ * any size the library stores (a generated output has no byte cap), which a
+ * request body should never carry. The same convention as any other picture
+ * the project shows a model: a 2048 pixel long edge, JPEG, transparency
+ * flattened. 3 MiB stays under the 5 MB request image limit of the strictest
+ * vision API even after base64.
+ */
+const EXTRACTION_LIMITS: ImageFitLimits = {
+  maxBytes: 3 * 1024 * 1024,
+  maxInputPixels: MAX_FIT_INPUT_PIXELS,
+  maxDimensionSum: null,
+  maxAspectRatio: null,
+  maxLongEdge: 2_048,
+  displayLongEdge: null,
+  alpha: 'flattened',
+};
 
 const NAME_MAX = 160;
 const KEYWORDS_MAX = 12;
@@ -142,6 +162,18 @@ export async function extractAssetMetadata(
     (message: string) => new AssetExtractionUnavailableError(message),
     'image',
   );
+  // The picture is prepared before any call is audited: one that cannot be
+  // prepared never reaches the model, so there is no call to record.
+  let shown: AssetExtractionImage;
+  try {
+    const fitted = await fitImage(image.bytes, EXTRACTION_LIMITS);
+    shown = fitted.kind === 'as_is' ? image : { bytes: fitted.image.bytes, mime: fitted.image.mime };
+  } catch (error) {
+    if (error instanceof FitImageError) {
+      throw new AssetExtractionUnavailableError(`The picture cannot be prepared for the tool model: ${error.message}`);
+    }
+    throw error;
+  }
   const created = dependencies.orm
     .insert(modelCalls)
     .values({
@@ -208,7 +240,7 @@ export async function extractAssetMetadata(
             role: 'user',
             content: [
               { type: 'text', text: 'Propose a name and keywords for this reference image.' },
-              { type: 'image', data: image.bytes.toString('base64'), mimeType: image.mime },
+              { type: 'image', data: shown.bytes.toString('base64'), mimeType: shown.mime },
             ],
             timestamp: Date.now(),
           },

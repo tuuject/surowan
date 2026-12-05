@@ -155,6 +155,17 @@ describe('discord conversation policy', () => {
       maxTextLength: 2_000,
       maxCaptionLength: 2_000,
       albums: true,
+      // A file is 20 MiB at most, the files of one request 25 MiB together, and an attachment keeps its alpha.
+      photoBudget: {
+        maxBytes: 20 * 1024 * 1024,
+        requestBytes: 25 * 1024 * 1024,
+        requestBaseOverheadBytes: 16 * 1024,
+        requestFileOverheadBytes: 2 * 1024,
+        maxDimensionSum: null,
+        maxAspectRatio: null,
+        displayLongEdge: null,
+        alpha: 'kept',
+      },
     });
     expect(policy.senderRef).toBe('uid');
     expect(policy.sendRate).toEqual(RATE);
@@ -177,6 +188,17 @@ describe('discord conversation policy', () => {
       maxTextLength: 4_096,
       maxCaptionLength: 1_024,
       albums: true,
+      // `sendPhoto`: 10 MB, width + height at most 10000, ratio at most 20; every photo becomes an opaque JPEG.
+      photoBudget: {
+        maxBytes: 10_000_000,
+        requestBytes: null,
+        requestBaseOverheadBytes: 0,
+        requestFileOverheadBytes: 0,
+        maxDimensionSum: 10_000,
+        maxAspectRatio: 20,
+        displayLongEdge: 2_560,
+        alpha: 'flattened',
+      },
     });
     expect(resolveConversationPolicy({ host: 'playground', scope: 'group', sendRate: RATE }).senderRef).toBe('opaque');
   });

@@ -12,6 +12,37 @@ export type MentionDelivery = 'entity' | 'plain';
 
 export type ActivityKind = 'typing' | 'none';
 
+/**
+ * What a picture sent as a photo has to satisfy for the wire to take it. A host
+ * with no such limit (a virtual room) has none, so nothing is ever re-encoded
+ * for it.
+ */
+export interface ImPhotoBudget {
+  /** Most bytes one photo may carry. */
+  readonly maxBytes: number;
+  /**
+   * Most bytes one request may carry in all, envelope included, when the files
+   * of one message share a limit of their own. `null` when only `maxBytes`
+   * applies, however many photos an album holds.
+   */
+  readonly requestBytes: number | null;
+  /** What a request holds besides its files; meaningful with `requestBytes`. */
+  readonly requestBaseOverheadBytes: number;
+  /** What every file adds to a request besides its bytes; meaningful with `requestBytes`. */
+  readonly requestFileOverheadBytes: number;
+  /** Most width + height, in pixels, or `null` when the wire does not limit it. */
+  readonly maxDimensionSum: number | null;
+  /** Most long-side to short-side ratio, or `null` when the wire does not limit it. */
+  readonly maxAspectRatio: number | null;
+  /**
+   * The long edge the wire shows a photo at, so shrinking a picture to it loses
+   * nothing a reader could see; `null` when the wire shows the picture as sent.
+   */
+  readonly displayLongEdge: number | null;
+  /** Whether transparency survives delivery: `flattened` means the wire turns a photo into an opaque JPEG anyway. */
+  readonly alpha: 'flattened' | 'kept';
+}
+
 export interface ImDeliveryPolicy {
   readonly reply: ReplyDelivery;
   readonly mention: MentionDelivery;
@@ -21,6 +52,8 @@ export interface ImDeliveryPolicy {
   readonly maxCaptionLength: number;
   /** Whether several generated pictures may be published as one album part. */
   readonly albums: boolean;
+  /** How a generated picture must be shaped to go out as a photo; `null` when the host takes it as it is. */
+  readonly photoBudget: ImPhotoBudget | null;
 }
 
 export interface ImActivityPolicy {
@@ -61,6 +94,18 @@ export const TELEGRAM_ACTIVITY_CAP_MS = 55_000;
 export const TELEGRAM_MAX_TEXT_LENGTH = 4_096;
 export const TELEGRAM_MAX_CAPTION_LENGTH = 1_024;
 /**
+ * What `sendPhoto` and `sendDocument` take (Bot API, "Sending files" and
+ * `sendPhoto`): a photo up to 10 MB, a file up to 50 MB, and for a photo
+ * width + height at most 10000 with a ratio of at most 20. Both byte limits are
+ * decimal megabytes, so the checks use 10_000_000 and 50_000_000.
+ */
+export const TELEGRAM_MAX_PHOTO_BYTES = 10_000_000;
+export const TELEGRAM_MAX_DOCUMENT_BYTES = 50_000_000;
+export const TELEGRAM_MAX_PHOTO_DIMENSION_SUM = 10_000;
+export const TELEGRAM_MAX_PHOTO_ASPECT_RATIO = 20;
+/** Telegram's clients show a photo at most this many pixels on its long edge. */
+export const TELEGRAM_PHOTO_DISPLAY_EDGE = 2_560;
+/**
  * Discord keeps a typing indicator for ten seconds, so refreshing every eight
  * keeps it unbroken. The cap leaves that ten-second tail inside the same
  * one-minute ceiling Telegram's round has.
@@ -99,6 +144,44 @@ export const DISCORD_MAX_REQUEST_BYTES = 25 * 1024 * 1024;
  */
 export const DISCORD_REQUEST_BASE_OVERHEAD_BYTES = 16 * 1024;
 export const DISCORD_REQUEST_FILE_OVERHEAD_BYTES = 2 * 1024;
+
+const TELEGRAM_PHOTO_BUDGET: ImPhotoBudget = {
+  maxBytes: TELEGRAM_MAX_PHOTO_BYTES,
+  requestBytes: null,
+  requestBaseOverheadBytes: 0,
+  requestFileOverheadBytes: 0,
+  maxDimensionSum: TELEGRAM_MAX_PHOTO_DIMENSION_SUM,
+  maxAspectRatio: TELEGRAM_MAX_PHOTO_ASPECT_RATIO,
+  displayLongEdge: TELEGRAM_PHOTO_DISPLAY_EDGE,
+  // Telegram re-encodes every photo to JPEG, so transparency is gone either way.
+  alpha: 'flattened',
+};
+
+const DISCORD_PHOTO_BUDGET: ImPhotoBudget = {
+  maxBytes: DISCORD_MAX_UPLOAD_BYTES,
+  requestBytes: DISCORD_MAX_REQUEST_BYTES,
+  requestBaseOverheadBytes: DISCORD_REQUEST_BASE_OVERHEAD_BYTES,
+  requestFileOverheadBytes: DISCORD_REQUEST_FILE_OVERHEAD_BYTES,
+  maxDimensionSum: null,
+  maxAspectRatio: null,
+  displayLongEdge: null,
+  // An attachment is stored as it was uploaded, so alpha stays where the format has it.
+  alpha: 'kept',
+};
+
+/**
+ * The most bytes each of `count` photos of one message may carry: the per-photo
+ * limit, and where the files of a message share a request limit, an equal share
+ * of what that request leaves after its envelope. The same constants bound what
+ * `validateDiscordPart` accepts, so a picture fitted to this share always passes it.
+ */
+export function photoByteLimit(budget: ImPhotoBudget, count: number): number {
+  if (budget.requestBytes === null || count < 1) {
+    return budget.maxBytes;
+  }
+  const room = budget.requestBytes - budget.requestBaseOverheadBytes - count * budget.requestFileOverheadBytes;
+  return Math.min(budget.maxBytes, Math.floor(room / count));
+}
 /**
  * A virtual room has no wire to refresh, so its working indicator is only
  * local state. It expires on its own rather than being retried, long enough
@@ -127,6 +210,7 @@ export function resolveConversationPolicy(input: ConversationPolicyInput): ImCon
           maxTextLength: TELEGRAM_MAX_TEXT_LENGTH,
           maxCaptionLength: TELEGRAM_MAX_CAPTION_LENGTH,
           albums: true,
+          photoBudget: TELEGRAM_PHOTO_BUDGET,
         },
         activity: {
           // Telegram shows a chat action in private chats too, and the model's
@@ -146,6 +230,8 @@ export function resolveConversationPolicy(input: ConversationPolicyInput): ImCon
           maxTextLength: TELEGRAM_MAX_TEXT_LENGTH,
           maxCaptionLength: TELEGRAM_MAX_CAPTION_LENGTH,
           albums: true,
+          // Nothing leaves the machine, so a picture is never re-encoded for a room.
+          photoBudget: null,
         },
         activity: {
           // Nothing leaves the machine, so there is no chat action to refresh
@@ -167,6 +253,7 @@ export function resolveConversationPolicy(input: ConversationPolicyInput): ImCon
           maxCaptionLength: DISCORD_MAX_CAPTION_LENGTH,
           // One message carries up to ten attachments.
           albums: true,
+          photoBudget: DISCORD_PHOTO_BUDGET,
         },
         activity: {
           kind: 'typing',

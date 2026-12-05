@@ -10,7 +10,7 @@ import Type from 'typebox';
 import { Compile } from 'typebox/compile';
 import { hostSends, media, messageRevisions, messages } from '../../store/schema/index.ts';
 import type { SendToolInput } from './index.ts';
-import type { OutgoingFile, SendToolEnvironment } from './support.ts';
+import type { GeneratedPicture, OutgoingFile, SendToolEnvironment } from './support.ts';
 
 /** The files to deliver and the audit fields naming where they came from. */
 export type FileSendSource =
@@ -121,7 +121,7 @@ function generationFiles(
   generationId: string,
   assetIds: readonly string[] | undefined,
 ): FileSendSource {
-  let pictures: ReturnType<NonNullable<SendToolEnvironment['imageGeneration']>['resolve']>;
+  let pictures: readonly GeneratedPicture[] | undefined;
   try {
     pictures = environment.imageGeneration?.resolve(generationId, environment.context.conversationId);
   } catch {

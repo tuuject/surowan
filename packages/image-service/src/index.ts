@@ -59,8 +59,8 @@ export {
   imageUpdateSchema,
   KEYWORDS_LINE_MAX,
   listSchema,
-  maxImageBytes,
   MAX_PROMPT_LENGTH,
+  maxUploadImageBytes,
   modelCapabilitySchema,
   modelDefinitionSchema,
   outputSizes,
@@ -97,7 +97,7 @@ export {
   firstError,
 } from './generations.ts';
 export type { AllowedMime, StoredImage, VerifiedImage } from './image-store.ts';
-export { decodeBase64Image, IMAGE_PREVIEW_VERSION, ImageStore, MAX_IMAGE_BYTES } from './image-store.ts';
+export { decodeBase64Image, IMAGE_PREVIEW_VERSION, ImageStore } from './image-store.ts';
 export {
   ADAPTER_ID,
   ADAPTER_VERSION,
