@@ -28,12 +28,12 @@ In the [Discord Developer Portal](https://discord.com/developers/applications):
 
 ## Save the token and connect
 
-On the panel's **Discord** page, paste the token into **New Bot Token** and save. The token goes into the Keychain and `config.jsonc` keeps only a `{ "jar": "entry-name" }` reference; the panel names the entry `discord` by default. It applies at once; no restart.
+On the panel's **Discord** page, paste the token into **New bot token** and choose **Save token**. The token goes into the Keychain and `config.jsonc` keeps only a `{ "jar": "entry-name" }` reference; the panel names the entry `discord` by default. It applies at once; no restart.
 
 `token` is a SecretRef; a plain string is rejected. Tell three states apart:
 
 - **Disabled**: no `token`, or it resolves to an empty string. No warning.
-- **Configuration error**: the SecretRef gave no value (reason `token_unreadable`), Discord rejected the token (`unauthorized`), the Message Content intent is off (`intent_missing`), or the Gateway refused the shape of the session (`gateway_refused`). These are not retried; fix the cause, then save the token again on the panel (or apply the configuration file). No restart.
+- **Configuration error**: the SecretRef gave no value (reason `token_unreadable`), Discord rejected the token (`unauthorized`), the Message Content intent is off (`intent_missing`), or the Gateway refused the shape of the session (`gateway_refused`). These are not retried: once the cause is fixed, saving the token again on the panel's **Discord** page (choosing the same entry is enough) is the retry, and needs no restart; applying the configuration file alone does not reconnect a token that has not changed.
 - **Network error**: when Discord is unreachable the status is `network_error` and the bot retries in the background with exponential backoff (capped at 60 seconds), recovering by itself.
 
 The status shows on the panel's **Discord** page, on Overview, and on the Warnings page (`discord_network_error`, `discord_config_error`). At startup the process waits only for the first connection attempt to settle, so a slow connection does not hold the start.

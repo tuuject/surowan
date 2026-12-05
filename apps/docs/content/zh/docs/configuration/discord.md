@@ -28,12 +28,12 @@ Bot 用 Gateway 长连接收消息、用 REST 发消息，由 Bot 主动外连�
 
 ## 保存 Token 并连接
 
-在面板的 **Discord** 页把 Token 粘贴进 **新 Bot Token**，保存。Token 进入 Keychain，`config.jsonc` 只留 `{ "jar": "条目名" }` 引用，面板写入的条目默认叫 `discord`。保存即生效，不需要重启。
+在面板的 **Discord** 页把 Token 粘贴进 **新的机器人 Token**，选 **保存 Token**。Token 进入 Keychain，`config.jsonc` 只留 `{ "jar": "条目名" }` 引用，面板写入的条目默认叫 `discord`。保存即生效，不需要重启。
 
 `token` 是 SecretRef，写成字符串会被拒绝。三种状态要分清：
 
 - **停用**：没写 `token`，或它解析出的值是空字符串。不发警告。
-- **配置错误**：SecretRef 取不到值（原因 `token_unreadable`），或 Discord 拒绝了 Token（`unauthorized`），或没有打开 Message Content Intent（`intent_missing`），或 Gateway 拒绝了会话的形态（`gateway_refused`）。这类错误不会自动重试，修好之后在面板重新保存一次 Token（或点「应用配置文件」）即可，不需要重启。
+- **配置错误**：SecretRef 取不到值（原因 `token_unreadable`），或 Discord 拒绝了 Token（`unauthorized`），或没有打开 Message Content Intent（`intent_missing`），或 Gateway 拒绝了会话的形态（`gateway_refused`）。这类错误不会自动重试：修好之后在面板的 **Discord** 页重新保存一次 Token（选用同一条目也行）就是重试，不需要重启；单独点「应用配置文件」不会让没有变化的 Token 重连。
 - **网络异常**：连不上 Discord 时状态是 `network_error`，Bot 按指数退避在后台重试（上限 60 秒），连上后自动恢复。
 
 连接状态会出现在面板 **Discord** 页、概览页与「警告」页（`discord_network_error` 与 `discord_config_error`）。进程启动时只等第一次连接尝试落定，慢连接不会拖住启动。
@@ -48,7 +48,7 @@ Bot 用 Gateway 长连接收消息、用 REST 发消息，由 Bot 主动外连�
 2. 右键频道，选 **复制频道 ID**：这是 `chats[].id`。
 3. 右键成员，选 **复制用户 ID**：这是 `admins[]` 与 `ignored_user_ids[]` 里的值。
 
-面板的 **Discord → Channels** 页也能直接从 Bot 已看到的频道列表里挑选。ID 保存后不能修改。
+面板的 **Discord → 频道** 页也能直接从 Bot 已看到的频道列表里挑选。ID 保存后不能修改。
 
 ## 最小配置
 
