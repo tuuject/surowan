@@ -195,7 +195,7 @@ These are the servers the bot calls (`mcp.servers`), not the reverse `/mcp` endp
 
 ## Bot admins, warnings and the config file
 
-- `GET /api/admins` / `POST /api/admins` `{telegram_user_id}` / `DELETE /api/admins/:id` manage `telegram.admins`, the users allowed to run Bot admin commands; a positive safe integer, and adding one twice is a no-op.
+- `GET /api/admins` / `POST /api/admins` `{telegram_user_id}` / `DELETE /api/admins/:id` manage `telegram.admins`, the users allowed to run Bot admin commands; a positive safe integer, and adding one twice is a no-op. With `?host=discord` the same three manage `discord.admins`: the body is `{discord_user_id}` and both it and `:id` are Discord user ID strings (a JSON number is rejected with `invalid_discord_user_id`).
 - `GET /api/warnings?unread=&limit=&offset=&as_of=` lists standing and event warnings with the unread count; `POST /api/warnings/:id/read` marks one event warning read; `DELETE /api/warnings` deletes every stored event warning (destructive).
 - `POST /api/config/apply` re-reads the file and applies the hot-updatable fields, answering `{status: "applied", applied, restart_required, outside_serve, generation, active_hash, file_hash}`; a refusal is `422` with the loader's code. `GET /api/config/status` reports the same numbers without writing.
 

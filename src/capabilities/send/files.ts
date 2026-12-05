@@ -39,6 +39,16 @@ export function fileNameFor(name: string, mime: string): string {
 }
 
 /**
+ * A generated picture as a send delivers it. The image service names an output
+ * after its model, without an extension, and a host may judge an upload by its
+ * name alone: Discord shows an attachment inline only when the name ends in an
+ * image extension, so the bare name arrives as a download.
+ */
+export function namedByType<T extends { readonly fileName: string; readonly mime: string }>(picture: T): T {
+  return { ...picture, fileName: fileNameFor(picture.fileName, picture.mime) };
+}
+
+/**
  * The files a `kind:file` send delivers when they are already in hand: the
  * outputs of a generation, a generated picture's originals, or the refusal that
  * ends the send. `undefined` is a conversation picture that has to be read from
@@ -132,11 +142,9 @@ function generationFiles(
     return { errorCode: 'image_generation_no_outputs', message: 'that generation has no pictures to send' };
   }
   return {
-    files: selected.map((picture) => ({
-      bytes: picture.bytes,
-      fileName: fileNameFor(picture.fileName, picture.mime),
-      mime: picture.mime,
-    })),
+    files: selected.map((picture) =>
+      namedByType({ bytes: picture.bytes, fileName: picture.fileName, mime: picture.mime }),
+    ),
     audit: { generation_id: generationId, asset_ids: selected.map((picture) => picture.assetId) },
   };
 }

@@ -23,6 +23,13 @@ import type { DecisionGateView } from '@/lib/api/decision-gate.ts';
 const topCell = css({ whiteSpace: 'normal' });
 
 /**
+ * The status badge is shorter than the row's action buttons beside it. Centred
+ * on one control height, it sits on the same line as they do instead of
+ * hugging the cell's top edge, and a one-line row reads as centred.
+ */
+const statusLine = css({ display: 'flex', alignItems: 'center', minHeight: 'control-md' });
+
+/**
  * The wide allowlist: five composite columns, so a row reads as one Chat
  * instead of a field per setting. The row's details open the full settings.
  */
@@ -68,7 +75,11 @@ export function ChatTable({
       // "Active" is the common case; a rare pending label in a long language may wrap.
       width: 128,
       className: topCell,
-      render: (row) => <ChatStatusBadge row={row} />,
+      render: (row) => (
+        <div className={statusLine}>
+          <ChatStatusBadge row={row} />
+        </div>
+      ),
     },
     {
       key: 'actions',

@@ -109,7 +109,7 @@ Bot 用 Gateway 长连接收消息、用 REST 发消息，由 Bot 主动外连�
 
 ## 管理员
 
-`admins` 是 Discord 用户 ID 字符串数组，是 Bot 管理员的唯一事实源，只有名单里的成员能执行 `/pause`、`/resume`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`。**服务器里的角色或「管理员」权限不起作用**。名单热应用，下一次命令执行就用新值。成员可以用 `/whoami` 查到自己的用户 ID。
+`admins` 是 Discord 用户 ID 字符串数组，是 Bot 管理员的唯一事实源，只有名单里的成员能执行 `/pause`、`/resume`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`。**服务器里的角色或「管理员」权限不起作用**。名单热应用，下一次命令执行就用新值。成员可以用 `/whoami` 查到自己的用户 ID。面板「Discord → 机器人管理员」页编辑的就是这个列表。
 
 ## 参与策略与 at_only
 

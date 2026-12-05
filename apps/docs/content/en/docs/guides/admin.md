@@ -42,7 +42,7 @@ The navigation has eight groups and thirty-four pages. Find yours by the job:
 | **Media** | Image generation, Image generations, Image assets, Image settings | The generation workbench, history, reference assets and switches |
 | **Agent setup** | Models, Providers, Prompts, Harness tuning, Entry gate, MCP servers, Web search | Which model it uses, what it says, what it may spend |
 | **Telegram** | Telegram, Chats, Bot admins, Bot sticker sets | Connect Telegram and bound where it acts |
-| **Discord** | Discord, Channels | Connect Discord and bound where it acts (Channels is the Chats list filtered to Discord) |
+| **Discord** | Discord, Channels, Bot admins | Connect Discord and bound where it acts (Channels and Bot admins are the Chats and Bot admins pages on their Discord tab) |
 | **System** | API keys, Keychain, Developer, Settings, Panel preferences | Credentials, debug switches and this browser's display settings |
 
 Day to day, **Overview**, **Tool sessions**, **Chats** and **Settings** carry most of the work; the rest is by need.

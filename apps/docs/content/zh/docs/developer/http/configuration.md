@@ -195,7 +195,7 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 
 ## 机器人管理员、警告与配置文件
 
-- `GET /api/admins` / `POST /api/admins` `{telegram_user_id}` / `DELETE /api/admins/:id` 管理 `telegram.admins`，即允许运行 Bot 管理员命令的用户，ID 是正整数，重复添加是空操作。
+- `GET /api/admins` / `POST /api/admins` `{telegram_user_id}` / `DELETE /api/admins/:id` 管理 `telegram.admins`，即允许运行 Bot 管理员命令的用户，ID 是正整数，重复添加是空操作。带 `?host=discord` 时这三个端点管理 `discord.admins`：body 是 `{discord_user_id}`，它和 `:id` 都是 Discord 用户 ID 字符串（JSON 数字会以 `invalid_discord_user_id` 拒绝）。
 - `GET /api/warnings?unread=&limit=&offset=&as_of=` 列出常态与事件警告以及未读数，`POST /api/warnings/:id/read` 把一条事件警告标为已读，`DELETE /api/warnings` 删除全部已存事件警告（破坏性）。
 - `POST /api/config/apply` 重新读文件并应用可热更新的字段，返回 `{status: "applied", applied, restart_required, outside_serve, generation, active_hash, file_hash}`，被拒时是 `422` 加加载器的错误码。`GET /api/config/status` 只报告同样的数字，不写任何东西。
 
