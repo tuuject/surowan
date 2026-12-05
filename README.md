@@ -4,7 +4,7 @@
   <h1>塑料碗 Harness (Surowan Harness)</h1>
 
   <p>让你的赛博 OC 出门玩！</p>
-  <p>可以自行部署、使用自己的 API Key 的 Telegram Agent Bot。<br />为私聊、群组与 Forum Topic 配置人格、记忆和参与边界。</p>
+  <p>可以自行部署、使用自己的 API Key 的 Telegram / Discord Agent Bot。<br />为 Telegram 私聊、群组与 Forum Topic，以及 Discord 服务器频道配置人格、记忆和参与边界。</p>
 
   <p>
     <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2024-417e38?logo=nodedotjs&logoColor=white" alt="Node.js ≥ 24" /></a>
@@ -90,7 +90,7 @@ Telegram 消息
 | `/model` | Bot 管理员 | 查看或切换模型 |
 | `/effort` | Bot 管理员 | 查看或设置本群模型的思考强度 |
 
-完整命令与管理员配置见 [Telegram 接入](apps/docs/content/zh/docs/developer/telegram-commands.md)。
+完整命令与管理员配置见 [Telegram 接入](apps/docs/content/zh/docs/developer/telegram-commands.md)。Discord 上是同名的 slash 命令（没有 `/ask` 与 `/allowlist`），见 [Discord 命令](apps/docs/content/zh/docs/developer/discord-commands.md)，接入与配置见 [Discord 配置](apps/docs/content/zh/docs/configuration/discord.md)。
 
 ## 能做什么
 
@@ -143,7 +143,7 @@ Telegram 消息
 开始前还需要：
 
 - 一个模型服务的 API Key。
-- 接入 Telegram 时，一个 Telegram Bot：通过 [@BotFather](https://t.me/BotFather) 创建；群聊中要确认它能收到目标消息（见 [Telegram 接入](apps/docs/content/zh/docs/guides/first-bot.md)）。只想先在虚拟群聊里试用时可以不配 Telegram：删除配置里的 `telegram` 段，启动后打开管理面板的 [虚拟群聊](apps/docs/content/zh/docs/guides/playground.md)。
+- 接入 Telegram 时，一个 Telegram Bot：通过 [@BotFather](https://t.me/BotFather) 创建；群聊中要确认它能收到目标消息（见 [Telegram 接入](apps/docs/content/zh/docs/guides/first-bot.md)）。接入 Discord 时，一个 Discord Bot 应用（要打开 Message Content Intent，见 [Discord 配置](apps/docs/content/zh/docs/configuration/discord.md)）。只想先在虚拟群聊里试用时可以不配 Telegram：删除配置里的 `telegram` 段，启动后打开管理面板的 [虚拟群聊](apps/docs/content/zh/docs/guides/playground.md)。
 
 ### 1. 准备配置
 
