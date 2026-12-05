@@ -118,7 +118,7 @@ printf '%s' "$NEW_PROMPT" | surowan-utils prompt save global --file - --json
 | `dictionary merge preview` | 用 tool model 生成融合建议（不写库） |
 | `mcp-server describe <alias>` | 用 tool model 根据该 Server 发现的 Tool 起草 `description`（不写文件）；用户确认或修改后再用 `mcp-server update <alias> --set description=...` 保存。只改 `exposure`/`description` 的 `update` 不会打断任何运行 |
 | `image generation create` / `image generation retry` | 真实生图；同 `idempotency_key` 同内容重放不重复计费 |
-| `image asset extract <id>` | 让模型看一张参考图素材并提议名称与关键词（只返回建议，不写库）；工具模型不能看图时返回 409 `tool_model_no_image_input` 并附可用模型清单，用户同意后可 `--set-json model='{...}'` 为本次临时选模型 |
+| `image asset extract <id>` | 让模型看一张参考图素材并提议名称与关键词（只返回建议，不写库）；工具模型不能看图时返回 409 `tool_model_no_image_input` 并附可用模型清单，用户同意后可 `--set-json model='{...}'` 为本次临时选模型；图片本身无法交给模型（无法解码或像素超过 1 亿）时返回 422 `image_not_preparable`，不调用模型、不计费 |
 | `room release` / `room release retry` | 封住房间输入并运行真实 Agent |
 | `mouthpiece draft` | 嘴替草稿：`--set intent=...`（必填，主人的意思，1–4000 字符）加可选的 `--set material=...`（要回应的参考材料，至多 32000 字符，长文本用 `--file` 传整个 body），用全局 agent 模型与全局人格把意思写成一条 Bot 口吻的话。计费，意思与材料会发给模型供应商；草稿只返回（`draft` 与用量）、不发布到任何 Chat，也不写 Context 或 Memo；模型最长跑 120 秒，命令加 `--timeout-ms 150000`；最多 3 项并发（429 `mouthpiece_busy`），失败（`mouthpiece_*`）仍可能计费 |
 | `invocation resume <id>` | 续跑所在 Conversation 最新一次失败的 Telegram Invocation：用当前配置真实运行，Bot 可能重复发送已发过的消息；同时需要写与计费权限，非最新、仍有排队/运行、Telegram 未连接或 Bot 睡眠时返回 409 `resume_*` |

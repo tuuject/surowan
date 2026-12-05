@@ -20,9 +20,10 @@ import {
 } from '../../src/platform/im-host/policy.ts';
 import { hostSends, media, toolCalls } from '../../src/store/schema/index.ts';
 import { noisePng } from '../fixtures/big-images.ts';
+import { generationResolver } from '../fixtures/generated-pictures.ts';
 import { closeConnectionFixtures, finish, numbersOf, openChain, sendCall } from './chain-fixtures.ts';
 import { chainWithInvocation, toolAudit } from './send-fixtures.ts';
-import { GENERATION, hostSendRows, sendReplyCall } from './send-media-fixtures.ts';
+import { GENERATION, hostSendRows, sendReplyCall, sendsUsedOf } from './send-media-fixtures.ts';
 
 afterEach(closeConnectionFixtures);
 
@@ -41,7 +42,7 @@ async function pictures(images: readonly Buffer[]) {
       };
     }),
   );
-  return { resolve: (id: string) => (id === GENERATION ? described : undefined) };
+  return generationResolver(GENERATION, described);
 }
 
 const requestJsonOf = (chain: Awaited<ReturnType<typeof openChain>>) =>
@@ -156,9 +157,9 @@ test('kind:file over 20 MiB is still refused as before, because an original is n
 
   expect(chain.rest.sent).toEqual([]);
   expect(toolAudit(chain)).toEqual([expect.objectContaining({ state: 'error', code: 'discord_upload_too_large' })]);
-  expect(hostSendRows(chain)).toEqual([
-    { kind: 'file', state: 'error', messageNo: null, code: 'discord_upload_too_large' },
-  ]);
+  // Refused before the claim: only the tool call is audited, no host row, no send spent, no number.
+  expect(hostSendRows(chain)).toEqual([]);
+  expect(sendsUsedOf(chain)).toBe(0n);
   expect(numbersOf(chain).map((row) => row.no)).toEqual([1n]);
   await chain.closeChain();
 });
@@ -187,5 +188,56 @@ test('send_reply validates the fitted album, so a reply that only fits once comp
     .all();
   expect(audit).toEqual([{ name: 'send_reply', state: 'success', code: null }]);
   expect(numbersOf(chain).map((row) => row.no)).toEqual([1n, 2n, 3n]);
+  await chain.closeChain();
+});
+
+test('a picture Discord cannot take as a photo is not sent to kind:file when that cannot take it either', async () => {
+  const unreadable = {
+    assetId: 'asset-1',
+    bytes: new Uint8Array(DISCORD_MAX_UPLOAD_BYTES + 1),
+    fileName: 'image-1.png',
+    mime: 'image/png',
+    width: 100,
+    height: 100,
+  };
+  const chain = await openChain({}, { core: { imageGeneration: generationResolver(GENERATION, [unreadable]) } });
+  const invocationId = await chainWithInvocation(chain);
+  let told = '';
+
+  await chain.run(invocationId, [
+    sendCall({ kind: 'image', image_generation_id: GENERATION }),
+    (context) => {
+      told = JSON.stringify(context.messages.at(-1));
+      return finish();
+    },
+  ]);
+
+  // On Discord a photo and a file share one byte limit, so the original is over it as a file too.
+  expect(told).toContain('over Discord');
+  expect(told).toContain('cannot be sent as a file either');
+  expect(told).not.toContain('kind:file');
+  expect(toolAudit(chain)).toEqual([expect.objectContaining({ state: 'error', code: 'photo_unreadable' })]);
+  expect(hostSendRows(chain)).toEqual([]);
+  expect(chain.rest.sent).toEqual([]);
+  await chain.closeChain();
+});
+
+test('a message of more than ten attachments is refused before the claim, however small the pictures', async () => {
+  const tiny = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#336699' } })
+    .png()
+    .toBuffer();
+  const chain = await openChain(
+    {},
+    { core: { imageGeneration: await pictures(Array.from({ length: 11 }, () => tiny)) } },
+  );
+  const invocationId = await chainWithInvocation(chain);
+
+  await chain.run(invocationId, [sendCall({ kind: 'image', image_generation_id: GENERATION }), finish()]);
+
+  expect(chain.rest.sent).toEqual([]);
+  expect(toolAudit(chain)).toEqual([expect.objectContaining({ state: 'error', code: 'discord_too_many_attachments' })]);
+  expect(hostSendRows(chain)).toEqual([]);
+  expect(sendsUsedOf(chain)).toBe(0n);
+  expect(numbersOf(chain).map((row) => row.no)).toEqual([1n]);
   await chain.closeChain();
 });

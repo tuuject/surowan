@@ -29,6 +29,7 @@ import {
   hostSendRows,
   pictureBytes,
   sendReplyCall,
+  sendsUsedOf,
 } from './send-media-fixtures.ts';
 
 afterEach(closeConnectionFixtures);
@@ -198,10 +199,9 @@ test('an original Discord would refuse is refused before any request is made, an
 
   expect(chain.rest.sent).toEqual([]);
   expect(toolAudit(chain)).toEqual([expect.objectContaining({ state: 'error', code: 'discord_upload_too_large' })]);
-  expect(hostSendRows(chain)).toEqual([
-    { kind: 'file', state: 'error', messageNo: null, code: 'discord_upload_too_large' },
-  ]);
-  // Nothing took a number: only Alice's message holds one.
+  // Refused before the claim: no host row, no send spent, nothing took a number (only Alice's message holds one).
+  expect(hostSendRows(chain)).toEqual([]);
+  expect(sendsUsedOf(chain)).toBe(0n);
   expect(numbersOf(chain).map((row) => row.no)).toEqual([1n]);
   await chain.closeChain();
 });

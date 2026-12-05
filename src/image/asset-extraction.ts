@@ -1,7 +1,13 @@
 import { KEYWORDS_LINE_MAX } from '@surowan/image-service';
 import type { Models } from '@earendil-works/pi-ai';
 import { eq } from 'drizzle-orm';
-import { FitImageError, fitImage, type ImageFitLimits, MAX_FIT_INPUT_PIXELS } from '../capabilities/media/fit-image.ts';
+import {
+  FitCancelledError,
+  FitImageError,
+  fitImage,
+  type ImageFitLimits,
+  MAX_FIT_INPUT_PIXELS,
+} from '../capabilities/media/fit-image.ts';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
 import {
@@ -40,6 +46,7 @@ const EXTRACTION_LIMITS: ImageFitLimits = {
   maxInputPixels: MAX_FIT_INPUT_PIXELS,
   maxDimensionSum: null,
   maxAspectRatio: null,
+  maxPixels: null,
   maxLongEdge: 2_048,
   displayLongEdge: null,
   alpha: 'flattened',
@@ -70,6 +77,20 @@ export class ToolModelNoImageInputError extends Error {
   constructor(message: string) {
     super(`tool_model_no_image_input: ${message}`);
     this.name = 'ToolModelNoImageInputError';
+  }
+}
+
+/**
+ * The picture itself cannot be shown to a model: it cannot be decoded, or is too
+ * large to re-encode. The tool model is fine and was never called, so this is not
+ * a model failure; callers answer it as a problem with the picture.
+ */
+export class AssetImageNotPreparableError extends Error {
+  readonly code = 'image_not_preparable';
+
+  constructor(message: string) {
+    super(`image_not_preparable: ${message}`);
+    this.name = 'AssetImageNotPreparableError';
   }
 }
 
@@ -166,11 +187,14 @@ export async function extractAssetMetadata(
   // prepared never reaches the model, so there is no call to record.
   let shown: AssetExtractionImage;
   try {
-    const fitted = await fitImage(image.bytes, EXTRACTION_LIMITS);
+    const fitted = await fitImage(image.bytes, EXTRACTION_LIMITS, { signal, deadline: null });
     shown = fitted.kind === 'as_is' ? image : { bytes: fitted.image.bytes, mime: fitted.image.mime };
   } catch (error) {
     if (error instanceof FitImageError) {
-      throw new AssetExtractionUnavailableError(`The picture cannot be prepared for the tool model: ${error.message}`);
+      throw new AssetImageNotPreparableError(`The picture cannot be prepared for the tool model: ${error.message}`);
+    }
+    if (error instanceof FitCancelledError) {
+      throw new AssetExtractionUnavailableError('The extraction was cancelled before the picture was sent');
     }
     throw error;
   }

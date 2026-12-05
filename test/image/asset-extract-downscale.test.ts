@@ -1,7 +1,7 @@
 import { fauxAssistantMessage } from '@earendil-works/pi-ai';
 import sharp from 'sharp';
 import { expect, test } from 'vitest';
-import { noisePng } from '../fixtures/big-images.ts';
+import { headerOnlyPng, noisePng } from '../fixtures/big-images.ts';
 import { extractRequest, fixture, useExtractFixtures } from './asset-extract-fixtures.ts';
 
 // A picture the library stores at any size is cut down before a vision model is asked about it.
@@ -47,4 +47,27 @@ test('the model is shown a downscaled copy of a large picture, never the origina
   expect(seen[0]?.mimeType).toBe(`image/${decoded.format}`);
   // The library original is untouched.
   expect(app.service.core.images.readContent(asset.id).bytes.equals(original)).toBe(true);
+});
+
+test('a picture that cannot be prepared is refused as a picture problem: 422 and no model call', async () => {
+  const app = await fixture({ agentInput: ['text', 'image'] });
+  // 12000 x 9000 is a picture the library stored but nothing may be asked to decode (108 million pixels).
+  const asset = await app.service.core.images.create({
+    name: 'wall.png',
+    base64: headerOnlyPng(12_000, 9_000).toString('base64'),
+    mime: 'image/png',
+    description: '',
+    category: '',
+    source: 'upload',
+  });
+
+  const response = await app.server.handle(extractRequest(asset.id, {}, { cookie: app.cookie }));
+
+  expect(response.status).toBe(422);
+  const body = (await response.json()) as { error: string; message: string };
+  expect(body.error).toBe('image_not_preparable');
+  expect(body.message).toContain('pixels');
+  // No call was made, so none is audited and the model never ran.
+  expect(app.modelCalls()).toEqual([]);
+  expect(app.agentFaux.state.callCount).toBe(0);
 });

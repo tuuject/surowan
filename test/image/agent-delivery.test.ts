@@ -9,6 +9,7 @@ import { expect, test } from 'vitest';
 import { createSendTool } from '../../src/capabilities/send/index.ts';
 import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
 import { invocations, media, messages, hostSends, toolCalls } from '../../src/store/schema/index.ts';
+import { pictureRef } from '../fixtures/generated-pictures.ts';
 import { testSendToolEnv } from '../helpers.ts';
 import { installImageAgentHooks, fixture, submitFixtureWork, waitFor } from './agent-fixtures.ts';
 
@@ -29,7 +30,7 @@ test('send kind:image delivers finished outputs of a generation owned by this co
   });
   const outputs = fixtureRef.bridge.sendableOutputs(generationId, 42n);
   expect(outputs).toHaveLength(1);
-  expect(fixtureRef.bridge.assetContent(outputs?.[0]?.asset_id ?? '')?.mime).toBe('image/png');
+  expect(fixtureRef.bridge.assetInfo(outputs?.[0]?.asset_id ?? '').mime).toBe('image/png');
 
   const sent: { chatId: string; fileName: string }[] = [];
   const api: TelegramTransport = {
@@ -93,8 +94,15 @@ test('send kind:image delivers finished outputs of a generation owned by this co
     imageGeneration: {
       resolve: (id, conversationId) => {
         const out = fixtureRef.bridge.sendableOutputs(id, conversationId)?.map((output) => {
-          const content = fixtureRef.bridge.assetContent(output.asset_id);
-          return { assetId: output.asset_id, bytes: content.bytes, fileName: output.file_name, mime: content.mime };
+          const info = fixtureRef.bridge.assetInfo(output.asset_id);
+          return pictureRef({
+            assetId: output.asset_id,
+            bytes: fixtureRef.bridge.assetBytes(output.asset_id),
+            fileName: output.file_name,
+            mime: info.mime,
+            width: info.width,
+            height: info.height,
+          });
         });
         return out;
       },

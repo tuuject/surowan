@@ -20,7 +20,9 @@ import {
   hostSendRows,
   pictureBytes,
   sendReplyCall,
+  sendsUsedOf,
 } from './send-media-fixtures.ts';
+import { pictureRef } from '../fixtures/generated-pictures.ts';
 import { chainWithInvocation, deliveryTarget, toolAudit } from './send-fixtures.ts';
 
 afterEach(closeConnectionFixtures);
@@ -48,9 +50,9 @@ test('a message whose files together pass the 25 MiB request limit is refused be
   // Each file is inside the 20 MiB limit; the request they make together is not.
   expect(sentNames(chain)).toEqual([]);
   expect(toolAudit(chain)).toEqual([expect.objectContaining({ state: 'error', code: 'discord_request_too_large' })]);
-  expect(hostSendRows(chain)).toEqual([
-    { kind: 'file', state: 'error', messageNo: null, code: 'discord_request_too_large' },
-  ]);
+  // Refused before the claim, like a picture refusal: no host row and no send spent.
+  expect(hostSendRows(chain)).toEqual([]);
+  expect(sendsUsedOf(chain)).toBe(0n);
   expect(numbersOf(chain).map((row) => row.no)).toEqual([1n]);
   await chain.closeChain();
 });
@@ -148,12 +150,16 @@ test('send_reply validates the pictures that would actually go out, not those a 
         imageGeneration: {
           resolve: (generationId: string) =>
             generationId === GENERATION
-              ? outputs.map((picture, index) => ({
-                  assetId: `asset-${index + 1}`,
-                  bytes: picture.bytes,
-                  fileName: `image-${index + 1}.png`,
-                  mime: 'image/png',
-                }))
+              ? outputs.map((picture, index) =>
+                  pictureRef({
+                    assetId: `asset-${index + 1}`,
+                    bytes: picture.bytes,
+                    fileName: `image-${index + 1}.png`,
+                    mime: 'image/png',
+                    width: 16,
+                    height: 12,
+                  }),
+                )
               : undefined,
         },
       },

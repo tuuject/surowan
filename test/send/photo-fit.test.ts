@@ -9,121 +9,19 @@
  * bytes it was asked to upload.
  */
 import sharp from 'sharp';
-import { afterEach, describe, expect, test } from 'vitest';
-import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
-import { createSendTools } from '../../src/capabilities/send/index.ts';
-import type { SendToolEnvironment } from '../../src/capabilities/send/support.ts';
+import { describe, expect, test } from 'vitest';
 import { headerOnlyPng, noisePng, solidPng } from '../fixtures/big-images.ts';
-import { invocationCapabilities, testSendToolEnv } from '../helpers.ts';
-import { conversationContext, type Fixture, sendAudit, setup, toolAudit } from './fixtures.ts';
-
-type Upload = { readonly bytes: Uint8Array; readonly fileName: string };
-
-/** A Telegram that accepts everything and remembers what it was handed. */
-function recordingTransport() {
-  const photos: Upload[] = [];
-  const albums: Upload[][] = [];
-  const documents: Upload[][] = [];
-  let ids = 700;
-  const reply = (photo: boolean) => ({
-    message_id: ids++,
-    date: 1_700_000_100,
-    chat: { id: 123456789 },
-    ...(photo ? { photo: [{ file_id: 'f1', file_unique_id: 'fu1', width: 100, height: 100 }] } : {}),
-  });
-  const transport: TelegramTransport = {
-    sendMessage: async () => reply(false),
-    sendSticker: async () => reply(false),
-    sendGeneratedPhoto: async (_chatId, bytes, fileName) => {
-      photos.push({ bytes, fileName });
-      return reply(true);
-    },
-    sendGeneratedPhotoGroup: async (_chatId, pictures) => {
-      albums.push(pictures.map((picture) => ({ bytes: picture.bytes, fileName: picture.fileName })));
-      return pictures.map(() => reply(true));
-    },
-    sendDocuments: async (_chatId, files) => {
-      documents.push(files.map((file) => ({ bytes: file.bytes, fileName: file.fileName })));
-      return files.map(() => reply(false));
-    },
-  };
-  return { transport, photos, albums, documents };
-}
-
-type Picture = {
-  readonly assetId: string;
-  readonly bytes: Uint8Array;
-  readonly fileName: string;
-  readonly mime: string;
-  readonly width: number;
-  readonly height: number;
-};
-
-function generationOf(pictures: readonly Picture[]): NonNullable<SendToolEnvironment['imageGeneration']> {
-  return { resolve: (generationId) => (generationId === GENERATION ? pictures : undefined) };
-}
-
-const GENERATION = '00000000-0000-4000-8000-0000000000a1';
-
-async function picture(name: string, bytes: Buffer): Promise<Picture> {
-  const { width, height, format } = await sharp(bytes).metadata();
-  return {
-    assetId: name,
-    bytes,
-    fileName: `${name}.${format === 'jpeg' ? 'jpg' : format}`,
-    mime: `image/${format}`,
-    width: width ?? 0,
-    height: height ?? 0,
-  };
-}
-
-let fixture: Fixture | undefined;
-
-afterEach(() => {
-  fixture?.close();
-  fixture = undefined;
-});
-
-async function open(
-  pictures: readonly Picture[],
-  transport: TelegramTransport,
-): Promise<ReturnType<typeof createSendTools>> {
-  const opened = await setup();
-  fixture = opened;
-  const context = await conversationContext(opened, 1, 10, new Date('2026-08-15T00:00:00.000Z'));
-  const capabilities = invocationCapabilities(opened.store, opened.config, context.header);
-  return createSendTools({
-    store: opened.store,
-    ...testSendToolEnv(transport, context),
-    context,
-    capabilities,
-    sendRateLimit: { sendsPerWindow: 20, windowSeconds: 300 },
-    maxTextLength: undefined,
-    disallowBlankLines: false,
-    deadline: Date.now() + 120_000,
-    bot: { id: 999n, displayName: 'Surowan', username: 'surowan' },
-    imageGeneration: generationOf(pictures),
-  });
-}
-
-const TELEGRAM_PHOTO_BYTES = 10_000_000;
-
-const store = (): Fixture['store'] => {
-  if (fixture === undefined) {
-    throw new Error('the fixture is not open');
-  }
-  return fixture.store;
-};
-
-const compressedOf = (): {
-  asset_id: string;
-  original: Record<string, unknown>;
-  delivered: Record<string, unknown>;
-}[] =>
-  sendAudit(store()).flatMap((row) => {
-    const parsed = JSON.parse(row.request_json) as { compressed?: never[] };
-    return parsed.compressed ?? [];
-  });
+import { sendAudit, sendsUsed, toolAudit } from './fixtures.ts';
+import {
+  compressedOf,
+  GENERATION,
+  open,
+  type Picture,
+  picture,
+  recordingTransport,
+  store,
+  TELEGRAM_PHOTO_BYTES,
+} from './photo-fit-fixtures.ts';
 
 describe('a generated picture sent as a Telegram photo', () => {
   test('over 10 MB is delivered as a JPEG inside the budget, the audit names both versions, and the original is untouched', async () => {
@@ -281,6 +179,7 @@ describe('a generated picture sent as a Telegram photo', () => {
     expect(toolAudit(store())).toEqual([
       { tool_call_id: 'image-1', state: 'error', error_code: 'photo_pixels_too_large' },
     ]);
+    expect(sendAudit(store())).toEqual([]);
   });
 
   test('a picture whose bytes cannot be decoded is refused with its own code instead of being sent as it is', async () => {
@@ -348,7 +247,7 @@ describe('a picture sent as a Telegram file', () => {
 
   test('over 50 MB is refused before any request, audited, and takes no message id', async () => {
     const telegram = recordingTransport();
-    const { send } = await open([fileOf(50_000_001)], telegram.transport);
+    const { send, invocationId } = await open([fileOf(50_000_001)], telegram.transport);
 
     await expect(send.execute('file-1', { kind: 'file', image_generation_id: GENERATION })).rejects.toThrow(
       /kind:image/,
@@ -358,12 +257,9 @@ describe('a picture sent as a Telegram file', () => {
     expect(toolAudit(store())).toEqual([
       { tool_call_id: 'file-1', state: 'error', error_code: 'telegram_upload_too_large' },
     ]);
-    const rows = store()
-      .db.prepare<[], { kind: string; state: string; message_no: unknown; error_code: string | null }>(
-        'SELECT kind, state, message_no, error_code FROM host_sends ORDER BY id',
-      )
-      .all();
-    expect(rows).toEqual([{ kind: 'file', state: 'error', message_no: null, error_code: 'telegram_upload_too_large' }]);
+    // Refused before the claim, like the photo refusals: no host row, no send spent.
+    expect(sendAudit(store())).toEqual([]);
+    expect(sendsUsed(store(), invocationId)).toBe(0n);
   });
 
   test('exactly 50 MB still goes out as the original', async () => {

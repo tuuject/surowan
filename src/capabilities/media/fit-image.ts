@@ -29,6 +29,8 @@ export interface ImageFitLimits {
   readonly maxDimensionSum: number | null;
   /** Most long-side to short-side ratio. Shrinking cannot change it. */
   readonly maxAspectRatio: number | null;
+  /** Most width x height of the result. */
+  readonly maxPixels: number | null;
   /** The long edge every result is cut to when it is longer. */
   readonly maxLongEdge: number | null;
   /**
@@ -46,6 +48,33 @@ export type FitFailureCode =
   | 'image_pixels_too_large'
   | 'image_aspect_ratio'
   | 'image_not_fittable';
+
+/**
+ * What a caller that can be cancelled hands in: the signal of its run and the
+ * moment it may no longer start work. Both are looked at before the picture is
+ * touched and between encode attempts, never in the middle of one (sharp cannot
+ * be interrupted), so a cancelled fit stops after at most one more attempt.
+ */
+export interface FitControl {
+  readonly signal: AbortSignal | undefined;
+  /** Epoch milliseconds, or `null` for none. */
+  readonly deadline: number | null;
+}
+
+/** The fit was stopped by its {@link FitControl}; the picture is neither fitted nor refused. */
+export class FitCancelledError extends Error {
+  constructor() {
+    super('the picture fit was cancelled');
+    this.name = 'FitCancelledError';
+  }
+}
+
+export function fitStopped(control: FitControl | undefined): boolean {
+  return (
+    control !== undefined &&
+    (control.signal?.aborted === true || (control.deadline !== null && Date.now() >= control.deadline))
+  );
+}
 
 export class FitImageError extends Error {
   readonly code: FitFailureCode;
@@ -90,6 +119,7 @@ export function fitsLimits(facts: { bytes: number; width: number; height: number
     facts.bytes <= limits.maxBytes &&
     (limits.maxDimensionSum === null || width + height <= limits.maxDimensionSum) &&
     (limits.maxAspectRatio === null || long / short <= limits.maxAspectRatio) &&
+    (limits.maxPixels === null || width * height <= limits.maxPixels) &&
     (limits.maxLongEdge === null || long <= limits.maxLongEdge)
   );
 }
@@ -100,7 +130,10 @@ export function fitsLimits(facts: { bytes: number; width: number; height: number
  * stepped quality, then a smaller long edge at fewer steps, until a result is
  * within the byte limit.
  */
-export async function fitImage(input: Uint8Array, limits: ImageFitLimits): Promise<FitOutcome> {
+export async function fitImage(input: Uint8Array, limits: ImageFitLimits, control?: FitControl): Promise<FitOutcome> {
+  if (fitStopped(control)) {
+    throw new FitCancelledError();
+  }
   const bytes = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   let metadata: Metadata;
   try {
@@ -147,6 +180,10 @@ export async function fitImage(input: Uint8Array, limits: ImageFitLimits): Promi
         ? { width: longTarget, height: Math.max(1, Math.round(height * scale)) }
         : { width: Math.max(1, Math.round(width * scale)), height: longTarget };
     for (const quality of index === 0 ? FIRST_RUNG_QUALITIES : LATER_RUNG_QUALITIES) {
+      // Every encode is the costly step, so a run that was cancelled or timed out stops before the next one.
+      if (fitStopped(control)) {
+        throw new FitCancelledError();
+      }
       const result = await encode(bytes, limits, target, format, quality);
       if (result === undefined) {
         throw new FitImageError('image_unreadable', 'the picture could not be re-encoded');
@@ -165,6 +202,9 @@ function startingEdge(long: number, width: number, height: number, limits: Image
   let edge = long;
   if (limits.maxDimensionSum !== null && width + height > limits.maxDimensionSum) {
     edge = Math.min(edge, Math.floor((long * limits.maxDimensionSum) / (width + height)));
+  }
+  if (limits.maxPixels !== null && width * height > limits.maxPixels) {
+    edge = Math.min(edge, Math.floor(long * Math.sqrt(limits.maxPixels / (width * height))));
   }
   if (limits.maxLongEdge !== null) {
     edge = Math.min(edge, limits.maxLongEdge);

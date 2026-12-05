@@ -4,8 +4,9 @@
  * text), and the attempts are the same ones in the same order every time.
  */
 import sharp from 'sharp';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import {
+  FitCancelledError,
   FitImageError,
   fitImage,
   type ImageFitLimits,
@@ -18,6 +19,7 @@ const LIMITS: ImageFitLimits = {
   maxInputPixels: MAX_FIT_INPUT_PIXELS,
   maxDimensionSum: null,
   maxAspectRatio: null,
+  maxPixels: null,
   maxLongEdge: null,
   displayLongEdge: null,
   alpha: 'flattened',
@@ -111,5 +113,43 @@ test('a width + height rule starts the first attempt inside it and keeps the sha
     const { width, height } = outcome.image;
     expect(width + height).toBeLessThanOrEqual(10_000);
     expect(width / height).toBeCloseTo(6000 / 4500, 1);
+  }
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+test('a run that was cancelled never touches the picture, and one that times out stops between attempts', async () => {
+  const noise = await noisePng(600, 400);
+  const impossible = { ...LIMITS, maxBytes: 100 };
+
+  const controller = new AbortController();
+  controller.abort();
+  await expect(fitImage(noise, impossible, { signal: controller.signal, deadline: null })).rejects.toBeInstanceOf(
+    FitCancelledError,
+  );
+
+  // Without a deadline the same limits end in a refusal after every bounded attempt...
+  expect(await codeOf(fitImage(noise, impossible, { signal: undefined, deadline: null }))).toBe('image_not_fittable');
+
+  // ...and with a clock that reaches the deadline on its third look, the ladder is left after one attempt.
+  let looks = 0;
+  vi.spyOn(Date, 'now').mockImplementation(() => 1_000 + ++looks);
+  await expect(fitImage(noise, impossible, { signal: undefined, deadline: 1_003 })).rejects.toBeInstanceOf(
+    FitCancelledError,
+  );
+  expect(looks).toBe(3);
+});
+
+test('a pixel rule shrinks a picture that is small in bytes until its area fits', async () => {
+  const picture = await solidPng(5000, 4000);
+
+  const outcome = await fitImage(picture, { ...LIMITS, maxPixels: 10_000_000 });
+
+  expect(outcome.kind).toBe('fitted');
+  if (outcome.kind === 'fitted') {
+    expect(outcome.image.width * outcome.image.height).toBeLessThanOrEqual(10_000_000);
+    expect(outcome.image.width / outcome.image.height).toBeCloseTo(5000 / 4000, 1);
   }
 });

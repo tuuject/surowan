@@ -123,7 +123,8 @@ export function createImageBridge(options: ImageBridgeOptions) {
     enabledFor,
     submit: submission.submit,
     sendableOutputs: reconcileHalf.sendableOutputs,
-    assetContent: reconcileHalf.assetContent,
+    assetInfo: reconcileHalf.assetInfo,
+    assetBytes: reconcileHalf.assetBytes,
     reconcile: reconcileHalf.reconcile,
     stop,
     /** The live model directory shared by Agent discovery and Admin views; no credentials. */

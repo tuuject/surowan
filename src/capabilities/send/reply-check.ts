@@ -8,16 +8,11 @@ import type { ImOutgoingPart } from '../../platform/im-host/delivery.ts';
 import type { ImDeliveryPolicy } from '../../platform/im-host/policy.ts';
 import { imageDeliveryState } from '../../store/image-delivery.ts';
 import { heldFileSource } from './files.ts';
-import { fitPictures } from './photos.ts';
+import { fitControl, fitPictures } from './photos.ts';
 import type { SendReplyInputSchema, SendToolInput } from './index.ts';
-import { isDuplicateSend, repeatsLastSend, sendContentKey, wasRejectedByReplyPolicy } from './guards.ts';
-import {
-  effectiveTextLimit,
-  type GeneratedPicture,
-  narrowSendInput,
-  resolveOutgoingPart,
-  type SendToolEnvironment,
-} from './support.ts';
+import { isDuplicateSend, repeatsLastSend, sendContentKey, stopReason, wasRejectedByReplyPolicy } from './guards.ts';
+import type { GeneratedPictureRef } from './picture-types.ts';
+import { effectiveTextLimit, narrowSendInput, resolveOutgoingPart, type SendToolEnvironment } from './support.ts';
 
 /**
  * The media part `send` would hand the host for this input, built from what is
@@ -33,6 +28,7 @@ async function previewMediaPart(
   policy: ImDeliveryPolicy,
   send: Extract<SendToolInput, { kind: 'image' | 'file' }>,
   conversationId: bigint,
+  signal: AbortSignal | undefined,
 ): Promise<ImOutgoingPart | { readonly refusal: { readonly code: string; readonly message: string } } | undefined> {
   if (send.kind === 'file') {
     const source = heldFileSource(environment, send);
@@ -46,7 +42,7 @@ async function previewMediaPart(
           send,
         });
   }
-  let pictures: readonly GeneratedPicture[] | undefined;
+  let pictures: readonly GeneratedPictureRef[] | undefined;
   try {
     pictures = environment.imageGeneration?.resolve(send.image_generation_id, environment.context.conversationId);
   } catch {
@@ -62,9 +58,12 @@ async function previewMediaPart(
       return undefined;
     }
   }
-  const fitted = await fitPictures(environment, policy, pictures);
+  const fitted = await fitPictures(environment, policy, pictures, fitControl(environment, signal));
   if (fitted.kind === 'refused') {
     return { refusal: { code: fitted.code, message: fitted.message } };
+  }
+  if (fitted.kind === 'stopped') {
+    return { refusal: { code: fitted.reason, message: 'the run was cancelled or timed out' } };
   }
   return resolveOutgoingPart({
     textPart: undefined,
@@ -84,6 +83,8 @@ export async function checkReplyParts(
    * were left out of `input.parts`, so a rejection names the part it called.
    */
   partNumbers?: readonly number[],
+  /** The run's own signal: a cancelled run stops between parts instead of fitting the rest. */
+  signal?: AbortSignal,
 ): Promise<void> {
   // Every part goes to the conversation this host carries, so one policy holds for all.
   const policy = environment.host.policy(environment.conversation).delivery;
@@ -91,6 +92,10 @@ export async function checkReplyParts(
   const partKeys = new Set<string>();
   let previousPartKey: string | null = null;
   for (const [index, part] of input.parts.entries()) {
+    const stopped = stopReason(environment, signal);
+    if (stopped !== undefined) {
+      reject(stopped, 'the run was cancelled or timed out');
+    }
     const label = `part ${partNumbers?.[index] ?? index + 1}`;
     const narrowed = narrowSendInput(
       index === 0 && input.reply_to_message_id !== undefined
@@ -158,7 +163,7 @@ export async function checkReplyParts(
         );
       }
       if ('image_generation_id' in send) {
-        let pictures: readonly GeneratedPicture[] | undefined;
+        let pictures: readonly GeneratedPictureRef[] | undefined;
         try {
           pictures = environment.imageGeneration?.resolve(send.image_generation_id, environment.context.conversationId);
         } catch {
@@ -186,7 +191,7 @@ export async function checkReplyParts(
           ? (environment.capabilities.resolveReplyTarget(send.reply_to_message_id)?.conversationId ??
             environment.context.conversationId)
           : environment.context.conversationId;
-      const media = await previewMediaPart(environment, policy, send, targetConversationId);
+      const media = await previewMediaPart(environment, policy, send, targetConversationId, signal);
       if (media !== undefined && 'refusal' in media) {
         reject(media.refusal.code, `${label} ${media.refusal.message}`);
       }

@@ -13,6 +13,7 @@ import type { AgentRuntimeConfig, EmptyTextSendStrategy } from '../../platform/c
 import type { CapabilityRefResolver, InvocationContext } from '../../platform/invocation-context.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import type { SendInputSchema, SendToolInput } from './index.ts';
+import type { GeneratedPicture, GeneratedPictureRef } from './picture-types.ts';
 
 export type { EmptyTextSendStrategy };
 
@@ -238,7 +239,7 @@ export interface SendToolEnvironment {
    * Absent when the host runs without image generation.
    */
   readonly imageGeneration?: {
-    readonly resolve: (generationId: string, conversationId: bigint) => readonly GeneratedPicture[] | undefined;
+    readonly resolve: (generationId: string, conversationId: bigint) => readonly GeneratedPictureRef[] | undefined;
   };
   /**
    * Reads one conversation-authorized media row as the host stored it, never
@@ -247,20 +248,6 @@ export interface SendToolEnvironment {
   readonly mediaFiles?: {
     readonly read: (mediaId: bigint, signal: AbortSignal) => Promise<OutgoingFile>;
   };
-}
-
-/**
- * One output of a finished generation, as the library holds it. The size is what
- * the library recorded when it verified the file; a resolver that does not know
- * it leaves it out, and only the byte limit is then judged without decoding.
- */
-export interface GeneratedPicture {
-  readonly assetId: string;
-  readonly bytes: Uint8Array;
-  readonly fileName: string;
-  readonly mime: string;
-  readonly width?: number;
-  readonly height?: number;
 }
 
 /** One file a send delivers as it is. */

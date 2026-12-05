@@ -23,6 +23,7 @@ import {
   writeTestConfig,
 } from '../helpers.ts';
 import type { SendToolEnvironment } from '../../src/capabilities/send/support.ts';
+import { pictureRef } from '../fixtures/generated-pictures.ts';
 
 /**
  * Shared fixtures, store helpers and the regression contract for the reply
@@ -253,6 +254,13 @@ export async function expectRejected(tool: SendTool, callId: string, args: SendA
 export const imageGeneration: SendToolEnvironment['imageGeneration'] = {
   resolve: (generationId) =>
     generationId === 'gen-1' || generationId === 'gen-2'
-      ? [{ assetId: `asset-${generationId}`, bytes: new Uint8Array([1, 2, 3]), fileName: 'pic.png', mime: 'image/png' }]
+      ? [
+          pictureRef({
+            assetId: `asset-${generationId}`,
+            bytes: new Uint8Array([1, 2, 3]),
+            fileName: 'pic.png',
+            mime: 'image/png',
+          }),
+        ]
       : undefined,
 };

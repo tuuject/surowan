@@ -66,7 +66,7 @@ describe('playground image generation', () => {
     expect(generationRows(f)).toHaveLength(2);
     const outputs = f.bridge.sendableOutputs(generationId, f.room.conversationId);
     expect(outputs).toHaveLength(1);
-    expect(f.bridge.assetContent(outputs![0]!.asset_id).bytes.byteLength).toBeGreaterThan(0);
+    expect(f.bridge.assetBytes(outputs![0]!.asset_id).byteLength).toBeGreaterThan(0);
     expect(receiptRows(f).some((row) => row.state === 'pending')).toBe(true);
 
     // The room's own copy and the archive original both stay readable while
@@ -74,7 +74,7 @@ describe('playground image generation', () => {
     await f.assets.sweep({ staleAfterMs: 0 });
     expect(f.assets.resolve(assetId)).not.toBeNull();
     await expect(stat(assetPath)).resolves.toBeDefined();
-    expect(f.bridge.assetContent(outputs![0]!.asset_id).bytes.byteLength).toBeGreaterThan(0);
+    expect(f.bridge.assetBytes(outputs![0]!.asset_id).byteLength).toBeGreaterThan(0);
   });
 
   test('a receipt queued behind a full concurrency never makes the scheduler spin', async () => {

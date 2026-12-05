@@ -9,6 +9,7 @@ import { recentSendCount } from './guards.ts';
 import { replyPolicyText, textConstraintsText } from './prompts.ts';
 import { deliverSend } from './publish.ts';
 import { recordRejectedSend, recordSilentSend } from './record.ts';
+import { releasePictures } from './photos.ts';
 import { checkReplyParts } from './reply-check.ts';
 import {
   type Deliver,
@@ -207,7 +208,7 @@ export function createSendReplyTool(
 ): AgentTool<typeof SendReplyInputSchema, SendReplyDetails> {
   const { surface, platform, schemas } = sendSurfaceOf(environment);
   const full = surface === 'full';
-  return {
+  const sendReply: AgentTool<typeof SendReplyInputSchema, SendReplyDetails> = {
     name: 'send_reply',
     label: `Send a multi-part reply to ${platform}`,
     description: `Publish one reply as 2 to ${SEND_REPLY_MAX_PARTS} consecutive ${platform} messages, sent in the listed order: for example ${full ? 'a sticker and then text, a generated picture' : 'a generated picture'} and then its explanation, or a medium-length answer that reads more naturally as a few short messages. You SHOULD use send for a single message; you MUST NOT pad an answer into parts, and MUST NOT use send_reply to merge separate discussions (answer each with its own send). Each part is one message with the same fields as send: ${full ? 'text (kind MAY be omitted, optional parse_mode), kind:sticker with a stk_ sticker_ref, kind:image' : 'text (kind MAY be omitted), kind:image'} with image_generation_id and an optional caption in text, or kind:file under the same rule as send. ${textConstraints} reply_to_message_id applies to the first part only; the later parts follow it without a reply. ${replyPolicy} Every part is checked before anything is sent, so a rejection means nothing went out. Once the first part is out the rest follow without waiting for new messages. If a later part fails, the earlier ones stay published and the error lists them: you MUST NOT send those again. Each part counts against the per-chat send rate limit.`,
@@ -242,7 +243,7 @@ export function createSendReplyTool(
         // is published; a silent part publishes nothing, so it needs no check.
         // The first outgoing part takes the reply target, and rejections keep
         // the model's own part numbers.
-        await checkReplyParts(environment, { ...input, parts: outgoing }, reject, outgoingNumbers);
+        await checkReplyParts(environment, { ...input, parts: outgoing }, reject, outgoingNumbers, signal);
         if (signal?.aborted === true || Date.now() >= environment.deadline) {
           reject(signal?.aborted === true ? 'aborted' : 'deadline_exceeded', 'the run was cancelled or timed out');
         }
@@ -356,6 +357,18 @@ export function createSendReplyTool(
         content: [{ type: 'text', text }],
         details: sent.length === 0 ? {} : sentReplyDetails(environment.host, sent),
       };
+    },
+  };
+  return {
+    ...sendReply,
+    // A reply that was checked but never fully delivered must not leave its pictures behind:
+    // each part that was claimed already dropped its own, and this drops the rest.
+    execute: async (...args: Parameters<typeof sendReply.execute>) => {
+      try {
+        return await sendReply.execute(...args);
+      } finally {
+        releasePictures(environment);
+      }
     },
   };
 }

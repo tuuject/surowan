@@ -10,9 +10,10 @@ import { providerToolCallId } from '../../store/tool-call-origin.ts';
 import type { SendInputSchema, SendToolInput } from './index.ts';
 import type { FileSendSource } from './files.ts';
 import { recentSendCount } from './guards.ts';
+import type { GeneratedPicture } from './picture-types.ts';
 import type { PictureCompression } from './photos.ts';
 import { recordRejectedSend } from './record.ts';
-import type { GeneratedPicture, SendToolEnvironment } from './support.ts';
+import type { SendToolEnvironment } from './support.ts';
 
 /**
  * Whether this reply target already received a reply, is still pending, or has

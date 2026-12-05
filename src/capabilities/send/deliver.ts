@@ -15,16 +15,17 @@ import { imageDeliveryState } from '../../store/image-delivery.ts';
 import type { SendInputSchema, SendToolInput } from './index.ts';
 import { claimSend, rejectDuplicateReply } from './claim.ts';
 import { type FileSendSource, namedByType, resolveFileSource } from './files.ts';
-import { isDuplicateSend, repeatsLastSend, wasRejectedByReplyPolicy } from './guards.ts';
-import { type PictureCompression, planPictures } from './photos.ts';
+import { isDuplicateSend, repeatsLastSend, stopReason, wasRejectedByReplyPolicy } from './guards.ts';
+import type { GeneratedPicture, GeneratedPictureRef } from './picture-types.ts';
+import { fitControl, type PictureCompression, planPictures, releasePictures } from './photos.ts';
 import { recordRejectedSend, recordReplayedSend } from './record.ts';
 import {
   completionMention,
   composedTextLimit,
   narrowSendInput,
-  type GeneratedPicture,
   type OutgoingFile,
   reportsWireIds,
+  resolveOutgoingPart,
   SEND_BARRIER_TEXT,
   SEND_BYPASS_TEXT,
   sendDuplicateText,
@@ -56,17 +57,6 @@ export type PreparedSend = {
 export type PreparedOutcome =
   | { readonly kind: 'replay'; readonly result: { content: { type: 'text'; text: string }[]; details: SendDetails } }
   | { readonly kind: 'ready'; readonly prepared: PreparedSend };
-
-/** Why a send must not start now: the run was cancelled or its deadline has passed. */
-function stopReason(
-  environment: Pick<SendToolEnvironment, 'deadline'>,
-  signal: AbortSignal | undefined,
-): 'aborted' | 'deadline_exceeded' | undefined {
-  if (signal?.aborted === true) {
-    return 'aborted';
-  }
-  return Date.now() >= environment.deadline ? 'deadline_exceeded' : undefined;
-}
 
 export async function prepareSend(
   environment: SendToolEnvironment,
@@ -156,7 +146,7 @@ export async function prepareSend(
     recordRejectedSend(environment, toolCallId, input, 'sticker_ref_not_authorized');
     throw new ToolError('sticker_ref is not authorized in this conversation context');
   }
-  let resolvedPictures: readonly GeneratedPicture[] | undefined;
+  let resolvedPictures: readonly GeneratedPictureRef[] | undefined;
   try {
     resolvedPictures =
       send.kind === 'image'
@@ -278,24 +268,58 @@ export async function prepareSend(
     // whole decision is made again from the ledger: the ledger check and the claim
     // below must stay in one synchronous step, so a send never waits between them.
     // The barrier below still comes last, after the wait.
+    let sending: readonly GeneratedPicture[] | undefined;
     let compressed: readonly PictureCompression[] = [];
+    // What this send holds in the picture memo; dropped once the send is claimed or has failed for good.
+    const heldAssets = pictures?.map((picture) => picture.assetId) ?? fileSource?.audit.asset_ids ?? [];
+    const stopHere: (reason: 'aborted' | 'deadline_exceeded') => never = (reason) => {
+      releasePictures(environment, heldAssets);
+      recordRejectedSend(environment, toolCallId, input, reason);
+      throw new ToolError(`Not sent: ${reason}`);
+    };
     if (send.kind === 'image' && pictures !== undefined) {
-      const plan = planPictures(environment, target.policy.delivery, pictures);
+      const plan = planPictures(environment, target.policy.delivery, pictures, fitControl(environment, signal));
       if (plan.kind === 'pending') {
         await plan.settled;
         const stopped = stopReason(environment, signal);
         if (stopped !== undefined) {
-          recordRejectedSend(environment, toolCallId, input, stopped);
-          throw new ToolError(`Not sent: ${stopped}`);
+          stopHere(stopped);
         }
         continue;
       }
+      if (plan.fitted.kind === 'stopped') {
+        stopHere(plan.fitted.reason);
+      }
       if (plan.fitted.kind === 'refused') {
+        releasePictures(environment, heldAssets);
         recordRejectedSend(environment, toolCallId, input, plan.fitted.code);
         throw new ToolError(plan.fitted.message);
       }
-      pictures = plan.fitted.pictures;
+      sending = plan.fitted.pictures;
       compressed = plan.fitted.compressed;
+    }
+    // What the host would refuse from the part alone (a file over its limit, too
+    // many attachments, an oversized request) is refused here, before the claim:
+    // the refusal costs no send, no host row and no message number, like the
+    // picture refusals above and like `send_reply`'s pre-check. A file that only
+    // exists after its download (an `image_ref`) has been read by this point too,
+    // so its bytes are measured as well; only `send_reply`'s pre-check leaves such
+    // a file to its part's own turn.
+    if (send.kind === 'image' || send.kind === 'file') {
+      const refusal = environment.host.delivery.validate?.(
+        resolveOutgoingPart({
+          textPart: undefined,
+          stickerFileId: undefined,
+          generationPictures: sending,
+          files: fileSource?.files,
+          send,
+        }),
+      );
+      if (refusal !== undefined) {
+        releasePictures(environment, heldAssets);
+        recordRejectedSend(environment, toolCallId, input, refusal.code);
+        throw new ToolError(`Not sent: ${refusal.code}. ${refusal.description}`);
+      }
     }
     if (barrier && environment.holdForNewMessages?.() === true) {
       recordRejectedSend(environment, toolCallId, input, 'send_barrier');
@@ -307,13 +331,14 @@ export async function prepareSend(
       input,
       send,
       targetConversationId,
-      pictures,
+      sending,
       compressed,
       fileSource,
     );
     if ('error' in pending) {
       throw new ToolError(pending.error);
     }
+    releasePictures(environment, heldAssets);
     return {
       kind: 'ready',
       prepared: {
@@ -322,7 +347,7 @@ export async function prepareSend(
         send,
         textPart,
         stickerFileId,
-        generationPictures: pictures,
+        generationPictures: sending,
         files: fileSource?.files,
         composedText,
         mention,
