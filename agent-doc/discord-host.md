@@ -94,3 +94,12 @@ Snowflake 的高 42 位是毫秒时间戳，相邻两条可以差几百万，而
 - Discord 停用、Gateway 部署注意事项、特权 intent、Interactions Endpoint URL、`doctor` 探针与排障见 [operations.md](operations.md#discord-停用)。
 - 面板的 Discord 页（`/api/discord`）、按宿主的 Chat 管理与审计列表、警告（`discord_network_error`、`discord_config_error`、`discord_send_max_text_length`）与前端的 `[Discord]` 前缀见 [admin-panel.md](admin-panel.md#api)。
 - 测试清单与真实环境验收项见 [verification.md](verification.md)（`test/discord/` 与「真实 Discord 验收」）。
+
+## 已知限制
+
+第一版有意保留、尚未处理的差异：
+
+- Bot 发出的相册只把第一张图记成 media 行，`read_image` 只能读回第一张。
+- `senders` 行按宿主与用户 ID 共用，Discord 的显示名取最近一次发言所在服务器的昵称，所以历史快照头里的名字可能是该成员在另一个服务器里的昵称（成员资料的兜底已改用账号级名字）。
+- 面板的「提示词」页只管 Telegram 群的提示词，Discord 频道没有按频道的提示词入口。
+- Telegram 也有的几处既有行为原样保留：被新请求取代的停止流程之后的回执恢复、全局模型切换时固定模型继承的 effort、某个分片结果未知时父级 `send` 审计的措辞。
