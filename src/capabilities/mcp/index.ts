@@ -214,9 +214,11 @@ export class McpManager {
    * Definitions come from the connected servers, so a server the candidate adds
    * appears only after `reconcile` has connected it.
    */
-  toolSets(
-    config: RawConfig,
-  ): { readonly chatIds: readonly number[]; readonly host: HostKind; readonly tools: readonly AgentTool[] }[] {
+  toolSets(config: RawConfig): {
+    readonly chatIds: readonly (number | string)[];
+    readonly host: HostKind;
+    readonly tools: readonly AgentTool[];
+  }[] {
     // Configuration validation can only check a binding against an explicit
     // server list; a wildcard server's names are known once it has discovered
     // them. An unchanged connected server will not reconnect, so its binding is

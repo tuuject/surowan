@@ -1,16 +1,17 @@
 import { type SQL, sql } from 'drizzle-orm';
 import type { RecurringAlarmRecord } from '../../../store/recurring-alarms/records.ts';
 import { recurringAlarms } from '../../../store/schema/index.ts';
-import { telegramHostSql } from '../../../store/host-scope.ts';
 import type { Orm } from '../../../store/store.ts';
 import {
   AdminQueryError,
   idSnapshot,
   type Page,
-  parseId,
+  parseChatFilter,
+  parseHostFilter,
   parseWindow,
   snapshotCounts,
   snapshotPage,
+  telegramChatIdField,
   whereSql,
 } from '../audit/shared.ts';
 
@@ -21,7 +22,10 @@ export interface RecurringTargetView {
   readonly conversation_id: string;
   readonly chat_id: string;
   readonly host_kind: string;
+  /** The frozen Telegram name: the chat id of a Telegram chat, null on every other host. */
   readonly telegram_chat_id: string | null;
+  /** The chat id as its host knows it, a decimal string; null for a Playground room. */
+  readonly host_chat_id: string | null;
   readonly chat_type: string;
   readonly chat_title: string | null;
   readonly message_thread_id: string;
@@ -65,7 +69,7 @@ interface TargetRow {
   readonly conversation_id: bigint;
   readonly chat_id: bigint;
   readonly host_kind: string;
-  readonly telegram_chat_id: bigint | null;
+  readonly host_chat_id: bigint | null;
   readonly chat_type: string;
   readonly chat_title: string | null;
   readonly message_thread_id: bigint;
@@ -98,7 +102,8 @@ export function targetView(row: TargetRow): RecurringTargetView {
     conversation_id: row.conversation_id.toString(),
     chat_id: row.chat_id.toString(),
     host_kind: row.host_kind,
-    telegram_chat_id: row.telegram_chat_id?.toString() ?? null,
+    telegram_chat_id: telegramChatIdField(row.host_kind, row.host_chat_id),
+    host_chat_id: row.host_chat_id?.toString() ?? null,
     chat_type: row.chat_type,
     chat_title: row.chat_title,
     message_thread_id: row.message_thread_id.toString(),
@@ -127,7 +132,7 @@ function targetsOf(orm: Orm, conversationIds: readonly bigint[]): Map<string, Ta
     return new Map();
   }
   const rows = orm.all<TargetRow>(
-    sql`SELECT v.id AS conversation_id, c.id AS chat_id, c.host_kind, c.host_chat_id AS telegram_chat_id, c.type AS chat_type,
+    sql`SELECT v.id AS conversation_id, c.id AS chat_id, c.host_kind, c.host_chat_id, c.type AS chat_type,
                c.title AS chat_title, v.message_thread_id
         FROM conversations v JOIN chats c ON c.id = v.chat_id
         WHERE v.id IN (${sql.join(
@@ -202,8 +207,10 @@ export interface RecurringListQuery {
   readonly limit?: string | null;
   readonly offset?: string | null;
   readonly as_of?: string | null;
-  /** Telegram chat id, the deep-link filter every page shares. */
+  /** A chat id of `host` (Telegram's when none is named), the deep-link filter every page shares. */
   readonly chat?: string | null;
+  /** Narrows to one host's chats; also names the host of `chat`. */
+  readonly host?: string | null;
   readonly enabled?: string | null;
 }
 
@@ -219,8 +226,14 @@ export function listRecurringAlarms(
   const window = parseWindow(query);
   const snapshot = idSnapshot(orm, recurringAlarms.id, sql`a.id`, query.as_of);
   const conditions: SQL[] = [];
-  if (query.chat) {
-    conditions.push(sql`${telegramHostSql('c.host_kind')} AND c.host_chat_id = ${parseId(query.chat, 'chat')}`);
+  const chat = parseChatFilter(query);
+  if (chat !== undefined) {
+    conditions.push(sql`c.host_kind = ${chat.hostKind} AND c.host_chat_id = ${chat.hostChatId}`);
+  } else {
+    const host = parseHostFilter(query.host);
+    if (host !== undefined) {
+      conditions.push(sql`c.host_kind = ${host}`);
+    }
   }
   if (query.enabled) {
     if (query.enabled !== 'true' && query.enabled !== 'false') {

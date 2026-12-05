@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
-import { deleteTelegramChatData, runningInvocationIdsForTelegramChat } from '../../src/ingress/admin/chats.ts';
+import { deleteChatData, runningInvocationIdsForChat } from '../../src/ingress/admin/chat/data.ts';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
 import { diffConfig } from '../../src/platform/config/diff.ts';
 import {
@@ -32,7 +32,7 @@ async function fixture(): Promise<MemoFixture> {
   return created;
 }
 
-test('deleteTelegramChatData removes the Chat row, conversations, Memo entries, blob rows and blob files', async () => {
+test('deleteChatData removes the Chat row, conversations, Memo entries, blob rows and blob files', async () => {
   const f = await fixture();
   const chat = seedChat(f.store, 123_456_789n);
   const entry = f.memoPad.create(chat.chatId, { summary: 'doomed', detail: 'detail' });
@@ -72,7 +72,7 @@ test('deleteTelegramChatData removes the Chat row, conversations, Memo entries, 
   }
   f.store.orm.update(messages).set({ currentRevisionId: revision.id }).where(eq(messages.id, message.id)).run();
 
-  expect(await deleteTelegramChatData(f.store, f.blobs, chat.telegramChatId)).toBe(true);
+  expect(await deleteChatData(f.store, f.blobs, 'telegram', chat.telegramChatId)).toBe(true);
 
   expect(f.store.orm.select().from(chats).all()).toEqual([]);
   expect(f.store.orm.select().from(conversations).all()).toEqual([]);
@@ -81,7 +81,7 @@ test('deleteTelegramChatData removes the Chat row, conversations, Memo entries, 
   expect(await pathExists(blobPath)).toBe(false);
   expect(f.memoPad.get(entry.id, chat.chatId)).toBeUndefined();
 
-  expect(await deleteTelegramChatData(f.store, f.blobs, chat.telegramChatId)).toBe(false);
+  expect(await deleteChatData(f.store, f.blobs, 'telegram', chat.telegramChatId)).toBe(false);
 });
 
 test('a configuration diff that removes the Chat never deletes its stored data', async () => {
@@ -112,7 +112,7 @@ test('a configuration diff that removes the Chat never deletes its stored data',
   ).toBeUndefined();
 });
 
-test('deleteTelegramChatData resolves a configured id through chat_migrations', async () => {
+test('deleteChatData resolves a configured id through chat_migrations', async () => {
   const f = await fixture();
   const runtime = seedChat(f.store, 222n);
   f.store.orm
@@ -122,7 +122,7 @@ test('deleteTelegramChatData resolves a configured id through chat_migrations', 
   const entry = f.memoPad.create(runtime.chatId, { summary: 'migrated', detail: 'detail' });
   const stored = await f.blobs.ingest(runtime.chatId, { bytes: new Uint8Array([10, 11]), mime: 'image/png' });
 
-  expect(await deleteTelegramChatData(f.store, f.blobs, 111n)).toBe(true);
+  expect(await deleteChatData(f.store, f.blobs, 'telegram', 111n)).toBe(true);
   expect(f.store.orm.select().from(chats).all()).toEqual([]);
   expect(f.memoPad.get(entry.id, runtime.chatId)).toBeUndefined();
   expect(f.blobs.get(stored.blob.id, runtime.chatId)).toBeUndefined();
@@ -159,10 +159,10 @@ test('deleting the newest migration ID purges predecessor and successor history,
     ])
     .run();
   f.store.orm.update(invocations).set({ state: 'running' }).run();
-  expect(runningInvocationIdsForTelegramChat(f.store, 333n)).toEqual(invocationIds);
+  expect(runningInvocationIdsForChat(f.store, 'telegram', 333n)).toEqual(invocationIds);
   f.store.orm.update(invocations).set({ state: 'completed' }).run();
 
-  expect(await deleteTelegramChatData(f.store, f.blobs, 333n)).toBe(true);
+  expect(await deleteChatData(f.store, f.blobs, 'telegram', 333n)).toBe(true);
   expect(f.store.orm.select().from(chats).all()).toEqual([]);
   expect(f.store.orm.select().from(conversations).all()).toEqual([]);
   expect(f.store.orm.select().from(contextMessages).all()).toEqual([]);

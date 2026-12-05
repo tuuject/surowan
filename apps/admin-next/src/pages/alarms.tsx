@@ -6,8 +6,10 @@ import { type ReactElement, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChatFilter,
+  ChatLabel,
   type ColumnSpec,
   ConfirmDialog,
+  HostSelectField,
   KvList,
   ListPageHeader,
   ListSearchForm,
@@ -18,9 +20,9 @@ import {
   SnapshotList,
   StateBadge,
   TableShell,
-  TechText,
   TextValue,
   TimeText,
+  useResolveChatHost,
 } from '@/components/business';
 import { CancelIcon, EyeIcon } from '@/components/icons';
 import { AppLink } from '@/components/router-links';
@@ -28,22 +30,23 @@ import type { AlarmListItem } from '@/lib/api/alarms.ts';
 import { cancelAlarm } from '@/lib/api/alarms.ts';
 import { errorMessage } from '@/lib/errors';
 import { stateLabel } from '@/lib/format';
+import { hostPrefix } from '@/lib/host';
 import { chatQuery, optionalQuery, useListQuery } from '@/lib/list-query';
 import { alarmsQuery } from '@/lib/queries';
 import { toast } from '@/lib/toast.ts';
 
 const ALARM_STATES = ['pending', 'firing', 'fired', 'cancelled'] as const;
-const EMPTY_FILTERS = { state: '', chat: '', target: '' };
+const EMPTY_FILTERS = { state: '', chat: '', host: '', target: '' };
 
 function ChatCell({ row }: { readonly row: AlarmListItem }): ReactElement {
   const { t } = useTranslation();
   return (
     <div className={css({ minWidth: '0' })}>
-      <div dir="auto" className={css({ truncate: true })}>
-        {row.chat.title ?? <TechText>{row.chat.telegram_chat_id}</TechText>}
+      <div className={css({ truncate: true })}>
+        <ChatLabel chat={row.chat} />
       </div>
       <div className={css({ display: 'flex', gap: '2', textStyle: 'small', color: 'text-muted' })}>
-        <span>{row.chat.telegram_chat_id}</span>
+        <span>{row.chat.host_chat_id}</span>
         {row.chat.message_thread_id === '0' ? null : (
           <span>{t('invocations.invocations.topicLabel', { id: row.chat.message_thread_id })}</span>
         )}
@@ -99,8 +102,8 @@ function AlarmDetails({ row }: { readonly row: AlarmListItem }): ReactElement {
         { label: t('pages.alarms.labelConversationId'), value: <MonoValue value={row.conversation_id} /> },
         { label: t('pages.alarms.labelScheduledUtc'), value: <MonoValue value={row.scheduled_at} /> },
         {
-          label: t('pages.alarms.labelTelegramChat'),
-          value: `${row.chat.telegram_chat_id}${row.chat.message_thread_id === '0' ? '' : t('pages.alarms.threadSuffix', { thread: row.chat.message_thread_id })}`,
+          label: t('pages.alarms.labelChat'),
+          value: `${hostPrefix(row.chat.host_kind)} ${row.chat.host_chat_id}${row.chat.message_thread_id === '0' ? '' : t('pages.alarms.threadSuffix', { thread: row.chat.message_thread_id })}`,
         },
         { label: t('pages.alarms.labelTargetUserId'), value: <MonoValue value={row.target_user_id} /> },
         {
@@ -132,14 +135,20 @@ export default function AlarmsPage(): ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const query = useListQuery(EMPTY_FILTERS);
-  const { state, chat, target } = query.value;
+  const resolveChatHost = useResolveChatHost();
+  const { state, chat, host, target } = query.value;
   const [viewing, setViewing] = useState<AlarmListItem | null>(null);
   const [viewOpen, setViewOpen] = useState(false);
   const [cancelling, setCancelling] = useState<AlarmListItem | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const filters = useMemo(
-    () => ({ state: optionalQuery(state), chat: chatQuery(chat), target: optionalQuery(target) }),
-    [state, chat, target],
+    () => ({
+      state: optionalQuery(state),
+      chat: chatQuery(chat, host),
+      host: optionalQuery(host),
+      target: optionalQuery(target),
+    }),
+    [state, chat, host, target],
   );
 
   const cancel = useMutation({
@@ -231,7 +240,7 @@ export default function AlarmsPage(): ReactElement {
   return (
     <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
       <ListPageHeader title={t('layout.nav.alarms')} />
-      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply}>
+      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply} resolve={resolveChatHost}>
         {({ draft, change }) => (
           <>
             <QuerySelectField
@@ -240,7 +249,13 @@ export default function AlarmsPage(): ReactElement {
               onChange={(state) => change({ state })}
               options={ALARM_STATES.map((value) => ({ value, label: stateLabel(value) }))}
             />
-            <ChatFilter value={draft.chat} onChange={(chat) => change({ chat })} />
+            <HostSelectField showAll value={draft.host} onChange={(host) => change({ host, chat: '' })} />
+            <ChatFilter
+              value={draft.chat}
+              host={draft.host}
+              onChange={(chat) => change({ chat })}
+              onHostChange={(host) => change({ host })}
+            />
             <QueryTextField
               label={t('pages.alarms.filterTargetUserId')}
               value={draft.target}

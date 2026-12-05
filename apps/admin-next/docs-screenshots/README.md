@@ -218,6 +218,44 @@ output directory are a UI locale and a boolean field key: the script then flips
 that switch, without saving, and adds a `<group>-toggled` shot. It only reads
 the page and talks to the two loopback origins.
 
+## Local Discord page comparisons and flow recordings
+
+The Discord host has two acceptance scripts. Both talk to the mock started with
+`E2E_DISCORD=1`, which adds a Discord section, the stored side of two channels
+(messages with Snowflakes, a run, a context, a memo, a group memory, an alarm, a
+dictionary entry) and a Telegram chat with the same digits as a channel, with a message and a run of its
+own so a list that mixed the two hosts shows (`e2e/server-discord.ts`). The default fixture and the docs suite never see those rows.
+
+```sh
+E2E_DISCORD=1 E2E_SEED_LOCALE=zh-CN pnpm run admin:dev:mock
+# In a separate terminal, with the two loopback URLs printed by the mock:
+node apps/admin-next/docs-screenshots/discord-qa.mjs after http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-discord-qa zh-CN
+node apps/admin-next/docs-screenshots/discord-qa.mjs compare /tmp/surowan-discord-qa
+node apps/admin-next/docs-screenshots/discord-flows.mjs http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-discord-qa [flow ...]
+```
+
+- `discord-qa.mjs` photographs every page that names a chat plus the Discord pages
+  at 1440 × 1000 and 390 × 844 in light and dark, to
+  `<output>/<phase>/<scenario>.<device>.<theme>.<locale>.png`. For a `before` run, start the mock of the
+  revision to compare against (a detached worktree of the merge base, with its own `pnpm install`; the
+  scenarios marked `since: 'after'` are skipped) and run `before` first; `compare` pairs the two folders
+  into one side-by-side image per name. The Vite port is fixed at 5273, so only one mock runs at a time.
+  Start each phase on a freshly started mock and run the captures **before** the flows: a configuration write
+  leaves the fixture's `admin.port` restart entry pending (a banner on every page), and a token flow clears the
+  token while the hook still reports a connected bot. The capture refuses a mock in either state. The sidebar
+  rows are in the desktop `chats` shot (Telegram > Chats) and the `chats-discord` shot (Discord > Channels).
+  Pages are photographed once their lists have loaded (`discord-flows/settle.mjs`), never on `networkidle`:
+  the Invocations list holds an `EventSource` open, so the network never idles there.
+- `discord-flows.mjs` records one video per flow (`<output>/flows/<flow>.webm`, plus a still per step):
+  `token`, `statuses` and `chats` are the main flows, the others (`token-edge`, `chat-validation`,
+  `host-filter`, `details-discord`, ...) walk the unhappy paths and print what they saw as `note` lines.
+  New flows go into `discord-flows/{connection,chats,pages}.mjs`; `kit.mjs` holds the shared helpers (look rows
+  up with `discordIds`, never by a number SQLite happened to assign; flows that change the seeded token or
+  timing call `restoreSeededConnection`, flows that add channels run inside `withChannels`).
+  `FLOW_LOCALE`, `FLOW_VIEWPORT=phone` and `FLOW_THEME=dark` rerun the same flows in another language, size or theme.
+  The flows that save a token leave orphaned keychain entries behind (`discord`, `discord-2`, ...); delete
+  them from the Keychain page when you keep the mock running.
+
 ## What the screenshots do not prove
 
 They show the real panel rendering real `AdminServer` data for a fixture

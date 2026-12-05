@@ -1,8 +1,11 @@
+import type { ChatHost } from '../host.ts';
 import { call, type ListFilters, listPath, type Page } from './core.ts';
 
 /** The Chat a memo belongs to; the Memo Pad is Chat-scoped and shared by Topics. */
 export interface MemoryChat {
-  readonly telegram_chat_id: string;
+  readonly host_kind: ChatHost;
+  readonly telegram_chat_id: string | null;
+  readonly host_chat_id: string | null;
   readonly type: string;
   readonly title: string | null;
 }
@@ -23,13 +26,18 @@ export interface MemoryEntry {
 }
 
 export interface MemoryChatOption {
-  readonly telegram_chat_id: string;
+  readonly host_kind: ChatHost;
+  readonly telegram_chat_id: string | null;
+  readonly host_chat_id: string | null;
   readonly type: string;
   readonly title: string | null;
   readonly username: string | null;
 }
 
 export interface MemoryDraft {
+  /** The host the chat is on; omitted means Telegram. */
+  readonly host_kind?: ChatHost;
+  /** The chat's id on that host, as a string. */
   readonly chat_id: string;
   readonly summary: string;
   readonly detail: string;
@@ -48,8 +56,11 @@ export function listMemories(filters: ListFilters): Promise<Page<MemoryEntry>> {
   return call<Page<MemoryEntry>>(listPath('/memories', filters));
 }
 
-export function listMemoryChats(): Promise<{ items: readonly MemoryChatOption[] }> {
-  return call<{ items: readonly MemoryChatOption[] }>('/memories/chats');
+/** The chats of one host (Telegram when none is named) a memo can belong to. */
+export function listMemoryChats(host?: ChatHost): Promise<{ items: readonly MemoryChatOption[] }> {
+  return call<{ items: readonly MemoryChatOption[] }>(
+    host === undefined ? '/memories/chats' : `/memories/chats?host=${host}`,
+  );
 }
 
 export function createMemory(draft: MemoryDraft): Promise<MemoryEntry> {

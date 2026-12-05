@@ -33,7 +33,7 @@ export const firecrawl: SearchProviderSpec = {
 
 export default definePlugin({
   id: 'web-search-firecrawl',
-  hosts: ['telegram', 'playground'],
+  hosts: ['telegram', 'playground', 'discord'],
   dependencies: ['web-search'],
   extensions: [contribute(WEB_SEARCH_PROVIDERS, firecrawl)],
 });

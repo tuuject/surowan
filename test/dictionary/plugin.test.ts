@@ -130,6 +130,7 @@ test('merge preview calls the tool model and persists nothing; confirm writes at
       definition: '昵称 A',
       aliases: ['塑料'],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
@@ -138,6 +139,7 @@ test('merge preview calls the tool model and persists nothing; confirm writes at
       definition: '昵称 B',
       aliases: ['碗'],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
@@ -210,6 +212,7 @@ test('merge preview calls the tool model and persists nothing; confirm writes at
       definition: 'stale',
       aliases: [],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
@@ -256,6 +259,7 @@ test('merge rejects an abnormal stop reason and an invalid suggestion, and audit
       definition: '昵称 A',
       aliases: [],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
@@ -264,6 +268,7 @@ test('merge rejects an abnormal stop reason and an invalid suggestion, and audit
       definition: '昵称 B',
       aliases: [],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });

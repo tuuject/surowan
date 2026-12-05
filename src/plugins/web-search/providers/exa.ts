@@ -28,7 +28,7 @@ export const exa: SearchProviderSpec = {
 
 export default definePlugin({
   id: 'web-search-exa',
-  hosts: ['telegram', 'playground'],
+  hosts: ['telegram', 'playground', 'discord'],
   dependencies: ['web-search'],
   extensions: [contribute(WEB_SEARCH_PROVIDERS, exa)],
 });

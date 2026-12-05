@@ -16,6 +16,9 @@ import {
   ChatSchema,
   DecisionGateSchema,
   DictionarySectionSchema,
+  DiscordChatSchema,
+  DiscordIdSchema,
+  DiscordParticipationSchema,
   ParticipationSchema,
   ProactiveReplySchema,
   ToolModelSchema,
@@ -148,6 +151,28 @@ export const ImageSectionSchema = Type.Object(
   { additionalProperties: false },
 );
 
+/**
+ * The `discord` section, shaped like `telegram` and equally optional: a
+ * deployment that configures no token leaves Discord disabled. It carries only
+ * what Discord has — no stickers, no `/ask`-based participation, no proactive
+ * replies or entry gate — and every ID in it is a decimal string.
+ */
+export const DiscordSectionSchema = Type.Object(
+  {
+    token: Type.Optional(SecretRefSchema),
+    process_bot_messages: Type.Boolean(),
+    mention_typing_enabled: Type.Optional(Type.Boolean()),
+    // Same adaptive batch timing as Telegram, read from this section only.
+    bucket_window_seconds: Type.Integer({ minimum: 0, maximum: 300 }),
+    bucket_max_seconds: Type.Optional(Type.Integer({ minimum: 0, maximum: 300 })),
+    bucket_bump_seconds: Type.Optional(Type.Integer({ minimum: 0, maximum: 300 })),
+    participation: Type.Optional(DiscordParticipationSchema),
+    chats: Type.Array(DiscordChatSchema),
+    admins: Type.Optional(Type.Array(DiscordIdSchema, { uniqueItems: true })),
+  },
+  Strict,
+);
+
 export const ConfigSchema = Type.Object(
   {
     version: Type.Literal(1),
@@ -181,6 +206,10 @@ export const ConfigSchema = Type.Object(
         Strict,
       ),
     ),
+    // `discord` is optional like `telegram`: absent, or present without a token,
+    // means Discord is disabled. The two sections are independent, and a
+    // deployment may run either or both.
+    discord: Type.Optional(DiscordSectionSchema),
     providers: Type.Record(Type.String({ minLength: 1 }), Type.Union([BuiltinProviderSchema, CustomProviderSchema])),
     // `agent` may be absent, null or a partial object: every field is optional,
     // and only the provider/model/thinking_level triple decides whether any

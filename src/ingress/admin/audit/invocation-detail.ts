@@ -1,6 +1,7 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   agentMessages,
+  discordMessageNumbers,
   hostSends,
   invocationBuckets,
   invocationMessages,
@@ -245,8 +246,7 @@ export function getInvocation(orm: Orm, id: bigint): Record<string, unknown> | n
       kind: row.kind,
       request_json: row.requestJson,
       state: row.state,
-      telegram_message_id: row.telegramMessageId === null ? null : row.telegramMessageId.toString(),
-      room_seq: row.roomSeq === null ? null : row.roomSeq.toString(),
+      ...sendMessageIdentity(orm, invocation, row),
       error_code: row.errorCode,
       created_at: row.createdAt,
       finished_at: row.finishedAt,
@@ -266,6 +266,57 @@ export function getInvocation(orm: Orm, id: bigint): Record<string, unknown> | n
       injected_at: row.injectedAt,
     })),
   };
+}
+
+/**
+ * How one send names the message it published. Telegram and Playground keep the
+ * frozen pair (`telegram_message_id`, `room_seq`) as they were. A host with a
+ * numbering of its own leaves both null and reports the number its messages carry
+ * (`message_no`), with the host and the platform's own id when one is recorded, so
+ * a Discord channel number is never read as a Telegram message id.
+ */
+function sendMessageIdentity(
+  orm: Orm,
+  invocation: InvocationDetailRow,
+  row: { readonly telegramMessageId: bigint | null; readonly roomSeq: bigint | null },
+): Record<string, string | null> {
+  switch (invocation.host_kind) {
+    case 'discord': {
+      // A delivery records its number on the send and, once the outgoing message is
+      // stored, on the message itself; either is the channel's number.
+      const messageNo = row.telegramMessageId ?? row.roomSeq;
+      const snowflake =
+        messageNo === null
+          ? undefined
+          : orm
+              .select({ id: discordMessageNumbers.discordMessageId })
+              .from(discordMessageNumbers)
+              .where(
+                and(
+                  eq(discordMessageNumbers.chatId, invocation.chat_id),
+                  eq(discordMessageNumbers.messageNo, messageNo),
+                ),
+              )
+              .get()?.id;
+      return {
+        telegram_message_id: null,
+        room_seq: null,
+        host_kind: invocation.host_kind,
+        message_no: messageNo === null ? null : messageNo.toString(),
+        discord_message_id: snowflake === undefined ? null : snowflake.toString(),
+      };
+    }
+    case 'telegram':
+    case 'playground':
+      return {
+        telegram_message_id: row.telegramMessageId === null ? null : row.telegramMessageId.toString(),
+        room_seq: row.roomSeq === null ? null : row.roomSeq.toString(),
+      };
+    default: {
+      const unreachable: never = invocation.host_kind;
+      return unreachable;
+    }
+  }
 }
 
 /** Stored JSON is untrusted; only accept a well-formed array of strings. */

@@ -16,6 +16,7 @@ export const chats: CompleteCatalog<typeof chatsEn> = {
   configConflictEdit:
     'تغيّرت الإعدادات في مكان آخر أثناء التعديل. لم يُحفظ شيء؛ أعد فتح المحادثة لرؤية الإعدادات الحالية.',
   invalidChatId: 'أدخل معرّف محادثة Telegram: عددًا صحيحًا لا يساوي صفرًا.',
+  invalidDiscordChatId: 'أدخل معرّف قناة Discord: من 17 إلى 19 رقمًا.',
   invalidTopicIds: 'أدخل معرّفات الموضوعات كأعداد صحيحة موجبة دون تكرار، مفصولة بفواصل أو مسافات.',
   thinkingRequired: 'اختر جهد تفكير للنموذج الخاص بهذه المحادثة.',
   thinkingUnsupported: 'اختر جهد تفكير يدعمه النموذج المحدد.',
@@ -24,6 +25,11 @@ export const chats: CompleteCatalog<typeof chatsEn> = {
   chatIdLabel: 'معرّف محادثة Telegram',
   chatIdPlaceholder: 'مثال: -1001234567890',
   chatIdHint: 'سالب للمجموعات وموجب للمحادثات الخاصة. لا يمكن تغييره بعد الحفظ.',
+  discordChatIdLabel: 'معرّف قناة Discord',
+  discordChatIdPlaceholder: 'مثال: 1122334455667788990',
+  discordChatIdHint:
+    'فعّل وضع المطوّر في Discord، ثم انقر بزر الفأرة الأيمن على القناة واختر نسخ معرّف القناة. لا يمكن تغييره بعد الحفظ.',
+  hostSwitch: 'منصة المحادثة',
   topicIdsLabel: 'معرّفات الموضوعات',
   topicIdsHint: 'اتركه فارغًا للسماح بكل الموضوعات. وإلا فالمسموح هو معرّفات الموضوعات المدرجة فقط.',
   agentModelLabel: 'نموذج الوكيل',
@@ -67,6 +73,8 @@ export const chats: CompleteCatalog<typeof chatsEn> = {
   modeUnrestrictedHint: 'إزالة فترات هذه المحادثة. بدون جدول عام يبقى البوت نشطًا على مدار الساعة.',
   modeUnrestrictedHintGlobal: 'إزالة فترات هذه المحادثة؛ تبقى الفترات العامة ({{windows}}) سارية.',
   modeAskOnly: 'فقط /ask',
+  modeAtOnly: 'الإشارات @ فقط',
+  modeAtOnlyHint: 'لا تفتح دفعة جديدة إلا رسالة تشير إلى الروبوت بـ @.',
   modeNone: 'لا فترات نشطة',
   modeNoneHint: 'الرسائل العادية لا توقظ البوت أبدًا؛ فقط الإشارات (@) أو الردود أو الكلمات المفتاحية المشغّلة تفعل ذلك.',
   modeCustom: 'فترات مخصصة',

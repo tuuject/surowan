@@ -5,16 +5,23 @@
 
 import { reconcileStickerSets } from '../../../capabilities/stickers/sets.ts';
 import { ConversationContextStore } from '../../../context/store/index.ts';
-import { WEB_SEARCH_PROVIDERS } from '../../../plugins/web-search/extension.ts';
-import { runStartupCatchUp } from '../../../ingress/telegram-ingestion/catch-up/startup.ts';
-import { runRuntimeCatchUp } from '../../../ingress/telegram-ingestion/catch-up/runtime.ts';
-import { recordPromptVersionsFromConfig } from '../../../store/prompt-versions.ts';
 import type { ImageService } from '../../../image/service.ts';
+import { DiscordIngestion } from '../../../ingress/discord-ingestion/index.ts';
+import { runRuntimeCatchUp } from '../../../ingress/telegram-ingestion/catch-up/runtime.ts';
+import { runStartupCatchUp } from '../../../ingress/telegram-ingestion/catch-up/startup.ts';
 import { BotCommandService } from '../../../orchestration/bot-commands/index.ts';
 import { type CoreRuntime, createCoreRuntime } from '../../../orchestration/runtime.ts';
+import { type HostKind, unreachableHostKind } from '../../../platform/im-host/identity.ts';
 import type { ImHost } from '../../../platform/im-host/index.ts';
 import { webSearchAvailable } from '../../../platform/web-search.ts';
+import { WEB_SEARCH_PROVIDERS } from '../../../plugins/web-search/extension.ts';
+import { recordPromptVersionsFromConfig } from '../../../store/prompt-versions.ts';
 import { ConfigReloader } from '../config/reload.ts';
+import { resolveDiscordTokenSource } from '../discord/connection-token.ts';
+import { createDiscordHost } from '../discord/host.ts';
+import { DiscordConnectionIdentity } from '../discord/identity.ts';
+import { createDiscordProfiles } from '../discord/profiles.ts';
+import { createDiscordEventHandler } from '../discord/updates.ts';
 import { imageDeliveryResolver } from '../host-tooling.ts';
 import { createPlaygroundHost } from '../playground/index.ts';
 import { createRoomProfiles } from '../playground/profiles.ts';
@@ -23,15 +30,9 @@ import { createTelegramHost } from '../telegram/host.ts';
 import { forwardingTelegramTransport, TelegramConnectionIdentity } from '../telegram/instance.ts';
 import { createTelegramProfiles } from '../telegram/profiles.ts';
 import { createTelegramUpdateHandler } from '../telegram/updates.ts';
-import {
-  addedTelegramChatIds,
-  conversationIdsForTelegramChats,
-  publishGroupMemory,
-  removedTelegramChatIds,
-  stopRemovedChats,
-} from './chat-lifecycle.ts';
+import { type ChatRef, conversationIdsForChatRefs, publishChatChanges, publishGroupMemory } from './chat-lifecycle.ts';
 import { createMcpPublication } from './mcp-publication.ts';
-import type { ServeAssembly, ServeHosts, ServeServices } from './serve.ts';
+import type { ServeAssembly, ServeHosts, ServeServices } from './serve-types.ts';
 import { configuredStickerSets, publishStickerSets } from './sticker-sets.ts';
 import { ALLOWED_UPDATES, logEvent, resolveConversation, type ServeContext } from './support.ts';
 import { abortRunningInvocationsOnSearchDisable } from './web-search-availability.ts';
@@ -46,9 +47,10 @@ export interface ServeCore {
 }
 
 /**
- * Connects the two transports to the store and the config: the Telegram host
+ * Connects the transports to the store and the config: the Telegram host
  * borrows whichever instance is current, the Playground host borrows the room
- * assets. Both are constructed once and never rebuilt.
+ * assets, and the Discord host is the placeholder described below. Each is
+ * constructed once and never rebuilt.
  */
 export function connectServeHosts(session: ServeContext, services: ServeServices): ServeHosts {
   const { state } = session;
@@ -97,7 +99,46 @@ export function connectServeHosts(session: ServeContext, services: ServeServices
     }),
   });
   state.roomHost = playgroundHost;
-  return { telegramHost, playgroundHost };
+  // Discord is the same shape: whichever Gateway connection is current carries
+  // the delivery and the typing indicator, and with none every send is refused
+  // as `discord_unavailable`. Messages it accepts are numbered in the store.
+  const discordHost = createDiscordHost({
+    store: services.store,
+    transport: () => services.discord.transport(),
+    // Read per call, like Telegram's: a connection that opens later makes the
+    // reader available, and one that stops takes it away.
+    profiles: () =>
+      services.discord.current === undefined
+        ? undefined
+        : createDiscordProfiles({ store: services.store, transport: () => services.discord.transport() }),
+    sendRate: () => ({
+      sendsPerWindow: services.configStore.current().config.agent.rate_limits.sends_per_window,
+      windowSeconds: services.configStore.current().config.agent.rate_limits.window_seconds,
+    }),
+  });
+  state.discordHost = discordHost;
+  return { telegramHost, playgroundHost, discordHost };
+}
+
+/**
+ * The bot account each host speaks as, resolved on every use so a replaced token
+ * renames the bot without a reload.
+ */
+function botDirectory<Telegram extends object, Discord extends object>(
+  telegram: Telegram,
+  discord: Discord,
+): (host: HostKind) => Telegram | Discord {
+  return (host) => {
+    switch (host) {
+      case 'telegram':
+      case 'playground':
+        return telegram;
+      case 'discord':
+        return discord;
+      default:
+        return unreachableHostKind(host);
+    }
+  };
 }
 
 /**
@@ -111,6 +152,7 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
     configStore,
     telegramHost,
     playgroundHost,
+    discordHost,
     imageBridge,
     imageService,
     modelGate,
@@ -124,6 +166,8 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
     skillVisibleForHost,
     telegram,
     telegramConnection,
+    discord,
+    discordConnection,
     isHostReady,
     modelSwitcher,
     mcpManager,
@@ -138,14 +182,16 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
     store,
     configStore,
     secrets,
-    hosts: { telegram: telegramHost, playground: playgroundHost },
+    hosts: { telegram: telegramHost, playground: playgroundHost, discord: discordHost },
     conversation: (target) => resolveConversation(store, target),
     ...(imageBridge === undefined
       ? {}
       : {
           imageGeneration: imageDeliveryResolver(imageBridge),
         }),
-    bot: new TelegramConnectionIdentity(telegram),
+    // Each host speaks as its own account. A room shows the Telegram bot's
+    // identity, so a mixed deployment reads as one bot.
+    bot: botDirectory(new TelegramConnectionIdentity(telegram), new DiscordConnectionIdentity(discord)),
     isHostReady,
     modelGate,
     systemResources,
@@ -208,28 +254,36 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
       prepare: (candidate) => resolveTelegramTokenSource(candidate, secrets),
       publish: (source) => telegramConnection.applyToken(source),
     },
+    // Discord's token is the same kind of hot value, owned by its own manager.
+    discordConfig: {
+      prepare: (candidate) => resolveDiscordTokenSource(candidate, secrets),
+      publish: (source) => discordConnection.applyToken(source),
+    },
     searchProviders,
     validateAgentModel: (candidate, model) => mcpPublication.validateModel(candidate, model),
     // A raised max_concurrency only takes effect on the next scheduler tick.
     onPublished: async ({ rotatedMcpAliases }) => {
       const nextConfig = configStore.current().config;
-      const removedChats = removedTelegramChatIds(publishedConfig, nextConfig);
-      if (removedChats.length > 0) {
-        const stopped = stopRemovedChats(
-          store,
-          tasks,
-          (ids, reason) => startedScheduler.abortInvocations(ids, reason),
-          (conversationId) => conversationRuntime.forget(conversationId),
-          removedChats,
-          nextConfig,
-        );
-        logEvent('telegram_chat_removed', {
-          chats: removedChats.map((id) => id.toString()).join(','),
-          stopped_invocations: stopped.invocations,
-          cancelled_tasks: stopped.tasks,
-        });
+      // Chats come and go per host: a configured id is only unique inside its
+      // own host, and each host's removal is logged under its own name.
+      const addedChats: ChatRef[] = [];
+      for (const change of publishChatChanges(
+        store,
+        tasks,
+        (ids, reason) => startedScheduler.abortInvocations(ids, reason),
+        (conversationId) => conversationRuntime.forget(conversationId),
+        publishedConfig,
+        nextConfig,
+      )) {
+        if (change.removed.length > 0) {
+          logEvent(`${change.host}_chat_removed`, {
+            chats: change.removed.map((id) => id.toString()).join(','),
+            stopped_invocations: change.stopped.invocations,
+            cancelled_tasks: change.stopped.tasks,
+          });
+        }
+        addedChats.push(...change.added.map((id) => ({ host: change.host, id })));
       }
-      const addedChats = addedTelegramChatIds(publishedConfig, nextConfig);
       const groupMemory = await publishGroupMemory(
         {
           store,
@@ -277,8 +331,10 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
         // survives; the first run after the re-add must re-render the full list
         // instead of trusting the old snapshot in its retained Context.
         new ConversationContextStore(store).requestMemoRefreshForConversations(
-          conversationIdsForTelegramChats(store, addedChats),
+          conversationIdsForChatRefs(store, addedChats),
         );
+        // A channel added after the Gateway listed its guild has no title yet.
+        discordConnection.syncChannels();
       }
       const available = webSearchAvailable(nextConfig, searchProviders);
       if (webSearchWasAvailable && !available) {
@@ -318,7 +374,7 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
   // and the scheduler exist. It resolves after the first attempt, so a slow or
   // unreachable Telegram does not delay the scheduler; a healthy token finishes
   // the cold backlog drain before the scheduler launches its first batch.
-  await telegramConnection.start({
+  const telegramStarted = telegramConnection.start({
     onUpdate,
     coldCatchUp: async (api, ingestion, signal) => {
       const catchUp = await runStartupCatchUp({
@@ -351,6 +407,35 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
       });
     },
   });
+  // Discord's events enter through its own ingestion edge, built per identified
+  // instance so a replaced token gets a handler that knows its own bot. There is
+  // no catch-up: what arrived while the process was down is not recovered.
+  const discordStarted = discordConnection.start({
+    createEvents: (me, channels, lifetime) =>
+      createDiscordEventHandler({
+        store,
+        configStore,
+        // What kind of channel an id is comes from this session's own listing.
+        ingestion: new DiscordIngestion(
+          store,
+          configStore,
+          { id: me.id, username: me.username },
+          (channelId) => channels.channel(channelId)?.type,
+        ),
+        host: discordHost,
+        wake: () => startedScheduler.wake(),
+        syncChannels: () => discordConnection.syncChannels(),
+        // The same command service Telegram's commands run through; the answer
+        // leaves by whichever Discord connection is current when it is ready.
+        commands,
+        transport: () => discord.transport(),
+        lifetime,
+        redact: (text) => secrets.redact(text),
+      }),
+  });
+  // Both connections open their first attempt side by side, so a slow Discord
+  // never delays Telegram (or the other way round).
+  await Promise.all([telegramStarted, discordStarted]);
   await mcpManager.start();
   startedScheduler.start();
   assembly.sleeping.start();

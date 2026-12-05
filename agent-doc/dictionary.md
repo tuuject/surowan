@@ -6,7 +6,7 @@
 
 ## 作用域和信任边界
 
-全局词条对所有 Telegram 会话可读（辞典插件只在 Telegram 宿主生效，Playground 房间没有辞典工具，也没有辞典注入）；群组词条按 Telegram Chat 隔离，同群 Forum Topic 共用辞典，各 Topic 的 canonical Conversation Context 仍独立。私聊只读取全局辞典，不能通过群组写入能力维护词条。
+全局词条对所有配置型宿主（Telegram、Discord）的会话可读（辞典插件只在这两个宿主生效，Playground 房间没有辞典工具，也没有辞典注入）；群组词条按「宿主 + 宿主原生 Chat ID」隔离（表里的 `host_kind` 与 `chat_id`，两个宿主即使数值相同的 ID 也互不可见；`chat_migrations` 的别名链只对 Telegram 沿用），同群 Forum Topic 共用辞典，各 Topic 的 canonical Conversation Context 仍独立。私聊只读取全局辞典，不能通过群组写入能力维护词条。
 
 Agent 只能创建或修改当前群组的词条，不能指定任意群、写全局或通过修改作用域提升词条。工具执行边界验证所属群，词条 ID 本身不是授权。Admin 管理端点接受面板 Session，或带 `read`/`write` 权限的 Bearer API key 与已配对客户端（两者走同一道权限门 [credential-gate.ts](../src/ingress/admin/credential-gate.ts)）。计费端点只有融合预览（`dictionary/merge/preview`），另需 `execute_paid_operations`；导入预览只要 `read`。各端点权限以 [packages/admin-surface/src/specs/dictionary.ts](../packages/admin-surface/src/specs/dictionary.ts) 的 `access` 为准。
 

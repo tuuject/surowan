@@ -371,6 +371,58 @@ test('binary downloads keep their exact bytes and stay bounded', async () => {
   });
 });
 
+test('an identifier sent as a JSON number past 2^53 is refused instead of rounded onto another channel', async () => {
+  const requests: Request[] = [];
+  const context: ToolContext = {
+    permissions: permissionsFromMode('read_write'),
+    mode: 'read_write',
+    token: 'pwk_test',
+    signal: new AbortController().signal,
+    callAdmin: async (outgoing) => {
+      requests.push(outgoing);
+      return Response.json({ items: [] });
+    },
+  };
+  // The envelope was parsed before the tool saw it: this literal is already 1122334455667788800.
+  const parsed = (text: string) => JSON.parse(text) as Record<string, unknown>;
+  const refusals = [
+    ['surowan_chat_delete', parsed('{"id":1122334455667788990,"host":"discord","confirm":true,"if_match":"x"}')],
+    ['surowan_message_list', parsed('{"chat":1122334455667788990,"host":"discord"}')],
+    ['surowan_invocation_list', parsed('{"chat":-9223372036854775807}')],
+  ] as const;
+  for (const [name, args] of refusals) {
+    const result = await TOOL_CATALOG.call(name, args, context);
+    expect({ name, isError: result.isError }).toEqual({ name, isError: true });
+    expect(JSON.stringify(result.content)).toContain('string');
+  }
+  // Nothing was sent anywhere, not even with the digits that survived.
+  expect(requests).toEqual([]);
+
+  // The same ids as strings keep every digit; small numbers (a limit, a Telegram id) still work.
+  const exact = await TOOL_CATALOG.call(
+    'surowan_message_list',
+    { chat: '1122334455667788990', host: 'discord', limit: 5, offset: 0 },
+    context,
+  );
+  expect(exact.isError).toBeUndefined();
+  const telegram = await TOOL_CATALOG.call('surowan_message_list', { chat: -1001234567890 }, context);
+  expect(telegram.isError).toBeUndefined();
+  expect(requests.map((outgoing) => new URL(outgoing.url).search)).toEqual([
+    '?chat=1122334455667788990&host=discord&limit=5&offset=0',
+    '?chat=-1001234567890',
+  ]);
+});
+
+test('the token clear tools say what the clear does to the keychain: it keeps the entry', () => {
+  // `PUT /discord` and `PUT /telegram` with a null token leave the entry for the Keychain page
+  // (see the clear cases in `discord.test.ts` and `telegram.test.ts`); a tool must not promise otherwise.
+  for (const name of ['surowan_telegram_token_clear', 'surowan_discord_token_clear']) {
+    const description = TOOL_CATALOG.tools.find((tool) => tool.name === name)?.description ?? '';
+    expect({ name, recycles: /recycl|reclaim/i.test(description) }).toEqual({ name, recycles: false });
+    expect({ name, keeps: /keychain entry is kept/i.test(description) }).toEqual({ name, keeps: true });
+  }
+});
+
 test('the MCP envelope is refused past its byte limit before it is parsed', async () => {
   const { store, server } = await fixture();
   try {

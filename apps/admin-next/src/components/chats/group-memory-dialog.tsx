@@ -103,6 +103,7 @@ function GroupMemoryForm({
   const save = useMutation({
     mutationFn: (idle: number) =>
       updateChatGroupMemory(
+        view.host_kind,
         chat.id,
         enabled ? { enabled: true, idle_minutes: idle, thirty_hour_clock: thirtyHourClock } : { enabled: false },
         view.revision,

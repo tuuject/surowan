@@ -8,6 +8,7 @@ import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { type ImConversationRef, toSenderId } from '../../platform/im-host/identity.ts';
 import type { ImDeliveryFailure, ImMentionRequest, ImOutgoingPart } from '../../platform/im-host/delivery.ts';
 import type { ImHost } from '../../platform/im-host/index.ts';
+import type { ImDeliveryPolicy } from '../../platform/im-host/policy.ts';
 import type { AgentRuntimeConfig, EmptyTextSendStrategy } from '../../platform/config/index.ts';
 import type { CapabilityRefResolver, InvocationContext } from '../../platform/invocation-context.ts';
 import type { BusinessStore } from '../../store/store.ts';
@@ -33,11 +34,11 @@ export function duplicateSendGuard(
   return enabled === false ? {} : { duplicateSendGuard: { onRejected } };
 }
 
-export const SEND_DUPLICATE_TEXT =
-  'Not sent: send_duplicate. This exact message was already published in this run and Telegram accepted it. Do not send it again; if nothing else needs saying, stop without calling send.';
+export const sendDuplicateText = (platform: string): string =>
+  `Not sent: send_duplicate. This exact message was already published in this run and ${platform} accepted it. Do not send it again; if nothing else needs saying, stop without calling send.`;
 
-export const SEND_REPEAT_TEXT =
-  'Not sent: send_duplicate. Your previous message in this run already published this same content and Telegram accepted it; changing or omitting reply_to_message_id does not make it a new message. Do not send it again; if nothing else needs saying, stop without calling send.';
+export const sendRepeatText = (platform: string): string =>
+  `Not sent: send_duplicate. Your previous message in this run already published this same content and ${platform} accepted it; changing or omitting reply_to_message_id does not make it a new message. Do not send it again; if nothing else needs saying, stop without calling send.`;
 
 export const SEND_BYPASS_TEXT =
   'Not sent: send_bypass. This exact message was already rejected by the reply policy in this run; omitting or changing reply_to_message_id does not make it sendable. Write something new, or stop without calling send.';
@@ -62,10 +63,10 @@ function inferredKind(input: SendContent): SendContent['kind'] {
 export const SILENT_SEND_LIMIT = 3;
 
 /** What a silent-success result tells the model: handled, but nothing was published. */
-export const silentSendText = (part?: number): string =>
+export const silentSendText = (platform: string, part?: number): string =>
   part === undefined
-    ? 'Handled without sending: the call had no text, and the silent-success empty-text strategy processed it. No Telegram message was published, so this is a successful fallback rather than a delivery. Do not retry the same empty call.'
-    : `Part ${part} was handled without sending: it had no text, and the silent-success empty-text strategy processed it. No Telegram message was published for that part.`;
+    ? `Handled without sending: the call had no text, and the silent-success empty-text strategy processed it. No ${platform} message was published, so this is a successful fallback rather than a delivery. Do not retry the same empty call.`
+    : `Part ${part} was handled without sending: it had no text, and the silent-success empty-text strategy processed it. No ${platform} message was published for that part.`;
 
 /**
  * The strategy in force for one tool environment. A fallback list without an
@@ -280,6 +281,42 @@ export function completionMention(completion: InvocationContext['completion']): 
   };
 }
 
+/** The text length the full send surface's schema has always carried. */
+export const FULL_SURFACE_TEXT_LENGTH = 4096;
+
+/**
+ * The longest text one message may carry: what the operator configured, never
+ * more than the platform carries. A host whose limit equals the configured
+ * ceiling (Telegram's 4096) behaves exactly as before the limit was read here.
+ */
+export function effectiveTextLimit(
+  environment: Pick<SendToolEnvironment, 'maxTextLength'>,
+  policy: Pick<ImDeliveryPolicy, 'maxTextLength'>,
+): number {
+  return Math.min(environment.maxTextLength ?? Number.POSITIVE_INFINITY, policy.maxTextLength);
+}
+
+/**
+ * The most the composed text of one part may be, or `undefined` when it is not
+ * checked at all.
+ *
+ * On a `plain` surface the composed text is exactly what the platform measures,
+ * so the platform's own limit is a hard cap on it (Discord's 2,000). On the full
+ * surface the platform measures what the text *parses* to, not the escaped and
+ * prefixed string composed for the wire: the only limit the composed string
+ * answers to there is the one the operator configured, exactly as it always
+ * has, and a body at the schema ceiling plus a completion mention must not be
+ * refused for being longer than what Telegram will count.
+ */
+export function composedTextLimit(
+  environment: Pick<SendToolEnvironment, 'maxTextLength' | 'host'>,
+  policy: Pick<ImDeliveryPolicy, 'maxTextLength'>,
+): number | undefined {
+  return hostExecutionProfile(environment.host.host).sendSurface === 'plain'
+    ? effectiveTextLimit(environment, policy)
+    : environment.maxTextLength;
+}
+
 export type SendDetails = {
   /** The wire id, under the key Telegram consumers have always read. */
   telegramMessageId?: string;
@@ -292,6 +329,9 @@ export type SendReplyDetails = {
   /** The same ids under a neutral key, for a host that has no wire. */
   messageIds?: string[];
 };
+
+/** The platform's name as the send tools word it. */
+export const sendPlatform = (host: ImHost): string => hostExecutionProfile(host.host).wording.platform;
 
 /** Whether this host reports ids from a wire, rather than publishing them. */
 export const reportsWireIds = (host: ImHost): boolean => hostExecutionProfile(host.host).deliveryRecord === 'wire';
@@ -318,7 +358,7 @@ export const sentReplyDetails = (host: ImHost, ids: readonly string[]): SendRepl
 
 export const sentCountText = (host: ImHost, count: number, ids: readonly string[]): string =>
   reportsWireIds(host)
-    ? `Sent ${count} Telegram messages in order: ${ids.join(', ')}`
+    ? `Sent ${count} ${sendPlatform(host)} messages in order: ${ids.join(', ')}`
     : `Sent ${count} messages in order: ${ids.join(', ')}`;
 
 /** A delivery the host refused, carrying the host's own classification. */

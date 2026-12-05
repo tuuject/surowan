@@ -3,11 +3,13 @@ import { listApiKeys, listBotAdmins } from './api/admin.ts';
 import { listAlarms } from './api/alarms.ts';
 import { getSession, listPasskeys } from './api/auth.ts';
 import { getChats } from './api/chats.ts';
+import { getDiscord } from './api/discord.ts';
 import { getConfigStatus, getDeveloperSettings, getHarnessSettings } from './api/config.ts';
 import { getDecisionGate } from './api/decision-gate.ts';
 import { getConversationContext, listConversationContexts } from './api/contexts.ts';
 import { ApiError } from './api/core.ts';
 import type { ListFilters, Page } from './api/core.ts';
+import type { ChatHost, ChatRef } from './host.ts';
 import type { DictionaryScope } from './api/dictionary.ts';
 import { getDictionarySettings, listDictionary, listDictionaryChats } from './api/dictionary.ts';
 import { getGroupMemoryProgress, listGroupMemories, listGroupMemoryRuns } from './api/group-memories.ts';
@@ -89,6 +91,13 @@ export const warningsSummaryQuery = queryOptions({
 export const telegramQuery = queryOptions({
   queryKey: ['telegram'],
   queryFn: getTelegram,
+  refetchInterval: 10_000,
+});
+
+/** Same cadence and same reasons as `telegramQuery`; a deployment without a reloader answers 503. */
+export const discordQuery = queryOptions({
+  queryKey: ['discord'],
+  queryFn: getDiscord,
   refetchInterval: 10_000,
 });
 
@@ -228,10 +237,13 @@ export function conversationContextQuery(conversationId: string) {
   });
 }
 
-export const memoryChatsQuery = queryOptions({
-  queryKey: ['memory-chats'],
-  queryFn: listMemoryChats,
-});
+/** The chats of one host (Telegram unless named) the Memo Pad and the list filters offer. */
+export function memoryChatsQuery(host: ChatHost = 'telegram') {
+  return queryOptions({
+    queryKey: ['memory-chats', host],
+    queryFn: () => listMemoryChats(host),
+  });
+}
 
 export const apiKeysQuery = queryOptions({
   queryKey: ['api-keys'],
@@ -250,11 +262,16 @@ export const adminsQuery = queryOptions({
   queryFn: listBotAdmins,
 });
 
-export const chatsQuery = queryOptions({
-  queryKey: ['chats'],
-  queryFn: getChats,
-  staleTime: 0,
-});
+/** Every host's chat view starts with this key, so one invalidation refreshes them all. */
+export const CHATS_KEY = ['chats'] as const;
+
+export function chatsQuery(host: ChatHost = 'telegram') {
+  return queryOptions({
+    queryKey: [...CHATS_KEY, host],
+    queryFn: () => getChats(host),
+    staleTime: 0,
+  });
+}
 
 export const mcpServersQuery = queryOptions({
   queryKey: ['mcp-servers'],
@@ -345,10 +362,10 @@ export function invocationQuery(id: string) {
 // Dictionary
 // ---------------------------------------------------------------------------
 
-/** `global` scope has no chat; a group scope always names its Telegram chat ID. */
+/** `global` scope has no chat; a group scope always names its chat: the host and that host's id. */
 export interface DictionaryQueryScope {
   readonly scope: DictionaryScope;
-  readonly chat: string | null;
+  readonly chat: ChatRef | null;
 }
 
 /**
@@ -358,15 +375,25 @@ export interface DictionaryQueryScope {
  */
 export function dictionaryQuery(target: DictionaryQueryScope, search: string) {
   return queryOptions({
-    queryKey: ['dictionary', target.scope, target.chat, search],
+    queryKey: ['dictionary', target.scope, target.chat?.host ?? null, target.chat?.chat ?? null, search],
     queryFn: () => listDictionary({ scope: target.scope, chat: target.chat, search }),
-    placeholderData: (previous) => previous,
+    // The previous rows stay up while a search retypes, never across dictionaries: edit, delete,
+    // toggle and merge act on whatever is listed, under the scope the page now names.
+    placeholderData: (previous, previousQuery) => {
+      const key = previousQuery?.queryKey;
+      const same =
+        key !== undefined &&
+        key[1] === target.scope &&
+        key[2] === (target.chat?.host ?? null) &&
+        key[3] === (target.chat?.chat ?? null);
+      return same ? previous : undefined;
+    },
   });
 }
 
-export function dictionarySettingsQuery(chat: string | null) {
+export function dictionarySettingsQuery(chat: ChatRef | null) {
   return queryOptions({
-    queryKey: ['dictionary-settings', chat],
+    queryKey: ['dictionary-settings', chat?.host ?? null, chat?.chat ?? null],
     queryFn: () => getDictionarySettings(chat),
     staleTime: 0,
   });

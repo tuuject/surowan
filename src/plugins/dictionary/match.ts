@@ -151,10 +151,10 @@ export function normalizeDraft(draft: DictionaryDraft): DictionaryDraft {
     }
   }
   if (draft.scope === 'global') {
-    if (draft.chatId !== null) {
+    if (draft.chatId !== null || draft.hostKind !== null) {
       throw new DictionaryError('invalid_scope', 'A global entry cannot name a chat');
     }
-  } else if (draft.chatId === null || draft.chatId === 0n) {
+  } else if (draft.chatId === null || draft.chatId === 0n || draft.hostKind === null) {
     throw new DictionaryError('chat_required', 'A group entry must name its chat');
   }
   return {
@@ -162,6 +162,7 @@ export function normalizeDraft(draft: DictionaryDraft): DictionaryDraft {
     definition,
     aliases,
     scope: draft.scope,
+    hostKind: draft.scope === 'global' ? null : draft.hostKind,
     chatId: draft.scope === 'global' ? null : draft.chatId,
     enabled: draft.enabled,
   };

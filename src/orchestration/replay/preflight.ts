@@ -122,6 +122,7 @@ export function checkReplaySource(deps: ReplayGuardDeps, id: bigint): ReplayChec
   if (
     !isHostKind(source.hostKind) ||
     hostExecutionProfile(source.hostKind).chatSource !== 'config' ||
+    !hostExecutionProfile(source.hostKind).replay ||
     source.hostChatId === null
   ) {
     return {

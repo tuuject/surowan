@@ -67,6 +67,54 @@ describe('alarm send mention', () => {
 });
 
 describe('alarm send mention', () => {
+  test('a completion mention pushes no Telegram text over the platform limit when none is configured', async () => {
+    const { store, config, ingestion, scheduler, build } = await setup();
+    const received = new Date('2026-08-15T00:00:00.000Z');
+    ingestion.ingest(update(1, 10, 'hello'), received);
+    const conversation = store.db.prepare<[], { id: bigint }>('SELECT id FROM conversations').get();
+    if (conversation === undefined) {
+      throw new Error('Expected conversation');
+    }
+    insertAlarm(store, conversation.id, '2026-08-14T23:59:00.000Z', { displayName: 'Alice' });
+    const [alarmInvocation] = scheduler.processTasksDue(new Date('2026-08-15T00:00:00.000Z'));
+    if (alarmInvocation === undefined) {
+      throw new Error('Expected alarm invocation');
+    }
+    const context = build(alarmInvocation, { contextWindow: 200_000, maxOutputTokens: 32768 });
+    const requests: string[] = [];
+    const api: TelegramTransport = {
+      sendMessage: async (_chatId, text) => {
+        requests.push(text);
+        return { message_id: 500 + requests.length, date: 1_700_000_100, chat: { id: 123456789 } };
+      },
+      sendSticker: async () => ({ message_id: 600, date: 1_700_000_101, chat: { id: 123456789 } }),
+    };
+    const tool = createSendTool({
+      store,
+      ...testSendToolEnv(api, context),
+      context,
+      capabilities: invocationCapabilities(store, config, context.header),
+      sendRateLimit: { sendsPerWindow: 6, windowSeconds: 300 },
+      maxTextLength: undefined,
+      disallowBlankLines: false,
+      deadline: Date.now() + 30_000,
+      bot: { id: 999n, displayName: 'Surowan', username: 'surowan' },
+    });
+    // The text fits the schema's 4096; the "@Alice " prefix the completion adds does not fit beside it. The
+    // platform counts the text it parses, and no limit was configured, so the composed string is not
+    // measured: this has always been accepted and must stay so.
+    const text = 'x'.repeat(4_090);
+
+    await tool.execute('long-1', { kind: 'text', text });
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.length).toBeGreaterThan(4_096);
+    expect(requests[0]).toBe(`@Alice ${text}`);
+    store.close();
+  });
+});
+
+describe('alarm send mention', () => {
   test('retries the first target contact after a Telegram text failure', async () => {
     const { store, config, ingestion, scheduler, build } = await setup();
     const received = new Date('2026-08-15T00:00:00.000Z');

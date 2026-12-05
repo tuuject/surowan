@@ -14,7 +14,6 @@ export const recurringAlarms: typeof recurringAlarmsEn = {
   colEnabled: '启用',
   colLast: '最近一次',
   colAction: '操作',
-  roomLabel: '房间：{{title}}',
   topicLabel: '话题 {{id}}',
   edit: '编辑',
   runNow: '立即执行',

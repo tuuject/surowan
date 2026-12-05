@@ -1,10 +1,17 @@
-import type { ParticipationConfig, ParticipationWindowConfig } from './config/index.ts';
+import type { HostParticipationConfig, ParticipationWindowConfig } from './config/index.ts';
 import type { MessageCues } from './im-host/cues.ts';
 
 /** Default length of the post-trigger attention window, in seconds. */
 export const DEFAULT_ATTENTION_WINDOW_SECONDS = 300;
 
 export type TriggerKind = 'ask' | 'mention' | 'reply_to_bot' | 'keyword';
+
+/**
+ * The one trigger kind a chat that is "explicit only" reacts to: Telegram's
+ * `ask_only` accepts `/ask` (`'ask'`), Discord's `at_only` accepts an @mention
+ * of the bot (`'mention'`). A chat with no such restriction has `null`.
+ */
+export type ExplicitTrigger = Extract<TriggerKind, 'ask' | 'mention'>;
 
 interface CompiledWindow {
   readonly startMinutes: number;
@@ -20,7 +27,11 @@ interface CompiledWindow {
  * only costs one cached formatter construction.
  */
 export interface ParticipationRule {
-  readonly askOnly: boolean;
+  /**
+   * When set, only a message whose trigger kind is exactly this one may open a
+   * bucket; schedules, windows and keywords do not apply.
+   */
+  readonly explicitTrigger: ExplicitTrigger | null;
   readonly windows: readonly CompiledWindow[];
   readonly keywords: readonly string[];
   readonly windowSeconds: number;
@@ -35,15 +46,21 @@ export interface ParticipationRule {
  * the chat on the unrestricted default behavior.
  */
 export function compileParticipation(options: {
-  readonly global: ParticipationConfig | undefined;
-  readonly chat: ParticipationConfig | undefined;
+  readonly global: HostParticipationConfig | undefined;
+  readonly chat: HostParticipationConfig | undefined;
   readonly timezone: string;
 }): ParticipationRule | undefined {
   const { global, chat, timezone } = options;
   if (global === undefined && chat === undefined) {
     return undefined;
   }
-  const askOnly = chat?.ask_only ?? global?.ask_only ?? false;
+  // Each host's schema carries only its own switch, so at most one is ever set.
+  const explicitTrigger: ExplicitTrigger | null =
+    (chat?.ask_only ?? global?.ask_only ?? false)
+      ? 'ask'
+      : (chat?.at_only ?? global?.at_only ?? false)
+        ? 'mention'
+        : null;
   const hasSchedule = [global, chat].some(
     (value) =>
       value !== undefined &&
@@ -52,13 +69,13 @@ export function compileParticipation(options: {
         value.trigger_keywords !== undefined ||
         value.attention_window_seconds !== undefined),
   );
-  if (!askOnly && !hasSchedule) {
+  if (explicitTrigger === null && !hasSchedule) {
     return undefined;
   }
   const windows = chat?.active_windows ?? global?.active_windows ?? [];
   const keywords = [...(global?.trigger_keywords ?? []), ...(chat?.trigger_keywords ?? [])];
   return {
-    askOnly,
+    explicitTrigger,
     windows: windows.map(compileWindow),
     keywords: uniqueLowerCased(keywords),
     windowSeconds:

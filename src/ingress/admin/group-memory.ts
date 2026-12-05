@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, sql, type SQL } from 'drizzle-orm';
 import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
 import {
@@ -18,14 +18,15 @@ import { parseHostKind } from '../../platform/im-host/identity.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { Orm } from '../../store/store.ts';
 import { chats, groupMemories, groupMemoryLanes, groupMemoryRuns, messages } from '../../store/schema/index.ts';
-import { telegramHostScope, telegramIdentity } from '../../store/host-scope.ts';
 import {
   AdminQueryError,
   escapeLike,
   idSnapshot,
   type Page,
-  parseId,
+  parseChatFilter,
+  parseHostFilter,
   parseWindow,
+  telegramChatIdField,
   snapshotCounts,
   snapshotPage,
   timeSnapshot,
@@ -33,8 +34,8 @@ import {
 
 /**
  * Admin audit surface for group memory. It is deliberately separate from the
- * Memo Pad route: group memories are generated event indexes with a Telegram
- * message-id range, not free-form notes, and the only editable field is the
+ * Memo Pad route: group memories are generated event indexes with the message-id
+ * range of the host's Chat, not free-form notes, and the only editable field is the
  * summary. Deleting a row does not rewind a sleeping lane, so a deleted event is
  * not regenerated from the same messages. Consolidation progress (lanes and the
  * per-batch run audit) is read-only here.
@@ -43,7 +44,11 @@ import {
 export interface GroupMemoryAdminItem {
   readonly id: string;
   readonly chat: {
-    readonly telegram_chat_id: string;
+    readonly host_kind: string;
+    /** The frozen Telegram name: the chat id of a Telegram chat, null on every other host. */
+    readonly telegram_chat_id: string | null;
+    /** The chat id as its host knows it, a decimal string whatever the host. */
+    readonly host_chat_id: string;
     readonly type: string;
     readonly title: string | null;
   };
@@ -71,7 +76,7 @@ interface GroupMemoryRow {
   readonly created_at: string;
   readonly chat_id: bigint;
   readonly chat_host_kind: string;
-  readonly telegram_chat_id: bigint | null;
+  readonly host_chat_id: bigint | null;
   readonly chat_type: string;
   readonly chat_title: string | null;
 }
@@ -85,10 +90,51 @@ const ITEM_FIELDS = {
   created_at: groupMemories.createdAt,
   chat_id: chats.id,
   chat_host_kind: chats.hostKind,
-  telegram_chat_id: chats.hostChatId,
+  host_chat_id: chats.hostChatId,
   chat_type: chats.type,
   chat_title: chats.title,
 };
+
+/**
+ * The rows of Chats that have an identity of their own host: a group memory
+ * belongs to a configured Chat, never to a Playground room. `?host=` narrows to
+ * one host, and `?chat=` names a chat of its host (Telegram when none is named).
+ */
+function chatConditions(query: {
+  readonly chat?: string | null | undefined;
+  readonly host?: string | null | undefined;
+}): SQL[] {
+  const conditions: SQL[] = [isNotNull(chats.hostChatId)];
+  const chat = parseChatFilter(query);
+  if (chat !== undefined) {
+    conditions.push(eq(chats.hostKind, chat.hostKind), eq(chats.hostChatId, chat.hostChatId));
+    return conditions;
+  }
+  const host = parseHostFilter(query.host);
+  if (host !== undefined) {
+    conditions.push(eq(chats.hostKind, host));
+  }
+  return conditions;
+}
+
+/** How every group-memory listing names the Chat a row belongs to. */
+function chatOf(row: {
+  readonly hostKind: string;
+  readonly hostChatId: bigint | null;
+  readonly type: string;
+  readonly title: string | null;
+}): GroupMemoryAdminItem['chat'] {
+  if (row.hostChatId === null) {
+    throw new Error('chats.host_chat_id is NULL: a group memory belongs to a Chat with a host-native id');
+  }
+  return {
+    host_kind: row.hostKind,
+    telegram_chat_id: telegramChatIdField(row.hostKind, row.hostChatId),
+    host_chat_id: row.hostChatId.toString(),
+    type: row.type,
+    title: row.title,
+  };
+}
 
 /**
  * Newest day and range first; the row id breaks ties because Telegram message
@@ -100,6 +146,7 @@ export function listGroupMemories(
   orm: Orm,
   query: {
     readonly chat?: string | null;
+    readonly host?: string | null;
     readonly day?: string | null;
     readonly search?: string | null;
     readonly limit?: string | null;
@@ -109,10 +156,7 @@ export function listGroupMemories(
 ): Page<GroupMemoryAdminItem> {
   const window = parseWindow(query);
   const snapshot = timeSnapshot(orm, groupMemories.createdAt, groupMemories.createdAt, query.as_of);
-  const conditions: SQL[] = [telegramHostScope()];
-  if (query.chat !== undefined && query.chat !== null && query.chat.length > 0) {
-    conditions.push(eq(chats.hostChatId, parseId(query.chat, 'chat')));
-  }
+  const conditions: SQL[] = chatConditions(query);
   if (query.day !== undefined && query.day !== null && query.day.length > 0) {
     try {
       conditions.push(eq(groupMemories.day, parseDay(query.day)));
@@ -142,7 +186,7 @@ export function listGroupMemories(
 }
 
 export function updateGroupMemory(orm: Orm, id: string, body: UpdateGroupMemoryBody): GroupMemoryAdminItem {
-  const existing = telegramRow(orm, id);
+  const existing = memoryRow(orm, id);
   if (existing === undefined) {
     throw new AdminQueryError('not_found', 'Group memory does not exist', 404);
   }
@@ -155,7 +199,7 @@ export function updateGroupMemory(orm: Orm, id: string, body: UpdateGroupMemoryB
 }
 
 export function deleteGroupMemory(orm: Orm, id: string): void {
-  const existing = telegramRow(orm, id);
+  const existing = memoryRow(orm, id);
   if (existing === undefined) {
     throw new AdminQueryError('not_found', 'Group memory does not exist', 404);
   }
@@ -187,14 +231,14 @@ export function groupMemorySource(
   readonly first_message_id: string;
   readonly last_message_id: string;
 } {
-  const row = telegramRow(orm, id);
+  const row = memoryRow(orm, id);
   if (row === undefined) {
     throw new AdminQueryError('not_found', 'Group memory does not exist', 404);
   }
   const hostKind = parseHostKind(row.chat_host_kind);
   const config = configStore.current().config;
   const timezone =
-    resolveChatConfig(config, orm, { hostKind, hostChatId: row.telegram_chat_id })?.timezone ?? config.timezone;
+    resolveChatConfig(config, orm, { hostKind, hostChatId: row.host_chat_id })?.timezone ?? config.timezone;
   const messages = loadMessagesInRange(orm, row.chat_id, row.first_message_id, row.last_message_id);
   const full = renderGroupTranscript(messages, { hostKind, timezone, now: new Date(), escape: false });
   const text =
@@ -209,23 +253,24 @@ export function groupMemorySource(
   };
 }
 
-function telegramRow(orm: Orm, id: string): GroupMemoryRow | undefined {
+function memoryRow(orm: Orm, id: string): GroupMemoryRow | undefined {
   return orm
     .select(ITEM_FIELDS)
     .from(groupMemories)
     .innerJoin(chats, eq(chats.id, groupMemories.chatId))
-    .where(and(telegramHostScope(), eq(groupMemories.id, parseGroupMemoryId(id))))
+    .where(and(isNotNull(chats.hostChatId), eq(groupMemories.id, parseGroupMemoryId(id))))
     .get();
 }
 
 function toItem(row: GroupMemoryRow): GroupMemoryAdminItem {
   return {
     id: row.id,
-    chat: {
-      telegram_chat_id: telegramIdentity(row.telegram_chat_id, 'chats.host_chat_id').toString(),
+    chat: chatOf({
+      hostKind: row.chat_host_kind,
+      hostChatId: row.host_chat_id,
       type: row.chat_type,
       title: row.chat_title,
-    },
+    }),
     day: row.day,
     summary: row.summary,
     first_message_id: row.first_message_id.toString(),
@@ -275,13 +320,14 @@ export function groupMemoryProgress(orm: Orm, now = new Date()): { readonly item
   const laneRows = orm
     .select({
       lane: groupMemoryLanes,
-      telegram_chat_id: chats.hostChatId,
+      chat_host_kind: chats.hostKind,
+      host_chat_id: chats.hostChatId,
       chat_type: chats.type,
       chat_title: chats.title,
     })
     .from(groupMemoryLanes)
     .innerJoin(chats, eq(chats.id, groupMemoryLanes.chatId))
-    .where(telegramHostScope())
+    .where(isNotNull(chats.hostChatId))
     .orderBy(groupMemoryLanes.chatId, groupMemoryLanes.lane)
     .all();
   const byChat = new Map<bigint, typeof laneRows>();
@@ -346,11 +392,12 @@ export function groupMemoryProgress(orm: Orm, now = new Date()): { readonly item
       .limit(1)
       .get();
     return {
-      chat: {
-        telegram_chat_id: telegramIdentity(head.telegram_chat_id, 'chats.host_chat_id').toString(),
+      chat: chatOf({
+        hostKind: head.chat_host_kind,
+        hostChatId: head.host_chat_id,
         type: head.chat_type,
         title: head.chat_title,
-      },
+      }),
       lanes,
       memories: { count: Number(memories?.count ?? 0n), latest_day: memories?.latest ?? null },
       newest_message_at: newest?.at ?? null,
@@ -398,6 +445,7 @@ export function listGroupMemoryRuns(
   orm: Orm,
   query: {
     readonly chat?: string | null;
+    readonly host?: string | null;
     readonly state?: string | null;
     readonly limit?: string | null;
     readonly offset?: string | null;
@@ -406,10 +454,7 @@ export function listGroupMemoryRuns(
 ): Page<GroupMemoryRunItem> {
   const window = parseWindow(query);
   const snapshot = idSnapshot(orm, groupMemoryRuns.id, groupMemoryRuns.id, query.as_of);
-  const conditions: SQL[] = [telegramHostScope()];
-  if (query.chat !== undefined && query.chat !== null && query.chat.length > 0) {
-    conditions.push(eq(chats.hostChatId, parseId(query.chat, 'chat')));
-  }
+  const conditions: SQL[] = chatConditions(query);
   if (query.state !== undefined && query.state !== null && query.state.length > 0) {
     if (!RUN_STATES.has(query.state)) {
       throw new AdminQueryError('invalid_state', 'state must be running, success or error');
@@ -425,7 +470,8 @@ export function listGroupMemoryRuns(
   const rows = orm
     .select({
       run: groupMemoryRuns,
-      telegram_chat_id: chats.hostChatId,
+      chat_host_kind: chats.hostKind,
+      host_chat_id: chats.hostChatId,
       chat_type: chats.type,
       chat_title: chats.title,
     })
@@ -438,13 +484,9 @@ export function listGroupMemoryRuns(
     .all();
   return snapshotPage(
     rows.map(
-      ({ run, telegram_chat_id, chat_type, chat_title }): GroupMemoryRunItem => ({
+      ({ run, chat_host_kind, host_chat_id, chat_type, chat_title }): GroupMemoryRunItem => ({
         id: run.id.toString(),
-        chat: {
-          telegram_chat_id: telegramIdentity(telegram_chat_id, 'chats.host_chat_id').toString(),
-          type: chat_type,
-          title: chat_title,
-        },
+        chat: chatOf({ hostKind: chat_host_kind, hostChatId: host_chat_id, type: chat_type, title: chat_title }),
         lane: run.lane,
         day: run.day,
         first_message_id: run.firstMessageId.toString(),

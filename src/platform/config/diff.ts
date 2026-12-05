@@ -1,10 +1,4 @@
-import {
-  assembleRawConfig,
-  type FileChat,
-  type FileConfig,
-  type RawConfig,
-  type VisionSectionConfig,
-} from './index.ts';
+import { assembleRawConfig, type FileConfig, type RawConfig, type VisionSectionConfig } from './index.ts';
 import { ChangeRecorder, classify, deepEqual, mergeField, unionKeys } from './diff-merge.ts';
 import { mergeProviders } from './diff-providers.ts';
 
@@ -31,11 +25,36 @@ export interface ConfigSource {
 export interface ConfigDiff {
   /** Changed paths, deduplicated and sorted. */
   readonly changes: readonly ConfigChange[];
+  /**
+   * Host sections the file does not carry. The candidate may still hold such a
+   * section (its restart-only values stay until the next start), but it is no
+   * longer a configured host.
+   */
+  readonly absentSections: readonly HostSection[];
   /** The active configuration with every hot and outside-serve field taken from the file. */
   readonly candidate: ConfigSource;
 }
 
-type RawChat = RawConfig['telegram']['chats'][number];
+/**
+ * The two config-sourced host sections. Their fields share one lifecycle table
+ * (`diff-merge.ts`), so one merge handles both and only the section name and the
+ * type of a Chat's `id` (a number on Telegram, a Snowflake string on Discord)
+ * differ.
+ */
+export type HostSection = 'telegram' | 'discord';
+const HOST_SECTIONS: readonly HostSection[] = ['telegram', 'discord'];
+
+/** A Chat entry of either section as the merge reads it. */
+interface MergeChat {
+  readonly id: number | string;
+  readonly [field: string]: unknown;
+}
+
+/** The prompt text of a resolved Chat, which is all the merge needs from the raw layer. */
+interface RawChat {
+  readonly id: number | string;
+  readonly instructions: string;
+}
 
 /**
  * Compares a file configuration with the active one and builds the candidate the
@@ -52,6 +71,7 @@ export function diffConfig(active: ConfigSource, file: ConfigSource): ConfigDiff
   const candidateFile = mergeFileConfig(active, file, recorder);
   return {
     changes: recorder.changes(),
+    absentSections: HOST_SECTIONS.filter((section) => file.file[section] === undefined),
     candidate: { file: candidateFile, raw: buildCandidateRaw(active, file, candidateFile) },
   };
 }
@@ -62,16 +82,18 @@ function mergeFileConfig(active: ConfigSource, file: ConfigSource, recorder: Cha
   const fileRecord = file.file as unknown as Record<string, unknown>;
   const target = result as unknown as Record<string, unknown>;
   for (const key of unionKeys(activeRecord, fileRecord)) {
-    if (key === 'telegram' || key === 'providers' || key === 'agent' || key === 'vision') {
+    if (key === 'telegram' || key === 'discord' || key === 'providers' || key === 'agent' || key === 'vision') {
       continue;
     }
     mergeField(activeRecord, fileRecord, target, key, key, recorder);
   }
-  const mergedTelegram = mergeTelegram(active, file, recorder);
-  if (mergedTelegram === undefined) {
-    delete result.telegram;
-  } else {
-    result.telegram = mergedTelegram;
+  for (const section of HOST_SECTIONS) {
+    const merged = mergeHostSection(section, active, file, recorder);
+    if (merged === undefined) {
+      delete target[section];
+    } else {
+      target[section] = merged;
+    }
   }
   const mergedVision = mergeVision(active, file, recorder);
   if (mergedVision === undefined) {
@@ -89,13 +111,22 @@ function mergeFileConfig(active: ConfigSource, file: ConfigSource, recorder: Cha
   return result;
 }
 
-function mergeTelegram(active: ConfigSource, file: ConfigSource, recorder: ChangeRecorder): FileConfig['telegram'] {
-  // The section itself is optional. Both sides merge as empty records, so each
-  // field keeps its own classification (`classify`), and a section that
-  // disappears entirely keeps its restart-only fields until the next start
-  // while its hot fields, such as the token, drop immediately.
-  const activeRecord = (active.file.telegram ?? {}) as Record<string, unknown>;
-  const fileRecord = (file.file.telegram ?? {}) as Record<string, unknown>;
+/**
+ * Merges one host section. The section itself is optional. Both sides merge as
+ * empty records, so each field keeps its own classification (`classify`), and a
+ * section that disappears entirely keeps its restart-only fields until the next
+ * start while its hot fields, such as the token, drop immediately.
+ */
+function mergeHostSection(
+  section: HostSection,
+  active: ConfigSource,
+  file: ConfigSource,
+  recorder: ChangeRecorder,
+): Record<string, unknown> | undefined {
+  const activeSection = active.file[section] as Record<string, unknown> | undefined;
+  const fileSection = file.file[section] as Record<string, unknown> | undefined;
+  const activeRecord = activeSection ?? {};
+  const fileRecord = fileSection ?? {};
   const result = structuredClone(activeRecord);
   for (const key of unionKeys(activeRecord, fileRecord)) {
     if (key === 'chats') {
@@ -106,27 +137,28 @@ function mergeTelegram(active: ConfigSource, file: ConfigSource, recorder: Chang
     // leave the running process on the previous token until a restart. The whole
     // reference is hot, so replace it as a unit.
     if (key === 'token') {
+      const path = `${section}.token`;
       const before = activeRecord.token;
       const after = fileRecord.token;
       if (Object.hasOwn(fileRecord, key) === false) {
         delete result.token;
-        recorder.add('telegram.token', classify('telegram.token'));
+        recorder.add(path, classify(path));
       } else if (Object.hasOwn(activeRecord, key) === false || !deepEqual(before, after)) {
         result.token = structuredClone(after);
-        recorder.add('telegram.token', classify('telegram.token'));
+        recorder.add(path, classify(path));
       }
       continue;
     }
-    mergeField(activeRecord, fileRecord, result, key, `telegram.${key}`, recorder);
+    mergeField(activeRecord, fileRecord, result, key, `${section}.${key}`, recorder);
   }
-  const chats = mergeChats(active, file, recorder);
-  if (chats.length > 0 || active.file.telegram !== undefined || file.file.telegram !== undefined) {
+  const chats = mergeChats(section, active, file, recorder);
+  if (chats.length > 0 || activeSection !== undefined || fileSection !== undefined) {
     result.chats = chats;
   }
-  if (Object.keys(result).length === 0 && file.file.telegram === undefined) {
+  if (Object.keys(result).length === 0 && fileSection === undefined) {
     return undefined;
   }
-  return result as FileConfig['telegram'];
+  return result;
 }
 
 function mergeAgent(active: ConfigSource, file: ConfigSource, recorder: ChangeRecorder): FileConfig['agent'] {
@@ -192,12 +224,21 @@ function mergeSystemPromptFile(active: ConfigSource, file: ConfigSource, recorde
   return file.file.agent?.system_prompt_file;
 }
 
-function mergeChats(active: ConfigSource, file: ConfigSource, recorder: ChangeRecorder): FileChat[] {
-  const activeChats = new Map((active.file.telegram?.chats ?? []).map((chat) => [chat.id, chat]));
-  const fileChats = new Map((file.file.telegram?.chats ?? []).map((chat) => [chat.id, chat]));
-  const activeRaw = new Map(active.raw.telegram.chats.map((chat) => [chat.id, chat]));
-  const fileRaw = new Map(file.raw.telegram.chats.map((chat) => [chat.id, chat]));
-  const result: FileChat[] = [];
+function mergeChats(
+  section: HostSection,
+  active: ConfigSource,
+  file: ConfigSource,
+  recorder: ChangeRecorder,
+): MergeChat[] {
+  const activeChats = new Map(
+    (active.file[section]?.chats ?? ([] as MergeChat[])).map((chat) => [chat.id, chat as MergeChat]),
+  );
+  const fileChats = new Map(
+    (file.file[section]?.chats ?? ([] as MergeChat[])).map((chat) => [chat.id, chat as MergeChat]),
+  );
+  const activeRaw = new Map((active.raw[section].chats as readonly RawChat[]).map((chat) => [chat.id, chat]));
+  const fileRaw = new Map((file.raw[section].chats as readonly RawChat[]).map((chat) => [chat.id, chat]));
+  const result: MergeChat[] = [];
   for (const [id, chat] of activeChats) {
     const fromFile = fileChats.get(id);
     if (fromFile === undefined) {
@@ -205,10 +246,10 @@ function mergeChats(active: ConfigSource, file: ConfigSource, recorder: ChangeRe
       // the reload hooks stop its running invocations and tasks, and ingestion
       // rejects its updates. The stored history, Memo Pad and blobs stay until
       // an Admin explicitly deletes the Chat.
-      recorder.add(`telegram.chats[${id}]`, 'hot');
+      recorder.add(`${section}.chats[${id}]`, 'hot');
       continue;
     }
-    result.push(mergeChat(chat, fromFile, activeRaw.get(id), fileRaw.get(id), recorder));
+    result.push(mergeChat(section, chat, fromFile, activeRaw.get(id), fileRaw.get(id), recorder));
   }
   for (const [id, chat] of fileChats) {
     if (!activeChats.has(id)) {
@@ -216,7 +257,7 @@ function mergeChats(active: ConfigSource, file: ConfigSource, recorder: ChangeRe
       // registry and `resolveChatConfig` all read the published configuration,
       // and a brand-new chat has no stored history to protect. Removal and
       // edits to an existing chat's restart-only fields stay restart-only.
-      recorder.add(`telegram.chats[${id}]`, 'hot');
+      recorder.add(`${section}.chats[${id}]`, 'hot');
       result.push(structuredClone(chat));
     }
   }
@@ -224,31 +265,32 @@ function mergeChats(active: ConfigSource, file: ConfigSource, recorder: ChangeRe
 }
 
 function mergeChat(
-  active: FileChat,
-  file: FileChat,
+  section: HostSection,
+  active: MergeChat,
+  file: MergeChat,
   activeRaw: RawChat | undefined,
   fileRaw: RawChat | undefined,
   recorder: ChangeRecorder,
-): FileChat {
+): MergeChat {
   const result = structuredClone(active);
-  const activeRecord = active as unknown as Record<string, unknown>;
-  const fileRecord = file as unknown as Record<string, unknown>;
-  const target = result as unknown as Record<string, unknown>;
+  const activeRecord = active as Record<string, unknown>;
+  const fileRecord = file as Record<string, unknown>;
+  const target = result as Record<string, unknown>;
   for (const key of unionKeys(activeRecord, fileRecord)) {
     if (key === 'id') {
       continue;
     }
     if (key === 'instructions_file') {
-      const path = `telegram.chats[${active.id}].instructions_file`;
+      const path = `${section}.chats[${active.id}].instructions_file`;
       const pathChanged = !deepEqual(active.instructions_file, file.instructions_file);
       const contentChanged = (activeRaw?.instructions ?? '') !== (fileRaw?.instructions ?? '');
       if (pathChanged || contentChanged) {
         recorder.add(path, 'hot');
       }
       if (file.instructions_file === undefined) {
-        delete result.instructions_file;
+        delete target.instructions_file;
       } else {
-        result.instructions_file = file.instructions_file;
+        target.instructions_file = file.instructions_file;
       }
       continue;
     }
@@ -259,7 +301,7 @@ function mergeChat(
       key === 'ignored_user_ids' ||
       key === 'dictionary_injection_mode'
     ) {
-      const path = `telegram.chats[${active.id}].${key}`;
+      const path = `${section}.chats[${active.id}].${key}`;
       const hasFile = Object.hasOwn(fileRecord, key);
       const hasActive = Object.hasOwn(activeRecord, key);
       if (!hasFile) {
@@ -274,23 +316,35 @@ function mergeChat(
       }
       continue;
     }
-    mergeField(activeRecord, fileRecord, target, key, `telegram.chats[${active.id}].${key}`, recorder);
+    mergeField(activeRecord, fileRecord, target, key, `${section}.chats[${active.id}].${key}`, recorder);
   }
   return result;
 }
 
 /**
  * The candidate's raw layer reuses the prompt texts already loaded from both
- * sides — never the disk. A chat that exists only in the active configuration is
- * waiting for a restart, so it keeps its instructions; every other chat takes
- * the text the file just loaded.
+ * sides — never the disk.
  */
 function buildCandidateRaw(active: ConfigSource, file: ConfigSource, candidateFile: FileConfig): RawConfig {
-  const fileInstructions = new Map(file.raw.telegram.chats.map((chat) => [chat.id, chat.instructions]));
-  const activeInstructions = new Map(active.raw.telegram.chats.map((chat) => [chat.id, chat.instructions]));
-  const instructions = new Map<number, string>();
-  for (const chat of candidateFile.telegram?.chats ?? []) {
-    instructions.set(chat.id, fileInstructions.get(chat.id) ?? activeInstructions.get(chat.id) ?? '');
-  }
-  return assembleRawConfig(candidateFile, file.raw.agent.system_prompt, instructions);
+  // A chat that exists only in the active configuration is waiting for a
+  // restart, so it keeps its instructions; every other chat takes the text the
+  // file just loaded.
+  const instructionsOf = (section: HostSection) => {
+    const fromFile = new Map(
+      (file.raw[section].chats as readonly RawChat[]).map((chat) => [chat.id, chat.instructions]),
+    );
+    const fromActive = new Map(
+      (active.raw[section].chats as readonly RawChat[]).map((chat) => [chat.id, chat.instructions]),
+    );
+    return new Map(
+      (candidateFile[section]?.chats ?? ([] as MergeChat[])).map((chat) => [
+        chat.id,
+        fromFile.get(chat.id) ?? fromActive.get(chat.id) ?? '',
+      ]),
+    );
+  };
+  return assembleRawConfig(candidateFile, file.raw.agent.system_prompt, {
+    telegram: instructionsOf('telegram') as ReadonlyMap<number, string>,
+    discord: instructionsOf('discord') as ReadonlyMap<string, string>,
+  });
 }

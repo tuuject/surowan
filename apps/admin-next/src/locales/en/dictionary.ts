@@ -23,6 +23,7 @@ export const dictionary = {
     colDefinition: 'Definition',
     colScope: 'Scope',
     colEnabled: 'Enabled',
+    unknownHost: 'This link names a platform that has no dictionary. Open the dictionary from its page instead',
     colUpdated: 'Updated',
     colActions: 'Actions',
     globalBadge: 'Global',

@@ -79,7 +79,7 @@ test('migration 070 admits the mouthpiece role and keeps every existing model ca
   const reopened = await SqliteStore.open(loaded.config);
   try {
     expect(reopened.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({
-      version: 71n,
+      version: 73n,
     });
     expect(reopened.db.prepare(`SELECT ${COLUMNS} FROM model_calls ORDER BY id`).all()).toEqual(before);
     expect(reopened.db.prepare("SELECT name FROM sqlite_master WHERE name = 'model_calls_new'").get()).toBeUndefined();

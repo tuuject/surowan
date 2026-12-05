@@ -12,9 +12,9 @@ import {
   ALICE,
   BOT_USERNAME,
   type ConfigTransform,
-  FIXED_NOW,
   cleanupDirectories,
   commandUpdate,
+  FIXED_NOW,
   message,
   setup,
   textUpdate,
@@ -67,10 +67,29 @@ function withIgnoredUser(transform: ConfigTransform): ConfigTransform {
 describe('/help visibility', () => {
   test('an ignored non-admin never sees an admin-tier command marked as passthrough', () => {
     const catalog: readonly BotCommandCatalogEntry[] = [
-      { name: 'help', description: '查看你可以使用的命令', tier: 'anyone', ignoredPassthrough: true },
-      { name: 'pause', description: '暂停本群互动', tier: 'admin', ignoredPassthrough: true },
+      {
+        name: 'help',
+        description: '查看你可以使用的命令',
+        hosts: ['telegram'],
+        tier: 'anyone',
+        visibility: 'caller',
+        ignoredPassthrough: true,
+      },
+      {
+        name: 'pause',
+        description: '暂停本群互动',
+        hosts: ['telegram'],
+        tier: 'admin',
+        visibility: 'public',
+        ignoredPassthrough: true,
+      },
     ];
-    const visible = visibleCommands(catalog, { isAdmin: false, isIgnored: true, identified: true });
+    const visible = visibleCommands(catalog, {
+      hostKind: 'telegram',
+      isAdmin: false,
+      isIgnored: true,
+      identified: true,
+    });
     expect(visible.map((entry) => entry.name)).toEqual(['help']);
   });
 });

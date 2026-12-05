@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fauxProvider, type FauxProviderHandle } from '@earendil-works/pi-ai';
 import { and, eq, sql } from 'drizzle-orm';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import type { ChatConfigEntry } from '../../src/platform/config/index.ts';
+import type { TelegramChatEntry } from '../../src/platform/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { GroupMemoryStore } from '../../src/context/group-memory/store.ts';
 import type { GroupMemoryReadEnvironment } from '../../src/context/group-memory/tools/shared.ts';
@@ -304,7 +304,7 @@ export function groupMemoryReadEnvironment(
 }
 
 /** Publishes one Chat entry's settings (timezone, group_memory, ignored_user_ids, ...). */
-export function publishGroupMemoryChatSettings(f: GroupMemoryFixture, patch: Partial<ChatConfigEntry>): void {
+export function publishGroupMemoryChatSettings(f: GroupMemoryFixture, patch: Partial<TelegramChatEntry>): void {
   const current = f.configStore.current();
   f.configStore.publish({
     ...current,

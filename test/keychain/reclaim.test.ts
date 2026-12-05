@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { keychainPath, readKeychain, updateKeychain } from '../../src/platform/keychain.ts';
-import { CHAT_ID, setup } from '../config/reload-fixtures.ts';
+import { CHAT_ID, setup, telegramChat } from '../config/reload-fixtures.ts';
 
 test('the mis-delete regression: a config write keeps image credential entries even when the image section is invalid', async () => {
   const fixture = await setup({
@@ -17,7 +17,7 @@ test('the mis-delete regression: a config write keeps image credential entries e
   try {
     await updateKeychain(jar, { add: { 'image-credential': 'image-secret' } });
     // An unrelated member write (/ignoreme) runs the ordinary write path.
-    const result = await fixture.reloader.setChatUserIgnored(CHAT_ID, 42n, true);
+    const result = await fixture.reloader.setChatUserIgnored(telegramChat(CHAT_ID), 42n, true);
     expect(result.ok).toBe(true);
     const after = await readKeychain(jar);
     expect(after?.['image-credential']?.value).toBe('image-secret');

@@ -12,7 +12,7 @@ import type { HostReadiness } from '../../../../orchestration/host-scope.ts';
 import type { ResumeBlockReason } from '../../../../orchestration/invocation-queue/resume.ts';
 import type { RuntimeConfigurationStore } from '../../../../platform/runtime-config.ts';
 import type { BusinessStore } from '../../../../store/store.ts';
-import type { InvocationStopper } from '../chat-lifecycle.ts';
+import type { ChatRef, InvocationStopper } from '../chat-lifecycle.ts';
 import { logEvent } from '../support.ts';
 
 /** How long a cutover waits in-line before handing the rest to `completion`. */
@@ -44,7 +44,8 @@ export interface StoppedInvocation extends RunningInvocation {
 
 /** Everything one cutover holds while it stops work: fences, and what it stopped. */
 export interface CutoverState {
-  readonly affectedChatIds: readonly bigint[];
+  /** The affected Chats, each named with its own host: an id is only unique inside one. */
+  readonly affectedChats: readonly ChatRef[];
   readonly fences: (() => void)[];
   /** Conversation ids fenced so far, keyed as strings (bigint keys compare by reference). */
   readonly fenced: Set<string>;
@@ -59,7 +60,7 @@ export interface SkippedResume {
 }
 
 export interface McpConfigPublishResult {
-  readonly affectedChats: readonly number[];
+  readonly affectedChats: readonly (number | string)[];
   readonly conversations: number;
   readonly stoppedInvocations: number;
   /** Contexts rebuilt before this call returned; 0 while `settled` is false. */

@@ -1,5 +1,6 @@
 import { basename } from 'node:path';
 import { expect, test } from 'vitest';
+import { withDiscordSection } from '../fixtures/discord-config.ts';
 import { bearerKey, mcpAdminFixture, type McpAdminFixture, revisionOf } from './mcp-servers-fixtures.ts';
 
 interface AdvertisedTool {
@@ -17,7 +18,7 @@ interface ServerView {
   readonly connection: Record<string, unknown>;
   readonly tools: unknown;
   readonly advertised_tools: readonly AdvertisedTool[];
-  readonly bound_chats: readonly { readonly chat_id: string; readonly tools: unknown }[];
+  readonly bound_chats: readonly { readonly chat_id: string; readonly host_kind?: string; readonly tools: unknown }[];
 }
 
 interface View {
@@ -25,6 +26,7 @@ interface View {
   readonly live: boolean;
   readonly servers: readonly ServerView[];
   readonly unbound_chat_ids: readonly string[];
+  readonly unbound_host_chats: readonly { readonly host_kind: string; readonly chat_id: string }[];
 }
 
 async function view(fixture: McpAdminFixture, headers: Record<string, string>): Promise<View> {
@@ -66,6 +68,34 @@ test('the list reports configuration, usage and inherited chats without any secr
     const text = JSON.stringify(result);
     expect(text).not.toContain('mcp-header-secret');
     expect(text).not.toContain('mcp-server.ts');
+  } finally {
+    fixture.store.close();
+    await fixture.manager?.stop();
+  }
+});
+
+test('a Discord channel is named with its host: the Telegram list stays Telegram-only and another list carries the rest', async () => {
+  const BOUND = '1122334455667788990';
+  const UNBOUND = '1122334455667788991';
+  const fixture = await mcpAdminFixture({
+    configure: (config) =>
+      withDiscordSection(config, (section) => {
+        section.chats = [{ id: BOUND, mcp: [{ server: 'stdio-fixture' }] }, { id: UNBOUND }];
+      }),
+  });
+  try {
+    for (const headers of [{ cookie: fixture.cookie }, await bearerKey(fixture)]) {
+      const result = await view(fixture, headers);
+      // The frozen list is what it always was: Telegram chat ids, a number a Discord id can never be read as.
+      expect(result.unbound_chat_ids).toEqual(['123456789']);
+      // The inheriting Discord channel is in a list that says whose it is; the bound one is not unbound.
+      expect(result.unbound_host_chats).toEqual([{ host_kind: 'discord', chat_id: UNBOUND }]);
+      const stdio = result.servers.find((server) => server.alias === 'stdio-fixture');
+      expect(stdio?.bound_chats).toEqual([
+        { chat_id: '-100777', tools: ['echo'], tool_policies: null },
+        { chat_id: BOUND, host_kind: 'discord', tools: ['echo'], tool_policies: null },
+      ]);
+    }
   } finally {
     fixture.store.close();
     await fixture.manager?.stop();

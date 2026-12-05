@@ -372,7 +372,7 @@ export class TelegramConnectionManager {
       signalled = this.#abortInvocations(abandoned.runningInvocationIds, TELEGRAM_STOPPED_REASON);
       const stillRunning = await waitForTelegramInvocations(
         this.#store,
-        abandoned.runningInvocationIds,
+        abandoned.runningInvocations,
         this.#abortGraceMs,
         signal,
       );
@@ -381,7 +381,7 @@ export class TelegramConnectionManager {
           invocations: stillRunning.map((id) => id.toString()).join(','),
         });
       }
-      restoreAbandonedReceipts(this.#store, abandoned.runningInvocationIds, this.#now());
+      restoreAbandonedReceipts(this.#store, abandoned.runningInvocations, this.#now());
     }
     logEvent('telegram_stopped', {
       reason: TELEGRAM_STOPPED_REASON,

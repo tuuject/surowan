@@ -5,7 +5,7 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import { Switch } from '@tuuject/koi-react/switch';
 import { Tag } from '@tuuject/koi-react/tag';
 import type { TFunction } from 'i18next';
-import { type ColumnSpec, RowActions, TimeText } from '@/components/business';
+import { ChatLabel, type ColumnSpec, RowActions, TimeText } from '@/components/business';
 import { EditIcon } from '@/components/icons';
 import type { DictionaryChatOption, DictionaryEntry } from '@/lib/api/dictionary.ts';
 
@@ -68,12 +68,18 @@ export function dictionaryColumns(options: DictionaryColumnsOptions): readonly C
         if (entry.scope === 'global') {
           return t('dictionary.page.globalBadge');
         }
-        const chat = chats.find((candidate) => candidate.id === entry.chat_id);
+        const chat = chats.find(
+          (candidate) => candidate.host_kind === entry.host_kind && candidate.id === entry.chat_id,
+        );
         return (
           <div className={css({ minWidth: '0' })}>
             <div>{t('dictionary.page.groupBadge')}</div>
             <div className={css({ textStyle: 'small', color: 'text-muted', truncate: true })}>
-              {chat?.title ?? entry.chat_id ?? ''}
+              {entry.host_kind === null ? null : (
+                <ChatLabel
+                  chat={{ host_kind: entry.host_kind, title: chat?.title ?? null, host_chat_id: entry.chat_id }}
+                />
+              )}
             </div>
           </div>
         );

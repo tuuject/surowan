@@ -46,7 +46,9 @@ SQLite 无法用 `ALTER TABLE` 放宽 `NOT NULL`，只能重建表。`chats` 是
 
 迁移 `071` 只补一条索引、不动表结构：`message_revisions(sender_id, message_id)`。`search_member_messages` 在 Invocation 热路径里按成员读本 Chat 的原文，发送者只记在 revision 上且原先没有索引；没有它时 SQLite 从 Chat 历史索引读整段会话再按发送者过滤，有了它计划改为从该发送者的 revision 出发、按主键探 `messages`（读取端用 `CROSS JOIN` 固定这个顺序）。`test/schema/migrations-member-message-index.test.ts` 从 070 形态升级并断言索引与数据，`test/group-memory/member-messages-exposure.test.ts` 断言真实查询计划不再扫 `messages`。
 
-`host_kind` 当前取 `telegram` 或 `playground`，枚举值由 `src/platform/im-host/identity.ts` 的 `HOST_KINDS` 派生。迁移 `064` 起 Schema 既不 CHECK 枚举也没有 DEFAULT：`host_kind` 的合法性与「该 Host 是否必须有原生 ID」是应用层职责（`identity.ts` 的 `parseHostKind`/`isHostKind` 与 `host-profile.ts` 的 `chatSource` trait 负责），不写 `host_kind` 的写入直接失败而不是被默认成 Telegram 行。`chats` 与 `senders` 的唯一键以 `host_kind` 开头（`(host_kind, host_chat_id)`、`(host_kind, host_sender_type, host_sender_id)`），同一原生 ID 可以每个 Host 各出现一次；`messages` 的唯一键是 `(chat_id, message_no)`。任何读取宿主原生身份列（`host_chat_id`/`host_sender_type`/`host_sender_id`）的地方都要显式表态（`message_no` 只在内部 `chat_id` 内唯一，按它查询必须同时带内部 Chat ID，不需要 Host 限定）：要么用 [src/store/host-scope.ts](../src/store/host-scope.ts) 的 scope/identity helper（`telegramHostScope`/`hostKindsSql`/`telegramIdentity`）把查询限定在目标 Host 集合上，要么把该身份列当可空处理并说明虚拟行意味着什么。按宿主原生 ID 反查内部行的读取（Chats、conversation lookup、reconcile 判定等）禁止散落的 `host_kind = 'telegram'` SQL 字面量（`test/im/host-literals.test.ts` 断言）。禁止用 ID 符号判断群类型或宿主。
+迁移 `072` 建立 Discord 的消息编号（`discord_chat_state` 与 `discord_message_numbers`，Snowflake 不能直接当 `message_no`），结构与分配契约见[表组：Discord 消息编号](#discord-消息编号迁移-072)。迁移 `073` 给 `dictionary_entries` 加 `host_kind`（因 CHECK 要改而重建表，既有群词条回填 `telegram`），见 [dictionary_entries](#dictionary_entries迁移-034)。
+
+`host_kind` 当前取 `telegram`、`playground` 或 `discord`，枚举值由 `src/platform/im-host/identity.ts` 的 `HOST_KINDS` 派生。迁移 `064` 起 Schema 既不 CHECK 枚举也没有 DEFAULT：`host_kind` 的合法性与「该 Host 是否必须有原生 ID」是应用层职责（`identity.ts` 的 `parseHostKind`/`isHostKind` 与 `host-profile.ts` 的 `chatSource` trait 负责），不写 `host_kind` 的写入直接失败而不是被默认成 Telegram 行。`chats` 与 `senders` 的唯一键以 `host_kind` 开头（`(host_kind, host_chat_id)`、`(host_kind, host_sender_type, host_sender_id)`），同一原生 ID 可以每个 Host 各出现一次；`messages` 的唯一键是 `(chat_id, message_no)`。任何读取宿主原生身份列（`host_chat_id`/`host_sender_type`/`host_sender_id`）的地方都要显式表态（`message_no` 只在内部 `chat_id` 内唯一，按它查询必须同时带内部 Chat ID，不需要 Host 限定）：要么用 [src/store/host-scope.ts](../src/store/host-scope.ts) 的 scope/identity helper（`telegramHostScope`/`hostKindsSql`/`telegramIdentity`）把查询限定在目标 Host 集合上，要么把该身份列当可空处理并说明虚拟行意味着什么。按宿主原生 ID 反查内部行的读取（Chats、conversation lookup、reconcile 判定等）禁止散落的 `host_kind = 'telegram'` SQL 字面量（`test/im/host-literals.test.ts` 断言）。禁止用 ID 符号判断群类型或宿主。
 
 新增迁移时：
 
@@ -85,6 +87,10 @@ SQLite 无法用 `ALTER TABLE` 放宽 `NOT NULL`，只能重建表。`chats` 是
 `playground_mutations`（迁移 `043`）是房间与身份的**创建幂等**记录：`kind` 为 `room`/`participant`，`room_chat_id` 为 0（建房本身，房间还不存在）或所属房间，`(kind, room_chat_id, request_key)` 唯一，`fingerprint` 区分「同 key 同内容」与「同 key 不同内容」，`result_json` 保存原结果（房间 id 或 sender id）。消息、Release 与重试各自有 `playground_inputs` / `playground_releases` / `playground_retries` 上的 key 列，不需要这张表。迁移 `044` 给 `playground_inputs.message_id` 补上部分索引：时间线逐条读取消息的输入状态、保留清理按它把消息已超出在线窗口的 held 输入标为 `expired`（不置空 `message_id`），而这张账本的墓碑永久保留，两者都不能全表扫描。
 
 房间图片有两份文件、两种生命周期，不能混为一谈：生成原件属于图片归档（`<data_dir>/images/`，随备份整体复制、不继承媒体 TTL、不由房间保留清理删除）；房间自己用的副本属于 `playground_assets`（`<data_dir>/images/playground/`，按 `(chat_id, sha256)` 内容去重，一条文件可以被多条 `media` 行共享）。MCP 工具结果图片也落在这张表与目录（表名、目录名与类名 `PlaygroundAssetStore` 为兼容存量安装保留，见「MCP 与 Admin」）。清理以引用为准：资产行超过 staging grace（迁移 `050` 起以 `COALESCE(last_used_at, created_at)` 计时，复用同一内容的资产会续期），且没有任何 `media` 行、`context_messages` 工具结果或 `tool_calls.result_content_json` 引用它时，才可以认领并删除文件。整批认领是一条 `DELETE ... RETURNING`，引用判断与删行在同一语句里，先删行再删文件，避免与并发上传或工具结果互相覆盖。清扫在服务启动、`backup` 前与 Playground 输入路径（每小时至多一次）执行。
+
+### Discord 消息编号（迁移 072）
+
+Discord 的消息编号（迁移 `072`，Snowflake 的高 42 位是毫秒时间戳，相邻两条可以差几百万，不能直接当 `message_no`，所以 Discord 边缘为每个 Chat 自己分连续序号）。`discord_chat_state` 每个 Discord Chat 一行，保存该 Chat 所属的 `guild_id` 与计数器 `next_message_no`（`>= 1`，默认 1）；`discord_message_numbers` 以 `(chat_id, message_no)` 为主键保存 Snowflake 映射，`(chat_id, discord_message_id)` 另有唯一索引，所以一条 Snowflake 在其 Chat 里只有一个号码，Gateway resume 重放同一条事件也不会再分号。两张表都是 `STRICT`，都以 `chats(id) ON DELETE CASCADE` 为外键，不属于在线保留窗口的清理对象，只随 Chat 删除。计数器必须是独立的一行而不能用 `MAX(message_no) + 1`：Bot 自己发出的消息由发送路径在稍后的另一个事务里落库，两者会抢同一个号。读写入口只有 `src/store/discord-numbering.ts`：分配器在调用方的事务里用一条 `UPDATE ... RETURNING` 取号并自增，号码从 1 起连续、不复用，消息写入回滚时号码一并归还。`test/discord/numbering.test.ts` 钉住分配契约，`test/discord/numbering-schema.test.ts` 对照迁移 DDL 检查 `STRICT`、级联外键、CHECK 与唯一索引。
 
 ### 冻结与重放边界
 
@@ -209,15 +215,15 @@ Alarm 是 `plugin_id = 'alarm'` 的任务投影。`long_tasks.created_by_user_id
 
 ### dictionary_entries（迁移 034）
 
-辞典词条表。作用域为 `global`（所有 Telegram 会话可读；辞典插件只在 Telegram 宿主生效，Playground 房间没有辞典工具，也没有辞典注入）或 `group`（归属一个 Telegram Chat，同群 Forum Topic 共用）：
+辞典词条表（迁移 `073` 加了 `host_kind`）。作用域为 `global`（所有配置型宿主的会话可读；辞典插件在 Telegram 与 Discord 生效，Playground 房间没有辞典工具，也没有辞典注入）或 `group`（归属一个宿主的一个 Chat，同群 Forum Topic 共用）：
 
 - `id` 是 `dic_` 前缀的独立主键；词条不依赖 `term`，因此同名/同别名可以共存，冲突检测是一次查询而不是约束。
-- `chat_id` 存的是 **Telegram chat ID**，不是 `chats.id`：一个群词条可以在 Bot 收到该群第一条消息之前就存在（例如刚加入 allowlist 的群）。`CHECK` 保证 `global` 无 `chat_id`、`group` 有 `chat_id`。
+- `host_kind` 与 `chat_id` 一起标识群词条的归属，`chat_id` 存的是**宿主原生的 chat ID**（Telegram chat ID 或 Discord channel Snowflake），不是 `chats.id`：一个群词条可以在 Bot 收到该群第一条消息之前就存在（例如刚加入 allowlist 的群）。两个宿主可能发出数值相同的 ID，所以每次读写、归属检查都同时带 `host_kind`，靠数值范围区分宿主是被禁止的做法。`CHECK` 保证 `global` 的 `host_kind` 与 `chat_id` 都为空、`group` 两者都非空。迁移 `073` 因 CHECK 要改而重建了表：既有群词条的 `host_kind` 回填为 `telegram`，全局词条保持 NULL；`chat_migrations` 的别名链只对 Telegram 沿用（Snowflake 不会迁移），见 `src/platform/config/projection.ts` 的 `chatIdAliases`。
 - `aliases_json` 是去重后的字符串数组（`json_valid` 兜底）；`term` / `definition` 的长度有 `CHECK`，Tool Schema 与 Admin API 先校验。
 - `enabled` 为 0 的词条不参与查询与自动注入，但保留历史；`revision` 是词条自己的乐观锁 token，每次写入递增，Admin 的 `If-Match` 用它防止旧表单覆盖并发修改。Agent 的 `update_dictionary_entry` 不接收 revision：它在同一次调用里读出词条后立刻以当时的 `revision` 写回，因此会覆盖模型看到该词条之后 Admin 做的修改。
-- 索引 `dictionary_entries_scope_idx`（scope, chat_id, id）与 `dictionary_entries_term_idx`（scope, chat_id, term）前者支撑按作用域列举；term/alias 匹配是区分大小写的字面子串，只折叠汉字与 ASCII 字母／数字交界处的水平空白（语义见 [dictionary.md](dictionary.md#匹配冲突和注入)），在 JS 中完成（`src/plugins/dictionary/match.ts` 的 `dictionaryTextMatches`），不走 term 索引。
+- 索引 `dictionary_entries_scope_idx`（scope, host_kind, chat_id, id）与 `dictionary_entries_term_idx`（scope, host_kind, chat_id, term）前者支撑按作用域列举；term/alias 匹配是区分大小写的字面子串，只折叠汉字与 ASCII 字母／数字交界处的水平空白（语义见 [dictionary.md](dictionary.md#匹配冲突和注入)），在 JS 中完成（`src/plugins/dictionary/match.ts` 的 `dictionaryTextMatches`），不走 term 索引。
 
-`purgeExpiredData` 不清理词条：辞典是人工维护的数据，不随在线保留窗口过期；删除只能经 Admin（单条删除 `deleteDictionaryEntry` 与融合确认时删除来源，都在 `src/plugins/dictionary/admin.ts`），Agent 工具只有查询、新增与修改。表由核心 schema 持有（`store/schema/` + 迁移 034），使用它的 `dictionary` 插件（[src/plugins/dictionary/](../src/plugins/dictionary/)）不自带表定义；把表迁进插件需要单独设计迁移排序、备份与保留。
+`purgeExpiredData` 不清理词条：辞典是人工维护的数据，不随在线保留窗口过期；删除只能经 Admin（单条删除 `deleteDictionaryEntry` 与融合确认时删除来源，都在 `src/plugins/dictionary/admin.ts`），Agent 工具只有查询、新增与修改。表由核心 schema 持有（`store/schema/` + 迁移 034、073），使用它的 `dictionary` 插件（[src/plugins/dictionary/](../src/plugins/dictionary/)）不自带表定义；把表迁进插件需要单独设计迁移排序、备份与保留。
 
 ### 系统警告（迁移 045）
 
@@ -251,7 +257,7 @@ Reply 去重也复用 `host_sends`：以 `conversation_id` + `request_json.reply
 
 ### 每日用量
 
-`daily_usage` 只保留 Token 计量：`scope = 'chat'` / `metric = 'model_tokens'` 按 Chat 归属记录 Agent 与聊天触发 `read_image` 的 Token（全局求和后与 `agent.daily_budget.max_tokens` 比较），`scope = 'system'` / `resource = 'sticker_index'` 的 `vision_images`、`vision_tokens` 服务于后台 Sticker 索引的 `vision.daily_budget`。Token 计量口径为 `input_tokens + output_tokens + cache_read_tokens + cache_write_tokens`（`meteredTokens`），缓存读写同时在 `model_calls` 与 Admin Panel 的 Model call 明细里单列；`model_calls.total_tokens` 是 Provider 原始总数，只作审计。迁移 `018` 是已退役的空迁移，它的早期版本按不含缓存的口径重建过历史行；跑过早期版本的开发库用 `scripts/reconcile-daily-token-usage.ts` 从 `model_calls` 重新对账（默认 dry-run，`--apply` 写入；审计行已被保留期清掉的日期只报告、不猜）。没有 Chat 每日 Invocation 数或 MCP 每日调用数的 metric；Admin Panel 的 Invocation 与 Tool call 曲线直接 `COUNT` `invocations` 与 `tool_calls`，因此覆盖全部 Tool 而不只是 MCP。
+`daily_usage` 只保留 Token 计量：`scope = 'chat'` / `metric = 'model_tokens'` 按 Chat 归属记录 Agent 与聊天触发 `read_image` 的 Token（全局求和后与 `agent.daily_budget.max_tokens` 比较；`scope` 是无 CHECK 的自由文本，每个 Host 记在自己 profile 的 `budgetScope` 下：Telegram `chat`、Playground `playground`、Discord `discord`，各自单独求和，互不消耗对方的预算），`scope = 'system'` / `resource = 'sticker_index'` 的 `vision_images`、`vision_tokens` 服务于后台 Sticker 索引的 `vision.daily_budget`。Token 计量口径为 `input_tokens + output_tokens + cache_read_tokens + cache_write_tokens`（`meteredTokens`），缓存读写同时在 `model_calls` 与 Admin Panel 的 Model call 明细里单列；`model_calls.total_tokens` 是 Provider 原始总数，只作审计。迁移 `018` 是已退役的空迁移，它的早期版本按不含缓存的口径重建过历史行；跑过早期版本的开发库用 `scripts/reconcile-daily-token-usage.ts` 从 `model_calls` 重新对账（默认 dry-run，`--apply` 写入；审计行已被保留期清掉的日期只报告、不猜）。没有 Chat 每日 Invocation 数或 MCP 每日调用数的 metric；Admin Panel 的 Invocation 与 Tool call 曲线直接 `COUNT` `invocations` 与 `tool_calls`，因此覆盖全部 Tool 而不只是 MCP。
 
 ### Prompt 版本（迁移 031）
 

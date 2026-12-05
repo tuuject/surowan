@@ -23,6 +23,7 @@ import {
   taskReceipts,
 } from '../../../src/store/schema/index.ts';
 import { AdminAuth } from '../../../src/ingress/admin/auth.ts';
+import type { ImConnectionConfigError } from '../../../src/platform/im-connection.ts';
 import { enterSleep, wakeFromSleep } from '../../../src/store/sleep.ts';
 import { asRunResult } from '../../../src/store/store.ts';
 import { handleLiveHook } from './server-live.ts';
@@ -76,7 +77,10 @@ export async function handleHook(request: Request, url: URL): Promise<Response> 
     const text = await readFile(join(serverState.directory, 'config.jsonc'), 'utf8');
     return json({ path: join(serverState.directory, 'config.jsonc'), text });
   }
-  if (request.method === 'POST' && route === '/telegram-connection') {
+  // Each host's connection state is moved by its own hook; a config error names a reason that host can have.
+  const connectionHost =
+    route === '/telegram-connection' ? 'telegram' : route === '/discord-connection' ? 'discord' : null;
+  if (request.method === 'POST' && connectionHost !== null) {
     const body = (await request.json().catch(() => null)) as {
       status?: unknown;
       reason?: unknown;
@@ -90,24 +94,32 @@ export async function handleHook(request: Request, url: URL): Promise<Response> 
       return json({ error: 'not_ready' }, 503);
     }
     const since = new Date().toISOString();
+    // Like the connection managers: a host that stops being connected keeps the last bot it knew, so
+    // the page shows the identity beside a network or configuration error the way it does in production.
+    const lastBot = connections.get(connectionHost).bot;
+    const inherited = lastBot === undefined ? {} : { bot: lastBot };
     if (body.status === 'connected') {
       const bot =
         typeof body.bot?.id === 'string'
           ? { id: body.bot.id, username: typeof body.bot.username === 'string' ? body.bot.username : null }
-          : { id: '42', username: 'surowan_bot' };
-      connections.set('telegram', { status: 'connected', since, bot });
+          : { id: '42', username: connectionHost === 'telegram' ? 'surowan_bot' : 'surowan' };
+      connections.set(connectionHost, { status: 'connected', since, bot });
       return json({ ok: true });
     }
     if (body.status === 'config_error') {
-      const reason = body.reason;
-      if (reason !== 'unauthorized' && reason !== 'conflict' && reason !== 'token_unreadable') {
+      const reasons: readonly ImConnectionConfigError[] =
+        connectionHost === 'telegram'
+          ? ['unauthorized', 'conflict', 'token_unreadable']
+          : ['unauthorized', 'token_unreadable', 'intent_missing', 'gateway_refused'];
+      const reason = reasons.find((candidate) => candidate === body.reason);
+      if (reason === undefined) {
         return json({ error: 'invalid_reason' }, 400);
       }
-      connections.set('telegram', { status: 'config_error', since, reason });
+      connections.set(connectionHost, { status: 'config_error', since, reason, ...inherited });
       return json({ ok: true });
     }
     if (body.status === 'network_error' || body.status === 'disabled') {
-      connections.set('telegram', { status: body.status, since });
+      connections.set(connectionHost, { status: body.status, since, ...inherited });
       return json({ ok: true });
     }
     return json({ error: 'invalid_status' }, 400);

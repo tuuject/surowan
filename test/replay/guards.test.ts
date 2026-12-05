@@ -57,6 +57,20 @@ test('scene guards report missing, unfinished, unconfigured, invalid and empty s
 
 test('a stored invocation on a host this build does not know is refused with replay_host_unsupported', async () => {
   const f = await fixture();
+  f.store.db.prepare("UPDATE chats SET host_kind = 'matrix' WHERE id = ?").run(f.seed.chatId);
+  expect(f.runner.inspect(f.seed.invocationA)).toMatchObject({
+    available: false,
+    reason: 'replay_host_unsupported',
+    message: 'Replay currently supports Telegram-hosted invocations only',
+  });
+  await expect(f.run()).rejects.toMatchObject({ code: 'replay_host_unsupported', status: 409 });
+  expect(f.faux.state.callCount).toBe(0);
+});
+
+test('a finished Discord invocation is refused with replay_host_unsupported, not rebuilt as a Telegram scene', async () => {
+  const f = await fixture();
+  // Discord is a known, config-backed host with a bound transport, but the
+  // replay's scene rebuild and synthetic sends are written for Telegram.
   f.store.db.prepare("UPDATE chats SET host_kind = 'discord' WHERE id = ?").run(f.seed.chatId);
   expect(f.runner.inspect(f.seed.invocationA)).toMatchObject({
     available: false,

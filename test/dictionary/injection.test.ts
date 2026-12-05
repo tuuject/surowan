@@ -23,6 +23,7 @@ test('injection renders untrusted entries with id+revision tags and trims to bud
       definition: '昵称',
       aliases: ['塑料'],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
@@ -59,6 +60,7 @@ test('untrusted Telegram text cannot forge a dictionary tag or block envelope', 
       definition: malicious,
       aliases: [],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
@@ -105,6 +107,7 @@ test('automatic injection follows the mode, dedupes against the retained context
       definition: '昵称',
       aliases: [],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
@@ -120,6 +123,7 @@ test('automatic injection follows the mode, dedupes against the retained context
       definition: '不在本批消息里',
       aliases: [],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
@@ -138,7 +142,7 @@ test('automatic injection follows the mode, dedupes against the retained context
     // An update refreshes the version, so the new revision is injected.
     dictionary.update(
       entry.id,
-      { term: '碗', definition: '新的解释', aliases: [], scope: 'global', chatId: null, enabled: true },
+      { term: '碗', definition: '新的解释', aliases: [], scope: 'global', hostKind: null, chatId: null, enabled: true },
       entry.revision,
     );
     const refreshed = renderInvocationContext(store, withMode('on_demand'), invocationId, {
@@ -151,7 +155,15 @@ test('automatic injection follows the mode, dedupes against the retained context
     // A disabled entry is never injected.
     dictionary.update(
       entry.id,
-      { term: '碗', definition: '新的解释', aliases: [], scope: 'global', chatId: null, enabled: false },
+      {
+        term: '碗',
+        definition: '新的解释',
+        aliases: [],
+        scope: 'global',
+        hostKind: null,
+        chatId: null,
+        enabled: false,
+      },
       '2',
     );
     const disabled = renderInvocationContext(store, withMode('aggressive'), invocationId, { injectors });
@@ -222,7 +234,15 @@ test.each([
     store.db.prepare("UPDATE invocations SET state = 'completed'").run();
     const dictionary = new DictionaryStore(store.orm);
     const create = (term: string, aliases: string[] = []) =>
-      dictionary.create({ term, aliases, definition: term, scope: 'global', chatId: null, enabled: true });
+      dictionary.create({
+        term,
+        aliases,
+        definition: term,
+        scope: 'global',
+        hostKind: null,
+        chatId: null,
+        enabled: true,
+      });
     const term = create('塑料碗');
     const alias = create('昵称', ['塑料碗']);
     const target = create('targetonly');

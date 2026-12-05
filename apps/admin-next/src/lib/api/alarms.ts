@@ -1,7 +1,10 @@
+import type { HostKind } from '../host.ts';
 import { call, type ListFilters, listPath, type Page } from './core.ts';
 
 export interface AlarmChatSummary {
-  readonly telegram_chat_id: string;
+  readonly host_kind: HostKind;
+  readonly telegram_chat_id: string | null;
+  readonly host_chat_id: string;
   readonly type: string;
   readonly title: string | null;
   readonly message_thread_id: string;

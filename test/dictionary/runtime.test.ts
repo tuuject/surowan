@@ -216,6 +216,7 @@ describe('dictionary runtime lifecycle', () => {
         definition: '群内对 Bot 的昵称',
         aliases: [],
         scope: 'global',
+        hostKind: null,
         chatId: null,
         enabled: true,
       });
@@ -250,7 +251,15 @@ describe('dictionary runtime lifecycle', () => {
       // An update advances the revision, so the new version is injectable again.
       const updated = dictionary.update(
         entry.id,
-        { term: '碗', definition: '更新后的解释', aliases: [], scope: 'global', chatId: null, enabled: true },
+        {
+          term: '碗',
+          definition: '更新后的解释',
+          aliases: [],
+          scope: 'global',
+          hostKind: null,
+          chatId: null,
+          enabled: true,
+        },
         entry.revision,
       );
       expect(updated.revision).toBe('2');
@@ -318,6 +327,7 @@ describe('dictionary runtime lifecycle', () => {
         definition: 'Bot 的昵称',
         aliases: [],
         scope: 'global',
+        hostKind: null,
         chatId: null,
         enabled: false,
       });
@@ -327,7 +337,15 @@ describe('dictionary runtime lifecycle', () => {
 
       dictionary.update(
         entry.id,
-        { term: '塑料碗', definition: 'Bot 的昵称', aliases: [], scope: 'global', chatId: null, enabled: true },
+        {
+          term: '塑料碗',
+          definition: 'Bot 的昵称',
+          aliases: [],
+          scope: 'global',
+          hostKind: null,
+          chatId: null,
+          enabled: true,
+        },
         entry.revision,
       );
       await runBatch(f, runtime, f.configStore.beginInvocation(), 2, 11, 'again');
@@ -355,6 +373,7 @@ describe('dictionary runtime lifecycle', () => {
         definition: '带希腊字母钙',
         aliases: [],
         scope: 'global',
+        hostKind: null,
         chatId: null,
         enabled: true,
       });
@@ -372,6 +391,7 @@ describe('dictionary runtime lifecycle', () => {
         definition: '带空格的片',
         aliases: [],
         scope: 'global',
+        hostKind: null,
         chatId: null,
         enabled: true,
       });

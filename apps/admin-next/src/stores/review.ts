@@ -93,7 +93,11 @@ function sanitizeReviewedInvocation(idKey: string, raw: unknown): ReviewedInvoca
     return null;
   }
   const chatLabel = typeof raw.chatLabel === 'string' && raw.chatLabel.length > 0 ? raw.chatLabel : id;
-  const hostKind = raw.hostKind === 'playground' ? 'playground' : 'telegram';
+  // A draft always records the host it was taken on; one that does not is malformed, not Telegram's.
+  const hostKind = typeof raw.hostKind === 'string' && raw.hostKind.length > 0 ? raw.hostKind : null;
+  if (hostKind === null) {
+    return null;
+  }
   const chatRef = typeof raw.chatRef === 'string' && raw.chatRef.length > 0 ? raw.chatRef : null;
   const topicId = typeof raw.topicId === 'number' && Number.isFinite(raw.topicId) ? raw.topicId : 0;
   const createdAt = typeof raw.createdAt === 'string' ? raw.createdAt : '';

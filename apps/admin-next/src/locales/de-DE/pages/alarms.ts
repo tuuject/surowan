@@ -9,7 +9,7 @@ export const alarms: Catalog<typeof alarmsEn> = {
   labelAlarmId: 'Alarm-ID',
   labelConversationId: 'Konversations-ID',
   labelScheduledUtc: 'Geplant (UTC)',
-  labelTelegramChat: 'Telegram-Chat / Thread',
+  labelChat: 'Chat / Thread',
   labelTargetUserId: 'Ziel-Benutzer-ID',
   labelSummary: 'Zusammenfassung',
   labelCreated: 'Erstellt',

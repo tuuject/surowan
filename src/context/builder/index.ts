@@ -1,14 +1,13 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { CAPABILITIES_PROMPT, CORE_AGENT_PROTOCOL } from '../../platform/agent-protocol.ts';
 import { type AgentPromptLayers, composeAgentPrompt } from '../../platform/agent-prompt.ts';
 import { configuredModel, type RawConfig } from '../../platform/config/index.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
+import { hostPromptLayers, hostSkillIndex } from '../../platform/host-prompts.ts';
 import { parseHostKind, type HostKind } from '../../platform/im-host/identity.ts';
 import type { CompletionContext, DirectImage, VisibleSender } from '../../platform/invocation-context.ts';
 import { resolveInvocationPolicy, type InvocationPolicy } from '../../platform/invocation-policy.ts';
 import type { PromptTemplateModel, PromptTemplateValues } from '../../platform/prompt-template.ts';
-import { PRODUCT_KNOWLEDGE_INDEX } from '../../platform/product-knowledge.ts';
 import { renderSkillIndexPrompt, type SystemSkill } from '../../platform/system-resources.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { LongTaskService } from '../../store/long-tasks/index.ts';
@@ -210,6 +209,8 @@ export class ContextBuilder {
       vision: { provider: vision?.provider ?? '', model: vision?.model ?? '' },
       timezone: identity.timezone,
     };
+    // The shared layers as this host reads them; Telegram and Playground read them untouched.
+    const hostPrompts = hostPromptLayers(identity.hostKind);
     const conversationMode =
       identity.chatType === 'private' ? 'Conversation mode: private chat.' : 'Conversation mode: group chat.';
     const directImages = supportsImages && options?.imageInput !== 'on_demand';
@@ -231,13 +232,15 @@ export class ContextBuilder {
     // to the sticker catalog's presence restarts each Conversation Context on its
     // next invocation. Scene tests reuse the same current layers, with only the
     // global/group templates replaceable.
-    const skillIndex = options?.skillFilter === undefined ? this.#skills : this.#skills.filter(options.skillFilter);
+    // The index as this host reads it: a skill the host words differently is listed with its wording.
+    const hostSkills = hostSkillIndex(this.#skills, identity.hostKind);
+    const skillIndex = options?.skillFilter === undefined ? hostSkills : hostSkills.filter(options.skillFilter);
     const promptLayers: AgentPromptLayers = {
       prefix: [
-        CORE_AGENT_PROTOCOL,
+        hostPrompts.core,
         conversationMode,
-        PRODUCT_KNOWLEDGE_INDEX,
-        CAPABILITIES_PROMPT,
+        hostPrompts.productKnowledge,
+        hostPrompts.capabilities,
         renderSkillIndexPrompt(skillIndex),
         imageHandling,
         stickerCatalogHandling,
@@ -292,7 +295,8 @@ export class ContextBuilder {
     const senders = new Map<string, VisibleSender>();
     for (const snapshot of parseSnapshotLines(text)) {
       const sender = snapshot.sender;
-      if (sender.id === null) {
+      // A bot is shown in the batch but is never someone the model may address, as when the run rendered it.
+      if (sender.id === null || snapshot.bot === true) {
         continue;
       }
       senders.set(sender.id, {

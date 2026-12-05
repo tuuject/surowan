@@ -8,6 +8,7 @@ import { sizes } from '@tuuject/koi-tokens/dimensions';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
+  ChatLabel,
   type ColumnSpec,
   ConfirmDialog,
   ListPageHeader,
@@ -20,7 +21,8 @@ import {
 } from '@/components/business';
 import { ForwardIcon } from '@/components/icons';
 import { AppLink } from '@/components/router-links';
-import { TelegramStatusBadge, TelegramStatusReason, telegramBotLabel } from '@/components/telegram/telegram-status.tsx';
+import { DiscordOverviewRow } from '@/components/discord/overview-row.tsx';
+import { botLabel, ConnectionStatusBadge, TelegramStatusReason } from '@/components/telegram/telegram-status.tsx';
 import { WarningCard } from '@/components/warnings/warning-card';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
 import type { InvocationListItem } from '@/lib/api/invocations.ts';
@@ -30,6 +32,7 @@ import type { EventWarning } from '@/lib/api/warnings.ts';
 import { markWarningRead } from '@/lib/api/warnings.ts';
 import { errorMessage } from '@/lib/errors';
 import { formatNumber, formatTime } from '@/lib/format';
+import { hostChatKey } from '@/lib/host';
 import { overviewQuery, telegramQuery, warningsSummaryQuery } from '@/lib/queries';
 import { toast } from '@/lib/toast.ts';
 
@@ -179,8 +182,8 @@ export default function OverviewPage(): ReactElement {
       title: t('invocations.invocations.columns.chat'),
       render: (row) => (
         <div className={css({ minWidth: '0' })}>
-          <div dir="auto" className={css({ truncate: true })}>
-            {row.chat.title ?? <TechText>{row.chat.telegram_chat_id ?? row.chat.room_id}</TechText>}
+          <div className={css({ truncate: true })}>
+            <ChatLabel chat={row.chat} />
           </div>
           {/* The type line is one word ("supergroup"): truncate it like the title above instead of
               letting the narrow card push it into the next column. */}
@@ -308,8 +311,9 @@ export default function OverviewPage(): ReactElement {
             rowKey={(row) => row.id}
             loading={recent.isPending}
             skeletonRows={5}
-            // Wide enough for the longest translated state badge next to a readable chat column.
-            minWidth={680}
+            // The five fixed columns take 624px; what is left is the chat column, which has to hold a
+            // host tag and a title, so a narrow card scrolls the table sideways instead of clipping it.
+            minWidth={840}
             emptyText={t('common.noRecords')}
           />
         )}
@@ -402,14 +406,15 @@ export default function OverviewPage(): ReactElement {
                   </span>
                 ) : (
                   <div className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2' })}>
-                    <TelegramStatusBadge state={telegram.data.status} />
+                    <ConnectionStatusBadge state={telegram.data.status} />
                     <TelegramStatusReason state={telegram.data.status} />
                     {telegram.data.status.bot === undefined ? null : (
-                      <MonoValue value={telegramBotLabel(telegram.data.status.bot)} />
+                      <MonoValue value={botLabel(telegram.data.status.bot)} />
                     )}
                   </div>
                 )}
               </dd>
+              <DiscordOverviewRow />
               <dt className={css({ color: 'text-muted', whiteSpace: 'nowrap' })}>{t('pages.overview.adminPauses')}</dt>
               <dd className={css({ margin: '0', minWidth: '0' })}>
                 {data.runtime_status.paused_chats.length === 0 ? (
@@ -417,9 +422,14 @@ export default function OverviewPage(): ReactElement {
                 ) : (
                   <ul className={css({ display: 'flex', flexDirection: 'column', gap: '2' })}>
                     {data.runtime_status.paused_chats.map((chat) => (
-                      <li key={chat.telegram_chat_id}>
+                      <li key={hostChatKey(chat)}>
                         <div>
-                          {chat.title ?? (chat.username === null ? chat.telegram_chat_id : `@${chat.username}`)}
+                          <ChatLabel
+                            chat={{
+                              ...chat,
+                              title: chat.title ?? (chat.username === null ? null : `@${chat.username}`),
+                            }}
+                          />
                         </div>
                         <div className={css({ textStyle: 'small', color: 'text-muted' })}>
                           <Trans

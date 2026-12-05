@@ -52,9 +52,9 @@ export function meteredTokens(usage: {
 export function readDailyTokenBudget(
   orm: Orm,
   maxTokens: number,
-  options: { readonly scope?: BudgetScope; readonly now?: Date } = {},
+  options: { readonly scope: BudgetScope; readonly now?: Date },
 ): DailyTokenBudget {
-  const scope = options.scope ?? 'chat';
+  const { scope } = options;
   const now = options.now ?? new Date();
   const row = orm
     .all<{ amount: bigint }>(

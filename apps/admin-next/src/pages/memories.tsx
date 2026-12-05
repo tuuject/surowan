@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import {
   ChatFilter,
   ConfirmDialog,
+  HostSelectField,
   ListPageHeader,
   ListSearchForm,
   QuerySelectField,
@@ -16,6 +17,7 @@ import {
 import type { MemoryDraft, MemoryEntry, MemoryUpdate } from '@/lib/api/memories.ts';
 import { createMemory, deleteMemory, updateMemory } from '@/lib/api/memories.ts';
 import { errorMessage } from '@/lib/errors';
+import { parseChatRefValue } from '@/lib/host';
 import { chatQuery, optionalQuery, useListQuery } from '@/lib/list-query';
 import { daysToTtlSeconds, editTtlDays, editTtlSeconds } from '@/lib/memory-ttl';
 import { memoriesQuery } from '@/lib/queries';
@@ -25,14 +27,17 @@ import { MemoryFormDialog, MemoryViewDialog } from './memories-dialogs.tsx';
 import { EMPTY_FORM, type MemoryFormErrors, type MemoryFormValues, validateMemoryForm } from './memories-form.ts';
 import { MEMORY_STATES, STATE_LABEL_KEYS } from './memories-status.tsx';
 
-const EMPTY_FILTERS = { state: '', chat: '' };
+const EMPTY_FILTERS = { state: '', chat: '', host: '' };
 
 export default function MemoriesPage(): ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const query = useListQuery(EMPTY_FILTERS);
-  const { state, chat } = query.value;
-  const filters = useMemo(() => ({ state: optionalQuery(state), chat: chatQuery(chat) }), [state, chat]);
+  const { state, chat, host } = query.value;
+  const filters = useMemo(
+    () => ({ state: optionalQuery(state), chat: chatQuery(chat, host), host: optionalQuery(host) }),
+    [state, chat, host],
+  );
 
   // Each dialog keeps `open` apart from the data it shows, so closing never blanks it mid-fade.
   const [formOpen, setFormOpen] = useState(false);
@@ -52,19 +57,29 @@ export default function MemoriesPage(): ReactElement {
   const create = useMutation({
     mutationFn: (values: MemoryFormValues) => {
       const ttlSeconds = daysToTtlSeconds(values.ttl_days.trim().length === 0 ? undefined : Number(values.ttl_days));
+      // The form carries the chat as one `host:id` value, so a Discord channel and a Telegram chat of the same digits differ.
+      const target = parseChatRefValue(values.chat_id);
       const draft: MemoryDraft = {
-        chat_id: values.chat_id,
+        ...(target === null ? {} : { host_kind: target.host }),
+        chat_id: target === null ? values.chat_id : target.chat,
         summary: values.summary.trim(),
         detail: values.detail,
         ...(ttlSeconds === undefined ? {} : { ttl_seconds: ttlSeconds }),
       };
       return createMemory(draft);
     },
-    onSuccess: () => {
+    onSuccess: (entry) => {
       setFormOpen(false);
       toast.success(t('pages.memories.memoCreated'));
       invalidateMemories();
       setCreated((count) => count + 1);
+      // The list shows one platform at a time: follow the memo to its platform, or it would be saved
+      // out of sight. The state and chat filters were chosen for the other platform's list and could
+      // hide the new memo there too, so they start over with the switch.
+      const memoHost = entry.chat.host_kind === 'telegram' ? '' : entry.chat.host_kind;
+      if (memoHost !== (host === 'telegram' ? '' : host)) {
+        query.apply({ ...query.value, host: memoHost, chat: '', state: '' });
+      }
     },
     onError: () => {
       // Dialog stays open; the inline error shows why and the input is kept.
@@ -149,7 +164,8 @@ export default function MemoriesPage(): ReactElement {
       <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply}>
         {({ draft, change }) => (
           <>
-            <ChatFilter value={draft.chat} onChange={(chat) => change({ chat })} />
+            <HostSelectField value={draft.host} onChange={(host) => change({ host, chat: '' })} />
+            <ChatFilter value={draft.chat} host={draft.host} onChange={(chat) => change({ chat })} />
             <QuerySelectField
               label={t('pages.memories.filterState')}
               value={draft.state}
@@ -188,6 +204,7 @@ export default function MemoriesPage(): ReactElement {
         errors={formErrors}
         pending={submitting.isPending}
         error={submitting.isError ? submitting.error : null}
+        host={host}
         onOpenChange={setFormOpen}
         onChange={(patch) => setFormValues((previous) => ({ ...previous, ...patch }))}
         onSubmit={() => {

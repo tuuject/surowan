@@ -1,3 +1,5 @@
+import type { HostKind } from '../host.ts';
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -45,7 +47,11 @@ export interface Page<T> {
 }
 
 export interface ChatSummary {
-  readonly telegram_chat_id: string;
+  readonly host_kind: HostKind;
+  /** The Telegram chat id; `null` on every other host. */
+  readonly telegram_chat_id: string | null;
+  /** The id the chat's own host knows it by, as a decimal string. */
+  readonly host_chat_id: string | null;
   readonly type: string;
   readonly title: string | null;
   readonly username?: string | null;

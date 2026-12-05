@@ -15,7 +15,6 @@ export const recurringAlarms: Catalog<typeof recurringAlarmsEn> = {
   colEnabled: 'Aktiviert',
   colLast: 'Letzte Ausführung',
   colAction: 'Aktionen',
-  roomLabel: 'Raum: {{title}}',
   topicLabel: 'Topic {{id}}',
   edit: 'Bearbeiten',
   runNow: 'Jetzt ausführen',

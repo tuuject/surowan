@@ -5,7 +5,7 @@ description: 把试好的人设带进 Telegram：建 Bot、存 Token、让它看
 
 # 你的第一只 Bot
 
-这一页把前面试好的人设接进真实平台。真实平台目前只有 Telegram。
+这一页把前面试好的人设接进 Telegram。要接 Discord，见 [Discord 配置](../configuration/discord.md)。
 
 **前提**：面板能登录、主模型能正常回复、人格已经保存。没试过虚拟群聊也没关系，但模型必须可用，详见[接入和更换模型](models.md)。
 

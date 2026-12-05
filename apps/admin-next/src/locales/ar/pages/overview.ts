@@ -45,6 +45,7 @@ export const overview: CompleteCatalog<typeof overviewEn> = {
   wakeNow: 'إيقاظ الآن',
   fieldState: 'الحالة',
   fieldTelegram: 'Telegram',
+  fieldDiscord: 'Discord',
   sleepUntil: 'حتى <time>{{time}}</time>',
   adminPauses: 'إيقاف مؤقت من المشرفين',
   none: 'لا شيء',

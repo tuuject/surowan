@@ -30,12 +30,30 @@ export const ParticipationWindowSchema = Type.Object(
 // this file. An empty list is meaningful: no scheduled periods means the chat is
 // reachable only through a trigger, and no keywords means only mentions and
 // replies trigger it.
+const ParticipationSharedFields = {
+  active_windows: Type.Optional(Type.Array(ParticipationWindowSchema)),
+  trigger_keywords: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { uniqueItems: true })),
+  attention_window_seconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 86_400 })),
+};
+
+/** Telegram's participation: `ask_only` limits the Chat to `/ask`; `at_only` is not a Telegram field. */
 export const ParticipationSchema = Type.Object(
   {
     ask_only: Type.Optional(Type.Boolean()),
-    active_windows: Type.Optional(Type.Array(ParticipationWindowSchema)),
-    trigger_keywords: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { uniqueItems: true })),
-    attention_window_seconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 86_400 })),
+    ...ParticipationSharedFields,
+  },
+  Strict,
+);
+
+/**
+ * Discord's participation: the schedule, keyword and attention fields are the
+ * same, but there is no `/ask` here, so the explicit trigger is an @mention of
+ * the bot and the switch is `at_only`. `ask_only` is not a Discord field.
+ */
+export const DiscordParticipationSchema = Type.Object(
+  {
+    at_only: Type.Optional(Type.Boolean()),
+    ...ParticipationSharedFields,
   },
   Strict,
 );
@@ -341,6 +359,37 @@ export const ChatMcpBindingSchema = Type.Object(
       Type.Union([Type.Literal('*'), Type.Array(Type.String({ minLength: 1 }), { uniqueItems: true })]),
     ),
     tool_policies: Type.Optional(Type.Array(ToolPolicySchema)),
+  },
+  Strict,
+);
+
+/**
+ * A Discord ID is a Snowflake: a decimal string, because a JSONC number
+ * literal would lose precision above 2^53 before the schema ever saw it. The
+ * length bounds fit every Snowflake issued since 2015; the cap at the signed
+ * 64-bit maximum the store can hold is a semantic rule in `semantics.ts`.
+ */
+export const DISCORD_ID_PATTERN = '^[1-9][0-9]{16,19}$';
+export const DiscordIdSchema = Type.String({ pattern: DISCORD_ID_PATTERN });
+
+/**
+ * One configured Discord channel. The Telegram-only fields (`topic_ids`,
+ * `proactive_reply`, `decision_gate`) do not exist here: Phase 1 has no
+ * threads, and neither proactive replies nor the entry gate run on Discord.
+ */
+export const DiscordChatSchema = Type.Object(
+  {
+    id: DiscordIdSchema,
+    ignored_user_ids: Type.Optional(Type.Array(DiscordIdSchema, { uniqueItems: true })),
+    timezone: Type.Optional(Type.String({ minLength: 1 })),
+    instructions_file: Type.Optional(Type.String({ minLength: 1 })),
+    group_memory: Type.Optional(GroupMemorySchema),
+    participation: Type.Optional(DiscordParticipationSchema),
+    dictionary_injection_mode: Type.Optional(DictionaryInjectionModeSchema),
+    mcp: Type.Optional(Type.Array(ChatMcpBindingSchema)),
+    provider: Type.Optional(Type.String({ minLength: 1 })),
+    model: Type.Optional(Type.String({ minLength: 1 })),
+    thinking_level: Type.Optional(ThinkingLevelSchema),
   },
   Strict,
 );

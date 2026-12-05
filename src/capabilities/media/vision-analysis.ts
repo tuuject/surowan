@@ -21,6 +21,7 @@ import { defaultVisionThinkingLevel } from '../../platform/thinking-levels.ts';
 import { applyToolSchemaKeywords } from '../../platform/tool-schema.ts';
 import { dailyUsage, mediaAnalyses, modelCalls } from '../../store/schema/index.ts';
 import { isDailyTokenBudgetReached, meteredTokens, readDailyTokenBudget } from '../../store/sleep.ts';
+import { mediaTooLargeText } from './download.ts';
 import { MAX_DOWNLOAD_BYTES } from './image.ts';
 import { createWorkDirectory, type MediaImageInputDeps, prepareRowImage, type RowImageSource } from './image-input.ts';
 
@@ -109,7 +110,7 @@ async function analyze(
   signal: AbortSignal,
 ): Promise<string> {
   if (media.fileSize !== null && media.fileSize > BigInt(MAX_DOWNLOAD_BYTES)) {
-    throw new Error('Telegram media exceeds 20 MB');
+    throw new Error(mediaTooLargeText(media.hostKind));
   }
   if (
     scope.kind === 'chat' &&

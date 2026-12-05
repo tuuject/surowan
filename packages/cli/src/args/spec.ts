@@ -10,6 +10,7 @@ export const MIN_SIGNED_64 = -9_223_372_036_854_775_808n;
 export const DECIMAL_PATTERN = /^\d{1,19}$/;
 export const SIGNED_DECIMAL_PATTERN = /^-?\d{1,19}$/;
 export const STATE_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
+export const HOST_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/;
 export const TIMEOUT_PATTERN = /^\d{1,8}$/;
 
 /** `YYYY-MM-DD[ |T]HH:mm[:ss[.1-3f]][Z|±HH:mm]`; the offset is optional. */

@@ -161,6 +161,19 @@ surowan-utils decision-gate decisions --chat <会话 ID> --limit 50
 
 **废弃字段**不再有任何效果，`check-config` 的 `warnings` 会列出路径，**警告**页同时给出 `config_fields_deprecated`。需要清理的有：`agent.memory_ttl_warning_days`、`agent.send_empty_text_fallback_enabled`（改用 `agent.send_empty_text_strategy` 的 `random_text`）、`vision.background_sticker_concurrency`，以及 `mcp.servers[].required`。
 
+## Discord：连接与沉默
+
+面板的 **Discord** 页与概览页显示连接状态，状态不对时「警告」页会出现 `discord_network_error` 或 `discord_config_error`。按状态处理：
+
+- **配置错误，`intent_missing`**：Message Content Intent 没打开。到 Developer Portal 的 **Bot → Privileged Gateway Intents** 里打开，再在 **Discord** 页重新保存一次 Token。
+- **配置错误，`unauthorized`**：Discord 拒绝了 Token。在 Developer Portal 重置 Token，再保存新的。
+- **配置错误，`token_unreadable`**：Token 的 SecretRef 取不到值，处理方式同上文「密钥读不出来」。
+- **网络异常**：连不上 Discord，Bot 会自己重试。
+- **已连接但不回复**：依次确认频道 ID 以字符串写在 `discord.chats` 里；Bot 在该频道有 View Channel、Send Messages 与 Read Message History 权限；开了 `at_only` 时消息有没有 @ Bot；只有命令不工作时，应用的 Interactions Endpoint URL 是否为空。`doctor` 会报告应用、Message Content intent 与这些提示。
+- 同一个 Token 开了两个实例时，两个都会回复，Discord 不会报冲突。
+
+命令的回复与排错见 [Discord 命令](../developer/discord-commands.md)。
+
 ## Bot 不回复
 
 按顺序过一遍，前一步成立就不用看后面：

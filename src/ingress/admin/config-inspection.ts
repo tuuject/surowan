@@ -1,9 +1,8 @@
-import type { DecisionGateConfig, RawConfig } from '../../platform/config/index.ts';
+import { type DecisionGateConfig, type RawConfig, resolveChatConfig } from '../../platform/config/index.ts';
 import type { ConfigController } from '../../platform/config/write.ts';
 import { stripHtmlComments } from '../../platform/prompt-markdown.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
-import { configuredTelegramChat } from './chat-ref.ts';
 import type { Orm } from '../../store/store.ts';
 import { hashPromptContent } from '../../store/prompt-versions.ts';
 import { AdminQueryError } from './audit/shared.ts';
@@ -128,6 +127,31 @@ export function configurationView(config: RawConfig) {
       admins: config.telegram.admins?.map((id) => BigInt(id).toString()),
       sticker_sets: config.telegram.sticker_sets,
     },
+    // Only a deployment that uses Discord has a section to show, so a Telegram-only
+    // deployment's view is exactly what it was. The token is a SecretRef: whether one
+    // is set is the panel's `/discord`, never this projection. Ids stay decimal strings.
+    discord:
+      config.discord.token === undefined && config.discord.chats.length === 0
+        ? undefined
+        : {
+            process_bot_messages: config.discord.process_bot_messages,
+            mention_typing_enabled: config.discord.mention_typing_enabled,
+            bucket_window_seconds: config.discord.bucket_window_seconds,
+            bucket_max_seconds: config.discord.bucket_max_seconds,
+            bucket_bump_seconds: config.discord.bucket_bump_seconds,
+            participation: config.discord.participation,
+            chats: config.discord.chats.map((chat) => ({
+              id: chat.id,
+              ignored_user_ids: chat.ignored_user_ids,
+              timezone: chat.timezone,
+              participation: chat.participation,
+              provider: chat.provider,
+              model: chat.model,
+              thinking_level: chat.thinking_level,
+              group_prompt_configured: stripHtmlComments(chat.instructions).length > 0,
+            })),
+            admins: config.discord.admins,
+          },
     providers: providerView.providers,
     agent: {
       provider: config.agent.provider,
@@ -202,7 +226,10 @@ export function configuredPromptView(config: RawConfig, orm: Orm, scope: 'global
       core_read_only: true,
     };
   }
-  const chat = chatId === undefined ? undefined : configuredTelegramChat(config, orm, chatId);
+  // A group prompt's version history is keyed by the chat id alone, so the prompt surface
+  // is Telegram's: a Discord channel's group prompt is its `instructions_file`.
+  const chat =
+    chatId === undefined ? undefined : resolveChatConfig(config, orm, { hostKind: 'telegram', hostChatId: chatId });
   if (chat === undefined) {
     throw new AdminQueryError('chat_unconfigured', 'The requested chat is not configured', 404);
   }

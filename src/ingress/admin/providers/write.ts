@@ -11,12 +11,14 @@ import {
   isSupportedProviderApi,
   SUPPORTED_PROVIDER_APIS,
 } from '../../../platform/builtin-providers.ts';
-import type {
-  FileChat,
-  ModelFileConfig,
-  ProviderApi,
-  SecretRef,
-  ThinkingLevelConfig,
+import {
+  allConfiguredChats,
+  type DiscordFileChat,
+  type FileChat,
+  type ModelFileConfig,
+  type ProviderApi,
+  type SecretRef,
+  type ThinkingLevelConfig,
 } from '../../../platform/config/index.ts';
 
 import { resolveVisionSection } from '../../../platform/config/resolve.ts';
@@ -290,10 +292,19 @@ export async function updateProvider(
  * for a restart, so the running Chat still needs its model; without it the delete
  * would be written and only then rejected by the candidate check.
  */
-function referencingChats(context: ProviderWriteContext): readonly Pick<FileChat, 'provider' | 'model'>[] {
-  const fileChats = context.file.telegram?.chats ?? [];
-  const saved = new Set(fileChats.map((chat) => chat.id));
-  return [...fileChats, ...context.snapshot.config.telegram.chats.filter((chat) => !saved.has(chat.id))];
+function referencingChats(
+  context: ProviderWriteContext,
+): readonly Pick<FileChat | DiscordFileChat, 'provider' | 'model'>[] {
+  // Every host's chats: a Discord channel's override pins its model just as a Telegram chat's does.
+  const fileChats = [...(context.file.telegram?.chats ?? []), ...(context.file.discord?.chats ?? [])];
+  // An id is a number in Telegram's section and a string in Discord's, so the two never match each other.
+  const saved = new Set<number | string>(fileChats.map((chat) => chat.id));
+  return [
+    ...fileChats,
+    ...allConfiguredChats(context.snapshot.config)
+      .map((entry) => entry.chat)
+      .filter((chat) => !saved.has(chat.id)),
+  ];
 }
 
 export function deleteProvider(context: ProviderWriteContext, alias: string): ConfigEdit[] {

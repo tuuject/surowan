@@ -14,6 +14,7 @@ const ISOLATED_FILES = [
   'test/admin/invocation-media-failures.test.ts',
   'test/admin/invocation-media-read-window.test.ts',
   'test/image/startup.test.ts',
+  'test/media/bounded-body.test.ts',
   'test/media/image.test.ts',
   'test/memo/blobs.test.ts',
   'test/memo/image.test.ts',

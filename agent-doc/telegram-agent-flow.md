@@ -1,5 +1,7 @@
 # Telegram 与 Agent 流程
 
+本页的 Bucket、Invocation、Context、`send` 管线、群聊记忆与预算等机制是宿主中立的，Discord 与 Telegram 共用同一套实现；入库边缘、命令、投递与媒体里 Telegram 特有的部分（grammY、Update、Topic、`/ask`、Sticker、入场闸门、主动回复）不适用于 Discord，它自己的差异集中写在 [discord-host.md](discord-host.md)。
+
 ## 接收边界
 
 服务使用 grammY long polling，只订阅：
@@ -256,6 +258,8 @@ ask_only 为 true 时改为：participation 放行 = 本条是 eligibleHuman 的
 - 启动追赶同样过闸门：追赶 Bucket 只在处于时段内或窗口未过期时创建，否则记为 `skipped_budget`/`participation_gated`。追赶期间收到的命中消息同样会刷新窗口，因此停机期间被 @ 不会丢。
 
 ### /ask 与 ask-only 参与模式
+
+Discord 没有 `/ask`，对应开关是 `at_only`：只有 @Bot 的消息（含开着 ping 的回复）能开桶，其余语义照搬下文的 ask-only，见 [discord-host.md](discord-host.md#参与闸门与-at_only)。
 
 `participation.ask_only`（默认值、全局与 Chat 的覆盖关系见 [configuration.md](configuration.md#定时活跃participation)）为 true 时覆盖时段、关键词与注意力窗口，私聊不受影响：普通消息照常入库与整理记忆，但不创建或加入 Bucket；只有 eligibleHuman 的新 `/ask` 入桶，不记录注意力。新桶存 0/0/0 且不 adopt Bot 消息；已有 collecting 桶可合入多条 ask，attach/defer 不变。
 
@@ -659,6 +663,8 @@ Sticker 视觉元数据通过严格 Tool Call 返回：中文描述、情绪、�
 注入批次里的 `<sticker_catalog>` 每个 Set 一行：`<sticker_set alias="…" note="…">id:emoji …</sticker_set>`。`alias` 与 `note` 由运营者写入，Core Protocol 声明它们可信，`id:emoji` 来自 Telegram 仍不可信；所有值经 XML 转义，备注折成一行，因此无法提前结束块或伪造标签行。目录内容与 transcript 已携带的最新目录不同时才重新渲染，所以改昵称或备注会在下一批注入时生效。目录 ID 与 Telegram file ID 都不能直接发送，`send` 只接受 `search_stickers` 返回的 capability；`execute.call` 的结果封套会在 `refs.sticker_ref` 中同时列出这些授权 token。
 
 ## Bot Commands
+
+以下是 Telegram 上的行为。Discord 的控制命令是 slash command（`INTERACTION_CREATE`），共用同一个命令目录与 `BotCommandService`，但识别、应答可见范围、注册方式与回复路径都不同，见 [discord-host.md](discord-host.md#bot-命令)；目录里的 `/ask` 与 `/allowlist` 只属于 Telegram。
 
 `/pause`、`/resume`、`/status`、`/model` 与 `/effort` 是 Chat 级控制命令，作用于发送命令的 Chat（含 Forum 全部 Topic），不按 Topic 隔离——`/model` 与 `/effort` 读写的就是该 Chat 的模型与思考强度覆盖，Topic 共用 Chat 设置。`/cut_topic` 与 `/rebuild_context` 是 Conversation 级命令：切点与 Context 重置都只作用于命令所在的 Topic。`/allowlist` 把命令所在的 Chat 追加进 `telegram.chats` 白名单。
 

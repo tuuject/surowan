@@ -25,20 +25,20 @@ node src/cli.ts check-config --config dev-data/config.jsonc
 
 ## 配置投影
 
-`config.jsonc` 的宿主段按 Host 分节（当前只有 `telegram` 段），文件形状不变；但 core 与业务层不直接读 `config.telegram`，一切访问经 `src/platform/config/projection.ts` 的访问器：
+`config.jsonc` 的宿主段按 Host 分节（当前有 `telegram` 与 `discord` 两段，Playground 没有文件段），文件形状不变；但 core 与业务层不直接读 `config.telegram` 或 `config.discord`，一切访问经 `src/platform/config/projection.ts` 的访问器：
 
 - `configuredChats` / `allConfiguredChats` / `mapConfiguredChats`：枚举或改写某个 Host 的文件 Chat 条目；`chatSource: 'room'` 的 Host（Playground）没有文件段，返回空表。
 - `hostIntakeSettings`：该 Host 的 intake 设置；room Host 拿到中立缺省，不继承别的 Host 的值。
-- `resolveChatConfig(config, orm, { hostKind, hostChatId })`：按宿主原生 ID 解析文件条目；Telegram 分支保留 `chat_migrations` 别名解析。旧的 `(config, orm, telegramChatId)` 签名已不存在。
+- `resolveChatConfig(config, orm, { hostKind, hostChatId })`：按宿主原生 ID 解析文件条目；Telegram 分支保留 `chat_migrations` 别名解析，Discord 没有迁移，直接按 `BigInt(entry.id) === hostChatId` 匹配。旧的 `(config, orm, telegramChatId)` 签名已不存在。
 - `storedChatsForConfig`：反查一个文件条目覆盖的已入库 `chats` 行。
 
 投影之外，`src/platform/im-host/identity.ts` 的 `identityConversation` 在构造会话引用时按同一规则选线上 ID：config Host 用 `hostChatId`（缺失即报错，不拿内部 ID 顶替），room Host 用内部 Chat ID。
 
-业务代码直接读 `config.telegram`（点访问、方括号或 `RawConfig['telegram']` 索引类型）会被 `test/config/host-projection-boundary.test.ts` 拒绝，allowlist 与理由以该测试为准。上下文分开携带 `internalChatId`（`chats.id` 主键）与 `hostChatId`（宿主原生 ID），房间没有后者；判断「是否同一个 Chat」一律用 `internalChatId`。
+业务代码直接读 `config.telegram` / `config.discord`（点访问、方括号或 `RawConfig['…']` 索引类型）会被 `test/config/host-projection-boundary.test.ts` 拒绝，allowlist 与理由以该测试为准。上下文分开携带 `internalChatId`（`chats.id` 主键）与 `hostChatId`（宿主原生 ID），房间没有后者；判断「是否同一个 Chat」一律用 `internalChatId`。
 
 ## 运行时配置热更新
 
-`serve` 启动时读取一次配置，但白名单字段可以在运行中应用：Admin Panel 的「Apply config file」按钮（`POST /api/config/apply`）、Models / Chats / Harness tuning / Telegram 页保存，以及 Telegram `/model`、`/effort`、`/allowlist`、`/ignoreme`、`/unignoreme` 都会重新读取 `config.jsonc` 并把白名单字段的变化发布到当前进程。没有文件系统 watcher——手改文件后必须显式应用才生效。
+`serve` 启动时读取一次配置，但白名单字段可以在运行中应用：Admin Panel 的「Apply config file」按钮（`POST /api/config/apply`）、Models / Chats / Harness tuning / Telegram / Discord 页保存，以及 Bot 命令 `/model`、`/effort`、`/ignoreme`、`/unignoreme`（Telegram 另有 `/allowlist`；Discord 上是同名 slash 命令）都会重新读取 `config.jsonc` 并把白名单字段的变化发布到当前进程。没有文件系统 watcher——手改文件后必须显式应用才生效。
 
 热更新白名单（`src/platform/config/diff-merge.ts` 是唯一定义处：`HOT_PATHS`、`HOT_PREFIXES`、按 Chat 的正则与 `OUTSIDE_SERVE_PATHS` 经 `classify` 分类；不经 `classify`、直接记为热的分支在 `diff.ts`（Chat 的新增与删除在 `mergeChats`，已有 Chat 的 `instructions_file`、`provider`/`model`/`thinking_level`、`ignored_user_ids`、`dictionary_injection_mode` 在 `mergeChat`，`agent.system_prompt_file` 在 `mergeSystemPromptFile`）与 `diff-providers.ts`（Provider）。未列出的字段一律按 restart 处理；新增字段默认 restart）：
 
@@ -70,6 +70,7 @@ node src/cli.ts check-config --config dev-data/config.jsonc
 | `image`（整段：存在性、`credentials`、`models` 及所有子字段） | 图片功能启停与配置都热应用：reload 重新解析 image SecretRef 并原子发布新的图片快照，下一次提交生效；进行中的生成继续用它开始时的凭据快照。段被剥离（结构不合法）或删除都等于禁用，Agent 与 Admin 同步失去图片工具与页面能力，不需要重启 |
 | `web_search`（整段：`enabled`、`engines`、`url_filters`） | 搜索能力与 Skill 的可见性、每次请求读取的配置都在下一次 Invocation / 下一次搜索调用生效。关闭整个功能或禁用所有引擎会立刻 abort 所有运行中的 Invocation（原因 `web_search_disabled`），接下来的消息用重建的 Context 开启新 Invocation；只禁用部分引擎不打断运行，运行中的 Invocation 请求已禁用引擎时由 Tool 通过 steer 提醒模型重新读取引擎列表。每次请求开始即冻结本次引擎、地址、密钥、条数与超时，进行中的请求不受后续修改影响 |
 | `telegram.token` | 整个 SecretRef 作为一个值比较（`diff.ts` 的 `mergeTelegram` 不逐个合并 `jar`/`env`/`command`）。token 的增删改、被引用 keychain 条目的轮换都热应用：每次应用都重新解析 token（`reload-apply.ts`），解析结果变化时交给 Telegram 连接管理器（`src/adapters/local-monolith/telegram/index.ts`）。换成新 token 时，管理器先停掉旧实例（收集中与排队的 Telegram Bucket 过期、排队的 Invocation 中止、运行中的 Invocation 被中断，原因 `telegram_stopped`），再用新 token 连接；`getMe` 遇到网络错误按指数退避重试（上限 60 秒），应用本身不等待连接结果。删除 token 或解析为空串即停用 Telegram，取不到值记为连接状态 `config_error`（`token_unreadable`）；两者都会停掉现有实例，但都不让本次应用失败 |
+| `discord.*` 的 `token`、`admins`、三个 Bucket 字段、`participation`、`chats` 的新增删除与按 Chat 字段 | 与 `telegram.*` 的同名字段共用同一张分类表，生命周期一致；逐字段矩阵见「Discord 段」 |
 | `retention.online_days` | `serve` 的周期保留清理在每次运行时读取当前发布的窗口；改动随下一次清理生效（启动时与每 24 小时各一次），`backup` 也读它 |
 
 `outside_serve` 字段（不算已应用也不算待重启）：`paths.backups` 与 `retention.backup_copies`，只由 `backup` 命令和迁移前备份轮换读取。`retention.warning_read_days` 由 `serve` 的警告清理读取，因此和 `retention` 的其它字段不同：它按普通 restart 字段处理，改动后需要重启才生效。
@@ -100,7 +101,7 @@ node src/cli.ts check-config --config dev-data/config.jsonc
 
 ## SecretRef
 
-Telegram Token、Provider API key、MCP Header/环境变量都使用同一 SecretRef：
+Telegram Token、Discord Token、Provider API key、MCP Header/环境变量都使用同一 SecretRef：
 
 ```jsonc
 [
@@ -113,7 +114,7 @@ Telegram Token、Provider API key、MCP Header/环境变量都使用同一 Secre
 ]
 ```
 
-`config.jsonc` 不接受明文字符串形式的 SecretRef：这样配置文件可以被阅读、比对、贴给别人或交给 agent 检查，而不会带出任何 Secret。`loadConfig` 遇到明文时直接报错，并列出还是明文的字段路径（`telegram.token`、`telegram.decision_gate.api_key`、`providers.<alias>.api_key` / `headers.*`、`mcp.servers[].env.*` / `headers.*`、`web_search.engines[].api_key`；以 `src/platform/config/validate.ts` 的 `plaintextSecrets` 为准）。仓库的 `.claude/settings.json` 用 `Read(**/key.json)` 拒绝 Claude Code 读取 keychain 文件；它只是 Claude Code 这一侧的护栏，管不到其他 agent 和进程，所以 AGENTS.md 里「不要读取 `key.json`」的约定仍然有效。
+`config.jsonc` 不接受明文字符串形式的 SecretRef：这样配置文件可以被阅读、比对、贴给别人或交给 agent 检查，而不会带出任何 Secret。`loadConfig` 遇到明文时直接报错，并列出还是明文的字段路径（`telegram.token`、`discord.token`、`telegram.decision_gate.api_key`、`providers.<alias>.api_key` / `headers.*`、`mcp.servers[].env.*` / `headers.*`、`web_search.engines[].api_key`；以 `src/platform/config/validate.ts` 的 `plaintextSecrets` 为准）。仓库的 `.claude/settings.json` 用 `Read(**/key.json)` 拒绝 Claude Code 读取 keychain 文件；它只是 Claude Code 这一侧的护栏，管不到其他 agent 和进程，所以 AGENTS.md 里「不要读取 `key.json`」的约定仍然有效。
 
 keychain（`src/platform/keychain.ts`）：
 
@@ -121,7 +122,7 @@ keychain（`src/platform/keychain.ts`）：
 - 旧版扁平格式（值全为非空字符串的对象）由 `serve`、`configure` 与 `doctor` 启动时一次性原地迁移（原子临时文件加 rename、`0600`、拒绝符号链接），条目名保留；其它读路径只认新格式，遇到旧格式报出可操作的错误。迁移是单向的：旧版本程序读不了迁移后的文件，也没有备份副本——原子 rename 保证读者只看到旧文件或完整的新文件。
 - 非 Windows 系统上文件必须是 `0600`，否则解析失败（与配置文件同一要求；Docker entrypoint 会顺手 `chmod`）。文件缺失、条目缺失、JSON 无效或权限不对都是 `SecretResolutionError`。reload 时报 `secret_unresolved` 并让整次应用失败的，只有应用期间解析的引用：需要重建的 Provider 与 image 凭据。Telegram token 解析失败只把连接状态记为 `config_error`（`token_unreadable`），应用照样成功；`decision_gate.api_key` 在每次决策时才解析，失败只记一条 `secret_unresolved` 决策行。错误信息只含路径和条目名，从不引用文件内容（JSON 解析错误本身会回显出错位置附近的文本）。
 - 每次 `resolve` 都重新读文件，所以面板刚写进去的条目下一次 reload 就能解析到。
-- 条目名稳定，轮换是在原条目上替换值（`replace`，保留 `created_at`），同一把密钥可以被多处共用。热应用除了比较 SecretRef，还比较被引用条目的值摘要（内存里的 SHA-256，不落盘、不进日志、不出现在任何 API 响应）：值变了，使用它的 Provider 连接就重建，被 MCP Server 使用的条目按热 MCP 路径重连对应 Server（与其字段变化同一套切换规则），下一次 Invocation 用新值；运行中的 Invocation 继续它启动时的快照。这套摘要只看 `jar` 引用，`env` / `command` 引用不参与值检测，检测本身不会执行外部命令。另有三处不靠摘要：Telegram token 与 image 凭据在每次应用时都完整解析（`command` 引用因此每次应用都会执行一次），解析结果变了就换 Telegram 连接（见热更新白名单的 `telegram.token` 一行）或发布新的图片快照；`decision_gate.api_key` 每次决策都重新解析，轮换在下一次决策生效。
+- 条目名稳定，轮换是在原条目上替换值（`replace`，保留 `created_at`），同一把密钥可以被多处共用。热应用除了比较 SecretRef，还比较被引用条目的值摘要（内存里的 SHA-256，不落盘、不进日志、不出现在任何 API 响应）：值变了，使用它的 Provider 连接就重建，被 MCP Server 使用的条目按热 MCP 路径重连对应 Server（与其字段变化同一套切换规则），下一次 Invocation 用新值；运行中的 Invocation 继续它启动时的快照。这套摘要只看 `jar` 引用，`env` / `command` 引用不参与值检测，检测本身不会执行外部命令。另有三处不靠摘要：Telegram 与 Discord 的 token 和 image 凭据在每次应用时都完整解析（`command` 引用因此每次应用都会执行一次），解析结果变了就换对应的连接（见热更新白名单的 `telegram.token` 一行与「Discord 段」）或发布新的图片快照；`decision_gate.api_key` 每次决策都重新解析，轮换在下一次决策生效。
 - 面板与 `configure` 录入时二选一：填新密钥（自动建条目，名字按使用处推导——Provider 别名、`<Provider 别名>-<header 名>`、`telegram`、`decision-gate`、`search-<engine id>`、`mcp-<alias>-<header 名>`、`<image 凭据名>`；重名依次加 `-2`、`-3`；指定的名字重名直接报冲突）或选用已有条目。在面板里填新密钥时，若该输入处当前指向的条目只被这一处使用，就在原条目上替换值（配置文件不变，走 keychain `replace` 加一次应用）；若还被别处使用，则新建条目并把这一处改指过去。`configure` 向导没有原地替换，填新密钥总是新建条目。
 - 没有任何自动回收：写入配置不再删除不再被引用的条目，`configure` 退出时也不清理。孤儿（磁盘配置文件与运行中配置都不引用的条目）只由面板 keychain 管理页的显式清理移除；孤儿判断看配置文件原始内容（被忽略的 `image` 段里的引用也算数）加运行中的 active 配置，配置文件无法解析时拒绝清理。`configure` 保存与面板走同一个 `writeConfigEdits`：先写同目录临时文件、`loadConfig` 校验通过后再原子 rename，校验失败时原文件保持不变。随编辑携带的新条目在校验通过之后、rename 之前才加入 keychain，只有 rename 失败时才回滚；`configure` 向导录入的密钥在输入时就已写进 keychain、不随编辑携带，保存失败也不回滚，留作孤儿等面板显式清理。面板的密钥写入（`src/adapters/local-monolith/config/reload-keychain.ts`）在配置写入被拒绝且文件未落盘时，回滚本次替换与新建的条目。`configure` 保存还带上会话开始时读到的 revision，期间文件被别人改过就拒绝保存。因此保存同样要求配置文件 `0600`、目录 `0700` 且不是符号链接。
 - 写入顺序由 `writeConfigEdits` 保证：新条目在配置文件 rename 之前加入，新文件因此从不引用不存在的条目。
@@ -152,6 +153,7 @@ command SecretRef：
 | `data_dir` | Serve lock 与运行数据根目录 |
 | `timezone` | 默认 IANA 时区 |
 | `telegram` | 可选段：Token、Bucket 窗口、Chat/Topic allowlist、Sticker Set。整段省略或没有 token 时 Telegram 停用，只运行 Admin Panel 与 Playground 虚拟房间；段内 `chats` 可为空数组 |
+| `discord` | 可选段：Token、Bucket 窗口、频道 allowlist、管理员。与 `telegram` 独立，可以只配其一或两者同时运行；整段省略或没有 token 时 Discord 停用。所有 ID 是字符串，见 [Discord 段](#discord-段) |
 | `providers` | 内置或自定义 Provider 别名 |
 | `agent` | 可选段：对话模型、Prompt、并发与限流、上下文保留策略、全局 Token 预算；整段可省略 |
 | `vision` | 可选段：Sticker 视觉模型、thinking 级别、并发、Prompt 版本和预算 |
@@ -354,6 +356,56 @@ command SecretRef：
 - `alias` 是昵称，仅在已配置的 Set 之间唯一；模型在贴纸目录里看到它，并可作为 `search_stickers` 的 `set` 过滤。改名保留同一存储行、贴纸与索引。
 - `note`（可选，1–500 字符）是运营者写的使用说明，随贴纸目录给模型看，说明这个 Set 什么时候合适。
 - 只允许发送配置中的 Set。整个列表热更新（见「运行时配置热更新」）；Set 在启动与新增时同步，后台以单并发建立视觉索引。删除的 Set 保留存储行与分析结果，重新添加同名 Set 时复用。
+
+## Discord 段
+
+`discord` 段与 `telegram` 段独立、结构平行，同样可选：整段省略，或段内没有 `token` 都是「Discord 停用」（服务照常启动，Panel 与虚拟房间可用，没有 Gateway 连接，见 [operations.md](operations.md#discord-停用)）；可以只配 Discord、只配 Telegram 或两者同时运行。`RawConfig.discord` 与 `RawConfig.telegram` 一样始终存在：缺段时 `resolveDiscordSection` 补 `DISCORD_DEFAULTS`（`process_bot_messages: false`、`bucket_window_seconds: 15`、`chats: []`）。面向用户的写法与创建 Bot 应用的步骤在[用户手册的 Discord 配置页](../apps/docs/content/zh/docs/configuration/discord.md)，运行时接入见 [discord-host.md](discord-host.md)。
+
+```jsonc
+{
+  "discord": {
+    "token": { "jar": "discord" },
+    "process_bot_messages": false,
+    "bucket_window_seconds": 15,
+    "admins": ["123456789012345678"],
+    "participation": { "at_only": true },
+    "chats": [
+      {
+        "id": "1122334455667788990",
+        "timezone": "Asia/Shanghai",
+        "group_memory": { "enabled": true },
+      },
+    ],
+  },
+}
+```
+
+- **字段范围**：`token`（SecretRef，可省略）、`process_bot_messages`（必填）、`mention_typing_enabled`、`bucket_window_seconds`（必填）/`bucket_max_seconds`/`bucket_bump_seconds`、`participation`、`chats`（必填）、`admins`。**没有** `sticker_trigger_enabled`、`sticker_sets`、`proactive_reply`、`decision_gate`；Chat 条目没有 `topic_ids`、`proactive_reply`、`decision_gate`，其余字段（`timezone`、`instructions_file`、`ignored_user_ids`、`group_memory`、`participation`、`dictionary_injection_mode`、`mcp`、`provider`、`model`、`thinking_level`）与 Telegram 的 `ChatSchema` 同名同义。所有对象都是严格对象，写了不存在的字段会被 Schema 拒绝。
+- **ID 一律字符串**：`chats[].id`、`admins[]`、`ignored_user_ids[]` 用 `DiscordIdSchema`（`^[1-9][0-9]{16,19}$`）。原因是 Snowflake 超过 `Number.MAX_SAFE_INTEGER`，而配置由 `jsonc-parser` 解析成 JS number，数字字面量在解析那一步就丢了精度，所以数字 ID 在 Discord 段直接被 Schema 拒绝；Telegram 段保持整数。`validateDiscordSection`（`src/platform/config/discord-semantics.ts`）另查「不超过 SQLite 行 ID 上限（`MAX_SQLITE_ROW_ID`，对十进制字符串做 `BigInt` 比较）」与频道 ID 不重复。跨宿主共用的类型把 Chat ID 放宽成 `number | string`，一律经 `BigInt(entry.id)` 比较，不允许对 ID 调用 `Number()`；按宿主写配置的接口（`BotCommandConfigWriter`、`ConfigReloader`）都带 `ConfiguredChatTarget`（宿主 + 条目 ID），Discord 的写入落在 `discord.chats[…]` 且 ID 以字符串原样写回。
+- **参与策略**：`discord.participation` 与 `chats[].participation` 用 `DiscordParticipationSchema`——`active_windows`、`trigger_keywords`、`attention_window_seconds` 与 Telegram 相同，`ask_only` 换成 `at_only`；两个段各自只接受自己的开关，Telegram 段拒绝 `at_only`，Discord 段拒绝 `ask_only`。Discord 频道恒为群（没有私聊），Telegram 用 `id > 0` 判私聊的规则只留在 Telegram 分支。`at_only` 的运行期行为见 [discord-host.md](discord-host.md#参与闸门与-at_only)。
+- **Bucket 节拍**：`resolveBucketTiming(config, 'discord')` 读 `discord.*`，缺省规则与 Telegram 相同（`bucket_max_seconds` 缺省等于窗口，`bucket_bump_seconds` 缺省 0）；`semantics.ts` 的 `bucket_max_seconds >= bucket_window_seconds` 与 `idle_grace_seconds` 约束按 `HOST_KINDS` 循环，自动覆盖 Discord。两个宿主的节拍互不影响，开桶时的值写进各自 Bucket 行。
+- **投影与校验**：`projection.ts` 的 `configuredChats`、`allConfiguredChats`、`mapConfiguredChats`、`hostIntakeSettings`（Discord 的 `sticker_trigger_enabled`、`proactive_reply`、`decision_gate` 为 `undefined`）、`resolveChatConfig`、`storedChatsForConfig` 各有 Discord 分支；`plaintextSecrets` 认 `discord.token`。
+- **启动守卫**：`runtime/index.ts` 只在「面板显式关闭，且 Telegram 与 Discord 都没有 token」时拒绝启动；只配 Discord 能正常启动。
+- **字数上限**：`agent.send_max_text_length` 的上限仍是 4096，Discord 实际生效的是它与 2000 中较小的一个（`resolveConversationPolicy` 的 `delivery.maxTextLength`）；配置了 Discord 且该字段显式设置并大于 2000 时出现常态警告 `discord_send_max_text_length`（载荷带设置值与 2000），未显式设置不警告，见 [admin-panel.md](admin-panel.md#api)。
+
+### 字段生命周期矩阵
+
+热更新的分类只在 `diff-merge.ts` 定义，`discord.*` 与 `telegram.*` 的同名字段共用同一张表（`HOT_PATHS` 列了 `discord.admins`、`discord.token` 与三个 Bucket 字段，按 Chat 的正则带上 Discord 的纯数字 ID），`diff.ts` 的 `mergeChats`/`mergeChat` 对两个段用同一份合并代码。`test/discord/config-lifecycle.test.ts` 用真实 `diffConfig` 逐字段钉住这张矩阵，`test/docs/lifecycle.test.ts` 钉住用户手册里的同一批结论。没列出的字段默认 restart。
+
+| 字段 | 生命周期 | 生效方式 |
+| --- | --- | --- |
+| `discord.token` | 热 | 整个 SecretRef 当一个值比较（不逐个合并 `jar`/`env`/`command`）；每次应用都重新解析，按**解析后的值**判等，交给 Discord 连接管理器：值不变不重连，被引用 keychain 条目轮换会重连；坏的 SecretRef 发布 `config_error`（`token_unreadable`）并停掉现有实例，本次应用照常成功 |
+| `discord.chats` 的新增与删除 | 热 | 白名单、参与规则与 `resolveChatConfig` 都读发布后的配置；删除在发布时停止该频道的运行中 Invocation 与长任务（`chat_removed`，日志事件 `discord_chat_removed`），之后 Memo Pad 对该频道的写入以 `chat_removed` 拒绝；**不删除**已存数据（面板删除才删） |
+| `discord.chats[<id>]` 的 `instructions_file`、`provider`、`model`、`thinking_level`、`ignored_user_ids`、`dictionary_injection_mode` | 热 | 仅限发布前后都存在的 Chat；`instructions_file` 内容变化会重建该 Conversation 的 Context |
+| `discord.participation`、`discord.chats[<id>].participation`（含 `at_only`） | 热 | `ParticipationRegistry` 按发布代数重编译，下一条消息的判定用新值 |
+| `discord.chats[<id>].group_memory` | 热 | 开关变化时走 fence、中止、等落定、重建 Context 的切替；与 Telegram 同一套 |
+| `discord.chats[<id>].mcp` | 热 | 绑定收窄停掉该频道的运行并重建 Context，纯增宽不打断 |
+| `discord.bucket_window_seconds`、`bucket_max_seconds`、`bucket_bump_seconds` | 热 | 只作用于之后新开的 Bucket，开桶时的值写在 Bucket 行里 |
+| `discord.admins` | 热 | 命令执行时直接读运行中的配置 |
+| `discord.chats[<id>].timezone` | 重启 | 与 Telegram 一致 |
+| `discord.process_bot_messages`、`discord.mention_typing_enabled` | 重启 | 不在白名单里 |
+
+要让 `timezone`、`process_bot_messages`、`mention_typing_enabled` 热更新就得连 Telegram 的同名字段一起改，没有放进第一版。应用流程本身（两遍校验、`candidate_invalid`、待重启字段的记录、原子发布、失败码、`publish_incomplete` 的重跑）宿主中立，Discord 不另写；token 的连接生命周期（应用不等连接、最新配置赢、切换期间不开工、停止流程）见 [discord-host.md](discord-host.md#连接生命周期)。
 
 ## Provider
 

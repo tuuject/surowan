@@ -163,10 +163,12 @@ export async function fixture() {
       modelCalls += 1;
       return {};
     },
-    mediaDownloader: {
-      download: async (_fileId, path, signal) => {
-        signal.throwIfAborted();
-        await writeFile(path, Buffer.from('fixture-original-bytes'));
+    mediaDownloaders: {
+      telegram: {
+        download: async (_fileId, path, signal) => {
+          signal.throwIfAborted();
+          await writeFile(path, Buffer.from('fixture-original-bytes'));
+        },
       },
     },
   });

@@ -23,6 +23,7 @@ import { chats, conversations } from '../../../store/schema/index.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import type { LoadedConfig } from '../config/index.ts';
 import type { ServeLock, SqliteStore } from '../database.ts';
+import type { DiscordConnectionManager } from '../discord/index.ts';
 import type { TelegramHost } from '../telegram/host.ts';
 import type { TelegramConnectionManager } from '../telegram/index.ts';
 import type { WarningService } from '../../../store/warnings.ts';
@@ -51,11 +52,13 @@ export interface ServeState {
   imageService?: ImageService | undefined;
   imageBridge?: ImageBridge | undefined;
   telegramConnection?: TelegramConnectionManager | undefined;
+  discordConnection?: DiscordConnectionManager | undefined;
   scheduler?: BucketScheduler | undefined;
   sleeping?: SleepingService | undefined;
   mcp?: McpManager | undefined;
   host?: TelegramHost | undefined;
   roomHost?: ImHost | undefined;
+  discordHost?: ImHost | undefined;
   admin?: AdminServer | undefined;
   warnings?: WarningService | undefined;
   /** The periodic online-retention sweep; stopped before the store closes. */
@@ -73,6 +76,51 @@ export interface ServeContext {
   readonly shutdown: () => void;
   readonly requestRestart: () => void;
 }
+
+export const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+/**
+ * Stops the IM connections together. Each manager owns its own shutdown (its
+ * own waits and ordering); this only decides that they do not queue behind one
+ * another — Telegram's polling stop can wait for two budgets in a row, and
+ * Discord's Gateway close has no reason to start after them — and that a stop
+ * which reports a failure is logged (redacted) instead of ending the cleanup
+ * that follows: the scheduler drain and the store close still have to run.
+ */
+export async function stopServeConnections(
+  state: Pick<ServeState, 'telegramConnection' | 'discordConnection'>,
+  secrets: SecretStore,
+): Promise<void> {
+  const connections = [
+    { host: 'telegram', stopped: state.telegramConnection?.shutdown() },
+    { host: 'discord', stopped: state.discordConnection?.shutdown() },
+  ] as const;
+  const results = await Promise.allSettled(connections.map(({ stopped }) => stopped));
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') {
+      logEvent('shutdown_connection_failed', {
+        host: connections[index]?.host ?? 'unknown',
+        error: secrets.redact(messageOf(result.reason)),
+      });
+    }
+  });
+}
+
+/** A wait that ends early on abort and never keeps the process alive on its own. */
+export const waitFor = (ms: number, signal?: AbortSignal): Promise<void> =>
+  new Promise((resolve) => {
+    if (signal?.aborted === true) {
+      resolve();
+      return;
+    }
+    const finish = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    timer.unref?.();
+    signal?.addEventListener('abort', finish, { once: true });
+  });
 
 export function logEvent(event: string, fields: Readonly<Record<string, string | number | boolean | null>> = {}): void {
   console.log(JSON.stringify({ event, ...fields, at: new Date().toISOString() }));

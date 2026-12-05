@@ -1,13 +1,16 @@
+import type { HostKind } from '../host.ts';
 import { call, type ListFilters, listPath, type Page } from './core.ts';
 
 /** A Chat the generated event memory belongs to. */
 export interface GroupMemoryChat {
-  readonly telegram_chat_id: string;
+  readonly host_kind: HostKind;
+  readonly telegram_chat_id: string | null;
+  readonly host_chat_id: string;
   readonly type: string;
   readonly title: string | null;
 }
 
-/** One generated event summary with its inclusive Telegram message-id range. */
+/** One generated event summary with its inclusive message-id range (the chat's own numbering). */
 export interface GroupMemoryEntry {
   readonly id: string;
   readonly chat: GroupMemoryChat;

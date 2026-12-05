@@ -91,7 +91,7 @@ async function resolvePrompts(
     }
     validatePromptTemplate(modelText, 'agent.system_prompt_file');
   }
-  const instructionsByChatId = new Map<number, string>();
+  const telegramInstructions = new Map<number, string>();
   for (const chat of fileConfig.telegram?.chats ?? []) {
     const instructions =
       chat.instructions_file === undefined
@@ -102,9 +102,28 @@ async function resolvePrompts(
             promptFiles,
           );
     validatePromptTemplate(stripHtmlComments(instructions), `chat ${chat.id} instructions_file`);
-    instructionsByChatId.set(chat.id, instructions);
+    telegramInstructions.set(chat.id, instructions);
   }
-  return { promptFiles, config: assembleRawConfig(fileConfig, systemPrompt, instructionsByChatId) };
+  const discordInstructions = new Map<string, string>();
+  for (const chat of fileConfig.discord?.chats ?? []) {
+    const instructions =
+      chat.instructions_file === undefined
+        ? ''
+        : await readPromptFile(
+            resolve(directory, chat.instructions_file),
+            `chat ${chat.id} instructions_file`,
+            promptFiles,
+          );
+    validatePromptTemplate(stripHtmlComments(instructions), `chat ${chat.id} instructions_file`);
+    discordInstructions.set(chat.id, instructions);
+  }
+  return {
+    promptFiles,
+    config: assembleRawConfig(fileConfig, systemPrompt, {
+      telegram: telegramInstructions,
+      discord: discordInstructions,
+    }),
+  };
 }
 
 async function readPromptFile(path: string, label: string, sink: PromptFile[]): Promise<string> {

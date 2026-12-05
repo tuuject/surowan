@@ -37,8 +37,8 @@ export interface FieldsText {
   readonly schemaLine: string;
   readonly patternKey: string;
   readonly unionBranch: (index: number) => string;
-  /** `telegram.bucket_max_seconds` follows the configured window, not a constant. */
-  readonly bucketMaxDefault: string;
+  /** A host section's `bucket_max_seconds` follows its configured window, not a constant. */
+  readonly bucketMaxDefault: (section: string) => string;
   readonly decisionInstructionsDefault: string;
   readonly deprecatedTitle: string;
   readonly deprecatedIntro: string;
@@ -80,7 +80,7 @@ export const FIELDS_TEXT: Record<DocsLocale, FieldsText> = {
     schemaLine: '[下载 JSON Schema](__DOCS_BASE__/config.schema.json)。日常配置优先从[配置文件入门](index.md)开始。',
     patternKey: '名称',
     unionBranch: (index) => `（分支 ${index + 1}）`,
-    bucketMaxDefault: '与 `telegram.bucket_window_seconds` 相同',
+    bucketMaxDefault: (section) => `与 \`${section}.bucket_window_seconds\` 相同`,
     decisionInstructionsDefault: '内置的是非问句（`DECISION_GATE_DEFAULT_INSTRUCTIONS`），改写后需重新观察',
     deprecatedTitle: '已废弃但仍被接受的字段',
     deprecatedIntro:
@@ -127,7 +127,7 @@ export const FIELDS_TEXT: Record<DocsLocale, FieldsText> = {
       '[Download the JSON Schema](__DOCS_BASE__/config.schema.json). For everyday configuration start from [configuration file basics](index.md).',
     patternKey: 'name',
     unionBranch: (index) => ` (branch ${index + 1})`,
-    bucketMaxDefault: 'the value of `telegram.bucket_window_seconds`',
+    bucketMaxDefault: (section) => `the value of \`${section}.bucket_window_seconds\``,
     decisionInstructionsDefault:
       'the built-in yes/no question (`DECISION_GATE_DEFAULT_INSTRUCTIONS`); changing it needs a fresh shadow run',
     deprecatedTitle: 'Deprecated fields the Schema still accepts',

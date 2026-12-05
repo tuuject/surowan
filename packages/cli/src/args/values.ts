@@ -1,6 +1,7 @@
 import { usageError } from '../errors.ts';
 import {
   DECIMAL_PATTERN,
+  HOST_PATTERN,
   MAX_MODEL_LENGTH,
   MAX_PAGE_LIMIT,
   MAX_SEARCH_LENGTH,
@@ -219,6 +220,21 @@ export function parseDecimalId(text: string, label: 'id' | 'as-of' | 'chat', all
 export function parseState(text: string): string {
   if (!STATE_PATTERN.test(text)) {
     throw usageError('invalid_state', 'state filter is invalid');
+  }
+  return text;
+}
+
+/**
+ * `--host` names the IM host a `--chat` id belongs to. The server owns the set
+ * of hosts and answers an unknown one with `invalid_host`, so only shape
+ * problems that can never be a host name are refused here.
+ */
+export function parseHostFilter(text: string | undefined): string | undefined {
+  if (text === undefined) {
+    return undefined;
+  }
+  if (!HOST_PATTERN.test(text)) {
+    throw usageError('invalid_host', 'host must be a lowercase host name such as telegram or discord');
   }
   return text;
 }

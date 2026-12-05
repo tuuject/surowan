@@ -109,6 +109,31 @@ describe('surowan-utils inspection commands', () => {
     }
   }, 20_000);
 
+  it('invocation list forwards --host so a Discord channel id reaches the server as one', async () => {
+    const server = await startServer((_request, response) => {
+      jsonResponse(response, 200, { items: [], total: 0, limit: 25, offset: 0, as_of: '0', new_count: 0 });
+    });
+    try {
+      const env = ENV(server.baseUrl);
+      const channel = '1100000000000000123';
+      const discord = await runCli(['invocation', 'list', '--host', 'discord', '--chat', channel, '--json'], { env });
+      expect(discord.code, discord.stderr).toBe(0);
+      expect(requestQuery(onlyRequest(server, 0))).toEqual({ host: 'discord', chat: channel });
+
+      // Without --host nothing is added: the server keeps its documented Telegram default.
+      const telegram = await runCli(['invocation', 'list', '--chat', '-1001', '--json'], { env });
+      expect(telegram.code, telegram.stderr).toBe(0);
+      expect(requestQuery(onlyRequest(server, 1))).toEqual({ chat: '-1001' });
+
+      // The value is the server's to judge, but an empty one is refused before any request.
+      const empty = await runCli(['invocation', 'list', '--host', '', '--json'], { env });
+      expect(empty.code).toBe(2);
+      expect(server.requests).toHaveLength(2);
+    } finally {
+      await server.close();
+    }
+  }, 20_000);
+
   it('invocation list leaves timezone-less ranges to the server instead of guessing an order', async () => {
     const server = await startServer((_request, response) => {
       jsonResponse(response, 200, { items: [], total: 0, limit: 25, offset: 0, as_of: '0', new_count: 0 });

@@ -30,8 +30,9 @@ test('migration 030 drops only legacy replay payloads; retention prunes audit ro
       // current schema, which 037 and 038 shape, and 038 drops the index that
       // 033 created, so 033 cannot be left pending either. 070 rebuilds
       // `model_calls` from the shape 034 leaves behind, so it stays pending
-      // with them and runs after 034, as it does on a real upgrade.
-      if ((version >= 30 && version < 35 && version !== 33) || version === 70) {
+      // with them and runs after 034, as it does on a real upgrade; 073
+      // rebuilds `dictionary_entries`, which 034 creates, and waits the same way.
+      if ((version >= 30 && version < 35 && version !== 33) || version === 70 || version === 73) {
         continue;
       }
       const text = await readFile(join(migrationDirectory, file), 'utf8');
@@ -63,7 +64,7 @@ test('migration 030 drops only legacy replay payloads; retention prunes audit ro
     store = undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       store = await SqliteStore.open(config);
-      // Opening applies everything left pending, including 070, which is
+      // Opening applies everything left pending, including 070 and 073, which are
       // newer than anything the loop above applied.
       expect(store.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({
         version: BigInt(latestVersion),

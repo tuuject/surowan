@@ -7,7 +7,7 @@ description: 配置文件放哪、严格 JSONC 接受什么、哪些段必填、
 
 这一页解决「文件本身」的问题：位置、格式、必填段、校验方式和下载。某个字段的确切类型与默认值看[配置字段参考](fields.md)，改动怎么生效看[配置生命周期](lifecycle.md)。
 
-管理面板的 Providers、Models、Prompts、Chats、Harness tuning、Telegram、Developer 等页面保存时，写的就是这份文件，手改文件则是另一种入口，两者不冲突。
+管理面板的 Providers、Models、Prompts、Chats、Harness tuning、Telegram、Discord、Developer 等页面保存时，写的就是这份文件，手改文件则是另一种入口，两者不冲突。
 
 ## 文件在哪
 
@@ -29,7 +29,7 @@ Docker 模板把宿主机的 `./config` 挂到容器的 `/config`，所以容器
 
 - **未知字段会被拒绝**，不是忽略。每个对象都是闭合的（`additionalProperties: false`），把 `bucket_windows_seconds` 这类拼写错误写进去会直接报错，并列出多余的键名。
 - **`version` 必须是 `1`**。
-- **不接受明文密钥**。`telegram.token`、`providers[].api_key` 与 `headers`、`mcp.servers[].env` 与 `headers`、`web_search.engines[].api_key`、`image.credentials`、`telegram.decision_gate.api_key` 这些位置只能写 SecretRef，写成字符串会被拒绝并列出字段路径，见[密钥与路径](secrets.md)。
+- **不接受明文密钥**。`telegram.token`、`discord.token`、`providers[].api_key` 与 `headers`、`mcp.servers[].env` 与 `headers`、`web_search.engines[].api_key`、`image.credentials`、`telegram.decision_gate.api_key` 这些位置只能写 SecretRef，写成字符串会被拒绝并列出字段路径，见[密钥与路径](secrets.md)。
 - **`image` 段是唯一的软校验**：结构不合法时整段被剥离、图片生成按禁用处理，并产生一条警告，进程照常启动。其它任何段都不会这样降级。
 
 ## 必填段与最小配置
@@ -42,7 +42,7 @@ Docker 模板把宿主机的 `./config` 挂到容器的 `/config`，所以容器
 - `paths`：`database`、`media_cache`、`backups`。
 - `admin`：整段必填，`host`、`port`、`session_ttl_hours` 必填，`enabled` 可省略（缺省 `true`）。
 
-其余顶层段全部可选，省略即对应功能关闭或使用默认值。Telegram 整段可省略。`telegram` 段存在时，段内的 `process_bot_messages`、`bucket_window_seconds`、`chats` 必填，`token` 仍可省略（省略即停用 Telegram）。
+其余顶层段全部可选，省略即对应功能关闭或使用默认值。Telegram 与 Discord 整段都可省略。`telegram` 或 `discord` 段存在时，段内的 `process_bot_messages`、`bucket_window_seconds`、`chats` 必填，`token` 仍可省略（省略即停用对应平台）。
 
 最小可运行配置（只开管理面板，不接 Telegram，模型留到面板里加）：
 
@@ -76,6 +76,7 @@ Docker 模板把宿主机的 `./config` 挂到容器的 `/config`，所以容器
 | `data_dir` | 是 | 运行锁与运行数据根目录。[数据路径与保留](storage.md) |
 | `timezone` | 是 | 默认 IANA 时区，Chat 可单独覆盖。[配置字段参考](fields.md) |
 | `telegram` | 否 | Token、消息批次时间、Chat/Topic、参与策略、入场闸门、贴纸集。[Telegram 配置](telegram.md) |
+| `discord` | 否 | Token、字符串 ID、消息批次时间、频道、`at_only`、管理员。[Discord 配置](discord.md) |
 | `providers` | 是 | Provider 与显式启用的模型列表。[Provider 与模型定义](providers.md) |
 | `agent` | 否 | 主模型、Prompt、预算、发送与 Context 策略。[Agent 配置](agent.md) |
 | `vision` | 否 | 图片与 Sticker 分析模型。[Vision 配置](vision.md) |
@@ -97,7 +98,7 @@ Docker 模板把宿主机的 `./config` 挂到容器的 `/config`，所以容器
 
 - `agent.daily_budget.max_tokens` 的运行时默认是 `1000000000`，完整示例写的是 `300000`（一个刻意保守的推荐值）。
 - `agent.context.idle_grace_seconds` 的运行时默认是 `0`（一次批次一次运行），完整示例写的是 `30`。
-- `telegram.bucket_bump_seconds` 的运行时默认是 `0`，`telegram.bucket_max_seconds` 的默认等于 `bucket_window_seconds`，而不是常量 15。
+- `telegram.bucket_bump_seconds` 的运行时默认是 `0`，`telegram.bucket_max_seconds` 的默认等于 `bucket_window_seconds`，而不是常量 15；`discord.*` 的同名字段同理，各读自己段里的值。
 - `telegram.decision_gate` 关闭时的阈值默认 `0.57`、模型默认 `typesafe/jev-1.14`，这不是推荐值，改模型或改提问后需要重新观察。
 
 逐字段的取值、默认与废弃标注看[配置字段参考](fields.md)与各段的分页。
@@ -112,6 +113,6 @@ node src/cli.ts check-config --config /path/to/config.jsonc
 
 成功时输出一行 JSON，含 `status`、`config_hash`、`warnings` 与 `image_enabled`。`warnings` 里能看到「Agent 三元组不全」「Vision 未配置」「`image` 段被剥离」「使用了已废弃字段」这类不阻止启动的问题。失败时向 stderr 输出一行带 `status: "error"` 与 `error` 的 JSON，并以退出码 1 结束，报错会指出具体的字段路径。
 
-`check-config` 只读文件，不解析 SecretRef、不连接 Provider/Telegram、不检查权限，所以它通过不代表运行时一定可用，真实连通性用 `doctor`，见[排查启动失败和不回复](../guides/troubleshooting.md)。
+`check-config` 只读文件，不解析 SecretRef、不连接 Provider/Telegram/Discord、不检查权限，所以它通过不代表运行时一定可用，真实连通性用 `doctor`，见[排查启动失败和不回复](../guides/troubleshooting.md)。
 
 需要机器可读的字段约束时直接下载 [JSON Schema](__DOCS_BASE__/config.schema.json)，它与本页、各段字段页来自同一份 `ConfigSchema`。

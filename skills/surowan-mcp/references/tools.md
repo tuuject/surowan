@@ -18,7 +18,7 @@
 | `surowan_overview` | read | 总览 |
 | `surowan_usage` | read | 用量序列 |
 | `surowan_context_list` / `surowan_context_show` | read | Conversation Context |
-| `surowan_message_list` / `surowan_message_show` | read | Telegram 消息与 Revision |
+| `surowan_message_list` / `surowan_message_show` | read | 消息与 Revision；`host` 缺省 `telegram`，`host: "discord"` 列 Discord，行里的 `telegram_*` 字段只对 Telegram 有值，Discord 用 `message_no` / `discord_message_id` / `host_chat_id`（ID 一律字符串） |
 | `surowan_sticker_list` | read | Sticker 索引 |
 | `surowan_alarm_list` / `surowan_alarm_cancel` | read / write | Alarm 查询与取消 |
 | `surowan_recurring_alarm_list` / `surowan_recurring_alarm_get` / `surowan_recurring_alarm_targets` / `surowan_recurring_alarm_preview` | read | 循环闹钟列表、详情（最近 50 条触发记录）、可选目标与周期预览；preview 只计算不保存 |
@@ -50,6 +50,8 @@
 | `surowan_mcp_server_delete` | write | 删除 MCP Server；有 Chat 显式绑定时 409 `mcp_server_in_use`，需 `confirm: true` |
 | `surowan_chat_mcp` | write | 设置单个 Chat 的 MCP 绑定：`{ mode: "inherit" }`、`{ mode: "none" }` 或 `{ mode: "explicit", bindings: [...] }` |
 | `surowan_telegram_show` / `surowan_telegram_token` / `surowan_telegram_token_clear` | read / write | Telegram token；`show` 还返回消息批次节拍的 `bucket_timing.saved` / `active` |
+| `surowan_discord_show` / `surowan_discord_token` / `surowan_discord_token_clear` | read / write | Discord token（热应用：保存即连接，没有重连工具；清除即停用且不产生警告）；`show` 还返回 `status`（含 `config_error` 的 `reason`：`unauthorized`、`token_unreadable`、`intent_missing`、`gateway_refused`）与 `bucket_timing.saved` / `active` |
+| `surowan_discord_bucket_timing` | write | Discord 消息批次节拍，规则同下，只作用于 `discord` 段 |
 | `surowan_telegram_bucket_timing` | write | 消息批次节拍（`bucket_window_seconds` / `bucket_max_seconds` / `bucket_bump_seconds`，0–300 整数秒，后两项 `null` 删除）；热应用，只影响之后新开的批次，正在收集的批次保持原节拍；`max < window` 或超过非零 idle grace 时 422 |
 | `surowan_bot_admin_list` / `surowan_bot_admin_add` / `surowan_bot_admin_remove` | read / write | Bot 管理员 |
 | `surowan_sticker_set_list` / `surowan_sticker_set_add` / `surowan_sticker_set_update` / `surowan_sticker_set_remove` | read / write | Sticker Set 与备注（`telegram.sticker_sets`，热应用）；`update` 只改 `alias`/`note`，Telegram 名称不可改；增删会中止运行中的 Telegram Invocation；`remove` 需 `confirm: true` |
@@ -59,7 +61,7 @@
 
 | 工具 | 权限 | 用途 |
 | --- | --- | --- |
-| `surowan_chat_list` / `surowan_chat_create` / `surowan_chat_update` / `surowan_chat_delete` | read / write | Chat 与 Topic |
+| `surowan_chat_list` / `surowan_chat_create` / `surowan_chat_update` / `surowan_chat_delete` | read / write | Chat 与 Topic；`host` 缺省 `telegram`，`host: "discord"` 时 Chat ID 是 Snowflake 字符串、没有 Topic |
 | `surowan_chat_participation` / `surowan_chat_proactive_reply` / `surowan_chat_group_memory` / `surowan_chat_decision_gate` | write | 单 Chat 覆盖 |
 | `surowan_prompt_global_view` / `surowan_prompt_group_view` | read | 当前 Prompt |
 | `surowan_prompt_versions` / `surowan_prompt_version_show` / `surowan_prompt_diff` | read | 版本历史与 diff |
@@ -105,4 +107,4 @@
 - `replay_unavailable` / `replay_scene_unavailable`：重放未接线或场景不可用；报告，不伪造输入。
 - `confirmation_required`：破坏性或计费工具缺少 `confirm: true`。
 
-`surowan_chat_participation` body 可选 active_windows 与 ask_only（至少一个）；省略保留，null 删除覆盖，ask_only false 退出全局 true。只接受群聊，保留其他参与字段。
+`surowan_chat_participation` body 可选 active_windows 与 ask_only（Discord 是 at_only；至少一个）；省略保留，null 删除覆盖，ask_only false 退出全局 true。只接受群聊，保留其他参与字段。

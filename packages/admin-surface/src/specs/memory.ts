@@ -9,21 +9,23 @@ export const MEMORY_SPECS: readonly EndpointSpec[] = [
     command: 'memo list',
     method: 'GET',
     path: 'memories',
-    params: ['chat', 'state', 'limit', 'offset', 'as-of=as_of'],
-    summary: 'List Memo Pad entries by Chat and state',
+    params: ['chat', 'host', 'state', 'limit', 'offset', 'as-of=as_of'],
+    summary: 'List Memo Pad entries by Chat and state; host names the host of chat (Telegram unless given)',
   },
   {
     command: 'memo chats',
     method: 'GET',
     path: 'memories/chats',
-    summary: 'List the Chats a memo can belong to',
+    params: ['host'],
+    summary: 'List the Chats of one host a memo can belong to (Telegram unless host is given)',
   },
   {
     command: 'memo create',
     method: 'POST',
     path: 'memories',
     body: true,
-    summary: 'Create a memo for one Chat; omit ttl_seconds for a permanent entry',
+    summary:
+      'Create a memo for one Chat (host_kind names its host, Telegram when omitted); omit ttl_seconds for a permanent entry',
   },
   {
     command: 'memo update',
@@ -53,7 +55,7 @@ export const MEMORY_SPECS: readonly EndpointSpec[] = [
     command: 'group-memory list',
     method: 'GET',
     path: 'group-memories',
-    params: ['chat', 'day', 'search', 'limit', 'offset', 'as-of=as_of'],
+    params: ['chat', 'host', 'day', 'search', 'limit', 'offset', 'as-of=as_of'],
     summary: 'List generated group-memory event summaries',
   },
   {
@@ -66,7 +68,7 @@ export const MEMORY_SPECS: readonly EndpointSpec[] = [
     command: 'group-memory runs',
     method: 'GET',
     path: 'group-memories/runs',
-    params: ['chat', 'state', 'limit', 'offset', 'as-of=as_of'],
+    params: ['chat', 'host', 'state', 'limit', 'offset', 'as-of=as_of'],
     summary: 'List consolidation batches with their outcome and failure reason',
   },
   {

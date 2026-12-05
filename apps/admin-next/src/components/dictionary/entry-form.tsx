@@ -8,7 +8,8 @@ import { Textarea } from '@tuuject/koi-react/textarea';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DictionaryChatOption, DictionaryDraft, DictionaryScope } from '@/lib/api/dictionary.ts';
-import { aliasesEqual, formatAliasLines, parseAliasLines } from '@/lib/dictionary.ts';
+import { aliasesEqual, draftChat, formatAliasLines, parseAliasLines } from '@/lib/dictionary.ts';
+import { type ChatRef, chatLabelText, chatRefValue, parseChatRefValue } from '@/lib/host.ts';
 
 /**
  * The alias editor: exactly one textarea, one alias per line. Every keystroke
@@ -68,19 +69,20 @@ export function AliasEditor({
 
 export interface ScopePickerProps {
   readonly scope: DictionaryScope;
-  readonly chatId: string | null;
+  /** The group scope's chat: its host and that host's id. */
+  readonly chat: ChatRef | null;
   readonly chats: readonly DictionaryChatOption[];
   readonly disabled?: boolean;
   readonly error?: string | undefined;
   /** The radio group's Field label; defaults to the entry's scope. */
   readonly label?: string;
-  readonly onChange: (scope: DictionaryScope, chatId: string | null) => void;
+  readonly onChange: (scope: DictionaryScope, chat: ChatRef | null) => void;
 }
 
 /** Scope radio (global / group) plus the Chat select a group scope needs. */
 export function ScopePicker({
   scope,
-  chatId,
+  chat,
   chats,
   disabled = false,
   error,
@@ -97,7 +99,9 @@ export function ScopePicker({
           disabled={disabled}
           onChange={(value) => {
             const next: DictionaryScope = value === 'group' ? 'group' : 'global';
-            onChange(next, next === 'global' ? null : (chatId ?? chats[0]?.id ?? null));
+            // A group entry keeps the chat already chosen and otherwise waits for an explicit pick:
+            // the list spans platforms, so its first chat is nobody's default.
+            onChange(next, next === 'global' ? null : chat);
           }}
           options={[
             { value: 'global', label: t('dictionary.entry.scopeGlobal') },
@@ -109,13 +113,20 @@ export function ScopePicker({
         <Field label={t('dictionary.entry.chatLabel')} help={t('dictionary.entry.scopeGroupHint')} error={error}>
           <Select
             placeholder={t('dictionary.scope.selectChat')}
-            value={chatId ?? ''}
+            value={chatRefValue(chat)}
             disabled={disabled}
-            onChange={(event) => onChange('group', event.target.value)}
-            options={chats.map((chat) => ({
-              value: chat.id,
-              label: chat.title === null ? chat.id : `${chat.title}（${chat.id}）`,
-            }))}
+            onChange={(event) => onChange('group', parseChatRefValue(event.target.value))}
+            options={chats.map((option) => {
+              const label = chatLabelText({
+                host_kind: option.host_kind,
+                title: option.title,
+                host_chat_id: option.id,
+              });
+              return {
+                value: chatRefValue({ host: option.host_kind, chat: option.id }),
+                label: option.title === null ? label : `${label}（${option.id}）`,
+              };
+            })}
           />
         </Field>
       ) : null}
@@ -170,11 +181,13 @@ export function EntryFormFields({
       </Field>
       <ScopePicker
         scope={draft.scope}
-        chatId={draft.chat_id}
+        chat={draftChat(draft)}
         chats={chats}
         disabled={disabled}
         error={errors.chat_id}
-        onChange={(scope, chatId) => onChange({ ...draft, scope, chat_id: chatId })}
+        onChange={(scope, chat) =>
+          onChange({ ...draft, scope, host_kind: chat?.host ?? null, chat_id: chat?.chat ?? null })
+        }
       />
       <Checkbox
         label={t('dictionary.entry.enabledLabel')}

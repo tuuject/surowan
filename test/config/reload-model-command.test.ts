@@ -1,22 +1,23 @@
-import { expect, test } from 'vitest';
 import { chmod, lstat, stat, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fauxAssistantMessage } from '@earendil-works/pi-ai';
+import { expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
-import { SecretStore } from '../../src/platform/secrets.ts';
 import { resolveAgentSettings } from '../../src/platform/config/resolve.ts';
+import { SecretStore } from '../../src/platform/secrets.ts';
 import {
-  CHAT_ID,
   ADMIN,
   AGENT_MODEL,
-  SECOND_MODEL,
-  textUpdate,
+  CHAT_ID,
   customProvider,
-  model,
   fauxAgent,
-  setup,
+  model,
   runDirect,
+  SECOND_MODEL,
+  setup,
+  telegramChat,
+  textUpdate,
 } from './reload-fixtures.ts';
 
 test('/model writes the file, keeps its comments and applies from the next run', async () => {
@@ -259,7 +260,7 @@ test('a model switch is validated against the configuration it would produce, be
     expect(global.code).toBe('model_unusable');
     expect(global.message).toContain('MCP tool set of chat 123456789 has 80 tools');
 
-    const perChat = await reloader.setChatModel(CHAT_ID, 'faux', SECOND_MODEL);
+    const perChat = await reloader.setChatModel(telegramChat(CHAT_ID), 'faux', SECOND_MODEL);
     expect(perChat.ok).toBe(false);
     if (perChat.ok) {
       throw new Error('Expected the per-chat switch to be rejected');

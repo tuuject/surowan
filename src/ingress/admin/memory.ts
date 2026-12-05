@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, lte, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lte, or, type SQL } from 'drizzle-orm';
 import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
 import { MemoPadStore } from '../../context/memo-pad/store.ts';
@@ -12,12 +12,17 @@ import {
 } from '../../context/memo-pad/index.ts';
 import type { Orm } from '../../store/store.ts';
 import { chats, memoPadEntries } from '../../store/schema/index.ts';
-import { telegramHostScope, telegramIdentity } from '../../store/host-scope.ts';
+import { hostsWhere } from '../../platform/host-profile.ts';
+import { HOST_KINDS, type HostKind } from '../../platform/im-host/identity.ts';
 import {
   AdminQueryError,
+  chatIdentityFields,
+  DEFAULT_ADMIN_HOST,
   type ListQuery,
   type Page,
+  parseHostChatIdOr,
   parseId,
+  parseNativeHostScope,
   parseWindow,
   snapshotCounts,
   snapshotPage,
@@ -27,7 +32,11 @@ import {
 export interface MemoryAdminItem {
   readonly id: string;
   readonly chat: {
-    readonly telegram_chat_id: string;
+    readonly host_kind: string;
+    /** The frozen Telegram name: the chat id of a Telegram chat, null on any other host. */
+    readonly telegram_chat_id: string | null;
+    /** The chat id as its host knows it, a decimal string whatever the host. */
+    readonly host_chat_id: string | null;
     readonly type: string;
     readonly title: string | null;
   };
@@ -43,7 +52,9 @@ export interface MemoryAdminItem {
 }
 
 export interface MemoryChatOption {
-  readonly telegram_chat_id: string;
+  readonly host_kind: string;
+  readonly telegram_chat_id: string | null;
+  readonly host_chat_id: string | null;
   readonly type: string;
   readonly title: string | null;
   readonly username: string | null;
@@ -54,9 +65,13 @@ const TtlSchema = Type.Union([
   Type.Null(),
 ]);
 
+/** The chat ids a Telegram client could always send; a Snowflake needs the wider shape of `CHAT_ID_PATTERN`. */
+const LEGACY_CHAT_ID_PATTERN = /^-?[1-9][0-9]{0,15}$/;
+const CHAT_ID_PATTERN = '^-?[1-9][0-9]{0,18}$';
 const CreateMemoryBodySchema = Type.Object(
   {
-    chat_id: Type.String({ pattern: '^-?[1-9][0-9]{0,15}$' }),
+    host_kind: Type.Optional(Type.Unsafe<HostKind>(Type.String({ enum: [...HOST_KINDS] }))),
+    chat_id: Type.String({ pattern: CHAT_ID_PATTERN }),
     summary: Type.String({ minLength: 1, maxLength: MEMO_SUMMARY_MAX_LENGTH }),
     detail: Type.String({ minLength: 1, maxLength: MEMO_DETAIL_MAX_LENGTH }),
     ttl_seconds: Type.Optional(TtlSchema),
@@ -85,7 +100,8 @@ interface MemoryListRow {
   readonly expires_at: string | null;
   readonly updated_at: string;
   readonly chat_id: bigint;
-  readonly telegram_chat_id: bigint | null;
+  readonly chat_host_kind: string;
+  readonly host_chat_id: bigint | null;
   readonly chat_type: string;
   readonly chat_title: string | null;
 }
@@ -98,7 +114,8 @@ const MEMORY_LIST_FIELDS = {
   expires_at: memoPadEntries.expiresAt,
   updated_at: memoPadEntries.updatedAt,
   chat_id: chats.id,
-  telegram_chat_id: chats.hostChatId,
+  chat_host_kind: chats.hostKind,
+  host_chat_id: chats.hostChatId,
   chat_type: chats.type,
   chat_title: chats.title,
 };
@@ -110,10 +127,11 @@ const MEMORY_LIST_FIELDS = {
 export function listMemories(orm: Orm, query: ListQuery, now = new Date()): Page<MemoryAdminItem> {
   const window = parseWindow(query);
   const snapshot = timeSnapshot(orm, memoPadEntries.createdAt, memoPadEntries.createdAt, query.as_of);
-  const conditions: SQL[] = [telegramHostScope()];
+  const scope = parseNativeHostScope(query);
+  const conditions: SQL[] = [eq(chats.hostKind, scope.hostKind)];
   const nowIso = now.toISOString();
-  if (query.chat !== undefined && query.chat !== null && query.chat.length > 0) {
-    conditions.push(eq(chats.hostChatId, parseId(query.chat, 'chat')));
+  if (scope.hostChatId !== undefined) {
+    conditions.push(eq(chats.hostChatId, scope.hostChatId));
   }
   if (query.state !== undefined && query.state !== null && query.state.length > 0) {
     if (query.state === 'active') {
@@ -151,20 +169,23 @@ export function listMemories(orm: Orm, query: ListQuery, now = new Date()): Page
   );
 }
 
-export function listMemoryChats(orm: Orm): readonly MemoryChatOption[] {
+/** The chats a memory can be filed under: Telegram's unless `?host=` names another host that has chat ids. */
+export function listMemoryChats(orm: Orm, query: { readonly host?: string | null } = {}): readonly MemoryChatOption[] {
+  const { hostKind } = parseNativeHostScope({ host: query.host });
   return orm
     .select({
-      telegram_chat_id: chats.hostChatId,
+      host_kind: chats.hostKind,
+      host_chat_id: chats.hostChatId,
       type: chats.type,
       title: chats.title,
       username: chats.username,
     })
     .from(chats)
-    .where(telegramHostScope())
+    .where(eq(chats.hostKind, hostKind))
     .orderBy(chats.hostChatId)
     .all()
     .map((row) => ({
-      telegram_chat_id: telegramIdentity(row.telegram_chat_id, 'chats.host_chat_id').toString(),
+      ...chatIdentityFields(row.host_kind, row.host_chat_id),
       type: row.type,
       title: row.title,
       username: row.username,
@@ -172,11 +193,13 @@ export function listMemoryChats(orm: Orm): readonly MemoryChatOption[] {
 }
 
 export function createMemory(orm: Orm, body: CreateMemoryBody, now = new Date()): MemoryAdminItem {
-  const chatId = parseId(body.chat_id, 'chat_id');
+  const hostKind = body.host_kind ?? DEFAULT_ADMIN_HOST;
+  // A Telegram client reads its ids as it always did; any other host's id is its own kind.
+  const chatId = parseHostChatIdOr(hostKind, body.chat_id, 'chat_id', (value) => parseId(value, 'chat_id'));
   const chat = orm
     .select({ id: chats.id })
     .from(chats)
-    .where(and(telegramHostScope(), eq(chats.hostChatId, chatId)))
+    .where(and(eq(chats.hostKind, hostKind), eq(chats.hostChatId, chatId)))
     .get();
   if (chat === undefined) {
     throw new AdminQueryError('chat_not_found', 'This chat has not been seen by the bot', 404);
@@ -200,7 +223,7 @@ export function updateMemory(
   body: UpdateMemoryBody,
   now = new Date(),
 ): { readonly item: MemoryAdminItem; readonly previousDetail: string; readonly chatId: bigint } {
-  const existing = telegramEntry(orm, id);
+  const existing = memoryEntry(orm, id);
   if (existing === undefined) {
     throw new AdminQueryError('not_found', 'Memory does not exist', 404);
   }
@@ -222,7 +245,7 @@ export function updateMemory(
 
 /** Returns the removed entry so the caller can clean up its blobs. */
 export function deleteMemory(orm: Orm, id: string): MemoEntry {
-  const existing = telegramEntry(orm, id);
+  const existing = memoryEntry(orm, id);
   if (existing === undefined) {
     throw new AdminQueryError('not_found', 'Memory does not exist', 404);
   }
@@ -238,11 +261,16 @@ export function parseMemoryId(value: string): string {
 }
 
 export function parseCreateMemoryBody(value: unknown): CreateMemoryBody {
+  const invalid = new AdminQueryError(
+    'invalid_body',
+    `chat_id, summary (1-${MEMO_SUMMARY_MAX_LENGTH}), and detail (1-${MEMO_DETAIL_MAX_LENGTH}) are required`,
+  );
   if (!createValidator.Check(value)) {
-    throw new AdminQueryError(
-      'invalid_body',
-      `chat_id, summary (1-${MEMO_SUMMARY_MAX_LENGTH}), and detail (1-${MEMO_DETAIL_MAX_LENGTH}) are required`,
-    );
+    throw invalid;
+  }
+  // Telegram ids are at most 16 digits; the wider shape exists for Snowflakes only.
+  if ((value.host_kind ?? DEFAULT_ADMIN_HOST) === DEFAULT_ADMIN_HOST && !LEGACY_CHAT_ID_PATTERN.test(value.chat_id)) {
+    throw invalid;
   }
   return value;
 }
@@ -257,12 +285,15 @@ export function parseUpdateMemoryBody(value: unknown): UpdateMemoryBody {
   return value;
 }
 
-function telegramEntry(orm: Orm, id: string): MemoEntry | undefined {
+/** The hosts whose memories the panel manages: those with configured chats of their own. */
+const MEMORY_HOSTS = hostsWhere((profile) => profile.chatSource === 'config');
+
+function memoryEntry(orm: Orm, id: string): MemoEntry | undefined {
   const row = orm
     .select(MEMORY_LIST_FIELDS)
     .from(memoPadEntries)
     .innerJoin(chats, eq(chats.id, memoPadEntries.chatId))
-    .where(and(telegramHostScope(), eq(memoPadEntries.id, id)))
+    .where(and(inArray(chats.hostKind, [...MEMORY_HOSTS]), eq(memoPadEntries.id, id)))
     .get();
   if (row === undefined) {
     return undefined;
@@ -283,7 +314,7 @@ function getItem(orm: Orm, id: string, now: Date): MemoryAdminItem {
     .select(MEMORY_LIST_FIELDS)
     .from(memoPadEntries)
     .innerJoin(chats, eq(chats.id, memoPadEntries.chatId))
-    .where(and(telegramHostScope(), eq(memoPadEntries.id, id)))
+    .where(and(inArray(chats.hostKind, [...MEMORY_HOSTS]), eq(memoPadEntries.id, id)))
     .get();
   if (row === undefined) {
     throw new Error('Memory row vanished after write');
@@ -297,7 +328,7 @@ function toItem(row: MemoryListRow, nowIso: string): MemoryAdminItem {
   return {
     id: row.id,
     chat: {
-      telegram_chat_id: telegramIdentity(row.telegram_chat_id, 'chats.host_chat_id').toString(),
+      ...chatIdentityFields(row.chat_host_kind, row.host_chat_id),
       type: row.chat_type,
       title: row.chat_title,
     },

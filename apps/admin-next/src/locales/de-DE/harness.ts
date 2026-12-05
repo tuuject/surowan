@@ -69,7 +69,7 @@ export const harness: Catalog<typeof harnessEn> = {
     },
     send_max_text_length: {
       label: 'Maximale Textlänge',
-      description: 'Längster Text einer einzelnen Nachricht in Zeichen (1–4096).',
+      description: 'Längster Text einer einzelnen Nachricht in Zeichen (1–4096). Discord akzeptiert höchstens 2000.',
     },
     send_disallow_blank_lines: {
       label: 'Leerzeilen nicht zulassen',

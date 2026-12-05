@@ -41,6 +41,8 @@ export const warnings: Catalog<typeof warningsEn> = {
     openSettings: 'Einstellungen öffnen',
     openMcpServers: 'MCP-Server öffnen',
     openTelegram: 'Telegram-Einstellungen öffnen',
+    openDiscord: 'Discord-Einstellungen öffnen',
+    openHarness: 'Laufparameter öffnen',
     openApiKeys: 'API-Schlüssel öffnen',
   },
   codes: {
@@ -80,6 +82,32 @@ export const warnings: Catalog<typeof warningsEn> = {
         token_unreadable:
           'Die konfigurierte Token-Quelle konnte nicht gelesen werden. Das gespeicherte Token, die Umgebungsvariable oder den Befehl prüfen, auf den sie zeigt.',
       },
+    },
+    discord_network_error: {
+      title: 'Verbindung zu Discord nicht möglich',
+      body: 'Der Bot versucht es weiter. Er verbindet sich automatisch neu, sobald Discord erreichbar ist.',
+    },
+    discord_config_error: {
+      title: 'Discord-Konfigurationsfehler',
+      unauthorized: 'Das Discord-Token wurde widerrufen oder ist ungültig',
+      token_unreadable: 'Das Discord-Token konnte nicht gelesen werden',
+      intent_missing: 'Message Content Intent ist für die Discord-Anwendung ausgeschaltet',
+      gateway_refused: 'Discord hat die Sitzung des Bots abgelehnt',
+      body: {
+        unknown: 'Discord kann mit der aktuellen Token-Konfiguration nicht starten.',
+        unauthorized:
+          'Das Token im Discord Developer Portal auf der Bot-Seite der Anwendung zurücksetzen und das neue auf der Discord-Seite speichern.',
+        token_unreadable:
+          'Die konfigurierte Token-Quelle konnte nicht gelesen werden. Das gespeicherte Token, die Umgebungsvariable oder den Befehl prüfen, auf die es verweist.',
+        intent_missing:
+          'Im Discord Developer Portal auf der Bot-Seite der Anwendung unter Privileged Gateway Intents „Message Content Intent“ einschalten und das Token danach auf der Discord-Seite erneut speichern.',
+        gateway_refused:
+          'Discord hat die Sitzung wegen Sharding, API-Version oder Intent-Einstellungen beendet (Close-Code 4010 bis 4013). Die Anwendung im Discord Developer Portal prüfen und das Token danach auf der Discord-Seite erneut speichern.',
+      },
+    },
+    discord_send_max_text_length: {
+      title: 'Die Sendelängen-Grenze liegt über dem, was Discord akzeptiert',
+      body: 'Die Grenze für die Nachrichtenlänge ist {{configured}}, Discord akzeptiert aber höchstens {{limit}} Zeichen, längere Nachrichten werden auf Discord daher abgelehnt. Telegram nutzt weiterhin den konfigurierten Wert.',
     },
     api_key_invalid_permissions: {
       title: 'API-Schlüssel mit ungültigen Berechtigungen',

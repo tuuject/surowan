@@ -26,7 +26,8 @@ export function groupMemoryEnabled(env: GroupMemoryReadEnvironment): boolean {
 /** The Chat-local clock and the configured ignore list, read fresh on every call. */
 export function chatSettings(env: GroupMemoryReadEnvironment): {
   readonly timezone: string;
-  readonly ignoredUserIds: readonly number[];
+  /** The ids as the file writes them: numbers for Telegram, decimal strings for Discord. */
+  readonly ignoredUserIds: readonly (number | string)[];
 } {
   const config = env.configStore.current().config;
   const chat = resolveChatConfig(config, env.store.orm, {

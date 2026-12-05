@@ -1,3 +1,4 @@
+import type { ChatHost, ChatRef } from '../host.ts';
 import { ApiError, call, postJson, writeHeaders } from './core.ts';
 
 // ---------------------------------------------------------------------------
@@ -5,8 +6,10 @@ import { ApiError, call, postJson, writeHeaders } from './core.ts';
 // ---------------------------------------------------------------------------
 /**
  * A dictionary entry. `id` and `chat_id` are opaque strings (bigint Telegram
- * IDs travel as strings); `revision` is the entry's own optimistic-lock token,
- * echoed back via `If-Match` on write and delete.
+ * IDs and Discord Snowflakes travel as strings); a group entry belongs to the
+ * chat of `host_kind` with that id, since two hosts may print the same digits.
+ * `revision` is the entry's own optimistic-lock token, echoed back via
+ * `If-Match` on write and delete.
  */
 export interface DictionaryEntry {
   readonly id: string;
@@ -14,6 +17,8 @@ export interface DictionaryEntry {
   readonly definition: string;
   readonly aliases: readonly string[];
   readonly scope: DictionaryScope;
+  /** The host a group entry's chat is on; `null` on a global entry. */
+  readonly host_kind: ChatHost | null;
   readonly chat_id: string | null;
   readonly enabled: boolean;
   readonly created_at: string;
@@ -29,6 +34,8 @@ export interface DictionaryDraft {
   readonly definition: string;
   readonly aliases: readonly string[];
   readonly scope: DictionaryScope;
+  /** The host of `chat_id`; `null` for a global entry. */
+  readonly host_kind: ChatHost | null;
   readonly chat_id: string | null;
   readonly enabled: boolean;
 }
@@ -50,8 +57,9 @@ export interface DictionaryImportPreview {
 }
 
 export interface DictionaryChatOption {
-  /** Telegram chat ID, kept as a string end to end. */
+  /** The chat's id on its own host, kept as a string end to end. */
   readonly id: string;
+  readonly host_kind: ChatHost;
   readonly title: string | null;
   readonly type: string;
 }
@@ -86,15 +94,20 @@ export interface DictionaryMergeSourceRef {
   readonly revision: string;
 }
 
+function setChat(params: URLSearchParams, chat: ChatRef | null | undefined): void {
+  if (chat !== null && chat !== undefined && chat.chat.length > 0) {
+    params.set('host', chat.host);
+    params.set('chat', chat.chat);
+  }
+}
+
 export function listDictionary(query: {
   readonly scope: DictionaryScope;
-  readonly chat?: string | null;
+  readonly chat?: ChatRef | null;
   readonly search?: string;
 }): Promise<DictionaryView> {
   const params = new URLSearchParams({ scope: query.scope });
-  if (query.chat !== null && query.chat !== undefined && query.chat.length > 0) {
-    params.set('chat', query.chat);
-  }
+  setChat(params, query.chat);
   if (query.search !== undefined && query.search.length > 0) {
     params.set('search', query.search);
   }
@@ -124,11 +137,9 @@ export function deleteDictionaryEntry(id: string, revision: string): Promise<{ s
   });
 }
 
-export function getDictionarySettings(chat?: string | null): Promise<DictionarySettings> {
+export function getDictionarySettings(chat?: ChatRef | null): Promise<DictionarySettings> {
   const params = new URLSearchParams();
-  if (chat !== null && chat !== undefined && chat.length > 0) {
-    params.set('chat', chat);
-  }
+  setChat(params, chat);
   const query = params.toString();
   return call<DictionarySettings>(query.length === 0 ? '/dictionary/settings' : `/dictionary/settings?${query}`);
 }
@@ -136,12 +147,10 @@ export function getDictionarySettings(chat?: string | null): Promise<DictionaryS
 export function putDictionarySettings(
   injectionMode: DictionaryInjectionMode | null,
   revision: string,
-  chat?: string | null,
+  chat?: ChatRef | null,
 ): Promise<DictionarySettings> {
   const params = new URLSearchParams();
-  if (chat !== null && chat !== undefined && chat.length > 0) {
-    params.set('chat', chat);
-  }
+  setChat(params, chat);
   const query = params.toString();
   return call<DictionarySettings>(query.length === 0 ? '/dictionary/settings' : `/dictionary/settings?${query}`, {
     method: 'PUT',
@@ -154,6 +163,7 @@ export function previewDictionaryImport(body: {
   readonly format: DictionaryExportFormat;
   readonly content: string;
   readonly scope: DictionaryScope;
+  readonly host_kind: ChatHost | null;
   readonly chat_id: string | null;
 }): Promise<DictionaryImportPreview> {
   return postJson<DictionaryImportPreview>('/dictionary/import/preview', body);
@@ -170,15 +180,11 @@ export type DictionaryExportFormat = 'csv' | 'jsonl';
 /** The export endpoint answers a file body, not JSON; read it as text. */
 export async function fetchDictionaryExport(query: {
   readonly scope: DictionaryScope;
-  readonly chat?: string | null;
+  readonly chat?: ChatRef | null;
   readonly format: DictionaryExportFormat;
 }): Promise<{ readonly filename: string; readonly text: string }> {
   const params = new URLSearchParams({ scope: query.scope, format: query.format });
-  if (query.chat !== null && query.chat !== undefined && query.chat.length > 0) {
-    params.set('chat', query.chat);
-  }
-  const suffix = query.scope === 'group' && query.chat !== null ? `-${query.chat}` : '';
-  const filename = `dictionary-${query.scope}${suffix}.${query.format}`;
+  setChat(params, query.chat);
   const response = await fetch(`/api/dictionary/export?${params.toString()}`, { credentials: 'same-origin' });
   const text = await response.text();
   if (!response.ok) {
@@ -196,7 +202,17 @@ export async function fetchDictionaryExport(query: {
       payload,
     );
   }
-  return { filename, text };
+  return {
+    filename:
+      attachmentName(response.headers.get('content-disposition')) ?? `dictionary-${query.scope}.${query.format}`,
+    text,
+  };
+}
+
+/** The `filename` the server names the download by; it alone knows how a group's name spells its platform. */
+function attachmentName(header: string | null): string | null {
+  const match = header === null ? null : /filename="([^"/]+)"/.exec(header);
+  return match?.[1] ?? null;
 }
 
 export function previewDictionaryMerge(ids: readonly string[]): Promise<DictionaryMergePreview> {

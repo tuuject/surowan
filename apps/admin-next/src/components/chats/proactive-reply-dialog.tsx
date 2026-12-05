@@ -8,7 +8,7 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ChatEntry, ChatsView, ProactiveReplyWrite } from '@/lib/api/chats.ts';
-import { updateChatProactiveReply } from '@/lib/api/chats.ts';
+import { NO_PROACTIVE_REPLY, updateChatProactiveReply } from '@/lib/api/chats.ts';
 import { errorMessage } from '@/lib/errors';
 import { isConfigConflict } from '@/lib/model-manager';
 import { toast } from '@/lib/toast.ts';
@@ -107,7 +107,7 @@ function ProactiveReplyForm({
   const write = useProviderWrite();
   const saved = chat.saved ?? chat.active;
   // In inherit mode the effective settings are exactly the global ones.
-  const effective = saved?.effective_proactive_reply ?? view.effective_global_proactive_reply;
+  const effective = saved?.effective_proactive_reply ?? view.effective_global_proactive_reply ?? NO_PROACTIVE_REPLY;
   const [mode, setMode] = useState<ProactiveMode>(() => initialMode(chat));
   const [base, setBase] = useState(() => percent(effective.base_probability));
   const [increment, setIncrement] = useState(() => percent(effective.increment));
@@ -158,7 +158,7 @@ function ProactiveReplyForm({
     setValidation(null);
     save.mutate({ mode: 'custom', base_probability: baseProbability, increment: step, hard_pity: hardPity });
   };
-  const globalSettings = view.effective_global_proactive_reply;
+  const globalSettings = view.effective_global_proactive_reply ?? NO_PROACTIVE_REPLY;
   const globalSummary = t('pages.chats.proactiveGlobalSummary', {
     base: percent(globalSettings.base_probability),
     increment: percent(globalSettings.increment),

@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { hostIntakeSettings } from '../platform/config/index.ts';
-import type { FileChat } from '../platform/config/index.ts';
+import type { ProactiveReplyChatOverride } from '../platform/config/index.ts';
 import type { BotIdentity } from '../platform/im-host/cues.ts';
 import type { HostKind } from '../platform/im-host/identity.ts';
+import { forHost, type PerHost } from '../platform/per-host.ts';
 import type { TriggerKind } from '../platform/participation.ts';
 import { proactiveReplyFingerprint, resolveProactiveReply, sampleProactiveReply } from '../platform/proactive-reply.ts';
 import type { RuntimeConfigurationStore } from '../platform/runtime-config.ts';
@@ -11,7 +12,8 @@ import type { Orm } from '../store/store.ts';
 import { bucketDirectTriggerKind } from './direct-trigger.ts';
 
 export interface ProactiveReplyGateOptions {
-  readonly bot: BotIdentity;
+  /** The bot the cues are matched against, per host. */
+  readonly bot: PerHost<BotIdentity>;
   /** Test seam; production uses `Math.random`. */
   readonly random?: () => number;
 }
@@ -53,7 +55,7 @@ export class ProactiveReplyGate {
     readonly hostChatId: bigint;
     readonly chatType: string;
     readonly conversationId: bigint;
-    readonly chat: Pick<FileChat, 'proactive_reply'>;
+    readonly chat: ProactiveReplyChatOverride;
     readonly keywords: readonly string[];
     readonly now: Date;
   }): ProactiveReplyDecision {
@@ -133,7 +135,7 @@ export class ProactiveReplyGate {
       config: this.#configStore.current().config,
       hostKind,
       bucketId,
-      bot: this.#bot,
+      bot: forHost(this.#bot, hostKind),
       keywords,
     });
   }

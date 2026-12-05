@@ -54,10 +54,12 @@ export interface AlarmTaskSeed {
   readonly state?: 'waiting' | 'cancelled';
   readonly cancelledAt?: string;
   readonly cancelledBy?: string;
+  /** The name the alarm shows for its target; Alice unless a seed names someone else. */
+  readonly targetDisplayName?: string;
 }
 
 export function insertAlarmTask(orm: Orm, seed: AlarmTaskSeed): void {
-  const targetDisplayName = 'Alice';
+  const targetDisplayName = seed.targetDisplayName ?? 'Alice';
   const payload = JSON.stringify({
     target_user_id: seed.targetUserId.toString(),
     target_display_name: targetDisplayName,

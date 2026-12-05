@@ -1,7 +1,8 @@
 /**
  * Small SQLite seeds for the im/ contract tests: a real store, a Telegram chat
- * with one conversation row, and the escape hatch that writes a `host_kind` no
- * schema CHECK would allow, so strict parsing is exercised end to end.
+ * with one conversation row, and the escape hatch that writes a `host_kind`
+ * this build does not know. The schema accepts any text there (migration 064
+ * dropped the CHECK), so strict parsing in code is what is exercised.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -88,8 +89,8 @@ export function seedTelegramConversation(
 }
 
 /**
- * One Playground chat row plus one conversation row. The chats CHECK demands
- * both Telegram identity columns be NULL for a room.
+ * One Playground chat row plus one conversation row. A room has no host-native
+ * chat id, so both identity columns stay NULL.
  */
 export function seedPlaygroundConversation(
   store: SqliteStore,
@@ -137,18 +138,13 @@ export function seedInvocation(
 }
 
 /**
- * Writes a `host_kind` the chats CHECK constraint normally forbids, then
- * restores enforcement. The row keeps its Telegram identity on purpose: the
- * defect this guards is an unknown kind being read as Telegram, not a missing
- * identity.
+ * Writes a `host_kind` this build does not know. The default names a host no
+ * build serves: a kind that later becomes real would stop being a corruption.
+ * The row keeps its Telegram identity on purpose: the defect this guards is an
+ * unknown kind being read as Telegram, not a missing identity.
  */
-export function corruptHostKind(store: SqliteStore, chatId: bigint, kind = 'discord'): void {
-  store.db.exec('PRAGMA ignore_check_constraints = ON');
-  try {
-    store.db.prepare('UPDATE chats SET host_kind = ? WHERE id = ?').run(kind, chatId);
-  } finally {
-    store.db.exec('PRAGMA ignore_check_constraints = OFF');
-  }
+export function corruptHostKind(store: SqliteStore, chatId: bigint, kind = 'matrix'): void {
+  store.db.prepare('UPDATE chats SET host_kind = ? WHERE id = ?').run(kind, chatId);
 }
 
 /**

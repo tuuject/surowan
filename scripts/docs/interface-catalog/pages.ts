@@ -133,6 +133,10 @@ const PAGE_TABLE = [
         commands: ['telegram show', 'telegram bucket-timing', 'telegram token', 'telegram token clear'],
       },
       {
+        id: 'discord',
+        commands: ['discord show', 'discord bucket-timing', 'discord token', 'discord token clear'],
+      },
+      {
         id: 'sticker-sets',
         commands: ['sticker-set list', 'sticker-set add', 'sticker-set update', 'sticker-set remove'],
       },

@@ -30,7 +30,10 @@ export const common: Catalog<typeof commonEn> = {
   error: 'Fehler',
   telegramUserId: 'Telegram-Benutzer-ID',
   telegramChatId: 'Telegram-Chat-ID',
+  discordChatId: 'Discord-Kanal-ID',
   telegramSenderId: 'Telegram-Absender-ID',
+  discordUserId: 'Discord-Benutzer-ID',
+  discordSenderId: 'Discord-Absender-ID',
   copyValue: '{{label}} {{value}} kopieren',
   copied: 'In die Zwischenablage kopiert',
   copyFailed: 'Kopieren fehlgeschlagen. ID auswählen und manuell kopieren.',
@@ -123,6 +126,7 @@ export const common: Catalog<typeof commonEn> = {
     nameHint: '1-64 Buchstaben, Ziffern, "_" oder "-"; nach dem Verwendungsort vorbelegt.',
     nameInvalid: 'Der Eintragsname darf nur 1-64 Buchstaben, Ziffern, "_" oder "-" enthalten.',
     existingHint: 'Der Eintrag kann geteilt sein: eine Rotation im Keychain wirkt auf jede Verwendung.',
+    selectEntry: 'Vorhandenen Eintrag wählen',
     providedByEnv:
       'Durch die Umgebungsvariable {{env}} bereitgestellt; ein Wechsel ersetzt sie durch einen Keychain-Eintrag.',
     providedByCommand:

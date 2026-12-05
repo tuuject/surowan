@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { SecretRef } from './config/index.ts';
 import { readKeychain } from './keychain.ts';
-import { pickEnv, readBoundedOutput, spawnProcess } from './subprocess.ts';
+import { pickEnv, readBoundedOutput, type SpawnedProcess, spawnProcess } from './subprocess.ts';
 
 const MAX_SECRET_BYTES = 4_096;
 const SECRET_TIMEOUT_MS = 5_000;
@@ -211,27 +211,59 @@ function formatErrorDetail(error: unknown): string {
   }
 }
 
+/**
+ * Runs a secret command and returns its first line of output.
+ *
+ * Every way a command can fail to produce a value (it cannot be started, it
+ * fails, it prints too much or something that is not text) is a
+ * `SecretResolutionError` with a fixed message: the argument vector and the
+ * output may carry the secret, so neither ever reaches an error message.
+ */
 async function resolveCommand(argv: readonly string[]): Promise<string> {
-  const processHandle = spawnProcess(argv, {
-    env: pickEnv(
-      process.platform === 'win32'
-        ? ['PATH', 'SystemRoot', 'WINDIR', 'USERPROFILE', 'TEMP', 'TMP']
-        : ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TMPDIR'],
-    ),
-    stdout: 'pipe',
-  });
+  let processHandle: SpawnedProcess;
+  try {
+    processHandle = spawnProcess(argv, {
+      env: pickEnv(
+        process.platform === 'win32'
+          ? ['PATH', 'SystemRoot', 'WINDIR', 'USERPROFILE', 'TEMP', 'TMP']
+          : ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TMPDIR'],
+      ),
+      stdout: 'pipe',
+    });
+  } catch {
+    throw new SecretResolutionError('Secret command could not be started');
+  }
+  // `exited` rejects the moment the command cannot start, which can be before
+  // anything awaits it: observing it from the start keeps a missing executable
+  // from surfacing as an unhandled rejection that ends the process.
+  const exit = processHandle.exited.then(
+    (code) => ({ started: true as const, code }),
+    () => ({ started: false as const }),
+  );
   if (processHandle.stdout === null) {
-    throw new Error('Secret command stdout is unavailable');
+    processHandle.kill();
+    throw new SecretResolutionError('Secret command output is unavailable');
   }
   const timeout = setTimeout(() => processHandle.kill(), SECRET_TIMEOUT_MS);
   try {
-    const stdout = await readBoundedOutput(processHandle.stdout, MAX_SECRET_BYTES, () => {
-      processHandle.kill();
-      return new Error(`Secret command stdout exceeds ${MAX_SECRET_BYTES} bytes`);
-    });
-    const exitCode = await processHandle.exited;
-    if (exitCode !== 0) {
-      throw new SecretResolutionError(`Secret command failed with exit code ${exitCode}`);
+    let stdout: string;
+    try {
+      stdout = await readBoundedOutput(processHandle.stdout, MAX_SECRET_BYTES, () => {
+        processHandle.kill();
+        return new SecretResolutionError(`Secret command stdout exceeds ${MAX_SECRET_BYTES} bytes`);
+      });
+    } catch (error) {
+      if (error instanceof SecretResolutionError) {
+        throw error;
+      }
+      throw new SecretResolutionError('Secret command output is not valid text');
+    }
+    const result = await exit;
+    if (!result.started) {
+      throw new SecretResolutionError('Secret command could not be started');
+    }
+    if (result.code !== 0) {
+      throw new SecretResolutionError(`Secret command failed with exit code ${result.code}`);
     }
     return stdout.replace(/\r?\n$/, '');
   } finally {

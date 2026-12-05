@@ -3,8 +3,10 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { type ConfigChangeKind, diffConfig } from '../../src/platform/config/diff.ts';
+import type { FileConfig } from '../../src/platform/config/index.ts';
 import type { FixtureConfig } from '../helpers.ts';
 import { loadBoth, paths } from '../config/diff-fixtures.ts';
+import { TEST_DISCORD_CHANNEL_ID, withDiscordSection } from '../fixtures/discord-config.ts';
 
 /**
  * `configuration/lifecycle.md` publishes a behaviour matrix. Each row is
@@ -28,6 +30,21 @@ async function diffOf(
   const { active, file } = await loadBoth(base, next);
   return diffConfig({ file: active.fileConfig, raw: active.config }, { file: file.fileConfig, raw: file.config });
 }
+
+type DiscordSection = NonNullable<FileConfig['discord']>;
+
+/** The `discord` section of a fixture that `withDiscordSection` gave one. */
+function discordOf(config: FixtureConfig): DiscordSection {
+  const section = (config as FixtureConfig & { discord?: DiscordSection }).discord;
+  if (section === undefined) {
+    throw new Error('the fixture has no discord section');
+  }
+  return section;
+}
+
+const DISCORD_CHAT = `discord.chats[${TEST_DISCORD_CHANNEL_ID}]`;
+/** A second Snowflake above 2^53, so a float round trip through the diff would change it. */
+const OTHER_CHANNEL_ID = '1122334455667788991';
 
 const ROWS: readonly Row[] = [
   {
@@ -264,6 +281,106 @@ const ROWS: readonly Row[] = [
     path: 'paths.database',
     next: (config) => {
       config.paths.database = `${config.paths.database}-2`;
+    },
+  },
+  {
+    name: 'a new Discord channel',
+    kind: 'hot',
+    path: `discord.chats[${OTHER_CHANNEL_ID}]`,
+    base: (config) => withDiscordSection(config),
+    next: (config) => {
+      discordOf(config).chats.push({ id: OTHER_CHANNEL_ID });
+    },
+  },
+  {
+    name: 'a removed Discord channel',
+    kind: 'hot',
+    path: DISCORD_CHAT,
+    base: (config) => withDiscordSection(config),
+    next: (config) => {
+      discordOf(config).chats = [];
+    },
+  },
+  {
+    name: 'a Discord channel timezone',
+    kind: 'restart',
+    path: `${DISCORD_CHAT}.timezone`,
+    base: (config) => withDiscordSection(config),
+    next: (config) => {
+      discordOf(config).chats[0]!.timezone = 'Asia/Tokyo';
+    },
+  },
+  {
+    name: "a Discord channel's model override",
+    kind: 'hot',
+    path: `${DISCORD_CHAT}.model`,
+    base: (config) => withDiscordSection(config),
+    next: (config) => {
+      discordOf(config).chats[0]!.provider = 'agent';
+      discordOf(config).chats[0]!.model = 'agent-model';
+    },
+  },
+  {
+    name: "a Discord channel's at_only",
+    kind: 'hot',
+    path: `${DISCORD_CHAT}.participation`,
+    base: (config) => withDiscordSection(config),
+    next: (config) => {
+      discordOf(config).chats[0]!.participation = { at_only: true };
+    },
+  },
+  {
+    name: "a Discord channel's group memory",
+    kind: 'hot',
+    path: `${DISCORD_CHAT}.group_memory`,
+    base: (config) => withDiscordSection(config),
+    next: (config) => {
+      discordOf(config).chats[0]!.group_memory = { enabled: true };
+    },
+  },
+  {
+    name: 'the Discord token',
+    kind: 'hot',
+    path: 'discord.token',
+    base: (config) => withDiscordSection(config),
+    next: (config) => {
+      discordOf(config).token = { env: 'OTHER_DISCORD_TOKEN' };
+    },
+  },
+  {
+    name: 'the Discord batch window',
+    kind: 'hot',
+    path: 'discord.bucket_window_seconds',
+    base: (config) => withDiscordSection(config),
+    next: (config) => {
+      discordOf(config).bucket_window_seconds = 30;
+    },
+  },
+  {
+    name: 'the Discord administrators',
+    kind: 'hot',
+    path: 'discord.admins',
+    base: (config) => withDiscordSection(config),
+    next: (config) => {
+      discordOf(config).admins = [OTHER_CHANNEL_ID];
+    },
+  },
+  {
+    name: 'discord.process_bot_messages',
+    kind: 'restart',
+    path: 'discord.process_bot_messages',
+    base: (config) => withDiscordSection(config),
+    next: (config) => {
+      discordOf(config).process_bot_messages = true;
+    },
+  },
+  {
+    name: 'discord.mention_typing_enabled',
+    kind: 'restart',
+    path: 'discord.mention_typing_enabled',
+    base: (config) => withDiscordSection(config),
+    next: (config) => {
+      discordOf(config).mention_typing_enabled = false;
     },
   },
   {

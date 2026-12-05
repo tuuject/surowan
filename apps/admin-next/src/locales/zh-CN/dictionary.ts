@@ -20,6 +20,7 @@ export const dictionary: typeof dictionaryEn = {
     colDefinition: '解释',
     colScope: '作用域',
     colEnabled: '启用',
+    unknownHost: '这个链接指向的平台没有词典，请从词典页重新进入',
     colUpdated: '更新时间',
     colActions: '操作',
     globalBadge: '全局',

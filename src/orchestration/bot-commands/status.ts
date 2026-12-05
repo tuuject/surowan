@@ -3,8 +3,9 @@ import type { ConversationContextStore } from '../../context/store/index.ts';
 import { listConversationContexts } from '../../context/store/queries.ts';
 import type { ChatConfigEntry, ChatConfigRef } from '../../platform/config/index.ts';
 import { resolveAgentSettings } from '../../platform/config/resolve.ts';
+import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { modelDisplayLabel } from '../../platform/models/label.ts';
-import { isWithinActiveWindows } from '../../platform/participation.ts';
+import { type ExplicitTrigger, isWithinActiveWindows } from '../../platform/participation.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import { chatAttentionUntil, type ParticipationRegistry } from '../../store/participation.ts';
 import { chats, dailyUsage } from '../../store/schema/index.ts';
@@ -27,6 +28,8 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
   }
   const date = now.toISOString().slice(0, 10);
   const chatId = deps.internalChatId(ref);
+  // The host's own ledger: its spend is accounted under the scope its profile names.
+  const budgetScope = hostExecutionProfile(ref.hostKind).budgetScope;
   const tokens =
     deps.store.orm
       .select({ amount: dailyUsage.amount })
@@ -34,7 +37,7 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
       .where(
         and(
           eq(dailyUsage.utcDate, date),
-          eq(dailyUsage.scope, 'chat'),
+          eq(dailyUsage.scope, budgetScope),
           eq(dailyUsage.resource, (ref.hostChatId ?? 0n).toString()),
           eq(dailyUsage.metric, 'model_tokens'),
         ),
@@ -43,7 +46,7 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
   const dailyBudget = readDailyTokenBudget(
     deps.store.orm,
     deps.configStore.current().config.agent.daily_budget.max_tokens,
-    { now },
+    { scope: budgetScope, now },
   );
   const dailyBudgetBasisPoints =
     (dailyBudget.usedTokens * 10_000n + dailyBudget.maxTokens / 2n) / dailyBudget.maxTokens;
@@ -106,7 +109,10 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
  * how many sends are inside the GC window, and when the last collection ran.
  */
 function contextLines(deps: BotCommandStatusDeps, ref: ChatConfigRef): string[] {
-  const rows = ref.hostChatId === null ? [] : listConversationContexts(deps.store, { hostChatId: ref.hostChatId });
+  const rows =
+    ref.hostChatId === null
+      ? []
+      : listConversationContexts(deps.store, { chat: { hostKind: ref.hostKind, hostChatId: ref.hostChatId } });
   if (rows.length === 0) {
     return ['Context: 尚未建立'];
   }
@@ -139,15 +145,25 @@ function participationLine(
     return null;
   }
   const rule = deps.participation.ruleFor(deps.store.orm, ref, chat.type);
-  if (rule?.askOnly) {
-    return '参与模式：仅 /ask 唤起';
-  }
   if (rule === undefined) {
     return null;
+  }
+  if (rule.explicitTrigger !== null) {
+    return explicitTriggerLine(rule.explicitTrigger);
   }
   if (isWithinActiveWindows(rule, now)) {
     return '互动: 活跃时段内';
   }
   const until = chatId === null ? null : chatAttentionUntil(deps.store.orm, chatId, now);
   return until === null ? '互动: 静默（仅 @、Reply 或关键词触发）' : `互动: 注意力窗口至 ${until}`;
+}
+
+/** What the explicit-only mode accepts, worded by the trigger kind and never by the host. */
+function explicitTriggerLine(trigger: ExplicitTrigger): string {
+  switch (trigger) {
+    case 'ask':
+      return '参与模式：仅 /ask 唤起';
+    case 'mention':
+      return '参与模式：仅 @Bot 唤起';
+  }
 }

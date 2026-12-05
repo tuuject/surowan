@@ -81,6 +81,8 @@ If all six pass, one explanation is left: the run happened and the model chose s
 
 ## Message batches: how long before the model sees a batch
 
+The fields below are in the `telegram` section; Discord has the same three under `discord.*` (`discord.bucket_*`), each platform reading its own, independently. See [Discord configuration](../configuration/discord.md#message-batches).
+
 Three fields decide how long a batch collects between its first message and the hand-over, all in seconds, all 0–300:
 
 | Field | Panel label | Effect |

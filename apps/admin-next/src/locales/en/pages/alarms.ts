@@ -9,7 +9,7 @@ export const alarms = {
   labelAlarmId: 'Alarm ID',
   labelConversationId: 'Conversation ID',
   labelScheduledUtc: 'Scheduled (UTC)',
-  labelTelegramChat: 'Telegram chat / thread',
+  labelChat: 'Chat / thread',
   labelTargetUserId: 'Target user ID',
   labelSummary: 'Summary',
   labelCreated: 'Created',

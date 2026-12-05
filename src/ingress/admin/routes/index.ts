@@ -12,13 +12,14 @@ import type { WarningService } from '../../../store/warnings.ts';
 import type { AdminAuth } from '../auth.ts';
 import { createControlAdminHandler } from '../control.ts';
 import { createImageAdminHandler } from '../image.ts';
-import type { AdminServerOptions } from '../index.ts';
+import type { AdminServerOptions } from '../options.ts';
 import { createInspectionAdminHandler } from '../inspection.ts';
 import { createInvocationMediaReader } from '../invocation-media.ts';
 import type { AdminPasskeys } from '../passkeys.ts';
 import type { PlaygroundAdminDeps } from '../playground/index.ts';
 import { createPlaygroundAdminHandler } from '../playground/index.ts';
 import { createStaticAssetHandler } from '../static.ts';
+import { createDiscordAdminHandler } from '../discord.ts';
 import { createTelegramAdminHandler } from '../telegram.ts';
 import { createWarningsAdminHandler } from '../warnings.ts';
 import { createAdminsAdminHandler } from './admins.ts';
@@ -94,11 +95,11 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       root: join(options.configStore.current().config.data_dir, 'images', 'memo-blobs'),
     });
   const readInvocationMedia =
-    options.mediaDownloader === undefined
+    options.mediaDownloaders === undefined
       ? undefined
       : createInvocationMediaReader({
           orm: options.store.orm,
-          downloader: options.mediaDownloader,
+          downloaders: options.mediaDownloaders,
           shutdownSignal: options.shutdownSignal ?? new AbortController().signal,
         });
 
@@ -189,6 +190,12 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       secrets,
     }),
     telegram: createTelegramAdminHandler({
+      connections,
+      configStore: options.configStore,
+      configReloader: reloader,
+      secrets,
+    }),
+    discord: createDiscordAdminHandler({
       connections,
       configStore: options.configStore,
       configReloader: reloader,

@@ -10,11 +10,12 @@ import type {
   KeychainSnapshot,
   KeychainUsageReport,
   SecretWrite,
+  SecretWriteOptions,
 } from '../../../platform/config/write.ts';
 import { collectSecretReferences, KeychainError, readKeychain, updateKeychain } from '../../../platform/keychain.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
-import { ConfigWriteError, readConfigRevision, writeConfigEdits } from './file.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
+import { ConfigWriteError, readConfigRevision, writeConfigEdits } from './file.ts';
 import type { ConfigReloadState } from './reload-apply.ts';
 
 /**
@@ -82,85 +83,106 @@ export class KeychainController {
     edits: readonly ConfigEdit[],
     secrets: SecretWrite,
     expectedRevision?: string,
+    options?: SecretWriteOptions,
   ): Promise<ConfigApplyResult> {
     return await this.#lock(async () => {
-      if (expectedRevision !== undefined) {
-        const revision = await readConfigRevision(this.#path);
-        if (revision !== expectedRevision) {
+      // Set under the lock and cleared before it is released: the flag belongs
+      // to this write's apply alone, whether the write succeeds or not.
+      const reconnect = options?.reconnect;
+      if (reconnect !== undefined) {
+        this.#state.reconnect.add(reconnect);
+      }
+      try {
+        return await this.#writeSecretsAndApplyLocked(edits, secrets, expectedRevision);
+      } finally {
+        if (reconnect !== undefined) {
+          this.#state.reconnect.delete(reconnect);
+        }
+      }
+    });
+  }
+
+  async #writeSecretsAndApplyLocked(
+    edits: readonly ConfigEdit[],
+    secrets: SecretWrite,
+    expectedRevision: string | undefined,
+  ): Promise<ConfigApplyResult> {
+    if (expectedRevision !== undefined) {
+      const revision = await readConfigRevision(this.#path);
+      if (revision !== expectedRevision) {
+        return this.#failure(
+          'config_conflict',
+          'The configuration file changed since it was read; reload the panel and try again',
+        );
+      }
+    }
+    const replacements = secrets.replace ?? [];
+    if (replacements.length > 0) {
+      const usage = await this.#keychainUsage();
+      if (usage.file === null) {
+        throw new KeychainError(
+          'keychain_unparsable',
+          'The configuration file could not be parsed; the rotation is refused rather than trusting an incomplete reference set',
+        );
+      }
+      for (const replacement of replacements) {
+        const paths = Object.hasOwn(usage.file, replacement.name) ? usage.file[replacement.name] : undefined;
+        if (paths === undefined || paths.length !== 1 || paths[0] !== replacement.requestedBy) {
           return this.#failure(
             'config_conflict',
-            'The configuration file changed since it was read; reload the panel and try again',
+            `Keychain entry ${replacement.name} is referenced differently since the key was read; reload the panel and try again`,
           );
         }
       }
-      const replacements = secrets.replace ?? [];
-      if (replacements.length > 0) {
-        const usage = await this.#keychainUsage();
-        if (usage.file === null) {
-          throw new KeychainError(
-            'keychain_unparsable',
-            'The configuration file could not be parsed; the rotation is refused rather than trusting an incomplete reference set',
-          );
-        }
-        for (const replacement of replacements) {
-          const paths = Object.hasOwn(usage.file, replacement.name) ? usage.file[replacement.name] : undefined;
-          if (paths === undefined || paths.length !== 1 || paths[0] !== replacement.requestedBy) {
-            return this.#failure(
-              'config_conflict',
-              `Keychain entry ${replacement.name} is referenced differently since the key was read; reload the panel and try again`,
-            );
-          }
-        }
+    }
+    // Old values and absence, captured before anything is written.
+    const jar = await readKeychain(this.#file);
+    const oldValues: Record<string, string> = Object.create(null);
+    const absent: string[] = [];
+    for (const replacement of replacements) {
+      const previous = jar !== null && Object.hasOwn(jar, replacement.name) ? jar[replacement.name] : undefined;
+      if (previous === undefined) {
+        absent.push(replacement.name);
+      } else {
+        oldValues[replacement.name] = previous.value;
       }
-      // Old values and absence, captured before anything is written.
-      const jar = await readKeychain(this.#file);
-      const oldValues: Record<string, string> = Object.create(null);
-      const absent: string[] = [];
-      for (const replacement of replacements) {
-        const previous = jar !== null && Object.hasOwn(jar, replacement.name) ? jar[replacement.name] : undefined;
-        if (previous === undefined) {
-          absent.push(replacement.name);
-        } else {
-          oldValues[replacement.name] = previous.value;
-        }
+    }
+    const addedNames = Object.keys(secrets.add ?? {}).filter((name) => jar === null || !Object.hasOwn(jar, name));
+    const change: KeychainChange = {
+      ...(secrets.add === undefined || Object.keys(secrets.add).length === 0 ? {} : { add: secrets.add }),
+      ...(replacements.length === 0
+        ? {}
+        : { replace: Object.fromEntries(replacements.map((entry) => [entry.name, entry.value])) }),
+    };
+    if (change.add !== undefined || change.replace !== undefined) {
+      await updateKeychain(this.#file, change);
+    }
+    if (edits.length === 0) {
+      // A replace-only write is not a configuration change: the apply adopts
+      // the rotated values (rebuilding affected connections). Each
+      // requesting path is reported as applied — the connection it names was
+      // rebuilt even though the file did not move. A failed apply leaves the
+      // rotated value on disk (key.json is the storage here), so the
+      // response reports it as written but not applied instead of pretending
+      // the rotation never happened.
+      const result = await this.#apply();
+      if (!result.ok) {
+        return { ...result, fileWritten: true };
       }
-      const addedNames = Object.keys(secrets.add ?? {}).filter((name) => jar === null || !Object.hasOwn(jar, name));
-      const change: KeychainChange = {
-        ...(secrets.add === undefined || Object.keys(secrets.add).length === 0 ? {} : { add: secrets.add }),
-        ...(replacements.length === 0
-          ? {}
-          : { replace: Object.fromEntries(replacements.map((entry) => [entry.name, entry.value])) }),
+      const requested = replacements.filter((entry) => !entry.requestedBy.startsWith('mcp.servers'));
+      return {
+        ...result,
+        applied: [...result.applied, ...requested.map((entry) => entry.requestedBy)],
       };
-      if (change.add !== undefined || change.replace !== undefined) {
-        await updateKeychain(this.#file, change);
-      }
-      if (edits.length === 0) {
-        // A replace-only write is not a configuration change: the apply adopts
-        // the rotated values (rebuilding affected connections). Each
-        // requesting path is reported as applied — the connection it names was
-        // rebuilt even though the file did not move. A failed apply leaves the
-        // rotated value on disk (key.json is the storage here), so the
-        // response reports it as written but not applied instead of pretending
-        // the rotation never happened.
-        const result = await this.#apply();
-        if (!result.ok) {
-          return { ...result, fileWritten: true };
-        }
-        const requested = replacements.filter((entry) => !entry.requestedBy.startsWith('mcp.servers'));
-        return {
-          ...result,
-          applied: [...result.applied, ...requested.map((entry) => entry.requestedBy)],
-        };
-      }
-      const result = await this.#writeAndApply(edits, expectedRevision);
-      if (!result.ok && result.fileWritten !== true) {
-        // The configuration write was refused before anything landed (invalid
-        // edit, revision race): roll the carried rotations and repairs back so
-        // a rejected save leaves neither file nor keychain changed.
-        await this.#restore(oldValues, absent, addedNames);
-      }
-      return result;
-    });
+    }
+    const result = await this.#writeAndApply(edits, expectedRevision);
+    if (!result.ok && result.fileWritten !== true) {
+      // The configuration write was refused before anything landed (invalid
+      // edit, revision race): roll the carried rotations and repairs back so
+      // a rejected save leaves neither file nor keychain changed.
+      await this.#restore(oldValues, absent, addedNames);
+    }
+    return result;
   }
 
   /** Best-effort rollback of the keychain write; the original error propagates. */

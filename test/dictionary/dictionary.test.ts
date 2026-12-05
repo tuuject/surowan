@@ -21,6 +21,7 @@ test('aliases are normalized, matched literally and reported as conflicts', asyn
       definition: '群内对 Bot 的昵称',
       aliases: ['碗'],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
@@ -29,6 +30,7 @@ test('aliases are normalized, matched literally and reported as conflicts', asyn
       definition: '另一个含义',
       aliases: ['碗'],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
@@ -37,18 +39,19 @@ test('aliases are normalized, matched literally and reported as conflicts', asyn
       definition: '负责服务器的人',
       aliases: [],
       scope: 'group',
+      hostKind: 'telegram',
       chatId: 123456789n,
       enabled: true,
     });
 
     // Exact literal substring matching, including inside a longer message.
-    const matches = matchingEntries(dictionary.effective(123456789n), ['今天碗怎么不说话了？']);
+    const matches = matchingEntries(dictionary.effective('telegram', 123456789n), ['今天碗怎么不说话了？']);
     expect(matches.map((entry) => entry.id).sort()).toEqual([bowl.id, bowlTwo.id].sort());
-    expect(matchingEntries(dictionary.effective(123456789n), ['今天塑料碗怎么不说话了'])).toHaveLength(2);
-    expect(matchingEntries(dictionary.effective(123456789n), ['运维 Ops'])).toHaveLength(1);
+    expect(matchingEntries(dictionary.effective('telegram', 123456789n), ['今天塑料碗怎么不说话了'])).toHaveLength(2);
+    expect(matchingEntries(dictionary.effective('telegram', 123456789n), ['运维 Ops'])).toHaveLength(1);
 
     // Conflicts group the shared value across term and alias positions.
-    const conflicts = conflictGroups(dictionary.effective(123456789n, { enabledOnly: false }));
+    const conflicts = conflictGroups(dictionary.effective('telegram', 123456789n, { enabledOnly: false }));
     expect(conflicts).toEqual([
       { value: '塑料碗', entryIds: [bowl.id, bowlTwo.id].sort() },
       { value: '碗', entryIds: [bowl.id, bowlTwo.id].sort() },
@@ -57,11 +60,11 @@ test('aliases are normalized, matched literally and reported as conflicts', asyn
     // The effective dictionary is per chat: another chat sees only globals.
     expect(
       dictionary
-        .effective(999n)
+        .effective('telegram', 999n)
         .map((entry) => entry.id)
         .sort(),
     ).toEqual([bowl.id, bowlTwo.id].sort());
-    expect(dictionary.effective(123456789n).map((entry) => entry.id)).toContain(group.id);
+    expect(dictionary.effective('telegram', 123456789n).map((entry) => entry.id)).toContain(group.id);
   } finally {
     store.close();
   }
@@ -116,14 +119,19 @@ test('matching, lookup and conflicts fold pangu spacing without rewriting the st
       definition: '带希腊字母钙',
       aliases: ['AB 钙'],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
     expect(pangu.aliases).toEqual(['AB 钙']);
 
     // Both directions match a message and its term/alias spelling.
-    expect(matchingEntries(dictionary.effective(123456789n), ['今天AB钙讲了吗']).map((e) => e.id)).toEqual([pangu.id]);
-    expect(matchingEntries(dictionary.effective(123456789n), ['今天AB 钙讲了吗']).map((e) => e.id)).toEqual([pangu.id]);
+    expect(matchingEntries(dictionary.effective('telegram', 123456789n), ['今天AB钙讲了吗']).map((e) => e.id)).toEqual([
+      pangu.id,
+    ]);
+    expect(matchingEntries(dictionary.effective('telegram', 123456789n), ['今天AB 钙讲了吗']).map((e) => e.id)).toEqual(
+      [pangu.id],
+    );
 
     // A pangu variant is the same conflicting value as its normalized twin.
     const twin = dictionary.create({
@@ -131,10 +139,11 @@ test('matching, lookup and conflicts fold pangu spacing without rewriting the st
       definition: '另一种写法',
       aliases: [],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
-    const conflicts = conflictGroups(dictionary.effective(123456789n, { enabledOnly: false }));
+    const conflicts = conflictGroups(dictionary.effective('telegram', 123456789n, { enabledOnly: false }));
     expect(conflicts).toEqual([{ value: 'AB钙', entryIds: [pangu.id, twin.id].sort() }]);
 
     // The lookup tool accepts either spelling.
@@ -142,6 +151,7 @@ test('matching, lookup and conflicts fold pangu spacing without rewriting the st
       store: dictionary,
       orm: store.orm,
       invocationId,
+      hostKind: 'telegram',
       chatId: 123456789n,
       privateChat: false,
     });
@@ -178,6 +188,7 @@ test('admin search accepts pangu spacing without folding case or ASCII-internal 
       definition: '带希腊字母钙',
       aliases: ['AB 钙'],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });
@@ -186,6 +197,7 @@ test('admin search accepts pangu spacing without folding case or ASCII-internal 
       definition: '昵称',
       aliases: [],
       scope: 'global',
+      hostKind: null,
       chatId: null,
       enabled: true,
     });

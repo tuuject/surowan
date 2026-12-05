@@ -29,6 +29,7 @@ import type {
 import {
   parseBeforeSend,
   parseDecimalId,
+  parseHostFilter,
   parseLimit,
   parseModelFilter,
   parseOffset,
@@ -97,8 +98,13 @@ export function parseCommand(positionals: readonly string[], flags: StringFlags)
   if (FIRST_CLASS_GROUPS.has(group)) {
     // These commands predate the panel flags and only reject the flags they
     // know about. An ignored `--dry-run` would send the real, possibly billed,
-    // request, so every panel-only flag is refused here.
-    rejectPanelFlags(flags);
+    // request, so every panel-only flag is refused here. `invocation list`
+    // owns `--host`: its `--chat` is an id of that host.
+    const listsInvocations = group === 'invocation' && subcommand === 'list';
+    rejectUnsupportedFlags(
+      flags,
+      listsInvocations ? PANEL_ONLY_FLAGS.filter((flag) => flag !== 'host') : PANEL_ONLY_FLAGS,
+    );
   }
   switch (group) {
     case 'models':
@@ -339,6 +345,7 @@ function parseList(rest: readonly string[], flags: StringFlags): ListCommand {
     asOf: flags['as-of'] === undefined ? undefined : parseDecimalId(flags['as-of'], 'as-of', false),
     state: flags.state === undefined ? undefined : parseState(flags.state),
     chat: flags.chat === undefined ? undefined : parseDecimalId(flags.chat, 'chat', true),
+    host: parseHostFilter(flags.host),
     search: parseSearch(flags.search),
     model: parseModelFilter(flags.model),
     at,

@@ -74,6 +74,15 @@ const HOT_PATHS: ReadonlySet<string> = new Set([
   'telegram.bucket_window_seconds',
   'telegram.bucket_max_seconds',
   'telegram.bucket_bump_seconds',
+  // Discord's section follows the same lifecycles as Telegram's for the fields
+  // it shares: administrators are read when a command runs, the connection
+  // manager owns the Gateway session and follows the resolved token, and the
+  // three Bucket fields are stored on each Bucket row when it opens.
+  'discord.admins',
+  'discord.token',
+  'discord.bucket_window_seconds',
+  'discord.bucket_max_seconds',
+  'discord.bucket_bump_seconds',
   // The serve-side periodic retention sweep reads the published snapshot on
   // every run, so a changed window reaches the next cleanup.
   'retention.online_days',
@@ -105,12 +114,21 @@ const HOT_PREFIXES: readonly string[] = [
 const OUTSIDE_SERVE_PATHS: ReadonlySet<string> = new Set(['paths.backups', 'retention.backup_copies']);
 
 /**
- * Chat IDs appear verbatim in change paths, including negative supergroup IDs.
- * Per-Chat runtime policies resolve from the published configuration, so every
- * scalar below them is hot as well.
+ * Chat IDs appear verbatim in change paths: Telegram's include negative
+ * supergroup IDs, Discord's are decimal Snowflake strings (never routed through
+ * a number, so every digit survives). Per-Chat runtime policies resolve from the
+ * published configuration, so every scalar below them is hot as well.
  */
-const HOT_PARTICIPATION_PATHS = [/^telegram\.participation(\.|$)/, /^telegram\.chats\[-?\d+\]\.participation(\.|$)/];
-const HOT_GROUP_MEMORY_PATHS = [/^telegram\.chats\[-?\d+\]\.group_memory(\.|$)/];
+const HOT_PARTICIPATION_PATHS = [
+  /^telegram\.participation(\.|$)/,
+  /^telegram\.chats\[-?\d+\]\.participation(\.|$)/,
+  /^discord\.participation(\.|$)/,
+  /^discord\.chats\[\d+\]\.participation(\.|$)/,
+];
+const HOT_GROUP_MEMORY_PATHS = [
+  /^telegram\.chats\[-?\d+\]\.group_memory(\.|$)/,
+  /^discord\.chats\[\d+\]\.group_memory(\.|$)/,
+];
 const HOT_PROACTIVE_REPLY_PATHS = [
   /^telegram\.proactive_reply(\.|$)/,
   /^telegram\.chats\[-?\d+\]\.proactive_reply(\.|$)/,
@@ -128,7 +146,7 @@ const HOT_DECISION_GATE_PATHS = [/^telegram\.decision_gate(\.|$)/, /^telegram\.c
  * restart. A hot-added server that fails is published as `degraded` and
  * retried on its own backoff; `required` is deprecated and changes nothing.
  */
-const HOT_MCP_PATHS = [/^mcp(\.|$)/, /^telegram\.chats\[-?\d+\]\.mcp(\.|$)/];
+const HOT_MCP_PATHS = [/^mcp(\.|$)/, /^telegram\.chats\[-?\d+\]\.mcp(\.|$)/, /^discord\.chats\[\d+\]\.mcp(\.|$)/];
 
 export function classify(path: string): ConfigChangeKind {
   if (OUTSIDE_SERVE_PATHS.has(path)) {

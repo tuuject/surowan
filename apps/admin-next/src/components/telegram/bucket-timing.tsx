@@ -6,14 +6,17 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Panel } from '@/components/layout/panel';
-import {
-  type BucketTiming,
-  type BucketTimingUpdate,
-  putTelegramBucketTiming,
-  type TelegramView,
-} from '@/lib/api/telegram.ts';
+import type {
+  BucketTiming,
+  BucketTimingUpdate,
+  ConnectionApplySummary,
+  ConnectionViewBase,
+} from '@/lib/api/connection.ts';
+import { putDiscordBucketTiming } from '@/lib/api/discord.ts';
+import { putTelegramBucketTiming } from '@/lib/api/telegram.ts';
 import { errorMessage } from '@/lib/errors';
-import { telegramQuery } from '@/lib/queries';
+import type { ChatHost } from '@/lib/host.ts';
+import { discordQuery, telegramQuery } from '@/lib/queries';
 import { useProviderWrite } from '@/lib/use-provider-write';
 
 type TimingKey = keyof BucketTiming;
@@ -77,33 +80,49 @@ function parseDraft(
   return { changes: changes as BucketTimingUpdate, errors };
 }
 
-function useBucketTimingSave() {
+/** Each host's own endpoint and cache entry; the timing copy below is the same for both. */
+const HOST_TIMING = {
+  telegram: { put: putTelegramBucketTiming, queryKey: telegramQuery.queryKey },
+  discord: { put: putDiscordBucketTiming, queryKey: discordQuery.queryKey },
+} as const;
+
+function useBucketTimingSave(host: ChatHost) {
   const queryClient = useQueryClient();
   const write = useProviderWrite();
-  return useMutation({
-    mutationFn: ({ update, revision }: { readonly update: BucketTimingUpdate; readonly revision: string }) =>
-      putTelegramBucketTiming(update, revision),
+  const { put, queryKey } = HOST_TIMING[host];
+  return useMutation<
+    ConnectionViewBase<string> & { readonly apply: ConnectionApplySummary },
+    Error,
+    { readonly update: BucketTimingUpdate; readonly revision: string }
+  >({
+    mutationFn: ({ update, revision }) => put(update, revision),
     onSuccess: ({ apply, ...view }) => {
-      queryClient.setQueryData(telegramQuery.queryKey, view);
+      queryClient.setQueryData(queryKey as readonly string[], view);
       write.succeeded(apply);
     },
     onError: (error) => {
       write.failed(error);
       // A revision conflict means this view's If-Match is stale.
-      void queryClient.invalidateQueries({ queryKey: telegramQuery.queryKey });
+      void queryClient.invalidateQueries({ queryKey });
     },
   });
 }
 
 /**
- * How long Telegram messages collect before the agent sees them. Saving applies
- * to the next batch; a batch already collecting keeps its own timing.
+ * How long messages collect before the agent sees them. Saving applies to the
+ * next batch; a batch already collecting keeps its own timing.
  */
-export function BucketTimingPanel({ view }: { readonly view: TelegramView }): ReactElement {
+export function BucketTimingPanel({
+  view,
+  host,
+}: {
+  readonly view: ConnectionViewBase<string>;
+  readonly host: ChatHost;
+}): ReactElement {
   const { t } = useTranslation();
   // Owned above the form: a save re-mounts the form with the new saved values,
   // and a failed save's message must survive that.
-  const save = useBucketTimingSave();
+  const save = useBucketTimingSave(host);
   const saved = view.bucket_timing.saved;
   return (
     <Panel title={t('pages.telegram.bucketTitle')} description={t('pages.telegram.bucketDescription')}>

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Panel } from '@/components/layout/panel';
 import type { DictionaryInjectionMode } from '@/lib/api/dictionary.ts';
 import { DICTIONARY_INJECTION_MODES, getDictionarySettings, putDictionarySettings } from '@/lib/api/dictionary.ts';
+import type { ChatRef } from '@/lib/host.ts';
 import { dictionaryErrorMessage, injectionModeHint, injectionModeLabel } from '@/lib/dictionary.ts';
 import { dictionarySettingsQuery } from '@/lib/queries.ts';
 import { toast } from '@/lib/toast.ts';
@@ -24,13 +25,13 @@ function isInjectionMode(value: string): value is DictionaryInjectionMode {
  * that every group read was holding — a revision captured at render time would
  * race the panel's own refresh and fail with `config_conflict`.
  */
-export function InjectionPanel({ chatId }: { readonly chatId: string | null }): ReactElement {
+export function InjectionPanel({ chat }: { readonly chat: ChatRef | null }): ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const globalSettings = useQuery(dictionarySettingsQuery(null));
   const groupSettings = useQuery({
-    ...dictionarySettingsQuery(chatId),
-    enabled: chatId !== null,
+    ...dictionarySettingsQuery(chat),
+    enabled: chat !== null,
   });
 
   const refresh = (): void => {
@@ -51,8 +52,8 @@ export function InjectionPanel({ chatId }: { readonly chatId: string | null }): 
 
   const saveOverride = useMutation({
     mutationFn: async (mode: DictionaryInjectionMode | null) => {
-      const current = await getDictionarySettings(chatId);
-      return putDictionarySettings(mode, current.revision, chatId);
+      const current = await getDictionarySettings(chat);
+      return putDictionarySettings(mode, current.revision, chat);
     },
     onSuccess: (_result, mode) => {
       toast.success(mode === null ? t('dictionary.injection.cleared') : t('dictionary.injection.saved'));
@@ -64,7 +65,7 @@ export function InjectionPanel({ chatId }: { readonly chatId: string | null }): 
   const globalMode = globalSettings.data?.injection_mode ?? 'on_demand';
   const overrideMode = groupSettings.data?.override_mode ?? null;
   const effective =
-    chatId === null ? (globalSettings.data?.effective_mode ?? globalMode) : groupSettings.data?.effective_mode;
+    chat === null ? (globalSettings.data?.effective_mode ?? globalMode) : groupSettings.data?.effective_mode;
 
   return (
     <Panel title={t('dictionary.injection.title')}>
@@ -101,7 +102,7 @@ export function InjectionPanel({ chatId }: { readonly chatId: string | null }): 
             </p>
           </div>
 
-          {chatId === null ? null : (
+          {chat === null ? null : (
             <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '1' } })}>
               <p className={css({ textStyle: 'label' })}>{t('dictionary.injection.groupOverride')}</p>
               <Select

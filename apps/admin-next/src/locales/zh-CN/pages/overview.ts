@@ -38,6 +38,7 @@ export const overview: typeof overviewEn = {
   wakeNow: '立即唤醒',
   fieldState: '状态',
   fieldTelegram: 'Telegram',
+  fieldDiscord: 'Discord',
   sleepUntil: '直到 <time>{{time}}</time>',
   adminPauses: '管理员暂停',
   none: '无',

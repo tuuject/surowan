@@ -18,6 +18,7 @@ import {
   reportsWireIds,
   resolveOutgoingPart,
   SEND_BARRIER_TEXT,
+  sendPlatform,
   sentDetails,
   sentMessageResult,
   type SendDetails,
@@ -117,6 +118,7 @@ async function publishSend(
     // (an unescaped markup character, a reply target that is gone); the
     // status code alone leaves it nothing to correct. Only host-reported
     // rejections carry one worth showing; transport errors stay opaque.
+    const platform = sendPlatform(environment.host);
     const hostReported =
       failure !== undefined &&
       (failure.reason === 'permanent' || failure.reason === 'transient' || failure.reason === 'rate_limited');
@@ -124,7 +126,7 @@ async function publishSend(
       ? SEND_BARRIER_TEXT
       : errorCode === INTERNAL_TOOL_ERROR_CODE
         ? INTERNAL_TOOL_ERROR_TEXT
-        : `${unknown ? 'Telegram send outcome is unknown' : `Telegram send failed: ${errorCode}`}${
+        : `${unknown ? `${platform} send outcome is unknown` : `${platform} send failed: ${errorCode}`}${
             hostReported ? ` (${failure.description})` : ''
           }`;
     markSendFailed(environment, { toolId, sendId, errorCode, unknown, reason, startedAt });
@@ -207,7 +209,7 @@ async function publishSend(
       {
         type: 'text',
         text: reportsWireIds(environment.host)
-          ? `Sent Telegram message ${delivered.messageId}`
+          ? `Sent ${sendPlatform(environment.host)} message ${delivered.messageId}`
           : `Sent message ${delivered.messageId}`,
       },
     ],

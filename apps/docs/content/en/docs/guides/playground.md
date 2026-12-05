@@ -5,7 +5,7 @@ description: Create a room, choose who speaks, release waiting messages into a r
 
 # Try personas and tools in the Playground
 
-The Playground is the panel's built-in sandbox. What you type in a room is handled exactly like a real chat, with the same model configuration, but every output stays in the room and never reaches Telegram. It is the place to try a persona, watch replies and find out whether the model speaks at all, without touching a real chat.
+The Playground is the panel's built-in sandbox. What you type in a room is handled exactly like a real chat, with the same model configuration, but every output stays in the room and never reaches Telegram or Discord. It is the place to try a persona, watch replies and find out whether the model speaks at all, without touching a real chat.
 
 A room is not a mock: releasing messages really calls the model, and really costs money. If you want to save spend, do not release.
 

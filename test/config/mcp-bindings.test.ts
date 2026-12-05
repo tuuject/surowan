@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { join } from 'node:path';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import { affectedMcpChatIds } from '../../src/capabilities/mcp/bindings.ts';
+import { affectedMcpChats } from '../../src/capabilities/mcp/bindings.ts';
 import { diffConfig } from '../../src/platform/config/diff.ts';
 import { testConfigJsonc, writeTestConfig, type FixtureConfig } from '../helpers.ts';
 import { createDirectory, loadBoth, paths } from './diff-fixtures.ts';
@@ -222,7 +222,7 @@ test('widening a binding to * and overriding only a newly exposed tool is not an
       ]);
     },
   );
-  expect(affectedMcpChatIds(previous.config, next.config)).toEqual([]);
+  expect(affectedMcpChats(previous.config, next.config)).toEqual([]);
 });
 
 test('changing the policy of a tool the Chat already had is affecting', async () => {
@@ -240,7 +240,7 @@ test('changing the policy of a tool the Chat already had is affecting', async ()
       ]);
     },
   );
-  expect(affectedMcpChatIds(previous.config, next.config)).toEqual([CHAT]);
+  expect(affectedMcpChats(previous.config, next.config)).toEqual([{ host: 'telegram', id: CHAT }]);
 });
 
 test('narrowing a binding or changing a server is affecting; adding one is not', async () => {
@@ -252,7 +252,7 @@ test('narrowing a binding or changing a server is affecting; adding one is not',
       binding(config.telegram.chats[0]!, [{ server: 'search', tools: ['query'] }]);
     },
   );
-  expect(affectedMcpChatIds(narrowed.previous.config, narrowed.next.config)).toEqual([CHAT]);
+  expect(affectedMcpChats(narrowed.previous.config, narrowed.next.config)).toEqual([{ host: 'telegram', id: CHAT }]);
 
   const serverEdited = await configs(
     (config) => {
@@ -263,7 +263,9 @@ test('narrowing a binding or changing a server is affecting; adding one is not',
       config.mcp!.servers[0]!.result_max_bytes = 4096;
     },
   );
-  expect(affectedMcpChatIds(serverEdited.previous.config, serverEdited.next.config)).toEqual([CHAT]);
+  expect(affectedMcpChats(serverEdited.previous.config, serverEdited.next.config)).toEqual([
+    { host: 'telegram', id: CHAT },
+  ]);
 
   const serverAdded = await configs(
     (config) => {
@@ -273,7 +275,7 @@ test('narrowing a binding or changing a server is affecting; adding one is not',
       binding(config.telegram.chats[0]!, [{ server: 'search' }, { server: 'notes' }]);
     },
   );
-  expect(affectedMcpChatIds(serverAdded.previous.config, serverAdded.next.config)).toEqual([]);
+  expect(affectedMcpChats(serverAdded.previous.config, serverAdded.next.config)).toEqual([]);
 });
 
 test('flipping the deprecated required key on a server affects no Chat', async () => {
@@ -287,5 +289,5 @@ test('flipping the deprecated required key on a server affects no Chat', async (
       (config.mcp!.servers[0]! as { required?: boolean }).required = true;
     },
   );
-  expect(affectedMcpChatIds(previous.config, next.config)).toEqual([]);
+  expect(affectedMcpChats(previous.config, next.config)).toEqual([]);
 });

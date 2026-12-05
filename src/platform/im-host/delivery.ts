@@ -124,6 +124,13 @@ export interface ImDeliveredMessage {
   readonly messageId: bigint;
   /** When the host accepted the message, in Unix seconds. */
   readonly sentAtSeconds: number;
+  /**
+   * The same moment in Unix milliseconds, for a host whose own clock has that
+   * precision. Message order inside one second depends on it: a record that
+   * floors a reply to the second can sort it before the message it answers.
+   * Absent for a host that only reports seconds.
+   */
+  readonly sentAtMilliseconds?: number;
   /** Largest picture of this message, when it carried one. */
   readonly photo?: ImDeliveredPhoto;
 }
@@ -135,6 +142,12 @@ export interface ImDeliveredPhoto {
   readonly fileUniqueRef: string;
   readonly width: number;
   readonly height: number;
+  /**
+   * The media type the host stored the picture as, for a host that keeps what
+   * it was given (Discord does not re-encode). Absent where every sent picture
+   * is a JPEG, which is what the record then assumes.
+   */
+  readonly mimeType?: string;
 }
 
 export type ImDeliveryOutcome =
@@ -164,6 +177,16 @@ export interface ImDelivery {
    * `text` is `null` for parts that carry no text or caption.
    */
   compose(part: ImOutgoingPart, policy: ImDeliveryPolicy): ImComposedPart;
+  /**
+   * The refusal `deliver` would give a part from the part alone, before it
+   * touches the wire (a file over the platform's limit, too many attachments),
+   * or `undefined` when nothing about it is refused up front. It is pure and
+   * does no I/O, so a caller that is about to publish several parts can run it
+   * for every one of them first and publish none when a later part would be
+   * refused. A host that has no such limits leaves it out. Failures that depend
+   * on the wire (a rate limit, a network error) are never reported here.
+   */
+  validate?(part: ImOutgoingPart): ImDeliveryFailure | undefined;
   /**
    * Publishes every part in order. A rejection reports the first part that did
    * not go out; already-published parts stay published, and the host must not

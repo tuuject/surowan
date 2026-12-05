@@ -77,6 +77,7 @@ export const textZh: CatalogText = {
     harness: '运行参数与调试记录',
     search: '网络搜索',
     telegram: 'Telegram',
+    discord: 'Discord',
     'sticker-sets': '贴纸集',
     'mcp-servers': '出站 MCP 服务器',
     admins: '机器人管理员',

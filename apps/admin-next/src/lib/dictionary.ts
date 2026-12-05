@@ -1,5 +1,6 @@
 import { ApiError } from './api/core.ts';
 import type { DictionaryDraft, DictionaryEntry, DictionaryInjectionMode } from './api/dictionary.ts';
+import type { ChatHost, ChatRef } from './host.ts';
 import { errorMessage } from './errors.ts';
 import i18n from './i18n.ts';
 
@@ -54,12 +55,23 @@ export function normalizeAliases(aliases: readonly string[]): readonly string[] 
   return normalized;
 }
 
+/** The chat a draft or an entry names; `null` when it names none (a global one). */
+export function draftChat(draft: {
+  readonly host_kind: ChatHost | null;
+  readonly chat_id: string | null;
+}): ChatRef | null {
+  return draft.host_kind === null || draft.chat_id === null || draft.chat_id.length === 0
+    ? null
+    : { host: draft.host_kind, chat: draft.chat_id };
+}
+
 export function normalizeDraft(draft: DictionaryDraft): DictionaryDraft {
   return {
     term: draft.term.trim(),
     definition: draft.definition.trim(),
     aliases: normalizeAliases(draft.aliases),
     scope: draft.scope,
+    host_kind: draft.scope === 'global' ? null : draft.host_kind,
     chat_id: draft.scope === 'global' ? null : draft.chat_id,
     enabled: draft.enabled,
   };
@@ -71,6 +83,7 @@ export function draftFromEntry(entry: DictionaryEntry): DictionaryDraft {
     definition: entry.definition,
     aliases: entry.aliases,
     scope: entry.scope,
+    host_kind: entry.host_kind,
     chat_id: entry.chat_id,
     enabled: entry.enabled,
   };
@@ -91,7 +104,7 @@ export function validateDraft(draft: DictionaryDraft): DictionaryDraftErrors {
   if (draft.definition.trim().length === 0) {
     errors.definition = i18n.t('dictionary.entry.definitionRequired');
   }
-  if (draft.scope === 'group' && (draft.chat_id === null || draft.chat_id.length === 0)) {
+  if (draft.scope === 'group' && draftChat(draft) === null) {
     errors.chat_id = i18n.t('dictionary.entry.chatRequired');
   }
   return errors;

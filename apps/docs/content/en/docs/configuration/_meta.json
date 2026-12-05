@@ -3,6 +3,7 @@
   { "type": "file", "name": "lifecycle", "label": "Lifecycle" },
   { "type": "file", "name": "secrets", "label": "Secrets & paths" },
   { "type": "file", "name": "telegram", "label": "Telegram" },
+  { "type": "file", "name": "discord", "label": "Discord" },
   { "type": "file", "name": "providers", "label": "Providers & models" },
   { "type": "file", "name": "models-dev", "label": "Model metadata" },
   { "type": "file", "name": "agent", "label": "Agent" },

@@ -1,4 +1,4 @@
-import { eq, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { HostKind } from '../platform/im-host/identity.ts';
 import { chats } from './schema/index.ts';
@@ -44,6 +44,20 @@ export function hostKindsSql(hostKindExpression: string, hosts: readonly HostKin
     hosts.map((host) => sql`${host}`),
     sql`, `,
   )})`;
+}
+
+/**
+ * The `chats` rows of one host whose native ids are `hostChatIds`: both halves
+ * of the identity, so a numerically equal id of another host never matches.
+ * Every lookup of `chats` by `host_chat_id` goes through here, for any host;
+ * `message_no` is the one id that is unique inside its internal Chat alone and
+ * needs no host.
+ */
+export function hostChatScope(host: HostKind, hostChatIds: readonly bigint[]): SQL {
+  if (hostChatIds.length === 0) {
+    return sql`1 = 0`;
+  }
+  return sql`${and(eq(chats.hostKind, host), inArray(chats.hostChatId, [...hostChatIds]))}`;
 }
 
 /**

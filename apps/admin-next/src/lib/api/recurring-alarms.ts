@@ -1,3 +1,4 @@
+import type { HostKind } from '../host.ts';
 import { call, type ListFilters, listPath, type Page, postJson, writeHeaders } from './core.ts';
 
 export type RecurringInputMode = 'builder' | 'cron';
@@ -5,8 +6,9 @@ export type RecurringInputMode = 'builder' | 'cron';
 export interface RecurringTarget {
   readonly conversation_id: string;
   readonly chat_id: string;
-  readonly host_kind: string;
+  readonly host_kind: HostKind;
   readonly telegram_chat_id: string | null;
+  readonly host_chat_id: string | null;
   readonly chat_type: string;
   readonly chat_title: string | null;
   readonly message_thread_id: string;
@@ -54,8 +56,9 @@ export interface RecurringTargetOption {
   readonly chat_id: string;
   readonly message_thread_id: string;
   readonly conversation_id: string | null;
-  readonly host_kind: string;
+  readonly host_kind: HostKind;
   readonly telegram_chat_id: string | null;
+  readonly host_chat_id: string | null;
   readonly chat_type: string;
   readonly chat_title: string | null;
   readonly available: boolean;

@@ -155,7 +155,7 @@ function BindingEditor({
   const effective = reconcileBindingDrafts(drafts, servers.servers);
   const save = useMutation({
     mutationFn: (): Promise<ChatWriteResponse> =>
-      updateMcpChatBinding(chat.id, bindingWriteBody(mode, effective), view.revision),
+      updateMcpChatBinding(view.host_kind, chat.id, bindingWriteBody(mode, effective), view.revision),
     onMutate: () => onPendingChange(true),
     onSuccess: (result) => {
       write.succeeded(result.apply);

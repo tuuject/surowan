@@ -38,11 +38,16 @@ export function fileNameFor(name: string, mime: string): string {
   return `${name}.${extension}`;
 }
 
-export async function resolveFileSource(
+/**
+ * The files a `kind:file` send delivers when they are already in hand: the
+ * outputs of a generation, a generated picture's originals, or the refusal that
+ * ends the send. `undefined` is a conversation picture that has to be read from
+ * its host first, which is the one case that may download; nothing here does.
+ */
+export function heldFileSource(
   environment: SendToolEnvironment,
   send: Extract<SendToolInput, { kind: 'file' }>,
-  signal: AbortSignal | undefined,
-): Promise<FileSendSource> {
+): FileSendSource | undefined {
   if ('image_generation_id' in send) {
     return generationFiles(environment, send.image_generation_id, undefined);
   }
@@ -68,6 +73,23 @@ export async function resolveFileSource(
     return { errorCode: 'file_source_unsupported', message: 'a sticker cannot be sent as a file' };
   }
   if (row === undefined || environment.mediaFiles === undefined) {
+    return { errorCode: 'file_source_unavailable', message: 'this picture cannot be read for a file send' };
+  }
+  return undefined;
+}
+
+export async function resolveFileSource(
+  environment: SendToolEnvironment,
+  send: Extract<SendToolInput, { kind: 'file' }>,
+  signal: AbortSignal | undefined,
+): Promise<FileSendSource> {
+  const held = heldFileSource(environment, send);
+  if (held !== undefined) {
+    return held;
+  }
+  // `heldFileSource` only lets a picture through that is authorized and has a reader.
+  const mediaId = 'image_ref' in send ? environment.capabilities.resolveMedia(send.image_ref) : undefined;
+  if (mediaId === undefined || environment.mediaFiles === undefined) {
     return { errorCode: 'file_source_unavailable', message: 'this picture cannot be read for a file send' };
   }
   // The download must not outlive the run that asked for it.

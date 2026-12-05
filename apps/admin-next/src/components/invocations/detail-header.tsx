@@ -5,6 +5,7 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  ChatLabel,
   type ColumnSpec,
   KvList,
   LazyDetails,
@@ -20,6 +21,7 @@ import { AppLink } from '@/components/router-links';
 import { type InvocationDetail, resumeInvocation, type ToolRegistryEntry } from '@/lib/api/invocations.ts';
 import { errorMessage } from '@/lib/errors';
 import { formatCost, formatNumber } from '@/lib/format';
+import { hostChatId } from '@/lib/host';
 import { toast } from '@/lib/toast.ts';
 
 /**
@@ -141,16 +143,15 @@ export function DetailHeader({ invocation }: { readonly invocation: InvocationDe
             },
             {
               label: t('invocations.invocationDetail.kv.chat'),
-              value: (
-                <TextValue
-                  value={invocation.chat.title ?? invocation.chat.telegram_chat_id ?? invocation.chat.room_id}
-                />
-              ),
+              value: <ChatLabel chat={invocation.chat} />,
             },
             invocation.chat.room_id === null
               ? {
-                  label: t('invocations.invocationDetail.kv.chatId'),
-                  value: <MonoValue value={invocation.chat.telegram_chat_id} />,
+                  label:
+                    invocation.chat.host_kind === 'discord'
+                      ? t('common.discordChatId')
+                      : t('invocations.invocationDetail.kv.chatId'),
+                  value: <MonoValue value={hostChatId(invocation.chat)} />,
                 }
               : {
                   label: t('invocations.invocationDetail.kv.room'),
@@ -160,7 +161,15 @@ export function DetailHeader({ invocation }: { readonly invocation: InvocationDe
                     </AppLink>
                   ),
                 },
-            { label: t('invocations.invocationDetail.kv.topic'), value: String(invocation.chat.message_thread_id) },
+            // A Discord channel has no Topics.
+            ...(invocation.chat.host_kind === 'discord'
+              ? []
+              : [
+                  {
+                    label: t('invocations.invocationDetail.kv.topic'),
+                    value: String(invocation.chat.message_thread_id),
+                  },
+                ]),
             { label: t('invocations.invocationDetail.kv.bucket'), value: <MonoValue value={invocation.bucket_id} /> },
             { label: t('invocations.invocationDetail.kv.created'), value: <TimeText value={invocation.created_at} /> },
             { label: t('invocations.invocationDetail.kv.started'), value: <TimeText value={invocation.started_at} /> },

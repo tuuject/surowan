@@ -3,26 +3,30 @@ import { type ReactElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChatFilter,
+  ChatLabel,
   type ColumnSpec,
+  HostSelectField,
   ListPageHeader,
   ListSearchForm,
   SnapshotList,
   TableShell,
-  TechText,
   TimeText,
 } from '@/components/business';
 import { AppLink } from '@/components/router-links';
 import type { ConversationContextListItem } from '@/lib/api/contexts.ts';
 import { formatNumber } from '@/lib/format';
-import { chatQuery, useListQuery } from '@/lib/list-query';
+import { chatQuery, optionalQuery, useListQuery } from '@/lib/list-query';
 import { conversationContextsQuery } from '@/lib/queries';
 
-const EMPTY_FILTERS = { chat: '' };
+const EMPTY_FILTERS = { chat: '', host: '' };
 
 export default function ContextsPage(): ReactElement {
   const { t } = useTranslation();
   const query = useListQuery(EMPTY_FILTERS);
-  const filters = useMemo(() => ({ chat: chatQuery(query.value.chat) }), [query.value.chat]);
+  const filters = useMemo(
+    () => ({ chat: chatQuery(query.value.chat, query.value.host), host: optionalQuery(query.value.host) }),
+    [query.value.chat, query.value.host],
+  );
 
   const COLUMNS: readonly ColumnSpec<ConversationContextListItem>[] = [
     {
@@ -42,8 +46,8 @@ export default function ContextsPage(): ReactElement {
       render: (row) => (
         <div className={css({ minWidth: '0' })}>
           {/* Free-text title: its own direction, and it truncates at the end of the string, not the line. */}
-          <div dir="auto" className={css({ truncate: true })}>
-            {row.chat_title ?? <TechText>{row.telegram_chat_id}</TechText>}
+          <div className={css({ truncate: true })}>
+            <ChatLabel chat={{ ...row, title: row.chat_title }} />
           </div>
           <div
             // One clipped meta line, like develop: wrapping here made every row taller at phone width.
@@ -117,7 +121,12 @@ export default function ContextsPage(): ReactElement {
     <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
       <ListPageHeader title={t('layout.nav.contexts')} />
       <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply}>
-        {({ draft, change }) => <ChatFilter value={draft.chat} onChange={(chat) => change({ chat })} />}
+        {({ draft, change }) => (
+          <>
+            <HostSelectField value={draft.host} onChange={(host) => change({ host, chat: '' })} />
+            <ChatFilter value={draft.chat} host={draft.host} onChange={(chat) => change({ chat })} />
+          </>
+        )}
       </ListSearchForm>
       <SnapshotList
         factory={conversationContextsQuery}

@@ -37,6 +37,7 @@ import { fauxRegistry } from '../../../test/helpers.ts';
 import { requestedDocsSeed } from './docs-locale.ts';
 import { localizeAdminSeed, normalizeDocsInstance } from './docs-locale-normalize.ts';
 import { seedDocsChat, seedDocsRuns } from './server-docs.ts';
+import { discordFixtureRequested, seedDiscordRows } from './server-discord.ts';
 import {
   nudgeRoomScheduler,
   setPlaygroundModel,
@@ -85,6 +86,10 @@ export async function openFixtures(loaded: LoadedConfig, directory: string): Pro
     if (process.env.E2E_DOCS_RUNS === '1') {
       seedDocsRuns(store, docs);
     }
+  }
+  // The Discord screenshot and QA runs add the stored side of a Discord section (see `server-discord.ts`).
+  if (discordFixtureRequested()) {
+    await seedDiscordRows(store);
   }
   // The playground specs drive the real room store: two rooms, one of them with
   // an admitted (held) message, so the timeline, the counters and the

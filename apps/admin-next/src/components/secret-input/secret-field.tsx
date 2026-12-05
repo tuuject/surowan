@@ -55,6 +55,10 @@ export function SecretField({
   ];
   const mode: ModeChoice = choices.includes(draft.mode) ? draft.mode : (choices[0] ?? 'new');
   const showChoice = choices.length > 1;
+  // Switching to "an existing entry" starts from the one in use. When that entry is not on the list
+  // (the keychain was read before it existed, or it was removed) nothing is preselected: saving must
+  // never rebind the secret to an unrelated entry the admin did not choose.
+  const preferredEntry = source?.kind === 'entry' && entries.includes(source.name) ? source.name : '';
   return (
     <div className={css({ display: 'flex', flexDirection: 'column', gap: '2' })}>
       {showChoice ? (
@@ -78,7 +82,7 @@ export function SecretField({
                 next === 'new'
                   ? { mode: 'new', value: '', name: suggestedName }
                   : next === 'entry'
-                    ? { mode: 'entry', entry: entries[0] ?? '' }
+                    ? { mode: 'entry', entry: preferredEntry }
                     : { mode: 'external' },
               );
             }}
@@ -133,7 +137,8 @@ export function SecretField({
         <Field label={label} help={t('common.secret.existingHint')}>
           <Select
             id={`${idPrefix}-entry`}
-            value={draft.mode === 'entry' ? draft.entry : (entries[0] ?? '')}
+            placeholder={t('common.secret.selectEntry')}
+            value={draft.mode === 'entry' ? draft.entry : preferredEntry}
             disabled={disabled}
             onChange={(event) => onChange({ mode: 'entry', entry: event.target.value })}
           >

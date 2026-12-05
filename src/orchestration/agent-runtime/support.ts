@@ -24,18 +24,19 @@ import type { ContextHeader } from '../../context/store/types.ts';
 import type { RawConfig } from '../../platform/config/index.ts';
 import { hostExecutionProfile, policyScopeChatId } from '../../platform/host-profile.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
-import type { ImHost } from '../../platform/im-host/index.ts';
+import { type ImHost, unwiredImHost } from '../../platform/im-host/index.ts';
 import {
   type CapabilityRefResolver,
   type InvocationContext,
   unavailableCapabilities,
 } from '../../platform/invocation-context.ts';
 import { estimateTextTokens } from '../../platform/token-estimate.ts';
+import { hostSystemResources } from '../../platform/host-prompts.ts';
 import { scopedSystemResources } from '../../platform/system-resources.ts';
 import { agentMessages, buckets, invocations } from '../../store/schema/index.ts';
 import { createZzzTool, isLowDailyTokenBudget, readDailyTokenBudget } from '../../store/sleep.ts';
 import { createToolAudit } from '../../store/tool-audit.ts';
-import { duplicateSendGuard, emptyTextHandling } from '../../capabilities/send/support.ts';
+import { duplicateSendGuard, emptyTextHandling, type SendToolEnvironment } from '../../capabilities/send/support.ts';
 import type { RuntimeServices } from './types.ts';
 
 /**
@@ -55,6 +56,28 @@ function memberProfileTool(services: RuntimeServices, host: ImHost, context: Inv
     profiles: profiles ?? (() => undefined),
     ...(storeImage === undefined ? {} : { storeImage }),
   });
+}
+
+/**
+ * The bot account of one host as the send tool reads it. A per-host source is
+ * read on every access, not copied: a replaced token renames the bot without a
+ * new tool.
+ */
+function liveBot(source: RuntimeServices['bot'], host: HostKind): SendToolEnvironment['bot'] {
+  if (typeof source !== 'function') {
+    return source;
+  }
+  return {
+    get id() {
+      return source(host).id;
+    },
+    get displayName() {
+      return source(host).displayName;
+    },
+    get username() {
+      return source(host).username;
+    },
+  };
 }
 
 /** The host bound to one kind of conversation, or a clear failure. */
@@ -86,7 +109,11 @@ export function validateAdditionalTools(
   model: Model<Api>,
 ): void {
   const config = services.configStore.current().config;
-  const host = hostFor(services, context.hostKind);
+  // The fit check only sizes tool definitions and never reaches a transport, so
+  // a host this process does not carry (its connection is not wired here) is
+  // measured through an unwired one instead of failing the check.
+  const host =
+    services.hosts[context.hostKind] ?? unwiredImHost(context.hostKind, 'The registry fit check never delivers');
   const { send, sendReply } = createSendTools({
     store: services.store,
     host,
@@ -99,7 +126,7 @@ export function validateAdditionalTools(
     allowReplyMessageMultipleTimes: config.agent.allow_reply_message_multiple_times === true,
     ...duplicateSendGuard(config.agent.send_duplicate_guard_enabled),
     deadline: Number.MAX_SAFE_INTEGER,
-    bot: services.bot,
+    bot: liveBot(services.bot, context.hostKind),
   });
   const memoPad = new MemoPadStore(services.store.orm);
   validateToolRegistry(
@@ -229,18 +256,20 @@ export function buildTools(
     ...emptyTextHandling(config.agent),
     ...(onSendOutcome === undefined ? {} : { onSendOutcome }),
     deadline,
-    bot: services.bot,
+    bot: liveBot(services.bot, target.hostKind),
     ...(holdForNewMessages === undefined ? {} : { holdForNewMessages }),
     ...(services.imageGeneration === undefined ? {} : { imageGeneration: services.imageGeneration }),
     ...(services.mediaFiles === undefined ? {} : { mediaFiles: services.mediaFiles }),
   });
   const skillVisibility = services.skillVisibility;
-  const resources =
+  const resources = hostSystemResources(
     skillVisibility === undefined
       ? services.systemResources
       : scopedSystemResources(services.systemResources, (skill) =>
           skillVisibility(skill, { hostKind: target.hostKind, conversationId: target.conversationId }),
-        );
+        ),
+    target.hostKind,
+  );
   const memoPad = new MemoPadStore(services.store.orm);
   return [
     createReadTool({

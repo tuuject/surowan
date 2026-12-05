@@ -21,7 +21,7 @@ import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { fauxProvider, type ToolResultMessage } from '@earendil-works/pi-ai';
 import { expect, test } from 'vitest';
 import { createExecuteTool } from '../../src/capabilities/execute-tool.ts';
-import { affectedMcpChatIds } from '../../src/capabilities/mcp/bindings.ts';
+import { affectedMcpChats } from '../../src/capabilities/mcp/bindings.ts';
 import { loadToolImages } from '../../src/capabilities/media/tool-images.ts';
 import { encodeContextMessage } from '../../src/context/codec.ts';
 import type { McpServerConfig, RawConfig } from '../../src/platform/config/index.ts';
@@ -197,7 +197,7 @@ test('exposure and description edits neither reconnect a server nor stop any Cha
       ),
     },
   };
-  expect(affectedMcpChatIds(f.config, flipped)).toEqual([]);
+  expect(affectedMcpChats(f.config, flipped)).toEqual([]);
   const result = await f.manager.reconcile({ config: flipped, generation: 1 });
   expect(result).toMatchObject({ added: [], replaced: [], removed: [], failed: [] });
   const tools = f.tools(flipped);

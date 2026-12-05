@@ -3,7 +3,6 @@ import { and, eq } from 'drizzle-orm';
 import { hostExecutionProfile, type ParsedMemberToken } from '../../../platform/host-profile.ts';
 import { escapeXml } from '../../../platform/spoilers.ts';
 import { ToolError } from '../../../platform/tool-error.ts';
-import { telegramHostScope } from '../../../store/host-scope.ts';
 import { senders } from '../../../store/schema/index.ts';
 import { finishToolCall, startToolCall } from '../../../store/store.ts';
 import { localDayWindow, parseDay } from '../day.ts';
@@ -128,16 +127,16 @@ export function createMemberMessagesTool(
   };
 }
 
-/** The stored sender row a member token names, within the store's host identities. */
+/** The stored sender row a member token names, within the running conversation's own host. */
 function resolveSenderRowId(env: GroupMemoryReadEnvironment, parsed: ParsedMemberToken): bigint | undefined {
   if ('hostSenderId' in parsed) {
+    // The host is half of a member's identity: the same number on another host is another person.
     return env.store.orm
       .select({ id: senders.id })
       .from(senders)
       .where(
         and(
           eq(senders.hostKind, env.context.hostKind),
-          telegramHostScope(senders.hostKind),
           eq(senders.hostSenderType, 'user'),
           eq(senders.hostSenderId, parsed.hostSenderId),
         ),
@@ -145,7 +144,7 @@ function resolveSenderRowId(env: GroupMemoryReadEnvironment, parsed: ParsedMembe
       .get()?.id;
   }
   // A room token names a sender row; the row must still belong to this Host,
-  // or a Telegram sender id would be accepted as a room member.
+  // or a sender row of another host would be accepted as a room member.
   return env.store.orm
     .select({ id: senders.id })
     .from(senders)

@@ -2,6 +2,7 @@ import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { type HostKind, unreachableHostKind } from '../../platform/im-host/identity.ts';
+import { DISCORD_USERNAME, TELEGRAM_USERNAME } from './format.ts';
 import type { ContextRefStore } from '../refs.ts';
 import type { ContextHeader } from '../store/types.ts';
 
@@ -38,6 +39,8 @@ export const MessageSnapshotSchema = Type.Object(
         id: Type.Union([Type.String(), Type.Null()]),
         name: Type.Union([Type.String(), Type.Null()]),
         username: Type.Union([Type.String(), Type.Null()]),
+        // Written by the runtime from the platform's own classification; present only for a bot.
+        is_bot: Type.Optional(Type.Literal(true)),
       },
       Strict,
     ),
@@ -124,6 +127,15 @@ export interface PreparedSnapshot extends Omit<MessageSnapshot, 'revision' | 'me
 }
 
 export interface FormatOptions {
+  /** Which usernames the header may show; Telegram's rule when absent. */
+  readonly usernamePattern?: RegExp;
+  /**
+   * Whether a reply whose target has no number in this Chat still shows the
+   * quote it carries. Off (Telegram's and the rooms' rule) such a reply shows
+   * none; on, the quote is rendered without a `re:` token, because there is no
+   * number to reply to.
+   */
+  readonly quoteUnnumberedReplies?: boolean;
   readonly timezone: string;
   readonly now: Date;
   /** Message IDs rendered in the same batch; replies to them skip the quote. */
@@ -133,6 +145,37 @@ export interface FormatOptions {
 export interface ReplySnapshot {
   readonly sender: string;
   readonly content: string;
+}
+
+/** The usernames one host's message header may show. */
+export function usernamePatternFor(hostKind: HostKind): RegExp {
+  switch (hostKind) {
+    case 'telegram':
+    case 'playground':
+      return TELEGRAM_USERNAME;
+    case 'discord':
+      return DISCORD_USERNAME;
+    default:
+      return unreachableHostKind(hostKind);
+  }
+}
+
+/**
+ * Whether a message whose reply target has no number here (it was sent while the
+ * bot was offline, so the Chat never numbered it) still shows the quote it
+ * carries. Discord keeps such a quote from the Gateway's own copy of the
+ * referenced message; the other hosts never had one to show.
+ */
+export function quotesUnnumberedReplies(hostKind: HostKind): boolean {
+  switch (hostKind) {
+    case 'telegram':
+    case 'playground':
+      return false;
+    case 'discord':
+      return true;
+    default:
+      return unreachableHostKind(hostKind);
+  }
 }
 
 /**
@@ -169,7 +212,7 @@ export function prepareSnapshot(
     telegram_date: string;
     sent_at: string;
     sent_by_bot: boolean;
-    sender: { id: string | null; name: string | null; username: string | null };
+    sender: { id: string | null; name: string | null; username: string | null; is_bot?: true };
     kind: string;
     text: string | null;
     caption: string | null;
@@ -236,7 +279,11 @@ export function prepareSnapshot(
         media: media(room.media),
       };
     }
-    case 'telegram': {
+    // A Discord snapshot keeps the Telegram row shape once its edge numbers a
+    // channel's messages continuously, so the two share one validator; the
+    // frozen `snapshot_format` string above still keeps them apart.
+    case 'telegram':
+    case 'discord': {
       if (!snapshotValidator.Check(parsed)) {
         throw new Error('Stored invocation message does not match its schema');
       }

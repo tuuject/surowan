@@ -1,3 +1,4 @@
+import type { HostKind } from '../host.ts';
 import { call, type ListFilters, listPath, type Page } from './core.ts';
 import type { ToolContentPart } from './invocations.ts';
 
@@ -15,7 +16,11 @@ export interface ContextMessageEntry {
 export interface ConversationContextListItem {
   readonly id: string;
   readonly conversation_id: string;
-  readonly telegram_chat_id: string;
+  readonly host_kind: HostKind;
+  /** The Telegram chat id; `null` on every other host. */
+  readonly telegram_chat_id: string | null;
+  /** The id the chat's own host knows it by, as a decimal string. */
+  readonly host_chat_id: string | null;
   readonly chat_type: string;
   readonly chat_title: string | null;
   readonly message_thread_id: number;

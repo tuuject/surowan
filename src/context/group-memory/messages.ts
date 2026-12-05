@@ -7,7 +7,7 @@ import { formatMessageTime } from '../builder/format.ts';
 import { GROUP_MEMORY_BATCH_MAX_MESSAGES, GROUP_MEMORY_READ_MAX_MESSAGES } from './index.ts';
 
 /**
- * Raw stored Telegram messages for group memory.
+ * Raw stored messages for group memory.
  *
  * Both the sleeping worker and `read_group_messages` read the current revision
  * (what the Chat currently shows), never an invocation snapshot: a memory may
@@ -340,7 +340,7 @@ export function renderGroupTranscript(rows: readonly GroupMemoryMessageRow[], op
 }
 
 function renderMessage(row: GroupMemoryMessageRow, options: GroupTranscriptOptions): string {
-  // Display names are Telegram-controlled: flatten them so no newline can start
+  // Display names are sender-controlled: flatten them so no newline can start
   // a line outside the indented body, and escape them (with the body) so a
   // member cannot close the surrounding `<untrusted_*>` envelope from text.
   const name = (row.senderName ?? 'unknown').replace(/\s+/g, ' ').trim() || 'unknown';

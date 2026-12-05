@@ -75,9 +75,13 @@ export interface ModelFacts {
   readonly thinkingSource: FactSource;
 }
 
-/** Only groups gate, pick proactive replies or keep a group memory: a private Chat's messages are all for the bot. */
+/**
+ * Only groups gate, pick proactive replies or keep a group memory: a private
+ * Chat's messages are all for the bot. A Telegram group has a negative id; every
+ * Discord chat is a guild channel, which is a group.
+ */
 export function isGroupChat(row: ChatEntry): boolean {
-  return row.id.startsWith('-');
+  return row.host_kind === 'discord' || row.id.startsWith('-');
 }
 
 /** The file or the running process: a Chat's settings exist on both sides until a change needs a restart. */
@@ -105,6 +109,7 @@ export function chatStatus(row: ChatEntry): ChatStatus {
 type ActiveHours =
   | { readonly kind: 'unrestricted' }
   | { readonly kind: 'askOnly' }
+  | { readonly kind: 'atOnly' }
   | { readonly kind: 'triggerOnly' }
   | { readonly kind: 'windows'; readonly windows: readonly ParticipationWindow[] };
 
@@ -120,8 +125,8 @@ function scheduled(value: ParticipationView | null): boolean {
 }
 
 /**
- * The schedule a group runs on, resolved like the runtime does: ask-only wins,
- * no participation anywhere leaves the group unrestricted, and Chat windows
+ * The schedule a group runs on, resolved like the runtime does: ask-only (a
+ * Discord channel's `at_only`) wins, no participation anywhere leaves the group unrestricted, and Chat windows
  * replace the global list wholesale (an empty list means trigger only).
  */
 export function effectiveActiveHours(
@@ -133,6 +138,9 @@ export function effectiveActiveHours(
   }
   if (chat?.ask_only ?? global?.ask_only ?? false) {
     return { hours: { kind: 'askOnly' }, source: chat?.ask_only === undefined ? 'global' : 'chat' };
+  }
+  if (chat?.at_only ?? global?.at_only ?? false) {
+    return { hours: { kind: 'atOnly' }, source: chat?.at_only === undefined ? 'global' : 'chat' };
   }
   if (!scheduled(chat) && !scheduled(global)) {
     return { hours: { kind: 'unrestricted' }, source: chat === null ? 'global' : 'chat' };
@@ -184,13 +192,17 @@ export function useChatFacts(view: ChatsView, gate: DecisionGateView | undefined
     }
   };
 
-  const topics = (settings: ChatSettingsView): ChatFact => ({
-    key: 'topics',
-    label: t('pages.chats.colTopics'),
-    lines: [settings.topic_ids === null ? t('pages.chats.allTopics') : settings.topic_ids.join(separator)],
-    source: settings.topic_ids === null ? 'default' : 'chat',
-    compact: null,
-  });
+  /** A Discord channel has no Topics, so its settings carry no Topic list and the fact does not exist. */
+  const topics = (settings: ChatSettingsView): ChatFact | null =>
+    settings.topic_ids === undefined
+      ? null
+      : {
+          key: 'topics',
+          label: t('pages.chats.colTopics'),
+          lines: [settings.topic_ids === null ? t('pages.chats.allTopics') : settings.topic_ids.join(separator)],
+          source: settings.topic_ids === null ? 'default' : 'chat',
+          compact: null,
+        };
 
   const model = (settings: ChatSettingsView): ModelFacts => {
     const { provider, model: modelId, thinking_level } = settings.effective;
@@ -228,9 +240,11 @@ export function useChatFacts(view: ChatsView, gate: DecisionGateView | undefined
       const text =
         hours.kind === 'askOnly'
           ? t('pages.chats.modeAskOnly')
-          : hours.kind === 'triggerOnly'
-            ? t('pages.chats.activeHoursTriggerOnly')
-            : t('pages.chats.activeHoursUnrestricted');
+          : hours.kind === 'atOnly'
+            ? t('pages.chats.modeAtOnly')
+            : hours.kind === 'triggerOnly'
+              ? t('pages.chats.activeHoursTriggerOnly')
+              : t('pages.chats.activeHoursUnrestricted');
       facts.push({ key: 'activeHours', label, lines: [text], source, compact: [text] });
     }
     // Windows are read in this zone; only a Chat's own zone is worth a line in the summary.
@@ -274,8 +288,11 @@ export function useChatFacts(view: ChatsView, gate: DecisionGateView | undefined
     return facts;
   };
 
-  const proactive = (settings: ChatSettingsView): ChatFact => {
+  const proactive = (settings: ChatSettingsView): ChatFact | null => {
     const values = settings.effective_proactive_reply;
+    if (values === undefined) {
+      return null;
+    }
     const source: FactSource = settings.proactive_reply === null ? 'global' : 'chat';
     const text = values.enabled
       ? t('pages.chats.proactiveSummary', {
@@ -300,7 +317,7 @@ export function useChatFacts(view: ChatsView, gate: DecisionGateView | undefined
   /** Without the global values, only what this Chat sets can be named. */
   const gateOverrideText = (settings: ChatSettingsView): string => {
     const gate = settings.decision_gate;
-    if (gate === null) {
+    if (gate === undefined || gate === null) {
       return t('pages.chats.decisionGateInheritSummary');
     }
     if (gate.enabled === false) {
@@ -321,6 +338,10 @@ export function useChatFacts(view: ChatsView, gate: DecisionGateView | undefined
   const decisionGate = (settings: ChatSettingsView, global: DecisionGateValues | undefined): readonly ChatFact[] => {
     const label = t('pages.chats.colDecisionGate');
     const override = settings.decision_gate;
+    // A Discord channel has no entry gate: its settings carry no gate key.
+    if (override === undefined) {
+      return [];
+    }
     if (global === undefined) {
       const text = gateOverrideText(settings);
       return [
@@ -431,9 +452,10 @@ export function useChatFacts(view: ChatsView, gate: DecisionGateView | undefined
     }
     const facts: ChatFact[] = [];
     if (isGroupChat(row)) {
+      const proactiveFact = proactive(settings);
       facts.push(
         ...activeHours(settings),
-        proactive(settings),
+        ...(proactiveFact === null ? [] : [proactiveFact]),
         ...decisionGate(settings, gate?.[side]),
         groupMemory(settings),
       );

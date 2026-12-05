@@ -2,15 +2,24 @@ import { type ChatSummary, call, type ListFilters, listPath, type Page } from '.
 
 export interface SenderSummary {
   readonly display_name: string;
+  /** The Telegram user id; `null` on every other host. */
   readonly telegram_id: string | null;
   readonly telegram_type: string | null;
+  /** The sender's id on the chat's own host; a Discord Snowflake stays a string. */
+  readonly host_sender_id?: string | null;
+  readonly host_sender_type?: string | null;
   readonly username: string | null;
   readonly is_bot?: boolean;
 }
 
 export interface MessageListItem {
   readonly id: string;
-  readonly telegram_message_id: string;
+  /** Telegram's own message id; `null` on every other host. */
+  readonly telegram_message_id: string | null;
+  /** The message's number inside its chat (the same value as `telegram_message_id` on Telegram). */
+  readonly message_no: string;
+  /** The Snowflake behind a Discord message number. */
+  readonly discord_message_id?: string;
   readonly telegram_date: string;
   readonly received_at: string;
   readonly visible: boolean;
@@ -57,7 +66,9 @@ export interface MediaEntry {
 
 export interface MessageDetail {
   readonly id: string;
-  readonly telegram_message_id: string;
+  readonly telegram_message_id: string | null;
+  readonly message_no: string;
+  readonly discord_message_id?: string;
   readonly telegram_date: string;
   readonly received_at: string;
   readonly visible: boolean;

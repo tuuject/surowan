@@ -3,7 +3,7 @@ import { AdminServer } from '../../../ingress/admin/index.ts';
 import { ReplayError, ReplayRunner } from '../../../orchestration/replay/index.ts';
 import { WEB_SEARCH_PROVIDERS } from '../../../plugins/web-search/extension.ts';
 import { logEvent, type ServeContext } from './support.ts';
-import type { ServeAssembly } from './serve.ts';
+import type { ServeAssembly } from './serve-types.ts';
 import type { ServeCore } from './serve-run.ts';
 /** Starts the Admin panel when the config enables it; a no-op otherwise. */
 export async function startAdminServer(session: ServeContext, assembly: ServeAssembly, core: ServeCore): Promise<void> {
@@ -15,7 +15,7 @@ export async function startAdminServer(session: ServeContext, assembly: ServeAss
     recurringAlarms,
     modelSwitcher,
     media,
-    mediaClient,
+    downloaders,
     modelGate,
     systemResources,
     imageService,
@@ -72,7 +72,7 @@ export async function startAdminServer(session: ServeContext, assembly: ServeAss
         ingress: playgroundIngress,
         assets: playgroundAssets,
       },
-      mediaDownloader: mediaClient,
+      mediaDownloaders: downloaders,
       shutdownSignal: replayShutdown.signal,
       replayPreflight: (id, selection) => {
         try {
@@ -120,11 +120,15 @@ export async function startAdminServer(session: ServeContext, assembly: ServeAss
 export async function runServeLoop(session: ServeContext, assembly: ServeAssembly): Promise<void> {
   const { loaded, idle } = session;
   const state = assembly.connections.get('telegram');
+  const discordState = assembly.connections.get('discord');
   const identity = assembly.telegram.identity;
   logEvent('serve_started', {
     mode: state.status,
     ...(state.status === 'config_error' ? { reason: state.reason } : {}),
     bot_id: identity === undefined ? null : String(identity.id),
+    discord_mode: discordState.status,
+    ...(discordState.status === 'config_error' ? { discord_reason: discordState.reason } : {}),
+    discord_bot_id: assembly.discord.identity?.id ?? null,
     config_hash: loaded.hash,
   });
   await idle;

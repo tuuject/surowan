@@ -25,6 +25,9 @@ const DETAIL_CRUMB_KEYS: Partial<Record<string, keyof typeof layoutEn.breadcrumb
 function useCrumbs(): Array<{ title: string; href?: string }> {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const detailKey = useRouterState({ select: (state) => DETAIL_CRUMB_KEYS[state.matches.at(-1)?.routeId ?? ''] });
+  const host = useRouterState({
+    select: (state) => String((state.location.search as Record<string, unknown>).host ?? ''),
+  });
   const { t } = useTranslation();
   const segments = pathname.split('/').filter(Boolean);
   const home = { title: t('layout.nav.overview'), href: '/' };
@@ -36,7 +39,13 @@ function useCrumbs(): Array<{ title: string; href?: string }> {
     if (index === segments.length - 1 && detailKey !== undefined) {
       return { title: t(`layout.breadcrumbs.${detailKey}`), href };
     }
-    const navKey = index === 0 ? SEGMENT_TO_NAV[segment] : undefined;
+    // The Chats page is Discord's channel list on its Discord tab, and the sidebar names it that way.
+    const navKey =
+      index === 0
+        ? segment === 'chats' && host === 'discord'
+          ? 'discordChannels'
+          : SEGMENT_TO_NAV[segment]
+        : undefined;
     const title =
       navKey === undefined
         ? segment.replace(/-/g, ' ').replace(/\b\w/g, (character: string) => character.toUpperCase())

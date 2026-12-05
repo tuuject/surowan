@@ -2,47 +2,56 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { ConversationContextStore } from '../../../context/store/index.ts';
 import { configuredChats, resolveChatConfig } from '../../../platform/config/index.ts';
 import type { RawConfig } from '../../../platform/config/index.ts';
+import { hostsWhere } from '../../../platform/host-profile.ts';
+import type { HostKind } from '../../../platform/im-host/identity.ts';
 import { telegramChatIdentity } from '../../../store/chat-identity.ts';
 import type { LongTaskService } from '../../../store/long-tasks/index.ts';
 import { buckets, chats, conversations, invocations, taskReceipts } from '../../../store/schema/index.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import { logEvent } from './support.ts';
 
+/** The hosts whose Chats are a configured allowlist: the ones a configuration edit can add Chats to or remove them from. */
+export const configuredChatHosts = (): readonly HostKind[] => hostsWhere((profile) => profile.chatSource === 'config');
+
 /**
- * Telegram Chat ids that the published configuration no longer contains. The
- * file may remove several at once; the stored rows stay untouched here.
+ * Chat ids of one host that the published configuration no longer contains. The
+ * file may remove several at once; the stored rows stay untouched here. Ids are
+ * only unique inside their host, so every list is per host.
  */
-export function removedTelegramChatIds(previous: RawConfig, next: RawConfig): bigint[] {
-  const nextIds = new Set(configuredChats(next, 'telegram').map((chat) => String(chat.id)));
-  return configuredChats(previous, 'telegram')
+export function removedChatIds(host: HostKind, previous: RawConfig, next: RawConfig): bigint[] {
+  const nextIds = new Set(configuredChats(next, host).map((chat) => String(chat.id)));
+  return configuredChats(previous, host)
     .filter((chat) => !nextIds.has(String(chat.id)))
     .map((chat) => BigInt(chat.id));
 }
 
-/** Telegram Chat ids that appeared in the published configuration. */
-export function addedTelegramChatIds(previous: RawConfig, next: RawConfig): bigint[] {
-  const previousIds = new Set(configuredChats(previous, 'telegram').map((chat) => String(chat.id)));
-  return configuredChats(next, 'telegram')
+/** Chat ids of one host that appeared in the published configuration. */
+export function addedChatIds(host: HostKind, previous: RawConfig, next: RawConfig): bigint[] {
+  const previousIds = new Set(configuredChats(previous, host).map((chat) => String(chat.id)));
+  return configuredChats(next, host)
     .filter((chat) => !previousIds.has(String(chat.id)))
     .map((chat) => BigInt(chat.id));
 }
 
 /** A Chat whose group-memory switch changed between two published configurations. */
 export interface GroupMemoryToggle {
+  readonly host: HostKind;
   readonly chatId: bigint;
   readonly enabled: boolean;
 }
 
-/** Chats present in both configurations whose `group_memory.enabled` changed. */
+/** Chats present in both configurations whose `group_memory.enabled` changed, in every host. */
 export function toggledGroupMemoryChats(previous: RawConfig, next: RawConfig): GroupMemoryToggle[] {
-  const before = new Map(
-    configuredChats(previous, 'telegram').map((chat) => [String(chat.id), chat.group_memory?.enabled === true]),
-  );
-  return configuredChats(next, 'telegram')
-    .filter(
-      (chat) => before.has(String(chat.id)) && before.get(String(chat.id)) !== (chat.group_memory?.enabled === true),
-    )
-    .map((chat) => ({ chatId: BigInt(chat.id), enabled: chat.group_memory?.enabled === true }));
+  return configuredChatHosts().flatMap((host) => {
+    const before = new Map(
+      configuredChats(previous, host).map((chat) => [String(chat.id), chat.group_memory?.enabled === true]),
+    );
+    return configuredChats(next, host)
+      .filter(
+        (chat) => before.has(String(chat.id)) && before.get(String(chat.id)) !== (chat.group_memory?.enabled === true),
+      )
+      .map((chat) => ({ host, chatId: BigInt(chat.id), enabled: chat.group_memory?.enabled === true }));
+  });
 }
 
 /** The scheduler surface a group-memory toggle needs; tests pass a stub. */
@@ -90,13 +99,10 @@ export async function applyGroupMemoryToggles(
   options: { readonly now?: Date; readonly waitMilliseconds?: number } = {},
 ): Promise<GroupMemoryCutover> {
   const toggles = toggledGroupMemoryChats(previous, next);
-  const conversationIds =
-    toggles.length === 0
-      ? []
-      : conversationIdsForTelegramChats(
-          store,
-          toggles.map((toggle) => toggle.chatId),
-        );
+  const conversationIds = conversationIdsForChatRefs(
+    store,
+    toggles.map((toggle) => ({ host: toggle.host, id: toggle.chatId })),
+  );
   const reset = (): number => {
     for (const conversationId of conversationIds) {
       forgetConversation(conversationId);
@@ -223,18 +229,26 @@ export async function publishGroupMemory(
   return { cutover: failure === undefined, failure };
 }
 
-export function conversationIdsForTelegramChats(
+/**
+ * The Conversations of one host's Chats, given the ids the configuration names.
+ * Telegram follows its migration aliases (a supergroup keeps one configured id
+ * across a migration); an id of any other host is exactly the stored channel.
+ * `unauthorizedIn` keeps only Chats that configuration no longer allows.
+ */
+export function conversationIdsForChats(
   store: BusinessStore,
-  telegramChatIds: readonly bigint[],
+  host: HostKind,
+  chatIds: readonly bigint[],
   unauthorizedIn?: RawConfig,
 ): bigint[] {
-  if (telegramChatIds.length === 0) {
+  if (chatIds.length === 0) {
     return [];
   }
-  const runtimeIds = telegramChatIdentity(store, telegramChatIds).filter(
+  const aliased = host === 'telegram' ? telegramChatIdentity(store, chatIds) : [...chatIds];
+  const runtimeIds = aliased.filter(
     (id) =>
       unauthorizedIn === undefined ||
-      resolveChatConfig(unauthorizedIn, store.orm, { hostKind: 'telegram', hostChatId: id }) === undefined,
+      resolveChatConfig(unauthorizedIn, store.orm, { hostKind: host, hostChatId: id }) === undefined,
   );
   if (runtimeIds.length === 0) {
     return [];
@@ -242,7 +256,7 @@ export function conversationIdsForTelegramChats(
   const chatRows = store.orm
     .select({ id: chats.id })
     .from(chats)
-    .where(and(eq(chats.hostKind, 'telegram'), inArray(chats.hostChatId, runtimeIds)))
+    .where(and(eq(chats.hostKind, host), inArray(chats.hostChatId, runtimeIds)))
     .all();
   if (chatRows.length === 0) {
     return [];
@@ -260,8 +274,62 @@ export function conversationIdsForTelegramChats(
     .map((row) => row.id);
 }
 
+/** A configured Chat as one host names it. */
+export interface ChatRef {
+  readonly host: HostKind;
+  readonly id: bigint;
+}
+
+/** `conversationIdsForChats` over Chats of several hosts at once. */
+export function conversationIdsForChatRefs(store: BusinessStore, refs: readonly ChatRef[]): bigint[] {
+  const byHost = new Map<HostKind, bigint[]>();
+  for (const ref of refs) {
+    byHost.set(ref.host, [...(byHost.get(ref.host) ?? []), ref.id]);
+  }
+  return [...byHost].flatMap(([host, ids]) => conversationIdsForChats(store, host, ids));
+}
+
+/** What one configuration publish did about the Chats of one host. */
+export interface PublishedChatChanges {
+  readonly host: HostKind;
+  readonly removed: readonly bigint[];
+  /** What stopping the removed Chats cancelled; zero when none was removed. */
+  readonly stopped: { readonly invocations: number; readonly tasks: number };
+  readonly added: readonly bigint[];
+}
+
+/**
+ * The Chat side of one configuration publish, for every host whose Chats come
+ * from the configuration. A configured id is only unique inside its own host, so
+ * each host's removals and additions are computed and acted on separately:
+ * removing a Discord channel never touches a Telegram Chat (or a room) that
+ * happens to share its number. Hosts with no change are not reported.
+ */
+export function publishChatChanges(
+  store: BusinessStore,
+  tasks: LongTaskService,
+  abortInvocations: (ids: readonly bigint[], reason: string) => number,
+  forgetConversation: (conversationId: bigint) => void,
+  previous: RawConfig,
+  next: RawConfig,
+): PublishedChatChanges[] {
+  const changes: PublishedChatChanges[] = [];
+  for (const host of configuredChatHosts()) {
+    const removed = removedChatIds(host, previous, next);
+    const added = addedChatIds(host, previous, next);
+    if (removed.length === 0 && added.length === 0) {
+      continue;
+    }
+    const stopped = stopRemovedChats(store, tasks, abortInvocations, forgetConversation, host, removed, next);
+    changes.push({ host, removed, stopped, added });
+  }
+  return changes;
+}
+
 /**
  * Stops everything a Chat still owns after it left the published configuration.
+ * Safe to run again for the same configuration: whatever it stopped is already
+ * closed, so a retried publication stops nothing twice.
  * The stored history, Memo Pad and blobs are deliberately left in place: only an
  * explicit Admin deletion removes them.
  */
@@ -270,13 +338,14 @@ export function stopRemovedChats(
   tasks: LongTaskService,
   abortInvocations: (ids: readonly bigint[], reason: string) => number,
   forgetConversation: (conversationId: bigint) => void,
-  telegramChatIds: readonly bigint[],
+  host: HostKind,
+  chatIds: readonly bigint[],
   nextConfig: RawConfig,
 ): { readonly invocations: number; readonly tasks: number } {
-  if (telegramChatIds.length === 0) {
+  if (chatIds.length === 0) {
     return { invocations: 0, tasks: 0 };
   }
-  const conversationIds = conversationIdsForTelegramChats(store, telegramChatIds, nextConfig);
+  const conversationIds = conversationIdsForChats(store, host, chatIds, nextConfig);
   if (conversationIds.length === 0) {
     return { invocations: 0, tasks: 0 };
   }

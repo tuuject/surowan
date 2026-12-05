@@ -285,6 +285,9 @@ test('baked product routes resolve to readable manual pages', async () => {
     expect(packed.documents, path).toContain(document.path);
     expect(document.truncated, path).toBe(false);
   }
+  // Discord is a platform of its own: its setup and commands are lookup targets, not a Telegram footnote.
+  expect(paths).toContain('configuration/discord.md');
+  expect(paths).toContain('developer/discord-commands.md');
 });
 
 test('the field reference is split so every page fits one document read', async () => {

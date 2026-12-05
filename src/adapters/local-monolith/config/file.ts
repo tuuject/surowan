@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { lstat, open, readFile, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { applyEdits, findNodeAtLocation, type JSONPath, modify, parse, parseTree } from 'jsonc-parser';
-import { TELEGRAM_DEFAULTS } from '../../../platform/config/resolve.ts';
+import { DISCORD_DEFAULTS, TELEGRAM_DEFAULTS } from '../../../platform/config/resolve.ts';
 import type { ConfigEdit } from '../../../platform/config/write.ts';
 import { keychainPath, updateKeychain } from '../../../platform/keychain.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
@@ -99,15 +99,15 @@ export async function writeConfigEdits(
   const bom = source.charCodeAt(0) === 0xfeff;
   let text = bom ? source.slice(1) : source;
   const parsedSource = parse(text, [], { allowTrailingComma: true });
-  const added: Record<string, string> = {};
-  if (createsTelegramSection(parsedSource, edits)) {
-    // The section's scalars have no schema defaults, so creating it lazily with
-    // only e.g. `chats[0]` would write a file `loadConfig` rejects. Every write
-    // that reaches below `telegram` starts from the same defaults.
-    text = applyEdits(
-      text,
-      modify(text, ['telegram'], { ...TELEGRAM_DEFAULTS, chats: [] }, { formattingOptions: FORMATTING }),
-    );
+  // No prototype: an entry named `__proto__` must stay an own key, or the file would name an entry nobody stored.
+  const added: Record<string, string> = Object.create(null);
+  for (const [section, defaults] of HOST_SECTION_DEFAULTS) {
+    if (createsHostSection(parsedSource, edits, section)) {
+      // The section's scalars have no schema defaults, so creating it lazily
+      // with only e.g. `chats[0]` would write a file `loadConfig` rejects. Every
+      // write that reaches below a host section starts from the same defaults.
+      text = applyEdits(text, modify(text, [section], { ...defaults, chats: [] }, { formattingOptions: FORMATTING }));
+    }
   }
   for (const edit of edits) {
     Object.assign(added, edit.keys);
@@ -185,17 +185,24 @@ async function assertWritableTarget(configPath: string): Promise<void> {
   }
 }
 
+/** The host sections a write may have to create, with the defaults each starts from. */
+const HOST_SECTION_DEFAULTS = [
+  ['telegram', TELEGRAM_DEFAULTS],
+  ['discord', DISCORD_DEFAULTS],
+] as const;
+
 /**
- * Whether these edits would add a key under a missing `telegram` section. Such
- * a write creates the section from `TELEGRAM_DEFAULTS` first, so the schema's
- * required scalars are always present.
+ * Whether these edits would add a key under a missing host section. Such a
+ * write creates the section from its defaults first, so the schema's required
+ * scalars are always present.
  */
-function createsTelegramSection(parsed: unknown, edits: readonly ConfigEdit[]): boolean {
+function createsHostSection(parsed: unknown, edits: readonly ConfigEdit[], section: string): boolean {
   const root = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed : undefined;
-  if (root !== undefined && 'telegram' in root && root.telegram !== null && root.telegram !== undefined) {
+  const current = root === undefined ? undefined : (root as Record<string, unknown>)[section];
+  if (current !== null && current !== undefined) {
     return false;
   }
-  return edits.some((edit) => edit.path[0] === 'telegram' && edit.path.length > 1 && edit.value !== undefined);
+  return edits.some((edit) => edit.path[0] === section && edit.path.length > 1 && edit.value !== undefined);
 }
 
 function temporaryPath(configPath: string): string {

@@ -162,7 +162,11 @@ export interface ManagedServer {
  * `host` that resolve to it, so the caller can validate against every model
  * those Chats can run on instead of every configured model.
  */
-export type RegistryValidator = (tools: readonly AgentTool[], chatIds: readonly number[], host: HostKind) => void;
+export type RegistryValidator = (
+  tools: readonly AgentTool[],
+  chatIds: readonly (number | string)[],
+  host: HostKind,
+) => void;
 export type McpCallResult = CallToolResult | CompatibilityCallToolResult;
 
 export class CompatibleTransport implements Transport {

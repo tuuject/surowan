@@ -51,7 +51,15 @@ export async function fixture(
       const next = f.configStore.current().config;
       const nextIds = new Set(next.telegram.chats.map((chat) => chat.id));
       const removed = published.telegram.chats.filter((chat) => !nextIds.has(chat.id)).map((chat) => BigInt(chat.id));
-      stopRemovedChats(f.store, tasks, (ids, reason) => scheduler.abortInvocations(ids, reason), forget, removed, next);
+      stopRemovedChats(
+        f.store,
+        tasks,
+        (ids, reason) => scheduler.abortInvocations(ids, reason),
+        forget,
+        'telegram',
+        removed,
+        next,
+      );
       await applyGroupMemoryToggles(f.store, scheduler, forget, published, next);
       published = next;
       scheduler.wake();

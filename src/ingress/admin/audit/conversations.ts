@@ -1,5 +1,5 @@
-import { and, desc, eq, gte, type SQL, sql } from 'drizzle-orm';
-import { telegramHostScope, telegramIdentity } from '../../../store/host-scope.ts';
+import { and, desc, eq, gte, inArray, type SQL, sql } from 'drizzle-orm';
+import { hostsWhere } from '../../../platform/host-profile.ts';
 import {
   chats,
   contextMessages,
@@ -10,11 +10,11 @@ import {
 import type { Orm } from '../../../store/store.ts';
 import { toolContentView } from '../tool-images.ts';
 import {
+  chatIdentityFields,
   type ListQuery,
   MAX_PAYLOAD_PREVIEW_LENGTH,
-  optionalFilter,
   type Page,
-  parseId,
+  parseNativeHostScope,
   parseWindow,
   snapshotCounts,
   snapshotPage,
@@ -24,8 +24,9 @@ import {
 interface ConversationContextRow {
   readonly id: bigint;
   readonly conversation_id: bigint;
-  /** NULL on virtual rooms; listConversationContexts is scoped to telegram hosts. */
-  readonly telegram_chat_id: bigint | null;
+  readonly chat_host_kind: string;
+  /** The chat id its host knows it by; the contexts listed here belong to hosts that have one. */
+  readonly host_chat_id: bigint | null;
   readonly chat_type: string;
   readonly chat_title: string | null;
   readonly message_thread_id: bigint;
@@ -44,7 +45,8 @@ interface ConversationContextRow {
 const CONTEXT_FIELDS = {
   id: conversationContexts.id,
   conversation_id: conversationContexts.conversationId,
-  telegram_chat_id: chats.hostChatId,
+  chat_host_kind: chats.hostKind,
+  host_chat_id: chats.hostChatId,
   chat_type: chats.type,
   chat_title: chats.title,
   message_thread_id: conversations.messageThreadId,
@@ -68,12 +70,7 @@ const CONTEXT_FIELDS = {
 export function listConversationContexts(orm: Orm, query: ListQuery): Page<Record<string, unknown>> {
   const window = parseWindow(query);
   const snapshot = timeSnapshot(orm, conversationContexts.lastActiveAt, conversationContexts.lastActiveAt, query.as_of);
-  // Admin surfaces speak Telegram identity, so virtual rows are out of scope here.
-  const conditions: SQL[] = [telegramHostScope()];
-  const chatId = optionalFilter(query.chat);
-  if (chatId !== undefined) {
-    conditions.push(eq(chats.hostChatId, parseId(chatId, 'chat')));
-  }
+  const conditions = contextScope(query);
   const count = orm
     .select(snapshotCounts(snapshot))
     .from(conversationContexts)
@@ -94,13 +91,31 @@ export function listConversationContexts(orm: Orm, query: ListQuery): Page<Recor
   return snapshotPage(rows.map(contextListItem), count, window, snapshot);
 }
 
+/**
+ * The contexts of chats that have an id of their own (virtual rooms are out of
+ * scope here): Telegram's unless `?host=` names another such host, and `?chat=`
+ * names a chat of that host.
+ */
+function contextScope(query: ListQuery): SQL[] {
+  const scope = parseNativeHostScope(query);
+  return [
+    eq(chats.hostKind, scope.hostKind),
+    ...(scope.hostChatId === undefined ? [] : [eq(chats.hostChatId, scope.hostChatId)]),
+  ];
+}
+
 export function getConversationContext(orm: Orm, conversationId: bigint): Record<string, unknown> | null {
   const context = orm
     .select(CONTEXT_FIELDS)
     .from(conversationContexts)
     .innerJoin(conversations, eq(conversations.id, conversationContexts.conversationId))
     .innerJoin(chats, eq(chats.id, conversations.chatId))
-    .where(and(telegramHostScope(), eq(conversationContexts.conversationId, conversationId)))
+    .where(
+      and(
+        inArray(chats.hostKind, [...hostsWhere((profile) => profile.chatSource === 'config')]),
+        eq(conversationContexts.conversationId, conversationId),
+      ),
+    )
     .get();
   if (context === undefined) {
     return null;
@@ -166,7 +181,7 @@ function contextListItem(row: ConversationContextRow): Record<string, unknown> {
   return {
     id: row.id.toString(),
     conversation_id: row.conversation_id.toString(),
-    telegram_chat_id: telegramIdentity(row.telegram_chat_id, 'chats.host_chat_id').toString(),
+    ...chatIdentityFields(row.chat_host_kind, row.host_chat_id),
     chat_type: row.chat_type,
     chat_title: row.chat_title,
     message_thread_id: Number(row.message_thread_id),

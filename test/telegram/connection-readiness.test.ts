@@ -26,7 +26,7 @@ import {
 import { generationEligibilityForHosts } from '../../src/image/host-eligibility.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { ImConnectionRegistry } from '../../src/platform/im-connection.ts';
-import { identityConversation } from '../../src/platform/im-host/identity.ts';
+import { type HostKind, identityConversation } from '../../src/platform/im-host/identity.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { buildModelRegistry } from '../../src/platform/providers.ts';
 import { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
@@ -111,13 +111,14 @@ function seedQueuedInvocation(store: SqliteStore, conversationId: bigint): void 
 }
 
 function readinessFor(registry: ImConnectionRegistry) {
-  return (host: 'telegram' | 'playground'): boolean => host === 'playground' || registry.isReady('telegram');
+  // This process serves Telegram and the Playground; no other host is ready.
+  return (host: HostKind): boolean => host === 'playground' || (host === 'telegram' && registry.isReady('telegram'));
 }
 
 function schedulerFor(
   store: SqliteStore,
   configStore: RuntimeConfigurationStore,
-  readiness: (host: 'telegram' | 'playground') => boolean,
+  readiness: (host: HostKind) => boolean,
   launched: bigint[],
 ): BucketScheduler {
   return new BucketScheduler(

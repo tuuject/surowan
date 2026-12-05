@@ -15,7 +15,6 @@ export const recurringAlarms = {
   colEnabled: 'Enabled',
   colLast: 'Last run',
   colAction: 'Actions',
-  roomLabel: 'Room: {{title}}',
   topicLabel: 'Topic {{id}}',
   edit: 'Edit',
   runNow: 'Run now',

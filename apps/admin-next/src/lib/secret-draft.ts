@@ -34,6 +34,15 @@ export function secretValueOf(draft: SecretDraft, suggestedName: string): Secret
     : { value: draft.value, name: draft.name };
 }
 
+/**
+ * True when the draft only names the entry the secret already comes from. A form whose save is a
+ * change request (a provider's key) treats that as nothing to save; the connection pages treat it
+ * as the retry of a stopped connection.
+ */
+export function namesCurrentEntry(draft: SecretDraft, source: SecretSource): boolean {
+  return draft.mode === 'entry' && source?.kind === 'entry' && draft.entry === source.name;
+}
+
 /** True when the draft holds an entry name the keychain naming rule rejects. */
 export function secretNameInvalid(draft: SecretDraft): boolean {
   return draft.mode === 'new' && draft.name.length > 0 && !/^[A-Za-z0-9_-]{1,64}$/.test(draft.name);

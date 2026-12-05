@@ -1,5 +1,4 @@
-import { open, unlink } from 'node:fs/promises';
-import { MediaTooLargeError, type MediaDownloader } from '../../../capabilities/media/download.ts';
+import { type MediaDownloader, MediaTooLargeError, writeBoundedBody } from '../../../capabilities/media/download.ts';
 import { versionUserAgent } from '../../../platform/version.ts';
 
 const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
@@ -60,34 +59,6 @@ export class TelegramMediaClient implements MediaDownloader {
     if (!response.ok || response.body === null) {
       throw new Error(`Telegram media download failed with status ${response.status}`);
     }
-    const contentLength = Number(response.headers.get('content-length'));
-    if (Number.isFinite(contentLength) && contentLength > MAX_DOWNLOAD_BYTES) {
-      throw new MediaTooLargeError();
-    }
-    const handle = await open(destination, 'wx', 0o600);
-    const reader = response.body.getReader();
-    let size = 0;
-    let completed = false;
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) {
-          break;
-        }
-        size += value.byteLength;
-        if (size > MAX_DOWNLOAD_BYTES) {
-          throw new MediaTooLargeError();
-        }
-        await handle.write(value);
-      }
-      completed = true;
-    } finally {
-      await reader.cancel().catch(() => undefined);
-      reader.releaseLock();
-      await handle.close();
-      if (!completed) {
-        await unlink(destination).catch(() => undefined);
-      }
-    }
+    await writeBoundedBody(response, destination, MAX_DOWNLOAD_BYTES, () => new MediaTooLargeError('Telegram'));
   }
 }

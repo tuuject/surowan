@@ -12,7 +12,7 @@ export const RECURRING_ALARM_SPECS: readonly EndpointSpec[] = [
     command: 'recurring-alarm list',
     method: 'GET',
     path: 'recurring-alarms',
-    params: ['chat', 'enabled', 'limit', 'offset', 'as-of=as_of'],
+    params: ['chat', 'host', 'enabled', 'limit', 'offset', 'as-of=as_of'],
     summary: 'List recurring alarms with their next occurrence and last firing',
   },
   {

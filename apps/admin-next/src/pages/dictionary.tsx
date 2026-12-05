@@ -27,6 +27,7 @@ import { DictionaryScopePanel } from '@/components/dictionary/scope-panel.tsx';
 import { DownloadIcon, MergeIcon } from '@/components/icons';
 import type { DictionaryDraft, DictionaryEntry, DictionaryScope } from '@/lib/api/dictionary.ts';
 import { createDictionaryEntry, deleteDictionaryEntry, updateDictionaryEntry } from '@/lib/api/dictionary.ts';
+import { type ChatHost, type ChatRef, chatIdHostOf } from '@/lib/host.ts';
 import {
   conflictedEntryIds,
   type DictionaryDraftErrors,
@@ -40,25 +41,46 @@ import { chatQuery, useListQuery } from '@/lib/list-query';
 import { dictionaryChatsQuery, dictionaryQuery } from '@/lib/queries.ts';
 import { toast } from '@/lib/toast.ts';
 
-const EMPTY_FILTERS = { chat: '', search: '' };
+const EMPTY_FILTERS = { chat: '', host: '', search: '' };
 const EMPTY_DRAFT: DictionaryDraft = {
   term: '',
   definition: '',
   aliases: [],
   scope: 'global',
+  host_kind: null,
   chat_id: null,
   enabled: true,
 };
 
+/**
+ * A dictionary write acts on the chat the link names, so a link naming a platform
+ * that has no chats (or none at all) is refused instead of being read as Telegram.
+ */
 export default function DictionaryPage(): ReactElement {
+  const { t } = useTranslation();
+  const query = useListQuery(EMPTY_FILTERS);
+  const host = chatIdHostOf(query.value.host);
+  if (host === null) {
+    return (
+      <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
+        <ListPageHeader title={t('dictionary.page.title')} />
+        <Alert tone="error" title={t('dictionary.page.unknownHost')} />
+      </div>
+    );
+  }
+  return <DictionaryWorkspace host={host} />;
+}
+
+function DictionaryWorkspace({ host }: { readonly host: ChatHost }): ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const chats = useQuery(dictionaryChatsQuery);
 
   const query = useListQuery(EMPTY_FILTERS);
-  const chat = chatQuery(query.value.chat);
-  const scope: DictionaryScope = chat === undefined ? 'global' : 'group';
-  const chatId: string | null = chat ?? null;
+  const chatId = chatQuery(query.value.chat, host);
+  // `host` is empty for Telegram, so a link made before a second host keeps meaning what it meant.
+  const chat: ChatRef | null = chatId === undefined ? null : { host, chat: chatId };
+  const scope: DictionaryScope = chat === null ? 'global' : 'group';
   const search = query.value.search;
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
@@ -85,14 +107,14 @@ export default function DictionaryPage(): ReactElement {
   const [exportOpen, setExportOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
 
-  const target = { scope, chat: chatId };
+  const target = { scope, chat };
   const list = useQuery(dictionaryQuery(target, search));
 
   const chatOptions = chats.data?.items ?? [];
   const conflicts = list.data?.conflicts ?? [];
   const conflicted = useMemo(() => conflictedEntryIds(conflicts), [conflicts]);
   const items = list.data?.items ?? [];
-  const pagination = useClientPagination(items, `${scope}:${chatId ?? ''}:${query.resetKey}`);
+  const pagination = useClientPagination(items, `${scope}:${chat?.host ?? ''}:${chat?.chat ?? ''}:${query.resetKey}`);
 
   // Selection only makes sense for entries that are actually listed; a search
   // or scope change drops ids no longer visible.
@@ -211,23 +233,27 @@ export default function DictionaryPage(): ReactElement {
         })}
       >
         <DictionaryScopePanel
-          chatId={chatId}
+          chat={chat}
           chats={chatOptions}
           chatsPending={chats.isPending}
           chatsFailed={chats.isError}
           chatsError={chats.error}
-          onSelect={(nextChatId) => {
-            query.apply({ ...query.value, chat: nextChatId ?? '' });
+          onSelect={(next) => {
+            query.apply({
+              ...query.value,
+              chat: next?.chat ?? '',
+              host: next === null || next.host === 'telegram' ? '' : next.host,
+            });
             setSelected(new Set());
           }}
         />
 
-        <InjectionPanel chatId={chatId} />
+        <InjectionPanel chat={chat} />
       </div>
 
       <ListSearchForm
         value={query.value}
-        emptyValue={{ ...EMPTY_FILTERS, chat: query.value.chat }}
+        emptyValue={{ ...EMPTY_FILTERS, chat: query.value.chat, host: query.value.host }}
         onSearch={query.apply}
       >
         {({ draft, change }) => (
@@ -471,11 +497,11 @@ export default function DictionaryPage(): ReactElement {
         onOpenChange={setImportOpen}
         chats={chatOptions}
         defaultScope={scope}
-        defaultChatId={chatId}
+        defaultChat={chat}
         onImported={invalidate}
       />
 
-      <ExportDialog open={exportOpen} onOpenChange={setExportOpen} scope={scope} chatId={chatId} />
+      <ExportDialog open={exportOpen} onOpenChange={setExportOpen} scope={scope} chat={chat} />
 
       <MergeDialog
         open={mergeOpen}
@@ -483,7 +509,7 @@ export default function DictionaryPage(): ReactElement {
         entries={mergeTargets}
         chats={chatOptions}
         defaultScope={scope}
-        defaultChatId={chatId}
+        defaultChat={chat}
         onMerged={() => setSelected(new Set())}
       />
     </div>

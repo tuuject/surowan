@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { ConfigReloader } from '../../../src/adapters/local-monolith/config/reload.ts';
 import { McpManager } from '../../../src/capabilities/mcp/index.ts';
-import { jarEntryDigests, mcpServerKeyDigests } from '../../../src/adapters/local-monolith/config/reload-apply.ts';
+import { jarEntryDigests, mcpServerKeyDigests } from '../../../src/adapters/local-monolith/config/reload-digests.ts';
 import { CronerScheduleEngine } from '../../../src/adapters/local-monolith/recurring-schedule.ts';
 import { publishStickerSets } from '../../../src/adapters/local-monolith/runtime/sticker-sets.ts';
 import { AdminServer } from '../../../src/ingress/admin/index.ts';

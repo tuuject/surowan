@@ -21,6 +21,7 @@ export const dictionary: Catalog<typeof dictionaryEn> = {
     colDefinition: 'Definition',
     colScope: 'Bereich',
     colEnabled: 'Aktiviert',
+    unknownHost: 'Dieser Link nennt eine Plattform ohne Wörterbuch. Das Wörterbuch stattdessen über seine Seite öffnen',
     colUpdated: 'Aktualisiert',
     colActions: 'Aktionen',
     globalBadge: 'Global',

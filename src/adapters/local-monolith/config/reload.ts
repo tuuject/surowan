@@ -9,10 +9,12 @@ import type {
   ConfigEdit,
   ConfigErrorCode,
   ConfigStatus,
+  ConfiguredChatTarget,
   KeychainChange,
   KeychainPurgeResult,
   KeychainSnapshot,
   SecretWrite,
+  SecretWriteOptions,
 } from '../../../platform/config/write.ts';
 import { keychainPath } from '../../../platform/keychain.ts';
 import { type AgentModelSwitcher, ModelSwitchError } from '../../../platform/models/switch.ts';
@@ -20,7 +22,7 @@ import type { RuntimeConfigurationStore } from '../../../platform/runtime-config
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import { ConfigWriteError, readConfigRevision, writeConfigEdits } from './file.ts';
-import type { ImageConfigGateway, TelegramConfigGateway } from './gateways.ts';
+import type { DiscordConfigGateway, ImageConfigGateway, TelegramConfigGateway } from './gateways.ts';
 import { assertConfigPermissions, type LoadedConfig, loadConfig } from './index.ts';
 import { applyFile, type ConfigReloadState, messageOf } from './reload-apply.ts';
 import {
@@ -50,6 +52,8 @@ export interface ConfigReloaderOptions {
   readonly imageConfig?: ImageConfigGateway;
   /** Optional Telegram token gateway; present when this process serves Telegram. */
   readonly telegramConfig?: TelegramConfigGateway;
+  /** Optional Discord token gateway; present when this process serves Discord. */
+  readonly discordConfig?: DiscordConfigGateway;
   /**
    * Per-alias SecretRef digest the startup registry was built from, and the
    * per-entry digests of the startup configuration. The first reload compares
@@ -85,6 +89,7 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
   readonly #onPublished: (info: { readonly rotatedMcpAliases: readonly string[] }) => void | Promise<void>;
   readonly #imageConfig: ImageConfigGateway | undefined;
   readonly #telegramConfig: TelegramConfigGateway | undefined;
+  readonly #discordConfig: DiscordConfigGateway | undefined;
   readonly #searchProviders: readonly SearchProviderRule[] | undefined;
   /** Mutable reload state, shared by reference with `reload-apply.ts`. */
   readonly #state: ConfigReloadState;
@@ -100,6 +105,7 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     this.#onPublished = options.onPublished;
     this.#imageConfig = options.imageConfig;
     this.#telegramConfig = options.telegramConfig;
+    this.#discordConfig = options.discordConfig;
     this.#searchProviders = options.searchProviders;
     this.#state = {
       activeFile: structuredClone(options.loaded.fileConfig),
@@ -108,6 +114,8 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
       lastError: null,
       imageSnapshotId: null,
       telegramTokenId: null,
+      discordTokenId: null,
+      reconnect: new Set(),
       providerKeyDigests: options.providerKeyDigests ?? {},
       jarDigests: options.jarDigests ?? {},
       digestsSeeded: options.providerKeyDigests !== undefined,
@@ -137,8 +145,9 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     edits: readonly ConfigEdit[],
     secrets: SecretWrite,
     expectedRevision?: string,
+    options?: SecretWriteOptions,
   ): Promise<ConfigApplyResult> {
-    return this.keychain.writeSecretsAndApply(edits, secrets, expectedRevision);
+    return this.keychain.writeSecretsAndApply(edits, secrets, expectedRevision, options);
   }
 
   keychainWrite(change: KeychainChange): Promise<void> {
@@ -221,27 +230,27 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     return this.#withLock(() => this.#setModel(provider, model, expectedRevision));
   }
 
-  /** The ID is the configured Chat ID, after resolving any Telegram group migration. */
-  setChatModel(configuredChatId: number, provider: string, model: string): Promise<ConfigApplyResult> {
-    return this.#withLock(() => this.#setModel(provider, model, undefined, configuredChatId));
+  /** The target is the configured Chat entry, after resolving any Telegram group migration. */
+  setChatModel(chat: ConfiguredChatTarget, provider: string, model: string): Promise<ConfigApplyResult> {
+    return this.#withLock(() => this.#setModel(provider, model, undefined, chat));
   }
 
   /** Removes all three overrides; if absent, still applies other pending file changes without rewriting. */
-  resetChatModel(configuredChatId: number): Promise<ConfigApplyResult> {
-    return this.#withLock(() => writeChatSettings(this.#chatWrites(), configuredChatId, null));
+  resetChatModel(chat: ConfiguredChatTarget): Promise<ConfigApplyResult> {
+    return this.#withLock(() => writeChatSettings(this.#chatWrites(), chat, null));
   }
 
   /**
    * Writes only the Chat's `thinking_level` override and applies the file, so a
    * Chat can tune its thinking level without touching the model overrides.
    */
-  setChatThinkingLevel(configuredChatId: number, level: ModelThinkingLevel): Promise<ConfigApplyResult> {
-    return this.#withLock(() => writeChatThinkingLevel(this.#chatWrites(), configuredChatId, level));
+  setChatThinkingLevel(chat: ConfiguredChatTarget, level: ModelThinkingLevel): Promise<ConfigApplyResult> {
+    return this.#withLock(() => writeChatThinkingLevel(this.#chatWrites(), chat, level));
   }
 
   /** Removes only the thinking-level override; the Chat follows `agent.thinking_level` again. */
-  resetChatThinkingLevel(configuredChatId: number): Promise<ConfigApplyResult> {
-    return this.#withLock(() => writeChatThinkingLevel(this.#chatWrites(), configuredChatId, undefined));
+  resetChatThinkingLevel(chat: ConfiguredChatTarget): Promise<ConfigApplyResult> {
+    return this.#withLock(() => writeChatThinkingLevel(this.#chatWrites(), chat, undefined));
   }
 
   /**
@@ -256,15 +265,15 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
   }
 
   /** Reads the latest file under the write lock so concurrent members cannot overwrite each other's IDs. */
-  setChatUserIgnored(configuredChatId: number, userId: bigint, ignored: boolean): Promise<ConfigApplyResult> {
-    return this.#withLock(() => writeChatUserIgnored(this.#chatWrites(), configuredChatId, userId, ignored));
+  setChatUserIgnored(chat: ConfiguredChatTarget, userId: bigint, ignored: boolean): Promise<ConfigApplyResult> {
+    return this.#withLock(() => writeChatUserIgnored(this.#chatWrites(), chat, userId, ignored));
   }
 
   async #setModel(
     provider: string,
     model: string,
     expectedRevision?: string,
-    configuredChatId?: number,
+    chat?: ConfiguredChatTarget,
   ): Promise<ConfigApplyResult> {
     try {
       this.#modelSwitcher.option(provider, model);
@@ -283,9 +292,9 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     // model must already fit the MCP tool set it would get there.
     const current = this.#store.current().config;
     const prospective =
-      configuredChatId === undefined
+      chat === undefined
         ? withAgentModel(current, provider, model)
-        : withChatModel(current, configuredChatId, provider, model);
+        : withChatModel(current, chat.configuredChatId, provider, model);
     try {
       this.#validateAgentModel(prospective, resolved);
     } catch (error) {
@@ -293,8 +302,8 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     }
     const levels = getSupportedThinkingLevels(resolved);
     const [weakest = 'off'] = levels;
-    if (configuredChatId !== undefined) {
-      return await writeChatSettings(this.#chatWrites(), configuredChatId, {
+    if (chat !== undefined) {
+      return await writeChatSettings(this.#chatWrites(), chat, {
         provider,
         model,
         thinking_level: weakest,
@@ -321,17 +330,27 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
       { path: ['agent', 'thinking_level'], value: weakest },
     ];
     const chatThinkingResets: ChatThinkingReset[] = [];
-    for (const [index, chat] of (loaded.fileConfig.telegram?.chats ?? []).entries()) {
-      if (
-        chat.provider !== undefined ||
-        chat.model !== undefined ||
-        chat.thinking_level === undefined ||
-        levels.includes(chat.thinking_level)
-      ) {
-        continue;
+    // A Chat that inherits the global model keeps whatever thinking level it
+    // names, so a level the new model cannot run has to be reset together with
+    // the switch, in every host section: leaving one behind would make the
+    // candidate invalid and the whole apply fail.
+    const sections = [
+      ['telegram', loaded.fileConfig.telegram?.chats],
+      ['discord', loaded.fileConfig.discord?.chats],
+    ] as const;
+    for (const [section, sectionChats] of sections) {
+      for (const [index, chat] of (sectionChats ?? []).entries()) {
+        if (
+          chat.provider !== undefined ||
+          chat.model !== undefined ||
+          chat.thinking_level === undefined ||
+          levels.includes(chat.thinking_level)
+        ) {
+          continue;
+        }
+        edits.push({ path: [section, 'chats', index, 'thinking_level'], value: weakest });
+        chatThinkingResets.push({ chatId: String(chat.id), previous: chat.thinking_level, current: weakest });
       }
-      edits.push({ path: ['telegram', 'chats', index, 'thinking_level'], value: weakest });
-      chatThinkingResets.push({ chatId: String(chat.id), previous: chat.thinking_level, current: weakest });
     }
     const result = await this.#writeAndApply(edits, revision, 'model_switch_failed');
     return result.ok ? { ...result, chatThinkingResets } : result;
@@ -374,6 +393,7 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
       secrets: this.#secrets,
       imageConfig: this.#imageConfig,
       telegramConfig: this.#telegramConfig,
+      discordConfig: this.#discordConfig,
       ...(this.#searchProviders === undefined ? {} : { searchProviders: this.#searchProviders }),
       validateAgentModel: (config, model) => this.#validateAgentModel(config, model),
       onPublished: (info) => this.#onPublished(info),

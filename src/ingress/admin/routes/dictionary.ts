@@ -1,7 +1,8 @@
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { ConfigController, ConfigEdit } from '../../../platform/config/write.ts';
-import { configuredChats } from '../../../platform/config/index.ts';
+import { configuredChats, type FileConfig } from '../../../platform/config/index.ts';
+import type { HostKind } from '../../../platform/im-host/identity.ts';
 import type { AgentModelSwitcher } from '../../../platform/models/switch.ts';
 import { resolveToolModel } from '../../../platform/tool-model.ts';
 import type { BusinessStore } from '../../../store/store.ts';
@@ -37,8 +38,34 @@ import {
   requiredRevision,
   revisionRequired,
 } from '../http.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError, DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../audit/shared.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
+
+/**
+ * The file section that lists one host's configured chats, with the chats as the
+ * file writes them. The injection-mode override lives on the chat entry, so the
+ * edit has to land in the host's own section.
+ */
+function fileChatSection(
+  file: FileConfig,
+  host: HostKind,
+): {
+  readonly section: 'telegram' | 'discord';
+  readonly chats: readonly { readonly id: number | string; readonly dictionary_injection_mode?: string | undefined }[];
+} {
+  switch (host) {
+    case 'telegram':
+      return { section: 'telegram', chats: file.telegram?.chats ?? [] };
+    case 'discord':
+      return { section: 'discord', chats: file.discord?.chats ?? [] };
+    case 'playground':
+      throw new AdminQueryError('invalid_host', 'A Playground room has no dictionary chat settings');
+    default: {
+      const unreachable: never = host;
+      return unreachable;
+    }
+  }
+}
 
 export interface DictionaryAdminDeps {
   readonly store: BusinessStore;
@@ -93,16 +120,24 @@ export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
       return json({ error: 'dictionary_unavailable', message: 'Configuration reloading is not wired' }, 503);
     }
     const chatParam = url.searchParams.get('chat');
+    const hostParam = parseHostFilter(url.searchParams.get('host'));
+    const host = hostParam ?? DEFAULT_ADMIN_HOST;
     let chatId: bigint | null = null;
     if (chatParam !== null && chatParam.length > 0) {
-      if (!/^-?[1-9][0-9]{0,15}$/.test(chatParam)) {
-        return json({ error: 'invalid_chat', message: 'chat must be a Telegram chat ID' }, 400);
-      }
-      chatId = BigInt(chatParam);
+      // A Telegram client keeps the grammar and the message it always had; a Snowflake is read as one.
+      chatId = parseHostChatIdOr(host, chatParam, 'chat', (value) => {
+        if (!/^-?[1-9][0-9]{0,15}$/.test(value)) {
+          throw new AdminQueryError('invalid_chat', 'chat must be a Telegram chat ID');
+        }
+        return BigInt(value);
+      });
+    } else if (hostParam !== undefined) {
+      // A host names the chat's host; without a chat the request would silently mean the global setting.
+      throw new AdminQueryError('invalid_chat', 'chat is required when host is given');
     }
     if (request.method === 'GET') {
       const { loaded, revision } = await readConfigFile(reloader, secrets);
-      return json(dictionarySettingsView(loaded.config, configuredChats(loaded.config, 'telegram'), chatId, revision));
+      return json(dictionarySettingsView(loaded.config, configuredChats(loaded.config, host), chatId, revision));
     }
     if (request.method !== 'PUT') {
       return json({ error: 'method_not_allowed', message: 'Use GET or PUT for dictionary settings' }, 405);
@@ -126,7 +161,7 @@ export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
           ? []
           : [{ path: ['dictionary', 'injection_mode'], value: mode }];
     } else {
-      const chats = loaded.fileConfig.telegram?.chats ?? [];
+      const { section, chats } = fileChatSection(loaded.fileConfig, host);
       const index = chats.findIndex((chat) => BigInt(chat.id) === chatId);
       if (index === -1) {
         return json({ error: 'chat_unconfigured', message: 'The requested chat is not configured' }, 404);
@@ -135,13 +170,13 @@ export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
       if ((chat?.dictionary_injection_mode ?? null) === mode) {
         edits = [];
       } else if (mode === null) {
-        edits = [{ path: ['telegram', 'chats', index, 'dictionary_injection_mode'], value: undefined }];
+        edits = [{ path: [section, 'chats', index, 'dictionary_injection_mode'], value: undefined }];
       } else {
-        edits = [{ path: ['telegram', 'chats', index, 'dictionary_injection_mode'], value: mode }];
+        edits = [{ path: [section, 'chats', index, 'dictionary_injection_mode'], value: mode }];
       }
     }
     if (edits.length === 0) {
-      return json(dictionarySettingsView(loaded.config, configuredChats(loaded.config, 'telegram'), chatId, revision));
+      return json(dictionarySettingsView(loaded.config, configuredChats(loaded.config, host), chatId, revision));
     }
     const result = await reloader.writeAndApply(edits, revision);
     if (!result.ok) {
@@ -152,20 +187,15 @@ export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
     }
     const view = await readConfigFile(reloader, secrets);
     return json(
-      dictionarySettingsView(
-        view.loaded.config,
-        configuredChats(view.loaded.config, 'telegram'),
-        chatId,
-        view.revision,
-      ),
+      dictionarySettingsView(view.loaded.config, configuredChats(view.loaded.config, host), chatId, view.revision),
     );
   };
 
   /**
    * `/api/dictionary` — the dictionary manager's read and write surface.
    *
-   * Every scope is explicit in the request; a group write names its Telegram
-   * chat, and an entry revision (not a config revision) is the write's
+   * Every scope is explicit in the request; a group write names its host and that
+   * host's chat, and an entry revision (not a config revision) is the write's
    * optimistic lock. Import/merge are two-step: preview writes nothing.
    */
   const dictionary = async (request: Request, url: URL, segments: readonly string[]): Promise<Response> => {

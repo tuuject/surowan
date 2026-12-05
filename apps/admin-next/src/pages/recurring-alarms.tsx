@@ -10,6 +10,7 @@ import {
   ChatFilter,
   type ColumnSpec,
   ConfirmDialog,
+  HostSelectField,
   ListPageHeader,
   ListSearchForm,
   QuerySelectField,
@@ -17,6 +18,7 @@ import {
   SnapshotList,
   TableShell,
   TimeText,
+  useResolveChatHost,
 } from '@/components/business';
 import { EditIcon, EyeIcon, PlayIcon } from '@/components/icons';
 import {
@@ -37,6 +39,7 @@ import {
   updateRecurringAlarm,
 } from '@/lib/api/recurring-alarms.ts';
 import { errorMessage } from '@/lib/errors';
+import { HOST_KINDS } from '@/lib/host';
 import { chatQuery, optionalQuery, useListQuery } from '@/lib/list-query';
 import { recurringAlarmsQuery } from '@/lib/queries';
 import {
@@ -49,7 +52,7 @@ import {
 } from '@/lib/recurring-form.ts';
 import { toast } from '@/lib/toast.ts';
 
-const EMPTY_FILTERS = { enabled: '', chat: '' };
+const EMPTY_FILTERS = { enabled: '', chat: '', host: '' };
 const KNOWN_ERRORS = ['previous_pending', 'target_unavailable', 'too_many_recurring_alarms'] as const;
 
 function useRecurringErrorMessage(): (error: unknown) => string {
@@ -65,9 +68,14 @@ export default function RecurringAlarmsPage(): ReactElement {
   const queryClient = useQueryClient();
   const recurringError = useRecurringErrorMessage();
   const query = useListQuery(EMPTY_FILTERS);
+  const resolveChatHost = useResolveChatHost();
   const filters = useMemo(
-    () => ({ enabled: optionalQuery(query.value.enabled), chat: chatQuery(query.value.chat) }),
-    [query.value.enabled, query.value.chat],
+    () => ({
+      enabled: optionalQuery(query.value.enabled),
+      chat: chatQuery(query.value.chat, query.value.host),
+      host: optionalQuery(query.value.host),
+    }),
+    [query.value.enabled, query.value.chat, query.value.host],
   );
   const targets = useQuery({ queryKey: ['recurring-alarms', 'targets'], queryFn: listRecurringTargets });
   const [snapshotKey, setSnapshotKey] = useState(0);
@@ -292,7 +300,7 @@ export default function RecurringAlarmsPage(): ReactElement {
           </Button>
         }
       />
-      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply}>
+      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply} resolve={resolveChatHost}>
         {({ draft, change }) => (
           <>
             <QuerySelectField
@@ -304,7 +312,18 @@ export default function RecurringAlarmsPage(): ReactElement {
                 { value: 'false', label: t('pages.recurringAlarms.statusDisabled') },
               ]}
             />
-            <ChatFilter value={draft.chat} onChange={(chat) => change({ chat })} />
+            <HostSelectField
+              showAll
+              hosts={HOST_KINDS}
+              value={draft.host}
+              onChange={(host) => change({ host, chat: '' })}
+            />
+            <ChatFilter
+              value={draft.chat}
+              host={draft.host}
+              onChange={(chat) => change({ chat })}
+              onHostChange={(host) => change({ host })}
+            />
           </>
         )}
       </ListSearchForm>

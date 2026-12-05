@@ -1,11 +1,17 @@
 import { sql } from 'drizzle-orm';
-import { hostIntakeSettings, type FileChat, type RawConfig, resolveChatConfig } from '../../platform/config/index.ts';
+import {
+  type DecisionGateChatOverride,
+  hostIntakeSettings,
+  type RawConfig,
+  resolveChatConfig,
+} from '../../platform/config/index.ts';
 import {
   type DecisionGateSettings,
   renderDecisionGateInstructions,
   resolveDecisionGate,
 } from '../../platform/decision-gate.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
+import { forHost } from '../../platform/per-host.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { bucketDirectTriggerKind } from '../direct-trigger.ts';
@@ -84,7 +90,7 @@ export class DecisionGate {
    * longer samples proactive replies: a batch sampled out and then dropped
    * would burn the pity counter for nothing.
    */
-  enforcesBatch(bucketId: bigint, hostKind: HostKind, chat: Pick<FileChat, 'decision_gate'>): boolean {
+  enforcesBatch(bucketId: bigint, hostKind: HostKind, chat: DecisionGateChatOverride): boolean {
     if (this.#stopped) {
       return false;
     }
@@ -204,7 +210,8 @@ export class DecisionGate {
         },
       };
     }
-    const bot = { name: this.#options.bot.displayName, username: this.#options.bot.username ?? '' };
+    const account = forHost(this.#options.bot, candidate.hostKind);
+    const bot = { name: account.displayName, username: account.username ?? '' };
     const messages = readDecisionMessages({
       orm: this.#store.orm,
       bucketId: candidate.bucketId,
@@ -376,13 +383,13 @@ export class DecisionGate {
         config: this.#configStore.current().config,
         hostKind: candidate.hostKind,
         bucketId: candidate.bucketId,
-        bot: this.#options.bot,
+        bot: forHost(this.#options.bot, candidate.hostKind),
         keywords: candidate.keywords,
       }) !== null
     );
   }
 
-  #settings(config: RawConfig, hostKind: HostKind, chat: Pick<FileChat, 'decision_gate'>): DecisionGateSettings {
+  #settings(config: RawConfig, hostKind: HostKind, chat: DecisionGateChatOverride): DecisionGateSettings {
     return resolveDecisionGate({ decision_gate: hostIntakeSettings(config, hostKind).decision_gate }, chat);
   }
 

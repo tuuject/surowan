@@ -2,7 +2,15 @@ import { Dialog } from '@tuuject/koi-react/dialog';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type ColumnSpec, JsonViewer, KvList, MonoValue, TableShell, ToneBadge } from '@/components/business';
+import {
+  ChatLabel,
+  type ColumnSpec,
+  JsonViewer,
+  KvList,
+  MonoValue,
+  TableShell,
+  ToneBadge,
+} from '@/components/business';
 import { AppLink } from '@/components/router-links';
 import type { McpAdvertisedToolView, McpServerView, McpSkillView } from '@/lib/api/mcp-servers.ts';
 import type { SecretSource } from '@/lib/api/keychain.ts';
@@ -174,9 +182,14 @@ export function ServerDetailDialog({
           ) : (
             <ul className={css({ margin: '0', paddingInlineStart: '4', listStyleType: 'disc' })}>
               {server.bound_chats.map((chat) => (
-                <li key={chat.chat_id}>
-                  <AppLink to="/chats" search={{ search: chat.chat_id }}>
-                    {chat.chat_id}
+                <li key={`${chat.host_kind ?? 'telegram'}:${chat.chat_id}`}>
+                  <AppLink
+                    to="/chats"
+                    search={{ search: chat.chat_id, ...(chat.host_kind === undefined ? {} : { host: chat.host_kind }) }}
+                  >
+                    <ChatLabel
+                      chat={{ host_kind: chat.host_kind ?? 'telegram', title: null, host_chat_id: chat.chat_id }}
+                    />
                   </AppLink>
                   <span className={css({ textStyle: 'small', color: 'text-muted' })}>
                     {' '}

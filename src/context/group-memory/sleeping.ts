@@ -19,7 +19,7 @@ export interface SleepingDependencies {
   readonly store: BusinessStore;
   readonly configStore: RuntimeConfigurationStore;
   readonly secrets: SecretStore;
-  /** A disabled or disconnected Telegram must not start background model calls. */
+  /** A disabled or disconnected host must not start background model calls for its Chats. */
   readonly isHostReady: (host: HostKind) => boolean;
 }
 

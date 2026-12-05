@@ -12,12 +12,13 @@ import {
   model,
   SECOND_MODEL,
   setup,
+  telegramChat,
 } from './reload-fixtures.ts';
 
 test('Chat thinking-level writes preserve model overrides and reset removes only the level', async () => {
   const fixture = await setup();
   try {
-    const wrote = await fixture.reloader.setChatThinkingLevel(CHAT_ID, 'high');
+    const wrote = await fixture.reloader.setChatThinkingLevel(telegramChat(CHAT_ID), 'high');
     expect(wrote.ok).toBe(true);
     if (!wrote.ok) {
       throw new Error(wrote.message);
@@ -34,17 +35,17 @@ test('Chat thinking-level writes preserve model overrides and reset removes only
     // The edited file is validated like any other configuration: a level the
     // Chat's effective model does not accept never reaches the disk.
     const before = await fixture.readText();
-    const unsupported = await fixture.reloader.setChatThinkingLevel(CHAT_ID, 'xhigh');
+    const unsupported = await fixture.reloader.setChatThinkingLevel(telegramChat(CHAT_ID), 'xhigh');
     expect(unsupported).toMatchObject({ ok: false, code: 'config_invalid', fileWritten: false });
     expect(await fixture.readText()).toBe(before);
 
-    const reset = await fixture.reloader.resetChatThinkingLevel(CHAT_ID);
+    const reset = await fixture.reloader.resetChatThinkingLevel(telegramChat(CHAT_ID));
     expect(reset.ok).toBe(true);
     const inheritedChat = (await loadConfig(fixture.configPath)).fileConfig.telegram?.chats.find(
       (chat) => chat.id === CHAT_ID,
     );
     expect(inheritedChat).not.toHaveProperty('thinking_level');
-    const noOp = await fixture.reloader.resetChatThinkingLevel(CHAT_ID);
+    const noOp = await fixture.reloader.resetChatThinkingLevel(telegramChat(CHAT_ID));
     expect(noOp.ok).toBe(true);
     if (!reset.ok || !noOp.ok) {
       throw new Error('Expected successful resets');
@@ -60,9 +61,9 @@ test('Chat thinking-level writes reject Chats the running process does not know'
   try {
     const before = fixture.configStore.current();
     const original = await fixture.readText();
-    const unknown = await fixture.reloader.setChatThinkingLevel(-999, 'high');
+    const unknown = await fixture.reloader.setChatThinkingLevel(telegramChat(-999), 'high');
     expect(unknown).toMatchObject({ ok: false, code: 'config_invalid', fileWritten: false });
-    const missing = await fixture.reloader.resetChatThinkingLevel(-999);
+    const missing = await fixture.reloader.resetChatThinkingLevel(telegramChat(-999));
     expect(missing).toMatchObject({ ok: false, code: 'config_invalid', fileWritten: false });
     expect(await fixture.readText()).toBe(original);
     expect(fixture.configStore.current()).toBe(before);
@@ -83,7 +84,7 @@ test('Chat switches resolve file IDs after a reorder and preserve other Chats an
       config.telegram.chats.reverse();
     });
     const before = fixture.configStore.beginInvocation();
-    const result = await fixture.reloader.setChatModel(CHAT_ID, 'faux', SECOND_MODEL);
+    const result = await fixture.reloader.setChatModel(telegramChat(CHAT_ID), 'faux', SECOND_MODEL);
     expect(result.ok).toBe(true);
     if (!result.ok) {
       throw new Error(result.message);
@@ -108,7 +109,7 @@ test('Chat switches resolve file IDs after a reorder and preserve other Chats an
     expect(before.config.telegram.chats.find((chat) => chat.id === CHAT_ID)?.model).toBeUndefined();
     expect(logEvents('config_reloaded').at(-1)?.applied).toContain(`telegram.chats[${CHAT_ID}].model`);
 
-    const reset = await fixture.reloader.resetChatModel(CHAT_ID);
+    const reset = await fixture.reloader.resetChatModel(telegramChat(CHAT_ID));
     expect(reset.ok).toBe(true);
     const inherited = await loadConfig(fixture.configPath);
     const chat = inherited.config.telegram.chats.find((entry) => entry.id === CHAT_ID);
@@ -116,7 +117,7 @@ test('Chat switches resolve file IDs after a reorder and preserve other Chats an
     expect(chat).not.toHaveProperty('model');
     expect(chat).not.toHaveProperty('thinking_level');
     expect(resolveAgentSettings(inherited.config, chat)).toEqual(resolveAgentSettings(inherited.config));
-    const noOp = await fixture.reloader.resetChatModel(CHAT_ID);
+    const noOp = await fixture.reloader.resetChatModel(telegramChat(CHAT_ID));
     expect(noOp.ok).toBe(true);
     expect(noOp.status.generation).toBe(reset.status.generation);
   } finally {
@@ -129,7 +130,7 @@ test('Chat switches reject missing file IDs without writing', async () => {
   try {
     const before = fixture.configStore.current();
     const original = await fixture.readText();
-    const unknown = await fixture.reloader.setChatModel(-999, 'faux', SECOND_MODEL);
+    const unknown = await fixture.reloader.setChatModel(telegramChat(-999), 'faux', SECOND_MODEL);
     expect(unknown).toMatchObject({ ok: false, code: 'config_invalid', fileWritten: false });
     expect(await fixture.readText()).toBe(original);
     expect(fixture.configStore.current()).toBe(before);
@@ -137,7 +138,7 @@ test('Chat switches reject missing file IDs without writing', async () => {
       config.telegram.chats = [{ id: -999 }];
     });
     const removed = await fixture.readText();
-    const missing = await fixture.reloader.setChatModel(CHAT_ID, 'faux', SECOND_MODEL);
+    const missing = await fixture.reloader.setChatModel(telegramChat(CHAT_ID), 'faux', SECOND_MODEL);
     expect(missing).toMatchObject({ ok: false, code: 'config_invalid', fileWritten: false });
     expect(await fixture.readText()).toBe(removed);
     expect(fixture.configStore.current()).toBe(before);
@@ -289,8 +290,8 @@ test('concurrent switches in different Chats retain both overrides', async () =>
   });
   try {
     const results = await Promise.all([
-      fixture.reloader.setChatModel(CHAT_ID, 'faux', SECOND_MODEL),
-      fixture.reloader.setChatModel(secondChat, 'agent', 'agent-model'),
+      fixture.reloader.setChatModel(telegramChat(CHAT_ID), 'faux', SECOND_MODEL),
+      fixture.reloader.setChatModel(telegramChat(secondChat), 'agent', 'agent-model'),
     ]);
     expect(results.every((result) => result.ok)).toBe(true);
     const written = await loadConfig(fixture.configPath);

@@ -15,7 +15,13 @@ import { PROVIDER_APIS, updateProvider } from '@/lib/api/providers.ts';
 import { type HeaderRow, headerPayload, headerRowsFromNames, removedHeaderNames } from '@/lib/header-rows.ts';
 import { providerApiLabel, requestErrorMessage } from '@/lib/model-manager.ts';
 import { keychainQuery } from '@/lib/queries';
-import { initialSecretDraft, type SecretDraft, secretNameInvalid, secretValueOf } from '@/lib/secret-draft.ts';
+import {
+  initialSecretDraft,
+  namesCurrentEntry,
+  type SecretDraft,
+  secretNameInvalid,
+  secretValueOf,
+} from '@/lib/secret-draft.ts';
 import { useProviderWrite } from '@/lib/use-provider-write.ts';
 
 /**
@@ -56,7 +62,10 @@ export function ProviderConnectionSection({
   const apiChanged = custom && api !== base.api;
   const removed = removedHeaderNames(base.header_names, headers);
   const payload = headerPayload(headers, removed, base.alias);
-  const submittedKey = secretValueOf(keyDraft, base.alias);
+  // Picking the entry the key already comes from changes nothing, and the API refuses a write that changes nothing.
+  const submittedKey = namesCurrentEntry(keyDraft, base.api_key_source ?? null)
+    ? null
+    : secretValueOf(keyDraft, base.alias);
   const dirty = baseUrlChanged || apiChanged || submittedKey !== null || payload.headers !== undefined;
   const stale = revision !== baseline.revision;
   const apiKeyMissing = keyChecked && baseUrlChanged && submittedKey === null;

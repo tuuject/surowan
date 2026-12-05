@@ -6,6 +6,7 @@ import { css, cx } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
+  ChatLabel,
   type ColumnSpec,
   RowActions,
   SnapshotList,
@@ -24,6 +25,7 @@ import type {
 } from '@/lib/api/group-memories.ts';
 import { errorMessage } from '@/lib/errors';
 import { formatNumber, formatTime } from '@/lib/format';
+import { chatLabelText, hostChatKey } from '@/lib/host';
 import { groupMemoryProgressQuery, groupMemoryRunsQuery } from '@/lib/queries';
 
 const NUMERIC = css({ fontVariantNumeric: 'tabular-nums' });
@@ -81,9 +83,9 @@ function ChatCell({ chat }: { readonly chat: GroupMemoryChat }): ReactElement {
   return (
     <div className={css({ minWidth: '0' })}>
       <div className={css({ overflowWrap: 'anywhere' })}>
-        {chat.title ?? <TechText>{chat.telegram_chat_id}</TechText>}
+        <ChatLabel chat={chat} />
       </div>
-      <div className={SECONDARY}>{chat.telegram_chat_id}</div>
+      <div className={SECONDARY}>{chat.host_chat_id}</div>
     </div>
   );
 }
@@ -247,7 +249,7 @@ export function GroupMemoryProgressPanel(): ReactElement {
         <TableShell
           columns={columns}
           data={progress.data?.items ?? []}
-          rowKey={(row) => row.chat.telegram_chat_id}
+          rowKey={(row) => hostChatKey(row.chat)}
           loading={progress.isPending}
           skeletonRows={2}
           minWidth={1056}
@@ -259,7 +261,7 @@ export function GroupMemoryProgressPanel(): ReactElement {
         onOpenChange={setRunsOpen}
         title={t('pages.groupMemories.runsTitle')}
         description={t('pages.groupMemories.runsDescription', {
-          chat: runsChat?.title ?? runsChat?.telegram_chat_id ?? '',
+          chat: runsChat === null ? '' : chatLabelText(runsChat),
         })}
         size="lg"
         hideClose
@@ -269,16 +271,18 @@ export function GroupMemoryProgressPanel(): ReactElement {
           </Button>
         }
       >
-        {runsChat === null ? null : <RunsList chat={runsChat.telegram_chat_id} />}
+        {runsChat === null ? null : <RunsList chat={runsChat} />}
       </Dialog>
     </Panel>
   );
 }
 
-function RunsList({ chat }: { readonly chat: string }): ReactElement {
+/** A chat's runs: the id is read under its host, so a Discord channel never matches a Telegram chat of the same digits. */
+function RunsList({ chat }: { readonly chat: GroupMemoryChat }): ReactElement {
   const { t } = useTranslation();
   const failureLabel = useFailureLabel();
-  const filters = useMemo(() => ({ chat }), [chat]);
+  const { host_chat_id: chatId, host_kind: host } = chat;
+  const filters = useMemo(() => ({ chat: chatId, host }), [chatId, host]);
   const columns: readonly ColumnSpec<GroupMemoryRun>[] = [
     {
       key: 'started',

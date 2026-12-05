@@ -6,7 +6,7 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { focusRing } from '@/components/app-shell/shared';
-import { MonoValue } from '@/components/business';
+import { ChatLabel, MonoValue } from '@/components/business';
 import { RefreshIcon, ResetIcon } from '@/components/icons';
 import type { ChatEntry } from '@/lib/api/chats.ts';
 
@@ -88,7 +88,12 @@ export function PromptScopeRail({
           />
           {missingChat && selectedChat !== null ? (
             <PromptScopeRow
-              label={t('pages.prompts.chatScope', { id: selectedChat })}
+              label={
+                <ChatLabel
+                  chat={{ host_kind: 'telegram', title: null }}
+                  fallback={t('pages.prompts.chatScope', { id: selectedChat })}
+                />
+              }
               detail={<MonoValue value={selectedChat} />}
               selected
               onSelect={() => onSelect(selectedChat)}
@@ -97,7 +102,12 @@ export function PromptScopeRail({
           {listed.map((chat) => (
             <PromptScopeRow
               key={chat.id}
-              label={chat.title ?? t('pages.prompts.chatScope', { id: chat.id })}
+              label={
+                <ChatLabel
+                  chat={{ host_kind: chat.host_kind, title: chat.title }}
+                  fallback={t('pages.prompts.chatScope', { id: chat.id })}
+                />
+              }
               detail={
                 <>
                   <MonoValue value={chat.id} />
@@ -131,7 +141,7 @@ function PromptScopeRow({
   selected,
   onSelect,
 }: {
-  readonly label: string;
+  readonly label: ReactNode;
   readonly detail: ReactNode;
   readonly selected: boolean;
   readonly onSelect: () => void;

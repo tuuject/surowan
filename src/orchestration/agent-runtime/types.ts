@@ -1,5 +1,5 @@
 import type { Agent, AgentContext, AgentMessage, AgentTool } from '@earendil-works/pi-agent-core';
-import type { Api, ImageContent, Model } from '@earendil-works/pi-ai';
+import type { Api, ImageContent, Model, TextContent } from '@earendil-works/pi-ai';
 import type { ExecutableCapability } from '../../capabilities/execute-tool.ts';
 import type { McpSkillSource } from '../../capabilities/mcp/skill-source.ts';
 import type { SendToolEnvironment } from '../../capabilities/send/support.ts';
@@ -20,6 +20,7 @@ import type {
   InvocationContextState,
 } from '../../platform/invocation-context.ts';
 import type { InvocationConfigSnapshot, RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
+import type { PerHost } from '../../platform/per-host.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import type { SkillVisibilityTarget, SystemResources, SystemSkill } from '../../platform/system-resources.ts';
 import type { ToolImageReference } from '../../platform/tool-images.ts';
@@ -64,7 +65,14 @@ export type CapabilityToolFactory = (
   capabilities: CapabilityRefResolver,
   live?: CapabilityLiveContext,
 ) => readonly ExecutableCapability[];
-export type DirectImageLoader = (context: InvocationContext, signal: AbortSignal) => Promise<readonly ImageContent[]>;
+/**
+ * The attachments of the newest batch in figure order: pictures, and a short
+ * text block in the place of one the host no longer has.
+ */
+export type DirectImageLoader = (
+  context: InvocationContext,
+  signal: AbortSignal,
+) => Promise<readonly (ImageContent | TextContent)[]>;
 /** Normalizes and stores one tool image for one Chat, returning its reference. */
 export type ToolImageStore = (chatId: bigint, bytes: Uint8Array, signal: AbortSignal) => Promise<ToolImageReference>;
 
@@ -90,7 +98,13 @@ export interface AgentRuntimeOptions {
     readonly threadId: bigint;
     readonly conversationId: bigint;
   }) => ImConversationRef;
-  readonly bot: { readonly id: bigint; readonly displayName: string; readonly username: string | null };
+  /**
+   * The bot account each host speaks as. Every host connection has its own, so a
+   * runtime serving several hosts passes a function that answers for the
+   * conversation's host; the answer is read on use, never copied, so a replaced
+   * token renames the bot without a reload.
+   */
+  readonly bot: PerHost<{ readonly id: bigint; readonly displayName: string; readonly username: string | null }>;
   /** The bundled system:/// resource tree: read primitive backend plus skill index. */
   readonly systemResources: SystemResources;
   /** Per-batch context injectors from the loaded plugins; names key the carried-signature state. */

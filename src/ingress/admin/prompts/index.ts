@@ -9,7 +9,7 @@ import type {
   ConfigErrorCode,
   PersistedConfig,
 } from '../../../platform/config/write.ts';
-import { configuredTelegramChat } from '../chat-ref.ts';
+import { resolveChatConfig } from '../../../platform/config/index.ts';
 import type { Orm } from '../../../store/store.ts';
 import {
   getPromptVersion,
@@ -96,7 +96,7 @@ export async function savePromptVersion(
     if (input.chatId === undefined) {
       throw new AdminQueryError('invalid_body', 'chat is required for the group scope', 400);
     }
-    const chat = configuredTelegramChat(loaded.config, orm, input.chatId);
+    const chat = resolveChatConfig(loaded.config, orm, { hostKind: 'telegram', hostChatId: input.chatId });
     if (chat === undefined) {
       throw new AdminQueryError('chat_unconfigured', 'The requested chat is not configured', 404);
     }
@@ -106,7 +106,7 @@ export async function savePromptVersion(
     const fileChats = loaded.fileConfig.telegram?.chats ?? [];
     chatIndex = fileChats.findIndex((entry) => entry.id === chat.id);
     if (chatIndex < 0) {
-      // configuredTelegramChat found this chat in the same loaded configuration.
+      // `resolveChatConfig` found this chat in the same loaded configuration.
       throw new AdminQueryError('chat_unconfigured', 'The requested chat is not configured', 404);
     }
     const fileChat = fileChats[chatIndex];

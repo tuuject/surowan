@@ -167,6 +167,48 @@ describe('raw fragment reader table', () => {
     });
   });
 
+  describe('discord cues', () => {
+    // A Discord revision's fragment is not Telegram's message JSON, and Discord
+    // has no /ask: the reader must degrade, never run a Telegram parser on it.
+    const telegramShaped = FRAGMENT({
+      text: '/ask hello',
+      entities: [{ type: 'bot_command', offset: 0, length: 4 }],
+      reply_to_message: { from: { id: BOT_ID, is_bot: true } },
+    });
+
+    test('a fragment in Discord’s own shape yields its mention and reply cues, and still never an ask', () => {
+      const reader = rawFragmentReader('discord');
+      const discordShaped = JSON.stringify({
+        id: '1200000000000000001',
+        mentions: [{ id: String(BOT_ID), name: 'Bot' }],
+        reply: { message_id: '1200000000000000000', author_id: String(BOT_ID) },
+        body: '@Bot /ask hello',
+      });
+      expect(reader.cues(discordShaped, BOT_IDENTITY)).toEqual({
+        mentionsBot: true,
+        repliesToBot: true,
+        asksBot: false,
+        texts: ['@Bot /ask hello'],
+      });
+      expect(reader.asks(discordShaped, BOT_IDENTITY)).toBe(false);
+      // Another account is mentioned by that id, not by the name.
+      expect(reader.cues(discordShaped, { id: BigInt(BOT_ID) + 1n, username: 'Bot' }).mentionsBot).toBe(false);
+    });
+
+    test('a Telegram-shaped fragment yields no cues and never an ask', () => {
+      const reader = rawFragmentReader('discord');
+      expect(reader.cues(telegramShaped, BOT_IDENTITY)).toEqual(EMPTY_CUES);
+      expect(reader.cues('not json', BOT_IDENTITY)).toEqual(EMPTY_CUES);
+      expect(reader.cues(null, BOT_IDENTITY)).toEqual(EMPTY_CUES);
+      expect(reader.asks(telegramShaped, BOT_IDENTITY)).toBe(false);
+      // The same bytes are a real ask and a real reply cue under Telegram.
+      expect(rawFragmentReader('telegram').cues(telegramShaped, BOT_IDENTITY)).toMatchObject({
+        asksBot: true,
+        repliesToBot: true,
+      });
+    });
+  });
+
   describe('body readers', () => {
     const stored = { text: 'stored body', caption: null, reply_snapshot: undefined, mediaCount: 0 };
 
@@ -178,6 +220,18 @@ describe('raw fragment reader table', () => {
       const viaTable = rawFragmentReader('telegram').body(fragment, { ...stored, text: 'wake up' });
       expect(viaTable).toEqual(bodyFromFragment(fragment, { ...stored, text: 'wake up' }));
       expect(viaTable.text).toBe('wake **up**');
+    });
+
+    test('a discord row yields exactly its stored body, whatever its fragment says', () => {
+      const fragment = FRAGMENT({ text: 'wake up', entities: [{ type: 'bold', offset: 5, length: 2 }] });
+      expect(rawFragmentReader('discord').body(fragment, { ...stored, text: 'wake up' })).toEqual({
+        text: 'wake up',
+        caption: null,
+      });
+      expect(rawFragmentReader('discord').body(null, { ...stored, text: null, caption: 'cap' })).toEqual({
+        text: null,
+        caption: 'cap',
+      });
     });
 
     test('a playground row yields exactly its stored body', () => {

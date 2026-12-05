@@ -31,7 +31,7 @@ export const deepseek: SearchProviderSpec = {
 
 export default definePlugin({
   id: 'web-search-deepseek',
-  hosts: ['telegram', 'playground'],
+  hosts: ['telegram', 'playground', 'discord'],
   dependencies: ['web-search'],
   extensions: [contribute(WEB_SEARCH_PROVIDERS, deepseek)],
 });

@@ -65,7 +65,7 @@ export const harness: typeof harnessEn = {
     },
     send_max_text_length: {
       label: '最大文本长度',
-      description: '单条消息的字符上限（1–4096）。',
+      description: '单条消息的字符上限（1–4096）。Discord 最多接受 2000。',
     },
     send_disallow_blank_lines: {
       label: '禁止空行',

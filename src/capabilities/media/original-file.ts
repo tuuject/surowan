@@ -1,13 +1,10 @@
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import Type from 'typebox';
-import { Compile } from 'typebox/compile';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { parseHostKind, unreachableHostKind } from '../../platform/im-host/identity.ts';
+import { mediaTooLargeText } from './download.ts';
 import { MAX_DOWNLOAD_BYTES } from './image.ts';
 import { createWorkDirectory, type MediaImageInputDeps, selectMediaRow } from './image-input.ts';
-
-const NamedDocument = Compile(Type.Object({ file_name: Type.String({ minLength: 1, maxLength: 255 }) }));
 
 /**
  * One stored picture exactly as its host keeps it, for a send that delivers it
@@ -25,11 +22,12 @@ export async function readOriginalFile(
     throw new Error('Media is unavailable as a file');
   }
   if (media.fileSize !== null && media.fileSize > BigInt(MAX_DOWNLOAD_BYTES)) {
-    throw new Error('Telegram media exceeds 20 MB');
+    throw new Error(mediaTooLargeText(media.hostKind));
   }
   const mime = media.mimeType ?? 'image/jpeg';
-  const fileName = documentName(media.telegramJson) ?? `${media.kind}-${media.id.toString()}`;
   const hostKind = parseHostKind(media.hostKind);
+  const fileName =
+    hostExecutionProfile(hostKind).storedFileName(media.telegramJson) ?? `${media.kind}-${media.id.toString()}`;
   const mediaSource = hostExecutionProfile(hostKind).mediaSource;
   switch (mediaSource) {
     case 'local_asset': {
@@ -56,15 +54,4 @@ export async function readOriginalFile(
     default:
       return unreachableHostKind(mediaSource);
   }
-}
-
-/** The name a user gave a picture they sent as a file, when Telegram kept one. */
-function documentName(telegramJson: string): string | undefined {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(telegramJson);
-  } catch {
-    return undefined;
-  }
-  return NamedDocument.Check(parsed) ? parsed.file_name : undefined;
 }

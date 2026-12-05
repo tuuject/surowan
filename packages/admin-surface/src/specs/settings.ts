@@ -37,7 +37,52 @@ export const TELEGRAM_SPECS: readonly EndpointSpec[] = [
     fixedBody: { token: null },
     revision: 'config',
     confirm: 'destructive',
-    summary: 'Delete the Bot Token and recycle the jar entry it referenced',
+    summary:
+      'Delete the Bot Token from the configuration; its keychain entry is kept until the Keychain page removes it',
+  },
+];
+
+/**
+ * Discord settings page: the same shape as Telegram's, without a reconnect (the
+ * token is hot, so saving it connects at once). The token is write-only: the
+ * response only reports whether one is configured. The bucket timing is
+ * hot-applied, and a batch already collecting keeps the timing it opened with.
+ */
+export const DISCORD_SPECS: readonly EndpointSpec[] = [
+  {
+    command: 'discord show',
+    method: 'GET',
+    path: 'discord',
+    summary:
+      'Show the live Discord connection status, whether a token is configured, and the saved and running bucket timing',
+  },
+  {
+    command: 'discord bucket-timing',
+    method: 'PUT',
+    path: 'discord/bucket-timing',
+    body: true,
+    revision: 'config',
+    summary:
+      'Save and hot-apply the Discord bucket_window_seconds, bucket_max_seconds and bucket_bump_seconds; null removes an optional field',
+  },
+  {
+    command: 'discord token',
+    method: 'PUT',
+    path: 'discord',
+    body: true,
+    revision: 'config',
+    nullClearedBy: { token: 'discord token clear' },
+    summary: 'Save a new Discord Bot Token into the keychain and connect with it',
+  },
+  {
+    command: 'discord token clear',
+    method: 'PUT',
+    path: 'discord',
+    fixedBody: { token: null },
+    revision: 'config',
+    confirm: 'destructive',
+    summary:
+      'Delete the Discord Bot Token (the connection stops); its keychain entry is kept until the Keychain page removes it',
   },
 ];
 

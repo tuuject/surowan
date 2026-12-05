@@ -1,17 +1,24 @@
 import { createHash } from 'node:crypto';
 import type { Api, Model } from '@earendil-works/pi-ai';
 import { type ConfigChange, type ConfigSource, diffConfig } from '../../../platform/config/diff.ts';
-import type { FileConfig, RawConfig, SecretRef } from '../../../platform/config/index.ts';
+import type { FileConfig, RawConfig } from '../../../platform/config/index.ts';
 import { validateSemantics } from '../../../platform/config/semantics.ts';
 import type { ConfigApplyResult, ConfigErrorCode, ConfigErrorDetail } from '../../../platform/config/write.ts';
-import { collectSecretReferences } from '../../../platform/keychain.ts';
-import { buildModelRegistry, configuredAgentModels, secretRefsDigest } from '../../../platform/providers.ts';
+import type { HostKind } from '../../../platform/im-host/identity.ts';
+import { buildModelRegistry, configuredAgentModels } from '../../../platform/providers.ts';
 import type { ConfigurationModels, RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import { SecretResolutionError, type SecretStore } from '../../../platform/secrets.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
+import { type DiscordTokenSource, discordTokenIdentity } from '../discord/connection-token.ts';
 import { type TelegramTokenSource, telegramTokenIdentity } from '../telegram/connection-token.ts';
+import type {
+  DiscordConfigGateway,
+  ImageConfigGateway,
+  PreparedImageConfig,
+  TelegramConfigGateway,
+} from './gateways.ts';
 import { assertConfigPermissions, type LoadedConfig, loadConfig } from './index.ts';
-import type { ImageConfigGateway, PreparedImageConfig, TelegramConfigGateway } from './gateways.ts';
+import { jarEntryDigests, mcpServerKeyDigests, rotatedAliases } from './reload-digests.ts';
 
 /** The mutable reload state the class owns and this module reads and writes. */
 export type ConfigReloadState = {
@@ -24,6 +31,13 @@ export type ConfigReloadState = {
   imageSnapshotId: string | null;
   /** Identity of the last published Telegram token source; null before the first apply. */
   telegramTokenId: string | null;
+  /** Identity of the last published Discord token source; null before the first apply. */
+  discordTokenId: string | null;
+  /**
+   * Hosts whose connection the running secrets write asked to retry. Set and
+   * cleared inside that write's lock hold, so it never outlives one apply.
+   */
+  readonly reconnect: Set<HostKind>;
   /** Per-alias SecretRef digest each provider in the registry was built from. */
   providerKeyDigests: Readonly<Record<string, string>>;
   /**
@@ -62,6 +76,7 @@ export type ConfigApplyDeps = {
   readonly secrets: SecretStore;
   readonly imageConfig: ImageConfigGateway | undefined;
   readonly telegramConfig: TelegramConfigGateway | undefined;
+  readonly discordConfig: DiscordConfigGateway | undefined;
   /** Registered search providers; missing means the bundled set. */
   readonly searchProviders?: readonly SearchProviderRule[];
   /**
@@ -111,6 +126,7 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
   try {
     validateSemantics(diff.candidate.file, {
       ...(deps.searchProviders === undefined ? {} : { searchProviders: deps.searchProviders }),
+      absentSections: diff.absentSections,
     });
   } catch (error) {
     // The file is valid on its own, so the next startup is fine; only this
@@ -198,6 +214,16 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
     telegramTokenId = telegramTokenIdentity(telegramSource);
   }
   const telegramChanged = telegramTokenId !== state.telegramTokenId;
+  // Discord's token follows exactly the same rules: resolved before anything is
+  // published, an unreadable reference is a connection state and never fails
+  // the apply, and a rotated jar entry counts as a change.
+  let discordSource: DiscordTokenSource | undefined;
+  let discordTokenId: string | null = null;
+  if (deps.discordConfig !== undefined) {
+    discordSource = await deps.discordConfig.prepare(diff.candidate.raw);
+    discordTokenId = discordTokenIdentity(discordSource);
+  }
+  const discordChanged = discordTokenId !== state.discordTokenId;
   const applied = [...pathsOf(diff.changes, 'hot'), ...(rotatedMcpAliases.length > 0 ? ['mcp.servers'] : [])];
   const outsideServe = pathsOf(diff.changes, 'outside_serve');
   const restartRequired = pathsOf(diff.changes, 'restart');
@@ -206,6 +232,7 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
     outsideServe.length > 0 ||
     imageChanged ||
     telegramChanged ||
+    discordChanged ||
     keyRotated ||
     rotatedMcpAliases.length > 0;
   const currentHash = deps.store.current().hash;
@@ -225,9 +252,18 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
     state.restartRequired = restartRequired;
     state.lastError = null;
     state.telegramTokenId = telegramTokenId;
+    state.discordTokenId = discordTokenId;
     state.providerKeyDigests = rebuilt.registry.keyDigests ?? {};
     state.jarDigests = jarDigests;
     state.mcpServerKeyDigests = mcpDigests;
+    // The configuration is already what the file says, so there is nothing to
+    // publish; the explicit retry only hands the unchanged token to its manager.
+    if (state.reconnect.has('telegram') && telegramSource !== undefined) {
+      deps.telegramConfig?.publish(telegramSource);
+    }
+    if (state.reconnect.has('discord') && discordSource !== undefined) {
+      deps.discordConfig?.publish(discordSource);
+    }
     if (state.publicationPending) {
       const unfinished = await finishPublication(deps, rotatedMcpAliases);
       if (unfinished !== undefined) {
@@ -271,6 +307,10 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
     deps.telegramConfig.publish(telegramSource);
   }
   state.telegramTokenId = telegramTokenId;
+  if (deps.discordConfig !== undefined && discordSource !== undefined) {
+    deps.discordConfig.publish(discordSource);
+  }
+  state.discordTokenId = discordTokenId;
   const unfinished = await finishPublication(deps, rotatedMcpAliases);
   if (unfinished !== undefined) {
     return unfinished;
@@ -338,72 +378,6 @@ async function buildRegistry(deps: ConfigApplyDeps, candidate: RawConfig): Promi
       error: messageOf(error),
     };
   }
-}
-
-/** Current digest of every jar entry a configuration references. */
-export async function jarEntryDigests(config: RawConfig, secrets: SecretStore): Promise<Record<string, string>> {
-  const digests: Record<string, string> = {};
-  for (const name of collectSecretReferences(config).jars.keys()) {
-    digests[name] = await secrets.digestOf({ jar: name });
-  }
-  return digests;
-}
-
-/** Map of MCP server alias → the jar entries its env/headers references carry. */
-function mcpServerSecretRefs(config: RawConfig): ReadonlyMap<string, readonly SecretRef[]> {
-  const servers = config.mcp?.servers ?? [];
-  const refs = new Map<string, SecretRef[]>();
-  for (const server of servers) {
-    // stdio servers carry `env`, Streamable HTTP ones carry `headers`.
-    const references = 'env' in server ? server.env : 'headers' in server ? server.headers : undefined;
-    if (references === undefined) {
-      continue;
-    }
-    const entries: SecretRef[] = [];
-    for (const [name, reference] of Object.entries(references)) {
-      void name;
-      if (typeof reference === 'object' && reference !== null && 'jar' in reference) {
-        entries.push(reference);
-      }
-    }
-    if (entries.length > 0) {
-      refs.set(server.alias, entries);
-    }
-  }
-  return refs;
-}
-
-/** Per-MCP-alias digest of the jar references its env/headers carry. */
-export async function mcpServerKeyDigests(config: RawConfig, secrets: SecretStore): Promise<Record<string, string>> {
-  const digests: Record<string, string> = {};
-  for (const [alias, references] of mcpServerSecretRefs(config)) {
-    digests[alias] = await secretRefsDigest(references, secrets);
-  }
-  return digests;
-}
-
-/**
- * The MCP aliases whose secret references rotated since the last adopted
- * configuration. Only `jar` refs participate (an `env`/`command` value is not
- * ours to observe, and checking never executes a command); an entry that was
- * unreadable before was never adopted, so its appearance is not a rotation. A
- * reloader that started without the MCP digests seeds them on its first apply
- * instead of flagging everything as rotated.
- */
-export function rotatedAliases(
-  previous: Readonly<Record<string, string>>,
-  candidate: Readonly<Record<string, string>>,
-  seeded: boolean,
-): string[] {
-  if (!seeded) {
-    return [];
-  }
-  return Object.entries(candidate)
-    .filter(([alias, digest]) => {
-      const before = previous[alias];
-      return before !== undefined && before !== 'missing' && before !== digest;
-    })
-    .map(([alias]) => alias);
 }
 
 function pathsOf(changes: readonly ConfigChange[], kind: ConfigChange['kind']): readonly string[] {

@@ -23,13 +23,22 @@ export function formatSnapshot(snapshot: PreparedSnapshot, options: FormatOption
   if (snapshot.kind === 'service') {
     tokens.push('service');
   }
+  // The platform's own word that this account is a bot, written by the runtime
+  // (only a host that classifies bots itself ever freezes one). A message the bot
+  // published itself is already `you`.
+  if (snapshot.sender.is_bot === true && !snapshot.sent_by_bot) {
+    tokens.push('bot');
+  }
   if (snapshot.reply_to_message_id !== null) {
     tokens.push(`re:${snapshot.reply_to_message_id}`);
   }
   if (snapshot.sender.id !== null) {
     tokens.push(`uid:${snapshot.sender.id}`);
   }
-  if (snapshot.sender.username !== null && USERNAME.test(snapshot.sender.username)) {
+  if (
+    snapshot.sender.username !== null &&
+    (options.usernamePattern ?? TELEGRAM_USERNAME).test(snapshot.sender.username)
+  ) {
     tokens.push(`@${snapshot.sender.username}`);
   }
   const name = escapeXml(singleLine(snapshot.sender.name ?? 'unknown'));
@@ -63,11 +72,14 @@ function snapshotBody(snapshot: PreparedSnapshot, options: FormatOptions): strin
     body.push(`(forwarded from ${escapeXml(singleLine(forwardedFrom))})`);
   }
   const reply = replySnapshot(snapshot.reply_snapshot);
-  if (
-    reply !== null &&
-    snapshot.reply_to_message_id !== null &&
-    !options.inlineReplies.has(snapshot.reply_to_message_id)
-  ) {
+  // A reply whose target has no number is a quote and nothing more: it keeps no
+  // `re:` token in the header (there is nothing to reply to) and, where the host
+  // asks for it, still shows what it answered.
+  const quoted =
+    snapshot.reply_to_message_id === null
+      ? options.quoteUnnumberedReplies === true
+      : !options.inlineReplies.has(snapshot.reply_to_message_id);
+  if (reply !== null && quoted) {
     body.push(
       `> ${escapeXml(singleLine(reply.sender))}: ${singleLine(renderSpoilers(reply.content, snapshot.spoilers?.reply))}`,
     );
@@ -138,7 +150,10 @@ function renderBody(
   return { text: text + stretch(cursor, content.length), placed: slots.length };
 }
 
-const USERNAME = /^[A-Za-z0-9_]+$/;
+/** What Telegram allows in a username; a header only shows a username that matches, so none can carry markup. */
+export const TELEGRAM_USERNAME = /^[A-Za-z0-9_]+$/;
+/** What Discord allows in a username: 2 to 32 lowercase letters, digits, underscores and dots. */
+export const DISCORD_USERNAME = /^[a-z0-9_.]{2,32}$/;
 const HEADER = /^\[([1-9][0-9]*) ([^\]\n]*)\] (.*)$/;
 
 function singleLine(value: string): string {
@@ -211,6 +226,8 @@ function forwardOriginName(value: unknown): string | null {
 export interface RenderedHeader {
   readonly message_id: string;
   readonly sender: { readonly id: string | null; readonly name: string; readonly username: string | null };
+  /** Present, and `true`, only when the header carries the runtime's `bot` token: the platform classifies this sender as a bot. */
+  readonly bot?: true;
 }
 
 /**
@@ -234,6 +251,7 @@ export function parseSnapshotLines(text: string): RenderedHeader[] {
     const username = tokens.find((token) => token.startsWith('@'));
     headers.push({
       message_id: messageId,
+      ...(tokens.includes('bot') ? { bot: true as const } : {}),
       sender: {
         id: uid === undefined ? null : uid.slice(4),
         name: unescapeXml(name),

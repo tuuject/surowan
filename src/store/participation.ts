@@ -139,9 +139,9 @@ export function evaluateParticipation(options: {
   if (isChatPaused(orm, options.chatId)) {
     return { bucketCreationAllowed: true, triggerKind: null, expiresAt: null };
   }
-  if (rule.askOnly) {
+  if (rule.explicitTrigger !== null) {
     const triggerKind = options.eligibleHuman ? matchTriggerKind(options.cues, []) : null;
-    return { bucketCreationAllowed: triggerKind === 'ask', triggerKind, expiresAt: null };
+    return { bucketCreationAllowed: triggerKind === rule.explicitTrigger, triggerKind, expiresAt: null };
   }
   // Windows are only maintained outside active periods, so the schedule ends
   // exactly at the configured time instead of lingering for another window.

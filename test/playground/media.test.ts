@@ -166,8 +166,8 @@ test('a room image is read locally and never falls back to Telegram', async () =
     new AbortController().signal,
   );
   expect(images).toHaveLength(1);
-  expect(images[0]!.mimeType).toBe('image/jpeg');
-  expect(images[0]!.data.length).toBeGreaterThan(0);
+  expect(images[0]).toMatchObject({ type: 'image', mimeType: 'image/jpeg' });
+  expect((images[0] as { data: string }).data.length).toBeGreaterThan(0);
   expect(download).not.toHaveBeenCalled();
 
   // A row whose asset disappeared must fail instead of reaching for Telegram.

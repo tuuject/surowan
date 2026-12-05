@@ -14,7 +14,7 @@ const PURPOSE_TEXT: Readonly<
     intro:
       "Your job: help the operator tune the bot's persona, tone and behavior so the issues they flagged stop happening.",
     diagnose:
-      "For each comment, find the cause in the audit record and attribute it to a layer the operator controls: the global persona prompt, this chat's group prompt, harness settings (participation, budgets, context), the model or thinking level, or dictionary and memo entries. If the cause lies in Surowan itself (built-in system prompt, tool design, runtime behavior) and no operator setting can fix it, say so and suggest reporting it to the Surowan developers.",
+      "For each comment, find the cause in the audit record and attribute it to a layer the operator controls: the global persona prompt, the chat's Telegram group prompt (only Telegram chats have one), harness settings (participation, budgets, context), the model or thinking level, or dictionary and memo entries. If the cause lies in Surowan itself (built-in system prompt, tool design, runtime behavior) and no operator setting can fix it, say so and suggest reporting it to the Surowan developers.",
     act: "Present a concise plan: for each comment, the cause, the evidence (invocation ID and event), and the proposed change as a diff against the current value. Write a change only after the operator approves that specific change (CLI: show the command and run it with `--dry-run` first, add `--yes` only after approval; MCP: follow the `confirm` and `if_match` rules of the surowan-mcp skill). Prefer small, targeted prompt edits over rewrites and keep the persona's voice. After writing, read the value back to confirm it.",
   },
   develop: {
@@ -26,12 +26,35 @@ const PURPOSE_TEXT: Readonly<
   },
 };
 
-export function reviewPromptSections(purpose: ReviewPurpose): readonly string[] {
+/**
+ * How to read the prompts of the reviewed chats. A group prompt exists for
+ * Telegram chats only (the endpoint takes a Telegram chat id), so the command
+ * is offered for them and a Discord or Playground chat is told it has none.
+ */
+function promptReadingLines(hostKinds: readonly string[]): readonly string[] {
+  const telegram = hostKinds.includes('telegram');
+  const others = hostKinds.some((host) => host !== 'telegram');
+  const group = telegram
+    ? ', `surowan-utils prompt get group --chat <Telegram chat id> --json` (Telegram chats only)'
+    : '';
+  const groupMcp = telegram ? ', `surowan_prompt_group_view`' : '';
+  return [
+    `Then read the configuration you need: \`surowan-utils prompt get global --json\`${group}, \`surowan-utils config show --json\` (MCP: \`surowan_prompt_global_view\`${groupMcp}, \`surowan_config_view\`, \`surowan_harness_show\`).`,
+    ...(others
+      ? [
+          '',
+          'Only Telegram chats have a group prompt. A Discord channel or a Playground room has none: do not look one up, and read the global persona prompt and the settings instead.',
+        ]
+      : []),
+  ];
+}
+
+export function reviewPromptSections(purpose: ReviewPurpose, hostKinds: readonly string[]): readonly string[] {
   const purposeText = PURPOSE_TEXT[purpose];
   return [
     '## Instructions for the agent',
     '',
-    "You are helping the operator of a Surowan bot (an agent bot running in Telegram chats and Playground rooms). The operator read the audit records of the invocations listed below and left review comments on specific events: tool calls (the `send` tool is how the bot posts messages), the bot's private assistant text, model calls, and incoming chat messages.",
+    "You are helping the operator of a Surowan bot (an agent bot running in Telegram chats, Discord channels and Playground rooms). The operator read the audit records of the invocations listed below and left review comments on specific events: tool calls (the `send` tool is how the bot posts messages), the bot's private assistant text, model calls, and incoming chat messages.",
     '',
     purposeText.intro,
     '',
@@ -51,7 +74,7 @@ export function reviewPromptSections(purpose: ReviewPurpose): readonly string[] 
     '- Full audit record: `surowan-utils invocation get <id> --json`, or `surowan_invocation_show` with `{"id": "<id>"}`.',
     '- Prompts this scene uses now: `surowan-utils invocation prompts <id> --json`, or `surowan_invocation_prompts`.',
     '',
-    'Then read the configuration you need: `surowan-utils prompt get global --json`, `surowan-utils prompt get group --chat <chat id> --json`, `surowan-utils config show --json` (MCP: `surowan_prompt_global_view`, `surowan_prompt_group_view`, `surowan_config_view`, `surowan_harness_show`).',
+    ...promptReadingLines(hostKinds),
     '',
     'Invocation, chat and message IDs are exact decimal strings; never convert them to numbers. Records past the retention window may be gone; then work from the excerpts below and say so.',
     '',

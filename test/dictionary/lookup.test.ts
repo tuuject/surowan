@@ -17,6 +17,7 @@ test('lookup paginates a large match set into complete JSON pages with a next_of
         definition: `${'很长的解释'.repeat(200)} #${index}`,
         aliases: ['共享别名'],
         scope: 'global',
+        hostKind: null,
         chatId: null,
         enabled: true,
       });
@@ -26,6 +27,7 @@ test('lookup paginates a large match set into complete JSON pages with a next_of
       store: dictionary,
       orm: store.orm,
       invocationId,
+      hostKind: 'telegram',
       chatId: 123456789n,
       privateChat: false,
     });
@@ -93,6 +95,7 @@ test('a lookup page survives the real execute envelope without truncation', asyn
         definition: `${nasty}#${index}`,
         aliases: ['信封别名'],
         scope: 'global',
+        hostKind: null,
         chatId: null,
         enabled: true,
       });
@@ -101,6 +104,7 @@ test('a lookup page survives the real execute envelope without truncation', asyn
       store: dictionary,
       orm: store.orm,
       invocationId,
+      hostKind: 'telegram',
       chatId: 123456789n,
       privateChat: false,
     });

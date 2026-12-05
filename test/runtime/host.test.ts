@@ -8,6 +8,8 @@ import { createCoreRuntime } from '../../src/orchestration/runtime.ts';
 import { listConversationContexts } from '../../src/context/store/queries.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { assembleRawConfig } from '../../src/platform/config/index.ts';
+import { HOST_KINDS } from '../../src/platform/im-host/identity.ts';
+import { previewContext } from '../../src/platform/invocation-context.ts';
 import { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { resolveSystemResource, type SystemResources } from '../../src/platform/system-resources.ts';
@@ -25,7 +27,10 @@ test('core assembly uses injected resources without loading host files or starti
   const directory = await mkdtemp(join(tmpdir(), 'surowan-runtime-host-'));
   directories.push(directory);
   const { fileConfig } = validateFileConfig(JSON.parse(testConfigJsonc(directory)));
-  const config = assembleRawConfig(fileConfig, 'in-memory system prompt', new Map());
+  const config = assembleRawConfig(fileConfig, 'in-memory system prompt', {
+    telegram: new Map(),
+    discord: new Map(),
+  });
   const faux = fauxProvider({
     provider: 'agent',
     models: [{ id: 'agent-model', input: ['text', 'image'], contextWindow: 200_000, maxTokens: 32_768 }],
@@ -112,6 +117,48 @@ test('core assembly uses injected resources without loading host files or starti
       core?.conversationRuntime.cachedAgent(conversationId)?.agent.abort();
       core?.conversationRuntime.forget(conversationId);
     }
+    store.close();
+  }
+});
+
+test('the registry fit check measures every host kind, including one this process does not carry', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'surowan-runtime-fit-'));
+  directories.push(directory);
+  const { fileConfig } = validateFileConfig(JSON.parse(testConfigJsonc(directory)));
+  const config = assembleRawConfig(fileConfig, 'in-memory system prompt', { telegram: new Map(), discord: new Map() });
+  const faux = fauxProvider({
+    provider: 'agent',
+    models: [{ id: 'agent-model', input: ['text', 'image'], contextWindow: 200_000, maxTokens: 32_768 }],
+  });
+  const configStore = new RuntimeConfigurationStore({ config, hash: 'in-memory', ...fauxRegistry(faux) });
+  const store = await SqliteStore.open(config);
+  try {
+    const core = createCoreRuntime({
+      store,
+      configStore,
+      secrets: new SecretStore(),
+      // Only Telegram is bound: the Playground and Discord are not carried here.
+      ...testTelegramRuntime({
+        sendMessage: async () => ({ message_id: 501, date: 1_700_000_100, chat: { id: 123456789 } }),
+        sendSticker: async () => ({ message_id: 502, date: 1_700_000_100, chat: { id: 123456789 } }),
+      }),
+      bot: { id: 999n, displayName: 'Surowan', username: 'surowan' },
+      systemResources: {
+        skills: [],
+        resolve: resolveSystemResource,
+        readText: async () => Promise.reject(new Error('unused')),
+      },
+    });
+    const model = faux.getModel();
+    // Startup and every reload size the base registry against each kind; a kind
+    // without a bound transport is sized through an unwired host rather than
+    // failing the whole check.
+    for (const host of HOST_KINDS) {
+      expect(() => core.runtime.validateAdditionalTools(previewContext(host), [], model)).not.toThrow();
+    }
+    // The scheduler's scope is still exactly the hosts that are bound.
+    expect(core.tasks.hosts).toEqual(['telegram']);
+  } finally {
     store.close();
   }
 });

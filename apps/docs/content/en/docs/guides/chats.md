@@ -9,6 +9,8 @@ Surowan only works in the chats listed in `telegram.chats`. The global section h
 
 Chat and Forum Topic are two different levels: a Topic inherits everything about its Chat (model, participation, MCP bindings), but **conversation context is per Chat + Topic**. Two topics in one group never see each other's conversation, while a settings change reaches all of them at once. Which fields a `telegram.chats[]` entry may set, with their types and defaults, is in the [`telegram` field reference](../configuration/fields-telegram.md).
 
+Discord channels follow the same ideas but live in `discord.chats[]`: channel IDs are strings, a channel has no topics, and `/ask`, proactive replies and the entry gate do not exist there; the participation switch is `at_only`. Fields and limits are in [Discord configuration](../configuration/discord.md).
+
 ## Scope: which chats are processed
 
 - The chat must appear in `telegram.chats`. Telegram may deliver a message and Surowan still ignores it when the chat is not listed.

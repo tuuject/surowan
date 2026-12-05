@@ -12,7 +12,7 @@ import { parseHostKind } from '../../../../platform/im-host/identity.ts';
 import { MCP_CONFIG_CHANGED_ABORT_CAUSE } from '../../../../store/abort-cause.ts';
 import { chats, conversations, invocations } from '../../../../store/schema/index.ts';
 import type { Orm } from '../../../../store/store.ts';
-import { conversationIdsForTelegramChats } from '../chat-lifecycle.ts';
+import { conversationIdsForChatRefs } from '../chat-lifecycle.ts';
 import {
   CUTOVER_WAIT_MILLISECONDS,
   type CutoverState,
@@ -36,7 +36,7 @@ export async function stopEverything(
 ): Promise<{ readonly settled: boolean; readonly pending: readonly bigint[] }> {
   let rechecks = 0;
   for (;;) {
-    const fresh = conversationIdsForTelegramChats(deps.store, state.affectedChatIds).filter(
+    const fresh = conversationIdsForChatRefs(deps.store, state.affectedChats).filter(
       (conversationId) => !state.fenced.has(conversationId.toString()),
     );
     if (fresh.length > 0) {

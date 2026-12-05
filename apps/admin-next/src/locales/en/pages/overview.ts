@@ -39,6 +39,7 @@ export const overview = {
   wakeNow: 'Wake now',
   fieldState: 'State',
   fieldTelegram: 'Telegram',
+  fieldDiscord: 'Discord',
   sleepUntil: 'until <time>{{time}}</time>',
   adminPauses: 'Administrator pauses',
   none: 'None',

@@ -24,7 +24,7 @@
  */
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { affectedMcpChatIds } from '../../src/capabilities/mcp/bindings.ts';
+import { affectedMcpChats } from '../../src/capabilities/mcp/bindings.ts';
 import { createMcpSkillSource, MCP_SKILL_INDEX_MAX_CHARACTERS } from '../../src/capabilities/mcp/skill-source.ts';
 import type { McpServerConfig, RawConfig } from '../../src/platform/config/index.ts';
 import { createReadTool } from '../../src/capabilities/read-tool.ts';
@@ -246,7 +246,7 @@ test('progressive servers publish skills too', async () => {
 test('toggling skills neither reconnects the server nor affects any Chat; discovery keeps running', async () => {
   const f = await progressiveFixture([skillServer('ok')]);
   const off = withSkillsSetting(f, false);
-  expect(affectedMcpChatIds(f.config, off)).toEqual([]);
+  expect(affectedMcpChats(f.config, off)).toEqual([]);
   const result = await f.manager.reconcile({ config: off, generation: 1 });
   expect(result).toMatchObject({ added: [], replaced: [], removed: [], failed: [] });
   expect(f.manager.createSkillSource(f.context, off)).toBeUndefined();

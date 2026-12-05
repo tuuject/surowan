@@ -5,15 +5,15 @@ description: Who Surowan is for, the order to do things in the first time, and w
 
 # Start here
 
-Surowan Harness is a persona-agnostic harness server. One deployment connects one Telegram bot, collects the messages of a short window into a batch, and hands that batch plus the conversation context to the model you chose; the model decides whether the batch deserves a reply. Who the bot is, how it speaks and where it takes part all live in the persona prompt and the configuration — the product itself ships no character.
+Surowan Harness is a persona-agnostic harness server. One deployment connects at most one Telegram bot and one Discord bot, collects the messages of a short window into a batch, and hands that batch plus the conversation context to the model you chose; the model decides whether the batch deserves a reply. Who the bot is, how it speaks and where it takes part all live in the persona prompt and the configuration — the product itself ships no character.
 
 ## Who it is for
 
-- People who want a Telegram bot on their own machine, with their own model API key and their own bill.
+- People who want a Telegram or Discord bot on their own machine, with their own model API key and their own bill.
 - People who want to write the persona themselves and tune behaviour per chat, rather than pick a character card.
 - People willing to read a configuration file and glance at audit data or logs. Most day-to-day work happens in the Admin Panel, but the first deployment needs one shell session.
 
-Telegram is the only real platform for now. Without it, the Admin Panel and the built-in Playground still work.
+Telegram and Discord are the real platforms, each optional and usable together. Without either, the Admin Panel and the built-in Playground still work. Discord is set up in [Discord configuration](../configuration/discord.md).
 
 ## Three paths
 
@@ -28,7 +28,7 @@ Telegram is the only real platform for now. Without it, the Admin Panel and the 
 1. Install it and sign in to the panel: [Install and sign in](installation.md).
 2. Connect an Agent model that actually replies: [Connect and switch models](models.md).
 3. Write a persona, and try it in the Playground first: [Your first persona](first-persona.md).
-4. Connect Telegram and check it in a real chat: [Your first bot](first-bot.md).
+4. Connect Telegram and check it in a real chat: [Your first bot](first-bot.md). To connect Discord instead, see [Discord configuration](../configuration/discord.md).
 
 The first two are not optional: without a working Agent model, the bot will not start a run even when messages arrive.
 
@@ -40,8 +40,8 @@ Once the model works, you can skip the Playground and follow [Your first bot](fi
 
 | Concept | In one sentence |
 | --- | --- |
-| Instance | One deployment: the process, the configuration file and the data directory. An instance connects exactly one Telegram bot. |
-| Bot | The Telegram account you talk to. You may leave the token out at first; then only the Admin Panel and the Playground run. |
+| Instance | One deployment: the process, the configuration file and the data directory. An instance connects at most one Telegram bot and one Discord bot. |
+| Bot | The Telegram or Discord account you talk to. You may leave the token out at first; then only the Admin Panel and the Playground run. |
 | Persona | The global persona file plus each chat's extra instructions. It defines identity and tone and grants no permissions. |
 | Providers and models | A provider is a connection plus its secret; a model is an explicitly enabled entry. Three roles exist: Agent, Vision and Tool model. |
 | Secrets | Named entries in `key.json` (the Keychain). The configuration only refers to them, as `{ "jar": "name" }`. |

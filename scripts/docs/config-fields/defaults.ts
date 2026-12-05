@@ -2,6 +2,7 @@ import { GROUP_MEMORY_DEFAULT_IDLE_MINUTES } from '../../../src/context/group-me
 import {
   AGENT_DEFAULTS,
   BUCKET_TIMING_DEFAULTS,
+  DISCORD_DEFAULTS,
   TELEGRAM_DEFAULTS,
   VISION_DEFAULTS,
 } from '../../../src/platform/config/resolve.ts';
@@ -73,7 +74,7 @@ export function runtimeDefaults(text: FieldsText): ReadonlyMap<string, RuntimeDe
     ['vision.daily_budget.max_images', value(VISION_DEFAULTS.daily_budget.max_images)],
     ['telegram.process_bot_messages', valueWithoutSection('telegram', TELEGRAM_DEFAULTS.process_bot_messages)],
     ['telegram.bucket_window_seconds', valueWithoutSection('telegram', TELEGRAM_DEFAULTS.bucket_window_seconds)],
-    ['telegram.bucket_max_seconds', rule(text.bucketMaxDefault)],
+    ['telegram.bucket_max_seconds', rule(text.bucketMaxDefault('telegram'))],
     ['telegram.bucket_bump_seconds', value(BUCKET_TIMING_DEFAULTS.bucket_bump_seconds)],
     ['telegram.participation.attention_window_seconds', value(DEFAULT_ATTENTION_WINDOW_SECONDS)],
     ['telegram.proactive_reply.enabled', value(PROACTIVE_REPLY_DEFAULTS.enabled)],
@@ -90,6 +91,13 @@ export function runtimeDefaults(text: FieldsText): ReadonlyMap<string, RuntimeDe
     ['telegram.decision_gate.base_url', value(DECISION_GATE_DEFAULTS.base_url)],
     ['telegram.decision_gate.timeout_ms', value(DECISION_GATE_DEFAULTS.timeout_ms)],
     ['telegram.chats[].group_memory.idle_minutes', value(GROUP_MEMORY_DEFAULT_IDLE_MINUTES)],
+    // Discord's section has its own constants and defaults only what it has: no gate, no proactive replies.
+    ['discord.process_bot_messages', valueWithoutSection('discord', DISCORD_DEFAULTS.process_bot_messages)],
+    ['discord.bucket_window_seconds', valueWithoutSection('discord', DISCORD_DEFAULTS.bucket_window_seconds)],
+    ['discord.bucket_max_seconds', rule(text.bucketMaxDefault('discord'))],
+    ['discord.bucket_bump_seconds', value(BUCKET_TIMING_DEFAULTS.bucket_bump_seconds)],
+    ['discord.participation.attention_window_seconds', value(DEFAULT_ATTENTION_WINDOW_SECONDS)],
+    ['discord.chats[].group_memory.idle_minutes', value(GROUP_MEMORY_DEFAULT_IDLE_MINUTES)],
     ['retention.warning_read_days', value(WARNING_READ_RETENTION_DAYS)],
     ['models_dev.api_url', value(MODELS_DEV_URL)],
   ]);

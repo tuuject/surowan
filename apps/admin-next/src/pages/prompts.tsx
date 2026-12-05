@@ -7,6 +7,7 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  ChatLabel,
   type ColumnSpec,
   ConfirmDialog,
   ListFooter,
@@ -50,7 +51,8 @@ function scopeOfValue(value: string): PromptScopeRef {
 export default function PromptsPage(): ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const chats = useQuery(chatsQuery);
+  // Group prompts are kept per Telegram chat id, so this page lists Telegram's chats only.
+  const chats = useQuery(chatsQuery('telegram'));
   const query = useListQuery(EMPTY_SCOPE);
   const chat = chatQuery(query.value.chat);
   const scopeValue = chat === undefined ? GLOBAL_SCOPE_VALUE : `${CHAT_SCOPE_PREFIX}${chat}`;
@@ -82,9 +84,14 @@ export default function PromptsPage(): ReactElement {
   const chatItems = chats.data?.items ?? [];
   const selectedChat = chat === undefined ? null : (chatItems.find((item) => item.id === chat) ?? null);
   const scopeTitle =
-    chat === undefined
-      ? t('pages.prompts.globalScope')
-      : (selectedChat?.title ?? t('pages.prompts.chatScope', { id: chat }));
+    chat === undefined ? (
+      t('pages.prompts.globalScope')
+    ) : (
+      <ChatLabel
+        chat={{ host_kind: 'telegram', title: selectedChat?.title ?? null }}
+        fallback={t('pages.prompts.chatScope', { id: chat })}
+      />
+    );
 
   const invalidatePrompts = (): void => {
     void queryClient.invalidateQueries({ queryKey: ['prompt-document'] });

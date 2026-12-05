@@ -153,7 +153,7 @@ test('registry validation runs over each distinct per-Chat set, not the union', 
     ];
   });
   try {
-    const seen: { names: string[]; chatIds: number[] }[] = [];
+    const seen: { names: string[]; chatIds: (number | string)[] }[] = [];
     f.manager.setRegistryValidator((tools, chatIds) => {
       seen.push({ names: tools.map((tool) => tool.name), chatIds: [...chatIds] });
     });

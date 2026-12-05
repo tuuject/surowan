@@ -1,6 +1,7 @@
 import type { DecisionGateSettings } from '../../platform/decision-gate.ts';
-import type { FileChat } from '../../platform/config/index.ts';
+import type { DecisionGateChatOverride } from '../../platform/config/index.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
+import type { PerHost } from '../../platform/per-host.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 
 /**
@@ -16,7 +17,8 @@ export interface DecisionGateBot {
 }
 
 export interface DecisionGateOptions {
-  readonly bot: DecisionGateBot;
+  /** The bot of each host; a single identity serves every host. */
+  readonly bot: PerHost<DecisionGateBot>;
   /** Resolves `api_key` on every decision; never cached, so a rotated entry applies immediately. */
   readonly secrets: SecretStore;
   /** Wakes the scheduler after phase 2 changed a deadline. */
@@ -40,7 +42,7 @@ export interface DecisionCandidate {
   readonly hostChatId: bigint;
   readonly hostKind: HostKind;
   readonly chatType: string;
-  readonly chat: Pick<FileChat, 'decision_gate'>;
+  readonly chat: DecisionGateChatOverride;
   /** Participation keywords of the Chat; a direct cue anywhere skips the gate. */
   readonly keywords: readonly string[];
   readonly now: Date;
