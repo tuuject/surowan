@@ -3,6 +3,7 @@ import Type, { type Static } from 'typebox';
 import { Compile } from 'typebox/compile';
 import {
   AssetExtractionUnavailableError,
+  AssetImageNotPreparableError,
   extractAssetMetadata,
   ToolModelNoImageInputError,
 } from '../../../image/asset-extraction.ts';
@@ -170,6 +171,11 @@ export function createImageExtractHandler(deps: ImageExtractDeps) {
           },
           409,
         );
+      }
+      // The picture cannot be shown to any model (undecodable, or too many pixels): a 4xx about the asset,
+      // not a 502 about the tool model, and no model call was made or audited.
+      if (error instanceof AssetImageNotPreparableError) {
+        return json({ error: 'image_not_preparable', message: redact(deps.secrets, error) }, 422);
       }
       if (error instanceof AssetExtractionUnavailableError) {
         return json({ error: 'tool_model_unavailable', message: redact(deps.secrets, error) }, 502);

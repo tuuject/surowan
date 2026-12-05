@@ -179,3 +179,14 @@ function auditedSend(argumentsJson: string): SendToolInput | null {
   const narrowed = narrowSendInput(parsed as Static<typeof SendInputSchema>);
   return 'problem' in narrowed ? null : narrowed.send;
 }
+
+/** Why a send must not start now: the run was cancelled or its deadline has passed. */
+export function stopReason(
+  environment: Pick<SendToolEnvironment, 'deadline'>,
+  signal: AbortSignal | undefined,
+): 'aborted' | 'deadline_exceeded' | undefined {
+  if (signal?.aborted === true) {
+    return 'aborted';
+  }
+  return Date.now() >= environment.deadline ? 'deadline_exceeded' : undefined;
+}

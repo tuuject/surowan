@@ -29,6 +29,7 @@ import {
   hostSendRows,
   pictureBytes,
   sendReplyCall,
+  sendsUsedOf,
 } from './send-media-fixtures.ts';
 
 afterEach(closeConnectionFixtures);
@@ -185,7 +186,7 @@ test('inbound and outbound messages interleave on one contiguous sequence', asyn
   await chain.closeChain();
 });
 
-test('an upload Discord would refuse is refused before any request is made', async () => {
+test('an original Discord would refuse is refused before any request is made, and never compressed', async () => {
   const small = await pictureBytes();
   const chain = await openChain(
     {},
@@ -193,14 +194,14 @@ test('an upload Discord would refuse is refused before any request is made', asy
   );
   const invocationId = await chainWithInvocation(chain);
 
-  await chain.run(invocationId, [sendCall({ kind: 'image', image_generation_id: GENERATION }), finish()]);
+  // A file is the original: only a picture sent as an image is fitted to the limit.
+  await chain.run(invocationId, [sendCall({ kind: 'file', image_generation_id: GENERATION }), finish()]);
 
   expect(chain.rest.sent).toEqual([]);
   expect(toolAudit(chain)).toEqual([expect.objectContaining({ state: 'error', code: 'discord_upload_too_large' })]);
-  expect(hostSendRows(chain)).toEqual([
-    { kind: 'image', state: 'error', messageNo: null, code: 'discord_upload_too_large' },
-  ]);
-  // Nothing took a number: only Alice's message holds one.
+  // Refused before the claim: no host row, no send spent, nothing took a number (only Alice's message holds one).
+  expect(hostSendRows(chain)).toEqual([]);
+  expect(sendsUsedOf(chain)).toBe(0n);
   expect(numbersOf(chain).map((row) => row.no)).toEqual([1n]);
   await chain.closeChain();
 });

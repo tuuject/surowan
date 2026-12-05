@@ -57,9 +57,10 @@ test('the image-generation skill, read on Discord, describes what Discord does',
   expect(discord).not.toMatch(/Telegram|telegram/);
   // A replay reports the channel's own message numbers, which is what a Discord send result carries.
   expect(discord).toContain('lists the earlier delivery message numbers without posting again');
-  // Discord keeps the uploaded bytes: nothing is compressed, and a file send is only a different attachment.
-  expect(discord).toContain('reach Discord exactly as uploaded, without recompression');
+  // Discord keeps the uploaded bytes (only a picture too large for an upload is reduced to fit), and a file send is only a different attachment.
+  expect(discord).toContain('reach Discord as uploaded; one too large for a Discord upload is first reduced to fit');
   expect(discord).toContain('as file attachments');
+  expect(discord).toContain('A file over 20 MiB, or files that together pass about 25 MiB, are refused');
   expect(discord).not.toMatch(/compressed|uncompressed/);
   // Everything else is the shared document: the edits are the only difference.
   expect(discord.length).toBeLessThan(shipped.length + 200);

@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { and, eq, lt, notExists, sql } from 'drizzle-orm';
 import sharp, { type Metadata } from 'sharp';
+import { PLAYGROUND_MAX_PICTURE_BYTES, PLAYGROUND_MAX_PICTURE_PIXELS } from '../../platform/im-host/policy.ts';
 import { media, playgroundAssets } from '../../store/schema/index.ts';
 import type { Orm } from '../../store/store.ts';
 
@@ -21,9 +22,13 @@ const EXTENSIONS: Readonly<Record<LocalImageMime, string>> = {
   'image/webp': 'webp',
 };
 
-/** A room image is a static still, not an animation or a document. */
-const MAX_ASSET_BYTES = 10 * 1024 * 1024;
-const MAX_ASSET_PIXELS = 40_000_000;
+/**
+ * A room image is a static still, not an animation or a document. The limits are
+ * the host policy's own (`PLAYGROUND_MAX_PICTURE_*`), so what the room declares
+ * as its photo budget is exactly what its store enforces.
+ */
+const MAX_ASSET_BYTES = PLAYGROUND_MAX_PICTURE_BYTES;
+const MAX_ASSET_PIXELS = PLAYGROUND_MAX_PICTURE_PIXELS;
 const ASSET_ID_PATTERN = /^[a-f0-9]{32}$/;
 
 export type LocalAssetRejection =

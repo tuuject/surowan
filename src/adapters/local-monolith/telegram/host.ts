@@ -13,6 +13,7 @@ import type {
   ImComposedPart,
   ImDeliveredMessage,
   ImDelivery,
+  ImDeliveryFailure,
   ImDeliveryOutcome,
   ImDeliveryRequest,
   ImMentionRequest,
@@ -24,6 +25,7 @@ import {
   type ImConversationPolicy,
   type ImSendRatePolicy,
   resolveConversationPolicy,
+  TELEGRAM_MAX_DOCUMENT_BYTES,
 } from '../../../platform/im-host/policy.ts';
 import type { ImMemberProfiles } from '../../../platform/im-host/profiles.ts';
 import { createActivityRounds } from '../activity-rounds.ts';
@@ -141,6 +143,30 @@ export function composeTelegramPart(part: ImOutgoingPart): ImComposedPart {
   }
 }
 
+/**
+ * What Telegram would refuse about one part from the part alone, so it is
+ * refused before anything is on the wire (and, for a multi-part reply, before
+ * the first part is published). A file past the document limit is never
+ * shrunk: it is an original, and only the picture sent as a photo is fitted.
+ * A photo needs no check here: the send pipeline has already fitted it to
+ * `sendPhoto`'s limits.
+ */
+export function validateTelegramPart(part: ImOutgoingPart): ImDeliveryFailure | undefined {
+  if (part.kind !== 'document') {
+    return undefined;
+  }
+  const oversized = part.files.find((file) => file.bytes.byteLength > TELEGRAM_MAX_DOCUMENT_BYTES);
+  if (oversized === undefined) {
+    return undefined;
+  }
+  return {
+    reason: 'permanent',
+    code: 'telegram_upload_too_large',
+    outcomeUnknown: false,
+    description: `${oversized.fileName} is ${oversized.bytes.byteLength} bytes; Telegram accepts at most ${TELEGRAM_MAX_DOCUMENT_BYTES / 1_000_000} MB per file. Send it with kind:image instead: that delivers a copy reduced to fit, while kind:file never alters the original`,
+  };
+}
+
 /** The entity that makes the mention prefix clickable in a plain text message. */
 function mentionEntities(part: ImOutgoingPart): MessageEntity[] | undefined {
   if (part.kind !== 'text' || part.mention === undefined || part.markup === 'markdown_v2') {
@@ -207,6 +233,7 @@ export function createTelegramHost(options: TelegramHostOptions): TelegramHost {
 
   const delivery: ImDelivery = {
     compose: composeTelegramPart,
+    validate: validateTelegramPart,
     // A reply may address another topic of the same chat, which is a different
     // conversation row.
     crossConversationTargets: true,
@@ -214,6 +241,13 @@ export function createTelegramHost(options: TelegramHostOptions): TelegramHost {
       const messages: ImDeliveredMessage[] = [];
       const { signal } = request;
       const aborted = (): boolean => signal?.aborted === true;
+      // A part Telegram would refuse is refused before any part goes out.
+      for (const part of request.parts) {
+        const refusal = validateTelegramPart(part);
+        if (refusal !== undefined) {
+          return { kind: 'rejected', failure: refusal };
+        }
+      }
       for (const [partIndex, part] of request.parts.entries()) {
         if (aborted()) {
           return messages.length === 0

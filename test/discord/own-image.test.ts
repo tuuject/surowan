@@ -20,6 +20,7 @@ import {
   sendCall,
 } from './chain-fixtures.ts';
 import { callCapability } from './plugin-fixtures.ts';
+import { generationResolver } from '../fixtures/generated-pictures.ts';
 import { chainWithInvocation, settleInvocation } from './send-fixtures.ts';
 
 afterEach(closeConnectionFixtures);
@@ -36,10 +37,9 @@ test('a picture the bot sent is read back through the same downloader as one it 
     {},
     {
       core: {
-        imageGeneration: {
-          resolve: (id: string) =>
-            id === GENERATION ? [{ assetId: 'asset-1', bytes, fileName: 'image-1.png', mime: 'image/png' }] : undefined,
-        },
+        imageGeneration: generationResolver(GENERATION, [
+          { assetId: 'asset-1', bytes, fileName: 'image-1.png', mime: 'image/png', width: 16, height: 12 },
+        ]),
       },
     },
   );
@@ -89,10 +89,9 @@ test('the model reads the bot’s own picture with read_image through execute, a
     {
       readImage: true,
       core: {
-        imageGeneration: {
-          resolve: (id: string) =>
-            id === GENERATION ? [{ assetId: 'asset-1', bytes, fileName: 'image-1.png', mime: 'image/png' }] : undefined,
-        },
+        imageGeneration: generationResolver(GENERATION, [
+          { assetId: 'asset-1', bytes, fileName: 'image-1.png', mime: 'image/png', width: 16, height: 12 },
+        ]),
       },
     },
   );

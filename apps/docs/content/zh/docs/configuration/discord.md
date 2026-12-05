@@ -141,7 +141,7 @@ Telegram 的 `ask_only` 与 Discord 的 `at_only` 各自只被自己的段接受
 Bot 通过 `send` 工具发言，规则与 Telegram 相同，但 Discord 有自己的上限：
 
 - **每条消息最多 2000 字符。** `agent.send_max_text_length` 的上限仍是 4096（为 Telegram 保留），Discord 上实际生效的是它与 2000 中较小的一个。超过的消息会被拒绝（审计里是 `send_text_too_long`）并告诉模型上限，不会被截断或自动拆分。把 `agent.send_max_text_length` **显式**设成大于 2000 的值时，面板「警告」页会出现 `discord_send_max_text_length`，提醒这个值在 Discord 上永远用不到；不设置则不警告。
-- 一条消息最多 10 个附件，单个文件最多 20 MiB，整个请求最多 25 MiB。
+- 一条消息最多 10 个附件，单个文件最多 20 MiB，整个请求最多 25 MiB。生成图片按图片发送时，超限的会先压缩进这些上限（JPEG，带透明度时是保留透明的 WebP），相册按整个请求等分每张的额度；以文件发送的原图不会被压缩，超限会在请求前被拒绝。
 - 正文原样发送，没有 `parse_mode` 之类的格式开关。
 - 回复某条消息时会通知被回复的人；Bot 写的 `@everyone`、`@here`、角色提及都不会真的提及任何人，用户提及只有 Bot 明确要求时才会生效。
 - Bot 处理消息期间会显示「正在输入」。

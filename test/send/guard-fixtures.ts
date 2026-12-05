@@ -22,6 +22,7 @@ import {
 } from '../helpers.ts';
 import { duplicateSendGuard } from '../../src/capabilities/send/support.ts';
 import type { SendToolEnvironment } from '../../src/capabilities/send/support.ts';
+import { pictureRef } from '../fixtures/generated-pictures.ts';
 
 /**
  * Fixtures for the reply-policy content burn contract: once a send is
@@ -153,7 +154,14 @@ export function recordingApi(gate?: Promise<void>): RecordingApi {
 export const imageGeneration: SendToolEnvironment['imageGeneration'] = {
   resolve: (generationId) =>
     generationId === 'gen-1'
-      ? [{ assetId: 'asset-gen-1', bytes: new Uint8Array([1, 2, 3]), fileName: 'pic.png', mime: 'image/png' }]
+      ? [
+          pictureRef({
+            assetId: 'asset-gen-1',
+            bytes: new Uint8Array([1, 2, 3]),
+            fileName: 'pic.png',
+            mime: 'image/png',
+          }),
+        ]
       : undefined,
 };
 

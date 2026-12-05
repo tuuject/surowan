@@ -155,6 +155,25 @@ describe('discord conversation policy', () => {
       maxTextLength: 2_000,
       maxCaptionLength: 2_000,
       albums: true,
+      // A file is 20 MiB at most, the files of one request 25 MiB together, and an attachment keeps its alpha.
+      photoBudget: {
+        maxBytes: 20 * 1024 * 1024,
+        requestBytes: 25 * 1024 * 1024,
+        requestBaseOverheadBytes: 16 * 1024,
+        requestFileOverheadBytes: 2 * 1024,
+        maxDimensionSum: null,
+        maxAspectRatio: null,
+        maxPixels: null,
+        displayLongEdge: null,
+        alpha: 'kept',
+      },
+      // Originals sent as files answer to the same two limits, and are never reduced.
+      fileBudget: {
+        maxBytes: 20 * 1024 * 1024,
+        requestBytes: 25 * 1024 * 1024,
+        requestBaseOverheadBytes: 16 * 1024,
+        requestFileOverheadBytes: 2 * 1024,
+      },
     });
     expect(policy.senderRef).toBe('uid');
     expect(policy.sendRate).toEqual(RATE);
@@ -170,15 +189,49 @@ describe('discord conversation policy', () => {
     expect((activity.capMs ?? 0) + 10_000).toBeLessThanOrEqual(60_000);
   });
 
-  test('Telegram’s and the room’s policies are untouched', () => {
+  test('Telegram’s policy is as it was plus its photo and file limits, and a room keeps its own store’s limits', () => {
     expect(resolveConversationPolicy({ host: 'telegram', scope: 'group', sendRate: RATE }).delivery).toEqual({
       reply: 'inline',
       mention: 'entity',
       maxTextLength: 4_096,
       maxCaptionLength: 1_024,
       albums: true,
+      // `sendPhoto`: 10 MB, width + height at most 10000, ratio at most 20; every photo becomes an opaque JPEG.
+      photoBudget: {
+        maxBytes: 10_000_000,
+        requestBytes: null,
+        requestBaseOverheadBytes: 0,
+        requestFileOverheadBytes: 0,
+        maxDimensionSum: 10_000,
+        maxAspectRatio: 20,
+        maxPixels: null,
+        displayLongEdge: 2_560,
+        alpha: 'flattened',
+      },
+      // A document is 50 MB at most; the Bot API names no total for an album, so none is budgeted.
+      fileBudget: {
+        maxBytes: 50_000_000,
+        requestBytes: null,
+        requestBaseOverheadBytes: 0,
+        requestFileOverheadBytes: 0,
+      },
     });
-    expect(resolveConversationPolicy({ host: 'playground', scope: 'group', sendRate: RATE }).senderRef).toBe('opaque');
+    const room = resolveConversationPolicy({ host: 'playground', scope: 'group', sendRate: RATE });
+    expect(room.senderRef).toBe('opaque');
+    // The room's picture store takes 10 MiB and 40 million pixels and keeps what it is given, alpha included;
+    // it has no file messages.
+    expect(room.delivery.photoBudget).toEqual({
+      maxBytes: 10 * 1024 * 1024,
+      requestBytes: null,
+      requestBaseOverheadBytes: 0,
+      requestFileOverheadBytes: 0,
+      maxDimensionSum: null,
+      maxAspectRatio: null,
+      maxPixels: 40_000_000,
+      displayLongEdge: null,
+      alpha: 'kept',
+    });
+    expect(room.delivery.fileBudget).toBeNull();
   });
 
   test('an unwired Discord host resolves its own policy and refuses delivery', async () => {

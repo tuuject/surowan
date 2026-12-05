@@ -43,14 +43,19 @@ export const promptUpdateSchema = z
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, '至少修改一个字段');
-export const maxImageBytes = 20 * 1024 * 1024;
+/**
+ * The most one uploaded reference image may weigh. It bounds what a caller can
+ * push into the library; it is not a property of the pictures the library holds,
+ * so provider outputs are never measured against it.
+ */
+export const maxUploadImageBytes = 20 * 1024 * 1024;
 export const imageCreateSchema = z
   .object({
     name: nameSchema,
     base64: z
       .string()
       .min(4)
-      .max(Math.ceil(maxImageBytes / 3) * 4),
+      .max(Math.ceil(maxUploadImageBytes / 3) * 4),
     mime: z.enum(['image/png', 'image/jpeg', 'image/webp']),
     description: descriptionSchema.default(''),
     category: categorySchema.default(''),

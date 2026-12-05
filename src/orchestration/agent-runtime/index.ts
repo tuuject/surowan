@@ -52,21 +52,7 @@ export class AgentRuntime {
   readonly #contexts: ConversationContextStore;
   readonly #refs: ContextRefStore;
   /** Resolves generated pictures for delivery; absent without image generation. */
-  readonly #imageGeneration:
-    | {
-        readonly resolve: (
-          generationId: string,
-          conversationId: bigint,
-        ) =>
-          | readonly {
-              readonly assetId: string;
-              readonly bytes: Uint8Array;
-              readonly fileName: string;
-              readonly mime: string;
-            }[]
-          | undefined;
-      }
-    | undefined;
+  readonly #imageGeneration: AgentRuntimeOptions['imageGeneration'];
   readonly #conversationRuntime: ConversationRuntime;
   readonly #contextInjectors: readonly ContextInjector[];
 
