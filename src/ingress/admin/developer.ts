@@ -2,7 +2,7 @@ import { setImmediate } from 'node:timers/promises';
 import { and, asc, desc, gt, isNotNull, lte, or } from 'drizzle-orm';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
-import { modelCalls } from '../../store/schema/index.ts';
+import { imageGenerationAttempts, modelCalls } from '../../store/schema/index.ts';
 import type { Orm } from '../../store/store.ts';
 import type { ConfigEdit } from '../../platform/config/write.ts';
 import { AdminQueryError } from './audit/shared.ts';
@@ -56,6 +56,29 @@ export function modelsDevUrlEdit(url: string | null): ConfigEdit {
   return url === null
     ? { path: ['models_dev'], value: undefined }
     : { path: ['models_dev', 'api_url'], value: url.trim() };
+}
+
+export interface PayloadClearResult {
+  readonly modelCalls: number;
+  readonly imageAttempts: number;
+}
+
+/** Clears every recorded debug payload the `record_model_payloads` switch produced. */
+export async function clearDebugPayloads(orm: Orm): Promise<PayloadClearResult> {
+  const clearedModelCalls = await clearModelPayloads(orm);
+  return { modelCalls: clearedModelCalls, imageAttempts: clearImageAttemptPayloads(orm) };
+}
+
+/**
+ * One statement is enough here: an attempt is one paid image call, so the
+ * table stays small next to `model_calls` and the write lock is brief.
+ */
+function clearImageAttemptPayloads(orm: Orm): number {
+  return orm
+    .update(imageGenerationAttempts)
+    .set({ requestJson: null, responseJson: null })
+    .where(or(isNotNull(imageGenerationAttempts.requestJson), isNotNull(imageGenerationAttempts.responseJson)))
+    .run().changes;
 }
 
 export async function clearModelPayloads(orm: Orm): Promise<number> {

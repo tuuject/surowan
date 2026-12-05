@@ -206,6 +206,9 @@ export const image: typeof imageEn = {
     attemptsTitle: '尝试记录',
     attemptRound: '第 {{round}} 轮，第 {{item}} 项',
     noAttempts: '还没有尝试记录。',
+    requestPayload: '上游请求内容',
+    responsePayload: '上游响应状态与内容',
+    payloadsHint: '在开发者页打开「记录原始请求报文以便调试」后，新的尝试会附带上游请求与响应，方便排查失败原因。',
     finalPromptLabel: '最终提示词（已展开引用）',
   },
 };

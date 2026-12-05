@@ -16,6 +16,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3';
 import type { RawConfig } from '../platform/config/index.ts';
 import type { SecretStore } from '../platform/secrets.ts';
 import { versionUserAgent } from '../platform/version.ts';
+import { createImagePayloadAudit } from './payload-audit.ts';
 
 /**
  * Process-level assembly of the image generation core.
@@ -54,6 +55,11 @@ export type ImageServiceOptions = {
   logger?: { warn: (message: string) => void };
   /** Limits which generations this process executes; see GenerationWorkerDeps. */
   executionEligibility?: (generation: { readonly id: string; readonly actorId: string }) => boolean;
+  /**
+   * The live `developer.record_model_payloads` value. Read when each provider
+   * call starts and before each snapshot write; absent means never recorded.
+   */
+  recordPayloads?: () => boolean;
 };
 
 /** The host's SQLite handle the image core borrows; the host keeps its lifecycle. */
@@ -88,6 +94,7 @@ export function createImageService(
     // them a chance to land before they are marked interrupted.
     shutdownTimeoutMs: 30_000,
     ...(options.executionEligibility === undefined ? {} : { executionEligibility: options.executionEligibility }),
+    ...(options.recordPayloads === undefined ? {} : { payloadAudit: createImagePayloadAudit(options.recordPayloads) }),
     logger: options.logger ?? null,
   });
   return {

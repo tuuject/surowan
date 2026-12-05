@@ -4,7 +4,7 @@ import type { ConfigController } from '../../../platform/config/write.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import { json, readJsonObject, requiredRevision, revisionRequired } from '../http.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
-import { clearModelPayloads, modelsDevUrlEdit, parseDeveloperSettings } from '../developer.ts';
+import { clearDebugPayloads, modelsDevUrlEdit, type PayloadClearResult, parseDeveloperSettings } from '../developer.ts';
 import { MODELS_DEV_URL } from '../../../platform/models-dev.ts';
 import { harnessEdits, harnessView, parseHarnessBody } from '../harness.ts';
 
@@ -13,10 +13,10 @@ export interface TuningAdminDeps {
   readonly configStore: RuntimeConfigurationStore;
   readonly configReloader: ConfigController | undefined;
   readonly secrets: SecretStore | undefined;
-  /** The in-flight model payload cleanup, shared with `stop()`. */
+  /** The in-flight debug payload cleanup, shared with `stop()`. */
   readonly payloadClear: {
-    current(): Promise<number> | undefined;
-    set(value: Promise<number> | undefined): void;
+    current(): Promise<PayloadClearResult> | undefined;
+    set(value: Promise<PayloadClearResult> | undefined): void;
   };
 }
 
@@ -140,10 +140,11 @@ export function createTuningAdminHandler(deps: TuningAdminDeps) {
         if (payloadClear.current() !== undefined) {
           return json({ error: 'clear_in_progress', message: 'Model payload cleanup is already running' }, 409);
         }
-        const running = clearModelPayloads(store.orm);
+        const running = clearDebugPayloads(store.orm);
         payloadClear.set(running);
         try {
-          return json({ cleared_model_calls: await running });
+          const cleared = await running;
+          return json({ cleared_model_calls: cleared.modelCalls, cleared_image_attempts: cleared.imageAttempts });
         } finally {
           payloadClear.set(undefined);
         }

@@ -226,7 +226,7 @@ Invocation 列表与详情的统计按 `invocation_id` 查询 `model_calls` / `t
 | `PUT /developer` | 保存并热应用 `record_model_payloads` / `record_agent_thinking` / `agentation` / `models_dev_url`（至少一个），沿用配置 revision、校验与原子写入机制，见「Developer 页」 |
 | `POST /warnings/:id/read` / `DELETE /warnings` | 事件警告标为已读 / 手动清空全部事件警告；常态警告没有 `id`，不可标为已读，只能随其配置条件解除而消失。`DELETE` 不触碰常态警告，见「Warnings 页端点」 |
 | `PUT /harness` | 保存并热应用 `agent` 段除模型选择与 Prompt 外的字段及全局 `telegram.proactive_reply`，只写与文件不同的字段，沿用配置 revision、校验与原子写入机制，见「Harness tuning 页」 |
-| `DELETE /developer/model-payloads` | 分批置空历史 `model_calls.request_json` / `response_json`，保留所有审计行与关联；不执行 `VACUUM`，见「Developer 页」 |
+| `DELETE /developer/model-payloads` | 分批置空历史 `model_calls.request_json` / `response_json`，再置空 `image_generation_attempts` 的同名两列，保留所有审计行与关联；不执行 `VACUUM`，见「Developer 页」 |
 | `POST /api-keys` / `PUT /api-keys/:id` / `POST /api-keys/:id/rotate` / `DELETE /api-keys/:id` | 仅面板 Session 可创建、修改权限、轮换或撤销程序化密钥，见「程序化 API 密钥」 |
 | `POST /pairing/claim` | `/auth/*` 登录交换之外唯一无需任何凭据的写端点：用一次性 `pwp_` 配对码与公钥持有证明换取一个已配对客户端身份；不是 admin-surface spec，见「已配对 Agent 客户端」 |
 | `POST /wake` | 删除持久化睡眠状态并唤醒 Scheduler；幂等，重复调用保持 `awake` |
@@ -524,7 +524,7 @@ Developer 页调试开关面板下方的「Model details source」面板编辑 `
 
 「UI review」面板只有 Agentation 开关（写 `developer.agentation`），位于「Model details source」与「Payload history」之间。保存后无论成败都失效 session query，工具栏随运行值在当前页挂上或卸下，不需要刷新；文件值与运行值不同时显示同款提示。
 
-`DELETE /developer/model-payloads` 需要登录和与其它写端点相同的 Origin 校验，但不依赖配置文件有效。页面必须先通过 `ConfirmDialog` 确认。后端固定清理开始时最大的 model call ID，按主键范围每批最多 100 行做集合更新，批次之间释放写锁并让出事件循环；不会把报文加载进 JS。仅将两列（`request_json` 与 `response_json`）置为 `NULL`，不删除 Invocation、model/tool call、Telegram 发送、关联、Token/cache usage、费用、状态或错误。成功返回 `{ cleared_model_calls }`，没有报文时为 0；同一进程已有清除操作时返回 409 `clear_in_progress`。中途失败时已完成的批次保留，可安全重试。
+`DELETE /developer/model-payloads` 需要登录和与其它写端点相同的 Origin 校验，但不依赖配置文件有效。页面必须先通过 `ConfirmDialog` 确认。后端固定清理开始时最大的 model call ID，按主键范围每批最多 100 行做集合更新，批次之间释放写锁并让出事件循环；不会把报文加载进 JS。仅将两列（`request_json` 与 `response_json`）置为 `NULL`，不删除 Invocation、model/tool call、Telegram 发送、关联、Token/cache usage、费用、状态或错误。模型调用扫完后，再用一条语句把 `image_generation_attempts` 的同名两列置空（每行是一次付费出图，行数远少于 `model_calls`），尝试的状态、用量与错误不动。成功返回 `{ cleared_model_calls, cleared_image_attempts }`，没有报文时都为 0，页面只在后者大于 0 时多显示一行；同一进程已有清除操作时返回 409 `clear_in_progress`。中途失败时已完成的批次保留，可安全重试。
 
 开关不删除历史报文，清除也不关闭记录：开启记录时，新调试报文仍可继续写入。清除不影响基于公开消息的场景重建，详情对空报文显示未记录或已清除。旧重放输入列由迁移 `030` 删除；清除端点不自动清理历史，也不改变 retention。清理只影响在线数据库，不修改既有备份；SQLite 释放的页可供复用，文件未必立即变小，端点不执行 `VACUUM`。
 
@@ -585,7 +585,7 @@ OpenRouter adapter 是 v3（`ADAPTER_VERSION = 3`）：`sizeControl: "resolution
 
 图片工作台（`/image-generate`，`apps/admin-next/src/pages/image-generate.tsx`）以提示词文本为引用的唯一事实来源：点选参考图（最近的素材、「更多」素材库弹窗或本页新上传）或点选提示词素材，都把 `{{image:<素材 id>}}` / `{{prompt:<素材 id>}}` 插到文本框光标处（无光标时追加到末尾）；编辑器把每个 token 画成原子 chip（`apps/admin-next/src/components/image-generate/ref-chips.tsx`），文档本身仍是原始 token，复制、光标与服务端拿到的都是 token。由解析当前文本得出的「引用中的参考图」（含交给绘图模型的序号 `图 N`，元数据加载中有加载态、只有真实 404 才显示未知素材）与「引用中的提示词素材」两处的移除按钮，都从文本删掉该素材的全部 token。素材库弹窗只在打开时请求，重开从第一页重新搜索。面板只提交内联 token，不发送 `prompt_refs` 与 `input_image_refs`（Admin API 接受这两个字段，供 CLI、反向 MCP 与其它 HTTP 客户端使用）。参数行按所选模型的能力出现：模型（列出全部已配置模型并默认选中第一个）、比例、分辨率（`sizeControl` 非 `none` 时）、质量（`resolutionClasses` 只有 `auto` 时不显示）与数量（上限 `maxOutputs`）；分辨率在 `pixels` 模型上带算出的像素（`2K（2736 × 1536）`，随比例变化），存的值模型不支持时按 `auto` 渲染与提交。提交时每个 `{{image:UUID}}` 原位替换为 `图 N` 序号标签（紧邻数字会用空格隔开，避免 `图 1` 与后续数字粘连），序号即图片交给绘图模型的先后（解析预览与生成审计详情显示最终文本）。生图记录详情在快照带显式 `outputSize` 时把「比例与质量」一栏换成「比例、质量与尺寸」并显示档位；没有该字段的快照只显示比例与质量。
 
-参考图库和生图记录（`/image-generations`）都可用工具栏在列表和网格之间切换；分别记住选择，默认网格，共用分页。网格、参考图表格与选择器和任务详情的缩略图优先用 WebP 预览，加载失败时自动尝试原图一次；详情始终保留打开原图的链接。生图记录的网格显示第一张输出或任务状态，点击进入「任务详情」。列表与网格都在本页有排队或进行中任务时每 3 秒刷新。
+参考图库和生图记录（`/image-generations`）都可用工具栏在列表和网格之间切换；分别记住选择，默认网格，共用分页。网格、参考图表格与选择器和任务详情的缩略图优先用 WebP 预览，加载失败时自动尝试原图一次；详情始终保留打开原图的链接。生图记录的网格显示第一张输出或任务状态，点击进入「任务详情」。列表与网格都在本页有排队或进行中任务时每 3 秒刷新。`GET /image/generations/:id`（任务详情，也是 CLI `image generation show` 与对应 MCP 工具）的每个 `attempts[]` 比列表多两个字段 `requestJson` / `responseJson`：`developer.record_model_payloads` 开启期间那次上游调用的请求与响应快照（JSON 文本，格式见 [data-layer.md](data-layer.md#图片生成域迁移-024)），否则为 `null`；列表端点与 Agent 读取路径都不带。任务详情在「尝试记录」每一项下用 `JsonViewer`（默认折叠、可下载）展示它们；所有尝试都没有快照时，面板说明提示去开发者页打开录制。
 
 图片设置仅在提交进行中禁用保存按钮；其它缺项在按钮旁显示并在点击时提示，拦截非法请求。完全相同的旧模型定义在前端草稿中合并，空白的新增凭据行不参与校验；保存才会修改文件。
 

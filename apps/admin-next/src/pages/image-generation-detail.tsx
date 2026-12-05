@@ -6,12 +6,17 @@ import { Empty } from '@tuuject/koi-react/empty';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { Tag } from '@tuuject/koi-react/tag';
 import { useTranslation } from 'react-i18next';
-import { KvList, MonoValue, StateBadge, TimeText } from '@/components/business';
+import { JsonViewer, KvList, MonoValue, StateBadge, TimeText } from '@/components/business';
 import { GalleryPlaceholder } from '@/components/image-gallery/grid.tsx';
 import { ImageThumbnail } from '@/components/image-gallery/thumbnail.tsx';
 import { RefreshIcon } from '@/components/icons';
 import { Panel } from '@/components/layout/panel';
-import { getImageGeneration, imageUrl, retryImageGeneration } from '@/lib/api/images.ts';
+import {
+  getImageGeneration,
+  type ImageGenerationAttemptDetail,
+  imageUrl,
+  retryImageGeneration,
+} from '@/lib/api/images.ts';
 import { errorMessage } from '@/lib/errors';
 import { toast } from '@/lib/toast.ts';
 
@@ -60,6 +65,34 @@ function ReferenceImage({
         {index + 1}. {asset.name}
       </figcaption>
     </figure>
+  );
+}
+
+/** The raw provider exchange of one attempt, present only when payload recording was on. */
+function AttemptPayloads({ attempt }: { readonly attempt: ImageGenerationAttemptDetail }) {
+  const { t } = useTranslation();
+  if (attempt.requestJson === null && attempt.responseJson === null) {
+    return null;
+  }
+  return (
+    <div className={css({ display: 'flex', flexDirection: 'column', gap: '2' })}>
+      {attempt.requestJson === null ? null : (
+        <JsonViewer
+          value={attempt.requestJson}
+          initiallyCollapsed
+          title={t('image.detail.requestPayload')}
+          downloadFileName={`image-attempt-${attempt.id}-request.json`}
+        />
+      )}
+      {attempt.responseJson === null ? null : (
+        <JsonViewer
+          value={attempt.responseJson}
+          initiallyCollapsed
+          title={t('image.detail.responsePayload')}
+          downloadFileName={`image-attempt-${attempt.id}-response.json`}
+        />
+      )}
+    </div>
   );
 }
 
@@ -247,7 +280,15 @@ function GenerationDetail({ id }: { readonly id: string }) {
           </div>
         )}
       </section>
-      <Panel title={t('image.detail.attemptsTitle')}>
+      <Panel
+        title={t('image.detail.attemptsTitle')}
+        description={
+          record.attempts.length > 0 &&
+          record.attempts.every((attempt) => attempt.requestJson === null && attempt.responseJson === null)
+            ? t('image.detail.payloadsHint')
+            : undefined
+        }
+      >
         {record.attempts.length === 0 ? (
           <p className={css({ margin: '0', color: 'text-muted' })}>{t('image.detail.noAttempts')}</p>
         ) : (
@@ -255,30 +296,34 @@ function GenerationDetail({ id }: { readonly id: string }) {
             {record.attempts.map((attempt) => (
               <li
                 key={attempt.id}
-                className={css({
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  columnGap: '4',
-                  rowGap: '1',
-                  paddingBlock: '3',
-                })}
+                className={css({ paddingBlock: '3', '& > :not(:last-child)': { marginBlockEnd: '2' } })}
               >
-                <StateBadge state={attempt.status} />
-                <span>{t('image.detail.attemptRound', { round: attempt.round, item: attempt.itemIndex })}</span>
-                {attempt.providerRequestId !== null && <MonoValue value={attempt.providerRequestId} />}
-                {attempt.usage !== null &&
-                  Object.entries(attempt.usage).map(([key, value]) => (
-                    <span key={key} className={css({ color: 'text-muted' })}>{`${key} ${value}`}</span>
-                  ))}
-                {attempt.error !== null && (
-                  <span className={css({ color: 'error-text' })}>{attempt.error.message}</span>
-                )}
-                {attempt.finishedAt !== null && (
-                  <span className={css({ color: 'text-muted' })}>
-                    <TimeText value={attempt.finishedAt} />
-                  </span>
-                )}
+                <div
+                  className={css({
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    columnGap: '4',
+                    rowGap: '1',
+                  })}
+                >
+                  <StateBadge state={attempt.status} />
+                  <span>{t('image.detail.attemptRound', { round: attempt.round, item: attempt.itemIndex })}</span>
+                  {attempt.providerRequestId !== null && <MonoValue value={attempt.providerRequestId} />}
+                  {attempt.usage !== null &&
+                    Object.entries(attempt.usage).map(([key, value]) => (
+                      <span key={key} className={css({ color: 'text-muted' })}>{`${key} ${value}`}</span>
+                    ))}
+                  {attempt.error !== null && (
+                    <span className={css({ color: 'error-text' })}>{attempt.error.message}</span>
+                  )}
+                  {attempt.finishedAt !== null && (
+                    <span className={css({ color: 'text-muted' })}>
+                      <TimeText value={attempt.finishedAt} />
+                    </span>
+                  )}
+                </div>
+                <AttemptPayloads attempt={attempt} />
               </li>
             ))}
           </ul>

@@ -48,7 +48,7 @@ export const warnings = {
   codes: {
     developer_payload_recording: {
       title: 'Raw request payloads are being recorded',
-      body: 'Developer recording is enabled, so model request and response snapshots are stored in the database. Turn it off on the Developer page when you no longer need them.',
+      body: 'Developer recording is enabled, so request and response snapshots of model calls and image generations are stored in the database. Turn it off on the Developer page when you no longer need them.',
     },
     agent_model_missing: {
       title: 'No agent model is configured',

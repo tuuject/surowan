@@ -13,6 +13,7 @@ import {
   isSignatureAuthorization,
   type ProgrammaticCredential,
 } from './credential-gate.ts';
+import type { PayloadClearResult } from './developer.ts';
 import { closeServer, json, parseOriginHost, redact } from './http.ts';
 import { McpEndpoint } from './mcp/index.ts';
 import { AdminPasskeys } from './passkeys.ts';
@@ -31,7 +32,7 @@ export class AdminServer {
   readonly #routes: AdminRoutes;
   readonly #mcp: McpEndpoint;
   #server: ServerType | undefined;
-  #payloadClear: Promise<number> | undefined;
+  #payloadClear: Promise<PayloadClearResult> | undefined;
 
   constructor(options: AdminServerOptions) {
     this.#options = options;

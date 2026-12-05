@@ -102,7 +102,7 @@ printf '%s' "$NEW_PROMPT" | surowan-utils prompt save global --file - --json
 | `restart` | 进程以退出码 75 退出，依赖外部 supervisor 拉起；未声明 `PLASTICWAN_SUPERVISED=1` 时返回 409 |
 | `discord token clear` | 删除 Discord Bot Token（keychain 条目保留）；Discord 随即停用且不产生警告。设置新 token 用 `discord token`，保存即连接，不需要 `--yes` |
 | `telegram token clear` | 删除 Bot Token（keychain 条目保留，等面板「密钥」页清理）；Telegram 随即停用。设置新 token 用 `telegram token`，不需要 `--yes` |
-| `developer clear-payloads` | 分批清空历史模型报文，审计行保留但报文不可恢复 |
+| `developer clear-payloads` | 清空历史模型调用与生图尝试的报文，审计行保留但报文不可恢复 |
 | `warning clear` / `group-memory delete` / `memo delete` | 删除事件告警 / 群聊记忆事件 / Memo 条目及其孤立 Blob |
 
 删除 Chat 前必须核对：用户是否知道 Memo 与 Blob 会一并删除；该 Chat 是否仍有迁移别名（有则返回 409 `chat_still_authorized`，数据保留）；是否仍有运行中的 Invocation（可能返回 409 `chat_delete_pending`，可用当前 revision 重试）。

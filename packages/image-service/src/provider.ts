@@ -25,6 +25,33 @@ export type ProviderInvocation = {
   timeoutMs: number;
   /** Caller-owned abort signal, e.g. server shutdown. */
   signal: AbortSignal;
+  /**
+   * Present only while the host records debug payloads. The adapter reports the
+   * request body it sends and the HTTP status and text it gets back, exactly as
+   * exchanged; the core decides what is stored. Credentials travel in headers,
+   * which are never reported.
+   */
+  capture?: ProviderExchangeCapture;
+};
+
+export type ProviderExchangeCapture = {
+  request(body: unknown): void;
+  /** `body` is null when the response text could not be read. */
+  response(response: ProviderResponseSnapshot): void;
+};
+
+export type ProviderResponseSnapshot = { status: number; body: string | null };
+
+/**
+ * The host's debug payload recorder. The core asks `enabled()` when a provider
+ * call starts and again before each write, so switching recording off also
+ * stops snapshots of calls already in flight. The serializers own the stored
+ * format and must not keep inline image bytes.
+ */
+export type ProviderPayloadAudit = {
+  enabled(): boolean;
+  serializeRequest(body: unknown): string;
+  serializeResponse(response: ProviderResponseSnapshot): string;
 };
 
 export type ProviderImage = {

@@ -26,7 +26,7 @@ export const TUNING_SPECS: readonly EndpointSpec[] = [
     method: 'DELETE',
     path: 'developer/model-payloads',
     confirm: 'destructive',
-    summary: 'Clear stored model request/response payloads in batches',
+    summary: 'Clear stored model call and image generation request/response payloads',
   },
   {
     command: 'harness show',

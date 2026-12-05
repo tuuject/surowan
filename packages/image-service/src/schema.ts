@@ -105,6 +105,9 @@ export const generationAttempts = sqliteTable(
     providerRequestId: text('provider_request_id'),
     usage: text('usage', { mode: 'json' }).$type<Record<string, number> | null>(),
     outputAssetId: text('output_asset_id'),
+    /** Debug snapshots, written only while the host records payloads; see `ProviderPayloadAudit`. */
+    requestJson: text('request_json'),
+    responseJson: text('response_json'),
   },
   (table) => [
     uniqueIndex('image_attempts_round_item_idx').on(table.generationId, table.round, table.itemIndex),

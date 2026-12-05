@@ -106,7 +106,10 @@ export function updateHarnessSettings(
   });
 }
 
-export function clearModelPayloads(): Promise<{ readonly cleared_model_calls: number }> {
+export function clearModelPayloads(): Promise<{
+  readonly cleared_model_calls: number;
+  readonly cleared_image_attempts: number;
+}> {
   return call('/developer/model-payloads', { method: 'DELETE' });
 }
 

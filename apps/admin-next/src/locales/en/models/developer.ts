@@ -1,10 +1,11 @@
 export const developer = {
   debugTitle: 'Debug payloads',
-  debugDescription: 'Enable only when investigating model calls.',
+  debugDescription: 'Enable only when investigating model calls or image generations.',
   recordLabel: 'Record raw request payloads for debugging',
   recordDescription:
-    'Saves the raw requests and responses of model calls, for troubleshooting and replay on the invocation page. Can use a lot of database space.',
-  recordHint: 'Off by default. Changes apply to new model calls; turning it off does not clear existing payloads.',
+    'Saves the raw requests and responses of model calls and image generations, for troubleshooting on the invocation and generation pages and for replaying invocations. Can use a lot of database space.',
+  recordHint:
+    'Off by default. Changes apply to new model calls and image generations; turning it off does not clear existing payloads.',
   thinkingLabel: 'Record model thinking',
   thinkingDescription:
     'Saves the model thinking separately, so it can be expanded in the transcript and the timeline. Uses more database space.',
@@ -18,12 +19,13 @@ export const developer = {
     'The file setting differs from the running state ({{status}}). Apply the configuration file on the Settings page.',
   historyTitle: 'Payload history',
   historyDescription:
-    'Clear saved model requests and responses. Other audit records are kept; affected invocations can no longer be replayed.',
+    'Clear saved model and image generation requests and responses. Other audit records are kept; affected invocations can no longer be replayed.',
   clearButton: 'Clear payloads',
   cleared: 'Cleared debug payloads for {{count}} model calls.',
+  clearedImages: 'Also cleared debug payloads for {{count}} image generation attempts.',
   confirmTitle: 'Clear previously recorded raw request payloads?',
   confirmDescription:
-    'This cannot be undone. Model requests and responses are cleared and other audit records are kept; affected invocations can no longer be replayed.',
+    'This cannot be undone. Model and image generation requests and responses are cleared and other audit records are kept; affected invocations can no longer be replayed.',
   confirmClear: 'Confirm clear',
   modelsDevTitle: 'Model details source',
   modelsDevDescription:

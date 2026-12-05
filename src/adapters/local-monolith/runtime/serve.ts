@@ -114,10 +114,20 @@ export async function startServeServices(session: ServeContext, environment: Ser
         return unreachableHostKind(host);
     }
   };
+  // The registry is built once here and republished by every reload; the
+  // configuration and its models always travel together. The digests seed the
+  // reloader's rotation detection, so its first apply reuses connections the
+  // startup build already resolved.
+  const registry = await buildModelRegistry(loaded.config, null, secrets);
+  const jarDigests = await jarEntryDigests(loaded.config, secrets);
+  const mcpDigests = await mcpServerKeyDigests(loaded.config, secrets);
+  // Built before the image worker starts: it reads the live payload switch.
+  const configStore = new RuntimeConfigurationStore({ config: loaded.config, hash: loaded.hash, ...registry });
   const imageEligible = generationEligibilityForHosts(openedStore, servedHosts, isHostReady);
   const imageService = createImageService(openedStore, loaded.config, {
     logger: { warn: (message) => logEvent('image_service_warning', { message }) },
     executionEligibility: imageEligible,
+    recordPayloads: () => configStore.current().config.developer.record_model_payloads,
   });
   state.imageService = imageService;
   try {
@@ -135,14 +145,6 @@ export async function startServeServices(session: ServeContext, environment: Ser
   if (loaded.warnings.length > 0) {
     logEvent('config_warnings', { warnings: loaded.warnings.join(' | ') });
   }
-  // The registry is built once here and republished by every reload; the
-  // configuration and its models always travel together. The digests seed the
-  // reloader's rotation detection, so its first apply reuses connections the
-  // startup build already resolved.
-  const registry = await buildModelRegistry(loaded.config, null, secrets);
-  const jarDigests = await jarEntryDigests(loaded.config, secrets);
-  const mcpDigests = await mcpServerKeyDigests(loaded.config, secrets);
-  const configStore = new RuntimeConfigurationStore({ config: loaded.config, hash: loaded.hash, ...registry });
   const warnings = new WarningService(openedStore.orm);
   warnings.start({
     retentionDays: () =>

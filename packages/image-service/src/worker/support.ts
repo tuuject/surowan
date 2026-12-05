@@ -6,7 +6,7 @@ import { AppError } from '../errors.ts';
 import { type AttemptRow, computeStatus, firstError } from '../generations.ts';
 import type { ImageStore } from '../image-store.ts';
 import { ProviderCallError } from '../openrouter.ts';
-import type { ImageProviderAdapter } from '../provider.ts';
+import type { ImageProviderAdapter, ProviderPayloadAudit } from '../provider.ts';
 import type { Redactor } from '../redactor.ts';
 
 /** Simple FIFO counting semaphore; bounds provider calls across the whole process. */
@@ -51,6 +51,8 @@ export type GenerationWorkerDeps = {
   shutdownTimeoutMs?: number;
   logger?: WorkerLogger;
   redactor: Redactor;
+  /** Debug snapshots of provider exchanges; absent means they are never recorded. */
+  payloadAudit?: ProviderPayloadAudit;
   /**
    * Whether this process may execute one generation at all. The host supplies
    * it when it serves only part of the hosts that share the database, so a

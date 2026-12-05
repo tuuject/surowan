@@ -217,6 +217,10 @@ export const image: Catalog<typeof imageEn> = {
     attemptsTitle: 'Protokoll der Versuche',
     attemptRound: 'Runde {{round}}, Element {{item}}',
     noAttempts: 'Noch keine Versuche.',
+    requestPayload: 'Nutzdaten der Anfrage an den Anbieter',
+    responsePayload: 'Status und Inhalt der Antwort des Anbieters',
+    payloadsHint:
+      'Mit „Rohdaten der Anfragen zur Fehlersuche aufzeichnen“ auf der Entwicklerseite behalten neue Versuche Anfrage und Antwort des Anbieters, damit sich Fehlschläge nachvollziehen lassen.',
     finalPromptLabel: 'Endgültiger Prompt (Referenzen erweitert)',
   },
 };

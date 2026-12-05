@@ -302,6 +302,7 @@ test('batched payload cleanup preserves audit rows, associations and totals whil
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
     cleared_model_calls: before.filter((row) => row.requestJson !== null || row.responseJson !== null).length,
+    cleared_image_attempts: 0,
   });
   const after = f.store.orm.select().from(modelCalls).all();
   expect(after.filter((row) => row.id !== newCall.id)).toEqual(
@@ -317,9 +318,11 @@ test('batched payload cleanup preserves audit rows, associations and totals whil
   });
   expect(await (await f.call('/developer/model-payloads', { method: 'DELETE' })).json()).toEqual({
     cleared_model_calls: 1,
+    cleared_image_attempts: 0,
   });
   expect(await (await f.call('/developer/model-payloads', { method: 'DELETE' })).json()).toEqual({
     cleared_model_calls: 0,
+    cleared_image_attempts: 0,
   });
   expect(await f.view()).toMatchObject({ record_model_payloads: true });
 });

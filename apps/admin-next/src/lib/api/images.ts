@@ -59,6 +59,16 @@ export interface ImageGenerationAttempt {
   readonly outputAssetId: string | null;
 }
 
+/**
+ * An attempt in the generation detail, with its debug payloads: JSON text of
+ * the provider request and of the HTTP status plus response body, null unless
+ * payload recording was on when the call ran. Lists never carry them.
+ */
+export interface ImageGenerationAttemptDetail extends ImageGenerationAttempt {
+  readonly requestJson: string | null;
+  readonly responseJson: string | null;
+}
+
 export interface ImageGenerationOutput {
   readonly id: string;
   readonly name: string;
@@ -331,7 +341,11 @@ export function listImageGenerations(
   return call(`/image/generations?${params.toString()}`);
 }
 
-export function getImageGeneration(id: string): Promise<ImageGenerationRecord> {
+export interface ImageGenerationDetail extends Omit<ImageGenerationRecord, 'attempts'> {
+  readonly attempts: readonly ImageGenerationAttemptDetail[];
+}
+
+export function getImageGeneration(id: string): Promise<ImageGenerationDetail> {
   return call(`/image/generations/${encodeURIComponent(id)}`);
 }
 

@@ -210,6 +210,10 @@ export const image = {
     attemptsTitle: 'Attempt log',
     attemptRound: 'Round {{round}}, item {{item}}',
     noAttempts: 'No attempts yet.',
+    requestPayload: 'Upstream request payload',
+    responsePayload: 'Upstream response status and body',
+    payloadsHint:
+      'Turn on “Record raw request payloads for debugging” on the Developer page and new attempts keep the upstream request and response, to help find out why they failed.',
     finalPromptLabel: 'Final prompt (references expanded)',
   },
 };

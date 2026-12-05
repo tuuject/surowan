@@ -4,7 +4,7 @@ import type { GenerationStatus } from './contracts.ts';
 import type { ImageDatabase } from './db.ts';
 import { createGenerationService, type GenerationService } from './generations.ts';
 import type { ImageStore } from './image-store.ts';
-import type { ImageProviderAdapter } from './provider.ts';
+import type { ImageProviderAdapter, ProviderPayloadAudit } from './provider.ts';
 import { GenerationWorker } from './worker/index.ts';
 
 /**
@@ -27,6 +27,8 @@ export type ImageCoreOptions = {
   configStore?: ImageConfigStore;
   /** Limits which generations this process may execute; see GenerationWorkerDeps. */
   executionEligibility?: (generation: { readonly id: string; readonly actorId: string }) => boolean;
+  /** Debug snapshots of provider exchanges; absent means they are never recorded. */
+  payloadAudit?: ProviderPayloadAudit;
 };
 
 export type ImageCore = ReturnType<typeof createImageCore>;
@@ -47,6 +49,7 @@ export function createImageCore(options: ImageCoreOptions) {
     providerTimeoutMs: options.providerTimeoutMs,
     ...(options.shutdownTimeoutMs === undefined ? {} : { shutdownTimeoutMs: options.shutdownTimeoutMs }),
     ...(options.executionEligibility === undefined ? {} : { executionEligibility: options.executionEligibility }),
+    ...(options.payloadAudit === undefined ? {} : { payloadAudit: options.payloadAudit }),
     logger: options.logger ?? null,
     redactor,
   });

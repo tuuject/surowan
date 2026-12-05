@@ -43,6 +43,7 @@ export default function DeveloperPage(): ReactElement {
     onSettled: () => {
       // Even a failed sweep may have committed earlier batches.
       void queryClient.invalidateQueries({ queryKey: ['invocation'] });
+      void queryClient.invalidateQueries({ queryKey: ['image-generation'] });
     },
   });
   const current = settings.data;
@@ -127,9 +128,12 @@ export default function DeveloperPage(): ReactElement {
         }
       >
         {clear.isSuccess ? (
-          <p role="status" className={css({ margin: '0', color: 'text-brand' })}>
-            {t('models.developer.cleared', { count: clear.data.cleared_model_calls })}
-          </p>
+          <div role="status" className={css({ color: 'text-brand', '& > p': { margin: '0' } })}>
+            <p>{t('models.developer.cleared', { count: clear.data.cleared_model_calls })}</p>
+            {clear.data.cleared_image_attempts > 0 ? (
+              <p>{t('models.developer.clearedImages', { count: clear.data.cleared_image_attempts })}</p>
+            ) : null}
+          </div>
         ) : null}
       </Panel>
       <ConfirmDialog

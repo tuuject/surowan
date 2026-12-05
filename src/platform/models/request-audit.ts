@@ -34,6 +34,12 @@ export function scrubModelRequestAuditJson(json: string): ScrubbedModelRequestAu
       const prefix = IMAGE_DATA_URL_PREFIX.exec(value);
       return prefix?.[1] === undefined ? value : omit(value.slice(prefix[0].length), prefix[1]);
     }
+    // Image API results (OpenAI-compatible `data[].b64_json`) carry bare base64
+    // with the format, when the vendor states one, beside it.
+    if (value !== null && typeof value === 'object' && 'b64_json' in value && typeof value.b64_json === 'string') {
+      const mime = 'media_type' in value && typeof value.media_type === 'string' ? value.media_type : 'image/unknown';
+      return { ...value, b64_json: omit(value.b64_json, mime) };
+    }
     if (value !== null && typeof value === 'object' && 'data' in value && typeof value.data === 'string') {
       if (
         key === 'source' &&
