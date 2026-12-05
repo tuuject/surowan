@@ -10,7 +10,7 @@
 
 Surowan 目前有两个 `HostKind`：`telegram` 与 `playground`。用户希望增加第三个宿主 Discord：Bot 待在一个 server 的 channel 里监听发言并回应，能用 bot command，Bucket 时间设置与 Telegram 一致。
 
-宿主边界已经为此铺好：身份与存储宿主中立，新增 Host 的固定清单在 [architecture.md](../architecture.md#新增一个-host-的固定清单)。本文在那份清单之上补齐 Discord 特有的决定、调研中发现的障碍，以及各子系统的改动点。实施时两份都要对照。
+宿主边界已经为此铺好：身份与存储宿主中立，新增 Host 的固定清单在 [architecture.md](../../architecture.md#新增一个-host-的固定清单)。本文在那份清单之上补齐 Discord 特有的决定、调研中发现的障碍，以及各子系统的改动点。实施时两份都要对照。
 
 ## 已确认
 
@@ -219,7 +219,7 @@ Discord 段里的所有 ID（`chats[].id`、`admins[]`、`ignored_user_ids[]`）
 
 ## 面板配置与热重载
 
-用户要求 Discord Bot 的配置能在面板里完成并热重载，边界情况参照 Telegram。Telegram 这一套的现行规则在 [configuration.md](../configuration.md#运行时配置热更新) 与 [operations.md](../operations.md#telegram-停用)，实现在 `src/adapters/local-monolith/telegram/{index,connection-*}.ts`。下面逐条列出 Discord 要对齐的行为。总原则：同名字段的生命周期与 Telegram 相同，不要因为是新代码就另立一套。
+用户要求 Discord Bot 的配置能在面板里完成并热重载，边界情况参照 Telegram。Telegram 这一套的现行规则在 [configuration.md](../../configuration.md#运行时配置热更新) 与 [operations.md](../../operations.md#telegram-停用)，实现在 `src/adapters/local-monolith/telegram/{index,connection-*}.ts`。下面逐条列出 Discord 要对齐的行为。总原则：同名字段的生命周期与 Telegram 相同，不要因为是新代码就另立一套。
 
 ### 字段的生命周期
 

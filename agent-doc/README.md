@@ -23,7 +23,6 @@
 | --- | --- | --- |
 | [20261106 MCP 精简入口实施计划](design/20261106%20MCP%20精简入口实施计划.md) | `/mcp` 精简为 4 个 dispatcher 工具、`/mcp/full` 保留逐路由工具（没有对应 PRD） | 未实施 |
 | [20261121 SuroScript Code Mode 提示词与探针场景草稿](design/20261121%20SuroScript%20Code%20Mode%20提示词与探针场景草稿.md) | PRD `../doc/design/20261121-suroscript-code-mode.md` 待定项的提示词与探针草稿 | 讨论稿，未实施 |
-| [20261204 Discord Host Phase 1 实施计划](design/20261204%20Discord%20Host%20Phase%201%20实施计划.md) | 新增第三个 `HostKind` Discord：每 Chat 连续消息序号、`at_only`、slash command、全部插件与群聊记忆（没有对应 PRD） | Phase 1 已实现（当前行为见 [discord-host.md](discord-host.md)）；真实 Discord 环境验收待做，见 [verification.md](verification.md#真实-discord-验收) |
 
 ## 设计文档的两个来源
 
@@ -85,7 +84,7 @@
 | [20260920 Admin 模型管理器设计计划](design/archived/20260920%20Admin%20模型管理器设计计划.md) | Admin「模型服务」页：屏蔽 Pi 模型目录改由配置 `models[]` 启用、元数据来源、compat 高级设置、SecretRef 只写不读 | 已实现（见 [交付报告](design/archived/20260920%20Admin%20模型管理器交付报告.md)、[admin-panel.md](admin-panel.md)）；「改完要重启」部分由下一行取代 |
 | [20260921 Models 页全量热切换设计计划](design/archived/20260921%20Models%20页全量热切换设计计划.md) | Models 页全部操作热切换：模型注册表进入配置快照、每个 Invocation 钉住模型与 Provider 连接 | 已实现（2026-09-21），见 [交付报告](design/archived/20260921%20Models%20页全量热切换交付报告.md)、[configuration.md](configuration.md#运行时配置热更新)、[admin-panel.md](admin-panel.md) |
 | [20260927 动图分析设计](design/archived/20260927%20动图分析设计.md) | GIF / Telegram MP4 animation、每张最多 12 帧 storyboard、按时间补帧、观察缓存与现有媒体链路接入 | 初步认可方向，未实施；补帧总量、轮数、资源预算和时间/缓存策略待定 |
-| [20260928 Core 与 Telegram Adapter 分离 Epic](design/archived/20260928%20Plaswan%20Core%20与%20Telegram%20Adapter%20分离%20Epic.md) | 保持 Telegram Bot 定位，分离 Harness 与 Host 的工具、输入、授权、调度、存储及 Admin 后端边界；前端保持 Telegram 一体化 | 已实现（主体经 20261014 宿主解耦与 [20261117 多 IM Host 铺路](design/archived/20261117%20多%20IM%20Host%20铺路实施计划.md) 陆续落地，见 [architecture.md](architecture.md)）；「不实施其他 IM Adapter」结论不变，Host 仍只有 Telegram 与 Playground |
+| [20260928 Core 与 Telegram Adapter 分离 Epic](design/archived/20260928%20Plaswan%20Core%20与%20Telegram%20Adapter%20分离%20Epic.md) | 保持 Telegram Bot 定位，分离 Harness 与 Host 的工具、输入、授权、调度、存储及 Admin 后端边界；前端保持 Telegram 一体化 | 已实现（主体经 20261014 宿主解耦与 [20261117 多 IM Host 铺路](design/archived/20261117%20多%20IM%20Host%20铺路实施计划.md) 陆续落地，见 [architecture.md](architecture.md)）；「不实施其他 IM Adapter」的结论已被 20261204 Discord Host Phase 1 取代 |
 | [20261001 sos_pro 专家求助设计计划](design/archived/20261001%20sos_pro%20专家求助设计计划.md) | 便宜模型经直接暴露的 `sos_pro` 工具向强模型求助：插件形态与插件依赖、长程任务与回执、只管专家的每日金额预算、自动 @ 提问者 | Phase 1 范围与决定已确认，未实施；超时、Token 与金额上限等为暂定值，上线后调整；「仅在用户明确要求时」一态留待以后 |
 | [20261002 生图核心迁移与系统插件 Phase 1 设计计划](design/archived/20261002%20生图核心迁移与系统插件%20Phase%201%20设计计划.md) | 提取独立生图核心为内置插件；Admin 工作台、生图审计、资产管理沿用原交互并适配宿主组件；供应商配置热加载与图片交付 | Phase 1 已实现：M1–M6（核心包、主库与装配、热加载、插件交付、Admin 三页、集成交付）均已落地，见 [configuration.md](configuration.md#image-生成)、[telegram-agent-flow.md](telegram-agent-flow.md)、[admin-panel.md](admin-panel.md) |
 | [20261010 辞典系统](design/archived/20261010%20辞典系统.md) | 辞典产品需求原文（未经 `doc/design/` 审核流程）：全局/群组词条、精确匹配与自动注入、冲突检测与 AI 辅助融合、导入导出、Tool Model | 已实现，见 [dictionary.md](dictionary.md) |
@@ -100,7 +99,8 @@
 | [20261112 Decisions 入场闸门实施计划](design/archived/20261112%20Decisions%20入场闸门实施计划.md) | Bucket 到期、创建或 attach Invocation 前用决策模型筛选批次：`enforce`/`shadow`、豁免路径、决策审计与面板表单 | 已实现，见 [telegram-agent-flow.md](telegram-agent-flow.md#入场闸门decisions)、[configuration.md](configuration.md#入场闸门decision_gate)；离线评估见下方调查与研究报告索引 |
 | [20261113 循环闹钟实施计划](design/archived/20261113%20循环闹钟实施计划.md) | 管理员在面板定义的 cron 闹钟物化为长程任务，提示词以可信 `<admin_scheduled_task>` 块注入 | 已实现；PRD 为 `../doc/design/done/20261113-recurring-alarm.md`；当前行为见 [telegram-agent-flow.md](telegram-agent-flow.md#循环闹钟)、[data-layer.md](data-layer.md#循环闹钟迁移-056) |
 | [20261116 Keychain 实施计划](design/archived/20261116%20Keychain%20实施计划.md) | key jar 升级为 keychain：稳定条目名、多处共用、原地轮换、面板 keychain 管理 | 已实现；PRD 为 `../doc/design/done/20261116-keychain.md`；当前行为见 [configuration.md](configuration.md#secretref) |
-| [20261117 多 IM Host 铺路实施计划](design/archived/20261117%20多%20IM%20Host%20铺路实施计划.md) | 以 `HostKind` 为轴铺路多 IM Host：严格身份解析与 bigint Topic、宿主中立存储（迁移 `064`）、Host 特征表、配置投影、入站契约（MessageCues / raw fragment reader / 中立 intake）与三条边界测试 | 已实现（IMH-01..06，当前行为见 [architecture.md](architecture.md#新增一个-host-的固定清单)、[data-layer.md](data-layer.md)）；计划中「推迟到 Discord 接入时」一节列出的第三 Host 适配项（`discord` 配置段、发送 Schema 与 Prompt 措辞模板化、Admin `message_thread_id` 字符串化、REST 补偿拉取等）未做，`HostKind` 仍只有 `telegram`/`playground`；真实 Telegram 验收未执行，待用户进行 |
+| [20261117 多 IM Host 铺路实施计划](design/archived/20261117%20多%20IM%20Host%20铺路实施计划.md) | 以 `HostKind` 为轴铺路多 IM Host：严格身份解析与 bigint Topic、宿主中立存储（迁移 `064`）、Host 特征表、配置投影、入站契约（MessageCues / raw fragment reader / 中立 intake）与三条边界测试 | 已实现（IMH-01..06，当前行为见 [architecture.md](architecture.md#新增一个-host-的固定清单)、[data-layer.md](data-layer.md)）；计划中「推迟到 Discord 接入时」一节列出的第三 Host 适配项（`discord` 配置段、发送 Schema 与 Prompt 措辞模板化、Admin `message_thread_id` 字符串化、REST 补偿拉取等）随 [20261204 Discord Host Phase 1](design/archived/20261204%20Discord%20Host%20Phase%201%20实施计划.md) 落地；真实 Telegram 验收未执行，待用户进行 |
+| [20261204 Discord Host Phase 1 实施计划](design/archived/20261204%20Discord%20Host%20Phase%201%20实施计划.md) | 新增第三个 `HostKind` Discord：每 Chat 连续消息序号、`at_only`、slash command、全部插件与群聊记忆（没有对应 PRD） | Phase 1 已实现（当前行为见 [discord-host.md](discord-host.md)）；真实 Discord 环境验收待做，见 [verification.md](verification.md#真实-discord-验收) |
 
 ## 调查与研究报告索引（仅按明确请求读取）
 
