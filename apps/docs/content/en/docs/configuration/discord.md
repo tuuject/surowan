@@ -48,7 +48,7 @@ Every Discord ID in the configuration is a **string**. A Discord ID (a Snowflake
 2. Right-click a channel and choose **Copy Channel ID**: that is `chats[].id`.
 3. Right-click a member and choose **Copy User ID**: that is the value for `admins[]` and `ignored_user_ids[]`.
 
-The panel's **Discord → Channels** page can also pick from the channels the bot has already seen. An ID cannot be changed after saving.
+You can also choose **Add Chat** on the panel's **Discord → Channels** page and paste the copied channel ID. An ID cannot be changed after saving.
 
 ## Minimal configuration
 
