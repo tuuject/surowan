@@ -67,6 +67,8 @@ export const DISCORD_PROMPT_VARIANT: HostPromptVariant = {
         replace: 'to send every output of that generation as file attachments;',
       },
     ],
+    // The manual's own topics are the host's: a Discord conversation asks about channels, not Chats and Topics.
+    'user-manual': [{ find: 'Telegram Chat and Topic setup,', replace: 'Discord channel setup,' }],
     // Discord has no stickers: the image skill is about attachments, and the sticker capability is not registered.
     'image-inspection': [
       {
@@ -85,7 +87,7 @@ export const DISCORD_PROMPT_VARIANT: HostPromptVariant = {
   },
   productKnowledgeNote: `## On Discord
 
-The index above was written around Telegram. This conversation runs on Discord, where these points differ; verify details in the manual before giving exact parameters.
+The index above was written around Telegram. This conversation runs on Discord, where these points differ; verify details in the manual before giving exact parameters: setup and fields are in [Discord configuration](configuration/discord.md), commands in [Discord commands](developer/discord-commands.md).
 
 - Each configured channel is one Chat. Threads, forum posts and direct messages are not served, and a Discord Chat has no Topics.
 - Settings live under \`discord.*\` (token, \`admins\` as user ID strings, \`chats\`, \`bucket_window_seconds\`, \`bucket_max_seconds\`, \`bucket_bump_seconds\`, \`participation\`), not \`telegram.*\`.

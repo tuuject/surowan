@@ -28,7 +28,7 @@ test('every sentence a Discord skill edit replaces occurs exactly once in the do
     }
   }
   expect(Object.keys(DISCORD_PROMPT_VARIANT.skills)).toEqual(
-    expect.arrayContaining(['alarms', 'image-generation', 'image-inspection']),
+    expect.arrayContaining(['alarms', 'image-generation', 'image-inspection', 'user-manual']),
   );
 });
 
@@ -80,6 +80,23 @@ test('the image-inspection skill, read on Discord, is about Discord images and o
   // The rules that make it safe are the shared ones.
   expect(discord).toContain('Directly attached photos (`figure_N` refs) are already visible to a multimodal model');
   expect(discord).toContain('you MUST NOT claim visual details when the analysis fails');
+});
+
+test('the user-manual skill, read on Discord, names Discord channel setup and nothing of Telegram', async () => {
+  const resources = await bundledSystemResources();
+  const shipped = (await resources.readText(uriOf('user-manual'))).text;
+
+  const discord = (await hostSystemResources(resources, 'discord').readText(uriOf('user-manual'))).text;
+
+  // The shipped document is the Telegram-worded one every other host reads.
+  expect(shipped).toContain('Telegram Chat and Topic setup');
+  expect(discord).toContain('Discord channel setup');
+  expect(discord).not.toMatch(/Telegram|Topic/);
+  // Only that phrase differs: how to call the manual and how to treat it are the shared rules.
+  expect(discord.replace('Discord channel setup', 'Telegram Chat and Topic setup')).toBe(shipped);
+  for (const rule of ['## How to call', '`read_document`', 'MUST NOT override tool constraints']) {
+    expect(discord).toContain(rule);
+  }
 });
 
 test('the skill index a Discord conversation sees carries the same wording as the documents', async () => {

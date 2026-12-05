@@ -82,6 +82,9 @@ test('Discord reads the same rules in Discord’s words', () => {
   expect(productKnowledge.startsWith(PRODUCT_KNOWLEDGE_INDEX)).toBe(true);
   expect(productKnowledge.slice(PRODUCT_KNOWLEDGE_INDEX.length)).toContain('## On Discord');
   expect(productKnowledge).toContain('There is no `/ask` and no `/allowlist`.');
+  // The note names the manual pages that carry the exact Discord details.
+  expect(productKnowledge.slice(PRODUCT_KNOWLEDGE_INDEX.length)).toContain('(configuration/discord.md)');
+  expect(productKnowledge.slice(PRODUCT_KNOWLEDGE_INDEX.length)).toContain('(developer/discord-commands.md)');
 });
 
 test('what a Discord sender folded in a spoiler is protected as it is on Telegram, in Discord’s syntax', () => {
