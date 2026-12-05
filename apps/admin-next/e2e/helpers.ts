@@ -45,6 +45,7 @@ export interface ServerOptions {
   readonly docsRuns: boolean;
   /** `E2E_PASSKEYS`: bind localhost and set `admin.public_url` for real WebAuthn. */
   readonly passkeys: boolean;
+
   /** Username the fixture administrator is created with; the docs suite uses a presentable one. */
   readonly adminUsername: string;
 }
@@ -94,6 +95,10 @@ async function ensureServer(options: ServerOptions = DEFAULT_SERVER_OPTIONS): Pr
       // `E2E_PASSKEYS=1`, so that one is only added when a fixture asks for it.
       E2E_SEED_LOCALE: options.seedLocale ?? '',
       E2E_DOCS_RUNS: options.docsRuns ? '1' : '0',
+      // Explicit for the same reason: a shell exporting `E2E_DISCORD=1` for a local mock run
+      // (`admin:dev:mock`) must not change the data the Playwright suites assert on. Only the dev mock
+      // seeds the Discord rows.
+      E2E_DISCORD: '0',
       ...(options.passkeys ? { E2E_PASSKEYS: '1' } : {}),
     },
   });

@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect } from '@playwright/test';
 import { resources } from '../../src/locales/resources.ts';
+import { trackRequests } from './settle.mjs';
 
 export const [frontend, backend, outputArg = join(tmpdir(), 'surowan-discord-qa'), ...wanted] = process.argv.slice(2);
 export const language = process.env.FLOW_LOCALE ?? 'zh-CN';
@@ -39,6 +40,8 @@ export const baseURL = loopbackOrigin(frontend);
 export const fixtureURL = loopbackOrigin(backend);
 export const output = join(resolve(outputArg), 'flows');
 export const SNOWFLAKE = '1122334455667788999';
+/** The seeded channel with the messages, the run, the context and the memo (see `e2e/server-discord.ts`). */
+export const GENERAL = '1122334455667788990';
 
 export async function signIn(page) {
   const response = await fetch(new URL('/__e2e/pairing-create?purpose=web&ttl=300', fixtureURL), { method: 'POST' });
@@ -59,6 +62,12 @@ export async function hook(name, body) {
   });
   assert(response.ok, `${name} answered ${response.status}`);
 }
+
+const settlers = new WeakMap();
+/** Starts tracking a page's requests; call once, before its first navigation. */
+export const watch = (page) => settlers.set(page, trackRequests(page));
+/** Waits until the page has loaded what it asked for (the live streams do not count), loaded or empty. */
+export const settled = (page) => settlers.get(page)();
 
 /** A beat between steps, so the recording can be followed. */
 export const pause = (page, ms = 700) => page.waitForTimeout(ms);
@@ -112,20 +121,98 @@ export const addChannel = (page, id) =>
   panelCall(page, 'POST', '/api/chats?host=discord', { id, provider: null, model: null, thinking_level: null });
 export const dropChannel = (page, id) => panelCall(page, 'DELETE', `/api/chats/${id}?host=discord`);
 
-/** Opens each list straight at its `?host=discord` address and photographs it. */
-export async function visitLists(page, stops) {
+/**
+ * Runs a flow that adds channels and removes the ones it may have left behind, whatever step it stopped
+ * at. The note says whether a channel was still configured when the flow ended (`false`: the flow removed
+ * it itself). A DELETE answers 200 for an id that is not configured, so its status says nothing about that.
+ */
+export async function withChannels(page, ids, body) {
+  try {
+    await body();
+  } finally {
+    for (const id of ids) {
+      const configured = await page.evaluate(
+        async (channel) =>
+          (await (await fetch('/api/chats?host=discord')).json()).items.some((chat) => chat.id === channel),
+        id,
+      );
+      observe(`channel ${id} still configured when the flow ended`, configured);
+      if (configured) {
+        observe(`cleanup DELETE of ${id} answered`, await dropChannel(page, id));
+      }
+    }
+  }
+}
+
+/**
+ * Puts the seeded token reference and bucket timing back (the seed is `e2e/server-discord.ts`), whatever a
+ * flow did to them: a later capture or flow must start from the connection the seed describes.
+ */
+export async function restoreSeededConnection(page) {
+  const restored = await page.evaluate(async () => {
+    const view = async () => (await fetch('/api/discord')).json();
+    const put = async (path, body) => {
+      const current = await view();
+      const response = await fetch(path, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'if-match': current.revision },
+        body: JSON.stringify(body),
+      });
+      return response.status;
+    };
+    const current = await view();
+    const keepsToken = current.token_source?.kind === 'entry' && current.token_source.name === 'e2e-discord';
+    return {
+      token: keepsToken ? 'unchanged' : await put('/api/discord', { token: { entry: 'e2e-discord' } }),
+      timing: await put('/api/discord/bucket-timing', {
+        bucket_window_seconds: 15,
+        bucket_max_seconds: 60,
+        bucket_bump_seconds: 5,
+      }),
+    };
+  });
+  observe('seeded token and timing restored', restored);
+}
+
+/** Opens each list straight at its `?host=discord` address and photographs it, under the flow's own name. */
+export async function visitLists(page, flow, stops) {
   for (const [name, path] of stops) {
     await page.goto(path);
     await expect(page.getByRole('main')).toBeVisible();
     await expect(page.locator('[data-route-error]')).toHaveCount(0);
-    await pause(page, 1000);
+    await settled(page);
     const rows = (await page.getByRole('row').allInnerTexts())
       .slice(1)
       .map((row) => row.replace(/\s+/g, ' ').slice(0, 48));
     const hostBox = page.getByLabel(text.layout.business.host);
     observe(name, { host: (await hostBox.count()) === 0 ? 'no host box' : await hostBox.inputValue(), rows });
-    await still(page, 'lists-discord', name);
+    await still(page, flow, name);
   }
+}
+
+/**
+ * The ids SQLite gave the seeded Discord rows. Nothing may hardcode them: with `E2E_DOCS_RUNS=1` the docs
+ * seed runs first and takes the numbers a bare Discord seed would have had.
+ */
+export async function discordIds(page) {
+  if (page.url() === 'about:blank') {
+    await page.goto('/');
+  }
+  if (page.url() === 'about:blank') {
+    await page.goto('/');
+  }
+  const ids = await page.evaluate(async (channel) => {
+    const first = async (path) => (await (await fetch(path)).json()).items[0]?.id ?? null;
+    return {
+      message: await first(`/api/messages?host=discord&chat=${channel}&limit=1`),
+      context: await first(`/api/contexts?host=discord&chat=${channel}&limit=1`),
+    };
+  }, GENERAL);
+  assert(
+    ids.message !== null && ids.context !== null,
+    `The mock has no Discord message or context: ${JSON.stringify(ids)}`,
+  );
+  return ids;
 }
 
 export { assert, expect, join };

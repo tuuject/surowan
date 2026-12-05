@@ -11,6 +11,11 @@
  *   node apps/admin-next/docs-screenshots/discord-qa.mjs after  http://127.0.0.1:5273 http://127.0.0.1:PORT <output>
  *   node apps/admin-next/docs-screenshots/discord-qa.mjs compare <output>
  *
+ * Start each phase on a freshly started mock: a mock that already took a configuration write shows a
+ * pending restart for the fixture's own `admin.port` on every page, and one whose token was cleared
+ * shows a connected bot beside "no token". The capture refuses such a mock instead of shooting it.
+ * Do not run `discord-flows.mjs` against the mock before a capture.
+ *
  * `before` shoots only the scenarios the earlier revision has; `after` shoots all
  * of them. `compare` pairs the two folders into one side-by-side image per name
  * (a scenario with no `before` is marked as new). The script only talks to the two
@@ -23,11 +28,14 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import { resources } from '../src/locales/resources.ts';
+import { trackRequests } from './discord-flows/settle.mjs';
 
 /**
  * One scenario = a name, a route and what to wait for. `since: 'after'` marks a
  * page that does not exist in the revision before the Discord work.
  */
+// The desktop shots of `chats` and `chats-discord` carry the sidebar: Telegram > Chats is the marked row on the
+// first, Discord > Channels on the second.
 const SCENARIOS = [
   { id: 'overview', path: '/' },
   { id: 'telegram', path: '/telegram' },
@@ -92,6 +100,26 @@ async function fixConnections(fixtureURL, phase) {
   }
 }
 
+/**
+ * The mock must be in the state both phases are compared under: no configuration write has left a
+ * pending restart behind, and (for the Discord pages) the seeded token is still there, so the
+ * connection the hook reports as connected is one the token card agrees with.
+ */
+async function assertFreshMock(context, phase) {
+  const status = await (await context.request.get('/api/config/status')).json();
+  assert(
+    Array.isArray(status.restart_required) && status.restart_required.length === 0,
+    `The mock already has a pending restart (${JSON.stringify(status.restart_required)}): a configuration write ran against it. Restart the mock.`,
+  );
+  if (phase === 'after') {
+    const discord = await (await context.request.get('/api/discord')).json();
+    assert(
+      discord.token_configured === true,
+      'The mock has no Discord token (a token flow cleared it): restart the mock, the pages would show a connected bot with no token.',
+    );
+  }
+}
+
 async function capture(phase, frontend, backend, output, language) {
   const baseURL = loopbackOrigin(frontend);
   const fixtureURL = loopbackOrigin(backend);
@@ -104,6 +132,7 @@ async function capture(phase, frontend, backend, output, language) {
   try {
     const setup = await browser.newContext({ baseURL });
     await signIn(await setup.newPage(), fixtureURL);
+    await assertFreshMock(setup, phase);
     const storageState = await setup.storageState();
     await setup.close();
     for (const [device, viewport] of Object.entries(VIEWPORTS)) {
@@ -128,16 +157,14 @@ async function capture(phase, frontend, backend, output, language) {
           { language, colorScheme },
         );
         const page = await context.newPage();
+        const settled = trackRequests(page);
         await page.clock.setFixedTime(clock);
         for (const scenario of scenarios) {
           await page.goto(scenario.path);
           await expect(page.locator('[data-route-error]')).toHaveCount(0);
           await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
           await expect(page.getByRole('main')).toBeVisible();
-          await page.waitForLoadState('networkidle');
-          await page.evaluate(async () => {
-            await document.fonts.ready;
-          });
+          await settled();
           const path = join(root, [scenario.id, device, colorScheme, language, 'png'].join('.'));
           await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
           console.log(path);

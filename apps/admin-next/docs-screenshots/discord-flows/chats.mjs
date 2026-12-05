@@ -13,108 +13,111 @@ import {
   takeWrites,
   text,
   toasts,
+  withChannels,
 } from './kit.mjs';
 
 export const flows = {
   async chats(page) {
-    const chats = text.pages.chats;
-    await page.goto('/chats?host=discord');
-    await expect(page.getByRole('heading', { name: chats.allowlistTitle })).toBeVisible();
-    await still(page, 'chats', '1-list');
-    // Add a channel by its Snowflake: a string all the way, never read as a number.
-    await page.getByRole('button', { name: chats.addChat, exact: true }).first().click();
-    await page.getByLabel(chats.discordChatIdLabel).fill(SNOWFLAKE);
-    await pause(page);
-    await still(page, 'chats', '2-add-dialog');
-    await page.getByRole('button', { name: chats.saveChat, exact: true }).click();
-    await expect(page.getByText(SNOWFLAKE).first()).toBeVisible();
-    await pause(page, 1200);
-    await still(page, 'chats', '3-added');
+    await withChannels(page, [SNOWFLAKE], async () => {
+      const chats = text.pages.chats;
+      await page.goto('/chats?host=discord');
+      await expect(page.getByRole('heading', { name: chats.allowlistTitle })).toBeVisible();
+      await still(page, 'chats', '1-list');
+      // Add a channel by its Snowflake: a string all the way, never read as a number.
+      await page.getByRole('button', { name: chats.addChat, exact: true }).first().click();
+      await page.getByLabel(chats.discordChatIdLabel).fill(SNOWFLAKE);
+      await pause(page);
+      await still(page, 'chats', '2-add-dialog');
+      await page.getByRole('button', { name: chats.saveChat, exact: true }).click();
+      await expect(page.getByText(SNOWFLAKE).first()).toBeVisible();
+      await pause(page, 1200);
+      await still(page, 'chats', '3-added');
 
-    const row = chatRow(page, SNOWFLAKE);
-    // `at_only`: only an @mention opens a batch.
-    await row.getByRole('button', { name: chats.moreActions }).click();
-    await page.getByRole('menuitem', { name: chats.editActiveHours }).click();
-    await page.getByRole('radio', { name: chats.modeAtOnly }).check();
-    await pause(page);
-    await still(page, 'chats', '4-at-only');
-    await page.getByRole('button', { name: text.common.save, exact: true }).click();
-    await expect(page.getByRole('dialog')).toBeHidden();
-    await pause(page, 1200);
-    await still(page, 'chats', '5-at-only-saved');
+      const row = chatRow(page, SNOWFLAKE);
+      // `at_only`: only an @mention opens a batch.
+      await row.getByRole('button', { name: chats.moreActions }).click();
+      await page.getByRole('menuitem', { name: chats.editActiveHours }).click();
+      await page.getByRole('radio', { name: chats.modeAtOnly }).check();
+      await pause(page);
+      await still(page, 'chats', '4-at-only');
+      await page.getByRole('button', { name: text.common.save, exact: true }).click();
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await pause(page, 1200);
+      await still(page, 'chats', '5-at-only-saved');
 
-    // Group memory.
-    await row.getByRole('button', { name: chats.moreActions }).click();
-    await page.getByRole('menuitem', { name: chats.editGroupMemory }).click();
-    await page.getByLabel(chats.groupMemoryEnable).check();
-    await pause(page);
-    await still(page, 'chats', '6-group-memory');
-    await page.getByRole('button', { name: text.common.save, exact: true }).click();
-    await expect(page.getByRole('dialog')).toBeHidden();
-    await pause(page, 1200);
+      // Group memory.
+      await row.getByRole('button', { name: chats.moreActions }).click();
+      await page.getByRole('menuitem', { name: chats.editGroupMemory }).click();
+      await page.getByLabel(chats.groupMemoryEnable).check();
+      await pause(page);
+      await still(page, 'chats', '6-group-memory');
+      await page.getByRole('button', { name: text.common.save, exact: true }).click();
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await pause(page, 1200);
 
-    // Remove it again.
-    await row.getByRole('button', { name: chats.moreActions }).click();
-    await page.getByRole('menuitem', { name: chats.remove }).click();
-    await pause(page);
-    await still(page, 'chats', '7-remove-dialog');
-    await page.getByRole('button', { name: chats.removeConfirm, exact: true }).click();
-    await expect(page.getByText(SNOWFLAKE)).toHaveCount(0);
-    await pause(page, 1200);
-    await still(page, 'chats', '8-removed');
+      // Remove it again.
+      await row.getByRole('button', { name: chats.moreActions }).click();
+      await page.getByRole('menuitem', { name: chats.remove }).click();
+      await pause(page);
+      await still(page, 'chats', '7-remove-dialog');
+      await page.getByRole('button', { name: chats.removeConfirm, exact: true }).click();
+      await expect(page.getByText(SNOWFLAKE)).toHaveCount(0);
+      await pause(page, 1200);
+      await still(page, 'chats', '8-removed');
+    });
   },
 
   async 'chat-validation'(page) {
-    const chats = text.pages.chats;
-    await page.goto('/chats?host=discord');
-    await expect(page.getByRole('heading', { name: chats.allowlistTitle })).toBeVisible();
-    await page.getByRole('button', { name: chats.addChat, exact: true }).first().click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
-    const id = page.getByLabel(chats.discordChatIdLabel);
-    const saveChat = page.getByRole('button', { name: chats.saveChat, exact: true });
-    const tryId = async (value, step) => {
-      await id.fill(value);
-      await saveChat.click();
-      await pause(page, 650);
-      observe(`id ${JSON.stringify(value)}`, await dialog.getByRole('alert').allInnerTexts());
-      await still(page, 'chat-validation', step);
-    };
-    await tryId('12345', '1-short');
-    await tryId('11223344556677889a', '2-letters');
-    await tryId('11223344556677889900', '3-twenty-digits');
-    await tryId('9999999999999999999', '4-nineteen-nines');
-    await tryId('1122334455667788990', '5-duplicate');
-    // Cancel closes it without writing.
-    takeWrites();
-    await page.getByRole('button', { name: text.common.cancel, exact: true }).click();
-    await expect(dialog).toBeHidden();
-    observe('writes after cancel', takeWrites());
-    // A valid one, saved with a double click.
-    await page.getByRole('button', { name: chats.addChat, exact: true }).first().click();
-    await id.fill(SNOWFLAKE);
-    await pause(page, 500);
-    await saveChat.dblclick();
-    await expect(dialog).toBeHidden();
-    observe('writes after a double click on save', takeWrites());
-    await pause(page, 900);
-    observe('rows holding the new channel', await chatRows(page).filter({ hasText: SNOWFLAKE }).count());
-    await still(page, 'chat-validation', '6-added');
-    // Remove it with a double click on the confirm button.
-    const row = chatRow(page, SNOWFLAKE);
-    await row.getByRole('button', { name: chats.moreActions }).click();
-    await page.getByRole('menuitem', { name: chats.remove }).click();
-    await expect(page.getByRole('alertdialog')).toBeVisible();
-    await pause(page, 500);
-    takeWrites();
-    await page.getByRole('alertdialog').getByRole('button', { name: chats.removeConfirm, exact: true }).dblclick();
-    await pause(page, 700);
-    observe('writes after a double click on remove', takeWrites());
-    observe('toasts after a double click on remove', await toasts(page));
-    await still(page, 'chat-validation', '7-removed-twice');
-    await pause(page, 1500);
-    const left = await dropChannel(page, SNOWFLAKE);
-    observe('channel left over (404 = gone)', left);
+    await withChannels(page, [SNOWFLAKE], async () => {
+      const chats = text.pages.chats;
+      await page.goto('/chats?host=discord');
+      await expect(page.getByRole('heading', { name: chats.allowlistTitle })).toBeVisible();
+      await page.getByRole('button', { name: chats.addChat, exact: true }).first().click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      const id = page.getByLabel(chats.discordChatIdLabel);
+      const saveChat = page.getByRole('button', { name: chats.saveChat, exact: true });
+      const tryId = async (value, step) => {
+        await id.fill(value);
+        await saveChat.click();
+        await pause(page, 650);
+        observe(`id ${JSON.stringify(value)}`, await dialog.getByRole('alert').allInnerTexts());
+        await still(page, 'chat-validation', step);
+      };
+      await tryId('12345', '1-short');
+      await tryId('11223344556677889a', '2-letters');
+      await tryId('11223344556677889900', '3-twenty-digits');
+      await tryId('9999999999999999999', '4-nineteen-nines');
+      await tryId('1122334455667788990', '5-duplicate');
+      // Cancel closes it without writing.
+      takeWrites();
+      await page.getByRole('button', { name: text.common.cancel, exact: true }).click();
+      await expect(dialog).toBeHidden();
+      observe('writes after cancel', takeWrites());
+      // A valid one, saved with a double click.
+      await page.getByRole('button', { name: chats.addChat, exact: true }).first().click();
+      await id.fill(SNOWFLAKE);
+      await pause(page, 500);
+      await saveChat.dblclick();
+      await expect(dialog).toBeHidden();
+      observe('writes after a double click on save', takeWrites());
+      await pause(page, 900);
+      observe('rows holding the new channel', await chatRows(page).filter({ hasText: SNOWFLAKE }).count());
+      await still(page, 'chat-validation', '6-added');
+      // Remove it with a double click on the confirm button.
+      const row = chatRow(page, SNOWFLAKE);
+      await row.getByRole('button', { name: chats.moreActions }).click();
+      await page.getByRole('menuitem', { name: chats.remove }).click();
+      await expect(page.getByRole('alertdialog')).toBeVisible();
+      await pause(page, 500);
+      takeWrites();
+      await page.getByRole('alertdialog').getByRole('button', { name: chats.removeConfirm, exact: true }).dblclick();
+      await pause(page, 700);
+      observe('writes after a double click on remove', takeWrites());
+      observe('toasts after a double click on remove', await toasts(page));
+      await still(page, 'chat-validation', '7-removed-twice');
+      await pause(page, 1500);
+    });
   },
 
   async 'chat-hours'(page) {

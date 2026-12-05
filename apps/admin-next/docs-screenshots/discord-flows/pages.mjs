@@ -1,9 +1,22 @@
 /** The pages that list or show a Discord channel's data, and the forms that name a platform. */
-import { baseURL, expect, hook, observe, pause, still, text, toasts, visitLists } from './kit.mjs';
+import {
+  baseURL,
+  discordIds,
+  expect,
+  GENERAL,
+  hook,
+  observe,
+  pause,
+  settled,
+  still,
+  text,
+  toasts,
+  visitLists,
+} from './kit.mjs';
 
 export const flows = {
   async 'lists-discord'(page) {
-    await visitLists(page, [
+    await visitLists(page, 'lists-discord', [
       ['messages', '/messages?host=discord'],
       ['contexts', '/contexts?host=discord'],
       ['memories', '/memories?host=discord'],
@@ -12,7 +25,7 @@ export const flows = {
   },
 
   async 'lists-discord-more'(page) {
-    await visitLists(page, [
+    await visitLists(page, 'lists-discord-more', [
       ['alarms', '/alarms?host=discord'],
       ['recurring-alarms', '/recurring-alarms?host=discord'],
       ['invocations', '/invocations?host=discord'],
@@ -23,7 +36,6 @@ export const flows = {
   async 'host-filter'(page) {
     const host = text.layout.business.host;
     const chatLabel = text.layout.business.chat;
-    const GENERAL = '1122334455667788990';
     const options = (page) =>
       page
         .locator('datalist option')
@@ -45,19 +57,35 @@ export const flows = {
       await pause(page, 1100);
       await still(page, 'host-filter', `${path.slice(1)}-2-applied`);
     }
-    // "All" on the invocations list with a Discord channel's id: the id is read as a Telegram chat.
+    // "All" on the invocations list with an id both platforms have (the seed's Telegram twin has the
+    // channel's digits): the id alone cannot say whose it is, so the field refuses it until a platform
+    // is named, either in the platform box or by choosing the suggestion that carries it.
     await page.getByLabel(host).selectOption({ label: text.layout.business.all });
     await pause(page, 600);
     const chat = page.getByRole('combobox', { name: chatLabel });
     await chat.fill(GENERAL);
-    await chat.press('Enter');
-    await pause(page, 1100);
     observe(
-      'invocations, all platforms, the channel id',
+      'all platforms, the shared id: browser validation message',
+      await chat.evaluate((el) => el.validationMessage),
+    );
+    await chat.press('Enter');
+    await settled(page);
+    observe('all platforms, the shared id: address after Enter', page.url().replace(baseURL, ''));
+    observe('all platforms: suggestions', await options(page));
+    await still(page, 'host-filter', 'invocations-3-ambiguous');
+    // Choosing the Discord suggestion sets the platform and the chat together.
+    await chat.fill(`discord:${GENERAL}`);
+    observe('after typing the Discord suggestion: platform box, chat box', [
+      await page.getByLabel(host).inputValue(),
+      await chat.inputValue(),
+    ]);
+    await chat.press('Enter');
+    await settled(page);
+    observe(
+      'invocations of the Discord channel',
       (await page.getByRole('row').allInnerTexts()).slice(1).map((row) => row.replace(/\s+/g, ' ').slice(0, 50)),
     );
-    observe('invocations, all platforms: suggestions', await options(page));
-    await still(page, 'host-filter', 'invocations-3-all');
+    await still(page, 'host-filter', 'invocations-4-discord-choice');
   },
 
   async 'memo-discord'(page) {
@@ -85,8 +113,10 @@ export const flows = {
       await expect(dialog).toBeHidden();
       await pause(page, 900);
       observe('toasts after create', await toasts(page));
+      // The Memories page follows a new memo to its platform, so the list is Discord's by now.
+      observe('address after create', page.url().replace(baseURL, ''));
       observe(
-        'the list still on Telegram shows the new memo',
+        'the list now shown holds the new memo',
         (await page.getByRole('row').allInnerTexts()).some((row) => row.includes('QA memo')),
       );
       await still(page, 'memo-discord', '5-created');
@@ -106,10 +136,13 @@ export const flows = {
       const left = await page.evaluate(async () => {
         const list = await (await fetch('/api/memories?host=discord')).json();
         const mine = list.items.filter((item) => item.summary === 'QA memo for the releases channel');
-        await Promise.all(mine.map((item) => fetch(`/api/memories/${item.id}`, { method: 'DELETE' })));
-        return mine.length;
+        const statuses = await Promise.all(
+          mine.map(async (item) => (await fetch(`/api/memories/${item.id}`, { method: 'DELETE' })).status),
+        );
+        return { found: mine.length, statuses };
       });
-      observe('memos removed by the cleanup (0 = the flow deleted it itself)', left);
+      // `found: 0` means the flow deleted it itself; any status but 200 or 204 is a memo left behind.
+      observe('memos removed by the cleanup', left);
     }
   },
 
@@ -156,6 +189,7 @@ export const flows = {
           .replaceAll('"chat_title":"general"', `"chat_title":"${LONG}"`),
       });
     });
+    const ids = await discordIds(page);
     const stops = [
       ['overview', '/'],
       ['chats', '/chats?host=discord'],
@@ -165,14 +199,14 @@ export const flows = {
       ['group-memories', '/group-memories?host=discord'],
       ['alarms', '/alarms?host=discord'],
       ['invocations', '/invocations?host=discord'],
-      ['message-detail', '/messages/6128'],
+      ['message-detail', `/messages/${ids.message}`],
       ['dictionary', '/dictionary?host=discord&chat=1122334455667788990'],
     ];
     for (const [name, path] of stops) {
       await page.goto(path);
       await expect(page.getByRole('main')).toBeVisible();
       await expect(page.locator('[data-route-error]')).toHaveCount(0);
-      await pause(page, 1000);
+      await settled(page);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
@@ -183,16 +217,17 @@ export const flows = {
   },
 
   async 'details-discord'(page) {
+    const ids = await discordIds(page);
     const stops = [
-      ['message', '/messages/6128'],
+      ['message', `/messages/${ids.message}`],
       ['invocation', '/invocations/31002'],
-      ['context', '/contexts/2126'],
+      ['context', `/contexts/${ids.context}`],
     ];
     for (const [name, path] of stops) {
       await page.goto(path);
       await expect(page.getByRole('main')).toBeVisible();
       await expect(page.locator('[data-route-error]')).toHaveCount(0);
-      await pause(page, 1200);
+      await settled(page);
       const lines = (await page.getByRole('main').innerText()).split('\n').map((line) => line.trim());
       // Every line that names Telegram or a Topic on a page about a Discord channel.
       observe(
@@ -249,10 +284,12 @@ export const flows = {
       const left = await page.evaluate(async () => {
         const list = await (await fetch('/api/recurring-alarms?limit=100')).json();
         const mine = list.items.filter((item) => item.title === 'QA weekly digest');
-        await Promise.all(mine.map((item) => fetch(`/api/recurring-alarms/${item.id}`, { method: 'DELETE' })));
-        return mine.length;
+        const statuses = await Promise.all(
+          mine.map(async (item) => (await fetch(`/api/recurring-alarms/${item.id}`, { method: 'DELETE' })).status),
+        );
+        return { found: mine.length, statuses };
       });
-      observe('alarms removed by the cleanup', left);
+      observe('alarms removed by the cleanup (a status but 200 or 204 is one left behind)', left);
     }
   },
 
@@ -272,7 +309,7 @@ export const flows = {
       await page.goto(path);
       await expect(page.getByRole('main')).toBeVisible();
       await expect(page.locator('[data-route-error]')).toHaveCount(0);
-      await pause(page, 1200);
+      await settled(page);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );

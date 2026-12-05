@@ -1,5 +1,57 @@
 /** The connection page: saving and clearing the token, every connection state, the bucket timing. */
-import { expect, hook, observe, pause, still, takeWrites, text, toasts } from './kit.mjs';
+import { expect, hook, observe, pause, restoreSeededConnection, still, takeWrites, text, toasts } from './kit.mjs';
+
+/** Letters, 301, a ceiling below the window, discard, a valid save and a reload. */
+async function bucketTiming(page) {
+  const copy = text.pages.telegram;
+  await hook('discord-connection', { status: 'connected' });
+  await page.goto('/discord');
+  await expect(page.getByRole('heading', { name: text.pages.discord.title })).toBeVisible();
+  const window = page.getByLabel(copy.bucketFields.window.label);
+  const max = page.getByLabel(copy.bucketFields.max.label);
+  const bump = page.getByLabel(copy.bucketFields.bump.label);
+  const save = page.getByRole('button', { name: copy.bucketSave, exact: true });
+  const discard = page.getByRole('button', { name: copy.bucketDiscard, exact: true });
+  await window.scrollIntoViewIfNeeded();
+  await pause(page);
+  await still(page, 'bucket-timing', '1-start');
+  const fill = async (values) => {
+    await window.fill(values[0]);
+    await max.fill(values[1]);
+    await bump.fill(values[2]);
+    await pause(page, 500);
+  };
+  await fill(['abc', '60', '5']);
+  observe('letters: save disabled', await save.isDisabled());
+  await still(page, 'bucket-timing', '2-letters');
+  await fill(['15', '301', '5']);
+  observe('301: save disabled', await save.isDisabled());
+  await still(page, 'bucket-timing', '3-301');
+  await fill(['30', '20', '5']);
+  observe('max below min: save disabled', await save.isDisabled());
+  await still(page, 'bucket-timing', '4-max-below-min');
+  await discard.click();
+  await pause(page, 500);
+  observe('after discard', [await window.inputValue(), await max.inputValue(), await bump.inputValue()]);
+  await still(page, 'bucket-timing', '5-discarded');
+  await fill(['20', '90', '3']);
+  takeWrites();
+  await save.click();
+  await pause(page, 900);
+  observe('writes after a valid save', takeWrites());
+  observe('toasts after a valid save', await toasts(page));
+  await still(page, 'bucket-timing', '6-saved');
+  await page.reload();
+  await window.scrollIntoViewIfNeeded();
+  await pause(page);
+  observe('after a reload', [await window.inputValue(), await max.inputValue(), await bump.inputValue()]);
+  await still(page, 'bucket-timing', '7-reloaded');
+  // Put the seeded timing back.
+  await fill(['15', '60', '5']);
+  await save.click();
+  await pause(page, 900);
+  await still(page, 'bucket-timing', '8-restored');
+}
 
 export const flows = {
   async token(page) {
@@ -27,6 +79,7 @@ export const flows = {
     await still(page, 'token', '5-cleared');
     // Clearing twice is fine: the clear button is disabled once there is no token.
     await expect(page.getByRole('button', { name: copy.clear, exact: true })).toBeDisabled();
+    await restoreSeededConnection(page);
   },
 
   async statuses(page) {
@@ -82,10 +135,11 @@ export const flows = {
     await still(page, 'token-edge', '2-bad-name');
     // A token far past any real one.
     await name.fill('discord');
-    await token.fill('A'.repeat(20000));
+    // Past the 4096 characters the token check allows, inside the 8 KiB body the server reads at all.
+    await token.fill('A'.repeat(4200));
     await save.click();
     await pause(page, 900);
-    observe('toasts after a 20000 character token', await toasts(page));
+    observe('toasts after a 4200 character token', await toasts(page));
     await still(page, 'token-edge', '3-huge-token');
     // A long one the server takes.
     await token.fill('B'.repeat(1500));
@@ -116,22 +170,20 @@ export const flows = {
     observe('toasts after a double click on the clear confirm', await toasts(page));
     await still(page, 'token-edge', '7-clear-twice');
     await pause(page, 1500);
+    await restoreSeededConnection(page);
   },
 
   /**
    * What the Message Content Intent guide asks for: "save the token below again". With a token
-   * already configured, what does the form offer for that?
+   * already configured, the form offers the entry in use for that, and the save is enabled for it only
+   * while the connection is a configuration error (it is the retry).
    */
   async 'intent-resave'(page) {
     const copy = text.pages.discord;
     await hook('discord-connection', { status: 'connected' });
     await page.goto('/discord');
     await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
-    await page.locator('#discord-token-source').selectOption('entry');
-    await page.locator('#discord-token-entry').selectOption('e2e-discord');
-    await page.getByRole('button', { name: copy.save, exact: true }).click();
-    await expect(page.getByText(copy.saved)).toBeVisible();
-    await pause(page, 1000);
+    // The seed already references the e2e-discord entry, and saving it while connected is nothing to do.
     await hook('discord-connection', { status: 'config_error', reason: 'intent_missing' });
     await page.goto('/discord');
     await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
@@ -150,62 +202,33 @@ export const flows = {
       await page.locator('#discord-token-entry').inputValue(),
     );
     await still(page, 'intent-resave', '2-entry-mode');
-    // Put it back: clear the token, connection healthy again.
-    await page.getByRole('button', { name: copy.clear, exact: true }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: copy.clearConfirm, exact: true }).click();
-    await expect(page.getByText(copy.cleared)).toBeVisible();
+    // The entry in use is the retry: the guide says "save again", and the save is enabled for exactly
+    // that while the connection is a configuration error.
+    const save = page.getByRole('button', { name: copy.save, exact: true });
+    observe('save enabled with the entry in use selected', await save.isEnabled());
+    takeWrites();
+    await save.click();
+    await expect(page.getByText(copy.saved)).toBeVisible();
+    await pause(page, 900);
+    observe('writes after the retry', takeWrites());
+    await still(page, 'intent-resave', '3-retried');
+    // With the connection healthy the same save is nothing to do, and the button says so.
     await hook('discord-connection', { status: 'connected' });
-    await pause(page, 1000);
+    await page.goto('/discord');
+    await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
+    await page.locator('#discord-token-source').selectOption('entry');
+    await pause(page, 700);
+    observe('save enabled with the entry in use while connected', await save.isEnabled());
+    await still(page, 'intent-resave', '4-connected');
+    await restoreSeededConnection(page);
   },
 
   async 'bucket-timing'(page) {
-    const copy = text.pages.telegram;
-    await hook('discord-connection', { status: 'connected' });
-    await page.goto('/discord');
-    await expect(page.getByRole('heading', { name: text.pages.discord.title })).toBeVisible();
-    const window = page.getByLabel(copy.bucketFields.window.label);
-    const max = page.getByLabel(copy.bucketFields.max.label);
-    const bump = page.getByLabel(copy.bucketFields.bump.label);
-    const save = page.getByRole('button', { name: copy.bucketSave, exact: true });
-    const discard = page.getByRole('button', { name: copy.bucketDiscard, exact: true });
-    await window.scrollIntoViewIfNeeded();
-    await pause(page);
-    await still(page, 'bucket-timing', '1-start');
-    const fill = async (values) => {
-      await window.fill(values[0]);
-      await max.fill(values[1]);
-      await bump.fill(values[2]);
-      await pause(page, 500);
-    };
-    await fill(['abc', '60', '5']);
-    observe('letters: save disabled', await save.isDisabled());
-    await still(page, 'bucket-timing', '2-letters');
-    await fill(['15', '301', '5']);
-    observe('301: save disabled', await save.isDisabled());
-    await still(page, 'bucket-timing', '3-301');
-    await fill(['30', '20', '5']);
-    observe('max below min: save disabled', await save.isDisabled());
-    await still(page, 'bucket-timing', '4-max-below-min');
-    await discard.click();
-    await pause(page, 500);
-    observe('after discard', [await window.inputValue(), await max.inputValue(), await bump.inputValue()]);
-    await still(page, 'bucket-timing', '5-discarded');
-    await fill(['20', '90', '3']);
-    takeWrites();
-    await save.click();
-    await pause(page, 900);
-    observe('writes after a valid save', takeWrites());
-    observe('toasts after a valid save', await toasts(page));
-    await still(page, 'bucket-timing', '6-saved');
-    await page.reload();
-    await window.scrollIntoViewIfNeeded();
-    await pause(page);
-    observe('after a reload', [await window.inputValue(), await max.inputValue(), await bump.inputValue()]);
-    await still(page, 'bucket-timing', '7-reloaded');
-    // Put the seeded timing back.
-    await fill(['15', '60', '5']);
-    await save.click();
-    await pause(page, 900);
-    await still(page, 'bucket-timing', '8-restored');
+    // Whatever step it stops at, the seeded timing goes back: later flows and captures read it.
+    try {
+      await bucketTiming(page);
+    } finally {
+      await restoreSeededConnection(page);
+    }
   },
 };

@@ -35,7 +35,7 @@
  * Files go to `<output>/flows/<flow>.webm` and `<output>/flows/<flow>.<step>.png`. The script only
  * talks to the two loopback origins and never touches the checkout.
  */
-import { mkdir, readdir, rename } from 'node:fs/promises';
+import { mkdir, rename } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 import { flows as chatFlows } from './discord-flows/chats.mjs';
 import { flows as connectionFlows } from './discord-flows/connection.mjs';
@@ -52,6 +52,7 @@ import {
   stem,
   viewport,
   wanted,
+  watch,
 } from './discord-flows/kit.mjs';
 import { flows as pageFlows } from './discord-flows/pages.mjs';
 
@@ -92,6 +93,7 @@ try {
       { language, colorScheme },
     );
     const page = await context.newPage();
+    watch(page);
     const problems = [];
     state.writes = [];
     notes.length = 0;
@@ -115,10 +117,17 @@ try {
       await page.screenshot({ path: join(output, `${stem(name)}.failure.png`) }).catch(() => undefined);
       process.exitCode = 1;
     } finally {
+      const recording = page.video();
       await context.close();
-      const [video] = await readdir(videoDir);
-      if (video !== undefined) {
-        await rename(join(videoDir, video), join(output, `${stem(name)}.webm`));
+      // The file this page recorded, not whatever a reused video folder happens to list first; a
+      // recording that cannot be moved is reported and never ends the remaining flows.
+      try {
+        const recorded = await recording?.path();
+        if (recorded !== undefined) {
+          await rename(recorded, join(output, `${stem(name)}.webm`));
+        }
+      } catch (error) {
+        console.log(`  ${stem(name)} recording not saved: ${error instanceof Error ? error.message : String(error)}`);
       }
       for (const note of notes) {
         console.log(`  note ${note}`);
