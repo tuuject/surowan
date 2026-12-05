@@ -5,7 +5,7 @@ description: Bring the persona you tested to Telegram — create the bot, store 
 
 # Your first bot
 
-This page connects the persona you tested to the real platform. Telegram is currently the only real platform.
+This page connects the persona you tested to Telegram. To connect Discord instead, follow [Discord configuration](../configuration/discord.md).
 
 **Prerequisite**: the panel signs in, the Agent model replies, and the persona is saved. You do not have to have used the Playground, but the model has to work — see [Connect and switch models](models.md).
 

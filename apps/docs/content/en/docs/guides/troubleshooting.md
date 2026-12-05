@@ -161,6 +161,19 @@ A failure never loses messages: the lane returns to idle with a backoff and retr
 
 **Deprecated fields** have no effect at all. `check-config` lists their paths in `warnings` and the Warnings page reports `config_fields_deprecated`. To clean up: `agent.memory_ttl_warning_days`, `agent.send_empty_text_fallback_enabled` (use `agent.send_empty_text_strategy: "random_text"` instead), `vision.background_sticker_concurrency`, and `mcp.servers[].required`.
 
+## Discord: connection and silence
+
+The panel's **Discord** page and Overview show the connection state, and the Warnings page raises `discord_network_error` or `discord_config_error` while it is bad. Handle it by state:
+
+- **Config error, `intent_missing`**: the Message Content intent is off. Switch it on under **Bot → Privileged Gateway Intents** in the Developer Portal, then save the token again on the **Discord** page.
+- **Config error, `unauthorized`**: Discord rejected the token. Reset it in the Developer Portal and save the new one.
+- **Config error, `token_unreadable`**: the SecretRef the token names gave no value; handle it as under "A secret cannot be read" above.
+- **Network error**: Discord is unreachable; the bot retries on its own.
+- **Connected but silent**: check in order that the channel ID is written as a string in `discord.chats`; that the bot has View Channel, Send Messages and Read Message History there; with `at_only` on, that the message @-mentions the bot; and, if only commands are missing, that the application's Interactions Endpoint URL is empty. `doctor` reports the application, the Message Content intent and these hints.
+- With one token on two instances, both answer; Discord reports no conflict.
+
+Command replies and their troubleshooting are in [Discord commands](../developer/discord-commands.md).
+
 ## The bot is silent
 
 Work through this in order and stop when one step explains it:

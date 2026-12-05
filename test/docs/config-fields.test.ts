@@ -2,7 +2,13 @@ import { expect, test } from 'vitest';
 import { GROUP_MEMORY_DEFAULT_IDLE_MINUTES } from '../../src/context/group-memory/index.ts';
 import { renderConfigFieldPages } from '../../scripts/docs/config-fields/index.ts';
 import { DEPRECATED_CONFIG_FIELDS } from '../../src/platform/config/deprecated.ts';
-import { AGENT_DEFAULTS, TELEGRAM_DEFAULTS, VISION_DEFAULTS } from '../../src/platform/config/resolve.ts';
+import {
+  AGENT_DEFAULTS,
+  BUCKET_TIMING_DEFAULTS,
+  DISCORD_DEFAULTS,
+  TELEGRAM_DEFAULTS,
+  VISION_DEFAULTS,
+} from '../../src/platform/config/resolve.ts';
 import { DECISION_GATE_DEFAULTS } from '../../src/platform/decision-gate.ts';
 import { DOC_READ_MAX_BYTES } from '../../src/platform/doc-spaces.ts';
 import { MODELS_DEV_URL } from '../../src/platform/models-dev.ts';
@@ -130,6 +136,31 @@ test('a runtime default on a required field names the absent ancestor', () => {
     const botMessages = entry(telegram, '### `telegram.process_bot_messages`');
     expect(botMessages, lang).toContain(absent);
     expect(botMessages, lang).not.toContain(omitted);
+  }
+});
+
+test('the discord section publishes its own runtime defaults, never the telegram ones', () => {
+  // `discord` is a section of its own: its required fields name `discord` as the
+  // absent ancestor, and the ceiling follows `discord.bucket_window_seconds`.
+  for (const lang of LOCALES) {
+    const discord = page(lang, 'configuration/fields-discord.md');
+    const absent = lang === 'zh' ? '整个 `discord` 段缺失时' : 'when the whole `discord` section is absent';
+    const window = entry(discord, '### `discord.bucket_window_seconds`');
+    expect(window, lang).toContain(absent);
+    expect(window, lang).toContain(String(DISCORD_DEFAULTS.bucket_window_seconds));
+    const botMessages = entry(discord, '### `discord.process_bot_messages`');
+    expect(botMessages, lang).toContain(absent);
+    const ceiling = entry(discord, '### `discord.bucket_max_seconds`');
+    expect(ceiling, lang).toContain('`discord.bucket_window_seconds`');
+    expect(ceiling, lang).not.toContain('telegram');
+    expect(entry(discord, '### `discord.bucket_bump_seconds`'), lang).toContain(
+      `\`${BUCKET_TIMING_DEFAULTS.bucket_bump_seconds}\``,
+    );
+    expect(discord, lang).toContain(`\`${DEFAULT_ATTENTION_WINDOW_SECONDS}\``);
+    expect(discord, lang).toContain(`\`${GROUP_MEMORY_DEFAULT_IDLE_MINUTES}\``);
+    // The Telegram page keeps its own wording for the same fields.
+    const telegram = page(lang, 'configuration/fields-telegram.md');
+    expect(entry(telegram, '### `telegram.bucket_max_seconds`'), lang).toContain('`telegram.bucket_window_seconds`');
   }
 });
 

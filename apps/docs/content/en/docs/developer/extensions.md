@@ -127,7 +127,7 @@ The code is already decoupled by `HostKind` (`telegram` and `playground` today),
 - `src/ingress/intake/` is the host-neutral intake and message-batch path; `src/ingress/telegram-ingestion/` and `src/ingress/playground.ts` are each host's own edge.
 - Three boundary tests hold the line: `test/im/host-literals.test.ts` (no host literal in core), `test/config/host-projection-boundary.test.ts` (no `config.telegram` read in core) and `test/im/transport-imports.test.ts` (`grammy` only inside a host boundary).
 
-Adding a host is a **source-level** change: a new `HostKind`, a new `HostExecutionProfile`, the configuration projection, the edge intake, the adapter, and any host-specific prompt wording. There is no third-party host plugin mechanism and no stable host extension API; this project serves Telegram and the local Playground only.
+Adding a host is a **source-level** change: a new `HostKind`, a new `HostExecutionProfile`, the configuration projection, the edge intake, the adapter, and any host-specific prompt wording. There is no third-party host plugin mechanism and no stable host extension API; this project serves Telegram, Discord and the local Playground only.
 
 ## What does not exist
 

@@ -3,6 +3,7 @@
   { "type": "file", "name": "lifecycle", "label": "生命周期" },
   { "type": "file", "name": "secrets", "label": "密钥与路径" },
   { "type": "file", "name": "telegram", "label": "Telegram" },
+  { "type": "file", "name": "discord", "label": "Discord" },
   { "type": "file", "name": "providers", "label": "Provider 与模型" },
   { "type": "file", "name": "models-dev", "label": "模型元数据" },
   { "type": "file", "name": "agent", "label": "Agent" },

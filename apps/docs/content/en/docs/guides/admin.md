@@ -32,21 +32,22 @@ Every `admin.*` field needs a restart; their types and defaults are in the [`adm
 
 ## 2. The task map
 
-The navigation has seven groups and thirty-two pages. Find yours by the job:
+The navigation has eight groups and thirty-four pages. Find yours by the job:
 
 | Group | Pages | What it is for |
 | --- | --- | --- |
 | **Monitor** | Overview, Warnings | Run volume, online state and what needs attention |
-| **Activity** | Tool sessions, Reviews, Contexts, Messages, Playground | Follow one run, annotate what went wrong, read raw messages |
+| **Activity** | Tool sessions, Reviews, Contexts, Messages, Playground, Mouthpiece | Follow one run, annotate what went wrong, read raw messages |
 | **Agent data** | Memories, Group memory, Dictionary, Alarms, Recurring alarms | What the bot remembers and when it acts on a schedule |
 | **Media** | Image generation, Image generations, Image assets, Image settings | The generation workbench, history, reference assets and switches |
 | **Agent setup** | Models, Providers, Prompts, Harness tuning, Entry gate, MCP servers, Web search | Which model it uses, what it says, what it may spend |
 | **Telegram** | Telegram, Chats, Bot admins, Bot sticker sets | Connect Telegram and bound where it acts |
+| **Discord** | Discord, Channels | Connect Discord and bound where it acts (Channels is the Chats list filtered to Discord) |
 | **System** | API keys, Keychain, Developer, Settings, Panel preferences | Credentials, debug switches and this browser's display settings |
 
 Day to day, **Overview**, **Tool sessions**, **Chats** and **Settings** carry most of the work; the rest is by need.
 
-![The Overview page and the seven navigation groups](__DOCS_BASE__/screenshots/admin/navigation.en.light.png)
+![The Overview page and the navigation groups](__DOCS_BASE__/screenshots/admin/navigation.en.light.png)
 
 ## 3. Remote access
 

@@ -9,6 +9,8 @@ description: 按会话设置允许范围、模型、附加指令、时区、忽�
 
 Chat 与 Forum Topic 是两个层次。Topic 继承所属 Chat 的全部设置（模型、参与策略、MCP 绑定都一样），但**对话上下文按 Chat + Topic 分开**。所以同一个群里不同话题的聊天互不可见，设置却改一处就一起变。`telegram.chats[]` 每一项允许写哪些字段、各自的类型与默认值，见 [`telegram` 字段参考](../configuration/fields-telegram.md)。
 
+Discord 频道的思路相同，但写在 `discord.chats[]` 里：频道 ID 是字符串，频道没有 Topic，也没有 `/ask`、主动回复与入场闸门，对应的参与开关是 `at_only`。字段与限制见 [Discord 配置](../configuration/discord.md)。
+
 ## 允许范围：哪些会话会被处理
 
 - 会话必须在 `telegram.chats` 里。即使 Telegram 已经把消息投给 Bot，不在名单里的会话也不会被处理。

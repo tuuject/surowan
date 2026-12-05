@@ -5,15 +5,15 @@ description: 塑料碗适合谁、第一次按什么顺序做，以及已经在�
 
 # 从这里开始
 
-塑料碗 Harness（Surowan Harness）是一套人设无关的 Harness 服务端。一个部署实例连接一个 Telegram Bot，把短时间内的消息攒成一批，连同之前的对话上下文交给你选择的模型，由模型决定这一批值不值得开口。Bot 是谁、用什么语气、在哪些群里活跃，都写在人格 Prompt 与配置里，产品本身不预设角色。
+塑料碗 Harness（Surowan Harness）是一套人设无关的 Harness 服务端。一个部署实例最多连接一只 Telegram Bot 和一只 Discord Bot，把短时间内的消息攒成一批，连同之前的对话上下文交给你选择的模型，由模型决定这一批值不值得开口。Bot 是谁、用什么语气、在哪些群里活跃，都写在人格 Prompt 与配置里，产品本身不预设角色。
 
 ## 适合谁
 
-- 想在自己的机器上跑一只 Telegram Bot，用自己的模型 API Key、自己承担费用的人。
+- 想在自己的机器上跑一只 Telegram 或 Discord Bot，用自己的模型 API Key、自己承担费用的人。
 - 想亲手写人格、按群微调行为，而不是从角色卡里挑一个的人。
 - 愿意读配置、偶尔看审计与日志的人。日常操作大部分能在管理面板完成，但第一次部署仍需要一次服务器 shell。
 
-真实平台目前只有 Telegram。不接 Telegram 时，管理面板与内置的虚拟群聊仍然可用。
+真实平台目前有 Telegram 与 Discord，各自可选，也可以同时接。两个都不接时，管理面板与内置的虚拟群聊仍然可用。Discord 的接法见 [Discord 配置](../configuration/discord.md)。
 
 ## 三条路
 
@@ -28,7 +28,7 @@ description: 塑料碗适合谁、第一次按什么顺序做，以及已经在�
 1. 安装并登录面板，见[安装与首次登录](installation.md)。
 2. 接入一个能正常回复的 Agent 模型，见[接入和更换模型](models.md)。
 3. 写一份人格，先在虚拟群聊里试，见[你的第一个人设](first-persona.md)。
-4. 接上 Telegram，在真实群里验证，见[你的第一只 Bot](first-bot.md)。
+4. 接上 Telegram，在真实群里验证，见[你的第一只 Bot](first-bot.md)；要接 Discord，见 [Discord 配置](../configuration/discord.md)。
 
 前两步不能省。没有可用的 Agent 模型，Bot 收到消息也不会开始运行。
 
@@ -40,8 +40,8 @@ description: 塑料碗适合谁、第一次按什么顺序做，以及已经在�
 
 | 概念 | 一句话 |
 | --- | --- |
-| 实例 | 一次部署：进程、配置文件和 data 目录。一个实例只连接一个 Telegram Bot。 |
-| Bot | 你在 Telegram 里对话的那个账号。Token 可以先不填，那时只跑管理面板与虚拟群聊。 |
+| 实例 | 一次部署：进程、配置文件和 data 目录。一个实例最多连接一只 Telegram Bot 和一只 Discord Bot。 |
+| Bot | 你在 Telegram 或 Discord 里对话的那个账号。Token 可以先不填，那时只跑管理面板与虚拟群聊。 |
 | 人格 | 全局人格文件，加上每个 Chat 的附加指令。它决定身份和语气，不授予任何权限。 |
 | 供应商与模型 | 供应商是连接方式与密钥，模型是显式启用的条目。有三项工作角色：主模型、图片识别、工具模型。 |
 | 密钥 | 存在 `key.json`（Keychain）里的命名条目；配置文件只写 `{ "jar": "名字" }` 这样的引用。 |

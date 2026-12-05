@@ -127,7 +127,7 @@ Skill 与能力的文案都只有英文源码，没有本地化版本，模型�
 - `src/ingress/intake/` 是宿主中立的入库与消息批次路径，`src/ingress/telegram-ingestion/` 与 `src/ingress/playground.ts` 是各自宿主的边缘。
 - 三条边界测试钉住这条线：`test/im/host-literals.test.ts`（core 不出现宿主字面量）、`test/config/host-projection-boundary.test.ts`（core 不读 `config.telegram`）、`test/im/transport-imports.test.ts`（`grammy` 只出现在宿主边界）。
 
-新增宿主是**源码级**改动，新的 `HostKind`、新的 `HostExecutionProfile`、配置投影、边缘入库、适配器与宿主相关的提示措辞一处都不能少。没有第三方宿主插件机制，也不提供稳定的宿主扩展 API，本项目目前只服务 Telegram 与本地 Playground。
+新增宿主是**源码级**改动，新的 `HostKind`、新的 `HostExecutionProfile`、配置投影、边缘入库、适配器与宿主相关的提示措辞一处都不能少。没有第三方宿主插件机制，也不提供稳定的宿主扩展 API，本项目目前服务 Telegram、Discord 与本地 Playground。
 
 ## 不存在的东西
 
