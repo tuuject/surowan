@@ -99,6 +99,47 @@ test('an album is one message with every picture attached and takes one number',
   await chain.closeChain();
 });
 
+test('a generated picture named without an extension goes out with the extension of its type', async () => {
+  // The image service names an output after its model and leaves the extension off. Discord shows an
+  // attachment inline only by its file name, so without one the picture arrives as a bare download.
+  const png = await pictureBytes();
+  const webp = new Uint8Array(await sharp(png).webp().toBuffer());
+  const chain = await openChain(
+    {},
+    {
+      core: {
+        imageGeneration: generation([
+          { bytes: png, fileName: 'Google: Nano Banana 2.1 输出 1' },
+          { bytes: webp, fileName: 'Google: Nano Banana 2.1 输出 2', mime: 'image/webp' },
+        ]),
+      },
+    },
+  );
+  const invocationId = await chainWithInvocation(chain);
+
+  await chain.run(invocationId, [
+    sendCall({ kind: 'image', image_generation_id: GENERATION, text: 'two pictures' }),
+    sendCall({ kind: 'file', image_generation_id: GENERATION }),
+    finish(),
+  ]);
+
+  expect(chain.rest.sent.map((request) => request.files.map((file) => [file.name, file.contentType]))).toEqual([
+    [
+      ['Google: Nano Banana 2.1 输出 1.png', 'image/png'],
+      ['Google: Nano Banana 2.1 输出 2.webp', 'image/webp'],
+    ],
+    [
+      ['Google: Nano Banana 2.1 输出 1.png', 'image/png'],
+      ['Google: Nano Banana 2.1 输出 2.webp', 'image/webp'],
+    ],
+  ]);
+  expect(hostSendRows(chain)).toEqual([
+    { kind: 'image', state: 'success', messageNo: 2n, code: null },
+    { kind: 'file', state: 'success', messageNo: 3n, code: null },
+  ]);
+  await chain.closeChain();
+});
+
 test('a file send is one message carrying its documents, and records no picture', async () => {
   const bytes = await pictureBytes();
   const chain = await openChain({}, { core: { imageGeneration: generation([{ bytes }, { bytes }]) } });

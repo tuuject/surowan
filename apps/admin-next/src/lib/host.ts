@@ -94,9 +94,12 @@ export const CHAT_ID_PATTERNS: Record<ChatHost, string> = {
 };
 
 export function chatIdValid(host: ChatHost, value: string): boolean {
-  return host === 'discord'
-    ? /^[1-9][0-9]{16,18}$/.test(value) && BigInt(value) <= 9223372036854775807n
-    : /^-?\d{1,19}$/.test(value);
+  return host === 'discord' ? snowflakeValid(value) : /^-?\d{1,19}$/.test(value);
+}
+
+/** A Discord id of any kind (channel, user): 17 to 19 digits inside the signed 64-bit range, kept as a string. */
+export function snowflakeValid(value: string): boolean {
+  return /^[1-9][0-9]{16,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
 }
 
 /**

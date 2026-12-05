@@ -10,11 +10,15 @@ type NavKey = keyof typeof layoutEn.nav;
 /**
  * First-level path segments share their label with the sidebar entry for the
  * same destination (one name per place, per language). Deeper segments fall
- * back to slug title-casing unless the route has an explicit label.
+ * back to slug title-casing unless the route has an explicit label. A row told
+ * apart by its search (Discord's channel list on `/chats`) does not name the
+ * plain path, or the Telegram page would take the Discord row's name.
  */
 const SEGMENT_TO_NAV: Partial<Record<string, NavKey>> = Object.fromEntries(
   NAV_GROUPS.flatMap((group) =>
-    group.items.flatMap((item) => (item.to === '/' ? [] : [[item.to.slice(1), item.titleKey]])),
+    group.items.flatMap((item) =>
+      item.to === '/' || item.search !== undefined ? [] : [[item.to.slice(1), item.titleKey]],
+    ),
   ),
 ) as Partial<Record<string, NavKey>>;
 

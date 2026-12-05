@@ -257,10 +257,15 @@ export const passkeysQuery = queryOptions({
   staleTime: 0,
 });
 
-export const adminsQuery = queryOptions({
-  queryKey: ['admins'],
-  queryFn: listBotAdmins,
-});
+/** Every host's whitelist starts with this key, so one invalidation refreshes them all. */
+export const ADMINS_KEY = ['admins'] as const;
+
+export function adminsQuery(host: ChatHost) {
+  return queryOptions({
+    queryKey: [...ADMINS_KEY, host],
+    queryFn: () => listBotAdmins(host),
+  });
+}
 
 /** Every host's chat view starts with this key, so one invalidation refreshes them all. */
 export const CHATS_KEY = ['chats'] as const;

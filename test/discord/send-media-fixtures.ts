@@ -19,16 +19,22 @@ export async function pictureBytes(): Promise<Uint8Array> {
   );
 }
 
-/** What the image generation service hands the send tool for one finished generation. */
-export function generation(pictures: readonly { readonly bytes: Uint8Array }[]) {
+/**
+ * What the image generation service hands the send tool for one finished
+ * generation. A picture may name itself the way the real service does, after
+ * its model and without an extension (`Nano Banana 输出 1`).
+ */
+export function generation(
+  pictures: readonly { readonly bytes: Uint8Array; readonly fileName?: string; readonly mime?: string }[],
+) {
   return {
     resolve: (generationId: string) =>
       generationId === GENERATION
         ? pictures.map((picture, index) => ({
             assetId: `asset-${index + 1}`,
             bytes: picture.bytes,
-            fileName: `image-${index + 1}.png`,
-            mime: 'image/png',
+            fileName: picture.fileName ?? `image-${index + 1}.png`,
+            mime: picture.mime ?? 'image/png',
           }))
         : undefined,
   };

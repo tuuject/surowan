@@ -5,16 +5,23 @@
 export const admins = {
   adminAdded: 'Bot admin added',
   adminRemoved: 'Bot admin removed',
-  colTelegramUserId: 'Telegram user ID',
   colActions: 'Actions',
-  invalidUserId: 'Enter a Telegram user ID of 1–15 digits.',
+  hostSwitch: 'Platform',
+  /** What differs between the hosts: how a user ID looks and where it comes from. */
+  telegram: {
+    invalidUserId: 'Enter a Telegram user ID of 1–15 digits.',
+    addDescription: 'Enter the numeric Telegram user ID of the account that should control the bot.',
+    userIdPlaceholder: 'e.g. 123456789',
+  },
+  discord: {
+    invalidUserId: 'Enter a Discord user ID of 17–19 digits.',
+    addDescription: 'Enter the Discord user ID of the account that should control the bot.',
+    userIdPlaceholder: 'e.g. 123456789012345678',
+  },
   addAdmin: 'Add bot admin',
   loadingAdmins: 'Loading bot admins…',
   emptyAdmins: 'No bot admins configured.',
   addTitle: 'Add bot admin',
-  addDescription: 'Enter the numeric Telegram user ID of the account that should control the bot.',
-  userIdLabel: 'Telegram user ID',
-  userIdPlaceholder: 'e.g. 123456789',
   adding: 'Adding…',
   add: 'Add',
   remove: 'Remove',

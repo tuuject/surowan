@@ -14,7 +14,7 @@ import type { InvocationContext } from '../../platform/invocation-context.ts';
 import { imageDeliveryState } from '../../store/image-delivery.ts';
 import type { SendInputSchema, SendToolInput } from './index.ts';
 import { claimSend, rejectDuplicateReply } from './claim.ts';
-import { type FileSendSource, resolveFileSource } from './files.ts';
+import { type FileSendSource, namedByType, resolveFileSource } from './files.ts';
 import { isDuplicateSend, repeatsLastSend, wasRejectedByReplyPolicy } from './guards.ts';
 import { recordRejectedSend, recordReplayedSend } from './record.ts';
 import {
@@ -146,7 +146,9 @@ export async function prepareSend(
   try {
     resolvedPictures =
       send.kind === 'image'
-        ? environment.imageGeneration?.resolve(send.image_generation_id, environment.context.conversationId)
+        ? environment.imageGeneration
+            ?.resolve(send.image_generation_id, environment.context.conversationId)
+            ?.map(namedByType)
         : undefined;
   } catch {
     recordRejectedSend(environment, toolCallId, input, 'image_generation_unavailable');

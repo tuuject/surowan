@@ -109,7 +109,7 @@ Adding or removing a channel is a hot apply. Removal stops receiving that channe
 
 ## Administrators
 
-`admins` is an array of Discord user ID strings and the only source of truth for bot administrators. Only a listed member can run `/pause`, `/resume`, `/model`, `/effort`, `/cut_topic` and `/rebuild_context`. **A server role or the "Administrator" permission counts for nothing here.** The list applies hot; the next command run uses the new value. A member can look up their own user ID with `/whoami`.
+`admins` is an array of Discord user ID strings and the only source of truth for bot administrators. Only a listed member can run `/pause`, `/resume`, `/model`, `/effort`, `/cut_topic` and `/rebuild_context`. **A server role or the "Administrator" permission counts for nothing here.** The list applies hot; the next command run uses the new value. A member can look up their own user ID with `/whoami`. The panel's **Discord → Bot admins** page edits this list.
 
 ## Participation and at_only
 

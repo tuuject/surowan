@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import {
   type ColumnSpec,
   ConfirmDialog,
+  HostTabs,
   ListFooter,
   ListPageHeader,
   ListSearchForm,
@@ -21,68 +22,87 @@ import {
   TableShell,
   useClientPagination,
 } from '@/components/business';
-import type { BotAdminEntry } from '@/lib/api/admin.ts';
 import { addBotAdmin, removeBotAdmin } from '@/lib/api/admin.ts';
 import { errorMessage } from '@/lib/errors';
+import { type ChatHost, snowflakeValid } from '@/lib/host.ts';
 import { useListQuery } from '@/lib/list-query';
-import { adminsQuery } from '@/lib/queries';
+import { ADMINS_KEY, adminsQuery } from '@/lib/queries';
 import { toast } from '@/lib/toast.ts';
+import { useDiscordInUse } from '@/lib/use-hosts.ts';
 
-const ADMIN_ID_PATTERN = /^\d{1,15}$/;
-const EMPTY_FILTERS = { search: '' };
+/** `host` is empty for Telegram, so the links that existed before a second host keep working. */
+const EMPTY_FILTERS = { search: '', host: '' };
+const EMPTY_SEARCH = { search: '' };
+
+/** A Telegram user ID is a positive safe integer; a Discord one is a Snowflake, checked as a string. */
+const USER_ID_VALID: Record<ChatHost, (value: string) => boolean> = {
+  telegram: (value) => /^\d{1,15}$/.test(value) && Number(value) > 0,
+  discord: snowflakeValid,
+};
+
+/** The field the ID is named by on each host; the product names stay as they are. */
+const USER_ID_LABEL_KEY = {
+  telegram: 'common.telegramUserId',
+  discord: 'common.discordUserId',
+} as const satisfies Record<ChatHost, string>;
 
 export default function AdminsPage(): ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const query = useListQuery(EMPTY_FILTERS);
   const search = query.value.search;
+  // One host's whitelist at a time: each is its own config field with its own kind of ID.
+  const host: ChatHost = query.value.host === 'discord' ? 'discord' : 'telegram';
+  const discordInUse = useDiscordInUse();
+  const userIdLabel = t(USER_ID_LABEL_KEY[host]);
   const [addOpen, setAddOpen] = useState(false);
   const [userIdDraft, setUserIdDraft] = useState('');
   const [userIdError, setUserIdError] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<BotAdminEntry | null>(null);
+  const [removing, setRemoving] = useState<{ readonly host: ChatHost; readonly id: string } | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
 
-  const admins = useQuery(adminsQuery);
+  const admins = useQuery(adminsQuery(host));
 
   const add = useMutation({
-    mutationFn: (userId: number) => addBotAdmin({ telegram_user_id: userId }, admins.data?.revision ?? ''),
+    mutationFn: (userId: string) => addBotAdmin(host, userId, admins.data?.revision ?? ''),
     onSuccess: (view) => {
       setAddOpen(false);
       toast.success(t('pages.admins.adminAdded'));
       // The response carries the fresh list and revision; skip a refetch.
-      queryClient.setQueryData(adminsQuery.queryKey, view);
+      queryClient.setQueryData(adminsQuery(host).queryKey, view);
     },
     onError: () => {
       // Dialog stays open; the inline error shows why and the input is kept.
-      void queryClient.invalidateQueries({ queryKey: ['admins'] });
+      void queryClient.invalidateQueries({ queryKey: ADMINS_KEY });
     },
   });
 
   const remove = useMutation({
-    mutationFn: (entry: BotAdminEntry) => removeBotAdmin(entry.telegram_user_id, admins.data?.revision ?? ''),
-    onSuccess: (view) => {
+    mutationFn: (target: { readonly host: ChatHost; readonly id: string }) =>
+      removeBotAdmin(target.host, target.id, admins.data?.revision ?? ''),
+    onSuccess: (view, target) => {
       setRemoveOpen(false);
       toast.success(t('pages.admins.adminRemoved'));
-      queryClient.setQueryData(adminsQuery.queryKey, view);
+      queryClient.setQueryData(adminsQuery(target.host).queryKey, view);
     },
     onError: () => {
       // The list refreshes so a row removed elsewhere disappears.
-      void queryClient.invalidateQueries({ queryKey: ['admins'] });
+      void queryClient.invalidateQueries({ queryKey: ADMINS_KEY });
     },
   });
 
-  const columns: readonly ColumnSpec<BotAdminEntry>[] = [
+  const columns: readonly ColumnSpec<string>[] = [
     {
-      key: 'telegram_user_id',
-      title: t('pages.admins.colTelegramUserId'),
-      render: (row) => <MonoValue value={row.telegram_user_id} />,
+      key: 'user_id',
+      title: userIdLabel,
+      render: (id) => <MonoValue value={id} />,
     },
     {
       key: 'actions',
       title: t('pages.admins.colActions'),
       align: 'right',
       width: 104,
-      render: (row) => (
+      render: (id) => (
         <RowActions>
           <Button
             size="sm"
@@ -90,7 +110,7 @@ export default function AdminsPage(): ReactElement {
             color="error"
             onClick={() => {
               remove.reset();
-              setRemoving(row);
+              setRemoving({ host, id });
               setRemoveOpen(true);
             }}
           >
@@ -101,31 +121,37 @@ export default function AdminsPage(): ReactElement {
     },
   ];
 
-  const filteredAdmins = (admins.data?.items ?? []).filter((entry) =>
-    search.length === 0 ? true : entry.telegram_user_id.includes(search),
-  );
+  const filteredAdmins = (admins.data?.ids ?? []).filter((id) => (search.length === 0 ? true : id.includes(search)));
   const pagination = useClientPagination(filteredAdmins, query.resetKey);
 
   const submitAdd = (): void => {
     const trimmed = userIdDraft.trim();
-    if (!ADMIN_ID_PATTERN.test(trimmed)) {
-      setUserIdError(t('pages.admins.invalidUserId'));
+    if (!USER_ID_VALID[host](trimmed)) {
+      setUserIdError(t(`pages.admins.${host}.invalidUserId`));
       return;
     }
     setUserIdError(null);
-    add.mutate(Number(trimmed));
+    add.mutate(trimmed);
   };
 
   return (
     <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
       <ListPageHeader title={t('layout.nav.botAdmins')} />
-      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply}>
+      {discordInUse || host === 'discord' ? (
+        <HostTabs
+          label={t('pages.admins.hostSwitch')}
+          value={host}
+          onChange={(next) => query.apply({ search: '', host: next === 'telegram' ? '' : next })}
+        />
+      ) : null}
+      {/* The host is the page's tab, not a filter: searching or resetting keeps it. */}
+      <ListSearchForm
+        value={{ search }}
+        emptyValue={EMPTY_SEARCH}
+        onSearch={(next) => query.apply({ ...next, host: query.value.host })}
+      >
         {({ draft, change }) => (
-          <QueryTextField
-            label={t('pages.admins.userIdLabel')}
-            value={draft.search}
-            onChange={(search) => change({ search })}
-          />
+          <QueryTextField label={userIdLabel} value={draft.search} onChange={(search) => change({ search })} />
         )}
       </ListSearchForm>
 
@@ -150,7 +176,7 @@ export default function AdminsPage(): ReactElement {
           <TableShell
             columns={columns}
             data={pagination.items}
-            rowKey={(row) => row.telegram_user_id}
+            rowKey={(id) => id}
             loading={admins.isPending}
             emptyText={search.length === 0 ? t('pages.admins.emptyAdmins') : t('layout.koi.noMatches')}
           />
@@ -171,7 +197,7 @@ export default function AdminsPage(): ReactElement {
           }
         }}
         title={t('pages.admins.addTitle')}
-        description={t('pages.admins.addDescription')}
+        description={t(`pages.admins.${host}.addDescription`)}
         footer={
           <>
             <Button variant="ghost" color="secondary" disabled={add.isPending} onClick={() => setAddOpen(false)}>
@@ -192,10 +218,10 @@ export default function AdminsPage(): ReactElement {
             submitAdd();
           }}
         >
-          <Field label={t('pages.admins.userIdLabel')} error={userIdError ?? undefined}>
+          <Field label={userIdLabel} error={userIdError ?? undefined}>
             <Input
               inputMode="numeric"
-              placeholder={t('pages.admins.userIdPlaceholder')}
+              placeholder={t(`pages.admins.${host}.userIdPlaceholder`)}
               value={userIdDraft}
               onChange={(event) => {
                 setUserIdDraft(event.target.value);
@@ -219,7 +245,7 @@ export default function AdminsPage(): ReactElement {
             setRemoveOpen(false);
           }
         }}
-        title={t('pages.admins.removeTitle', { id: removing?.telegram_user_id ?? '' })}
+        title={t('pages.admins.removeTitle', { id: removing?.id ?? '' })}
         description={t('pages.admins.removeDescription')}
         confirmText={t('pages.admins.removeConfirm')}
         cancelText={t('common.cancel')}

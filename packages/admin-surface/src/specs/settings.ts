@@ -151,29 +151,36 @@ export const WARNING_SPECS: readonly EndpointSpec[] = [
   },
 ];
 
-/** Manage → Bot admins: the `telegram.admins` whitelist. */
+/**
+ * Manage → Bot admins: one host's whitelist, `telegram.admins` unless `host`
+ * names Discord's `discord.admins`. A Discord user ID is a string in the body.
+ */
 export const ADMIN_SPECS: readonly EndpointSpec[] = [
   {
     command: 'bot-admin list',
     method: 'GET',
     path: 'admins',
-    summary: 'List the Telegram users allowed to run Bot admin commands',
+    params: ['host'],
+    summary: 'List the users of one host (Telegram unless host is given) allowed to run Bot admin commands',
   },
   {
     command: 'bot-admin add',
     method: 'POST',
     path: 'admins',
+    params: ['host'],
     body: true,
     revision: 'config',
-    summary: 'Add a Telegram user to the Bot admin whitelist',
+    summary:
+      'Add a user to the Bot admin whitelist of host (Telegram unless given): { telegram_user_id } is a number, { discord_user_id } a string',
   },
   {
     command: 'bot-admin remove',
     method: 'DELETE',
     path: 'admins/:id',
     positional: [{ name: 'id', kind: 'decimal' }],
+    params: ['host'],
     revision: 'config',
     confirm: 'destructive',
-    summary: 'Remove a Telegram user from the Bot admin whitelist',
+    summary: 'Remove a user from the Bot admin whitelist of host (Telegram unless given)',
   },
 ];

@@ -92,7 +92,7 @@ Snowflake 的高 42 位是毫秒时间戳，相邻两条可以差几百万，而
 ## 运维与面板
 
 - Discord 停用、Gateway 部署注意事项、特权 intent、Interactions Endpoint URL、`doctor` 探针与排障见 [operations.md](operations.md#discord-停用)。
-- 面板的 Discord 页（`/api/discord`）、按宿主的 Chat 管理与审计列表、警告（`discord_network_error`、`discord_config_error`、`discord_send_max_text_length`）与前端的 `[Discord]` 前缀见 [admin-panel.md](admin-panel.md#api)。
+- 面板的 Discord 页（`/api/discord`）、按宿主的 Chat 管理与 Bot 管理员白名单（`/api/admins?host=discord` 写 `discord.admins`）、审计列表、警告（`discord_network_error`、`discord_config_error`、`discord_send_max_text_length`）与前端的 `[Discord]` 前缀见 [admin-panel.md](admin-panel.md#api)。
 - 测试清单与真实环境验收项见 [verification.md](verification.md)（`test/discord/` 与「真实 Discord 验收」）。
 
 ## 已知限制

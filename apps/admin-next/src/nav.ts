@@ -146,6 +146,7 @@ export const NAV_GROUPS: readonly NavGroupDefinition[] = [
     items: [
       { titleKey: 'discord', to: '/discord' },
       { titleKey: 'discordChannels', to: '/chats', search: { host: 'discord' } },
+      { titleKey: 'botAdmins', to: '/admins', search: { host: 'discord' } },
     ],
   },
   {
