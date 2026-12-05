@@ -98,6 +98,7 @@ export const layout = {
     mcpServers: 'MCP servers',
     telegram: 'Telegram',
     discord: 'Discord',
+    discordChannels: 'Channels',
     chats: 'Chats',
     prompts: 'Prompts',
     harness: 'Harness tuning',
@@ -136,6 +137,10 @@ export const layout = {
     chatNameOrId: 'Chat name or ID',
     host: 'Host',
     chatIdRequired: 'Pick a chat from the list or enter its numeric ID',
+    chatIdDiscord: 'Pick a channel from the list or enter its 17 to 19 digit ID',
+    chatChoosePlatform:
+      'Chats on more than one platform use this ID. Choose the platform first, or pick the chat from the list',
+    chatNoPlatformIds: 'Chats on this platform have no ID to filter by',
     clearChatFilter: 'Clear chat filter',
     tree: 'Tree',
     text: 'Text',

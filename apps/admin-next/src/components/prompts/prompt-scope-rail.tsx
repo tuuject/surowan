@@ -88,7 +88,12 @@ export function PromptScopeRail({
           />
           {missingChat && selectedChat !== null ? (
             <PromptScopeRow
-              label={t('pages.prompts.chatScope', { id: selectedChat })}
+              label={
+                <ChatLabel
+                  chat={{ host_kind: 'telegram', title: null }}
+                  fallback={t('pages.prompts.chatScope', { id: selectedChat })}
+                />
+              }
               detail={<MonoValue value={selectedChat} />}
               selected
               onSelect={() => onSelect(selectedChat)}

@@ -377,7 +377,17 @@ export function dictionaryQuery(target: DictionaryQueryScope, search: string) {
   return queryOptions({
     queryKey: ['dictionary', target.scope, target.chat?.host ?? null, target.chat?.chat ?? null, search],
     queryFn: () => listDictionary({ scope: target.scope, chat: target.chat, search }),
-    placeholderData: (previous) => previous,
+    // The previous rows stay up while a search retypes, never across dictionaries: edit, delete,
+    // toggle and merge act on whatever is listed, under the scope the page now names.
+    placeholderData: (previous, previousQuery) => {
+      const key = previousQuery?.queryKey;
+      const same =
+        key !== undefined &&
+        key[1] === target.scope &&
+        key[2] === (target.chat?.host ?? null) &&
+        key[3] === (target.chat?.chat ?? null);
+      return same ? previous : undefined;
+    },
   });
 }
 

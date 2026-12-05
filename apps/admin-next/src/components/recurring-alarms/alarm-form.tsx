@@ -52,6 +52,20 @@ export function targetLabel(
 }
 
 /**
+ * The labels of a target list. Two channels can share a title (a `general` in each
+ * server), and the label names a place the alarm will post to, so a label that
+ * more than one target would show is told apart by its chat id.
+ */
+export function targetLabels(t: TFunction, options: readonly Parameters<typeof targetLabel>[1][]): readonly string[] {
+  const labels = options.map((option) => targetLabel(t, option));
+  return labels.map((label, index) => {
+    const option = options[index];
+    const id = option === undefined ? null : (option.host_chat_id ?? option.telegram_chat_id ?? option.chat_id);
+    return id === null || labels.indexOf(label) === labels.lastIndexOf(label) ? label : `${label}（${id}）`;
+  });
+}
+
+/**
  * The fields shared by the create and edit dialogs. The schedule preview
  * follows the rules and zone 300 ms after the last edit: each change re-arms
  * one timer from the event handler, so no effect watches the state.
@@ -73,6 +87,7 @@ export function AlarmFormFields({
   readonly editing: boolean;
 }): ReactElement {
   const { t } = useTranslation();
+  const labels = targetLabels(t, targets);
   const [previewInput, setPreviewInput] = useState(() => ({ rules: formRules(state), timeZone: state.timeZone }));
   const [cronOnly, setCronOnly] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -89,6 +104,7 @@ export function AlarmFormFields({
 
   const incomplete = incompleteBuilder(state);
   const current = targets.find((option) => targetKey(option) === state.target);
+  const shownTargets = editing && current === undefined ? [] : targets;
 
   return (
     <div className={css({ display: 'flex', flexDirection: 'column', gap: '4' })}>
@@ -115,16 +131,16 @@ export function AlarmFormFields({
           disabled={disabled || editing}
           placeholder={t('pages.recurringAlarms.fieldTarget')}
           onChange={(event) => change({ ...state, target: event.target.value })}
-          options={(editing && current === undefined ? [] : targets).map((option) => ({
-            value: targetKey(option),
-            label: option.available
-              ? targetLabel(t, option)
-              : t('pages.recurringAlarms.targetUnavailable', {
-                  label: targetLabel(t, option),
-                  reason: option.reason ?? '',
-                }),
-            disabled: !option.available && !editing,
-          }))}
+          options={shownTargets.map((option, index) => {
+            const label = labels[index] ?? '';
+            return {
+              value: targetKey(option),
+              label: option.available
+                ? label
+                : t('pages.recurringAlarms.targetUnavailable', { label, reason: option.reason ?? '' }),
+              disabled: !option.available && !editing,
+            };
+          })}
         />
       </Field>
       <Field label={t('pages.recurringAlarms.fieldTimeZone')} help={t('pages.recurringAlarms.fieldTimeZoneHelp')}>

@@ -7,6 +7,18 @@ import { isRoom, TabContent } from '@/components/invocations/shared';
 import type { InvocationDetail, TelegramSendEntry } from '@/lib/api/invocations.ts';
 import { kindLabel } from '@/lib/format';
 
+/** The empty text names the platform the invocation ran on; Playground's rooms and Telegram keep theirs. */
+function emptySendsKey(hostKind: string) {
+  switch (hostKind) {
+    case 'playground':
+      return 'invocations.invocationDetail.emptyRoomSends';
+    case 'discord':
+      return 'invocations.invocationDetail.emptyDiscordSends';
+    default:
+      return 'invocations.invocationDetail.emptyTelegramSends';
+  }
+}
+
 export function SendsTab({ invocation }: { readonly invocation: InvocationDetail }): React.ReactNode {
   const { t } = useTranslation();
   const room = isRoom(invocation.chat);
@@ -63,12 +75,7 @@ export function SendsTab({ invocation }: { readonly invocation: InvocationDetail
     },
   ];
   return (
-    <TabContent
-      count={invocation.telegram_sends.length}
-      message={t(
-        room ? 'invocations.invocationDetail.emptyRoomSends' : 'invocations.invocationDetail.emptyTelegramSends',
-      )}
-    >
+    <TabContent count={invocation.telegram_sends.length} message={t(emptySendsKey(invocation.chat.host_kind))}>
       <AuditRecords
         summaryKeys={['kind', 'message']}
         columns={SEND_COLUMNS}

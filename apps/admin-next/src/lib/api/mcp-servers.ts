@@ -107,8 +107,10 @@ export interface McpServersView {
   readonly revision: string;
   readonly live: boolean;
   readonly servers: readonly McpServerView[];
-  /** Chats without an `mcp` field: they inherit every configured server. */
+  /** Telegram chats without an `mcp` field: they inherit every configured server (the list has always held Telegram ids only). */
   readonly unbound_chat_ids: readonly string[];
+  /** The same for every other host's chats, each naming its host: an id alone would not say whose it is. */
+  readonly unbound_host_chats: readonly { readonly host_kind: string; readonly chat_id: string }[];
 }
 
 export interface McpToolPolicyInput {

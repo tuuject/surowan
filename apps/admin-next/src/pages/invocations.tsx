@@ -13,12 +13,13 @@ import {
   StateBadge,
   TableShell,
   TimeText,
+  useResolveChatHost,
 } from '@/components/business';
 import { AutoRefreshSwitch } from '@/components/invocations/auto-refresh-switch';
 import { AppLink } from '@/components/router-links';
 import type { InvocationListItem } from '@/lib/api/invocations.ts';
-import { HOST_KINDS, hostName } from '@/lib/host';
 import { formatCost, formatNumber, stateLabel } from '@/lib/format';
+import { HOST_KINDS, hostName } from '@/lib/host';
 import { chatQuery, optionalQuery, useListQuery } from '@/lib/list-query';
 import { invocationsQuery } from '@/lib/queries';
 
@@ -37,12 +38,13 @@ const EMPTY_FILTERS = { state: '', host: '', chat: '', model: '' };
 export default function InvocationsPage(): ReactElement {
   const { t } = useTranslation();
   const query = useListQuery(EMPTY_FILTERS);
+  const resolveChatHost = useResolveChatHost();
   const { state, host, chat, model } = query.value;
   const filters = useMemo(
     () => ({
       state: optionalQuery(state),
       host: optionalQuery(host),
-      chat: chatQuery(chat),
+      chat: chatQuery(chat, host),
       model: optionalQuery(model),
     }),
     [state, host, chat, model],
@@ -143,7 +145,7 @@ export default function InvocationsPage(): ReactElement {
   return (
     <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
       <ListPageHeader title={t('layout.nav.toolSessions')} />
-      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply}>
+      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply} resolve={resolveChatHost}>
         {({ draft, change }) => (
           <>
             <QuerySelectField

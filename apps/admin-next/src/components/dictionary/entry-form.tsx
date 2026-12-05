@@ -99,13 +99,9 @@ export function ScopePicker({
           disabled={disabled}
           onChange={(value) => {
             const next: DictionaryScope = value === 'group' ? 'group' : 'global';
-            const first = chats[0];
-            onChange(
-              next,
-              next === 'global'
-                ? null
-                : (chat ?? (first === undefined ? null : { host: first.host_kind, chat: first.id })),
-            );
+            // A group entry keeps the chat already chosen and otherwise waits for an explicit pick:
+            // the list spans platforms, so its first chat is nobody's default.
+            onChange(next, next === 'global' ? null : chat);
           }}
           options={[
             { value: 'global', label: t('dictionary.entry.scopeGlobal') },

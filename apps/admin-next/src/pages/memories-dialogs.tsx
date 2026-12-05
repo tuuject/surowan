@@ -44,6 +44,7 @@ export function MemoryFormDialog({
   errors,
   pending,
   error,
+  host,
   onOpenChange,
   onChange,
   onSubmit,
@@ -55,6 +56,8 @@ export function MemoryFormDialog({
   readonly errors: MemoryFormErrors;
   readonly pending: boolean;
   readonly error: unknown;
+  /** The platform the list shows (`host` condition): its chats are offered even when the deployment lost its Discord section. */
+  readonly host: string;
   readonly onOpenChange: (open: boolean) => void;
   readonly onChange: (patch: Partial<MemoryFormValues>) => void;
   readonly onSubmit: () => void;
@@ -62,9 +65,17 @@ export function MemoryFormDialog({
   const { t } = useTranslation();
   const discordInUse = useDiscordInUse();
   // A memo belongs to one chat of one host; the form offers every host's chats, each under its own name.
-  const telegramChats = useQuery({ ...memoryChatsQuery('telegram'), enabled: open && editing === null });
-  const discordChats = useQuery({ ...memoryChatsQuery('discord'), enabled: open && editing === null && discordInUse });
-  const chats = telegramChats;
+  const wanted = open && editing === null;
+  const discordWanted = wanted && (discordInUse || host === 'discord');
+  const telegramChats = useQuery({ ...memoryChatsQuery('telegram'), enabled: wanted });
+  const discordChats = useQuery({ ...memoryChatsQuery('discord'), enabled: discordWanted });
+  // Both lists make one picker: it is loading while either is, and a failed list is shown instead of vanishing.
+  const loadingChats = telegramChats.isPending || (discordWanted && discordChats.isPending);
+  const chatsError = telegramChats.isError
+    ? telegramChats.error
+    : discordWanted && discordChats.isError
+      ? discordChats.error
+      : null;
   const chatOptions = [...(telegramChats.data?.items ?? []), ...(discordChats.data?.items ?? [])].flatMap((chat) =>
     chat.host_chat_id === null
       ? []
@@ -116,8 +127,8 @@ export function MemoryFormDialog({
         {editing === null ? (
           <Field
             label={t('pages.memories.chatLabel')}
-            error={errors.chat_id ?? (chats.isError ? errorMessage(chats.error) : undefined)}
-            {...(chats.isPending ? { help: t('pages.memories.loadingChatOptions') } : {})}
+            error={errors.chat_id ?? (chatsError === null ? undefined : errorMessage(chatsError))}
+            {...(loadingChats ? { help: t('pages.memories.loadingChatOptions') } : {})}
           >
             <Select
               placeholder={t('pages.memories.selectChat')}

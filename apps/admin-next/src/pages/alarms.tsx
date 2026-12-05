@@ -22,6 +22,7 @@ import {
   TableShell,
   TextValue,
   TimeText,
+  useResolveChatHost,
 } from '@/components/business';
 import { CancelIcon, EyeIcon } from '@/components/icons';
 import { AppLink } from '@/components/router-links';
@@ -134,6 +135,7 @@ export default function AlarmsPage(): ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const query = useListQuery(EMPTY_FILTERS);
+  const resolveChatHost = useResolveChatHost();
   const { state, chat, host, target } = query.value;
   const [viewing, setViewing] = useState<AlarmListItem | null>(null);
   const [viewOpen, setViewOpen] = useState(false);
@@ -142,7 +144,7 @@ export default function AlarmsPage(): ReactElement {
   const filters = useMemo(
     () => ({
       state: optionalQuery(state),
-      chat: chatQuery(chat),
+      chat: chatQuery(chat, host),
       host: optionalQuery(host),
       target: optionalQuery(target),
     }),
@@ -238,7 +240,7 @@ export default function AlarmsPage(): ReactElement {
   return (
     <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
       <ListPageHeader title={t('layout.nav.alarms')} />
-      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply}>
+      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply} resolve={resolveChatHost}>
         {({ draft, change }) => (
           <>
             <QuerySelectField

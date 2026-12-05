@@ -27,7 +27,7 @@ import { DictionaryScopePanel } from '@/components/dictionary/scope-panel.tsx';
 import { DownloadIcon, MergeIcon } from '@/components/icons';
 import type { DictionaryDraft, DictionaryEntry, DictionaryScope } from '@/lib/api/dictionary.ts';
 import { createDictionaryEntry, deleteDictionaryEntry, updateDictionaryEntry } from '@/lib/api/dictionary.ts';
-import type { ChatRef } from '@/lib/host.ts';
+import { type ChatHost, type ChatRef, chatIdHostOf } from '@/lib/host.ts';
 import {
   conflictedEntryIds,
   type DictionaryDraftErrors,
@@ -52,16 +52,34 @@ const EMPTY_DRAFT: DictionaryDraft = {
   enabled: true,
 };
 
+/**
+ * A dictionary write acts on the chat the link names, so a link naming a platform
+ * that has no chats (or none at all) is refused instead of being read as Telegram.
+ */
 export default function DictionaryPage(): ReactElement {
+  const { t } = useTranslation();
+  const query = useListQuery(EMPTY_FILTERS);
+  const host = chatIdHostOf(query.value.host);
+  if (host === null) {
+    return (
+      <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
+        <ListPageHeader title={t('dictionary.page.title')} />
+        <Alert tone="error" title={t('dictionary.page.unknownHost')} />
+      </div>
+    );
+  }
+  return <DictionaryWorkspace host={host} />;
+}
+
+function DictionaryWorkspace({ host }: { readonly host: ChatHost }): ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const chats = useQuery(dictionaryChatsQuery);
 
   const query = useListQuery(EMPTY_FILTERS);
-  const chatId = chatQuery(query.value.chat);
+  const chatId = chatQuery(query.value.chat, host);
   // `host` is empty for Telegram, so a link made before a second host keeps meaning what it meant.
-  const chat: ChatRef | null =
-    chatId === undefined ? null : { host: query.value.host === 'discord' ? 'discord' : 'telegram', chat: chatId };
+  const chat: ChatRef | null = chatId === undefined ? null : { host, chat: chatId };
   const scope: DictionaryScope = chat === null ? 'global' : 'group';
   const search = query.value.search;
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());

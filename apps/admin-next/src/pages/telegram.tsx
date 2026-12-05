@@ -1,75 +1,20 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Alert } from '@tuuject/koi-react/alert';
 import { Button } from '@tuuject/koi-react/button';
 import { css } from '@tuuject/koi-react/styled-system/css';
-import { type ReactElement, useState } from 'react';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog, KvList, ListPageHeader, TimeText } from '@/components/business';
+import { KvList, ListPageHeader, TimeText } from '@/components/business';
 import { Panel } from '@/components/layout/panel';
-import {
-  initialSecretDraft,
-  type SecretDraft,
-  SecretField,
-  secretValueOf,
-} from '@/components/secret-input/secret-field.tsx';
 import { BucketTimingPanel } from '@/components/telegram/bucket-timing.tsx';
+import { TokenPanel } from '@/components/telegram/token-panel.tsx';
 import { BotIdentity, ConnectionStatusBadge, TelegramStatusReason } from '@/components/telegram/telegram-status.tsx';
 import type { TelegramView } from '@/lib/api/telegram.ts';
-import { putTelegram } from '@/lib/api/telegram.ts';
 import { errorMessage } from '@/lib/errors';
-import { keychainQuery, telegramQuery } from '@/lib/queries';
-import { toast } from '@/lib/toast.ts';
+import { telegramQuery } from '@/lib/queries';
 
 function TelegramSettings({ view }: { readonly view: TelegramView }): ReactElement {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const keychain = useQuery(keychainQuery);
-  const entries = (keychain.data?.entries ?? []).map((entry) => entry.name);
-  const [tokenDraft, setTokenDraft] = useState<SecretDraft>(() =>
-    initialSecretDraft(view.token_source ?? null, 'telegram'),
-  );
-  const [clearOpen, setClearOpen] = useState(false);
-
-  const refresh = async (): Promise<void> => {
-    await Promise.all(
-      ['telegram', 'warnings', 'overview', 'config-status'].map((key) =>
-        queryClient.invalidateQueries({ queryKey: [key] }),
-      ),
-    );
-  };
-
-  const save = useMutation({
-    mutationFn: (revision: string) => putTelegram(secretValueOf(tokenDraft, 'telegram'), revision),
-    onSuccess: async () => {
-      setTokenDraft(initialSecretDraft(view.token_source ?? null, 'telegram'));
-      toast.success(t('pages.telegram.saved'));
-      await refresh();
-    },
-    onError: (error) => {
-      toast.error(errorMessage(error));
-      // A revision conflict means this view's If-Match is stale; refetch so the
-      // next attempt is built on the file that is actually on disk.
-      void queryClient.invalidateQueries({ queryKey: ['telegram'] });
-    },
-  });
-
-  const clear = useMutation({
-    mutationFn: (revision: string) => putTelegram(null, revision),
-    onSuccess: async () => {
-      setClearOpen(false);
-      toast.success(t('pages.telegram.cleared'));
-      await refresh();
-    },
-    onError: (error) => {
-      toast.error(errorMessage(error));
-      void queryClient.invalidateQueries({ queryKey: ['telegram'] });
-    },
-  });
-
-  const pending = save.isPending || clear.isPending;
-  // `null` (leave the field alone) must not submit; only a real input does.
-  const submittedToken = secretValueOf(tokenDraft, 'telegram');
-
   return (
     <>
       <Panel title={t('pages.telegram.connectionTitle')}>
@@ -92,82 +37,7 @@ function TelegramSettings({ view }: { readonly view: TelegramView }): ReactEleme
           ]}
         />
       </Panel>
-
-      <Panel
-        title={t('pages.telegram.tokenTitle')}
-        description={view.token_configured ? t('pages.telegram.tokenConfigured') : t('pages.telegram.tokenMissing')}
-      >
-        <form
-          noValidate
-          className={css({ display: 'flex', flexDirection: 'column', gap: '4', maxWidth: '480px' })}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (submittedToken !== null && !pending) {
-              save.mutate(view.revision);
-            }
-          }}
-        >
-          {view.telegram_section_present ? null : (
-            <p className={css({ margin: '0', color: 'text-muted' })}>{t('pages.telegram.sectionMissing')}</p>
-          )}
-          <SecretField
-            label={t('pages.telegram.tokenLabel')}
-            draft={tokenDraft}
-            source={view.token_source ?? null}
-            entries={entries}
-            suggestedName="telegram"
-            disabled={pending}
-            onChange={setTokenDraft}
-            idPrefix="telegram-token"
-          />
-          <div
-            className={css({
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              gap: '2',
-              marginBlockStart: '2',
-            })}
-          >
-            <Button
-              type="submit"
-              disabled={submittedToken === null || clear.isPending}
-              loading={save.isPending}
-              loadingLabel={t('pages.telegram.saving')}
-            >
-              {t('pages.telegram.save')}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              color="error"
-              disabled={!view.token_configured || pending}
-              onClick={() => {
-                clear.reset();
-                setClearOpen(true);
-              }}
-            >
-              {t('pages.telegram.clear')}
-            </Button>
-          </div>
-        </form>
-      </Panel>
-
-      <ConfirmDialog
-        open={clearOpen}
-        onOpenChange={(open) => {
-          if (!open && !clear.isPending) {
-            setClearOpen(false);
-          }
-        }}
-        title={t('pages.telegram.clearTitle')}
-        description={t('pages.telegram.clearDescription')}
-        confirmText={t('pages.telegram.clearConfirm')}
-        destructive
-        pending={clear.isPending}
-        error={clear.isError ? errorMessage(clear.error) : null}
-        onConfirm={() => clear.mutate(view.revision)}
-      />
+      <TokenPanel host="telegram" view={view} sectionPresent={view.telegram_section_present} />
     </>
   );
 }

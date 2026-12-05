@@ -27,6 +27,7 @@ export const dictionary: CompleteCatalog<typeof dictionaryEn> = {
     colDefinition: 'التعريف',
     colScope: 'النطاق',
     colEnabled: 'مفعّل',
+    unknownHost: 'يشير هذا الرابط إلى منصة ليس لها قاموس. افتح القاموس من صفحته بدلًا من ذلك',
     colUpdated: 'حُدّث',
     colActions: 'الإجراءات',
     globalBadge: 'عام',

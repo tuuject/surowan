@@ -4,9 +4,11 @@ import type { NavItem, NavSection } from '@tuuject/koi-react/nav-menu';
 import { sizes } from '@tuuject/koi-tokens/dimensions';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NAV_GROUPS, type NavTo } from '@/nav';
+import { NAV_GROUPS, type NavItemDefinition, navValueOf } from '@/nav';
 
-const ROUTES = new Set<string>(NAV_GROUPS.flatMap((group) => group.items.map((item) => item.to)));
+const ROUTES = new Map<string, NavItemDefinition>(
+  NAV_GROUPS.flatMap((group) => group.items.map((item): [string, NavItemDefinition] => [navValueOf(item), item])),
+);
 
 /**
  * Koi's parent/children tree: each former section heading is now a real
@@ -26,9 +28,9 @@ export function useNavMenu(onNavigate?: () => void) {
           label: t(`layout.navGroups.${group.labelKey}`),
           icon: <group.icon size={sizes.icon} />,
           children: group.items.map((item) => ({
-            value: item.to,
+            value: navValueOf(item),
             label: t(`layout.nav.${item.titleKey}`),
-            href: item.to,
+            href: navValueOf(item),
           })),
         })),
       },
@@ -45,10 +47,11 @@ export function useNavMenu(onNavigate?: () => void) {
       return;
     }
     event.preventDefault();
-    if (!ROUTES.has(item.value)) {
+    const target = ROUTES.get(item.value);
+    if (target === undefined) {
       return;
     }
-    navigate({ to: item.value as NavTo });
+    navigate({ to: target.to, ...(target.search === undefined ? {} : { search: target.search as never }) });
     onNavigate?.();
   };
 

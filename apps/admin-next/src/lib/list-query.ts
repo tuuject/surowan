@@ -1,4 +1,5 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { chatIdHostOf, chatIdValid } from './host.ts';
 
 export type ListQueryValues = Record<string, string>;
 
@@ -59,6 +60,13 @@ export function optionalQuery(value: string): string | undefined {
   return value.length > 0 ? value : undefined;
 }
 
-export function chatQuery(value: string): string | undefined {
-  return /^-?\d{1,19}$/.test(value) ? value : undefined;
+/**
+ * A chat id the list may send: it must be an id of the host it is read under
+ * (`host` is the list's own `host` condition, empty for Telegram). A value that
+ * is no id of that host is dropped instead of becoming a request the API
+ * refuses, and a host with no chat ids (a Playground room) takes none.
+ */
+export function chatQuery(value: string, host = ''): string | undefined {
+  const scope = chatIdHostOf(host);
+  return scope !== null && chatIdValid(scope, value) ? value : undefined;
 }

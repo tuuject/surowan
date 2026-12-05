@@ -132,10 +132,21 @@ export default function ChatsPage(): ReactElement {
     return chatEntry.id.includes(needle) || (chatEntry.title ?? '').toLowerCase().includes(needle);
   });
   const pagination = useClientPagination(filteredChats, listQuery.resetKey);
+  // The header and the platform switch belong to the page, not to one platform's answer: a list that is
+  // loading or failed still leaves the way to the other platform open.
+  const hostTabs =
+    discordInUse || host === 'discord' ? (
+      <HostTabs
+        label={t('pages.chats.hostSwitch')}
+        value={host}
+        onChange={(next) => listQuery.apply({ search: '', host: next === 'telegram' ? '' : next })}
+      />
+    ) : null;
   if (query.isPending) {
     return (
       <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
         <ListPageHeader title={t('pages.chats.allowlistTitle')} />
+        {hostTabs}
         <Skeleton className={css({ height: '256px', width: '100%', borderRadius: 'xl' })} />
       </div>
     );
@@ -144,6 +155,7 @@ export default function ChatsPage(): ReactElement {
     return (
       <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '3' } })}>
         <ListPageHeader title={t('pages.chats.allowlistTitle')} />
+        {hostTabs}
         <Alert
           tone="error"
           action={
@@ -192,13 +204,7 @@ export default function ChatsPage(): ReactElement {
   return (
     <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
       <ListPageHeader title={t('pages.chats.allowlistTitle')} />
-      {discordInUse || host === 'discord' ? (
-        <HostTabs
-          label={t('pages.chats.hostSwitch')}
-          value={host}
-          onChange={(next) => listQuery.apply({ search: '', host: next === 'telegram' ? '' : next })}
-        />
-      ) : null}
+      {hostTabs}
       <RestartBanner
         paths={view.restart_required}
         supervised={view.supervised}

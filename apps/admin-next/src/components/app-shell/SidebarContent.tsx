@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useRouterState } from '@tanstack/react-router';
 import { NavMenu } from '@tuuject/koi-react/nav-menu';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import type { ReactElement } from 'react';
@@ -35,13 +36,14 @@ function VersionFooter(): ReactElement {
 export function SidebarContent({ pathname, rail = false, onNavigate }: SidebarContentProps) {
   const { sections, onSelect } = useNavMenu(onNavigate);
   const { t } = useTranslation();
+  const search = useRouterState({ select: (state) => state.location.search });
 
   return (
     <NavMenu
       orientation="vertical"
       brand={{ logo: 'S', title: t('brand.name'), subtitle: t('layout.adminPanel') }}
       sections={sections}
-      value={activeNavValue(pathname)}
+      value={activeNavValue(pathname, search)}
       collapsed={rail}
       label={t('layout.mainNavigation')}
       footer={<VersionFooter />}

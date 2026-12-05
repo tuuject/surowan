@@ -27,8 +27,16 @@ export interface BucketTiming {
   readonly bucket_bump_seconds: number;
 }
 
-/** A write sends only the changed fields; `null` removes an optional one. */
-export type BucketTimingUpdate = Partial<BucketTiming>;
+/**
+ * A write sends only the changed fields. `null` removes an optional override, so
+ * the ceiling and the bump may be `null`; the window is required in the file and
+ * can only be set to a number.
+ */
+export interface BucketTimingUpdate {
+  readonly bucket_window_seconds?: number;
+  readonly bucket_max_seconds?: number | null;
+  readonly bucket_bump_seconds?: number | null;
+}
 
 export interface ConnectionApplySummary {
   readonly applied: readonly string[];

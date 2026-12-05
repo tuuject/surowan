@@ -55,6 +55,11 @@ export type NavItemKey = keyof typeof layoutEn.nav;
 export interface NavItemDefinition {
   readonly titleKey: NavItemKey;
   readonly to: NavTo;
+  /**
+   * A page that serves more than one navigation row tells them apart by search: the Chats page shows
+   * one platform at a time, and each platform's row is the one marked while its tab is open.
+   */
+  readonly search?: Readonly<Record<string, string>>;
 }
 
 export interface NavGroupDefinition {
@@ -138,7 +143,10 @@ export const NAV_GROUPS: readonly NavGroupDefinition[] = [
   {
     labelKey: 'discord',
     icon: DiscordIcon,
-    items: [{ titleKey: 'discord', to: '/discord' }],
+    items: [
+      { titleKey: 'discord', to: '/discord' },
+      { titleKey: 'discordChannels', to: '/chats', search: { host: 'discord' } },
+    ],
   },
   {
     labelKey: 'system',
@@ -153,21 +161,38 @@ export const NAV_GROUPS: readonly NavGroupDefinition[] = [
   },
 ];
 
-/** The nav row to mark for a pathname, including entity detail pages under a list route. */
-export function activeNavValue(pathname: string): string {
+/** The value a nav row has in the menu: its path, and its search when the row is told apart by one. */
+export function navValueOf(item: NavItemDefinition): string {
+  return item.search === undefined ? item.to : `${item.to}?${new URLSearchParams(item.search).toString()}`;
+}
+
+/**
+ * The nav row to mark for a location, including entity detail pages under a list route. A row told
+ * apart by search wins over the plain row of the same page while its search is in the location.
+ */
+export function activeNavValue(pathname: string, search: Readonly<Record<string, unknown>> = {}): string {
   if (pathname === '/') {
     return '/';
   }
   let active = pathname;
   let length = 0;
+  let specific = false;
   for (const group of NAV_GROUPS) {
     for (const item of group.items) {
       if (item.to === '/') {
         continue;
       }
-      if ((pathname === item.to || pathname.startsWith(`${item.to}/`)) && item.to.length > length) {
-        active = item.to;
+      if (!(pathname === item.to || pathname.startsWith(`${item.to}/`))) {
+        continue;
+      }
+      if (item.search !== undefined && !Object.entries(item.search).every(([key, value]) => search[key] === value)) {
+        continue;
+      }
+      const searched = item.search !== undefined;
+      if (item.to.length > length || (item.to.length === length && searched && !specific)) {
+        active = navValueOf(item);
         length = item.to.length;
+        specific = searched;
       }
     }
   }

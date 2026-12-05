@@ -21,7 +21,7 @@ import {
 } from '@/components/business';
 import { ForwardIcon } from '@/components/icons';
 import { AppLink } from '@/components/router-links';
-import { DiscordStatusReason } from '@/components/discord/discord-status.tsx';
+import { DiscordOverviewRow } from '@/components/discord/overview-row.tsx';
 import { botLabel, ConnectionStatusBadge, TelegramStatusReason } from '@/components/telegram/telegram-status.tsx';
 import { WarningCard } from '@/components/warnings/warning-card';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
@@ -33,7 +33,7 @@ import { markWarningRead } from '@/lib/api/warnings.ts';
 import { errorMessage } from '@/lib/errors';
 import { formatNumber, formatTime } from '@/lib/format';
 import { hostChatKey } from '@/lib/host';
-import { discordQuery, overviewQuery, telegramQuery, warningsSummaryQuery } from '@/lib/queries';
+import { overviewQuery, telegramQuery, warningsSummaryQuery } from '@/lib/queries';
 import { toast } from '@/lib/toast.ts';
 
 function SleepBadge({ sleeping }: { readonly sleeping: boolean }): ReactElement {
@@ -113,8 +113,6 @@ export default function OverviewPage(): ReactElement {
   const overview = useQuery(overviewQuery);
   const warnings = useQuery(warningsSummaryQuery);
   const telegram = useQuery(telegramQuery);
-  // A deployment that cannot answer (no config reloader) simply has no Discord row.
-  const discord = useQuery({ ...discordQuery, retry: false });
   const recent = useQuery({
     queryKey: ['invocations', 'recent', 5],
     queryFn: () => listInvocations({ limit: 5 }),
@@ -416,24 +414,7 @@ export default function OverviewPage(): ReactElement {
                   </div>
                 )}
               </dd>
-              {/* Discord is optional: its row appears once the deployment has a Discord section. */}
-              {discord.data === undefined ||
-              !(discord.data.discord_section_present || discord.data.status.status !== 'disabled') ? null : (
-                <>
-                  <dt className={css({ color: 'text-muted', whiteSpace: 'nowrap' })}>
-                    {t('pages.overview.fieldDiscord')}
-                  </dt>
-                  <dd className={css({ margin: '0', minWidth: '0' })}>
-                    <div className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2' })}>
-                      <ConnectionStatusBadge state={discord.data.status} />
-                      <DiscordStatusReason state={discord.data.status} />
-                      {discord.data.status.bot === undefined ? null : (
-                        <MonoValue value={botLabel(discord.data.status.bot)} />
-                      )}
-                    </div>
-                  </dd>
-                </>
-              )}
+              <DiscordOverviewRow />
               <dt className={css({ color: 'text-muted', whiteSpace: 'nowrap' })}>{t('pages.overview.adminPauses')}</dt>
               <dd className={css({ margin: '0', minWidth: '0' })}>
                 {data.runtime_status.paused_chats.length === 0 ? (

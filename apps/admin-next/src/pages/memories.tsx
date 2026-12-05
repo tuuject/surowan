@@ -35,7 +35,7 @@ export default function MemoriesPage(): ReactElement {
   const query = useListQuery(EMPTY_FILTERS);
   const { state, chat, host } = query.value;
   const filters = useMemo(
-    () => ({ state: optionalQuery(state), chat: chatQuery(chat), host: optionalQuery(host) }),
+    () => ({ state: optionalQuery(state), chat: chatQuery(chat, host), host: optionalQuery(host) }),
     [state, chat, host],
   );
 
@@ -73,13 +73,12 @@ export default function MemoriesPage(): ReactElement {
       toast.success(t('pages.memories.memoCreated'));
       invalidateMemories();
       setCreated((count) => count + 1);
-      // The list shows one platform at a time: follow the memo to its platform, or it would be saved out of sight.
-      if (entry.chat.host_kind !== (host === 'discord' ? 'discord' : 'telegram')) {
-        query.apply({
-          ...query.value,
-          host: entry.chat.host_kind === 'telegram' ? '' : entry.chat.host_kind,
-          chat: '',
-        });
+      // The list shows one platform at a time: follow the memo to its platform, or it would be saved
+      // out of sight. The state and chat filters were chosen for the other platform's list and could
+      // hide the new memo there too, so they start over with the switch.
+      const memoHost = entry.chat.host_kind === 'telegram' ? '' : entry.chat.host_kind;
+      if (memoHost !== (host === 'telegram' ? '' : host)) {
+        query.apply({ ...query.value, host: memoHost, chat: '', state: '' });
       }
     },
     onError: () => {
@@ -205,6 +204,7 @@ export default function MemoriesPage(): ReactElement {
         errors={formErrors}
         pending={submitting.isPending}
         error={submitting.isError ? submitting.error : null}
+        host={host}
         onOpenChange={setFormOpen}
         onChange={(patch) => setFormValues((previous) => ({ ...previous, ...patch }))}
         onSubmit={() => {

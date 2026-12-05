@@ -96,6 +96,7 @@ export const layout: Catalog<typeof layoutEn> = {
     mcpServers: 'MCP-Server',
     telegram: 'Telegram',
     discord: 'Discord',
+    discordChannels: 'Kanäle',
     chats: 'Chats',
     prompts: 'Prompts',
     harness: 'Harness-Parameter',
@@ -134,6 +135,10 @@ export const layout: Catalog<typeof layoutEn> = {
     chatNameOrId: 'Chat-Name oder ID',
     host: 'Host',
     chatIdRequired: 'Chat aus der Liste wählen oder die numerische ID eingeben',
+    chatIdDiscord: 'Kanal aus der Liste wählen oder die 17- bis 19-stellige ID eingeben',
+    chatChoosePlatform:
+      'Mehrere Plattformen haben einen Chat mit dieser ID. Zuerst die Plattform wählen oder den Chat aus der Liste nehmen',
+    chatNoPlatformIds: 'Chats dieser Plattform haben keine ID zum Filtern',
     clearChatFilter: 'Chat-Filter löschen',
     tree: 'Baum',
     text: 'Text',

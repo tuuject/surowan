@@ -6,11 +6,11 @@ import {
   ChatLabel,
   type ColumnSpec,
   CopyableValue,
+  HostSelectField,
   ListPageHeader,
   ListSearchForm,
   QueryTextField,
   SnapshotList,
-  HostSelectField,
   TableShell,
   TimeText,
   ToneBadge,
@@ -46,7 +46,7 @@ export default function MessagesPage(): ReactElement {
   const query = useListQuery(EMPTY_FILTERS);
   const { search, chat, host } = query.value;
   const filters = useMemo(
-    () => ({ search: optionalQuery(search), chat: chatQuery(chat), host: optionalQuery(host) }),
+    () => ({ search: optionalQuery(search), chat: chatQuery(chat, host), host: optionalQuery(host) }),
     [search, chat, host],
   );
   // The list shows one platform at a time; Telegram's id column is its own message id, Discord's is the channel's number.

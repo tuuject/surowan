@@ -50,6 +50,7 @@ export const invocations: typeof invocationsEn = {
     emptyToolCalls: '这次运行没有记录工具调用。',
     emptyModelCalls: '这次运行没有记录模型调用。',
     emptyTelegramSends: '这次运行没有记录 Telegram 发送。',
+    emptyDiscordSends: '这次运行没有记录 Discord 发送。',
     emptyRoomSends: '这次运行没有记录房间发送。',
     roomMemberRef: '房间成员引用',
     emptyAgentMessages: '这次运行没有记录对话消息。',

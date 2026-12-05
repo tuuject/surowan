@@ -185,11 +185,6 @@ export async function fetchDictionaryExport(query: {
 }): Promise<{ readonly filename: string; readonly text: string }> {
   const params = new URLSearchParams({ scope: query.scope, format: query.format });
   setChat(params, query.chat);
-  const suffix =
-    query.scope === 'group' && query.chat !== null && query.chat !== undefined
-      ? `-${query.chat.host}-${query.chat.chat}`
-      : '';
-  const filename = `dictionary-${query.scope}${suffix}.${query.format}`;
   const response = await fetch(`/api/dictionary/export?${params.toString()}`, { credentials: 'same-origin' });
   const text = await response.text();
   if (!response.ok) {
@@ -207,7 +202,17 @@ export async function fetchDictionaryExport(query: {
       payload,
     );
   }
-  return { filename, text };
+  return {
+    filename:
+      attachmentName(response.headers.get('content-disposition')) ?? `dictionary-${query.scope}.${query.format}`,
+    text,
+  };
+}
+
+/** The `filename` the server names the download by; it alone knows how a group's name spells its platform. */
+function attachmentName(header: string | null): string | null {
+  const match = header === null ? null : /filename="([^"/]+)"/.exec(header);
+  return match?.[1] ?? null;
 }
 
 export function previewDictionaryMerge(ids: readonly string[]): Promise<DictionaryMergePreview> {

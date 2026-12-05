@@ -20,6 +20,7 @@ import {
   SnapshotList,
   TableShell,
   TimeText,
+  useResolveChatHost,
 } from '@/components/business';
 import { GroupMemoryProgressPanel } from '@/components/group-memories/progress-panel';
 import { EditIcon, EyeIcon } from '@/components/icons';
@@ -37,10 +38,11 @@ export default function GroupMemoriesPage(): ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const query = useListQuery(EMPTY_FILTERS);
+  const resolveChatHost = useResolveChatHost();
   const { chat, host, day, search } = query.value;
   const filters = useMemo(
     () => ({
-      chat: chatQuery(chat),
+      chat: chatQuery(chat, host),
       host: optionalQuery(host),
       day: optionalQuery(day),
       search: optionalQuery(search),
@@ -180,7 +182,7 @@ export default function GroupMemoriesPage(): ReactElement {
       <ListPageHeader title={t('layout.nav.groupMemories')} />
       <GroupMemoryProgressPanel />
 
-      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply}>
+      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply} resolve={resolveChatHost}>
         {({ draft, change }) => (
           <>
             <HostSelectField showAll value={draft.host} onChange={(host) => change({ host, chat: '' })} />

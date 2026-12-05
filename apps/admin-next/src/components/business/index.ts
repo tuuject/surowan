@@ -37,6 +37,7 @@ export {
   QuerySelectField,
   type QuerySelectOption,
   QueryTextField,
+  useResolveChatHost,
 } from './query-form';
 export { SettingRow } from './setting-row';
 export {

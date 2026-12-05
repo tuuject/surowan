@@ -15,6 +15,7 @@ import { useNavMenu } from './use-nav-menu';
 export function TopNav() {
   const { t } = useTranslation();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const search = useRouterState({ select: (state) => state.location.search });
   const { sections, onSelect } = useNavMenu();
 
   return (
@@ -35,7 +36,7 @@ export function TopNav() {
       <NavMenu
         orientation="horizontal"
         sections={sections}
-        value={activeNavValue(pathname)}
+        value={activeNavValue(pathname, search)}
         label={t('layout.mainNavigation')}
         onSelect={onSelect}
         className={css({ padding: '0' })}

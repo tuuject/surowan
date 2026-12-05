@@ -22,6 +22,13 @@ import type { ChatRef } from '@/lib/host.ts';
 import { dictionaryErrorMessage } from '@/lib/dictionary.ts';
 import { toast } from '@/lib/toast.ts';
 
+interface PreviewRequest {
+  readonly format: DictionaryExportFormat;
+  readonly content: string;
+  readonly scope: DictionaryScope;
+  readonly chat: ChatRef | null;
+}
+
 /**
  * Import flow: pick a CSV/JSONL file or paste content, ask the server for a
  * parsed preview, review the normalized entries and any conflicts, then write.
@@ -51,7 +58,9 @@ export function ImportDialog({
   const [chat, setChat] = useState<ChatRef | null>(defaultChat);
   const [content, setContent] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);
-  const [preview, setPreview] = useState<DictionaryImportPreview | null>(null);
+  const [previewed, setPreviewed] = useState<{ readonly key: string; readonly result: DictionaryImportPreview } | null>(
+    null,
+  );
   const [readError, setReadError] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<unknown>(null);
   const [importError, setImportError] = useState<unknown>(null);
@@ -59,29 +68,43 @@ export function ImportDialog({
   // carries the session it started in and is dropped once that session is over.
   const session = useOpenSession(open);
 
+  /** What a preview was asked for; a preview answers only the request it was made for. */
+  const requestKey = (request: PreviewRequest): string =>
+    JSON.stringify([
+      request.format,
+      request.scope,
+      request.chat?.host ?? null,
+      request.chat?.chat ?? null,
+      request.content,
+    ]);
+  const request: PreviewRequest = { format, content, scope, chat: scope === 'global' ? null : chat };
+  // A response that arrives after the target, the format or the content changed is for something
+  // else: it is kept out of the dialog, so what is confirmed is always what was previewed.
+  const preview = previewed !== null && previewed.key === requestKey(request) ? previewed.result : null;
+
   const reset = (): void => {
     setFormat('csv');
     setScope(defaultScope);
     setChat(defaultChat);
     setContent('');
     setFileName(null);
-    setPreview(null);
+    setPreviewed(null);
     setReadError(null);
     setPreviewError(null);
     setImportError(null);
   };
 
   const previewMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (asked: PreviewRequest) =>
       previewDictionaryImport({
-        format,
-        content,
-        scope,
-        host_kind: scope === 'global' ? null : (chat?.host ?? null),
-        chat_id: scope === 'global' ? null : (chat?.chat ?? null),
+        format: asked.format,
+        content: asked.content,
+        scope: asked.scope,
+        host_kind: asked.chat?.host ?? null,
+        chat_id: asked.chat?.chat ?? null,
       }),
-    onSuccess: (result) => {
-      setPreview(result);
+    onSuccess: (result, asked) => {
+      setPreviewed({ key: requestKey(asked), result });
     },
     onError: setPreviewError,
   });
@@ -151,10 +174,15 @@ export function ImportDialog({
             type="button"
             variant="outline"
             color="secondary"
-            disabled={content.trim().length === 0 || previewMutation.isPending || importMutation.isPending}
+            disabled={
+              content.trim().length === 0 ||
+              (scope === 'group' && chat === null) ||
+              previewMutation.isPending ||
+              importMutation.isPending
+            }
             onClick={() => {
               setPreviewError(null);
-              previewMutation.mutate();
+              previewMutation.mutate(request);
             }}
           >
             {previewMutation.isPending ? t('dictionary.import.previewing') : t('dictionary.import.preview')}
@@ -184,7 +212,7 @@ export function ImportDialog({
               const value = event.target.value;
               if (value === 'csv' || value === 'jsonl') {
                 setFormat(value);
-                setPreview(null);
+                setPreviewed(null);
               }
             }}
             options={[
@@ -211,7 +239,7 @@ export function ImportDialog({
               }
               const startedIn = session.current;
               setReadError(null);
-              setPreview(null);
+              setPreviewed(null);
               void file
                 .text()
                 .then((text) => {
@@ -234,10 +262,11 @@ export function ImportDialog({
           scope={scope}
           chat={chat}
           chats={chats}
+          disabled={previewMutation.isPending || importMutation.isPending}
           onChange={(nextScope, nextChat) => {
             setScope(nextScope);
             setChat(nextChat);
-            setPreview(null);
+            setPreviewed(null);
           }}
         />
 
@@ -249,7 +278,7 @@ export function ImportDialog({
             onChange={(event) => {
               setContent(event.target.value);
               setFileName(null);
-              setPreview(null);
+              setPreviewed(null);
             }}
             dir="ltr"
           />

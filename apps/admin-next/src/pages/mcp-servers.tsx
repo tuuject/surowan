@@ -25,6 +25,7 @@ import { ServerDetailDialog } from '@/components/mcp-servers/server-detail-dialo
 import { ServerDialog, type ServerDialogTarget } from '@/components/mcp-servers/server-dialog.tsx';
 import { deleteMcpServer, type McpServerView, type McpServersView } from '@/lib/api/mcp-servers.ts';
 import { errorMessage } from '@/lib/errors';
+import { hostPrefix } from '@/lib/host';
 import { useListQuery } from '@/lib/list-query';
 import { useProviderWrite } from '@/lib/use-provider-write';
 import { isConfigConflict } from '@/lib/model-manager';
@@ -160,7 +161,13 @@ export default function McpServersPage(): ReactElement {
         server.bound_chats.length === 0 ? (
           t('mcp.inheritedOnly')
         ) : (
-          <span>{t('mcp.boundChats', { chats: server.bound_chats.map((chat) => chat.chat_id).join(', ') })}</span>
+          <span>
+            {t('mcp.boundChats', {
+              chats: server.bound_chats
+                .map((chat) => `${hostPrefix(chat.host_kind ?? 'telegram')} ${chat.chat_id}`)
+                .join(', '),
+            })}
+          </span>
         ),
     },
     {
@@ -233,6 +240,11 @@ export default function McpServersPage(): ReactElement {
     );
   }
   const view: McpServersView = query.data;
+  // Telegram's ids keep their own list; every other host's chats come with the host that owns them.
+  const unboundChats = [
+    ...view.unbound_chat_ids.map((id) => `${hostPrefix('telegram')} ${id}`),
+    ...view.unbound_host_chats.map((chat) => `${hostPrefix(chat.host_kind)} ${chat.chat_id}`),
+  ];
   return (
     <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
       <ListPageHeader title={t('mcp.title')} description={t('mcp.titleHint')} />
@@ -261,9 +273,9 @@ export default function McpServersPage(): ReactElement {
           onPageChange={pagination.onPageChange}
         />
       </div>
-      {view.unbound_chat_ids.length > 0 ? (
+      {unboundChats.length > 0 ? (
         <p className={css({ margin: '0', textStyle: 'small', color: 'text-muted' })}>
-          {t('mcp.unboundChats', { chats: view.unbound_chat_ids.join(', ') })}
+          {t('mcp.unboundChats', { chats: unboundChats.join(', ') })}
         </p>
       ) : null}
       <ServerDialog

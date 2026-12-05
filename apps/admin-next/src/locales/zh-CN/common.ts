@@ -127,6 +127,7 @@ export const common: typeof commonEn = {
     nameHint: '1-64 个字母、数字、"_" 或 "-"；已按使用位置预填。',
     nameInvalid: '条目名只能用 1-64 个字母、数字、"_" 或 "-"。',
     existingHint: '该条目可能被多处共用：在 keychain 里轮换会同时影响所有使用处。',
+    selectEntry: '选择一个已有条目',
     providedByEnv: '由环境变量 {{env}} 提供；切换后将改用 keychain 条目。',
     providedByCommand: '由外部命令提供；切换后将改用 keychain 条目。',
   },

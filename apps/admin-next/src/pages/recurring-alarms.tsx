@@ -8,9 +8,9 @@ import { type ReactElement, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChatFilter,
-  HostSelectField,
   type ColumnSpec,
   ConfirmDialog,
+  HostSelectField,
   ListPageHeader,
   ListSearchForm,
   QuerySelectField,
@@ -18,6 +18,7 @@ import {
   SnapshotList,
   TableShell,
   TimeText,
+  useResolveChatHost,
 } from '@/components/business';
 import { EditIcon, EyeIcon, PlayIcon } from '@/components/icons';
 import {
@@ -38,6 +39,7 @@ import {
   updateRecurringAlarm,
 } from '@/lib/api/recurring-alarms.ts';
 import { errorMessage } from '@/lib/errors';
+import { HOST_KINDS } from '@/lib/host';
 import { chatQuery, optionalQuery, useListQuery } from '@/lib/list-query';
 import { recurringAlarmsQuery } from '@/lib/queries';
 import {
@@ -66,10 +68,11 @@ export default function RecurringAlarmsPage(): ReactElement {
   const queryClient = useQueryClient();
   const recurringError = useRecurringErrorMessage();
   const query = useListQuery(EMPTY_FILTERS);
+  const resolveChatHost = useResolveChatHost();
   const filters = useMemo(
     () => ({
       enabled: optionalQuery(query.value.enabled),
-      chat: chatQuery(query.value.chat),
+      chat: chatQuery(query.value.chat, query.value.host),
       host: optionalQuery(query.value.host),
     }),
     [query.value.enabled, query.value.chat, query.value.host],
@@ -297,7 +300,7 @@ export default function RecurringAlarmsPage(): ReactElement {
           </Button>
         }
       />
-      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply}>
+      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply} resolve={resolveChatHost}>
         {({ draft, change }) => (
           <>
             <QuerySelectField
@@ -309,7 +312,12 @@ export default function RecurringAlarmsPage(): ReactElement {
                 { value: 'false', label: t('pages.recurringAlarms.statusDisabled') },
               ]}
             />
-            <HostSelectField showAll value={draft.host} onChange={(host) => change({ host, chat: '' })} />
+            <HostSelectField
+              showAll
+              hosts={HOST_KINDS}
+              value={draft.host}
+              onChange={(host) => change({ host, chat: '' })}
+            />
             <ChatFilter
               value={draft.chat}
               host={draft.host}

@@ -82,6 +82,35 @@ export function senderHostId(sender: {
   return sender.telegram_id ?? sender.host_sender_id ?? null;
 }
 
+/**
+ * The ids a list filter accepts for one host, as an HTML `pattern` (implicitly
+ * anchored) and as the check the URL gets before it reaches a request. Telegram
+ * ids are signed integers (a supergroup is negative); a Discord Snowflake is 17
+ * to 19 digits inside the signed 64-bit range and only ever a string.
+ */
+export const CHAT_ID_PATTERNS: Record<ChatHost, string> = {
+  telegram: '\\s*-?\\d{1,19}\\s*',
+  discord: '\\s*[1-9][0-9]{16,18}\\s*',
+};
+
+export function chatIdValid(host: ChatHost, value: string): boolean {
+  return host === 'discord'
+    ? /^[1-9][0-9]{16,18}$/.test(value) && BigInt(value) <= 9223372036854775807n
+    : /^-?\d{1,19}$/.test(value);
+}
+
+/**
+ * The host a list reads its `?host=` under for chat ids: empty is Telegram (every
+ * link made before a second host existed names none), `discord` is Discord, and
+ * any other value (a Playground room has no chat id) has no chat ids at all.
+ */
+export function chatIdHostOf(host: string): ChatHost | null {
+  if (host === '' || host === 'telegram') {
+    return 'telegram';
+  }
+  return host === 'discord' ? 'discord' : null;
+}
+
 /** A chat named by its host and the id that host knows it by; the id is a string, never a number. */
 export interface ChatRef {
   readonly host: ChatHost;

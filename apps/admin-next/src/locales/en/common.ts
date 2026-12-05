@@ -133,6 +133,7 @@ export const common = {
     nameHint: '1-64 letters, digits, "_" or "-"; prefilled from where this field sits.',
     nameInvalid: 'The entry name must use 1-64 letters, digits, "_" or "-".',
     existingHint: 'The entry is shared: rotating it in the keychain affects every use.',
+    selectEntry: 'Choose an existing entry',
     providedByEnv: 'Provided by the environment variable {{env}}; switching replaces it with a keychain entry.',
     providedByCommand: 'Provided by an external command; switching replaces it with a keychain entry.',
   },

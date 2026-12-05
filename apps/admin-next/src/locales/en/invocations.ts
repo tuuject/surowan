@@ -55,6 +55,7 @@ export const invocations = {
     emptyToolCalls: 'No tool calls were recorded for this invocation.',
     emptyModelCalls: 'No model calls were recorded for this invocation.',
     emptyTelegramSends: 'No Telegram sends were recorded for this invocation.',
+    emptyDiscordSends: 'No Discord sends were recorded for this invocation.',
     emptyRoomSends: 'No room sends were recorded for this invocation.',
     roomMemberRef: 'Room member ref',
     emptyAgentMessages: 'No agent messages were recorded for this invocation.',

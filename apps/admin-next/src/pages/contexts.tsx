@@ -24,7 +24,7 @@ export default function ContextsPage(): ReactElement {
   const { t } = useTranslation();
   const query = useListQuery(EMPTY_FILTERS);
   const filters = useMemo(
-    () => ({ chat: chatQuery(query.value.chat), host: optionalQuery(query.value.host) }),
+    () => ({ chat: chatQuery(query.value.chat, query.value.host), host: optionalQuery(query.value.host) }),
     [query.value.chat, query.value.host],
   );
 

@@ -52,6 +52,7 @@ export const invocations: Catalog<typeof invocationsEn> = {
     emptyToolCalls: 'Für diesen Aufruf wurden keine Tool-Aufrufe aufgezeichnet.',
     emptyModelCalls: 'Für diesen Aufruf wurden keine Modellaufrufe aufgezeichnet.',
     emptyTelegramSends: 'Für diesen Aufruf wurden keine Telegram-Sendungen aufgezeichnet.',
+    emptyDiscordSends: 'Für diesen Aufruf wurden keine Discord-Sendungen aufgezeichnet.',
     emptyRoomSends: 'Für diesen Aufruf wurden keine Raum-Sendungen aufgezeichnet.',
     roomMemberRef: 'Raummitglied-Referenz',
     emptyAgentMessages: 'Für diesen Aufruf wurden keine Agent-Nachrichten aufgezeichnet.',

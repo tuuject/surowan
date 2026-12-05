@@ -94,6 +94,7 @@ export const invocations: CompleteCatalog<typeof invocationsEn> = {
     emptyToolCalls: 'لم تُسجّل أي استدعاءات أدوات لهذا الاستدعاء.',
     emptyModelCalls: 'لم تُسجّل أي استدعاءات نموذج لهذا الاستدعاء.',
     emptyTelegramSends: 'لم تُسجّل أي إرسالات Telegram لهذا الاستدعاء.',
+    emptyDiscordSends: 'لم تُسجّل أي إرسالات Discord لهذا الاستدعاء.',
     emptyRoomSends: 'لم تُسجّل أي إرسالات غرفة لهذا الاستدعاء.',
     roomMemberRef: 'مرجع عضو الغرفة',
     emptyAgentMessages: 'لم تُسجّل أي رسائل للوكيل لهذا الاستدعاء.',
