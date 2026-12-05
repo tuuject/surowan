@@ -153,7 +153,7 @@ export const IMAGE_SPECS: readonly EndpointSpec[] = [
     method: 'GET',
     path: 'image/generations/:id',
     positional: [{ name: 'id', kind: 'text' }],
-    summary: 'Show one generation with its snapshot, attempts and outputs',
+    summary: 'Show one generation with its snapshot, attempts (with recorded debug payloads) and outputs',
   },
   {
     command: 'image generation create',

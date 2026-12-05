@@ -89,6 +89,14 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
+async function readTextOrNull(response: Response): Promise<string | null> {
+  try {
+    return await response.text();
+  } catch {
+    return null;
+  }
+}
+
 function numericUsage(value: unknown): Record<string, number> | null {
   if (typeof value !== 'object' || value === null) {
     return null;
@@ -132,6 +140,8 @@ export function createOpenRouterAdapter(options: {
 
   async function generate(invocation: ProviderInvocation): Promise<ProviderImage> {
     const body = buildImageRequestBody(invocation);
+    const capture = invocation.capture;
+    capture?.request(body);
     const timeout = AbortSignal.timeout(invocation.timeoutMs);
     const signal = AbortSignal.any([invocation.signal, timeout]);
 
@@ -156,13 +166,23 @@ export function createOpenRouterAdapter(options: {
     }
 
     if (!response.ok) {
+      // The error body is read only for the debug snapshot; the stored error
+      // stays our own text and never carries what the vendor wrote.
+      if (capture !== undefined) {
+        capture.response({ status: response.status, body: await readTextOrNull(response) });
+      }
       throw new ProviderCallError('http', 'provider_http_error', `上游返回 HTTP ${response.status}`);
     }
 
+    const text = await readTextOrNull(response);
+    capture?.response({ status: response.status, body: text });
     let payload: unknown;
     try {
-      payload = await response.json();
+      payload = text === null ? undefined : JSON.parse(text);
     } catch {
+      payload = undefined;
+    }
+    if (payload === undefined) {
       throw new ProviderCallError('protocol', 'provider_protocol_error', '上游响应无法解析');
     }
 

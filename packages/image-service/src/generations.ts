@@ -21,8 +21,30 @@ import { resolveSnapshot } from './resolve.ts';
 import { generationAttempts, generations, idempotencyKeys, images } from './schema.ts';
 
 export type GenerationRow = typeof generations.$inferSelect;
-export type AttemptRow = typeof generationAttempts.$inferSelect;
+/** An attempt without its debug payloads, which only `payloadsFor` reads. */
+export type AttemptRow = Omit<typeof generationAttempts.$inferSelect, 'requestJson' | 'responseJson'>;
 export type ImageRow = typeof images.$inferSelect;
+
+/** Raw provider exchange of one attempt, recorded only while payload recording was on. */
+export type AttemptPayload = { attemptId: string; requestJson: string | null; responseJson: string | null };
+
+/**
+ * Every attempt column except the payloads: lists load attempts for a whole
+ * page of generations and must not drag error bodies along with them.
+ */
+export const attemptColumns = {
+  id: generationAttempts.id,
+  generationId: generationAttempts.generationId,
+  round: generationAttempts.round,
+  itemIndex: generationAttempts.itemIndex,
+  status: generationAttempts.status,
+  startedAt: generationAttempts.startedAt,
+  finishedAt: generationAttempts.finishedAt,
+  error: generationAttempts.error,
+  providerRequestId: generationAttempts.providerRequestId,
+  usage: generationAttempts.usage,
+  outputAssetId: generationAttempts.outputAssetId,
+};
 
 export function toAttempt(row: AttemptRow): GenerationAttempt {
   return {
@@ -149,7 +171,7 @@ export function createGenerationService(deps: GenerationServiceDeps) {
 
   function attemptsFor(generationId: string): AttemptRow[] {
     return db
-      .select()
+      .select(attemptColumns)
       .from(generationAttempts)
       .where(eq(generationAttempts.generationId, generationId))
       .orderBy(generationAttempts.round, generationAttempts.itemIndex)
@@ -177,6 +199,27 @@ export function createGenerationService(deps: GenerationServiceDeps) {
       throw notFound('生成任务不存在');
     }
     return load(row);
+  }
+
+  /**
+   * Debug payloads of a generation's attempts, kept out of `Generation` so the
+   * agent-facing reads never carry them. Same visibility as `get`.
+   */
+  function payloadsFor(id: string, actor: GenerationActor): AttemptPayload[] {
+    const row = getRow(id);
+    if (row === null || !canSee(row, actor)) {
+      throw notFound('生成任务不存在');
+    }
+    return db
+      .select({
+        attemptId: generationAttempts.id,
+        requestJson: generationAttempts.requestJson,
+        responseJson: generationAttempts.responseJson,
+      })
+      .from(generationAttempts)
+      .where(eq(generationAttempts.generationId, id))
+      .orderBy(generationAttempts.round, generationAttempts.itemIndex)
+      .all();
   }
 
   /** Privileged actors see everything; scoped actors only their own generations. */
@@ -365,5 +408,18 @@ export function createGenerationService(deps: GenerationServiceDeps) {
     }
   }
 
-  return { get, list, createKeyUsed, create, retry, resolve, load, attemptsFor, outputsFor, getRow, requireScope };
+  return {
+    get,
+    list,
+    createKeyUsed,
+    create,
+    retry,
+    resolve,
+    load,
+    attemptsFor,
+    outputsFor,
+    payloadsFor,
+    getRow,
+    requireScope,
+  };
 }

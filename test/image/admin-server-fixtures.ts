@@ -100,6 +100,7 @@ export async function fixture(
   const loaded = await loadConfig(configPath);
   const store = await SqliteStore.open(loaded.config);
   cleanup.push(() => store.close());
+  const storeForConfig = await testConfigStore(loaded);
   const service = createImageService(store, loaded.config, {
     providerAdapter: createOpenRouterAdapter({
       fetchImpl:
@@ -109,9 +110,10 @@ export async function fixture(
             status: 200,
           })),
     }),
+    // The same live switch serve wires: the Developer page's PUT applies here.
+    recordPayloads: () => storeForConfig.current().config.developer.record_model_payloads,
   });
   cleanup.push(() => service.stop());
-  const storeForConfig = await testConfigStore(loaded);
   const reloader = new ConfigReloader({
     loaded,
     store: storeForConfig,

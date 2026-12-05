@@ -90,6 +90,8 @@ CREATE TABLE IF NOT EXISTS image_generation_attempts (
   provider_request_id TEXT,
   usage               TEXT,
   output_asset_id     TEXT,
+  request_json        TEXT,
+  response_json       TEXT,
   FOREIGN KEY (generation_id) REFERENCES image_generations (id) ON DELETE CASCADE
 );
 CREATE UNIQUE INDEX IF NOT EXISTS image_attempts_round_item_idx ON image_generation_attempts (generation_id, round, item_index);

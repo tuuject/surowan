@@ -45,7 +45,7 @@ export const warnings: typeof warningsEn = {
   codes: {
     developer_payload_recording: {
       title: '正在记录原始请求报文',
-      body: '开发者录制已开启，模型的请求与响应快照会写入数据库。不再需要时请到开发者页关闭。',
+      body: '开发者录制已开启，模型调用与生图的请求和响应快照会写入数据库。不再需要时请到开发者页关闭。',
     },
     agent_model_missing: {
       title: '未配置主模型',

@@ -76,6 +76,7 @@ export class GenerationWorker {
       providerTimeoutMs: this.providerTimeoutMs,
       logger: this.logger,
       redactor: this.redactor,
+      payloadAudit: deps.payloadAudit,
       controllers: this.controllers,
       onFinished: this.onFinished,
       mayExecute: (generation) => this.mayExecute(generation),

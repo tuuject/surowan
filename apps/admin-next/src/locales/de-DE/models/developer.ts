@@ -1,11 +1,11 @@
 export const developer = {
   debugTitle: 'Debug-Nutzdaten',
-  debugDescription: 'Nur zur Untersuchung von Modellaufrufen aktivieren.',
+  debugDescription: 'Nur zur Untersuchung von Modellaufrufen oder Bildgenerierungen aktivieren.',
   recordLabel: 'Rohdaten der Anfragen zur Fehlersuche aufzeichnen',
   recordDescription:
-    'Speichert Anfragen und Antworten der Modellaufrufe für Fehlersuche und Wiedergabe auf der Aufrufseite. Kann viel Datenbankspeicher belegen.',
+    'Speichert Anfragen und Antworten der Modellaufrufe und Bildgenerierungen für die Fehlersuche auf der Aufruf- und der Generierungsseite und für die Wiedergabe von Aufrufen. Kann viel Datenbankspeicher belegen.',
   recordHint:
-    'Standardmäßig aus. Änderungen gelten für neue Modellaufrufe; Ausschalten löscht bestehende Nutzdaten nicht.',
+    'Standardmäßig aus. Änderungen gelten für neue Modellaufrufe und Bildgenerierungen; Ausschalten löscht bestehende Nutzdaten nicht.',
   thinkingLabel: 'Denken des Modells aufzeichnen',
   thinkingDescription:
     'Speichert das Denken des Modells separat, damit es im Transkript und in der Zeitlinie aufgeklappt werden kann. Braucht mehr Datenbankspeicher.',
@@ -19,12 +19,13 @@ export const developer = {
     'Die Dateieinstellung weicht vom laufenden Zustand ab ({{status}}). Die Konfigurationsdatei auf der Seite „Einstellungen“ anwenden.',
   historyTitle: 'Verlauf der Nutzdaten',
   historyDescription:
-    'Gespeicherte Modellanfragen und -antworten löschen. Andere Prüfdatensätze bleiben erhalten; betroffene Aufrufe lassen sich nicht mehr wiedergeben.',
+    'Gespeicherte Anfragen und Antworten von Modellaufrufen und Bildgenerierungen löschen. Andere Prüfdatensätze bleiben erhalten; betroffene Aufrufe lassen sich nicht mehr wiedergeben.',
   clearButton: 'Nutzdaten löschen',
   cleared: 'Debug-Nutzdaten für {{count}} Modellaufrufe gelöscht.',
+  clearedImages: 'Außerdem Debug-Nutzdaten für {{count}} Versuche der Bildgenerierung gelöscht.',
   confirmTitle: 'Zuvor aufgezeichnete Rohdaten der Anfragen löschen?',
   confirmDescription:
-    'Das lässt sich nicht rückgängig machen. Modellanfragen und -antworten werden gelöscht, andere Prüfdatensätze bleiben; betroffene Aufrufe lassen sich nicht mehr wiedergeben.',
+    'Das lässt sich nicht rückgängig machen. Anfragen und Antworten von Modellaufrufen und Bildgenerierungen werden gelöscht, andere Prüfdatensätze bleiben; betroffene Aufrufe lassen sich nicht mehr wiedergeben.',
   confirmClear: 'Löschen bestätigen',
   modelsDevTitle: 'Quelle der Modelldetails',
   modelsDevDescription:

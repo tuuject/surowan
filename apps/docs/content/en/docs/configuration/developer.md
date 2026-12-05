@@ -23,7 +23,7 @@ The `developer` section holds three independent switches, all optional and off w
 
 | Field | Default | What it records |
 | --- | --- | --- |
-| `record_model_payloads` | `false` | The raw request payload of every model call plus the HTTP response status. Inline image bytes inside the payload are replaced by a summary; the bytes are never stored. |
+| `record_model_payloads` | `false` | The raw request payload of every model call plus the HTTP response status; for every upstream image generation call, the request payload plus the response status and body (see [Image generation payloads](#image-generation-payloads)). Inline image bytes inside the payloads are replaced by a summary; the bytes are never stored. |
 | `record_agent_thinking` | `false` | The assistant message's thinking text (CoT), kept apart from the reply text and expandable in the transcript and the timeline. |
 
 Both switches only affect **later** records: calls made before you enabled them have nothing to backfill, and turning them off keeps what is already stored — nothing is deleted automatically.
@@ -34,18 +34,19 @@ Turning them off never loses the regular audit trail: Invocations, model and too
 
 The section is hot, and both values are read at the moment they are used:
 
-- `record_model_payloads` is read before each model call;
+- `record_model_payloads` is read before each model call and each upstream image generation call;
 - `record_agent_thinking` is read when each assistant message is stored.
 
 So the next model call and the next assistant reply after the apply follow the new value — no restart, and no rewriting of records already written. If the panel shows that the file setting differs from the running state, the configuration has not been applied yet; use **Apply config file** on the **Settings** page.
 
 ## Bulk clear
 
-**Clear payloads** on the panel's **Developer** page deletes the saved model request and response snapshots (`DELETE /api/developer/model-payloads`):
+**Clear payloads** on the panel's **Developer** page deletes the saved model and image generation request and response snapshots (`DELETE /api/developer/model-payloads`):
 
-- only the `request_json` / `response_json` columns are cleared; the model call rows, their relations, usage and statistics stay;
+- only the `request_json` / `response_json` columns are cleared; the model call and image generation attempt rows, their relations, usage and statistics stay;
 - the sweep works in batches of 100 and yields the write lock between batches, so the bot never stalls for long; if it fails midway the completed batches stay committed and you can run it again;
 - the range is bounded by the highest call id at the moment it starts, so payloads recorded while it runs are not swallowed;
+- once the model calls are done, image generation attempt payloads are cleared in one statement, and the result reports how many of each were cleared;
 - affected invocations can **no longer be replayed**, because their raw payloads are gone;
 - if a switch is still on, new payloads keep being recorded.
 
@@ -53,7 +54,16 @@ The clear does not run `VACUUM`; the database file does not necessarily shrink i
 
 ## Scope
 
-Both recording switches are global: every chat, both hosts (Telegram and the Playground) and every model. There is no per-chat version, and the payloads never enter a Conversation Context — they are audit data that only appears in the panel's tool session detail.
+Both recording switches are global: every chat, both hosts (Telegram and the Playground) and every model. There is no per-chat version, and the payloads never enter a Conversation Context — they are audit data that only appears in the panel's tool session detail and image generation detail.
+
+## Image generation payloads
+
+While `record_model_payloads` is on, every upstream image generation call (one per output item) adds two expandable, downloadable JSON blocks under **Attempt log** on the generation's detail page (panel **Image generations**):
+
+- **Upstream request payload**: the request body sent to the image service — model, final prompt, ratio, quality and the other parameters. Reference images become a summary (MIME, character count, byte count, SHA-256); the API key travels in a header and is never recorded.
+- **Upstream response status and body**: the status code plus the response body, like `{ "status": 400, "body": { … } }`. When the upstream rejects a call, the reason is here — the generation's own error only says something fixed like "upstream returned HTTP 400" and never repeats the vendor's text. Returned images become a summary as well; a body that is not JSON (say, a proxy's HTML error page) is kept as `body_text`, cut at 64 KiB with the original length noted. An API key the upstream echoes back is replaced by `[redacted]`.
+
+The switch is read before the call starts and again before each write: turn it off mid-call and the request already written stays while the response is not written. Generations submitted before you turned it on have nothing to backfill, and neither the generation list nor the agent's view of generation results carries these payloads.
 
 Thinking text stored by `record_agent_thinking` belongs to its Invocation's agent transcript and is pruned with that Invocation under `retention.online_days` (see [Data paths and retention](storage.md)).
 

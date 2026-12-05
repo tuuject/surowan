@@ -158,6 +158,24 @@ async function imagePreview(
 /** Prompt/generation bodies stay small; uploads carry a base64 payload. */
 const IMAGE_BODY_TEXT_LIMIT = 30_000_000;
 
+/**
+ * The audit detail: the generation plus each attempt's debug payloads
+ * (`requestJson` / `responseJson`, null unless recording was on). Only this
+ * endpoint carries them; the list and every agent-facing read do not.
+ */
+function generationDetail(core: ImageService['core'], id: string, actor: GenerationActor) {
+  const generation = core.generations.get(id, actor);
+  const payloads = new Map(core.generations.payloadsFor(id, actor).map((entry) => [entry.attemptId, entry]));
+  return {
+    ...generation,
+    attempts: generation.attempts.map((attempt) => ({
+      ...attempt,
+      requestJson: payloads.get(attempt.id)?.requestJson ?? null,
+      responseJson: payloads.get(attempt.id)?.responseJson ?? null,
+    })),
+  };
+}
+
 export function createImageAdminHandler(deps: ImageAdminDeps) {
   const { service, bridge } = deps;
   const core = service?.core;
@@ -357,7 +375,7 @@ export function createImageAdminHandler(deps: ImageAdminDeps) {
       }
       if (id !== undefined && method === 'GET') {
         try {
-          return { kind: 'json', status: 200, body: core.generations.get(id, actor) };
+          return { kind: 'json', status: 200, body: generationDetail(core, id, actor) };
         } catch (error) {
           return errorResponse(error);
         }

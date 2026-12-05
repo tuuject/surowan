@@ -48,7 +48,7 @@ export const warnings: Catalog<typeof warningsEn> = {
   codes: {
     developer_payload_recording: {
       title: 'Rohdaten der Anfragen werden aufgezeichnet',
-      body: 'Die Aufzeichnung für die Entwicklung ist aktiv, daher werden Momentaufnahmen der Modellanfragen und -antworten in der Datenbank gespeichert. Auf der Seite „Entwickler“ abschalten, sobald sie nicht mehr benötigt werden.',
+      body: 'Die Aufzeichnung für die Entwicklung ist aktiv, daher werden Momentaufnahmen der Anfragen und Antworten von Modellaufrufen und Bildgenerierungen in der Datenbank gespeichert. Auf der Seite „Entwickler“ abschalten, sobald sie nicht mehr benötigt werden.',
     },
     agent_model_missing: {
       title: 'Kein Agent-Modell konfiguriert',

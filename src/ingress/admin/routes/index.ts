@@ -11,6 +11,7 @@ import { LongTaskService } from '../../../store/long-tasks/index.ts';
 import type { WarningService } from '../../../store/warnings.ts';
 import type { AdminAuth } from '../auth.ts';
 import { createControlAdminHandler } from '../control.ts';
+import type { PayloadClearResult } from '../developer.ts';
 import { createImageAdminHandler } from '../image.ts';
 import type { AdminServerOptions } from '../options.ts';
 import { createInspectionAdminHandler } from '../inspection.ts';
@@ -55,10 +56,10 @@ export interface AdminRoutesDeps {
   readonly mouthpieceDrafts: Set<Promise<unknown>>;
   /** Shared with the scheduler and login path; the panel may fall back to its own instance. */
   readonly warnings: WarningService;
-  /** The in-flight model payload cleanup, shared with `stop()`. */
+  /** The in-flight debug payload cleanup, shared with `stop()`. */
   readonly payloadClear: {
-    current(): Promise<number> | undefined;
-    set(value: Promise<number> | undefined): void;
+    current(): Promise<PayloadClearResult> | undefined;
+    set(value: Promise<PayloadClearResult> | undefined): void;
   };
 }
 

@@ -88,6 +88,7 @@ export {
   providerFailure,
   storageFailure,
 } from './errors.ts';
+export type { AttemptPayload } from './generations.ts';
 export {
   assertIdempotencyKey,
   computeStatus,
@@ -105,7 +106,14 @@ export {
   OPENROUTER_IMAGES_ENDPOINT,
   ProviderCallError,
 } from './openrouter.ts';
-export type { ImageProviderAdapter, ProviderImage, ProviderInvocation } from './provider.ts';
+export type {
+  ImageProviderAdapter,
+  ProviderExchangeCapture,
+  ProviderImage,
+  ProviderInvocation,
+  ProviderPayloadAudit,
+  ProviderResponseSnapshot,
+} from './provider.ts';
 export { Redactor, redactWith } from './redactor.ts';
 export { expandPrompt, resolveSnapshot } from './resolve.ts';
 export {

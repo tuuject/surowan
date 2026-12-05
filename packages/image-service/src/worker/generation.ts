@@ -1,14 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { ImageService } from '../assets.ts';
 import type { ImageConfigHandle } from '../config.ts';
 import type { GenerationStatus, SafeError } from '../contracts.ts';
 import type { ImageDatabase } from '../db.ts';
 import { AppError, storageFailure } from '../errors.ts';
-import type { AttemptRow, GenerationRow } from '../generations.ts';
+import { type AttemptRow, attemptColumns, type GenerationRow } from '../generations.ts';
 import type { AllowedMime } from '../image-store.ts';
 import { decodeBase64Image, type ImageStore, MAX_IMAGE_BYTES } from '../image-store.ts';
-import type { ImageProviderAdapter, ProviderImage } from '../provider.ts';
+import type {
+  ImageProviderAdapter,
+  ProviderExchangeCapture,
+  ProviderImage,
+  ProviderPayloadAudit,
+} from '../provider.ts';
 import { type Redactor, redactWith } from '../redactor.ts';
 import { generationAttempts, generations } from '../schema.ts';
 import { type ItemOutcome, roundVerdict, type Semaphore, safeOutcome, type WorkerLogger } from './support.ts';
@@ -28,6 +33,7 @@ export type GenerationExecution = {
   readonly providerTimeoutMs: number;
   readonly logger: WorkerLogger;
   readonly redactor: Redactor;
+  readonly payloadAudit: ProviderPayloadAudit | undefined;
   readonly controllers: Map<string, AbortController>;
   readonly onFinished: Set<(generationId: string, status: GenerationStatus) => void>;
   readonly mayExecute: (generation: { readonly id: string; readonly actorId: string }) => boolean;
@@ -137,7 +143,7 @@ async function runItem(
         outputAssetId: null,
       })
       .run();
-    const outcome = await executeItem(deps, row, itemIndex, credential, controller.signal);
+    const outcome = await executeItem(deps, row, itemIndex, credential, controller.signal, attemptId);
     deps.db
       .update(generationAttempts)
       .set({
@@ -174,6 +180,7 @@ async function executeItem(
   itemIndex: number,
   credential: string,
   signal: AbortSignal,
+  attemptId: string,
 ): Promise<
   ItemOutcome & {
     providerRequestId?: string | null;
@@ -189,6 +196,7 @@ async function executeItem(
       // column only widens the type at rest.
       return { mime: asset.mime as AllowedMime, base64: bytes.toString('base64') };
     });
+    const capture = payloadCapture(deps, attemptId);
     const result = await deps.provider.generate({
       model: snapshot.model,
       credential,
@@ -201,6 +209,7 @@ async function executeItem(
       extendedData: snapshot.authored.extendedData,
       timeoutMs: deps.providerTimeoutMs,
       signal,
+      ...(capture === undefined ? {} : { capture }),
     });
     const asset = await storeOutput(deps, row, itemIndex, result);
     return {
@@ -212,6 +221,46 @@ async function executeItem(
     };
   } catch (error) {
     return { ...safeOutcome(error), providerRequestId: null, usage: null, outputAssetId: null };
+  }
+}
+
+/**
+ * Debug snapshots of one attempt's provider exchange. Recording is decided when
+ * the call starts and re-checked before every write; each column is written at
+ * most once. Snapshotting is best-effort and never fails the attempt.
+ */
+function payloadCapture(deps: GenerationExecution, attemptId: string): ProviderExchangeCapture | undefined {
+  const audit = deps.payloadAudit;
+  if (audit === undefined || !recording(deps, audit)) {
+    return undefined;
+  }
+  const write = (column: 'requestJson' | 'responseJson', serialize: () => string): void => {
+    if (!recording(deps, audit)) {
+      return;
+    }
+    try {
+      const value = deps.redactor.redact(serialize());
+      deps.db
+        .update(generationAttempts)
+        .set(column === 'requestJson' ? { requestJson: value } : { responseJson: value })
+        .where(and(eq(generationAttempts.id, attemptId), isNull(generationAttempts[column])))
+        .run();
+    } catch (error) {
+      deps.logger?.warn(`调试报文记录失败：${redactWith(deps.redactor, error)}`);
+    }
+  };
+  return {
+    request: (body) => write('requestJson', () => audit.serializeRequest(body)),
+    response: (response) => write('responseJson', () => audit.serializeResponse(response)),
+  };
+}
+
+function recording(deps: GenerationExecution, audit: ProviderPayloadAudit): boolean {
+  try {
+    return audit.enabled();
+  } catch (error) {
+    deps.logger?.warn(`调试报文开关读取失败：${redactWith(deps.redactor, error)}`);
+    return false;
   }
 }
 
@@ -277,7 +326,7 @@ function finalize(deps: GenerationExecution, generationId: string, round: number
 
 export function attemptsForRound(db: ImageDatabase, generationId: string, round: number): AttemptRow[] {
   return db
-    .select()
+    .select(attemptColumns)
     .from(generationAttempts)
     .where(and(eq(generationAttempts.generationId, generationId), eq(generationAttempts.round, round)))
     .orderBy(asc(generationAttempts.itemIndex))

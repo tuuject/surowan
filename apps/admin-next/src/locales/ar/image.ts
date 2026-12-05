@@ -236,6 +236,10 @@ export const image: CompleteCatalog<typeof imageEn> = {
     attemptsTitle: 'سجل المحاولات',
     attemptRound: 'الجولة {{round}}، العنصر {{item}}',
     noAttempts: 'لا محاولات بعد.',
+    requestPayload: 'حمولة الطلب المرسل إلى المزوّد',
+    responsePayload: 'حالة استجابة المزوّد ومحتواها',
+    payloadsHint:
+      'فعّل «تسجيل الحمولات الخام للطلبات للتصحيح» في صفحة المطوّر لتحتفظ المحاولات الجديدة بطلب المزوّد واستجابته، مما يساعد على معرفة سبب فشلها.',
     finalPromptLabel: 'التوجيه النهائي (بعد توسيع المراجع)',
   },
 };
