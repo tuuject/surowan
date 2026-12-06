@@ -9,8 +9,9 @@ import { useTranslation } from 'react-i18next';
 import { JsonViewer, KvList, MonoValue, StateBadge, TimeText } from '@/components/business';
 import { GalleryPlaceholder } from '@/components/image-gallery/grid.tsx';
 import { ImageThumbnail } from '@/components/image-gallery/thumbnail.tsx';
-import { RefreshIcon } from '@/components/icons';
+import { EditIcon, RefreshIcon } from '@/components/icons';
 import { Panel } from '@/components/layout/panel';
+import { ButtonLink } from '@/components/router-links';
 import {
   getImageGeneration,
   type ImageGenerationAttemptDetail,
@@ -140,10 +141,10 @@ function GenerationDetail({ id }: { readonly id: string }) {
 
   return (
     <div className={css({ '& > * + *': { marginBlockStart: '6' } })}>
-      {settled ? (
-        <div className={css({ display: 'flex', justifyContent: 'flex-end' })}>
+      <div className={css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '2' })}>
+        {settled ? (
           <Button
-            variant="outline"
+            variant="solid"
             color="secondary"
             iconStart={<RefreshIcon />}
             loading={retry.isPending}
@@ -152,8 +153,17 @@ function GenerationDetail({ id }: { readonly id: string }) {
           >
             {t('common.retry')}
           </Button>
-        </div>
-      ) : null}
+        ) : null}
+        <ButtonLink
+          to="/image-generate"
+          search={{ from: record.id }}
+          variant="solid"
+          color="primary"
+          iconStart={<EditIcon />}
+        >
+          {t('image.detail.reuse')}
+        </ButtonLink>
+      </div>
       <div
         className={css({
           display: 'grid',

@@ -1,36 +1,38 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearch } from '@tanstack/react-router';
 import { Alert } from '@tuuject/koi-react/alert';
 import { Button } from '@tuuject/koi-react/button';
 import { Card } from '@tuuject/koi-react/card';
 import { Field } from '@tuuject/koi-react/field';
 import { PlusIcon } from '@tuuject/koi-react/icons';
-import { Input } from '@tuuject/koi-react/input';
-import { Select } from '@tuuject/koi-react/select';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { Tag } from '@tuuject/koi-react/tag';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListPageHeader } from '@/components/business';
+import { effectiveSettings } from '@/components/image-generate/effective-settings.ts';
+import { OutputGrid } from '@/components/image-generate/output-grid.tsx';
+import { ParameterRow } from '@/components/image-generate/parameter-row.tsx';
 import { referencedIds, refToken, removeRefTokens } from '@/components/image-generate/prompt-refs.ts';
 import { refChips } from '@/components/image-generate/ref-chips.tsx';
 import { ReferencePicker } from '@/components/image-generate/reference-picker.tsx';
 import { type PromptRefEntry, ReferencedPrompts } from '@/components/image-generate/referenced-prompts.tsx';
 import { type ImageRefEntry, ReferencedStrip } from '@/components/image-generate/referenced-strip.tsx';
-import { ImageThumbnail } from '@/components/image-gallery/thumbnail.tsx';
+import { ReuseNotices, type ReuseSourceError } from '@/components/image-generate/reuse-notices.tsx';
+import { adjustedFields, BLANK_SEED, type FormSeed, seedFrom } from '@/components/image-generate/reuse-seed.ts';
 import { MarkdownInput, type MarkdownInsertHandle } from '@/components/prompts/markdown-input';
 import { AppLink } from '@/components/router-links';
 import type { ImageGenerationRecord } from '@/lib/api/images.ts';
 import {
   getImageAsset,
+  getImageGeneration,
   getImagePrompt,
   getImageStatus,
-  imageUrl,
   listImagePrompts,
   resolveImageGeneration,
   submitImageGeneration,
 } from '@/lib/api/images.ts';
 import { errorMessage } from '@/lib/errors';
-import { pixelSizeFor } from '@/lib/image-size.ts';
 import { toast } from '@/lib/toast.ts';
 
 /**
@@ -44,69 +46,72 @@ import { toast } from '@/lib/toast.ts';
  */
 
 /**
- * The value the form must show for one capability list: the stored choice when
- * the model lists it, else `auto` when it does, else the model's first option.
- * A model may list no `auto` at all, and submitting an unlisted value fails
- * server-side ("模型不支持画面比例 auto").
+ * `?from=<generation id>` reuses an earlier generation. Without it the blank
+ * form mounts and no query runs.
  */
-function effectiveOption(options: readonly string[], stored: string): string {
-  if (options.includes(stored)) {
-    return stored;
-  }
-  return options.includes('auto') ? 'auto' : (options[0] ?? 'auto');
-}
-
-function OutputGrid({ generation }: { readonly generation: ImageGenerationRecord }) {
-  if (generation.outputs.length === 0) {
-    return null;
-  }
-  return (
-    <div
-      className={css({
-        display: 'grid',
-        gap: '2',
-        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-        md: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
-      })}
-    >
-      {generation.outputs.map((output) => (
-        <a
-          key={output.id}
-          href={imageUrl(output.id)}
-          target="_blank"
-          rel="noreferrer"
-          className={css({ display: 'block' })}
-        >
-          <ImageThumbnail
-            assetId={output.id}
-            alt={output.name}
-            className={css({
-              bg: 'surface-muted',
-              aspectRatio: '1',
-              width: '100%',
-              borderRadius: 'xl',
-              objectFit: 'cover',
-            })}
-          />
-          <div className={css({ textStyle: 'small', color: 'text-muted', marginBlockStart: '1', truncate: true })}>
-            {output.name}
-          </div>
-        </a>
-      ))}
-    </div>
-  );
-}
-
 export default function ImageGeneratePage() {
+  const { from } = useSearch({ from: '/image-generate' });
+  if (from === undefined) {
+    return <ImageGenerateForm key="blank" seed={BLANK_SEED} seeded={false} sourceError={null} />;
+  }
+  return <ReuseLoader key={from} from={from} />;
+}
+
+/**
+ * Waits for the generation, then mounts the form once with its values. The form
+ * is keyed by whether it was seeded, so a retry that succeeds replaces the blank
+ * form, and nothing else ever re-seeds: the seed read never refetches behind the
+ * user's edits.
+ */
+function ReuseLoader({ from }: { readonly from: string }) {
+  const { t } = useTranslation();
+  const source = useQuery({
+    queryKey: ['image-generation', from],
+    queryFn: () => getImageGeneration(from),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  if (source.isPending) {
+    return (
+      <div>
+        <ListPageHeader title={t('image.generate.title')} />
+        <p className={css({ margin: '0', color: 'text-muted' })}>{t('common.loading')}</p>
+      </div>
+    );
+  }
+  if (source.data === undefined) {
+    return (
+      <ImageGenerateForm
+        key={`${from}:blank`}
+        seed={BLANK_SEED}
+        seeded={false}
+        sourceError={{ retrying: source.isFetching, retry: () => void source.refetch() }}
+      />
+    );
+  }
+  return <ImageGenerateForm key={`${from}:seeded`} seed={seedFrom(source.data)} seeded sourceError={null} />;
+}
+
+function ImageGenerateForm({
+  seed,
+  seeded,
+  sourceError,
+}: {
+  readonly seed: FormSeed;
+  /** The seed came from an earlier generation, so settings the models cannot take are worth naming. */
+  readonly seeded: boolean;
+  /** Set when the generation to reuse could not be loaded: the form is blank and offers a retry. */
+  readonly sourceError: ReuseSourceError | null;
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const insertRef = useRef<MarkdownInsertHandle | null>(null);
-  const [prompt, setPrompt] = useState('');
-  const [modelId, setModelId] = useState('');
-  const [aspectRatio, setAspectRatio] = useState('auto');
-  const [quality, setQuality] = useState('auto');
-  const [outputSize, setOutputSize] = useState('auto');
-  const [outputCount, setOutputCount] = useState(1);
+  const [prompt, setPrompt] = useState(seed.prompt);
+  const [modelId, setModelId] = useState(seed.modelId);
+  const [aspectRatio, setAspectRatio] = useState(seed.aspectRatio);
+  const [quality, setQuality] = useState(seed.quality);
+  const [outputSize, setOutputSize] = useState(seed.outputSize);
+  const [outputCount, setOutputCount] = useState(seed.outputCount);
   const [resolved, setResolved] = useState<string | null>(null);
   const [pending, setPending] = useState<ImageGenerationRecord | null>(null);
 
@@ -116,22 +121,9 @@ export default function ImageGeneratePage() {
     queryFn: () => listImagePrompts({ limit: 50 }),
   });
 
-  // The model is the selected id, else the first configured one, so capabilities are always known.
   const models = status.data?.models ?? [];
-  const model = models.find((entry) => entry.id === modelId) ?? models[0];
-  const capabilities = model?.capabilities;
-  const ratios = capabilities?.aspectRatios ?? ['auto'];
-  const qualities = capabilities?.resolutionClasses ?? ['auto'];
-  const sizeControl = capabilities?.sizeControl ?? 'none';
-  const sizes = sizeControl === 'none' ? [] : (capabilities?.outputSizes ?? ['auto']);
-  const maxOutputs = Math.max(1, capabilities?.maxOutputs ?? 1);
-  // Everything the form offers is narrowed by the model above: a stored value it
-  // cannot take falls back to `auto`, or to the model's first option if it lists
-  // no `auto` (the count is clamped).
-  const effectiveRatio = effectiveOption(ratios, aspectRatio);
-  const effectiveQuality = effectiveOption(qualities, quality);
-  const effectiveSize = effectiveOption(sizes, outputSize);
-  const effectiveCount = Math.min(maxOutputs, Math.max(1, outputCount));
+  const settings = effectiveSettings(models, { modelId, aspectRatio, quality, outputSize, outputCount });
+  const { model, effectiveRatio, effectiveQuality, effectiveSize, effectiveCount } = settings;
 
   // The strips and the editor's chips share these lookups: one query per referenced asset.
   const imageIds = referencedIds(prompt, 'image');
@@ -255,28 +247,27 @@ export default function ImageGeneratePage() {
     insertRef.current?.insertAtCursor(refToken('prompt', asset.id));
   };
 
-  const qualityNames: Readonly<Record<string, string>> = {
-    auto: t('image.settings.enumAuto'),
-    low: t('image.settings.enumLow'),
-    medium: t('image.settings.enumMedium'),
-    high: t('image.settings.enumHigh'),
-  };
-  const qualityLabel = (value: string): string => qualityNames[value] ?? value;
-  const sizeLabel = (value: string): string => {
-    if (value === 'auto') {
-      return t('image.settings.enumAuto');
-    }
-    const pixels = sizeControl === 'pixels' ? pixelSizeFor(value, effectiveRatio) : null;
-    if (pixels === null) {
-      return value;
-    }
-    return t('image.generate.sizeWithPixels', { size: value, width: pixels.width, height: pixels.height });
-  };
   const blank = prompt.trim() === '';
+  // Only a seeded form with the model list in hand can tell what the models cannot take.
+  const adjusted =
+    seeded && status.data !== undefined && model !== undefined
+      ? adjustedFields(
+          seed,
+          { modelId, aspectRatio, quality, outputSize, outputCount },
+          {
+            modelId: model.id,
+            aspectRatio: effectiveRatio,
+            quality: effectiveQuality,
+            outputSize: effectiveSize,
+            outputCount: effectiveCount,
+          },
+        )
+      : [];
 
   return (
     <div>
       <ListPageHeader title={t('image.generate.title')} />
+      <ReuseNotices sourceError={sourceError} adjusted={adjusted} />
       {/* The form and this run's outputs stack vertically at every width. */}
       <div className={css({ display: 'grid', gap: '6' })}>
         <Card>
@@ -329,65 +320,15 @@ export default function ImageGeneratePage() {
                 </div>
               </div>
             </div>
-            {/* The same wrapper rule, for the parameter row: the fields share one height whether three, four or five show. */}
-            <div className={css({ containerType: 'inline-size' })}>
-              <div
-                className={css({
-                  display: 'grid',
-                  alignItems: 'end',
-                  gap: '4',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                })}
-              >
-                <Field label={t('image.generate.model')}>
-                  <Select
-                    value={model?.id ?? ''}
-                    onChange={(event) => setModelId(event.target.value)}
-                    options={models.map((entry) => ({ value: entry.id, label: entry.name }))}
-                  />
-                </Field>
-                <Field label={t('image.generate.aspectRatio')}>
-                  <Select
-                    value={effectiveRatio}
-                    onChange={(event) => setAspectRatio(event.target.value)}
-                    options={ratios.map((value) => ({
-                      value,
-                      label: value === 'auto' ? t('image.settings.enumAuto') : value,
-                    }))}
-                  />
-                </Field>
-                {sizes.length === 0 ? null : (
-                  <Field label={t('image.generate.size')}>
-                    <Select
-                      value={effectiveSize}
-                      onChange={(event) => setOutputSize(event.target.value)}
-                      options={sizes.map((value) => ({ value, label: sizeLabel(value) }))}
-                    />
-                  </Field>
-                )}
-                {qualities.length === 1 && qualities[0] === 'auto' ? null : (
-                  <Field label={t('image.generate.quality')}>
-                    <Select
-                      value={effectiveQuality}
-                      onChange={(event) => setQuality(event.target.value)}
-                      options={qualities.map((value) => ({ value, label: qualityLabel(value) }))}
-                    />
-                  </Field>
-                )}
-                <Field label={t('image.generate.count')}>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={maxOutputs}
-                    value={effectiveCount}
-                    onChange={(event) =>
-                      setOutputCount(Math.min(maxOutputs, Math.max(1, Number(event.target.value) || 1)))
-                    }
-                    dir="ltr"
-                  />
-                </Field>
-              </div>
-            </div>
+            <ParameterRow
+              models={models}
+              settings={settings}
+              onModelChange={setModelId}
+              onRatioChange={setAspectRatio}
+              onSizeChange={setOutputSize}
+              onQualityChange={setQuality}
+              onCountChange={setOutputCount}
+            />
             {resolved !== null && (
               <div className={css({ display: 'flex', flexDirection: 'column', gap: '2' })}>
                 <h3 className={css({ margin: '0', textStyle: 'label' })}>{t('image.generate.resolvedPromptLabel')}</h3>
