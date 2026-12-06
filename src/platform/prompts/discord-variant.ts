@@ -58,9 +58,13 @@ export const DISCORD_PROMPT_VARIANT: HostPromptVariant = {
         replace: 'lists the earlier delivery message numbers without posting again',
       },
       {
-        find: 'Pictures sent with `kind:"image"` are compressed by Telegram. Only when a user explicitly asks for the original or for the picture as a file, use',
+        find: 'Pictures sent with `kind:"image"` are compressed by Telegram; one too large to be a photo is first reduced to fit, and the original in the library is never changed. Only when a user explicitly asks for the original or for the picture as a file, use',
         replace:
-          'Pictures sent with `kind:"image"` reach Discord exactly as uploaded, without recompression. Only when a user explicitly asks for the picture as a separate file, use',
+          'Pictures sent with `kind:"image"` reach Discord as uploaded; one too large for a Discord upload is first reduced to fit, and the original in the library is never changed. Only when a user explicitly asks for the picture as a separate file, use',
+      },
+      {
+        find: "A file over the platform's limit (50 MB on Telegram) is refused before anything is sent;",
+        replace: 'A file over 20 MiB, or files that together pass about 25 MiB, are refused before anything is sent;',
       },
       {
         find: 'to send every output of that generation uncompressed;',
@@ -93,6 +97,6 @@ The index above was written around Telegram. This conversation runs on Discord, 
 - Settings live under \`discord.*\` (token, \`admins\` as user ID strings, \`chats\`, \`bucket_window_seconds\`, \`bucket_max_seconds\`, \`bucket_bump_seconds\`, \`participation\`), not \`telegram.*\`.
 - Bot commands are slash commands. \`discord.admins\` may run \`/pause\`, \`/resume\`, \`/model\`, \`/effort\`, \`/cut_topic\` and \`/rebuild_context\`; \`/whoami\`, \`/ignoreme\`, \`/unignoreme\`, \`/help\` and \`/status\` are for everyone. There is no \`/ask\` and no \`/allowlist\`. Answers that concern only the caller are visible only to them.
 - \`at_only\` takes the place of \`ask_only\`: only a message that mentions the bot (a reply that pings it counts) opens a batch, with a zero-second window and no attention window; other messages are still stored as history. \`@everyone\` and role mentions do not count.
-- Replies go out as written: there is no Markdown mode to choose, a message is at most 2000 characters, and a picture or file is at most 20 MiB. There are no stickers, and Discord has its own daily budget.
+- Replies go out as written: there is no Markdown mode to choose, a message is at most 2000 characters, and a file is at most 20 MiB (a picture sent as \`kind:"image"\` is reduced to fit instead of refused). There are no stickers, and Discord has its own daily budget.
 - The entry gate (\`decision_gate\`) and proactive replies are not available on Discord.`,
 };

@@ -141,6 +141,8 @@ export interface FixtureOptions {
   readonly maxConcurrency?: number;
   /** Runs while an input image is prepared, before its asset exists. */
   readonly beforeInputImage?: () => Promise<void> | void;
+  /** The picture the fake provider returns; a small PNG when absent. */
+  readonly providerImage?: () => Promise<Buffer>;
 }
 
 export async function playgroundImageFixture(options: FixtureOptions = {}) {
@@ -165,7 +167,7 @@ export async function playgroundImageFixture(options: FixtureOptions = {}) {
   const providerFetch: typeof fetch = async (_input, init) => {
     await options.beforeProvider?.();
     providerCalls.push(JSON.parse(String(init?.body)));
-    return providerResponse(await providerPng());
+    return providerResponse(await (options.providerImage ?? providerPng)());
   };
   const service = createImageService(store, loaded.config, {
     providerAdapter: createOpenRouterAdapter({ fetchImpl: providerFetch }),

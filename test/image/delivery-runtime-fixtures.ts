@@ -19,6 +19,7 @@ import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { fauxRegistry, testConfigJsonc, testConfigStore, testTelegramRuntime, writeTestConfig } from '../helpers.ts';
 import type { ToolFactory } from '../../src/orchestration/agent-runtime/types.ts';
+import { pictureRef } from '../fixtures/generated-pictures.ts';
 
 /**
  * Shared fixture for the image delivery runtime regression (audit 3486).
@@ -106,7 +107,14 @@ export async function fixture(options: { readonly unsentOutputs?: readonly strin
   const imageGeneration = {
     resolve: (generationId: string, conversationId: bigint) =>
       generationId === GENERATION_ID && conversationId === activeConversationId
-        ? [{ assetId: ASSET_ID, bytes: new Uint8Array([137, 80, 78, 71]), fileName: 'harbor.png', mime: 'image/png' }]
+        ? [
+            pictureRef({
+              assetId: ASSET_ID,
+              bytes: new Uint8Array([137, 80, 78, 71]),
+              fileName: 'harbor.png',
+              mime: 'image/png',
+            }),
+          ]
         : undefined,
   };
   const requests: string[] = [];

@@ -5,25 +5,31 @@
 
 import type { Static } from 'typebox';
 import type { ImOutgoingPart } from '../../platform/im-host/delivery.ts';
+import type { ImDeliveryPolicy } from '../../platform/im-host/policy.ts';
 import { imageDeliveryState } from '../../store/image-delivery.ts';
 import { heldFileSource } from './files.ts';
+import { fitControl, fitPictures } from './photos.ts';
 import type { SendReplyInputSchema, SendToolInput } from './index.ts';
-import { isDuplicateSend, repeatsLastSend, sendContentKey, wasRejectedByReplyPolicy } from './guards.ts';
+import { isDuplicateSend, repeatsLastSend, sendContentKey, stopReason, wasRejectedByReplyPolicy } from './guards.ts';
+import type { GeneratedPictureRef } from './picture-types.ts';
 import { effectiveTextLimit, narrowSendInput, resolveOutgoingPart, type SendToolEnvironment } from './support.ts';
 
 /**
  * The media part `send` would hand the host for this input, built from what is
  * already in hand and nothing that needs I/O: the generated outputs the ledger
- * has not delivered yet (or all of them for a resend), or the files a file send
- * holds. `undefined` when there is nothing to inspect up front (the picture has
- * to be downloaded first, a replay would send nothing, or the send will be
- * refused for its own reasons when its turn comes).
+ * has not delivered yet (or all of them for a resend) as they will be published,
+ * fitted to the host's photo budget, or the files a file send holds. `undefined`
+ * when there is nothing to inspect up front (the picture has to be downloaded
+ * first, a replay would send nothing, or the send will be refused for its own
+ * reasons when its turn comes); a refusal when the pictures cannot be fitted.
  */
-function previewMediaPart(
+async function previewMediaPart(
   environment: SendToolEnvironment,
+  policy: ImDeliveryPolicy,
   send: Extract<SendToolInput, { kind: 'image' | 'file' }>,
   conversationId: bigint,
-): ImOutgoingPart | undefined {
+  signal: AbortSignal | undefined,
+): Promise<ImOutgoingPart | { readonly refusal: { readonly code: string; readonly message: string } } | undefined> {
   if (send.kind === 'file') {
     const source = heldFileSource(environment, send);
     return source === undefined || 'errorCode' in source
@@ -36,7 +42,7 @@ function previewMediaPart(
           send,
         });
   }
-  let pictures: ReturnType<NonNullable<SendToolEnvironment['imageGeneration']>['resolve']>;
+  let pictures: readonly GeneratedPictureRef[] | undefined;
   try {
     pictures = environment.imageGeneration?.resolve(send.image_generation_id, environment.context.conversationId);
   } catch {
@@ -52,16 +58,23 @@ function previewMediaPart(
       return undefined;
     }
   }
+  const fitted = await fitPictures(environment, policy, pictures, fitControl(environment, signal));
+  if (fitted.kind === 'refused') {
+    return { refusal: { code: fitted.code, message: fitted.message } };
+  }
+  if (fitted.kind === 'stopped') {
+    return { refusal: { code: fitted.reason, message: 'the run was cancelled or timed out' } };
+  }
   return resolveOutgoingPart({
     textPart: undefined,
     stickerFileId: undefined,
-    generationPictures: pictures,
+    generationPictures: fitted.pictures,
     files: undefined,
     send,
   });
 }
 
-export function checkReplyParts(
+export async function checkReplyParts(
   environment: SendToolEnvironment,
   input: Static<typeof SendReplyInputSchema>,
   reject: (errorCode: string, message: string) => never,
@@ -70,13 +83,19 @@ export function checkReplyParts(
    * were left out of `input.parts`, so a rejection names the part it called.
    */
   partNumbers?: readonly number[],
-): void {
+  /** The run's own signal: a cancelled run stops between parts instead of fitting the rest. */
+  signal?: AbortSignal,
+): Promise<void> {
   // Every part goes to the conversation this host carries, so one policy holds for all.
   const policy = environment.host.policy(environment.conversation).delivery;
   const textLimit = effectiveTextLimit(environment, policy);
   const partKeys = new Set<string>();
   let previousPartKey: string | null = null;
   for (const [index, part] of input.parts.entries()) {
+    const stopped = stopReason(environment, signal);
+    if (stopped !== undefined) {
+      reject(stopped, 'the run was cancelled or timed out');
+    }
     const label = `part ${partNumbers?.[index] ?? index + 1}`;
     const narrowed = narrowSendInput(
       index === 0 && input.reply_to_message_id !== undefined
@@ -144,7 +163,7 @@ export function checkReplyParts(
         );
       }
       if ('image_generation_id' in send) {
-        let pictures: ReturnType<NonNullable<SendToolEnvironment['imageGeneration']>['resolve']>;
+        let pictures: readonly GeneratedPictureRef[] | undefined;
         try {
           pictures = environment.imageGeneration?.resolve(send.image_generation_id, environment.context.conversationId);
         } catch {
@@ -172,7 +191,10 @@ export function checkReplyParts(
           ? (environment.capabilities.resolveReplyTarget(send.reply_to_message_id)?.conversationId ??
             environment.context.conversationId)
           : environment.context.conversationId;
-      const media = previewMediaPart(environment, send, targetConversationId);
+      const media = await previewMediaPart(environment, policy, send, targetConversationId, signal);
+      if (media !== undefined && 'refusal' in media) {
+        reject(media.refusal.code, `${label} ${media.refusal.message}`);
+      }
       const refusal = media === undefined ? undefined : environment.host.delivery.validate?.(media);
       if (refusal !== undefined) {
         reject(refusal.code, `${label} ${refusal.description}`);

@@ -10,6 +10,8 @@ import Type from 'typebox';
 import { Compile } from 'typebox/compile';
 import { hostSends, media, messageRevisions, messages } from '../../store/schema/index.ts';
 import type { SendToolInput } from './index.ts';
+import type { GeneratedPictureRef } from './picture-types.ts';
+import { loadPictureBytes } from './photos.ts';
 import type { OutgoingFile, SendToolEnvironment } from './support.ts';
 
 /** The files to deliver and the audit fields naming where they came from. */
@@ -121,7 +123,7 @@ function generationFiles(
   generationId: string,
   assetIds: readonly string[] | undefined,
 ): FileSendSource {
-  let pictures: ReturnType<NonNullable<SendToolEnvironment['imageGeneration']>['resolve']>;
+  let pictures: readonly GeneratedPictureRef[] | undefined;
   try {
     pictures = environment.imageGeneration?.resolve(generationId, environment.context.conversationId);
   } catch {
@@ -141,12 +143,21 @@ function generationFiles(
   if (selected.length === 0) {
     return { errorCode: 'image_generation_no_outputs', message: 'that generation has no pictures to send' };
   }
-  return {
-    files: selected.map((picture) =>
-      namedByType({ bytes: picture.bytes, fileName: picture.fileName, mime: picture.mime }),
-    ),
-    audit: { generation_id: generationId, asset_ids: selected.map((picture) => picture.assetId) },
-  };
+  // The originals are read only now, for the files this send delivers (the same
+  // bytes a pre-check already read, when there was one), and a file that cannot be
+  // read fails the delivery instead of shrinking the set.
+  let files: OutgoingFile[];
+  try {
+    files = selected.map((picture) =>
+      namedByType({ bytes: loadPictureBytes(environment, picture), fileName: picture.fileName, mime: picture.mime }),
+    );
+  } catch {
+    return {
+      errorCode: 'image_generation_unavailable',
+      message: 'image_generation_unavailable: generated output files could not be read',
+    };
+  }
+  return { files, audit: { generation_id: generationId, asset_ids: selected.map((picture) => picture.assetId) } };
 }
 
 /**

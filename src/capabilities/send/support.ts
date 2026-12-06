@@ -13,6 +13,7 @@ import type { AgentRuntimeConfig, EmptyTextSendStrategy } from '../../platform/c
 import type { CapabilityRefResolver, InvocationContext } from '../../platform/invocation-context.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import type { SendInputSchema, SendToolInput } from './index.ts';
+import type { GeneratedPicture, GeneratedPictureRef } from './picture-types.ts';
 
 export type { EmptyTextSendStrategy };
 
@@ -238,17 +239,7 @@ export interface SendToolEnvironment {
    * Absent when the host runs without image generation.
    */
   readonly imageGeneration?: {
-    readonly resolve: (
-      generationId: string,
-      conversationId: bigint,
-    ) =>
-      | readonly {
-          readonly assetId: string;
-          readonly bytes: Uint8Array;
-          readonly fileName: string;
-          readonly mime: string;
-        }[]
-      | undefined;
+    readonly resolve: (generationId: string, conversationId: bigint) => readonly GeneratedPictureRef[] | undefined;
   };
   /**
    * Reads one conversation-authorized media row as the host stored it, never
@@ -379,9 +370,7 @@ export class DeliveryRejected extends Error {
 export function resolveOutgoingPart(input: {
   readonly textPart: ImOutgoingPart | undefined;
   readonly stickerFileId: string | undefined;
-  readonly generationPictures:
-    | readonly { readonly bytes: Uint8Array; readonly fileName: string; readonly mime: string }[]
-    | undefined;
+  readonly generationPictures: readonly GeneratedPicture[] | undefined;
   readonly files: readonly OutgoingFile[] | undefined;
   readonly send: Static<typeof SendInputSchema>;
 }): ImOutgoingPart {

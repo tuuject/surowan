@@ -123,10 +123,27 @@ export function createReconcile(deps: ReconcileDeps) {
     return core.generations.get(generationId, agentActor(conversationId)).outputs.map(toSendable);
   }
 
-  /** Missing output files must fail delivery, not silently shrink the picture set. */
-  function assetContent(assetId: string): { readonly bytes: Buffer; readonly mime: string } {
-    const { asset, bytes } = core.images.readContent(assetId);
-    return { bytes, mime: asset.mime };
+  /**
+   * What the library recorded about one output, without opening its file: a
+   * generation can hold many large outputs and a send reads only those it sends.
+   * A missing row fails delivery rather than shrinking the picture set.
+   */
+  function assetInfo(assetId: string): {
+    readonly mime: string;
+    readonly width: number;
+    readonly height: number;
+    readonly bytes: number;
+  } {
+    const asset = core.images.get(assetId);
+    if (asset === null) {
+      throw new Error(`image asset ${assetId} does not exist`);
+    }
+    return { mime: asset.mime, width: asset.width, height: asset.height, bytes: asset.bytes };
+  }
+
+  /** The stored file of one output; a missing file fails delivery, it never shrinks the picture set. */
+  function assetBytes(assetId: string): Buffer {
+    return core.images.readContent(assetId).bytes;
   }
 
   /** Reconciles every waiting image task after a restart. */
@@ -148,7 +165,7 @@ export function createReconcile(deps: ReconcileDeps) {
     }
   }
 
-  return { reconcileOne, sendableOutputs, assetContent, reconcile };
+  return { reconcileOne, sendableOutputs, assetInfo, assetBytes, reconcile };
 }
 
 /** The generation id a stored image-task payload names, when it is readable. */

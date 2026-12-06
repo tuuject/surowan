@@ -10,6 +10,8 @@ import { providerToolCallId } from '../../store/tool-call-origin.ts';
 import type { SendInputSchema, SendToolInput } from './index.ts';
 import type { FileSendSource } from './files.ts';
 import { recentSendCount } from './guards.ts';
+import type { GeneratedPicture } from './picture-types.ts';
+import type { PictureCompression } from './photos.ts';
 import { recordRejectedSend } from './record.ts';
 import type { SendToolEnvironment } from './support.ts';
 
@@ -65,7 +67,8 @@ export function claimSend(
   input: Static<typeof SendInputSchema>,
   send: SendToolInput,
   targetConversationId: bigint,
-  generationPictures: ReturnType<NonNullable<SendToolEnvironment['imageGeneration']>['resolve']>,
+  generationPictures: readonly GeneratedPicture[] | undefined,
+  compressed: readonly PictureCompression[],
   fileSource?: Exclude<FileSendSource, { errorCode: string }>,
 ): { readonly toolId: bigint; readonly sendId: bigint } | { readonly error: string } {
   return environment.store.transaction(() => {
@@ -127,6 +130,9 @@ export function claimSend(
                 pictures: generationPictures?.length ?? 0,
                 asset_ids: generationPictures?.map((picture) => picture.assetId) ?? [],
                 resend: send.resend === true,
+                // Only a picture that went out as a smaller copy is listed: what each
+                // asset was and what was delivered in its place.
+                ...(compressed.length === 0 ? {} : { compressed }),
               }
             : {}),
           // A file send is no image delivery: kind 'file' keeps it out of the

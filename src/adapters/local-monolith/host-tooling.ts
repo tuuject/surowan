@@ -178,9 +178,18 @@ export function imageDeliveryResolver(bridge: ImageBridge): NonNullable<AgentRun
       if (outputs === undefined) {
         return undefined;
       }
+      // Authorization and the recorded facts only: the files are read when a send needs them.
       return outputs.map((output) => {
-        const content = bridge.assetContent(output.asset_id);
-        return { assetId: output.asset_id, bytes: content.bytes, fileName: output.file_name, mime: content.mime };
+        const info = bridge.assetInfo(output.asset_id);
+        return {
+          assetId: output.asset_id,
+          fileName: output.file_name,
+          mime: info.mime,
+          width: info.width,
+          height: info.height,
+          byteSize: info.bytes,
+          read: () => bridge.assetBytes(output.asset_id),
+        };
       });
     },
   };
