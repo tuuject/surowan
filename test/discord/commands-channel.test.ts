@@ -73,7 +73,7 @@ describe('/cut_topic and /status on a numbered channel', () => {
     `);
     await chain.interact(slashCommand({ name: 'status', user: BOB }));
     // Discord has no Context yet: the Telegram row must not be read in its place.
-    expect(lastEdit(chain)).toContain('Context: 尚未建立');
+    expect(lastEdit(chain)).toContain('上下文：尚未建立');
 
     chain.store.db.exec(`
       INSERT INTO conversation_contexts (conversation_id, system_prompt_hash, last_active_at, created_at, updated_at)
@@ -82,7 +82,7 @@ describe('/cut_topic and /status on a numbered channel', () => {
     await chain.interact(slashCommand({ name: 'status', user: BOB }));
     const status = lastEdit(chain);
     expect(status).not.toContain('尚未建立');
-    expect(status.match(/^Context /gm)).toHaveLength(1);
+    expect(status.match(/^上下文/gm)).toHaveLength(1);
     // The ledger it reports is Discord's own.
     expect(status).toContain('本群今日 token 用量: 0');
   });

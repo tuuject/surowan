@@ -64,9 +64,9 @@ The full participation semantics are in [Set boundaries per chat and topic](../g
 
 ### /status
 
-Lists the chat's model (its nickname when it has one), the thinking level and whether either is inherited, the chat's token usage for the day, global usage against the daily budget as a percentage, and the read/write/cache-read/cache-write split. It then adds whatever applies: `互动: 已暂停`, `参与模式：仅 /ask 唤起`, `互动: 活跃时段内` or `互动: 注意力窗口至 …`. Finally it prints one context line per topic (message count, retained sends, `head_seq`, last GC time or `未 GC`).
+Lists the chat's model (its nickname when it has one), the thinking level and whether either is inherited, the chat's token usage for the day, global usage against the daily budget as a percentage, and the read/write/cache-read/cache-write split. It then adds whatever applies: `互动: 已暂停`, `参与模式：仅 /ask 唤起`, `互动: 活跃时段内` or `互动: 注意力窗口至 …`. Finally it prints one context block per topic: `上下文：保留 N 条消息（其中回复 M 条）` followed by `上次清理：YYYY-MM-DD HH:mm` in the chat's own time zone (`上次清理：尚未清理` before the first collection).
 
-With no context at all it says `Context: 尚未建立`. While paused it still lists contexts but stops computing participation.
+With no context at all it says `上下文：尚未建立`. While paused it still lists contexts but stops computing participation.
 
 ### /model
 

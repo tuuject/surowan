@@ -172,8 +172,26 @@ describe('bot command service', () => {
       ALICE,
       FIXED_NOW,
     );
-    expect(status).toContain(`Context 消息 1，保留 send 0，head_seq ${header.headSeq}`);
-    expect(status).toContain('未 GC');
+    expect(status).toContain('上下文：保留 1 条消息（其中回复 0 条）');
+    expect(status).toContain('上次清理：尚未清理');
+
+    // A collected row is reported as the chat's own wall clock, to the minute.
+    contexts.append(header, {
+      invocationId,
+      isCheckpoint: true,
+      estTokens: 10,
+      json: JSON.stringify({ role: 'user', content: 'again', timestamp: 2 }),
+      role: 'user',
+    });
+    contexts.advanceHead(header, 2n, new Date('2026-12-08T12:06:05.777Z'));
+    const afterGc = await commands.run(
+      { name: 'status' },
+      { hostKind: 'telegram', hostChatId: 123456789n },
+      ALICE,
+      FIXED_NOW,
+    );
+    expect(afterGc).toContain('上下文：保留 1 条消息（其中回复 0 条）');
+    expect(afterGc).toContain('上次清理：2026-12-08 12:06');
     store.close();
   });
 
