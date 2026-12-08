@@ -85,6 +85,8 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 | `surowan_chat_mcp` | `PUT /api/chats/:id/mcp` | 写 | 按 Chat 绑定或收窄 MCP 服务器 |
 | `surowan_sticker_set_list` / `_add` / `_update` / `_remove` | `/api/sticker-sets` | 读 / 写 + `confirm` | 贴纸集别名、备注与索引状态 |
 | `surowan_telegram_bucket_timing` | `PUT /api/telegram/bucket-timing` | 写 | 自适应消息批次时间（window/bump/max） |
+| `surowan_telegram_bot_messages` | `PUT /api/telegram/bot-messages` | 写 | 是否处理其他 Bot 的消息；值变化时中止运行中的 Telegram Invocation |
+| `surowan_discord_bot_messages` | `PUT /api/discord/bot-messages` | 写 | 是否处理其他 Bot 与 webhook 的消息；值变化时中止运行中的 Discord Invocation |
 | `surowan_image_asset_update` | `PUT /api/image/images/:id` | 写 | 素材关键词与「Agent 可用」开关 |
 | `surowan_image_asset_extract` | `POST /api/image/images/:id/extract` | `write+paid` + `confirm` | 素材 AI 提取，只返回建议、不写数据 |
 | `surowan_invocation_resume` | `POST /api/invocations/:id/resume` | `write+paid` + `confirm` | 真实续跑失败运行，会发 Telegram 消息 |

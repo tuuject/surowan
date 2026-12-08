@@ -180,7 +180,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'telegram.process_bot_messages',
-    kind: 'restart',
+    kind: 'hot',
     path: 'telegram.process_bot_messages',
     next: (config) => {
       config.telegram.process_bot_messages = true;
@@ -367,7 +367,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'discord.process_bot_messages',
-    kind: 'restart',
+    kind: 'hot',
     path: 'discord.process_bot_messages',
     base: (config) => withDiscordSection(config),
     next: (config) => {

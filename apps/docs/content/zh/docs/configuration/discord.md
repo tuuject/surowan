@@ -167,9 +167,9 @@ Telegram 的 long polling 不允许同一个 Token 同时被两个进程使用�
 
 ## 其他开关
 
-- `process_bot_messages`（必填）：是否处理其他 Bot 与 webhook 的消息。`false` 时它们被直接丢弃，`true` 时入库但永远不能创建批次，避免两个 Bot 互相唤醒。重启字段。
+- `process_bot_messages`（必填）：是否处理其他 Bot 与 webhook 的消息。`false` 时它们被直接丢弃，`true` 时入库但永远不能创建批次，避免两个 Bot 互相唤醒。热字段，面板 **Discord** 页的「其他机器人」一组可以直接切换。值有变化时会中止所有运行中的 Discord Invocation（Telegram 不受影响），它们正在回复的那一批不再回复，下一条消息开新的运行。
 - `mention_typing_enabled`（可选，缺省 `true`）：被 @ 且消息进入批次时立刻显示「正在输入」。重启字段。
 
 ## 生效方式
 
-`token`、三个批次时间字段、`admins`、新增/删除频道、每个频道的模型覆盖、`instructions_file`、`ignored_user_ids`、`participation`、`group_memory`、`mcp` 与 `dictionary_injection_mode` 是热字段。频道的 `timezone`、`process_bot_messages`、`mention_typing_enabled` 需要重启。完整矩阵与失败处理见[配置生命周期](lifecycle.md)。
+`token`、三个批次时间字段、`admins`、`process_bot_messages`、新增/删除频道、每个频道的模型覆盖、`instructions_file`、`ignored_user_ids`、`participation`、`group_memory`、`mcp` 与 `dictionary_injection_mode` 是热字段。频道的 `timezone` 与 `mention_typing_enabled` 需要重启。完整矩阵与失败处理见[配置生命周期](lifecycle.md)。

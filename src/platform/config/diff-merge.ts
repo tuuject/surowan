@@ -83,6 +83,11 @@ const HOT_PATHS: ReadonlySet<string> = new Set([
   'discord.bucket_window_seconds',
   'discord.bucket_max_seconds',
   'discord.bucket_bump_seconds',
+  // Both hosts' intake reads it from the published configuration for every
+  // inbound message. A change stops that host's running invocations from the
+  // composition root, so none keeps answering under the previous policy.
+  'telegram.process_bot_messages',
+  'discord.process_bot_messages',
   // The serve-side periodic retention sweep reads the published snapshot on
   // every run, so a changed window reaches the next cleanup.
   'retention.online_days',

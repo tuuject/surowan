@@ -103,8 +103,9 @@ The table lists representative changes. `hot` means the next explicit apply is e
 | `discord.admins` | hot | The next command uses the new list; the values are user ID strings. |
 | `telegram.token` | hot | The connection manager follows the resolved token, so rotating or clearing it needs no restart. |
 | `discord.token` | hot | Discord's connection manager follows the resolved token the same way (the whole SecretRef is compared as one value); when the new token belongs to another bot application, replies the old bot had queued are voided. |
-| `telegram.process_bot_messages` | restart | Whether other bots' messages are processed needs a restart. |
-| `discord.process_bot_messages`, `discord.mention_typing_enabled` | restart | Whether other bots' and webhooks' messages are processed, and whether "typing" shows at once when the bot is @-mentioned, both need a restart. |
+| `telegram.process_bot_messages` | hot | The next message from another bot follows the new value. A change stops every running Telegram invocation: the batch it was answering gets no reply, and the next message starts a new run. Discord and Playground rooms are untouched, and a save that leaves the value unchanged stops nothing. |
+| `discord.process_bot_messages` | hot | The same for messages from other bots and webhooks: a change stops only the running Discord invocations, leaving Telegram and Playground rooms untouched. |
+| `discord.mention_typing_enabled` | restart | Whether "typing" shows at once when the bot is @-mentioned needs a restart. |
 | `models_dev` / `models_dev.api_url` | hot | The panel's next metadata lookup uses the new address (each address is cached for an hour). |
 | `retention.online_days` | hot | The periodic retention sweep (at startup and every 24 hours) reads the current window on every run. |
 | `retention.warning_read_days` | restart | Warning cleanup reads it at process startup. |

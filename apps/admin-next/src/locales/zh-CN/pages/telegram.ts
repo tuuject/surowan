@@ -64,4 +64,12 @@ export const telegram: typeof telegramEn = {
   bucketInvalid: '请先修正标出的字段再保存。',
   bucketSave: '保存并应用',
   bucketDiscard: '放弃修改',
+  botMessagesTitle: '其他机器人',
+  botMessagesDescription: '修改后会中止正在进行的运行。',
+  botMessagesLabel: {
+    telegram: '处理其他机器人的消息',
+    discord: '处理其他机器人和 Webhook 的消息',
+  },
+  botMessagesOn: '这些消息会被保存，但不会单独唤起回复。',
+  botMessagesOff: '这些消息会被忽略。',
 };

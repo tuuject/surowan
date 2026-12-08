@@ -70,4 +70,12 @@ export const telegram: CompleteCatalog<typeof telegramEn> = {
   bucketInvalid: 'أصلح الحقول المميّزة قبل الحفظ.',
   bucketSave: 'حفظ وتطبيق',
   bucketDiscard: 'تجاهل التغييرات',
+  botMessagesTitle: 'البوتات الأخرى',
+  botMessagesDescription: 'تغيير هذا الإعداد يوقف عمليات التشغيل الجارية.',
+  botMessagesLabel: {
+    telegram: 'معالجة رسائل البوتات الأخرى',
+    discord: 'معالجة رسائل البوتات الأخرى وخطافات الويب',
+  },
+  botMessagesOn: 'تُحفظ هذه الرسائل، لكنها لا تبدأ ردًا بمفردها.',
+  botMessagesOff: 'تُتجاهل هذه الرسائل.',
 };

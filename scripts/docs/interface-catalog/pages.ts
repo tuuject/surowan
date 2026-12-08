@@ -130,11 +130,23 @@ const PAGE_TABLE = [
       { id: 'search', commands: ['search show', 'search update'] },
       {
         id: 'telegram',
-        commands: ['telegram show', 'telegram bucket-timing', 'telegram token', 'telegram token clear'],
+        commands: [
+          'telegram show',
+          'telegram bucket-timing',
+          'telegram bot-messages',
+          'telegram token',
+          'telegram token clear',
+        ],
       },
       {
         id: 'discord',
-        commands: ['discord show', 'discord bucket-timing', 'discord token', 'discord token clear'],
+        commands: [
+          'discord show',
+          'discord bucket-timing',
+          'discord bot-messages',
+          'discord token',
+          'discord token clear',
+        ],
       },
       {
         id: 'sticker-sets',

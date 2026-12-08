@@ -167,9 +167,9 @@ Telegram's long polling does not let two processes share a token; the second get
 
 ## Other switches
 
-- `process_bot_messages` (required): whether messages from other bots and webhooks are processed. With `false` they are dropped outright; with `true` they are stored but can never create a batch, so two bots cannot wake each other. Restart field.
+- `process_bot_messages` (required): whether messages from other bots and webhooks are processed. With `false` they are dropped outright; with `true` they are stored but can never create a batch, so two bots cannot wake each other. Hot field; the *Other bots* group on the panel's **Discord** page switches it directly. A change stops every running Discord invocation (Telegram is untouched): the batch it was answering gets no reply, and the next message starts a new run.
 - `mention_typing_enabled` (optional, default `true`): show "typing" right away when the bot is @-mentioned and the message enters a batch. Restart field.
 
 ## When changes take effect
 
-`token`, the three batch fields, `admins`, adding or removing a channel, a channel's model override, `instructions_file`, `ignored_user_ids`, `participation`, `group_memory`, `mcp` and `dictionary_injection_mode` are hot. A channel's `timezone`, `process_bot_messages` and `mention_typing_enabled` need a restart. The full matrix and failure handling are in [Configuration lifecycle](lifecycle.md).
+`token`, the three batch fields, `admins`, `process_bot_messages`, adding or removing a channel, a channel's model override, `instructions_file`, `ignored_user_ids`, `participation`, `group_memory`, `mcp` and `dictionary_injection_mode` are hot. A channel's `timezone` and `mention_typing_enabled` need a restart. The full matrix and failure handling are in [Configuration lifecycle](lifecycle.md).
