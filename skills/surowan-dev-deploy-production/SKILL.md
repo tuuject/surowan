@@ -97,7 +97,7 @@ gh run view <run id> --repo tuuject/surowan --log-failed | tail -n 200
 ### 修复流程
 
 1. 按 `tuu-create-feature` 开新 worktree：feature 名 `fix-<症状>`，从最新的 `origin/develop` 开（它包含 `$DEV`）。不从 main 开，PR 也不指向 main。
-2. 在 worktree 里复现：从失败日志里取出那条命令（例如 `pnpm test test/<文件>`、`pnpm run admin:test:e2e`）。复现不了时，带着日志证据和本地结果报告，不凭猜改代码。
+2. 在 worktree 里复现：从失败日志里取出那条命令（例如 `pnpm test test/<文件>`、`pnpm run admin:build`）。复现不了时，带着日志证据和本地结果报告，不凭猜改代码。
 3. 按 `tuu-create-feature` 的「实现需求：做完即交付」修复、验证、提交、写 devlog、推送、开 PR。PR 说明写明是哪次发布的哪个 run 失败（附 run URL）以及线上当前状态。
 4. 不合并 PR。把 PR 链接交给用户：PR 合进 develop 后，再触发本 skill 发布。
 

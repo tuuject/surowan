@@ -17,11 +17,11 @@ GitHub Actions 会跑同一组检查；提交前按改动范围自己跑过，�
 | Workflow | 触发 | 执行的验证 |
 | --- | --- | --- |
 | `.github/workflows/docs.yml` | PR、push `main`/`develop`、手动 `workflow_dispatch` | `pnpm install --frozen-lockfile`、`pnpm run check`、`pnpm run lint`、对 workflow 里逐条列出的 `test/docs/*.test.ts` 各跑一条 `pnpm test <文件>`（逐文件跑，避免 vitest OR 多个过滤器时静默放过改名后的文件；清单以 `docs.yml` 为准，`test/docs/navigation.test.ts` 不在其中，只由 `docker.yml` `verify` job 的全量 `pnpm test` 覆盖）、`pnpm run docs:build`、`pnpm run docs:verify`；构建后 `git status --porcelain` 必须为空；`DOCS_BASE_PATH=/` 与 `/surowan/` 各跑一遍 |
-| `.github/workflows/docker.yml` 的 `verify` job | PR、push `main`/`develop` 与 `v*` tag | `pnpm install --frozen-lockfile`、`pnpm run lint`、`pnpm run check`、全量 `pnpm test`、`pnpm run admin:build` 后运行 `pnpm run admin:test:e2e` 冒烟（镜像构建见 [Docker 部署](operations.md#docker-部署)） |
+| `.github/workflows/docker.yml` 的 `verify` job | PR、push `main`/`develop` 与 `v*` tag | `pnpm install --frozen-lockfile`、`pnpm run lint`、`pnpm run check`、全量 `pnpm test`、`pnpm run admin:build`；不运行 `pnpm run admin:test:e2e`（镜像构建见 [Docker 部署](operations.md#docker-部署)） |
 | `.github/workflows/npm.yml` | push `main` 与匹配 `v[0-9]*.[0-9]*.[0-9]*` 的 tag；job 只在 `tuuject/surowan` 仓库运行 | `scripts/npm-release.ts` 的 ref/版本校验、`pnpm install --frozen-lockfile`、`pnpm run cli:check`、`pnpm test test/invocations test/cli`、`pnpm test test/npm-release.test.ts`；打包后先以 `npm stage publish --dry-run` 检查发布载荷，再经 OIDC 执行 `npm stage publish`：包只进入 npm 暂存，须维护者用 2FA 批准后才正式发布 |
 | `.github/workflows/docs-screenshots.yml` | 仅手动 `workflow_dispatch` | `pnpm install --frozen-lockfile`、安装 Playwright Chromium headless shell 与 CJK 字体、`pnpm run docs:screenshots`、`pnpm test test/docs/screenshot-assets.test.ts`；截图与 manifest 只作为 artifact 上传，不推送提交 |
 
-依赖变更必须同步提交 `pnpm-lock.yaml`：凡安装依赖的 job 都用 `pnpm install --frozen-lockfile`。本页其余检查（`git diff --check`、`actionlint`、`check-config`、`doctor`、服务冒烟与真实 Telegram 验收等）不在 workflow 里执行，仍需按范围人工完成。
+依赖变更必须同步提交 `pnpm-lock.yaml`：凡安装依赖的 job 都用 `pnpm install --frozen-lockfile`。本页其余检查（`git diff --check`、`actionlint`、[Admin Panel 浏览器 E2E](#admin-panel-浏览器-e2e)、`check-config`、`doctor`、服务冒烟与真实 Telegram 验收等）不在 workflow 里执行，仍需按范围在本地完成。
 
 `docker.yml` 在 `main` 上 `build` 之后还有 `deploy` job 部署生产，它不做验证，见[运维：生产部署](operations.md#生产部署)。
 
@@ -512,18 +512,18 @@ pnpm run admin:build        # 前置：E2E 驱动已构建的 dist（真实静�
 pnpm run admin:test:e2e     # Playwright 冒烟套件（apps/admin-next/e2e/**/*.e2e.ts）；先确保锁定版本的 Chromium headless shell 已装
 ```
 
-浏览器层只保留冒烟，用来证明登录路径可用、每条路由在生产构建产物与生产 CSP 下能渲染且不报错、不发写请求，以及开发者开关打开时 Agentation 工具栏能在同样条件下加载；它不判断界面文案、布局或交互体验。套件由以下 spec 组成（以 `apps/admin-next/e2e/*.e2e.ts` 为准）：
+这一层只在本地运行，是 agent 开发流程的一环：GitHub Actions 不跑它，改动 Admin Panel 前端后由开发者在提交前自己跑。浏览器层只保留冒烟，用来证明登录路径可用、每条路由在生产构建产物与生产 CSP 下能渲染且不报错、不发写请求，以及开发者开关打开时 Agentation 工具栏能在同样条件下加载；它不判断界面文案、布局或交互体验。套件由以下 spec 组成（以 `apps/admin-next/e2e/*.e2e.ts` 为准）：
 
 - `00-auth.e2e.ts`：走一遍登录路径——全新实例用一次性 web 码建出 `admin` 并登录一次，密码登录，错误密码留在登录表单内，会话被撤销后回到登录表单。元素只按稳定属性定位（`autocomplete`、`type="submit"`、`data-testid`、`[data-route-error]`），结果经 session API 断言，不依赖可见文字或 locale。
 - `01-routes.e2e.ts`：由文件内的路由表为每个面板路由与深链接生成一条用例。每条都在生产构建产物与生产 CSP 下带着已登录会话加载，断言 `main` 已渲染且非空、页面上没有 `[data-route-error]`、没有 status ≥ 400 的 API 响应、没有发往 `/api/` 的写请求、没有跨源请求、没有 console error、没有未捕获的页面错误；不做文字断言。
 - `02-agentation.e2e.ts`：`developer.agentation` 关闭时已登录外壳不请求工具栏分块、页面上没有 `[data-feedback-toolbar]`；经 `PUT /api/developer` 打开后，同一外壳在生产 CSP 下只请求一次工具栏分块、工具栏根节点可见，且没有 console error（CSP 拒绝也算）、未捕获错误、写请求与跨源请求。`[data-feedback-toolbar]` 是库自带的标记，不含文案。文件结束时 `stopServer`，重复运行从关闭状态开始。
-- `30-dev-mock.e2e.ts`：`pnpm run admin:dev:mock` 的命令生命周期，使用固定的 127.0.0.1:5273。`testMatch` 没有排除它，默认套件（`pnpm run admin:test:e2e`，CI 的 `docker.yml` 同样跑整套）已包含它，与其它 spec 文件并行；本地跑任何 E2E 前先停止占用 5273 端口的开发服务器（`admin:dev`/`admin:dev:mock` 的 Vite 都用这个端口），单独复现时用 `pnpm run admin:test:e2e 30-dev-mock --workers=1`；不终止其它进程。它通过真实 Vite 页面验证命令打印的 `ADMIN_DEV_MOCK_CODE` 完成首次登录、测试数据列表、Vite 热更新客户端与 Origin 保护，并验证 stdin EOF、端口冲突、后端意外退出时的两端收尾；生成消息页截图与 `mock-dev-lifecycle` JSON 验收产物，保存在 `playwright.config.ts` 的 `outputDir`（系统临时目录下 `surowan-admin-e2e-results`）中。
+- `30-dev-mock.e2e.ts`：`pnpm run admin:dev:mock` 的命令生命周期，使用固定的 127.0.0.1:5273。`testMatch` 没有排除它，默认套件（`pnpm run admin:test:e2e`）已包含它，与其它 spec 文件并行；本地跑任何 E2E 前先停止占用 5273 端口的开发服务器（`admin:dev`/`admin:dev:mock` 的 Vite 都用这个端口），单独复现时用 `pnpm run admin:test:e2e 30-dev-mock --workers=1`；不终止其它进程。它通过真实 Vite 页面验证命令打印的 `ADMIN_DEV_MOCK_CODE` 完成首次登录、测试数据列表、Vite 热更新客户端与 Origin 保护，并验证 stdin EOF、端口冲突、后端意外退出时的两端收尾；生成消息页截图与 `mock-dev-lifecycle` JSON 验收产物，保存在 `playwright.config.ts` 的 `outputDir`（系统临时目录下 `surowan-admin-e2e-results`）中。
 - **真实后端夹具**：每个 spec 文件由 `apps/admin-next/e2e/helpers.ts` 按需派生一个独立的 Node 子进程运行 `apps/admin-next/e2e/server.ts`，它创建临时目录 + 临时 SQLite，加载 `test/fixtures/admin-seed.ts` 的合成数据（各列表与详情页都有代表性行），构造 `SqliteStore` / `AgentModelSwitcher` / `ConfigReloader` / `AdminServer`，在回环地址随机端口启动，并同端口暴露仅测试使用的 `/__e2e/**` 状态与控制钩子（如 `/__e2e/ensure-admin` 按 `admin-account` 的方式建号、`/__e2e/pairing-create` 对本服务器的配置与数据库运行真实 CLI）；同一 worker 切换到下一个文件时关闭上一台，worker 退出（含被强杀导致 stdin 关闭）时夹具自行优雅关闭并清理临时目录。**不读 `dev-data/`、不启动 `serve`、不触碰 8787 或任何用户进程。** 夹具同时供 `pnpm run docs:screenshots` 与 `pnpm run admin:dev:mock` 使用，所以 `e2e/server*.ts`、`e2e/helpers.ts`、`e2e/docs-locale*.ts` 与 `e2e/models-fixture.ts` 一并保留；只为已删除用例服务的假服务与辅助文件不保留。
 - 每个 spec 文件都是全新数据库，文件之间不共享任何状态，与执行顺序无关；`globalSetup` 只检查 `dist` 已构建。`00-auth` 自己从匿名访问建号，不用 `signedIn`；其余需要会话的用例用 `test.use({ signedIn: true })` 让 helper 先调 `/__e2e/ensure-admin` 钩子（按 `admin-account` 的方式建号，已有账号时什么也不做），再通过真实密码登录生成本文件的 storageState。
 - 用例文件名以 `.e2e.ts` 结尾、目录独立，Playwright `testMatch` 单独声明，**不会**被 vitest 与 `pnpm test` 发现；`workers` 取 `availableParallelism()`，文件间并行、文件内串行，端口随机，不与固定端口冲突（例外是 `30-dev-mock`，它固定使用 127.0.0.1:5273，见上文）。`playwright.config.ts` 只为失败的用例保留 trace 与截图，产物写到仓库外的输出目录。
 - 断言不得依赖可见文字、无障碍名称或 locale：改面板文案、布局、样式或交互细节都不需要动浏览器层；其中可测的契约（API 状态码、错误码、落库与审计状态）写在 vitest。界面观感与交互体验靠 `pnpm run docs:screenshots` 的截图与人工走查确认。浏览器之外的 API 契约只由 `test/admin/` 断言：CSP 与静态层在 `test/admin/admin.test.ts`，会话门 401 与跨源 403 在 `test/admin/auth.test.ts`，审计只读路由的 405 在 `test/admin/auth.test.ts`，API 密钥在 `test/admin/api-keys*.test.ts`，Playground 房间在 `test/admin/playground*.test.ts`。
 - **种子时间基准**：`test/fixtures/admin-seed.ts` 的时间要么全部从当前时钟推导，要么全部是无关运行时刻的固定值。承担「仍然有效/未过期」语义的字段必须用运行时的 `Date.now() ± 偏移`（如批量 Memo 行的 `expiresAt`）；固定时间戳只用于「已过期/历史」这类永远成立的行。写死的未来时间会随时间穿过真实时钟，让整批种子在某个真实日期之后整体变成过期数据。
-- `test:e2e` 先跑 `playwright install --only-shell chromium`，再跑 `playwright test`：浏览器版本跟随锁文件里的 `@playwright/test`，升级后缺的 headless shell 会自动下载，已装时是不联网的空操作。CI 先用 `playwright install --with-deps chromium` 补 Linux 系统依赖，入口里的这一步随后是空操作。下载失败（离线、镜像不可达）时套件无法执行，属于环境前置问题而非代码缺陷。
+- `test:e2e` 先跑 `playwright install --only-shell chromium`，再跑 `playwright test`：浏览器版本跟随锁文件里的 `@playwright/test`，升级后缺的 headless shell 会自动下载，已装时是不联网的空操作。下载失败（离线、镜像不可达）时套件无法执行，属于环境前置问题而非代码缺陷。
 
 ## Invocation 重放与 API 密钥冒烟
 
