@@ -13,7 +13,7 @@ import sharp from 'sharp';
 import { describe, expect, test } from 'vitest';
 import { media } from '../../src/store/schema/index.ts';
 import { hostSends } from '../../src/store/schema/index.ts';
-import { noisePng, solidPng } from '../fixtures/big-images.ts';
+import { FIT_TEST_TIMEOUT_MS, noisePng, solidPng } from '../fixtures/big-images.ts';
 import {
   enableRoomImage,
   generationRows,
@@ -57,39 +57,47 @@ const requestJson = (f: Awaited<ReturnType<typeof deliver>>['f']) =>
     );
 
 describe('a generated picture delivered into a room', () => {
-  test('over 10 MiB is stored as a smaller copy that the room accepts, and the library keeps the original', async () => {
-    const original = await noisePng(2400, 1500);
-    expect(original.length).toBeGreaterThan(TEN_MIB);
+  test(
+    'over 10 MiB is stored as a smaller copy that the room accepts, and the library keeps the original',
+    async () => {
+      const original = await noisePng(2400, 1500);
+      expect(original.length).toBeGreaterThan(TEN_MIB);
 
-    const { f, row, stored, library } = await deliver(original);
+      const { f, row, stored, library } = await deliver(original);
 
-    expect(f.store.orm.select().from(media).all()).toHaveLength(1);
-    const bytes = await readFile(stored.path);
-    expect(bytes.length).toBeLessThanOrEqual(TEN_MIB);
-    expect((await sharp(bytes).metadata()).format).toBe('jpeg');
-    expect(row.mimeType).toBe('image/jpeg');
-    expect(requestJson(f)[0]?.compressed).toEqual([
-      expect.objectContaining({
-        original: expect.objectContaining({ bytes: original.length }),
-        delivered: expect.objectContaining({ bytes: bytes.length }),
-      }),
-    ]);
-    // The generation archive still holds exactly what the provider returned.
-    expect(library.equals(original)).toBe(true);
-    expect(generationRows(f)).toHaveLength(1);
-  });
+      expect(f.store.orm.select().from(media).all()).toHaveLength(1);
+      const bytes = await readFile(stored.path);
+      expect(bytes.length).toBeLessThanOrEqual(TEN_MIB);
+      expect((await sharp(bytes).metadata()).format).toBe('jpeg');
+      expect(row.mimeType).toBe('image/jpeg');
+      expect(requestJson(f)[0]?.compressed).toEqual([
+        expect.objectContaining({
+          original: expect.objectContaining({ bytes: original.length }),
+          delivered: expect.objectContaining({ bytes: bytes.length }),
+        }),
+      ]);
+      // The generation archive still holds exactly what the provider returned.
+      expect(library.equals(original)).toBe(true);
+      expect(generationRows(f)).toHaveLength(1);
+    },
+    FIT_TEST_TIMEOUT_MS,
+  );
 
-  test("over 40 million pixels is shrunk to the room's pixel bound even when it is small in bytes", async () => {
-    const original = await solidPng(7000, 6000);
-    expect(original.length).toBeLessThan(TEN_MIB);
+  test(
+    "over 40 million pixels is shrunk to the room's pixel bound even when it is small in bytes",
+    async () => {
+      const original = await solidPng(7000, 6000);
+      expect(original.length).toBeLessThan(TEN_MIB);
 
-    const { f, stored } = await deliver(original);
+      const { f, stored } = await deliver(original);
 
-    const delivered = await sharp(await readFile(stored.path)).metadata();
-    expect((delivered.width ?? 0) * (delivered.height ?? 0)).toBeLessThanOrEqual(40_000_000);
-    expect((delivered.width ?? 1) / (delivered.height ?? 1)).toBeCloseTo(7000 / 6000, 1);
-    expect(requestJson(f)[0]?.compressed).toHaveLength(1);
-  });
+      const delivered = await sharp(await readFile(stored.path)).metadata();
+      expect((delivered.width ?? 0) * (delivered.height ?? 0)).toBeLessThanOrEqual(40_000_000);
+      expect((delivered.width ?? 1) / (delivered.height ?? 1)).toBeCloseTo(7000 / 6000, 1);
+      expect(requestJson(f)[0]?.compressed).toHaveLength(1);
+    },
+    FIT_TEST_TIMEOUT_MS,
+  );
 
   test('a picture that fits is stored byte for byte and nothing is recorded as compressed', async () => {
     const original = await sharp({

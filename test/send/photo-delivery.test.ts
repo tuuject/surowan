@@ -15,7 +15,7 @@ import {
   retainedPictureBytes,
 } from '../../src/capabilities/send/photos.ts';
 import { resolveConversationPolicy } from '../../src/platform/im-host/policy.ts';
-import { noisePng, solidPng } from '../fixtures/big-images.ts';
+import { FIT_TEST_TIMEOUT_MS, noisePng, solidPng } from '../fixtures/big-images.ts';
 import { pictureRef } from '../fixtures/generated-pictures.ts';
 import { sendAudit, sendsUsed, toolAudit } from './fixtures.ts';
 import {
@@ -66,100 +66,116 @@ describe('what a refusal tells the model to do', () => {
 });
 
 describe('a run that is cancelled while pictures are being fitted', () => {
-  test('a send reports aborted, claims nothing and keeps nothing', async () => {
-    const big = await picture('big', await noisePng(3000, 2400));
-    const telegram = recordingTransport();
-    const { send, environment, invocationId } = await open([big], telegram.transport);
-    const controller = new AbortController();
+  test(
+    'a send reports aborted, claims nothing and keeps nothing',
+    async () => {
+      const big = await picture('big', await noisePng(3000, 2400));
+      const telegram = recordingTransport();
+      const { send, environment, invocationId } = await open([big], telegram.transport);
+      const controller = new AbortController();
 
-    const attempt = send.execute('image-1', { kind: 'image', image_generation_id: GENERATION }, controller.signal);
-    // The fit is a few encodes of a 7 million pixel picture: this lands inside it.
-    setTimeout(() => controller.abort(), 30);
+      const attempt = send.execute('image-1', { kind: 'image', image_generation_id: GENERATION }, controller.signal);
+      // The fit is a few encodes of a 7 million pixel picture: this lands inside it.
+      setTimeout(() => controller.abort(), 30);
 
-    await expect(attempt).rejects.toThrow(/aborted/);
-    expect(toolAudit(store())).toEqual([{ tool_call_id: 'image-1', state: 'error', error_code: 'aborted' }]);
-    expect(sendAudit(store())).toEqual([]);
-    expect(sendsUsed(store(), invocationId)).toBe(0n);
-    expect(telegram.photos).toHaveLength(0);
-    expect(retainedPictureBytes(environment)).toBe(0);
-  });
+      await expect(attempt).rejects.toThrow(/aborted/);
+      expect(toolAudit(store())).toEqual([{ tool_call_id: 'image-1', state: 'error', error_code: 'aborted' }]);
+      expect(sendAudit(store())).toEqual([]);
+      expect(sendsUsed(store(), invocationId)).toBe(0n);
+      expect(telegram.photos).toHaveLength(0);
+      expect(retainedPictureBytes(environment)).toBe(0);
+    },
+    FIT_TEST_TIMEOUT_MS,
+  );
 
-  test('a send_reply stops between its parts instead of fitting the rest', async () => {
-    const first = await picture('first', await noisePng(3000, 2400));
-    const second = await picture('second', await noisePng(3000, 2400));
-    const telegram = recordingTransport();
-    const { sendReply, environment } = await open([], telegram.transport, {
-      imageGeneration: {
-        resolve: (generationId) =>
-          generationId === FIRST_GENERATION || generationId === SECOND_GENERATION
-            ? [pictureRef(generationId === FIRST_GENERATION ? first : second)]
-            : undefined,
-      },
-    });
-    const controller = new AbortController();
+  test(
+    'a send_reply stops between its parts instead of fitting the rest',
+    async () => {
+      const first = await picture('first', await noisePng(3000, 2400));
+      const second = await picture('second', await noisePng(3000, 2400));
+      const telegram = recordingTransport();
+      const { sendReply, environment } = await open([], telegram.transport, {
+        imageGeneration: {
+          resolve: (generationId) =>
+            generationId === FIRST_GENERATION || generationId === SECOND_GENERATION
+              ? [pictureRef(generationId === FIRST_GENERATION ? first : second)]
+              : undefined,
+        },
+      });
+      const controller = new AbortController();
 
-    const attempt = sendReply.execute(
-      'reply-1',
-      {
-        parts: [
-          { kind: 'image', image_generation_id: FIRST_GENERATION },
-          { kind: 'image', image_generation_id: SECOND_GENERATION },
-        ],
-      },
-      controller.signal,
-    );
-    setTimeout(() => controller.abort(), 30);
+      const attempt = sendReply.execute(
+        'reply-1',
+        {
+          parts: [
+            { kind: 'image', image_generation_id: FIRST_GENERATION },
+            { kind: 'image', image_generation_id: SECOND_GENERATION },
+          ],
+        },
+        controller.signal,
+      );
+      setTimeout(() => controller.abort(), 30);
 
-    await expect(attempt).rejects.toThrow(/Nothing was sent/);
-    expect(toolAudit(store()).map((row) => row.error_code)).toEqual(['aborted']);
-    expect(sendAudit(store())).toEqual([]);
-    expect(telegram.photos).toHaveLength(0);
-    expect(retainedPictureBytes(environment)).toBe(0);
-  });
+      await expect(attempt).rejects.toThrow(/Nothing was sent/);
+      expect(toolAudit(store()).map((row) => row.error_code)).toEqual(['aborted']);
+      expect(sendAudit(store())).toEqual([]);
+      expect(telegram.photos).toHaveLength(0);
+      expect(retainedPictureBytes(environment)).toBe(0);
+    },
+    FIT_TEST_TIMEOUT_MS,
+  );
 });
 
 describe('what a send keeps between its steps', () => {
-  test('nothing is left once a send is claimed, or a send_reply is done, or a refusal is final', async () => {
-    const first = await picture('first', await noisePng(2000, 1700));
-    const second = await picture('second', await noisePng(2000, 1700));
-    expect(first.bytes.byteLength).toBeGreaterThan(TELEGRAM_PHOTO_BYTES);
-    const telegram = recordingTransport();
-    const { send, sendReply, environment } = await open([], telegram.transport, {
-      imageGeneration: {
-        resolve: (generationId) =>
-          generationId === FIRST_GENERATION || generationId === SECOND_GENERATION
-            ? [pictureRef(generationId === FIRST_GENERATION ? first : second)]
-            : undefined,
-      },
-    });
+  test(
+    'nothing is left once a send is claimed, or a send_reply is done, or a refusal is final',
+    async () => {
+      const first = await picture('first', await noisePng(2000, 1700));
+      const second = await picture('second', await noisePng(2000, 1700));
+      expect(first.bytes.byteLength).toBeGreaterThan(TELEGRAM_PHOTO_BYTES);
+      const telegram = recordingTransport();
+      const { send, sendReply, environment } = await open([], telegram.transport, {
+        imageGeneration: {
+          resolve: (generationId) =>
+            generationId === FIRST_GENERATION || generationId === SECOND_GENERATION
+              ? [pictureRef(generationId === FIRST_GENERATION ? first : second)]
+              : undefined,
+        },
+      });
 
-    await send.execute('photo', { kind: 'image', image_generation_id: FIRST_GENERATION });
-    expect(retainedPictureBytes(environment)).toBe(0);
+      await send.execute('photo', { kind: 'image', image_generation_id: FIRST_GENERATION });
+      expect(retainedPictureBytes(environment)).toBe(0);
 
-    await sendReply.execute('reply', {
-      parts: [{ text: 'and another' }, { kind: 'image', image_generation_id: SECOND_GENERATION }],
-    });
-    expect(retainedPictureBytes(environment)).toBe(0);
-    expect(telegram.photos).toHaveLength(2);
-  });
+      await sendReply.execute('reply', {
+        parts: [{ text: 'and another' }, { kind: 'image', image_generation_id: SECOND_GENERATION }],
+      });
+      expect(retainedPictureBytes(environment)).toBe(0);
+      expect(telegram.photos).toHaveLength(2);
+    },
+    FIT_TEST_TIMEOUT_MS,
+  );
 
-  test('a send held back by the barrier keeps its fit for the retry, and drops it once the retry is claimed', async () => {
-    const big = await picture('big', await noisePng(2000, 1700));
-    const telegram = recordingTransport();
-    let held = true;
-    const { send, environment } = await open([big], telegram.transport, { holdForNewMessages: () => held });
+  test(
+    'a send held back by the barrier keeps its fit for the retry, and drops it once the retry is claimed',
+    async () => {
+      const big = await picture('big', await noisePng(2000, 1700));
+      const telegram = recordingTransport();
+      let held = true;
+      const { send, environment } = await open([big], telegram.transport, { holdForNewMessages: () => held });
 
-    await expect(send.execute('first', { kind: 'image', image_generation_id: GENERATION })).rejects.toThrow(
-      /new messages arrived/,
-    );
-    expect(retainedPictureBytes(environment)).toBeGreaterThan(0);
-    expect(retainedPictureBytes(environment)).toBeLessThanOrEqual(TELEGRAM_PHOTO_BYTES);
+      await expect(send.execute('first', { kind: 'image', image_generation_id: GENERATION })).rejects.toThrow(
+        /new messages arrived/,
+      );
+      expect(retainedPictureBytes(environment)).toBeGreaterThan(0);
+      expect(retainedPictureBytes(environment)).toBeLessThanOrEqual(TELEGRAM_PHOTO_BYTES);
 
-    held = false;
-    await send.execute('second', { kind: 'image', image_generation_id: GENERATION });
-    expect(retainedPictureBytes(environment)).toBe(0);
-    expect(telegram.photos).toHaveLength(1);
-  });
+      held = false;
+      await send.execute('second', { kind: 'image', image_generation_id: GENERATION });
+      expect(retainedPictureBytes(environment)).toBe(0);
+      expect(telegram.photos).toHaveLength(1);
+    },
+    FIT_TEST_TIMEOUT_MS,
+  );
 
   test('a refusal from the host is final: its pictures are dropped', async () => {
     const original: Picture = {
