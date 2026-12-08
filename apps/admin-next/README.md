@@ -83,8 +83,7 @@ Playwright 套件位于 `e2e/**/*.e2e.ts`（文件名不以 `.test.ts` 结尾，
 真实 `AdminServer`（`static_dir` 指向本包 `dist`），回环随机端口，用完即关并清理；
 文件间互不共享状态，按全部 CPU 核心并行。同一套夹具也供 `pnpm run docs:screenshots` 与
 `pnpm run admin:dev:mock` 使用；失败用例的 trace 与截图留在 Playwright 的 `outputDir`（仓库外）。
-新增或改名路由时同步 `01-routes.e2e.ts` 的路由表。真实命令与契约见
-[agent-doc/verification.md](../../agent-doc/verification.md#admin-panel-浏览器-e2e)。
+新增或改名路由时同步 `01-routes.e2e.ts` 的路由表。
 
 `e2e/server.ts` 另外为 Models 页准备离线夹具：一个回环 `/v1/models` 上游
 （`e2e/models-fixture.ts` 定义模型 id 与密钥，`E2E_ACCEPTED_RELAY_KEYS` 决定
@@ -187,7 +186,7 @@ Models 页只给 Current models 摘要保留 Card，Provider 导航、Connection
 ### 分页 `snapshot-list.tsx`、`cursor-pages.ts` 与 `pagination.ts`
 
 - `SnapshotList` / `useSnapshotPages`：服务端快照分页（`limit`/`offset`/`as_of` →
-  `total`/`new_count`，契约见 agent-doc/admin-panel.md「列表快照分页」）。打开页面、改过滤
+  `total`/`new_count`，契约见 `src/ingress/admin/` 的快照分页实现与 `test/admin/` 的对应测试）。打开页面、改过滤
   条件或点 `SnapshotNotice` 才开新快照并回到第 1 页；翻页、刷新与 15 秒轮询停在同一快照，
   新行只体现为提示条。页面自己插入行后递增 `snapshotKey`，让读者直接看到自己写入的行。
 - `useCursorPages`：只给 Playground 房间时间线这种往回翻的 keyset 流；`ListFooter` 的
