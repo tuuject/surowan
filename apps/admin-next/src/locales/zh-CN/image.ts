@@ -24,6 +24,8 @@ export const image: typeof imageEn = {
     libraryLoading: '加载中…',
     referencedImages: '引用中的参考图',
     referencedMissing: '未知素材',
+    reuseFailed: '无法加载要复用的生成记录，请重试，或直接在下面填写。',
+    reuseAdjusted: '原来的设置有部分已不可用，已调整：{{fields}}。生成前请检查一下。',
     referencedLoading: '加载中…',
     referencedOrdinal: '图 {{ordinal}}',
     removeReference: '移除 {{name}}',
@@ -187,6 +189,7 @@ export const image: typeof imageEn = {
   },
   detail: {
     notFound: '生成不存在。',
+    reuse: '复用',
     imageLoadFailed: '图片无法加载，原图可能已清理或暂时不可用',
     viewOriginal: '{{name}}（查看原图）',
     resubmittedToast: '已重新提交：{{id}}…',

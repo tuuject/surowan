@@ -99,7 +99,7 @@ For ordinary chat photos and stickers, see [Image understanding](vision.md#origi
 
 ![A completed image generation record](__DOCS_BASE__/screenshots/images/generation-record.en.light.png)
 
-The default grid shows the first image from each task, or its status if there is no image yet. Choose **List view** in the toolbar to switch to a table. Select a task in the grid or a generation ID in the list to open **Task details**. The summary shows the status, model and submission time; below it you can see the outputs, reference images and final prompt. For a failed task, choose **Retry** at the top.
+The default grid shows the first image from each task, or its status if there is no image yet. Choose **List view** in the toolbar to switch to a table. Select a task in the grid or a generation ID in the list to open **Task details**. The summary shows the status, model and submission time; below it you can see the outputs, reference images and final prompt. For a failed task, choose **Retry** at the top. Choose **Reuse** at the top to open **Image generation** with this task's prompt, reference images in the same order and settings already filled in, ready to edit and generate again.
 
 **Image assets** holds prompt assets and the reference-image library:
 

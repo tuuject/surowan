@@ -27,6 +27,10 @@ export const image: Catalog<typeof imageEn> = {
     libraryLoading: 'Wird geladen…',
     referencedImages: 'Referenzierte Bilder',
     referencedMissing: 'Unbekanntes Material',
+    reuseFailed:
+      'Die Generierung zum Wiederverwenden konnte nicht geladen werden. Bitte erneut versuchen oder das Formular unten ausfüllen.',
+    reuseAdjusted:
+      'Einige der ursprünglichen Einstellungen sind nicht mehr verfügbar und wurden angepasst: {{fields}}. Bitte vor dem Generieren prüfen.',
     referencedLoading: 'Wird geladen…',
     referencedOrdinal: '图 {{ordinal}}',
     removeReference: '{{name}} entfernen',
@@ -197,6 +201,7 @@ export const image: Catalog<typeof imageEn> = {
   },
   detail: {
     notFound: 'Generierung nicht gefunden.',
+    reuse: 'Wiederverwenden',
     imageLoadFailed:
       'Bild konnte nicht geladen werden; das Original wurde möglicherweise bereinigt oder ist vorübergehend nicht verfügbar',
     viewOriginal: 'Original ansehen: {{name}}',

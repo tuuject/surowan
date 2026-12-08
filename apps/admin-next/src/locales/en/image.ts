@@ -22,6 +22,9 @@ export const image = {
     libraryLoading: 'Loading…',
     referencedImages: 'Referenced images',
     referencedMissing: 'Unknown asset',
+    reuseFailed: "Couldn't load the generation to reuse. Try again, or fill in the form below.",
+    reuseAdjusted:
+      'Some of the original settings are no longer available and were changed: {{fields}}. Check them before generating.',
     referencedLoading: 'Loading…',
     referencedOrdinal: '图 {{ordinal}}',
     removeReference: 'Remove {{name}}',
@@ -191,6 +194,7 @@ export const image = {
   },
   detail: {
     notFound: 'Generation not found.',
+    reuse: 'Reuse',
     imageLoadFailed: 'Image failed to load; the original may have been cleaned up or is temporarily unavailable',
     viewOriginal: 'View original: {{name}}',
     resubmittedToast: 'Resubmitted: {{id}}…',

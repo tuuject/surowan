@@ -61,3 +61,27 @@ export function removeRefTokens(text: string, kind: RefKind, id: string): string
   }
   return result;
 }
+
+/**
+ * The prompt text that reproduces a past generation's reference images in the
+ * editor: the authored prompt, then a `{{image:<id>}}` token on its own line for
+ * every image the model received that the prompt does not already name inline,
+ * in the order the model received them. Inline images come first in that order,
+ * so the resulting token order equals the order the model saw ("图 N").
+ */
+export function seedPromptWithImages(authoredPrompt: string, imageIds: readonly string[]): string {
+  const present = new Set(referencedIds(authoredPrompt, 'image'));
+  const missing: string[] = [];
+  for (const id of imageIds) {
+    const key = id.toLowerCase();
+    if (!present.has(key)) {
+      present.add(key);
+      missing.push(refToken('image', id));
+    }
+  }
+  if (missing.length === 0) {
+    return authoredPrompt;
+  }
+  const head = authoredPrompt.trimEnd();
+  return head === '' ? missing.join('\n') : `${head}\n${missing.join('\n')}`;
+}

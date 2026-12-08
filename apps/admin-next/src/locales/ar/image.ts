@@ -26,6 +26,8 @@ export const image: CompleteCatalog<typeof imageEn> = {
     libraryLoading: 'جارٍ التحميل…',
     referencedImages: 'الصور المُشار إليها',
     referencedMissing: 'أصل غير معروف',
+    reuseFailed: 'تعذّر تحميل التوليد المراد إعادة استخدامه. أعد المحاولة أو املأ النموذج أدناه.',
+    reuseAdjusted: 'لم تعد بعض الإعدادات الأصلية متاحة وتم تعديلها: {{fields}}. يرجى مراجعتها قبل التوليد.',
     referencedLoading: 'جارٍ التحميل…',
     referencedOrdinal: '图 {{ordinal}}',
     removeReference: 'إزالة {{name}}',
@@ -217,6 +219,7 @@ export const image: CompleteCatalog<typeof imageEn> = {
   },
   detail: {
     notFound: 'التوليد غير موجود.',
+    reuse: 'إعادة الاستخدام',
     imageLoadFailed: 'تعذّر تحميل الصورة؛ ربما نُظّف الأصل أو أنه غير متاح مؤقتًا',
     viewOriginal: 'عرض الأصل: {{name}}',
     resubmittedToast: 'أُعيد الإرسال: {{id}}…',
