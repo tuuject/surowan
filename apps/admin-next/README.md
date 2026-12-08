@@ -68,6 +68,8 @@ pnpm run admin:build                       # 前置：E2E 驱动已构建的 dis
 pnpm run admin:test:e2e                    # 或在本目录 pnpm --filter surowan-admin-next run test:e2e
 ```
 
+这套测试只在本地运行，GitHub Actions 不跑；改动面板前端后在提交前自己跑一遍。
+
 `test:e2e` 会先跑 `playwright install --only-shell chromium`：升级 `@playwright/test` 后缺的浏览器自动补齐，已装时是空操作。
 
 Playwright 套件位于 `e2e/**/*.e2e.ts`（文件名不以 `.test.ts` 结尾，vitest

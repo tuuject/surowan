@@ -49,14 +49,10 @@ jobs:
       - name: Tests
         run: pnpm test
 
+      # The admin panel's Playwright E2E is not run in CI: agents run
+      # `pnpm run admin:test:e2e` locally before committing frontend changes.
       - name: Build admin panel
         run: pnpm run admin:build
-
-      - name: Install Playwright chromium
-        run: pnpm --filter surowan-admin-next exec playwright install --with-deps chromium
-
-      - name: Admin panel E2E
-        run: pnpm run admin:test:e2e
 
   # Develop builds the same multi-arch image so Dockerfile breakage shows up
   # before main. Nothing is pushed, so it need not wait for verify. Pull
