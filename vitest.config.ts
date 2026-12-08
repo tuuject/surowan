@@ -24,7 +24,7 @@ const ISOLATED_FILES = [
 
 export default defineConfig({
   test: {
-    setupFiles: ['test/setup/pin-browser-language.ts'],
+    setupFiles: ['test/setup/pin-browser-language.ts', 'test/setup/no-real-network.ts'],
     // One worker, sequential files: fixtures still assume a deterministic
     // single-process run order (module-level fixture state, process.env edits,
     // console/stdin spies, child processes probing ephemeral ports). Parallel

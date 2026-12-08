@@ -72,17 +72,20 @@ test('alarm capabilities schedule, list, and delete in memory and start unseeded
   );
   const unseeded = envelopeOf(await callCapability(replay, 'alarm-list-1', 'list_alarm', {}));
   expect(JSON.parse(unseeded.text)).toEqual({ items: [] });
+  // A year ahead of the real clock, whole seconds: a literal future date would
+  // turn into a past one and start failing on its own.
+  const scheduledAt = new Date(Math.floor(Date.now() / 1000) * 1000 + 365 * 24 * 60 * 60 * 1000).toISOString();
   const created = envelopeOf(
     await callCapability(replay, 'alarm-1', 'alarm', {
       target_user_id: '42',
       summary: 'check the oven',
-      datetime: '2030-01-02T03:04:05Z',
+      datetime: scheduledAt.replace('.000Z', 'Z'),
     }),
   );
-  expect(created.text).toBe('Scheduled alarm 1 for 2030-01-02T03:04:05.000Z');
+  expect(created.text).toBe(`Scheduled alarm 1 for ${scheduledAt}`);
   const listed = envelopeOf(await callCapability(replay, 'alarm-list-2', 'list_alarm', {}));
   expect(JSON.parse(listed.text)).toEqual({
-    items: [{ id: '1', scheduled_at: '2030-01-02T03:04:05.000Z', summary: 'check the oven' }],
+    items: [{ id: '1', scheduled_at: scheduledAt, summary: 'check the oven' }],
   });
   expect(envelopeOf(await callCapability(replay, 'alarm-3', 'delete_alarm', { id: '1' }))).toEqual({
     text: 'Cancelled alarm 1',
