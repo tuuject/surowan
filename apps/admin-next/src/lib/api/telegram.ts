@@ -33,3 +33,15 @@ export function putTelegramBucketTiming(update: BucketTimingUpdate, revision: st
     body: JSON.stringify(update),
   });
 }
+
+/**
+ * Hot-applied: the next message from another bot follows the new value, and
+ * every running Telegram invocation stops.
+ */
+export function putTelegramBotMessages(enabled: boolean, revision: string): Promise<TelegramUpdateResponse> {
+  return call<TelegramUpdateResponse>('/telegram/bot-messages', {
+    method: 'PUT',
+    headers: writeHeaders(revision),
+    body: JSON.stringify({ process_bot_messages: enabled }),
+  });
+}

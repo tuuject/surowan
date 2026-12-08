@@ -85,6 +85,8 @@ Tool annotations are derived from the route: `readOnlyHint` only on reads, `dest
 | `surowan_chat_mcp` | `PUT /api/chats/:id/mcp` | write | Bind or narrow MCP servers per chat |
 | `surowan_sticker_set_list` / `_add` / `_update` / `_remove` | `/api/sticker-sets` | read / write + `confirm` | Sticker-set alias, note and index state |
 | `surowan_telegram_bucket_timing` | `PUT /api/telegram/bucket-timing` | write | Adaptive message-batch timing (window, bump, max) |
+| `surowan_telegram_bot_messages` | `PUT /api/telegram/bot-messages` | write | Whether other bots' messages are processed; a change stops running Telegram invocations |
+| `surowan_discord_bot_messages` | `PUT /api/discord/bot-messages` | write | Whether other bots' and webhooks' messages are processed; a change stops running Discord invocations |
 | `surowan_image_asset_update` | `PUT /api/image/images/:id` | write | Asset keywords and the agent-visible switch |
 | `surowan_image_asset_extract` | `POST /api/image/images/:id/extract` | `write+paid` + `confirm` | AI extraction for an asset; returns a proposal and writes nothing |
 | `surowan_invocation_resume` | `POST /api/invocations/:id/resume` | `write+paid` + `confirm` | Resumes a failed run for real; it will send Telegram messages |

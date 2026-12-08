@@ -88,7 +88,7 @@ test('applies hot fields while restart-only fields wait, and keeps waiting after
   try {
     await fixture.patch((config) => {
       config.agent!.thinking_level = 'high';
-      config.telegram.process_bot_messages = true;
+      config.telegram.sticker_trigger_enabled = true;
     });
     const first = await fixture.reloader.reloadFromFile();
     expect(first.ok).toBe(true);
@@ -96,9 +96,9 @@ test('applies hot fields while restart-only fields wait, and keeps waiting after
       throw new Error(first.message);
     }
     expect(first.applied).toEqual(['agent.thinking_level']);
-    expect(first.restartRequired).toEqual(['telegram.process_bot_messages']);
+    expect(first.restartRequired).toEqual(['telegram.sticker_trigger_enabled']);
     expect(first.status.generation).toBe(2);
-    expect(fixture.configStore.current().config.telegram.process_bot_messages).toBe(false);
+    expect(fixture.configStore.current().config.telegram.sticker_trigger_enabled).toBeUndefined();
     expect(fixture.configStore.current().hash).not.toBe(first.status.fileHash);
 
     await fixture.patch((config) => {
@@ -110,7 +110,7 @@ test('applies hot fields while restart-only fields wait, and keeps waiting after
       throw new Error(second.message);
     }
     expect(second.applied).toEqual(['agent.thinking_level']);
-    expect(second.restartRequired).toEqual(['telegram.process_bot_messages']);
+    expect(second.restartRequired).toEqual(['telegram.sticker_trigger_enabled']);
     expect(second.status.generation).toBe(3);
     expect(fixture.configStore.current().config.agent!.thinking_level).toBe('medium');
   } finally {
@@ -123,7 +123,7 @@ test('reverting a pending restart field brings the active hash back to the file 
   try {
     await fixture.patch((config) => {
       config.agent!.thinking_level = 'high';
-      config.telegram.process_bot_messages = true;
+      config.telegram.sticker_trigger_enabled = true;
     });
     const pending = await fixture.reloader.reloadFromFile();
     expect(pending.ok).toBe(true);
@@ -134,7 +134,7 @@ test('reverting a pending restart field brings the active hash back to the file 
 
     // The active configuration already equals this file: only its identity moves.
     await fixture.patch((config) => {
-      config.telegram.process_bot_messages = false;
+      delete config.telegram.sticker_trigger_enabled;
     });
     const reverted = await fixture.reloader.reloadFromFile();
     expect(reverted.ok).toBe(true);

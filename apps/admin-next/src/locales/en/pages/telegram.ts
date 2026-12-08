@@ -66,4 +66,12 @@ export const telegram = {
   bucketInvalid: 'Fix the highlighted fields before saving.',
   bucketSave: 'Save and apply',
   bucketDiscard: 'Discard changes',
+  botMessagesTitle: 'Other bots',
+  botMessagesDescription: 'Changing this stops runs in progress.',
+  botMessagesLabel: {
+    telegram: 'Process messages from other bots',
+    discord: 'Process messages from other bots and webhooks',
+  },
+  botMessagesOn: 'These messages are kept, but never start a reply on their own.',
+  botMessagesOff: 'These messages are ignored.',
 };

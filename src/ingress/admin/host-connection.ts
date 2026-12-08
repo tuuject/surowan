@@ -1,12 +1,12 @@
 /**
  * The connection page of one IM host (`/api/telegram`, `/api/discord`): the live
  * connection state and the fields the panel owns in the host's section — its bot
- * token and the bucket timing.
+ * token, the bucket timing and whether other bots' messages are processed.
  *
  * The state comes from the live connection registry, while the token answer,
- * the saved timing and the revision come from the file on disk — the panel
+ * the saved settings and the revision come from the file on disk — the panel
  * edits the file, so a hand-edited value must be visible before it is applied.
- * The running timing comes from the published configuration. A plaintext token
+ * The running settings come from the published configuration. A plaintext token
  * travels only into the keychain; the response never contains it.
  *
  * Both hosts' pages are this one handler: the section name, the keychain entry
@@ -103,6 +103,10 @@ function connectionView(spec: HostConnectionSpec, source: ConnectionViewSource, 
     bucket_timing: {
       saved: bucketTimingValues(source.saved[spec.section]),
       active: bucketTimingValues(source.active[spec.section]),
+    },
+    process_bot_messages: {
+      saved: source.saved[spec.section].process_bot_messages,
+      active: source.active[spec.section].process_bot_messages,
     },
   };
 }
@@ -221,10 +225,20 @@ function bucketTimingEdits(
   return edits;
 }
 
+/** The only body a bot-message write accepts: `{ process_bot_messages: boolean }`. */
+function parseBotMessages(body: Record<string, unknown>): boolean {
+  const keys = Object.keys(body);
+  if (keys.length !== 1 || typeof body.process_bot_messages !== 'boolean') {
+    throw new AdminQueryError('invalid_body', 'Expected { process_bot_messages: boolean }');
+  }
+  return body.process_bot_messages;
+}
+
 export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps: HostConnectionAdminDeps) {
   const { connections, configStore, configReloader, secrets } = deps;
   const { section } = spec;
   const timingRoute = `${section}/bucket-timing`;
+  const botMessagesRoute = `${section}/bot-messages`;
   const tokenPath = [section, 'token'];
   const tokenName = `${section}.token`;
 
@@ -383,10 +397,40 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
     return await writeAndRespond(reloader, edits, revision, false);
   };
 
+  /**
+   * Saves whether other bots' messages are processed. The field is hot: intake
+   * reads it per message, and the publish stops every running invocation of
+   * this host, so none keeps answering under the previous policy. A value the
+   * file already resolves to writes nothing and stops nothing.
+   */
+  const writeBotMessages = async (reloader: ConfigController, request: Request): Promise<Response> => {
+    const revision = requiredRevision(request);
+    if (revision === null) {
+      return revisionRequired();
+    }
+    const enabled = parseBotMessages(await readJsonObject(request));
+    const current = await readConfigFile(reloader, secrets);
+    if (revision !== current.revision) {
+      return json({ error: 'config_conflict', message: 'The configuration file changed; reload before editing' }, 409);
+    }
+    if (current.loaded.config[section].process_bot_messages === enabled) {
+      return json({
+        ...(await viewOf(current, false)),
+        apply: { applied: [], restart_required: [], outside_serve: [] },
+      });
+    }
+    return await writeAndRespond(
+      reloader,
+      [{ path: [section, 'process_bot_messages'], value: enabled }],
+      revision,
+      false,
+    );
+  };
+
   return {
     async handle(request: Request, segments: readonly string[], caller: CallerClass): Promise<Response | undefined> {
       const route = segments.join('/');
-      if (route !== section && route !== timingRoute) {
+      if (route !== section && route !== timingRoute && route !== botMessagesRoute) {
         return undefined;
       }
       const reloader = configReloader;
@@ -397,6 +441,11 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
         return request.method === 'PUT'
           ? await writeBucketTiming(reloader, request)
           : json({ error: 'method_not_allowed', message: 'Unsupported bucket timing operation' }, 405);
+      }
+      if (route === botMessagesRoute) {
+        return request.method === 'PUT'
+          ? await writeBotMessages(reloader, request)
+          : json({ error: 'method_not_allowed', message: 'Unsupported bot message operation' }, 405);
       }
       if (request.method === 'GET') {
         return json(await viewOf(await readConfigFile(reloader, secrets), caller === 'session'));

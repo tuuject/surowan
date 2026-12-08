@@ -1,7 +1,8 @@
 /**
  * `/api/telegram`: the Telegram connection state and the fields the panel owns
- * in the `telegram` section — its Bot Token and the bucket timing. The handler
- * is the one both hosts' connection pages share (`host-connection.ts`).
+ * in the `telegram` section — its Bot Token, the bucket timing and whether other
+ * bots' messages are processed. The handler is the one both hosts' connection
+ * pages share (`host-connection.ts`).
  */
 import Compile from 'typebox/compile';
 import { ConfigSchema } from '../../platform/config/schema.ts';

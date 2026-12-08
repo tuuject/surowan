@@ -173,10 +173,10 @@ Which model consolidates is decided by `tool_model` (which inherits the global a
 
 ## Other switches
 
-- `process_bot_messages` (required): whether other bots' messages are processed. With `false` they only keep update audit rows; with `true` they are stored but can never open a batch, so two bots cannot wake each other. Restart field.
+- `process_bot_messages` (required): whether other bots' messages are processed. With `false` they only keep update audit rows; with `true` they are stored but can never open a batch, so two bots cannot wake each other. Hot field; the *Other bots* group on the panel's **Telegram** page switches it directly. A change stops every running Telegram invocation: the batch it was answering gets no reply, and the next message starts a new run.
 - `sticker_trigger_enabled` (optional, default `false`): whether a lone sticker can open a batch. Restart field.
 - `mention_typing_enabled` (optional, default `true`): show "typing" immediately when the bot is mentioned and the message enters a batch. Restart field.
 
 ## How changes take effect
 
-`token`, the three batch timing fields, `admins`, `sticker_sets`, adding or removing a chat, per-Chat model overrides, `instructions_file`, `ignored_user_ids`, `participation`, `proactive_reply`, `decision_gate`, `group_memory`, `mcp` and `dictionary_injection_mode` are hot; `topic_ids`, `timezone`, `process_bot_messages`, `sticker_trigger_enabled` and `mention_typing_enabled` need a restart. The full matrix and failure handling are in [configuration lifecycle](lifecycle.md).
+`token`, the three batch timing fields, `admins`, `sticker_sets`, `process_bot_messages`, adding or removing a chat, per-Chat model overrides, `instructions_file`, `ignored_user_ids`, `participation`, `proactive_reply`, `decision_gate`, `group_memory`, `mcp` and `dictionary_injection_mode` are hot; `topic_ids`, `timezone`, `sticker_trigger_enabled` and `mention_typing_enabled` need a restart. The full matrix and failure handling are in [configuration lifecycle](lifecycle.md).

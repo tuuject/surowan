@@ -53,4 +53,6 @@ export interface ConnectionViewBase<Reason extends string> {
   readonly token_source?: SecretSource;
   /** `saved` is the file on disk; `active` is what the running process collects new batches with. */
   readonly bucket_timing: { readonly saved: BucketTiming; readonly active: BucketTiming };
+  /** Whether other bots' messages are stored: `saved` from the file, `active` from the running process. */
+  readonly process_bot_messages: { readonly saved: boolean; readonly active: boolean };
 }

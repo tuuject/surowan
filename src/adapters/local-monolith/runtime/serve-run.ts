@@ -30,6 +30,7 @@ import { createTelegramHost } from '../telegram/host.ts';
 import { forwardingTelegramTransport, TelegramConnectionIdentity } from '../telegram/instance.ts';
 import { createTelegramProfiles } from '../telegram/profiles.ts';
 import { createTelegramUpdateHandler } from '../telegram/updates.ts';
+import { publishBotMessagePolicy } from './bot-messages.ts';
 import { type ChatRef, conversationIdsForChatRefs, publishChatChanges, publishGroupMemory } from './chat-lifecycle.ts';
 import { createMcpPublication } from './mcp-publication.ts';
 import type { ServeAssembly, ServeHosts, ServeServices } from './serve-types.ts';
@@ -313,6 +314,20 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
         logEvent('sticker_sets_published', {
           membership_changed: stickerSets.membershipChanged,
           stopped_invocations: stickerSets.abortedInvocations,
+        });
+      }
+      // Intake already reads the switch per message; the runs started under the
+      // previous policy of a host whose switch moved are stopped here.
+      for (const change of publishBotMessagePolicy(
+        store.orm,
+        (ids, reason) => startedScheduler.abortInvocations(ids, reason),
+        publishedConfig,
+        nextConfig,
+      )) {
+        logEvent('bot_message_policy_changed', {
+          host: change.host,
+          process_bot_messages: change.enabled,
+          stopped_invocations: change.stoppedInvocations,
         });
       }
       // MCP servers and per-Chat bindings are adopted here: the affected Chats

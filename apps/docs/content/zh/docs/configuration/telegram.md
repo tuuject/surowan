@@ -173,10 +173,10 @@ Bot 不逐条回复。一条能开批次的消息到达后先收集一小段时�
 
 ## 其他开关
 
-- `process_bot_messages`（必填）：是否处理其他 Bot 的消息。`false` 时它们只留 Update 审计，`true` 时入库但永远不能创建批次，避免两个 Bot 互相唤醒。重启字段。
+- `process_bot_messages`（必填）：是否处理其他 Bot 的消息。`false` 时它们只留 Update 审计，`true` 时入库但永远不能创建批次，避免两个 Bot 互相唤醒。热字段，面板 **Telegram** 页的「其他机器人」一组可以直接切换。值有变化时会中止所有运行中的 Telegram Invocation，它们正在回复的那一批不再回复，下一条消息开新的运行。
 - `sticker_trigger_enabled`（可选，缺省 `false`）：单独的 Sticker 能否创建批次。重启字段。
 - `mention_typing_enabled`（可选，缺省 `true`）：被 @ 且消息进入批次时立刻显示「正在输入」。重启字段。
 
 ## 生效方式
 
-`token`、三个批次时间字段、`admins`、`sticker_sets`、新增/删除 Chat、每群的模型覆盖、`instructions_file`、`ignored_user_ids`、`participation`、`proactive_reply`、`decision_gate`、`group_memory`、`mcp` 与 `dictionary_injection_mode` 是热字段。`topic_ids`、`timezone`、`process_bot_messages`、`sticker_trigger_enabled`、`mention_typing_enabled` 需要重启。完整矩阵与失败处理见[配置生命周期](lifecycle.md)。
+`token`、三个批次时间字段、`admins`、`sticker_sets`、`process_bot_messages`、新增/删除 Chat、每群的模型覆盖、`instructions_file`、`ignored_user_ids`、`participation`、`proactive_reply`、`decision_gate`、`group_memory`、`mcp` 与 `dictionary_injection_mode` 是热字段。`topic_ids`、`timezone`、`sticker_trigger_enabled`、`mention_typing_enabled` 需要重启。完整矩阵与失败处理见[配置生命周期](lifecycle.md)。

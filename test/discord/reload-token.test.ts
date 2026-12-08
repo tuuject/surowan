@@ -391,6 +391,7 @@ test('removing the whole discord section disconnects the bot even though its tim
       // Both windows are short enough for the grace; Discord's drop back to the default once its section is gone.
       config.telegram!.bucket_window_seconds = 5;
       config.discord!.bucket_window_seconds = 5;
+      config.discord!.mention_typing_enabled = false;
       config.agent!.context!.idle_grace_seconds = 10;
     },
   });
@@ -405,7 +406,7 @@ test('removing the whole discord section disconnects the bot even though its tim
   // The hot token drops with the section; the restart-only values stay pending.
   expect(result).toMatchObject({ ok: true });
   expect(result.ok && result.applied).toContain('discord.token');
-  expect(result.ok && result.restartRequired).toContain('discord.process_bot_messages');
+  expect(result.ok && result.restartRequired).toContain('discord.mention_typing_enabled');
   expect(d.discord.status().status).toBe('disabled');
   expect(d.discord.links[0]?.gateway.destroyed).toBe(true);
   expect(d.discord.readiness.isReady()).toBe(false);

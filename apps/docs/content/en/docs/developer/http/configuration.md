@@ -158,11 +158,12 @@ Every field is reported with its default filled in, so a caller never has to kno
 
 ## Telegram and sticker sets
 
-`GET /api/telegram` reports `{revision, status, telegram_section_present, token_configured, bucket_timing: {saved, active}}`. `status` is the live connection state, and `token_source` is added for a session — the token itself never comes back.
+`GET /api/telegram` reports `{revision, status, telegram_section_present, token_configured, bucket_timing: {saved, active}, process_bot_messages: {saved, active}}`. `status` is the live connection state; `saved` is the value in the file on disk and `active` the value the running process uses. `token_source` is added for a session — the token itself never comes back.
 
 | Route | Body |
 | --- | --- |
 | `PUT /api/telegram/bucket-timing` | `{bucket_window_seconds?, bucket_max_seconds?, bucket_bump_seconds?}` |
+| `PUT /api/telegram/bot-messages` | `{process_bot_messages: boolean}` |
 | `PUT /api/telegram` | `{token: <secret input>}` or `{token: null}` |
 | `GET /api/sticker-sets` | — |
 | `POST /api/sticker-sets` | `{name, alias, note?}` |
@@ -170,6 +171,8 @@ Every field is reported with its default filled in, so a caller never has to kno
 | `DELETE /api/sticker-sets/:alias` | — |
 
 Bucket timing is hot-applied, but a batch already collecting keeps the timing it opened with. All three numbers are integers 0–300; `bucket_window_seconds` cannot be removed, the other two accept `null` (the ceiling then follows the window, and the bump falls back to `0`). The cross-field rules — the ceiling covers the window, the idle grace covers the ceiling — are checked on the whole file, so a value that looks fine alone can still be a `422 config_invalid`.
+
+`PUT /api/telegram/bot-messages` takes exactly one boolean field, `process_bot_messages`; any other field or type is a `400 invalid_body`. It is hot-applied: the next message from another bot follows the new value, and a change stops every running Telegram invocation — the batch it was answering gets no reply, while Discord and Playground rooms are untouched. Writing the value the file already holds writes nothing (`apply.applied` is empty) and stops nothing. A missing `telegram` section is created from defaults. Discord's `PUT /api/discord/bot-messages` follows the same rules, and a change stops only Discord's runs.
 
 `PUT /api/telegram` takes exactly one field. A plaintext token is registered before validation, a `{ "entry": ... }` reuses a Keychain entry, and `{token: null}` deletes it — destructive, because the jar entry it referenced is recycled. A token never carries whitespace or control characters.
 

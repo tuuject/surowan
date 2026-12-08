@@ -49,10 +49,11 @@
 | `surowan_mcp_server_create` / `surowan_mcp_server_update` | write | 新增（仅 streamable_http，stdio 必须写进 config.jsonc）与编辑 MCP Server；stdio 只能改 Tool 选择、上限与策略；Header 走 SecretInput，程序化凭据改 url 必须同请求重交 Header |
 | `surowan_mcp_server_delete` | write | 删除 MCP Server；有 Chat 显式绑定时 409 `mcp_server_in_use`，需 `confirm: true` |
 | `surowan_chat_mcp` | write | 设置单个 Chat 的 MCP 绑定：`{ mode: "inherit" }`、`{ mode: "none" }` 或 `{ mode: "explicit", bindings: [...] }` |
-| `surowan_telegram_show` / `surowan_telegram_token` / `surowan_telegram_token_clear` | read / write | Telegram token；`show` 还返回消息批次节拍的 `bucket_timing.saved` / `active` |
-| `surowan_discord_show` / `surowan_discord_token` / `surowan_discord_token_clear` | read / write | Discord token（热应用：保存即连接，没有重连工具；清除即停用且不产生警告）；`show` 还返回 `status`（含 `config_error` 的 `reason`：`unauthorized`、`token_unreadable`、`intent_missing`、`gateway_refused`）与 `bucket_timing.saved` / `active` |
+| `surowan_telegram_show` / `surowan_telegram_token` / `surowan_telegram_token_clear` | read / write | Telegram token；`show` 还返回消息批次节拍的 `bucket_timing.saved` / `active` 与是否处理其他 Bot 消息的 `process_bot_messages.saved` / `active` |
+| `surowan_discord_show` / `surowan_discord_token` / `surowan_discord_token_clear` | read / write | Discord token（热应用：保存即连接，没有重连工具；清除即停用且不产生警告）；`show` 还返回 `status`（含 `config_error` 的 `reason`：`unauthorized`、`token_unreadable`、`intent_missing`、`gateway_refused`）、`bucket_timing.saved` / `active` 与 `process_bot_messages.saved` / `active` |
 | `surowan_discord_bucket_timing` | write | Discord 消息批次节拍，规则同下，只作用于 `discord` 段 |
 | `surowan_telegram_bucket_timing` | write | 消息批次节拍（`bucket_window_seconds` / `bucket_max_seconds` / `bucket_bump_seconds`，0–300 整数秒，后两项 `null` 删除）；热应用，只影响之后新开的批次，正在收集的批次保持原节拍；`max < window` 或超过非零 idle grace 时 422 |
+| `surowan_telegram_bot_messages` / `surowan_discord_bot_messages` | write | 是否处理其他 Bot（Discord 还含 webhook）的消息，body 只能是 `{ process_bot_messages: boolean }`；热应用，值变化时中止该平台所有运行中的 Invocation（另一平台与 Playground 不受影响），与现值相同则什么也不写 |
 | `surowan_bot_admin_list` / `surowan_bot_admin_add` / `surowan_bot_admin_remove` | read / write | Bot 管理员 |
 | `surowan_sticker_set_list` / `surowan_sticker_set_add` / `surowan_sticker_set_update` / `surowan_sticker_set_remove` | read / write | Sticker Set 与备注（`telegram.sticker_sets`，热应用）；`update` 只改 `alias`/`note`，Telegram 名称不可改；增删会中止运行中的 Telegram Invocation；`remove` 需 `confirm: true` |
 | `surowan_restart` / `surowan_wake` / `surowan_session_cancel` | write | 进程与会话控制 |

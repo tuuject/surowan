@@ -158,11 +158,12 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 
 ## Telegram 与贴纸集
 
-`GET /api/telegram` 返回 `{revision, status, telegram_section_present, token_configured, bucket_timing: {saved, active}}`。`status` 是实时连接状态，Session 还会拿到 `token_source`，Token 本身永不返回。
+`GET /api/telegram` 返回 `{revision, status, telegram_section_present, token_configured, bucket_timing: {saved, active}, process_bot_messages: {saved, active}}`。`status` 是实时连接状态，`saved` 是磁盘上文件里的值，`active` 是运行中进程用的值。Session 还会拿到 `token_source`，Token 本身永不返回。
 
 | 路由 | 请求体 |
 | --- | --- |
 | `PUT /api/telegram/bucket-timing` | `{bucket_window_seconds?, bucket_max_seconds?, bucket_bump_seconds?}` |
+| `PUT /api/telegram/bot-messages` | `{process_bot_messages: boolean}` |
 | `PUT /api/telegram` | `{token: <密钥输入>}` 或 `{token: null}` |
 | `GET /api/sticker-sets` | — |
 | `POST /api/sticker-sets` | `{name, alias, note?}` |
@@ -170,6 +171,8 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 | `DELETE /api/sticker-sets/:alias` | — |
 
 消息批次时间热更新，但已经在收集的批次会保留它开启时的时序。三个数都是 0–300 的整数，`bucket_window_seconds` 不能删，另外两个接受 `null`（上限跟随窗口，延长值回退为 `0`）。跨字段规则（上限覆盖窗口、空闲宽限覆盖上限）要在整个文件上校验，所以单看没问题的值仍可能是 `422 config_invalid`。
+
+`PUT /api/telegram/bot-messages` 的请求体只能是 `process_bot_messages` 这一个布尔字段，多带字段或类型不对都是 `400 invalid_body`。它热更新：下一条其他 Bot 的消息就按新值处理；值有变化时中止所有正在进行的 Telegram 运行，它们正在回复的那一批不再回复，Discord 与 Playground 房间不受影响。写入的值与文件现有的值相同时什么也不写（`apply.applied` 为空），也不中止任何运行。文件里还没有 `telegram` 段时按默认值创建。Discord 的 `PUT /api/discord/bot-messages` 规则相同，值变化时只中止 Discord 的运行。
 
 `PUT /api/telegram` 只收一个字段。明文 Token 在验证前登记，`{ "entry": ... }` 复用 Keychain 条目，`{token: null}` 删除它（破坏性操作），因为它引用的钥匙串条目会被回收。Token 不允许带空白或控制字符。
 

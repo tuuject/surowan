@@ -38,3 +38,15 @@ export function putDiscordBucketTiming(update: BucketTimingUpdate, revision: str
     body: JSON.stringify(update),
   });
 }
+
+/**
+ * Hot-applied: the next message from another bot follows the new value, and
+ * every running Discord invocation stops.
+ */
+export function putDiscordBotMessages(enabled: boolean, revision: string): Promise<DiscordUpdateResponse> {
+  return call<DiscordUpdateResponse>('/discord/bot-messages', {
+    method: 'PUT',
+    headers: writeHeaders(revision),
+    body: JSON.stringify({ process_bot_messages: enabled }),
+  });
+}

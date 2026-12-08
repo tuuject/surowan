@@ -3,14 +3,17 @@ import type { EndpointSpec } from '../types.ts';
 /**
  * Telegram settings page. The token is write-only: the response only reports
  * whether one is configured. The bucket timing is hot-applied, and a batch
- * already collecting keeps the timing it opened with.
+ * already collecting keeps the timing it opened with. Changing whether other
+ * bots' messages are processed is hot-applied and stops running Telegram
+ * invocations.
  */
 export const TELEGRAM_SPECS: readonly EndpointSpec[] = [
   {
     command: 'telegram show',
     method: 'GET',
     path: 'telegram',
-    summary: 'Show the live connection status, whether a token is configured, and the saved and running bucket timing',
+    summary:
+      'Show the live connection status, whether a token is configured, and the saved and running bucket timing and bot-message setting',
   },
   {
     command: 'telegram bucket-timing',
@@ -20,6 +23,15 @@ export const TELEGRAM_SPECS: readonly EndpointSpec[] = [
     revision: 'config',
     summary:
       'Save and hot-apply bucket_window_seconds, bucket_max_seconds and bucket_bump_seconds; null removes an optional field',
+  },
+  {
+    command: 'telegram bot-messages',
+    method: 'PUT',
+    path: 'telegram/bot-messages',
+    body: true,
+    revision: 'config',
+    summary:
+      "Save and hot-apply process_bot_messages (whether other bots' messages are processed); a change stops running Telegram invocations",
   },
   {
     command: 'telegram token',
@@ -47,6 +59,8 @@ export const TELEGRAM_SPECS: readonly EndpointSpec[] = [
  * token is hot, so saving it connects at once). The token is write-only: the
  * response only reports whether one is configured. The bucket timing is
  * hot-applied, and a batch already collecting keeps the timing it opened with.
+ * Changing whether other bots' and webhooks' messages are processed is
+ * hot-applied and stops running Discord invocations.
  */
 export const DISCORD_SPECS: readonly EndpointSpec[] = [
   {
@@ -54,7 +68,7 @@ export const DISCORD_SPECS: readonly EndpointSpec[] = [
     method: 'GET',
     path: 'discord',
     summary:
-      'Show the live Discord connection status, whether a token is configured, and the saved and running bucket timing',
+      'Show the live Discord connection status, whether a token is configured, and the saved and running bucket timing and bot-message setting',
   },
   {
     command: 'discord bucket-timing',
@@ -64,6 +78,15 @@ export const DISCORD_SPECS: readonly EndpointSpec[] = [
     revision: 'config',
     summary:
       'Save and hot-apply the Discord bucket_window_seconds, bucket_max_seconds and bucket_bump_seconds; null removes an optional field',
+  },
+  {
+    command: 'discord bot-messages',
+    method: 'PUT',
+    path: 'discord/bot-messages',
+    body: true,
+    revision: 'config',
+    summary:
+      "Save and hot-apply the Discord process_bot_messages (whether other bots' and webhooks' messages are processed); a change stops running Discord invocations",
   },
   {
     command: 'discord token',

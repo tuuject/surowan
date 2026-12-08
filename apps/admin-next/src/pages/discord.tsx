@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { KvList, ListPageHeader, TimeText } from '@/components/business';
 import { Panel } from '@/components/layout/panel';
 import { AppLink } from '@/components/router-links';
+import { BotMessagesPanel } from '@/components/telegram/bot-messages.tsx';
 import { BucketTimingPanel } from '@/components/telegram/bucket-timing.tsx';
 import { TokenPanel } from '@/components/telegram/token-panel.tsx';
 import { BotIdentity, ConnectionStatusBadge } from '@/components/telegram/telegram-status.tsx';
@@ -98,6 +99,7 @@ export default function DiscordPage(): ReactElement {
           ) : null}
           <DiscordSettings view={query.data} />
           <BucketTimingPanel view={query.data} host="discord" />
+          <BotMessagesPanel view={query.data} host="discord" />
           <p className={css({ margin: '0' })}>
             <AppLink to="/chats" search={{ host: 'discord' }}>
               {t('pages.discord.manageChats')}

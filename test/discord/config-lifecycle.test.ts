@@ -119,6 +119,15 @@ describe('hot fields are adopted by the candidate', () => {
     });
   });
 
+  test('whether other bots are processed, without touching the Telegram switch', async () => {
+    const diff = await diffOf((config) => {
+      config.discord.process_bot_messages = true;
+    });
+    expect(diff.changes).toEqual([{ path: 'discord.process_bot_messages', kind: 'hot' }]);
+    expect(diff.candidate.raw.discord.process_bot_messages).toBe(true);
+    expect(diff.candidate.raw.telegram.process_bot_messages).toBe(false);
+  });
+
   test("a Chat's model, thinking level, ignored users and dictionary mode", async () => {
     const diff = await diffOf((config) => {
       const chat = config.discord.chats[0]!;
@@ -248,13 +257,6 @@ describe('restart-only fields stay in the file until the next start', () => {
       },
     },
     {
-      label: 'process_bot_messages',
-      path: 'discord.process_bot_messages',
-      edit: (config: DiscordOnlyFixtureConfig) => {
-        config.discord.process_bot_messages = true;
-      },
-    },
-    {
       label: 'mention_typing_enabled',
       path: 'discord.mention_typing_enabled',
       edit: (config: DiscordOnlyFixtureConfig) => {
@@ -265,7 +267,6 @@ describe('restart-only fields stay in the file until the next start', () => {
     const diff = await diffOf(edit);
 
     expect(diff.changes).toEqual([{ path, kind: 'restart' }]);
-    expect(diff.candidate.raw.discord.process_bot_messages).toBe(false);
     expect(diff.candidate.raw.discord.chats[0]?.timezone).toBeUndefined();
     expect(diff.candidate.raw.discord.mention_typing_enabled).toBeUndefined();
   });

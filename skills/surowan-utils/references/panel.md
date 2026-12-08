@@ -67,6 +67,10 @@ surowan-utils chat decision-gate <telegram chat id> --set-json enabled=true --dr
 surowan-utils telegram bucket-timing --set-json bucket_bump_seconds=5 --set-json bucket_max_seconds=60 --dry-run --json
 surowan-utils discord bucket-timing --set-json bucket_bump_seconds=5 --dry-run --json   # Discord 段的节拍，同样热应用
 
+# 是否处理其他 Bot 的消息（Discord 还含 webhook）：热应用，值变化时中止该平台所有运行中的 Invocation，另一平台不受影响
+surowan-utils telegram bot-messages --set-json process_bot_messages=true --dry-run --json
+surowan-utils discord bot-messages --set-json process_bot_messages=true --dry-run --json
+
 # 宿主：Chat 相关命令缺省按 Telegram 读；Discord 频道加 --host discord，Chat ID 是 Snowflake 字符串（不是数字）
 surowan-utils chat list --host discord --json
 surowan-utils chat participation 1122334455667788990 --host discord --set-json at_only=true --dry-run --json

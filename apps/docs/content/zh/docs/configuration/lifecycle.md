@@ -103,8 +103,9 @@ description: 缺省与 null、全局到 Chat 的继承、文件与运行快照�
 | `discord.admins` | hot | 下一次命令执行就用新名单；值是用户 ID 字符串。 |
 | `telegram.token` | hot | 连接管理器跟随解析出的 Token，轮换或清空都不需要重启。 |
 | `discord.token` | hot | Discord 的连接管理器同样跟随解析出的 Token（整个 SecretRef 当作一个值比较）；换成另一个 Bot 应用的 Token 时，旧 Bot 排队的回复作废。 |
-| `telegram.process_bot_messages` | restart | 是否处理其他 Bot 的消息，要重启才换。 |
-| `discord.process_bot_messages`、`discord.mention_typing_enabled` | restart | 是否处理其他 Bot/webhook 的消息，以及被 @ 时是否立刻显示「正在输入」，都要重启才换。 |
+| `telegram.process_bot_messages` | hot | 下一条其他 Bot 的消息就按新值处理。值有变化时中止所有运行中的 Telegram Invocation，它们正在回复的那一批不再回复，下一条消息开新的运行；Discord 与 Playground 房间不受影响，值没变的保存不中止任何运行。 |
+| `discord.process_bot_messages` | hot | 同上，作用于其他 Bot 与 webhook 的消息：值有变化时只中止运行中的 Discord Invocation，Telegram 与 Playground 房间不受影响。 |
+| `discord.mention_typing_enabled` | restart | 被 @ 时是否立刻显示「正在输入」，要重启才换。 |
 | `models_dev` / `models_dev.api_url` | hot | 面板下一次查询模型元数据时使用新地址（每个地址独立缓存一小时）。 |
 | `retention.online_days` | hot | `serve` 的周期清理（启动时与每 24 小时）在每次运行时读取当前窗口。 |
 | `retention.warning_read_days` | restart | 警告清理在进程启动时读取。 |

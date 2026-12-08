@@ -44,6 +44,8 @@ async function panel(
     readonly discord?: FixtureConfig['discord'] | null;
     readonly transform?: (config: FixtureConfig) => void;
     readonly unwired?: boolean;
+    /** Stands in for the composition root's publish hook. */
+    readonly onPublished?: () => void | Promise<void>;
   } = {},
 ): Promise<Panel> {
   const published: DiscordTokenSource[] = [];
@@ -59,6 +61,7 @@ async function panel(
       prepare: async (candidate) => await resolveDiscordTokenSource(candidate, secrets as SecretStore),
       publish: (source) => published.push(source),
     },
+    ...(options.onPublished === undefined ? {} : { onPublished: options.onPublished }),
   });
   secrets = fixture.secrets;
   await updateKeychain(keychainPath(fixture.configPath), {

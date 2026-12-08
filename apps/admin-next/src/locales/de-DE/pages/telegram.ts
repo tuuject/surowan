@@ -67,4 +67,12 @@ export const telegram: Catalog<typeof telegramEn> = {
   bucketInvalid: 'Vor dem Speichern die markierten Felder korrigieren.',
   bucketSave: 'Speichern und anwenden',
   bucketDiscard: 'Änderungen verwerfen',
+  botMessagesTitle: 'Andere Bots',
+  botMessagesDescription: 'Eine Änderung bricht laufende Durchläufe ab.',
+  botMessagesLabel: {
+    telegram: 'Nachrichten anderer Bots verarbeiten',
+    discord: 'Nachrichten anderer Bots und Webhooks verarbeiten',
+  },
+  botMessagesOn: 'Diese Nachrichten werden gespeichert, lösen aber allein keine Antwort aus.',
+  botMessagesOff: 'Diese Nachrichten werden ignoriert.',
 };
