@@ -12,7 +12,7 @@ import {
   type ImageFitLimits,
   MAX_FIT_INPUT_PIXELS,
 } from '../../src/capabilities/media/fit-image.ts';
-import { headerOnlyPng, noisePng, solidPng } from '../fixtures/big-images.ts';
+import { FIT_TEST_TIMEOUT_MS, headerOnlyPng, noisePng, solidPng } from '../fixtures/big-images.ts';
 
 const LIMITS: ImageFitLimits = {
   maxBytes: 1_000_000,
@@ -48,20 +48,24 @@ test('a picture that already satisfies every limit comes back as it is, not re-e
   });
 });
 
-test('the same picture and limits always produce the same bytes', async () => {
-  const picture = await noisePng(900, 700);
-  const limits = { ...LIMITS, maxBytes: 300_000 };
+test(
+  'the same picture and limits always produce the same bytes',
+  async () => {
+    const picture = await noisePng(900, 700);
+    const limits = { ...LIMITS, maxBytes: 300_000 };
 
-  const first = await fitImage(picture, limits);
-  const second = await fitImage(picture, limits);
+    const first = await fitImage(picture, limits);
+    const second = await fitImage(picture, limits);
 
-  expect(first.kind).toBe('fitted');
-  expect(second.kind).toBe('fitted');
-  if (first.kind === 'fitted' && second.kind === 'fitted') {
-    expect(first.image.bytes.equals(second.image.bytes)).toBe(true);
-    expect(first.image.bytes.length).toBeLessThanOrEqual(300_000);
-  }
-});
+    expect(first.kind).toBe('fitted');
+    expect(second.kind).toBe('fitted');
+    if (first.kind === 'fitted' && second.kind === 'fitted') {
+      expect(first.image.bytes.equals(second.image.bytes)).toBe(true);
+      expect(first.image.bytes.length).toBeLessThanOrEqual(300_000);
+    }
+  },
+  FIT_TEST_TIMEOUT_MS,
+);
 
 test('a hard long-edge cap shrinks a picture that is small in bytes', async () => {
   const picture = await solidPng(3000, 1000);

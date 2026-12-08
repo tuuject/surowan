@@ -9,6 +9,15 @@ import sharp from 'sharp';
  * channels` plus a few hundred bytes of framing.
  */
 
+/**
+ * The timeout of a test that fits one of these pictures for real. Building the
+ * picture is fast; fitting it is not: decoding an incompressible picture and
+ * running mozjpeg several times takes up to about 4 s for an album on a 10-core
+ * laptop, and a CI runner with fewer cores running the whole suite in parallel
+ * passes Vitest's 5 s default.
+ */
+export const FIT_TEST_TIMEOUT_MS = 30_000;
+
 /** An incompressible PNG. `alpha` makes the left half fully transparent and the right half opaque. */
 export async function noisePng(width: number, height: number, options: { alpha?: boolean } = {}): Promise<Buffer> {
   const channels = options.alpha === true ? 4 : 3;

@@ -10,7 +10,7 @@
  */
 import sharp from 'sharp';
 import { describe, expect, test } from 'vitest';
-import { headerOnlyPng, noisePng, solidPng } from '../fixtures/big-images.ts';
+import { FIT_TEST_TIMEOUT_MS, headerOnlyPng, noisePng, solidPng } from '../fixtures/big-images.ts';
 import { sendAudit, sendsUsed, toolAudit } from './fixtures.ts';
 import {
   compressedOf,
@@ -24,55 +24,63 @@ import {
 } from './photo-fit-fixtures.ts';
 
 describe('a generated picture sent as a Telegram photo', () => {
-  test('over 10 MB is delivered as a JPEG inside the budget, the audit names both versions, and the original is untouched', async () => {
-    const original = await picture('big', await noisePng(2000, 1700));
-    expect(original.bytes.byteLength).toBeGreaterThan(TELEGRAM_PHOTO_BYTES);
-    const before = Buffer.from(original.bytes);
-    const telegram = recordingTransport();
-    const { send } = await open([original], telegram.transport);
+  test(
+    'over 10 MB is delivered as a JPEG inside the budget, the audit names both versions, and the original is untouched',
+    async () => {
+      const original = await picture('big', await noisePng(2000, 1700));
+      expect(original.bytes.byteLength).toBeGreaterThan(TELEGRAM_PHOTO_BYTES);
+      const before = Buffer.from(original.bytes);
+      const telegram = recordingTransport();
+      const { send } = await open([original], telegram.transport);
 
-    const result = await send.execute('image-1', { kind: 'image', image_generation_id: GENERATION });
+      const result = await send.execute('image-1', { kind: 'image', image_generation_id: GENERATION });
 
-    expect(result.details.telegramMessageId).toBeTruthy();
-    expect(telegram.photos).toHaveLength(1);
-    const [sent] = telegram.photos;
-    expect(sent?.bytes.byteLength).toBeLessThanOrEqual(TELEGRAM_PHOTO_BYTES);
-    const decoded = await sharp(sent?.bytes ?? new Uint8Array()).metadata();
-    expect(decoded.format).toBe('jpeg');
-    expect(sent?.fileName).toBe('big.jpg');
-    expect((decoded.width ?? 0) + (decoded.height ?? 0)).toBeLessThanOrEqual(10_000);
+      expect(result.details.telegramMessageId).toBeTruthy();
+      expect(telegram.photos).toHaveLength(1);
+      const [sent] = telegram.photos;
+      expect(sent?.bytes.byteLength).toBeLessThanOrEqual(TELEGRAM_PHOTO_BYTES);
+      const decoded = await sharp(sent?.bytes ?? new Uint8Array()).metadata();
+      expect(decoded.format).toBe('jpeg');
+      expect(sent?.fileName).toBe('big.jpg');
+      expect((decoded.width ?? 0) + (decoded.height ?? 0)).toBeLessThanOrEqual(10_000);
 
-    expect(compressedOf()).toEqual([
-      {
-        asset_id: 'big',
-        original: { bytes: original.bytes.byteLength, mime: 'image/png', width: 2000, height: 1700 },
-        delivered: {
-          bytes: sent?.bytes.byteLength,
-          mime: 'image/jpeg',
-          width: decoded.width,
-          height: decoded.height,
+      expect(compressedOf()).toEqual([
+        {
+          asset_id: 'big',
+          original: { bytes: original.bytes.byteLength, mime: 'image/png', width: 2000, height: 1700 },
+          delivered: {
+            bytes: sent?.bytes.byteLength,
+            mime: 'image/jpeg',
+            width: decoded.width,
+            height: decoded.height,
+          },
         },
-      },
-    ]);
-    expect(toolAudit(store())).toEqual([{ tool_call_id: 'image-1', state: 'success', error_code: null }]);
-    // The library original is what it was.
-    expect(Buffer.from(original.bytes).equals(before)).toBe(true);
-  });
+      ]);
+      expect(toolAudit(store())).toEqual([{ tool_call_id: 'image-1', state: 'success', error_code: null }]);
+      // The library original is what it was.
+      expect(Buffer.from(original.bytes).equals(before)).toBe(true);
+    },
+    FIT_TEST_TIMEOUT_MS,
+  );
 
-  test('a later kind:file of the same generation still sends the untouched original', async () => {
-    const original = await picture('big', await noisePng(2000, 1700));
-    const telegram = recordingTransport();
-    const { send } = await open([original], telegram.transport);
+  test(
+    'a later kind:file of the same generation still sends the untouched original',
+    async () => {
+      const original = await picture('big', await noisePng(2000, 1700));
+      const telegram = recordingTransport();
+      const { send } = await open([original], telegram.transport);
 
-    await send.execute('photo', { kind: 'image', image_generation_id: GENERATION });
-    await send.execute('file', { kind: 'file', image_generation_id: GENERATION });
+      await send.execute('photo', { kind: 'image', image_generation_id: GENERATION });
+      await send.execute('file', { kind: 'file', image_generation_id: GENERATION });
 
-    expect(telegram.photos).toHaveLength(1);
-    expect(telegram.documents).toHaveLength(1);
-    const [file] = telegram.documents[0] ?? [];
-    expect(file?.fileName).toBe('big.png');
-    expect(Buffer.from(file?.bytes ?? new Uint8Array()).equals(Buffer.from(original.bytes))).toBe(true);
-  });
+      expect(telegram.photos).toHaveLength(1);
+      expect(telegram.documents).toHaveLength(1);
+      const [file] = telegram.documents[0] ?? [];
+      expect(file?.fileName).toBe('big.png');
+      expect(Buffer.from(file?.bytes ?? new Uint8Array()).equals(Buffer.from(original.bytes))).toBe(true);
+    },
+    FIT_TEST_TIMEOUT_MS,
+  );
 
   test('within budget goes out byte for byte under its own name, with nothing recorded as compressed', async () => {
     const small = await picture('small', await solidPng(800, 600));
@@ -88,24 +96,28 @@ describe('a generated picture sent as a Telegram photo', () => {
     expect(sendAudit(store()).map((row) => row.request_json)).not.toContain(expect.stringContaining('compressed'));
   });
 
-  test('an album fits every photo on its own and leaves the ones that already fit alone', async () => {
-    const first = await picture('first', await noisePng(2000, 1700));
-    const fits = await picture('fits', await solidPng(640, 480));
-    const third = await picture('third', await noisePng(2000, 1700));
-    const telegram = recordingTransport();
-    const { send } = await open([first, fits, third], telegram.transport);
+  test(
+    'an album fits every photo on its own and leaves the ones that already fit alone',
+    async () => {
+      const first = await picture('first', await noisePng(2000, 1700));
+      const fits = await picture('fits', await solidPng(640, 480));
+      const third = await picture('third', await noisePng(2000, 1700));
+      const telegram = recordingTransport();
+      const { send } = await open([first, fits, third], telegram.transport);
 
-    await send.execute('album', { kind: 'image', image_generation_id: GENERATION, text: 'three pictures' });
+      await send.execute('album', { kind: 'image', image_generation_id: GENERATION, text: 'three pictures' });
 
-    expect(telegram.albums).toHaveLength(1);
-    const [album] = telegram.albums;
-    expect(album?.map((item) => item.fileName)).toEqual(['first.jpg', 'fits.png', 'third.jpg']);
-    for (const item of album ?? []) {
-      expect(item.bytes.byteLength).toBeLessThanOrEqual(TELEGRAM_PHOTO_BYTES);
-    }
-    expect(Buffer.from(album?.[1]?.bytes ?? new Uint8Array()).equals(Buffer.from(fits.bytes))).toBe(true);
-    expect(compressedOf().map((entry) => entry.asset_id)).toEqual(['first', 'third']);
-  });
+      expect(telegram.albums).toHaveLength(1);
+      const [album] = telegram.albums;
+      expect(album?.map((item) => item.fileName)).toEqual(['first.jpg', 'fits.png', 'third.jpg']);
+      for (const item of album ?? []) {
+        expect(item.bytes.byteLength).toBeLessThanOrEqual(TELEGRAM_PHOTO_BYTES);
+      }
+      expect(Buffer.from(album?.[1]?.bytes ?? new Uint8Array()).equals(Buffer.from(fits.bytes))).toBe(true);
+      expect(compressedOf().map((entry) => entry.asset_id)).toEqual(['first', 'third']);
+    },
+    FIT_TEST_TIMEOUT_MS,
+  );
 
   test('a small file with width + height over 10000 is shrunk until Telegram accepts its dimensions', async () => {
     const wide = await picture('wide', await solidPng(6000, 4500));
@@ -202,20 +214,24 @@ describe('a generated picture sent as a Telegram photo', () => {
     expect(toolAudit(store())).toEqual([{ tool_call_id: 'image-1', state: 'error', error_code: 'photo_unreadable' }]);
   });
 
-  test('send_reply fits the picture of a later part before the first part is published', async () => {
-    const big = await picture('big', await noisePng(2000, 1700));
-    const telegram = recordingTransport();
-    const { sendReply } = await open([big], telegram.transport);
+  test(
+    'send_reply fits the picture of a later part before the first part is published',
+    async () => {
+      const big = await picture('big', await noisePng(2000, 1700));
+      const telegram = recordingTransport();
+      const { sendReply } = await open([big], telegram.transport);
 
-    const result = await sendReply.execute('reply-1', {
-      parts: [{ text: 'here it is' }, { kind: 'image', image_generation_id: GENERATION }],
-    });
+      const result = await sendReply.execute('reply-1', {
+        parts: [{ text: 'here it is' }, { kind: 'image', image_generation_id: GENERATION }],
+      });
 
-    expect(result.details.telegramMessageIds).toHaveLength(2);
-    expect(telegram.photos).toHaveLength(1);
-    expect(telegram.photos[0]?.bytes.byteLength).toBeLessThanOrEqual(TELEGRAM_PHOTO_BYTES);
-    expect(compressedOf().map((entry) => entry.asset_id)).toEqual(['big']);
-  });
+      expect(result.details.telegramMessageIds).toHaveLength(2);
+      expect(telegram.photos).toHaveLength(1);
+      expect(telegram.photos[0]?.bytes.byteLength).toBeLessThanOrEqual(TELEGRAM_PHOTO_BYTES);
+      expect(compressedOf().map((entry) => entry.asset_id)).toEqual(['big']);
+    },
+    FIT_TEST_TIMEOUT_MS,
+  );
 
   test('send_reply refuses an unfittable picture before its text part goes out', async () => {
     const strip = await picture('strip', await solidPng(4200, 100));
