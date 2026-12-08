@@ -584,7 +584,7 @@ pnpm run admin:test:e2e     # Playwright 冒烟套件（apps/admin-next/e2e/**/*
 - `end_invocation_enabled = true` 且在群里让 Bot 少说话：模型调用 `end_invocation` 的那次 Invocation 以 `completion_reason = end_invocation` 结束，之后的群消息不再出现在它的 `invocation_buckets` 里，而是按参与规则另开 Invocation（或被闸门挡下）。自动化用例见 `test/agent/runtime-end-invocation.test.ts`。
 - `send_duplicate_guard_enabled` 缺省且模型反复调用同一条 `send`：Telegram 上只出现一条，`tool_calls` 是一条 `success` 后跟 `error` / `send_duplicate`，Invocation 以 `repeated_tool_failure`（同一条连发）或 `duplicate_send`（交替重复，累计超过 3 次）结束，而不是 `turn_budget`。自动化用例见 `test/agent/runtime-duplicate-sends.test.ts`（「a model repeating a sent message publishes it once and the run stops」与「more than three duplicate rejections stop the run even when they alternate」）与重放侧的 `test/replay/scene-safety.test.ts`。
 - `/cut_topic`：日志出现 `context_cleared`，`conversation_contexts.head_seq = next_seq` 且 `context_refs` 清空，下一条消息不再看到切点前的 transcript（Telegram 上切了历史、模型仍记得的旧故障形态不应再出现）。该 Conversation 正在运行的 Invocation 会以 `aborted` / `context_cut` 收尾；切点落在某一轮中途时，下一次运行日志出现 `context_realigned` 而不是 provider 400。
-- `/status` 的 Context 行显示该 Conversation 的保留消息数、保留 send 数与 `head_seq`，以及 `未 GC` 或上次 GC 时间；尚未建立 Context 时显示 `Context: 尚未建立`。
+- `/status` 的上下文块显示该 Conversation 的保留消息数、其中成功发送数，以及按群时区的 `上次清理：YYYY-MM-DD HH:mm`（尚未清理时为 `上次清理：尚未清理`）；尚未建立 Context 时显示 `上下文：尚未建立`。
 
 ### 入场闸门
 

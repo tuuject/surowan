@@ -137,7 +137,7 @@ Discord 的消息编号（迁移 `072`，Snowflake 的高 42 位是毫秒时间�
 
 迁移 `061` 给 `invocations` 加两列，记录「这次运行为什么被运营者的配置切替停掉」：`abort_cause`（运行期码，当前只有 `mcp_config_changed`）与 `abort_unknown_tools`（JSON 数组，被停运行里 `tool_calls.state = 'outcome_unknown'` 且属于该运行 MCP 工具集的暴露名）。普通失败、管理员取消、进程重启等一切其它终态都不写这两列；续跑的开场 `<runtime_state>` 用 `abort_cause` 选择措辞，用工具名提醒模型不要盲目重复。解析与编码在 [store/abort-cause.ts](../src/store/abort-cause.ts)：两个值都按运行期词表校验后才允许进入可信提示行。
 
-`/status` 命令与 Admin Panel 的 `contexts` 接口只读展示 `head_seq`/`next_seq`/`send_count_total`、保留消息数与最近 GC 时间，不写入该表组。
+Admin Panel 的 `contexts` 接口只读展示 `head_seq`/`next_seq`/`send_count_total`、保留消息数与最近 GC 时间，不写入该表组；`/status` 只把保留消息数、其中成功发送数与最近清理时间讲给群成员，不再暴露 `head_seq`。
 
 ### 长程任务与完成回执
 

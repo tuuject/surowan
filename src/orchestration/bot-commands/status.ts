@@ -93,36 +93,59 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
   ];
   if (paused) {
     lines.push('互动: 已暂停');
-    lines.push(...contextLines(deps, ref));
+    lines.push(...contextLines(deps, ref, chat));
     return lines.join('\n');
   }
   const participation = participationLine(deps, ref, chatId, now);
   if (participation !== null) {
     lines.push(participation);
   }
-  lines.push(...contextLines(deps, ref));
+  lines.push(...contextLines(deps, ref, chat));
   return lines.join('\n');
 }
 
 /**
- * Conversation Context visibility: how much retained history the agent sees,
- * how many sends are inside the GC window, and when the last collection ran.
+ * Conversation Context visibility in plain chat wording: how much retained
+ * history the agent sees, how many of those rows are successful sends, and when
+ * the last collection ran, shown in the chat's own clock.
  */
-function contextLines(deps: BotCommandStatusDeps, ref: ChatConfigRef): string[] {
+function contextLines(deps: BotCommandStatusDeps, ref: ChatConfigRef, chat: ChatConfigEntry): string[] {
   const rows =
     ref.hostChatId === null
       ? []
       : listConversationContexts(deps.store, { chat: { hostKind: ref.hostKind, hostChatId: ref.hostChatId } });
   if (rows.length === 0) {
-    return ['Context: 尚未建立'];
+    return ['上下文：尚未建立'];
   }
-  return rows.map((row) => {
-    const topic = row.messageThreadId === 0n ? '' : `#${row.messageThreadId.toString()} `;
+  const timezone = chat.timezone ?? deps.configStore.current().config.timezone;
+  return rows.flatMap((row) => {
+    const topic = row.messageThreadId === 0n ? '' : ` #${row.messageThreadId.toString()}`;
     const header = deps.contexts.header(row.conversationId);
     const stats = header === undefined ? null : deps.contexts.stats(header);
-    const gc = stats?.lastGcAt == null ? '未 GC' : `上次 GC ${stats.lastGcAt}`;
-    return `Context ${topic}消息 ${stats?.messageCount ?? Number(row.messageCount)}，保留 send ${stats?.retainedSends ?? 0}，head_seq ${row.headSeq}，${gc}`;
+    const messages = stats?.messageCount ?? Number(row.messageCount);
+    const sends = stats?.retainedSends ?? 0;
+    const collected =
+      stats?.lastGcAt == null ? '上次清理：尚未清理' : `上次清理：${localMinute(stats.lastGcAt, timezone)}`;
+    return [`上下文${topic}：保留 ${messages} 条消息（其中回复 ${sends} 条）`, collected];
   });
+}
+
+/** A stored instant as the chat's wall clock, to the minute. */
+function localMinute(iso: string, timezone: string): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(new Date(iso))
+      .map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 }
 
 // Only chats with a configured schedule report a participation line, so chats

@@ -60,7 +60,7 @@ An admin gets an extra block: a blank line, the `管理员命令：` heading, th
 
 ### /status
 
-Shows this channel's model (its nickname if it has one), the thinking effort and whether it is inherited, this channel's token usage today, the Discord-wide usage today with its percentage of the daily budget, and the read / write / cache-read / cache-write split. It then adds, as applicable, `互动: 已暂停`, `参与模式：仅 @Bot 唤起`, `互动: 活跃时段内` or `互动: 注意力窗口至 …`, and finally the Context line (message count, retained sends, `head_seq`, last GC time or `未 GC`).
+Shows this channel's model (its nickname if it has one), the thinking effort and whether it is inherited, this channel's token usage today, the Discord-wide usage today with its percentage of the daily budget, and the read / write / cache-read / cache-write split. It then adds, as applicable, `互动: 已暂停`, `参与模式：仅 @Bot 唤起`, `互动: 活跃时段内` or `互动: 注意力窗口至 …`, and finally the context block: `上下文：保留 N 条消息（其中回复 M 条）` followed by `上次清理：YYYY-MM-DD HH:mm` in the channel's own time zone (`上次清理：尚未清理` before the first collection).
 
 Usage is counted in Discord's own ledger and excludes Telegram's.
 
