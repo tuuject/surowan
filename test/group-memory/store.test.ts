@@ -196,13 +196,18 @@ test('runs record each batch and a restart closes the ones left open', async () 
 test('a keyword search reaches an entry older than thousands of non-matching ones', async () => {
   const f = await groupMemoryFixture();
   try {
-    f.groupMemory.record(f.chatId, '2025-01-01', [{ ...range(1), summary: 'The Ärger about the needle' }]);
-    // 6,000 newer entries: well past one scan page, so the needle sits beyond it.
-    for (let day = 0; day < 6; day += 1) {
-      const date = `2026-0${day + 1}-01`;
-      const events = Array.from({ length: 1_000 }, (_, index) => range(10_000 * (day + 1) + index));
-      f.groupMemory.record(f.chatId, date, events);
-    }
+    // One transaction for the whole seed: outside one, each row is its own
+    // commit, and WAL with synchronous = FULL syncs every commit to disk, which
+    // on a busy CI runner pushed this test past its timeout.
+    f.store.orm.transaction(() => {
+      f.groupMemory.record(f.chatId, '2025-01-01', [{ ...range(1), summary: 'The Ärger about the needle' }]);
+      // 6,000 newer entries: well past one scan page, so the needle sits beyond it.
+      for (let day = 0; day < 6; day += 1) {
+        const date = `2026-0${day + 1}-01`;
+        const events = Array.from({ length: 1_000 }, (_, index) => range(10_000 * (day + 1) + index));
+        f.groupMemory.record(f.chatId, date, events);
+      }
+    });
     expect(f.groupMemory.list(f.chatId, { keywords: ['ärger'] }).map((entry) => entry.summary)).toEqual([
       'The Ärger about the needle',
     ]);
