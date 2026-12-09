@@ -78,6 +78,24 @@ const MESSAGE_SELECT = sql`SELECT m.id, m.message_no AS telegram_message_id, dn.
        ${MESSAGE_FROM}`;
 
 /**
+ * The tables the listing's filters read: `chats` for the host, plus the current
+ * revision when a search reads its text. The total and the choice of a page
+ * read only these. Every other join of MESSAGE_FROM matches exactly one row per
+ * message (a NOT NULL foreign key, or a LEFT JOIN on a unique key), so it
+ * cannot change which messages match.
+ *
+ * The database is never ANALYZEd, and without statistics SQLite plans the full
+ * MESSAGE_SELECT chats-first: it joined four more tables and ran both
+ * subqueries for every stored message of the host before sorting out one page,
+ * seconds on a million messages, and the total paid the same joins again. On
+ * these tables alone both read the covering `messages_chat_message_no_key`
+ * index, the page sorts bare ids, and MESSAGE_SELECT decorates only the rows
+ * it returns.
+ */
+const FILTER_FROM = sql`FROM messages m JOIN chats ch ON ch.id = m.chat_id`;
+const SEARCH_FILTER_FROM = sql`${FILTER_FROM} LEFT JOIN message_revisions r ON r.id = m.current_revision_id`;
+
+/**
  * The number a message carries and where it is frozen: `telegram_message_id` is
  * Telegram's own id and stays null on any other host, whose number is
  * `message_no` (the chat's own count), with the platform's id beside it when the
@@ -126,20 +144,21 @@ export function listMessages(orm: Orm, query: ListQuery): Page<Record<string, un
   if (scope.hostChatId !== undefined) {
     conditions.push(sql`ch.host_chat_id = ${scope.hostChatId}`);
   }
+  let from = FILTER_FROM;
   if (query.search !== undefined && query.search !== null && query.search.length > 0) {
     if (query.search.length > MAX_SEARCH_LENGTH) {
       throw new AdminQueryError('invalid_search', 'Search text is too long');
     }
     const like = escapeLike(query.search);
     conditions.push(sql`(r.text LIKE ${like} ESCAPE '\\' OR r.caption LIKE ${like} ESCAPE '\\')`);
+    from = SEARCH_FILTER_FROM;
   }
   const counts = snapshotCounts(snapshot);
   const [count] = orm.all<{ readonly total: unknown; readonly fresh: unknown }>(
-    sql`SELECT ${counts.total} AS total, ${counts.fresh} AS fresh ${MESSAGE_FROM} ${whereSql(conditions)}`,
+    sql`SELECT ${counts.total} AS total, ${counts.fresh} AS fresh ${from} ${whereSql(conditions)}`,
   );
-  const rows = orm.all<MessageListRow>(
-    sql`${MESSAGE_SELECT} ${whereSql([...conditions, snapshot.within])} ORDER BY m.id DESC LIMIT ${BigInt(window.limit)} OFFSET ${BigInt(window.offset)}`,
-  );
+  const page = sql`SELECT m.id ${from} ${whereSql([...conditions, snapshot.within])} ORDER BY m.id DESC LIMIT ${BigInt(window.limit)} OFFSET ${BigInt(window.offset)}`;
+  const rows = orm.all<MessageListRow>(sql`${MESSAGE_SELECT} WHERE m.id IN (${page}) ORDER BY m.id DESC`);
   const items = rows.map((row) => ({
     id: row.id.toString(),
     ...messageNumbers(row),
