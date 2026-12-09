@@ -1,6 +1,6 @@
 # Documentation site
 
-Rspress 2 静态站，默认语言为简体中文（站点根路径），英文挂在 `/en/`，独立于 Bot/Admin 服务。公开内容根仅为 `content/`；维护者主题文档仍在 [`agent-doc/`](../../agent-doc/README.md)。
+Rspress 2 静态站，默认语言为简体中文（站点根路径），英文挂在 `/en/`，独立于 Bot/Admin 服务。公开内容根仅为 `content/`。
 
 ## 本地开发与验证
 

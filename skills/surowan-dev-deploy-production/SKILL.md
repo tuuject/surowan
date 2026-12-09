@@ -11,7 +11,7 @@ description: 把 tuuject/surowan 的 develop 发布到线上：确认 develop �
 
 不在授权内，需要时停下来问：`--force` 推 `main`、在 `main` 上直接提交、合并任何 PR、改 GitHub 的 environment / variable / secret、SSH 登录生产服务器、回滚线上。
 
-`main` 只接收 develop 的快进，永远等于某个 develop 提交，所以 develop 上跑过的 CI 结论对 main 的同一个提交成立。部署配置（`production` environment 的 secret，全部不用 variable）见仓库 `agent-doc/operations.md` 的「生产部署」一节，本 skill 只读不改。
+`main` 只接收 develop 的快进，永远等于某个 develop 提交，所以 develop 上跑过的 CI 结论对 main 的同一个提交成立。部署配置全放 `production` environment 的 secret，不用 variable：仓库公开，run 日志会原样打印 env 块，只有 secret 被遮成 `***`。environment 必须把部署分支限制为 `main`，否则有写权限的人可在任意分支改 `deploy.yml` 拿到 secret；主机密钥只认 `DEPLOY_SSH_KNOWN_HOSTS`，不做首次信任。升级命令不在仓库里，workflow 只看退出码。本 skill 只读这些配置，不改。
 
 ## 开始前
 
