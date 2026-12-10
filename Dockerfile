@@ -24,8 +24,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # The shared lockfile validates patch hashes even when the docs workspace is absent.
 COPY patches ./patches
 COPY apps/admin-next/package.json ./apps/admin-next/
-# The root postinstall runs this script; without a .git it skips git hooks.
-COPY scripts/git-hooks.ts ./scripts/
+# The root postinstall runs these scripts; without a .git they skip git hooks and agent skills.
+COPY scripts/git-hooks.ts scripts/skills-postinstall.ts ./scripts/
 RUN pnpm install --frozen-lockfile
 
 # Copy source and build admin panel

@@ -20,7 +20,7 @@ pnpm run docs:dev    # 文档站，127.0.0.1:5274
 
 生产管理面板通过 `pnpm run admin:build` 构建，由 Bot 服务托管。改动管理面板前端时，还要运行 `pnpm run admin:build` 与 `pnpm run admin:test:e2e`（登录与逐路由渲染冒烟；新增或改名路由需同步 `apps/admin-next/e2e/01-routes.e2e.ts` 的路由表）；CI 不跑这一层，只能在本地跑。只改可见文案或 locale 键值不需要跑浏览器套件。
 
-`pnpm install` 不再安装 Coding Agent Skill。克隆后、改动 `skills/` 或 `package.json` 的 `skills` 字段后，运行 `pnpm run skills:sync` 把仓库 Skill 装进 `.agents/skills/`、`.claude/skills/` 并同步锁定版本的外部 Skill。
+`pnpm run skills:sync` 把仓库 Skill 装进 `.agents/skills/`、`.claude/skills/`，并同步锁定版本的外部 Skill。`pnpm install` 实际安装依赖时，root `postinstall` 会顺带运行它；CI 和没有 `.git` 的目录（Docker 构建上下文、源码包）会跳过，同步失败只警告。依赖已是最新时 pnpm 不跑 `postinstall`，所以改了 `skills/` 或 `package.json` 的 `skills` 字段之后，要手动运行一次 `pnpm run skills:sync`。
 
 ## 提交检查（pre-commit）
 
