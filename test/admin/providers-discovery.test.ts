@@ -115,7 +115,7 @@ test('redacts an upstream error that echoes the submitted key', async () => {
       api: 'openai-completions',
       api_key: 'temporary-secret',
     });
-    expect(response.status).toBe(502);
+    expect(response.status).toBe(424);
     const body = await readJson(response);
     expect(body.error).toBe('provider_discovery_failed');
     expect(body.message).toContain('[REDACTED]');

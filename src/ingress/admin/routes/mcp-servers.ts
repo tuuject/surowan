@@ -16,7 +16,7 @@ import { resolveToolModel } from '../../../platform/tool-model.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import type { McpServerAvailability } from '../../../platform/warning-catalog.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../audit/shared.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
 import { json, readJsonObject, redact, requiredRevision, revisionRequired } from '../http.ts';
 import { mcpServersView } from '../mcp-servers/read.ts';
@@ -114,7 +114,7 @@ export function createMcpServersAdminRoutes(deps: McpServersAdminDeps) {
     }
     const toolModel = resolveToolModel(snapshot.config);
     if (toolModel === undefined) {
-      return json({ error: 'tool_model_unavailable', message: 'No tool model is configured' }, 502);
+      return json({ error: 'tool_model_unavailable', message: 'No tool model is configured' }, UPSTREAM_FAILURE_STATUS);
     }
     try {
       const description = await draftMcpServerDescription(
@@ -135,7 +135,7 @@ export function createMcpServersAdminRoutes(deps: McpServersAdminDeps) {
       });
     } catch (error) {
       if (error instanceof McpDescriptionDraftError) {
-        return json({ error: error.code, message: redact(secrets, error) }, 502);
+        return json({ error: error.code, message: redact(secrets, error) }, UPSTREAM_FAILURE_STATUS);
       }
       throw error;
     }

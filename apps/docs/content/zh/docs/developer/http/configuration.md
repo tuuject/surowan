@@ -193,7 +193,7 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 - `tools` 是 `"*"` 或显式列表，`payload_max_bytes` 为 1–1048576，`result_max_bytes` 为 1–32768。
 - `exposure` 是 `direct`（每个工具各自成为一个工具）或 `progressive`（全部收进唯一的 `mcp` 网关工具）。省略表示保留当前值，`direct` 会删掉该字段，因为它是默认值。
 - `description` 是模型用来挑服务器的说明，`null` 或空白字符串删除它。`skills: false` 让模型不再读取该服务器发布的 Skill。
-- 起草接口是这张表单里计费的一半，让 Tool Model 给**正在运行**的服务器写一段说明，什么也不保存。它返回 `{alias, description, tool_model}`。文件与运行中的服务器不一致时返回 `409 mcp_server_not_applied`，服务器还没宣告任何暴露工具时返回 `409 mcp_server_not_ready`，没有 Tool Model 时返回 `502 tool_model_unavailable`。
+- 起草接口是这张表单里计费的一半，让 Tool Model 给**正在运行**的服务器写一段说明，什么也不保存。它返回 `{alias, description, tool_model}`。文件与运行中的服务器不一致时返回 `409 mcp_server_not_applied`，服务器还没宣告任何暴露工具时返回 `409 mcp_server_not_ready`，没有 Tool Model 时返回 `424 tool_model_unavailable`。
 - 仍有 Chat 绑定该别名时删除会被 `409 mcp_server_in_use` 拒绝，先用 `PUT /api/chats/:id/mcp` 解绑。
 
 ## 机器人管理员、警告与配置文件

@@ -98,7 +98,7 @@ test('a host without a downloader is a generic download failure, not a wrong hos
   );
 
   expect(failure).toBeInstanceOf(AdminQueryError);
-  expect(failure).toMatchObject({ code: 'media_download_failed', status: 502 });
+  expect(failure).toMatchObject({ code: 'media_download_failed', status: 424 });
   expect(telegram.download).not.toHaveBeenCalled();
   await chain.closeChain();
 });

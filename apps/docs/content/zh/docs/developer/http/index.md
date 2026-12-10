@@ -196,10 +196,12 @@ SUROWAN-SIGNATURE-V1
 | `409` | 冲突：版本过期、行仍在使用、幂等或状态撞车 |
 | `413` | `body_too_large` |
 | `422` | 请求能解析但无法应用：`config_invalid`、`secret_unresolved` |
+| `424` | 上游失败或超时：`provider_discovery_failed`、`tool_model_unavailable`、`image_discovery_failed`、`merge_failed`、`extraction_failed`、除 `mouthpiece_aborted` 外的 `mouthpiece_*` 起草失败、`media_download_failed`、`media_timeout` |
 | `429` | `health_check_busy`：已有三次模型健康检查在跑 |
 | `500` | `internal_error`，或 `config_write_failed`、`keychain_write_failed` |
-| `502` | 上游失败：`tool_model_unavailable`、`image_discovery_failed`、`merge_failed` |
 | `503` | 宿主没接线：`replay_unavailable`、`image_unavailable`、`mcp_unavailable`、`recurring_alarms_unavailable`、`server_stopping` |
+
+API 自己从不返回 `502` 或 `504`，这样前面的反向代理就不会把上游失败当成自己的网关错误、换掉 JSON 正文。调用方收到的 `502` 或 `504` 来自代理。
 
 值得单独记住的错误码，因为它们各自对应一个决定：
 

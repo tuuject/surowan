@@ -3,7 +3,7 @@ import { KeychainError } from '../../../platform/keychain.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { BusinessStore } from '../../../store/store.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../audit/shared.ts';
 import { CONFIG_WRITE_STATUS } from '../config-file.ts';
 import { decodeSegments, json, readJsonObject, redact, requiredRevision, revisionRequired } from '../http.ts';
 import { keychainErrorStatus } from '../keychain-error.ts';
@@ -145,7 +145,7 @@ export function createProvidersAdminHandler(deps: ProvidersAdminDeps) {
         return json({ error: error.code, message: error.message }, error.status);
       }
       // Upstream failures echo the request, key included.
-      return json({ error: 'provider_discovery_failed', message: redact(secrets, error) }, 502);
+      return json({ error: 'provider_discovery_failed', message: redact(secrets, error) }, UPSTREAM_FAILURE_STATUS);
     }
   };
 

@@ -38,7 +38,13 @@ import {
   requiredRevision,
   revisionRequired,
 } from '../http.ts';
-import { AdminQueryError, DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../audit/shared.ts';
+import {
+  AdminQueryError,
+  DEFAULT_ADMIN_HOST,
+  UPSTREAM_FAILURE_STATUS,
+  parseHostChatIdOr,
+  parseHostFilter,
+} from '../audit/shared.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
 
 /**
@@ -88,7 +94,7 @@ export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
     const snapshot = configStore.current();
     const toolModel = resolveToolModel(snapshot.config);
     if (toolModel === undefined) {
-      return json({ error: 'tool_model_unavailable', message: 'No tool model is configured' }, 502);
+      return json({ error: 'tool_model_unavailable', message: 'No tool model is configured' }, UPSTREAM_FAILURE_STATUS);
     }
     try {
       return json(
@@ -108,9 +114,9 @@ export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
         return json({ error: error.code, message: error.message }, error.status);
       }
       if (error instanceof Error && error.name === 'ToolModelUnavailableError') {
-        return json({ error: 'tool_model_unavailable', message: redact(secrets, error) }, 502);
+        return json({ error: 'tool_model_unavailable', message: redact(secrets, error) }, UPSTREAM_FAILURE_STATUS);
       }
-      return json({ error: 'merge_failed', message: redact(secrets, error) }, 502);
+      return json({ error: 'merge_failed', message: redact(secrets, error) }, UPSTREAM_FAILURE_STATUS);
     }
   };
 

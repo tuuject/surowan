@@ -162,6 +162,40 @@ describe('provider model listing', () => {
     }
   });
 
+  test('points a 404 listing at the version path of a custom base URL', async () => {
+    const server = await startFixtureServer((request) =>
+      Response.json({ error: `path "${new URL(request.url).pathname}" not found` }, { status: 404 }),
+    );
+    const base = `http://127.0.0.1:${String(server.port)}`;
+    const failure = (request: Omit<Parameters<typeof fetchProviderModels>[0], 'apiKey'>) =>
+      fetchProviderModels({ ...request, apiKey: 'key' }).then(
+        () => {
+          throw new Error('expected the listing to fail');
+        },
+        (error: unknown) => (error as Error).message,
+      );
+    try {
+      // Ollama's native `/api` given where its OpenAI-compatible `/v1` belongs.
+      expect(await failure({ baseUrl: `${base}/api`, api: 'openai-completions' })).toBe(
+        `Models endpoint ${base}/api/models returned 404 Not Found: {"error":"path \\"/api/models\\" not found"} ` +
+          'Check the base URL: the model list is read from it plus "/models", so it usually ends with the API version path, such as /v1.',
+      );
+      expect(await failure({ baseUrl: `${base}/gemini`, api: 'google-generative-ai' })).toContain('such as /v1beta.');
+      expect(await failure({ baseUrl: `${base}/v1`, api: 'anthropic-messages' })).toContain(
+        'plus "/v1/models", so it must not end with a version path such as /v1.',
+      );
+      // A version path that already looks right, an Anthropic base without
+      // one, and a builtin's Pi-owned base URL get no guess.
+      expect(await failure({ baseUrl: `${base}/v1`, api: 'openai-completions' })).not.toContain('Check the base URL');
+      expect(await failure({ baseUrl: base, api: 'anthropic-messages' })).not.toContain('Check the base URL');
+      expect(
+        await failure({ builtinProvider: 'openai', baseUrl: `${base}/api`, api: 'openai-completions' }),
+      ).not.toContain('Check the base URL');
+    } finally {
+      await stopFixtureServer(server.server);
+    }
+  });
+
   test('stops reading an oversized listing that declares no length', async () => {
     const chunk = new TextEncoder().encode('x'.repeat(1_048_576));
     let produced = 0;

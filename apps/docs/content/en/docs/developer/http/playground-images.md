@@ -90,7 +90,7 @@ Domain refusals use their own codes — `room_not_found`, `unknown_sender`, `unk
 
 The answer is `{enabled, apply}` — `enabled` reflects both the file and the live bridge, so it can be `false` right after a successful save when the host has no image bridge.
 
-`GET /api/image/models` lists the upstream catalog (`{models}`), and `GET /api/image/models/endpoints?model=<id>` lists one model's provider endpoints (`{endpoints}`). Both proxy the OpenRouter image catalog: an invalid model id is `400 invalid_model`, an upstream failure `502 image_discovery_failed`.
+`GET /api/image/models` lists the upstream catalog (`{models}`), and `GET /api/image/models/endpoints?model=<id>` lists one model's provider endpoints (`{endpoints}`). Both proxy the OpenRouter image catalog: an invalid model id is `400 invalid_model`, an upstream failure `424 image_discovery_failed`.
 
 ## Prompt assets and image assets
 

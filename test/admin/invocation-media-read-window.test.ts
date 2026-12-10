@@ -108,7 +108,7 @@ test('a timeout while the downloaded original is being read fails with media_tim
     await waitForPark(parked.reached);
     await vi.advanceTimersByTimeAsync(60_000);
     parked.release();
-    await expectSettledError(settled, 'media_timeout', 504);
+    await expectSettledError(settled, 'media_timeout', 424);
     expect(directories).toHaveLength(1);
     await expect(access(directories[0] ?? '')).rejects.toThrow();
 
@@ -131,7 +131,7 @@ test('a timeout while preview normalization reads its input fails with media_tim
     await waitForPark(parked.reached);
     await vi.advanceTimersByTimeAsync(60_000);
     parked.release();
-    await expectSettledError(settled, 'media_timeout', 504);
+    await expectSettledError(settled, 'media_timeout', 424);
     expect(directories).toHaveLength(1);
     await expect(access(directories[0] ?? '')).rejects.toThrow();
   } finally {

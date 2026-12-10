@@ -114,7 +114,7 @@ test('a read that exceeds the 60 second timeout fails with media_timeout', async
     }
     expect(settled.error).toBeInstanceOf(AdminQueryError);
     expect((settled.error as AdminQueryError).code).toBe('media_timeout');
-    expect((settled.error as AdminQueryError).status).toBe(504);
+    expect((settled.error as AdminQueryError).status).toBe(424);
     expect(pending.directories).toHaveLength(1);
     await expect(access(pending.directories[0] ?? '')).rejects.toThrow();
   } finally {

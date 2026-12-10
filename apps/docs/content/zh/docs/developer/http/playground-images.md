@@ -90,7 +90,7 @@ curl -sS -X POST http://127.0.0.1:8787/api/playground/rooms/7/releases \
 
 响应是 `{enabled, apply}`，其中 `enabled` 同时反映文件与实时 bridge，所以宿主没有图片 bridge 时，保存成功之后它仍可能是 `false`。
 
-`GET /api/image/models` 列出上游目录（`{models}`），`GET /api/image/models/endpoints?model=<id>` 列出某个模型的 Provider 端点（`{endpoints}`）。两者都代理 OpenRouter 图片目录，模型 ID 不合法是 `400 invalid_model`，上游失败是 `502 image_discovery_failed`。
+`GET /api/image/models` 列出上游目录（`{models}`），`GET /api/image/models/endpoints?model=<id>` 列出某个模型的 Provider 端点（`{endpoints}`）。两者都代理 OpenRouter 图片目录，模型 ID 不合法是 `400 invalid_model`，上游失败是 `424 image_discovery_failed`。
 
 ## 提示词素材与生图素材
 

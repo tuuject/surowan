@@ -195,10 +195,12 @@ Every failure is one JSON envelope:
 | `409` | conflict: stale revision, a row still in use, an idempotency or state clash |
 | `413` | `body_too_large` |
 | `422` | the request parsed but cannot be applied: `config_invalid`, `secret_unresolved` |
+| `424` | an upstream failed or timed out: `provider_discovery_failed`, `tool_model_unavailable`, `image_discovery_failed`, `merge_failed`, `extraction_failed`, the `mouthpiece_*` draft failures except `mouthpiece_aborted`, `media_download_failed`, `media_timeout` |
 | `429` | `health_check_busy` — three model health checks are already running |
 | `500` | `internal_error`, or `config_write_failed`, `keychain_write_failed` |
-| `502` | an upstream failed: `tool_model_unavailable`, `image_discovery_failed`, `merge_failed` |
 | `503` | the host is not wired for this feature: `replay_unavailable`, `image_unavailable`, `mcp_unavailable`, `recurring_alarms_unavailable`, `server_stopping` |
+
+The API never answers `502` or `504` itself, so a reverse proxy in front of it cannot take an upstream failure for its own gateway error and replace the JSON body with an error page. A `502` or `504` that reaches the caller came from a proxy.
 
 Codes that are worth recognising because they carry a decision:
 

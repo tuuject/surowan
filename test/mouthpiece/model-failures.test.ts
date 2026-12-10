@@ -60,15 +60,15 @@ test('maps every abnormal model outcome to a stable error code and a closed audi
   const fixture = await mouthpieceFixture();
   const secretError = `upstream rejected key ${FIXTURE_SECRET}`;
   const cases = [
-    [fauxAssistantMessage('', { stopReason: 'error', errorMessage: secretError }), 502, 'mouthpiece_model_error'],
-    [fauxAssistantMessage('half a senten', { stopReason: 'length' }), 502, 'mouthpiece_truncated'],
+    [fauxAssistantMessage('', { stopReason: 'error', errorMessage: secretError }), 424, 'mouthpiece_model_error'],
+    [fauxAssistantMessage('half a senten', { stopReason: 'length' }), 424, 'mouthpiece_truncated'],
     [
       fauxAssistantMessage(fauxToolCall('send', { text: 'hi' }), { stopReason: 'toolUse' }),
-      502,
+      424,
       'mouthpiece_unfinished',
     ],
-    [fauxAssistantMessage(' \n\t ', { stopReason: 'stop' }), 502, 'mouthpiece_empty_output'],
-    [fauxAssistantMessage([], { stopReason: 'stop' }), 502, 'mouthpiece_empty_output'],
+    [fauxAssistantMessage(' \n\t ', { stopReason: 'stop' }), 424, 'mouthpiece_empty_output'],
+    [fauxAssistantMessage([], { stopReason: 'stop' }), 424, 'mouthpiece_empty_output'],
   ] as const;
   for (const [message, status, code] of cases) {
     fixture.reply(message);
@@ -86,7 +86,7 @@ test('maps every abnormal model outcome to a stable error code and a closed audi
     .mockRejectedValueOnce(new Error(`socket hang up for ${FIXTURE_SECRET}`));
   try {
     const response = await fixture.draft(BODY);
-    expect(response.status).toBe(502);
+    expect(response.status).toBe(424);
     const body = await readJson(response);
     expect(body).toEqual({ error: 'mouthpiece_model_error', message: 'socket hang up for [REDACTED]' });
   } finally {
@@ -94,7 +94,7 @@ test('maps every abnormal model outcome to a stable error code and a closed audi
   }
   // No queued reply at all: the Faux provider reports an error message.
   const exhausted = await fixture.draft(BODY);
-  expect(exhausted.status).toBe(502);
+  expect(exhausted.status).toBe(424);
   expect(await readJson(exhausted)).toMatchObject({ error: 'mouthpiece_model_error' });
 
   expect(auditRows(fixture)).toEqual(
@@ -173,7 +173,7 @@ test('a draft times out and is audited even if the adapter ignores cancellation'
     expect(signal?.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1_000);
     const response = await pending;
-    expect(response.status).toBe(504);
+    expect(response.status).toBe(424);
     expect(await readJson(response)).toMatchObject({ error: 'mouthpiece_timeout' });
     expect(signal?.aborted).toBe(true);
     expect(auditRows(fixture)).toEqual([

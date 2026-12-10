@@ -193,7 +193,7 @@ These are the servers the bot calls (`mcp.servers`), not the reverse `/mcp` endp
 - `tools` is `"*"` or an explicit list; `payload_max_bytes` is 1–1 048 576, `result_max_bytes` 1–32 768.
 - `exposure` is `direct` (every tool becomes its own tool) or `progressive` (all of them fold into the single `mcp` gateway tool). Omitted keeps the current value; `direct` drops the field because it is the default.
 - `description` is what the model reads to choose the server; `null` or a blank string removes it. `skills: false` stops the model from reading the skills the server publishes.
-- The draft route is the paid half of that form: it asks the tool model for a description of the *running* server and saves nothing. It answers `{alias, description, tool_model}`; `409 mcp_server_not_applied` when the file differs from the running server, `409 mcp_server_not_ready` before the server advertised any exposed tool, `502 tool_model_unavailable`.
+- The draft route is the paid half of that form: it asks the tool model for a description of the *running* server and saves nothing. It answers `{alias, description, tool_model}`; `409 mcp_server_not_applied` when the file differs from the running server, `409 mcp_server_not_ready` before the server advertised any exposed tool, `424 tool_model_unavailable`.
 - Deleting is refused with `409 mcp_server_in_use` while a Chat binds the alias; unbind it with `PUT /api/chats/:id/mcp` first.
 
 ## Bot admins, warnings and the config file
