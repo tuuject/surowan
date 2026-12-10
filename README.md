@@ -34,6 +34,13 @@
 
 塑料碗采用 BYOK（Bring Your Own Key）方式：你需要自行部署 Bot、选择模型并承担 API 费用。项目不提供 SaaS 服务或模型额度。
 
+### 塑料碗不是……
+
+- 塑料碗不是 OpenClaw、Hermes、Memoh 等单 Session 个人助理产品。
+- 塑料碗不是 Muse、Grok Bot、Dots 等聊天式个人助理产品。
+- 塑料碗不是 Orca、T3 Code、Lody 等 Agent 工作台 (ADE) 产品。
+  - 由此可知，塑料碗是一个以群聊为原生交互环境、以群体陪伴为核心价值的 Agent 产品，而不是将即时通讯软件作为操作入口的个人助理或 Agent 工作台。
+
 ## 用起来是什么样
 
 把 Bot 拉进群、加入白名单以后，大家照常聊天就行。下面是一段真实群聊记录（群友已匿名；Bot 的口吻来自它的人格 Prompt）：
