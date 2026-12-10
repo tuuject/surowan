@@ -8,7 +8,7 @@ import { type MediaDownloader, MediaTooLargeError } from '../../capabilities/med
 import { MAX_DOWNLOAD_BYTES, type MediaRow, prepareMediaImage } from '../../capabilities/media/image.ts';
 import { parseHostKind, type HostKind } from '../../platform/im-host/identity.ts';
 import type { Orm } from '../../store/store.ts';
-import { AdminQueryError } from './audit/shared.ts';
+import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from './audit/shared.ts';
 
 /**
  * Read-only Invocation media surface for the Admin panel.
@@ -333,7 +333,7 @@ function mapMediaReadError(
     return error;
   }
   // The downloader classifies oversize payloads typed; a stored size that was
-  // NULL or understated must still end as 413, not as a generic 502.
+  // NULL or understated must still end as 413, not as a generic upstream failure.
   if (error instanceof MediaTooLargeError) {
     return tooLargeError();
   }
@@ -341,12 +341,12 @@ function mapMediaReadError(
     return abortedError();
   }
   if (timedOut) {
-    return new AdminQueryError('media_timeout', 'Invocation media read timed out', 504);
+    return new AdminQueryError('media_timeout', 'Invocation media read timed out', UPSTREAM_FAILURE_STATUS);
   }
   if (isAbortError(error)) {
     return abortedError();
   }
-  return new AdminQueryError('media_download_failed', 'Invocation media download failed', 502);
+  return new AdminQueryError('media_download_failed', 'Invocation media download failed', UPSTREAM_FAILURE_STATUS);
 }
 
 /**

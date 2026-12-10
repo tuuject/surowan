@@ -192,7 +192,7 @@ test('a draft writes one audit row and nothing else, and no budget or context mo
   expect((await fixture.draft({ intent: INTENT, material: MATERIAL })).status).toBe(200);
   // A failed draft is audited the same way and is equally side-effect free.
   fixture.reply(fauxAssistantMessage('cut off', { stopReason: 'length' }));
-  expect((await fixture.draft({ intent: INTENT })).status).toBe(502);
+  expect((await fixture.draft({ intent: INTENT })).status).toBe(424);
 
   const after = tableCounts(fixture.store);
   expect(after.model_calls).toBe((before.model_calls ?? 0n) + 2n);

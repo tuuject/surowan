@@ -11,7 +11,7 @@ import { listActiveImageModels } from '../../../platform/models/switch.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import { resolveToolModel, type ToolModelSelection } from '../../../platform/tool-model.ts';
 import type { Orm } from '../../../store/store.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../audit/shared.ts';
 import { json, MAX_BODY_BYTES, readBoundedText, redact } from '../http.ts';
 import type { ImageService } from '../../../image/service.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
@@ -151,7 +151,7 @@ export function createImageExtractHandler(deps: ImageExtractDeps) {
         ? resolveToolModel(deps.configStore.current().config)
         : resolveOverride(deps, body.model);
     if (selection === undefined) {
-      return json({ error: 'tool_model_unavailable', message: 'No tool model is configured' }, 502);
+      return json({ error: 'tool_model_unavailable', message: 'No tool model is configured' }, UPSTREAM_FAILURE_STATUS);
     }
     try {
       const metadata = await extractAssetMetadata(
@@ -173,14 +173,14 @@ export function createImageExtractHandler(deps: ImageExtractDeps) {
         );
       }
       // The picture cannot be shown to any model (undecodable, or too many pixels): a 4xx about the asset,
-      // not a 502 about the tool model, and no model call was made or audited.
+      // not an upstream failure of the tool model, and no model call was made or audited.
       if (error instanceof AssetImageNotPreparableError) {
         return json({ error: 'image_not_preparable', message: redact(deps.secrets, error) }, 422);
       }
       if (error instanceof AssetExtractionUnavailableError) {
-        return json({ error: 'tool_model_unavailable', message: redact(deps.secrets, error) }, 502);
+        return json({ error: 'tool_model_unavailable', message: redact(deps.secrets, error) }, UPSTREAM_FAILURE_STATUS);
       }
-      return json({ error: 'extraction_failed', message: redact(deps.secrets, error) }, 502);
+      return json({ error: 'extraction_failed', message: redact(deps.secrets, error) }, UPSTREAM_FAILURE_STATUS);
     }
   };
 }

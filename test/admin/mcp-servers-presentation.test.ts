@@ -167,7 +167,7 @@ test('the description draft reads only exposed tools, writes nothing, and needs 
     // message, never a stack with local paths.
     faux.setResponses([fauxAssistantMessage('no json here')]);
     const invalid = await draft('stdio-fixture');
-    expect(invalid.status).toBe(502);
+    expect(invalid.status).toBe(424);
     const invalidBody = (await invalid.json()) as { error: string; message: string };
     expect(invalidBody.error).toBe('tool_model_unavailable');
     expect(invalidBody.message).not.toMatch(/\n\s+at /);

@@ -12,6 +12,7 @@ import {
   validImageModelId,
 } from '../../../platform/image-models.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
+import { UPSTREAM_FAILURE_STATUS } from '../audit/shared.ts';
 import { CONFIG_WRITE_STATUS } from '../config-file.ts';
 import { json, readJsonObject, redact, requiredRevision, revisionRequired } from '../http.ts';
 import type { createImageAdminHandler, ImageAdminResponse } from '../image.ts';
@@ -285,7 +286,7 @@ export function createImageAdminRoutes(deps: ImageAdminRoutesDeps) {
               : { endpoints: await listOpenRouterImageEndpoints(model as string) },
           );
         } catch (error) {
-          return json({ error: 'image_discovery_failed', message: redact(secrets, error) }, 502);
+          return json({ error: 'image_discovery_failed', message: redact(secrets, error) }, UPSTREAM_FAILURE_STATUS);
         }
       }
       if (route === 'image/config' && request.method === 'PUT' && requiredRevision(request) === null) {

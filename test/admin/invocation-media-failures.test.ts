@@ -136,7 +136,7 @@ test('a failing download reports one generic error and removes partial files', a
   const error = await expectAdminError(
     reader(IDS.invocationMain, IDS.mediaOldPhoto, 'original', new AbortController().signal),
     'media_download_failed',
-    502,
+    424,
   );
   expect(error.message).toBe('Invocation media download failed');
   expect(error.message).not.toContain('SECRET');

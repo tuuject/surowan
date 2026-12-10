@@ -135,7 +135,7 @@ test('image settings discovery requires auth, supports disabled images and enfor
   expect((await request('models/endpoints?model=bad', { cookie: app.cookie })).status).toBe(400);
   spy.mockResolvedValueOnce(new Response('upstream details', { status: 503 }));
   const failure = await request('models', { cookie: app.cookie });
-  expect(failure.status).toBe(502);
+  expect(failure.status).toBe(424);
   expect(await failure.text()).not.toContain('upstream details');
   for (const [headers, status] of [
     [{ cookie: app.cookie }, 400],

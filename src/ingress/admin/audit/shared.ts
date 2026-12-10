@@ -80,6 +80,15 @@ export interface ListQuery {
   readonly to?: string | null;
 }
 
+/**
+ * The status of a failure that belongs to a dependency rather than to the
+ * request or this server: a provider, the tool model, a platform download or
+ * an upstream catalog that failed or timed out. Never 502 or 504: a reverse
+ * proxy in front of the panel may take those for its own gateway errors and
+ * replace the JSON body with an error page, hiding what the upstream said.
+ */
+export const UPSTREAM_FAILURE_STATUS = 424;
+
 export class AdminQueryError extends Error {
   readonly status: number;
   readonly code: string;

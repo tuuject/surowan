@@ -17,7 +17,7 @@ import { toolModelReasoningOption } from '../../platform/tool-model.ts';
 import { modelCalls } from '../../store/schema/index.ts';
 import { meteredTokens } from '../../store/sleep.ts';
 import type { BusinessStore } from '../../store/store.ts';
-import { AdminQueryError } from './audit/shared.ts';
+import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from './audit/shared.ts';
 
 /**
  * A reasoning agent model spends part of this on thinking before the draft, so
@@ -55,11 +55,11 @@ type DraftFailure =
   | 'mouthpiece_aborted';
 
 const FAILURE_STATUS: Record<DraftFailure, number> = {
-  mouthpiece_model_error: 502,
-  mouthpiece_truncated: 502,
-  mouthpiece_unfinished: 502,
-  mouthpiece_empty_output: 502,
-  mouthpiece_timeout: 504,
+  mouthpiece_model_error: UPSTREAM_FAILURE_STATUS,
+  mouthpiece_truncated: UPSTREAM_FAILURE_STATUS,
+  mouthpiece_unfinished: UPSTREAM_FAILURE_STATUS,
+  mouthpiece_empty_output: UPSTREAM_FAILURE_STATUS,
+  mouthpiece_timeout: UPSTREAM_FAILURE_STATUS,
   mouthpiece_aborted: 503,
 };
 

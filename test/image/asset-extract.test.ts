@@ -113,7 +113,7 @@ test('an oversized reply is refused instead of producing an unsaveable suggestio
   };
   app.agentFaux.setResponses([fauxAssistantMessage(JSON.stringify(oversized))]);
   const response = await app.server.handle(extractRequest(asset.id, {}, { cookie: app.cookie }));
-  expect(response.status).toBe(502);
+  expect(response.status).toBe(424);
   expect(((await response.json()) as { error: string }).error).toBe('tool_model_unavailable');
   expect(app.modelCalls().map((row) => `${row.state}:${row.error_code}`)).toEqual(['error:tool_model_invalid_output']);
 });
@@ -154,7 +154,7 @@ test('invalid model output is rejected and audited as an error', async () => {
   for (const reply of ['不是 JSON', '{"name":"x","keywords":[]}', '{"name":"","keywords":["a"]}']) {
     app.agentFaux.setResponses([fauxAssistantMessage(reply)]);
     const response = await app.server.handle(extractRequest(asset.id, {}, { cookie: app.cookie }));
-    expect(response.status).toBe(502);
+    expect(response.status).toBe(424);
     expect(((await response.json()) as { error: string }).error).toBe('tool_model_unavailable');
   }
   expect(app.modelCalls().map((row) => `${row.state}:${row.error_code}`)).toEqual([
@@ -213,7 +213,7 @@ test('nothing to inherit and no image service answer without a call', async () =
   const app = await fixture({ agentInput: ['text'], noAgentModel: true });
   const asset = await app.upload('x.png');
   const response = await app.server.handle(extractRequest(asset.id, {}, { cookie: app.cookie }));
-  expect(response.status).toBe(502);
+  expect(response.status).toBe(424);
   expect(((await response.json()) as { error: string }).error).toBe('tool_model_unavailable');
   expect(app.modelCalls()).toEqual([]);
 });

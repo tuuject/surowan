@@ -226,8 +226,12 @@ export async function fetchProviderModels(request: ProviderDiscoveryRequest): Pr
       signal: AbortSignal.timeout(MODELS_REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) {
+      const hint = page === 0 && response.status === 404 ? baseUrlHint(request, plan) : null;
       throw new Error(
-        `Models endpoint ${plan.endpoint} returned ${response.status} ${response.statusText}: ${await readErrorBody(response)}`.trim(),
+        [
+          `Models endpoint ${plan.endpoint} returned ${response.status} ${response.statusText}: ${await readErrorBody(response)}`.trim(),
+          ...(hint === null ? [] : [hint]),
+        ].join(' '),
       );
     }
     const body = await readBoundedText(response, remaining);
@@ -251,6 +255,33 @@ export async function fetchProviderModels(request: ProviderDiscoveryRequest): Pr
     endpoint: plan.endpoint,
     models: [...collected.values()].sort((left, right) => left.id.localeCompare(right.id)),
   };
+}
+
+const VERSION_SEGMENT = /\/v\d+(?:(?:alpha|beta)\d*)?$/i;
+
+/**
+ * What to check when a custom base URL's listing is 404: the usual cause is a
+ * base URL with the wrong version path, such as Ollama's native `/api` given
+ * for its OpenAI-compatible `/v1`. A builtin's base URL comes from Pi, and a
+ * base URL whose version path already looks right gets no guess.
+ */
+function baseUrlHint(request: ProviderDiscoveryRequest, plan: ModelsEndpointPlan): string | null {
+  if (request.builtinProvider !== undefined) {
+    return null;
+  }
+  const base = stripTrailingSlashes(request.baseUrl);
+  const suffix = plan.endpoint.slice(base.length);
+  const versioned = VERSION_SEGMENT.test(parseBaseUrl(base).pathname);
+  if (suffix.startsWith('/v1/')) {
+    return versioned
+      ? `Check the base URL: the model list is read from it plus "${suffix}", so it must not end with a version path such as /v1.`
+      : null;
+  }
+  if (versioned) {
+    return null;
+  }
+  const example = request.api === 'google-generative-ai' ? '/v1beta' : '/v1';
+  return `Check the base URL: the model list is read from it plus "${suffix}", so it usually ends with the API version path, such as ${example}.`;
 }
 
 function applyAuth(headers: Headers, plan: ModelsEndpointPlan, apiKey: string): void {
