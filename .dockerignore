@@ -9,11 +9,16 @@ agent-doc
 node_modules
 apps/admin-next/node_modules
 apps/admin-next/dist
+# Developer-checkout installs and package builds: the image installs and builds
+# its own, and a copied pnpm symlink tree or stale output would shadow them.
+packages/*/node_modules
+packages/*/dist
+packages/server/LICENSE
 # The runtime packs only content/en/docs and the downloadable examples into
 # src/manual (see scripts/manual-prepare.ts); the docs site itself is built and
 # deployed separately and never ships. The zh tree is published, never packed.
 # A developer checkout may hold a stale src/manual from an earlier manual:prepare;
-# the builder's COPY --from=assets merges into it, so it must not enter the context.
+# the package build copies that directory whole, so it must not enter the context.
 src/manual
 apps/docs/dist
 apps/docs/node_modules

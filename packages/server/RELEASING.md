@@ -21,6 +21,12 @@ SUROWAN_VERSION=1.2.3 pnpm run server:build
 
 When changing the package's npm `version` for a release, set `SUROWAN_VERSION` to the same release version before packing. A local package build may intentionally retain a Develop runtime version.
 
+## Docker image
+
+The root `Dockerfile` ships this package build, not the TypeScript sources. Its first stage runs `pnpm --filter @tuuject/surowan run build` on the build host, and the second stage runs `pnpm deploy --prod --offline` for the target platform, which installs the published files with production dependencies at the versions the shared lockfile pins. The runtime copies the deployed directory to `/app`. Its entrypoint runs `node /app/dist/src/cli.js`, and `/app/src/cli.ts` remains as a one-line forward for the documented `docker compose exec … node /app/src/cli.ts` commands. A change to the package build therefore changes both distributions. The deploy stage loads every native binding on each target platform, so a missing prebuild fails the multi-arch build. On pull requests, the image-smoke job builds the image with a fixed release version and checks its contents and runtime version. It also runs `doctor` and `serve` through the entrypoint, and the documented `exec` form against the live container.
+
+The Docker build context has no `.git`. The image build sets `SUROWAN_ASSET_SOURCE=build-context`, so `scripts/copy-assets.ts` reads its allowlisted asset roots from the directory tree that `.dockerignore` has already filtered. It skips the Git-only check that `apps/admin-next/public` contains no untracked files. Every other build, including `pnpm pack`, keeps the default `git` mode.
+
 ## Smoke test
 
 ```bash

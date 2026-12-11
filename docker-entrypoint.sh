@@ -20,5 +20,5 @@ chmod 700 /config /data 2>/dev/null || true
 [ -f /config/config.jsonc ] && chmod 600 /config/config.jsonc 2>/dev/null || true
 [ -f /config/key.json ] && chmod 600 /config/key.json 2>/dev/null || true
 
-# Drop to non-root user and execute
-exec gosu surowan node /app/src/cli.ts "$@"
+# Drop to non-root user and execute the compiled server
+exec gosu surowan node /app/dist/src/cli.js "$@"
