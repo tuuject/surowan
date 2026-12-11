@@ -227,7 +227,44 @@ docker compose run --rm plasticwan admin-account --config /config/config.jsonc -
 
 终端会隐藏输入并让你重复一次新密码。非交互环境用 `--password-stdin` 从管道读，不要写在命令行参数里。每次执行都会注销该账号的所有登录 Session。Passkey 默认保留，加 `--revoke-passkeys` 才会一并删除。完成后重新 `docker compose up -d`。
 
-## 8. 不用 Docker：宿主机安装
+## 8. 不用 Docker：npm 全局安装（发布后可用）
+
+`@tuuject/surowan` 尚未发布；首次发布后可直接使用本节，目前请先用 Docker 或下面的源码方式。宿主机只需要 Node.js 24 或更高，以及 FFmpeg/FFprobe，不需要 Git checkout 或 pnpm。
+
+```bash
+npm install -g @tuuject/surowan
+mkdir -p /srv/surowan/config /srv/surowan/data
+```
+
+把[最小配置](__DOCS_BASE__/examples/config.minimal.example.jsonc)保存为 `/srv/surowan/config/config.jsonc`，将数据路径改到刚创建的目录，并让面板只监听回环地址：
+
+```jsonc
+{
+  "data_dir": "/srv/surowan/data",
+  "paths": {
+    "database": "/srv/surowan/data/surowan.sqlite",
+    "media_cache": "/srv/surowan/data/media-cache",
+    "backups": "/srv/surowan/data/backups"
+  },
+  "admin": {
+    "host": "127.0.0.1",
+    "port": 8787
+  }
+}
+```
+
+配置中的其余必填字段保留示例原样。路径必须写成绝对路径；非 Windows 系统上还要收紧权限：
+
+```bash
+chmod 700 /srv/surowan/config /srv/surowan/data
+chmod 600 /srv/surowan/config/config.jsonc
+surowan check-config --config /srv/surowan/config/config.jsonc
+surowan serve --config /srv/surowan/config/config.jsonc
+```
+
+`check-config` 只做离线校验。服务启动后，按第 3 节用 `surowan pairing create --web --config /srv/surowan/config/config.jsonc` 生成一次性码并登录。重启交给 systemd 或你自己的进程监督器。
+
+## 9. 不用 Docker：源码安装
 
 适合已有进程监督器、或者要跑未发布提交的部署。需要 Node.js 24 或更高、FFmpeg/FFprobe（视频 Sticker 取帧用），以及可写的数据目录。
 

@@ -24,7 +24,7 @@ const MODERN_PROTOCOL_VERSION = '2026-07-28';
 const LEGACY_PROTOCOL_VERSION = '2025-11-25';
 const SKILL_EXTENSION = 'io.modelcontextprotocol/skills';
 const CACHE_TTL_MS = 300_000;
-const SKILL_ROOT = join(import.meta.dirname, '../../../../skills/surowan-mcp');
+export const SKILL_ROOT = join(import.meta.dirname, '../../../../skills/surowan-mcp');
 /**
  * The envelope wraps one Admin API body, and the largest of those is the 30 MB
  * image upload; the inner route still applies its own, tighter limit.

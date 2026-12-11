@@ -24,6 +24,7 @@
     "scripts/**/*.ts",
     "packages/image-service/src/**/*.ts",
     "packages/image-service/test/**/*.ts",
+    "packages/server/**/*.ts",
     "vitest.config.ts"
   ]
 }
