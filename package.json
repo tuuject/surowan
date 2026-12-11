@@ -42,6 +42,7 @@
     "@hono/node-server": "^2.1.11",
     "@inquirer/prompts": "^8.7.3",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@napi-rs/canvas": "1.2.1",
     "@node-rs/argon2": "^2.2.2",
     "@simplewebauthn/server": "14.0.3",
     "@surowan/admin-surface": "workspace:^",

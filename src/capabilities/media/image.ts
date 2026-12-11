@@ -1,5 +1,5 @@
 import { chmod, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import sharp from 'sharp';
 import Type from 'typebox';
@@ -47,8 +47,9 @@ export interface MediaRow {
  * Ceiling for a decompressed TGS. Telegram caps the gzip file at 64 KiB and real
  * Lottie JSON stays far below this, but the download limit alone lets a gzip
  * bomb expand to gigabytes inside a synchronous call on the event loop. The
- * converter only runs once this check has passed.
+ * renderer only runs once this check has passed.
  */
+// Keep in sync with MAX_TGS_JSON_BYTES in lottie-render.ts.
 const MAX_TGS_JSON_BYTES = 8 * 1024 * 1024;
 
 /**
@@ -70,7 +71,8 @@ export interface NormalizedImage {
 /**
  * Turns a media row into one normalized still image ready for a vision model:
  * downloads the payload, prefers sticker thumbnails, extracts a representative
- * frame from video/TGS stickers via ffmpeg/lottie, then normalizes with sharp.
+ * frame from video/TGS stickers via ffmpeg/the bundled Lottie renderer, then
+ * normalizes with sharp.
  */
 export async function prepareMediaImage(
   media: MediaRow,
@@ -150,7 +152,7 @@ export async function prepareMediaImage(
     );
     return normalizeImage(outputPath, directory, signal);
   }
-  const outputPath = join(directory, 'representative.svg');
+  const outputPath = join(directory, 'representative.png');
   const compressed = new Uint8Array(await readFile(inputPath, { signal }));
   signal.throwIfAborted();
   let metadata: unknown;
@@ -162,21 +164,22 @@ export async function prepareMediaImage(
   if (!tgsMetadataValidator.Check(metadata) || metadata.op <= metadata.ip) {
     throw new ToolError('Animated sticker frame range is invalid');
   }
-  const frame = Math.floor((metadata.ip + metadata.op) / 2);
-  await runExternal(createLottieCommand([inputPath, outputPath, '--frame', String(frame)]), false, signal);
+  await runExternal(createLottieCommand(inputPath, outputPath), false, signal, 'Lottie renderer');
   return normalizeImage(outputPath, directory, signal);
 }
 
-export function createLottieCommand(argumentsList: readonly string[]): string[] {
-  if (process.platform !== 'win32') {
-    return ['lottie_convert.py', ...argumentsList];
-  }
-  const runner =
-    "import os, runpy, sysconfig; runpy.run_path(os.path.join(sysconfig.get_path('scripts'), 'lottie_convert.py'), run_name='__main__')";
-  return ['python', '-c', runner, ...argumentsList];
+const LOTTIE_RENDER_SCRIPT = join(import.meta.dirname, `lottie-render${extname(import.meta.filename)}`);
+
+export function createLottieCommand(inputPath: string, outputPath: string): string[] {
+  return [process.execPath, LOTTIE_RENDER_SCRIPT, inputPath, outputPath];
 }
 
-async function runExternal(argv: readonly string[], captureOutput: boolean, signal: AbortSignal): Promise<string> {
+async function runExternal(
+  argv: readonly string[],
+  captureOutput: boolean,
+  signal: AbortSignal,
+  failureLabel = argv[0] ?? 'Media command',
+): Promise<string> {
   // A cancellation that already landed must refuse to start the command at all:
   // spawning first and only then registering the abort listener would let the
   // command run to completion while the caller already gave up.
@@ -205,7 +208,7 @@ async function runExternal(argv: readonly string[], captureOutput: boolean, sign
       throw new Error('Media command aborted');
     }
     if (exitCode !== 0) {
-      throw new Error(`${argv[0]} failed with exit code ${exitCode}`);
+      throw new Error(`${failureLabel} failed with exit code ${exitCode}`);
     }
     return output;
   } finally {
