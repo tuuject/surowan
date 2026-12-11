@@ -88,15 +88,13 @@ FROM node:24-bookworm-slim
 
 # Runtime system dependencies:
 #   ffmpeg / ffprobe — video sticker representative frame extraction
-#   python3 + pip    — python-lottie (TGS → SVG → PNG)
+#   python3          — runtime offered to stdio MCP servers
 #   gosu             — privilege drop in entrypoint
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ffmpeg \
       gosu \
       python3 \
-      python3-pip \
-    && rm -rf /var/lib/apt/lists/* \
-    && python3 -m pip install --no-cache-dir --break-system-packages lottie
+    && rm -rf /var/lib/apt/lists/*
 
 # Non-root user
 RUN groupadd --system surowan \

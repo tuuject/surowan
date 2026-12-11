@@ -1,9 +1,10 @@
 import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import sharp from 'sharp';
 import { type MediaRow, prepareMediaImage } from '../../src/capabilities/media/image.ts';
 import type { MediaDownloader } from '../../src/capabilities/media/download.ts';
 
@@ -53,6 +54,39 @@ function videoSticker(): MediaRow {
     mimeType: 'video/webm',
     fileSize: null,
     telegramJson: JSON.stringify({ is_video: true, is_animated: false }),
+  };
+}
+
+function animatedSticker(): MediaRow {
+  return {
+    ...videoSticker(),
+    mimeType: 'application/x-tgsticker',
+    telegramJson: JSON.stringify({ is_video: false, is_animated: true }),
+  };
+}
+
+function solidLayer(index: number, color: string, ip: number, op: number) {
+  return {
+    ddd: 0,
+    ind: index,
+    ty: 1,
+    nm: color,
+    sr: 1,
+    ks: {
+      o: { a: 0, k: 100 },
+      r: { a: 0, k: 0 },
+      p: { a: 0, k: [8, 4, 0] },
+      a: { a: 0, k: [8, 4, 0] },
+      s: { a: 0, k: [100, 100, 100] },
+    },
+    ao: 0,
+    sw: 16,
+    sh: 8,
+    sc: color,
+    ip,
+    op,
+    st: 0,
+    bm: 0,
   };
 }
 
@@ -113,6 +147,118 @@ describe.skipIf(!hasFfmpeg)('video sticker frame extraction', () => {
       new AbortController().signal,
     );
     expect(image.width).toBeGreaterThan(0);
+  });
+});
+
+describe('animated sticker rendering', () => {
+  test('renders a solid-colour Lottie to a PNG of the declared size', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'surowan-media-'));
+    directories.push(directory);
+    const source = join(directory, 'sticker.tgs');
+    const fixture = {
+      v: '5.7.4',
+      fr: 30,
+      ip: 0,
+      op: 60,
+      w: 16,
+      h: 8,
+      nm: 'solid',
+      ddd: 0,
+      assets: [],
+      layers: [solidLayer(1, '#ff0000', 0, 60)],
+    };
+    await writeFile(source, gzipSync(JSON.stringify(fixture)));
+    const image = await prepareMediaImage(
+      animatedSticker(),
+      join(directory, 'input'),
+      directory,
+      serving(source),
+      new AbortController().signal,
+    );
+    expect(image).toMatchObject({ mimeType: 'image/png', width: 16, height: 8 });
+    const pixel = await sharp(image.path).ensureAlpha().raw().toBuffer();
+    expect([...pixel.subarray(0, 4)]).toEqual([255, 0, 0, 255]);
+  });
+
+  test('renders the midpoint rather than the first frame of a non-zero play range', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'surowan-media-'));
+    directories.push(directory);
+    const source = join(directory, 'midpoint.tgs');
+    await writeFile(
+      source,
+      gzipSync(
+        JSON.stringify({
+          v: '5.7.4',
+          fr: 30,
+          ip: 10,
+          op: 30,
+          w: 16,
+          h: 8,
+          nm: 'midpoint',
+          ddd: 0,
+          assets: [],
+          layers: [solidLayer(1, '#ff0000', 10, 20), solidLayer(2, '#0000ff', 20, 30)],
+        }),
+      ),
+    );
+    const image = await prepareMediaImage(
+      animatedSticker(),
+      join(directory, 'input'),
+      directory,
+      serving(source),
+      new AbortController().signal,
+    );
+    const pixel = await sharp(image.path).ensureAlpha().raw().toBuffer();
+    expect([...pixel.subarray(0, 4)]).toEqual([0, 0, 255, 255]);
+  });
+
+  test('bounds huge declared dimensions before creating the canvas', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'surowan-media-'));
+    directories.push(directory);
+    const source = join(directory, 'huge.tgs');
+    await writeFile(
+      source,
+      gzipSync(
+        JSON.stringify({
+          v: '5.7.4',
+          fr: 30,
+          ip: 0,
+          op: 60,
+          w: 100_000,
+          h: 50_000,
+          nm: 'huge',
+          ddd: 0,
+          assets: [],
+          layers: [],
+        }),
+      ),
+    );
+    const image = await prepareMediaImage(
+      animatedSticker(),
+      join(directory, 'input'),
+      directory,
+      serving(source),
+      new AbortController().signal,
+    );
+    expect(image).toMatchObject({ mimeType: 'image/png', width: 1024, height: 512 });
+  });
+
+  test('rejects invalid Lottie JSON without leaving an image output', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'surowan-media-'));
+    directories.push(directory);
+    const source = join(directory, 'invalid.tgs');
+    await writeFile(source, gzipSync(JSON.stringify({ ip: 0, op: 10, w: 16, h: 16, layers: 'invalid' })));
+    await expect(
+      prepareMediaImage(
+        animatedSticker(),
+        join(directory, 'input'),
+        directory,
+        serving(source),
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow(/^Lottie renderer failed with exit code 1$/);
+    const files = await readdir(directory);
+    expect(files.filter((file) => /\.(?:png|jpe?g)$/.test(file))).toEqual([]);
   });
 });
 

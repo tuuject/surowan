@@ -14,26 +14,27 @@ export function pickEnv(names: readonly string[]): Record<string, string> {
 
 export interface SpawnedProcess {
   readonly stdout: Readable | null;
+  readonly stderr: Readable | null;
   /** Resolves with the close code (null when killed by a signal), rejects when the command cannot start. */
   readonly exited: Promise<number | null>;
   kill(): void;
 }
 
 /**
- * Spawns an external command with stdin and stderr ignored. Node reports a
- * missing executable (ENOENT) through the 'error' event instead of throwing,
- * so `exited` rejects in that case rather than hanging forever.
+ * Spawns an external command with stdin and, unless requested, stderr ignored.
+ * Node reports a missing executable (ENOENT) through the 'error' event instead
+ * of throwing, so `exited` rejects in that case rather than hanging forever.
  */
 export function spawnProcess(
   argv: readonly string[],
-  options: { env: Record<string, string>; stdout: 'pipe' | 'ignore' },
+  options: { env: Record<string, string>; stdout: 'pipe' | 'ignore'; stderr?: 'pipe' | 'ignore' },
 ): SpawnedProcess {
   const [command, ...args] = argv;
   if (command === undefined || command.length === 0) {
     throw new Error('Cannot spawn an empty command');
   }
   const child = spawn(command, args, {
-    stdio: ['ignore', options.stdout, 'ignore'],
+    stdio: ['ignore', options.stdout, options.stderr ?? 'ignore'],
     env: options.env,
     windowsHide: true,
   });
@@ -43,11 +44,22 @@ export function spawnProcess(
   });
   return {
     stdout: child.stdout,
+    stderr: child.stderr,
     exited,
     kill: () => {
       child.kill();
     },
   };
+}
+
+export async function readBoundedOutputTail(stream: Readable, limit: number): Promise<string> {
+  let tail: Buffer = Buffer.alloc(0);
+  for await (const chunk of stream) {
+    const value = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
+    const combined = tail.length === 0 ? value : Buffer.concat([tail, value]);
+    tail = combined.subarray(Math.max(0, combined.length - limit));
+  }
+  return new TextDecoder().decode(tail);
 }
 
 export async function readBoundedOutput(stream: Readable, limit: number, onOverflow: () => Error): Promise<string> {

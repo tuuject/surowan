@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib';
 import Database from 'better-sqlite3';
 import sharp from 'sharp';
 import { createLottieCommand } from '../capabilities/media/image.ts';
-import { pickEnv, spawnProcess } from '../platform/subprocess.ts';
+import { pickEnv, readBoundedOutputTail, spawnProcess } from '../platform/subprocess.ts';
 
 export function verifyFtsTrigram(): void {
   const database = new Database(':memory:');
@@ -32,7 +32,7 @@ export async function verifyLottie(dataDir: string): Promise<void> {
   const directory = await mkdtemp(join(dataDir, 'doctor-lottie-'));
   try {
     const input = join(directory, 'fixture.tgs');
-    const output = join(directory, 'fixture.svg');
+    const output = join(directory, 'fixture.png');
     const fixture = JSON.stringify({
       v: '5.7.4',
       fr: 30,
@@ -46,23 +46,41 @@ export async function verifyLottie(dataDir: string): Promise<void> {
       layers: [],
     });
     await writeFile(input, gzipSync(fixture));
-    await runDependency(createLottieCommand([input, output]));
-    const rendered = await sharp(output).png().toBuffer({ resolveWithObject: true });
-    if (rendered.info.format !== 'png') {
-      throw new Error('lottie_convert.py did not produce a renderable SVG');
+    await runDependency(createLottieCommand(input, output), {
+      failureLabel: 'Lottie renderer',
+      captureStderr: true,
+    });
+    const source = sharp(output, { failOn: 'error' });
+    const metadata = await source.metadata();
+    if (metadata.format !== 'png') {
+      throw new Error('Bundled Lottie renderer did not produce a renderable PNG');
     }
+    await source.raw().toBuffer();
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 }
 
-export async function runDependency(argv: readonly string[]): Promise<void> {
-  const processHandle = spawnProcess(argv, { env: pickEnv(DEPENDENCY_ENV_NAMES), stdout: 'ignore' });
+export async function runDependency(
+  argv: readonly string[],
+  options: { failureLabel?: string; captureStderr?: boolean } = {},
+): Promise<void> {
+  const processHandle = spawnProcess(argv, {
+    env: pickEnv(DEPENDENCY_ENV_NAMES),
+    stdout: 'ignore',
+    stderr: options.captureStderr === true ? 'pipe' : 'ignore',
+  });
+  const stderr =
+    options.captureStderr === true && processHandle.stderr !== null
+      ? readBoundedOutputTail(processHandle.stderr, 4 * 1024)
+      : Promise.resolve('');
   const timeout = setTimeout(() => processHandle.kill(), 10_000);
   try {
-    const exitCode = await processHandle.exited;
+    const [exitCode, errorOutput] = await Promise.all([processHandle.exited, stderr]);
     if (exitCode !== 0) {
-      throw new Error(`${argv[0] ?? 'Dependency'} probe failed with exit code ${exitCode}`);
+      const label = options.failureLabel ?? argv[0] ?? 'Dependency';
+      const details = errorOutput.trim();
+      throw new Error(`${label} probe failed with exit code ${exitCode}${details === '' ? '' : `: ${details}`}`);
     }
   } finally {
     clearTimeout(timeout);
