@@ -1,8 +1,13 @@
-# ── Stage 1: Architecture-independent build outputs ─────────────
-# The admin panel bundle, the image-service dist/ and the manual pack are plain
-# JS and Markdown, so this stage runs on the build host's own platform even for
-# a cross-platform image. Under QEMU the arm64 admin build alone took ten times
-# as long as on amd64.
+# The image ships the same build as `npm install -g @tuuject/surowan`: the
+# @tuuject/surowan package build (packages/server) is the single definition of
+# what runs. Stage 1 runs that build, stage 2 deploys the package with its
+# production dependencies for the target platform, and the runtime copies the
+# deployed package as is.
+
+# ── Stage 1: The npm package build ──────────────────────────────
+# Its output is plain JS, Markdown and static assets, so this stage runs on the
+# build host's own platform even for a cross-platform image. Under QEMU the
+# arm64 admin build alone took ten times as long as on amd64.
 FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS assets
 
 WORKDIR /app
@@ -24,64 +29,81 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # The shared lockfile validates patch hashes even when the docs workspace is absent.
 COPY patches ./patches
 COPY apps/admin-next/package.json ./apps/admin-next/
+# The server package's own devDependencies hold its bundler.
+COPY packages/server/package.json ./packages/server/
 # The root postinstall runs these scripts; without a .git they skip git hooks and agent skills.
 COPY scripts/git-hooks.ts scripts/skills-postinstall.ts ./scripts/
 RUN pnpm install --frozen-lockfile
 
-# Copy source and build admin panel
 COPY . .
-# A cached install layer looks stale next to freshly checked-out manifests;
-# skip pnpm's pre-run reinstall, which fails on the docs-only patch.
-# The image-service build is explicit: its dist/ must exist before the prod
-# prune, whose --ignore-scripts flag (in the builder stage) skips the prepare script.
-RUN pnpm --config.verify-deps-before-run=false run admin:build \
-    && pnpm --config.verify-deps-before-run=false run --filter @surowan/image-service build \
-    && pnpm --config.verify-deps-before-run=false run --filter @surowan/admin-surface build
+# The package's prebuild compiles the private workspace packages, the Admin
+# Panel and the English manual (only content/en/docs and the examples enter the
+# build context, see .dockerignore); build bundles src with rolldown, copies the
+# runtime assets and writes dist/version.
+# A cached install layer looks stale next to freshly checked-out manifests, so
+# pnpm's pre-run reinstall, which fails on the docs-only patch, is disabled for
+# the nested pnpm calls too. The build context has no .git, so the asset copy
+# reads its allowlisted roots from the tree, which .dockerignore has filtered.
+RUN PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false SUROWAN_ASSET_SOURCE=build-context \
+    pnpm --filter @tuuject/surowan run build
 
-# Pack the English user-manual Markdown the runtime serves through its document
-# capabilities. Only content/en/docs and the examples enter the build context (see .dockerignore);
-# the docs site itself is never built or shipped, and the zh tree is never packed.
-# The pack lands in src/manual, which the builder stage copies into the src/ that ships.
-RUN node scripts/manual-prepare.ts
+# The release workflow passes the image's version as a build arg. It is declared
+# after the build so a new version reuses the cached build above. The shared
+# version script derives the channel with the runtime's own parser and fails the
+# build on a version it cannot parse instead of silently falling back to
+# Develop. Without the arg, dist/version keeps what the build resolved: the
+# context has no .git, so that is the fixed Develop version.
+ARG SUROWAN_VERSION
+RUN if [ -n "$SUROWAN_VERSION" ]; then node packages/server/scripts/write-version.ts; fi
 
-# ── Stage 2: Target-platform production deps ────────────────────
+# ── Stage 2: Target-platform deployment ─────────────────────────
+# pnpm deploy places the files the package publishes (package.json, dist/,
+# LICENSE, README.md) next to an isolated node_modules holding its production
+# dependencies for the target platform, native prebuilds included, at the
+# versions the shared lockfile pins.
 FROM node:24-bookworm-slim AS builder
 
 WORKDIR /app
 
-# pnpm for the fetch and install below; same packageManager lookup as the
-# assets stage. No toolchain: the final install runs --ignore-scripts, so
-# nothing compiles native code here (better-sqlite3 ships prebuilds; its build
-# script is denied in pnpm-workspace.yaml).
+# pnpm for the fetch and deploy below; same packageManager lookup as the
+# assets stage. No toolchain: nothing compiles native code here.
 COPY package.json ./
 RUN PNPM_VERSION="$(node -p 'require("./package.json").packageManager.split("+")[0]')" \
     && npm install --global "$PNPM_VERSION"
 
 # Prefetch production deps into the pnpm store: this layer's inputs are the
 # root package.json copied above, the lockfile, the workspace config and the
-# patches, so a source change that leaves those alone reuses it. The shared
-# lockfile validates patch hashes even when the docs workspace is absent.
+# patches, so a source change that leaves those alone reuses it.
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 RUN pnpm fetch --prod
 
-COPY . .
-COPY --from=assets /app/apps/admin-next/dist ./apps/admin-next/dist
-COPY --from=assets /app/packages/image-service/dist ./packages/image-service/dist
-COPY --from=assets /app/packages/admin-surface/dist ./packages/admin-surface/dist
-COPY --from=assets /app/src/manual ./src/manual
+COPY packages/server/package.json packages/server/README.md ./packages/server/
+COPY --from=assets /app/packages/server/dist ./packages/server/dist
+COPY --from=assets /app/packages/server/LICENSE ./packages/server/LICENSE
 
-# Link the final node_modules entirely from the prefetched store: --offline
-# makes any missing package a build error instead of a download. This is the
-# stage's only install — nothing uses devDependencies — and it runs after
-# COPY . ., so the root node_modules it creates cannot be overwritten by the
-# build context (which excludes node_modules anyway; the per-package
-# node_modules pnpm creates under packages/ do not exist before this step).
-# --ignore-scripts: the workspace package's prepare runs tsc, which the prod
-# install leaves out; dist/ was already built in the assets stage.
-# The manual sources go first: the frozen prod install treats an apps/docs
-# directory without its package.json as a lockfile mismatch.
-RUN rm -rf apps/docs && pnpm install --prod --frozen-lockfile --ignore-scripts --offline
+# --offline: every package comes from the store prefetched above, so a missing
+# one is a build error instead of a download. --trust-lockfile: deploy derives
+# its own lockfile from the shared one and would re-check it against the
+# supply-chain policies, which needs registry metadata the offline store lacks;
+# the image trusts the committed lockfile, as the frozen install did before.
+# --ignore-scripts: native modules ship prebuilds (better-sqlite3's build is
+# denied in pnpm-workspace.yaml). The deploy's own lockfile and workspace config
+# are install inputs, not runtime files.
+RUN pnpm --filter @tuuject/surowan --prod deploy --offline --trust-lockfile --ignore-scripts /srv/surowan \
+    && rm /srv/surowan/pnpm-lock.yaml /srv/surowan/pnpm-workspace.yaml
+
+# This stage runs on the target platform (under QEMU for a foreign one), so
+# loading every native binding here fails the build for an architecture whose
+# prebuild did not install, before any image is pushed.
+RUN cd /srv/surowan && node --input-type=module -e " \
+      import { createRequire } from 'node:module'; \
+      const require = createRequire('/srv/surowan/package.json'); \
+      const Database = require('better-sqlite3'); \
+      new Database(':memory:').prepare('SELECT 1').get(); \
+      await require('sharp')({ create: { width: 1, height: 1, channels: 3, background: '#000' } }).png().toBuffer(); \
+      require('@napi-rs/canvas').createCanvas(1, 1); \
+      await require('@node-rs/argon2').hash('probe');"
 
 # ── Stage 3: Runtime (Node.js 24) ───────────────────────────────
 FROM node:24-bookworm-slim
@@ -102,41 +124,16 @@ RUN groupadd --system surowan \
 
 WORKDIR /app
 
-# Copy built application from builder.
-# packages/image-service is resolved through a workspace symlink from the root
-# node_modules, so the package directory itself must ship: manifest, built
-# dist/, and its own node_modules (whose relative symlinks point back into the
-# copied root node_modules/.pnpm store).
-COPY --from=builder --chown=surowan:surowan /app/src ./src
-COPY --from=builder --chown=surowan:surowan /app/node_modules ./node_modules
-COPY --from=builder --chown=surowan:surowan /app/packages/image-service/package.json ./packages/image-service/package.json
-COPY --from=builder --chown=surowan:surowan /app/packages/image-service/dist ./packages/image-service/dist
-COPY --from=builder --chown=surowan:surowan /app/packages/image-service/node_modules ./packages/image-service/node_modules
-COPY --from=builder --chown=surowan:surowan /app/packages/admin-surface/package.json ./packages/admin-surface/package.json
-COPY --from=builder --chown=surowan:surowan /app/packages/admin-surface/dist ./packages/admin-surface/dist
-COPY --from=builder --chown=surowan:surowan /app/skills ./skills
-COPY --from=builder --chown=surowan:surowan /app/apps/admin-next/dist ./apps/admin-next/dist
-COPY --from=builder --chown=surowan:surowan /app/package.json ./package.json
+# The deployed package: package.json, dist/ (the compiled server plus the Admin
+# Panel, manual, runtime assets and version file) and its node_modules.
+COPY --from=builder --chown=surowan:surowan /srv/surowan ./
 
-# The release workflow passes the image's version as a build arg. The channel is
-# derived by the runtime's own parser, so the file cannot declare a channel the
-# runtime would reject, and a version it cannot parse fails the build instead of
-# silently falling back to Develop. A source build without the arg has no
-# version file and the runtime falls back to Git state (or the fixed Develop
-# version when Git is unavailable).
-ARG SUROWAN_VERSION
-RUN if [ -n "$SUROWAN_VERSION" ]; then \
-      node --input-type=module -e " \
-        import { writeFileSync } from 'node:fs'; \
-        import { parseVersion } from '/app/src/platform/version.ts'; \
-        const parsed = parseVersion(process.env.SUROWAN_VERSION); \
-        if (parsed === undefined) { \
-          console.error('Invalid SUROWAN_VERSION: ' + process.env.SUROWAN_VERSION); \
-          process.exit(1); \
-        } \
-        writeFileSync('/app/version', 'Version: ' + parsed.version + '\nChannel: ' + parsed.channel + '\n');" \
-      && chown surowan:surowan /app/version; \
-    fi
+# `node /app/src/cli.ts` is the documented in-container command (docs, the
+# Admin Panel login hint, agent skills, operators' scripts). It stays valid as
+# a one-line forward to the compiled entry; no other source ships.
+RUN mkdir /app/src \
+    && printf '%s\n' "import '../dist/src/cli.js';" > /app/src/cli.ts \
+    && chown -R surowan:surowan /app/src
 
 # Entrypoint
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

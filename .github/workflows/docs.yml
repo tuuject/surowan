@@ -69,22 +69,56 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build the unchanged Bot image with the shared lockfile
-        run: docker build -t surowan:docs-check .
-      - name: Ensure the image ships the manual but not the docs site
+        # A fixed release version proves the build arg reaches the runtime.
+        run: docker build --build-arg SUROWAN_VERSION=1.2.3 -t surowan:docs-check .
+      - name: Ensure the image ships the npm package build and manual, but no sources or docs site
         run: >-
           docker run --rm --entrypoint node surowan:docs-check
           --input-type=module -e
-          "import { existsSync, readFileSync } from 'node:fs';
+          "import { existsSync, readdirSync, readFileSync } from 'node:fs';
           import { createRequire } from 'node:module';
           const require = createRequire(import.meta.url);
-          if (existsSync('/app/apps/docs')) throw new Error('Docs site leaked into runtime');
-          const index = readFileSync('/app/src/manual/index.md', 'utf8');
+          if (JSON.parse(readFileSync('/app/package.json', 'utf8')).name !== '@tuuject/surowan') throw new Error('Runtime is not the deployed server package');
+          if (existsSync('/app/apps/docs') || existsSync('/app/dist/apps/docs')) throw new Error('Docs site leaked into runtime');
+          const sources = readdirSync('/app/dist', { recursive: true }).filter((path) => /[.]tsx?$/.test(path));
+          if (sources.length > 0) throw new Error('TypeScript sources in the package build: ' + sources.join(', '));
+          if (readdirSync('/app/src').join() !== 'cli.ts') throw new Error('Only the CLI forward may remain under /app/src');
+          const index = readFileSync('/app/dist/src/manual/index.md', 'utf8');
           if (!index.startsWith('# Surowan User Manual')) throw new Error('Manual index missing from runtime');
-          if (!existsSync('/app/src/manual/guides/installation.md')) throw new Error('Manual pages missing from runtime');
-          if (!existsSync('/app/src/manual/developer/http/index.md')) throw new Error('Nested manual section missing from runtime');
-          if (!existsSync('/app/src/manual/examples/config.minimal.example.jsonc.md')) throw new Error('Minimal manual example missing from runtime');
-          if (!existsSync('/app/src/manual/examples/config.example.jsonc.md')) throw new Error('Full manual example missing from runtime');
+          if (!existsSync('/app/dist/src/manual/guides/installation.md')) throw new Error('Manual pages missing from runtime');
+          if (!existsSync('/app/dist/src/manual/developer/http/index.md')) throw new Error('Nested manual section missing from runtime');
+          if (!existsSync('/app/dist/src/manual/examples/config.minimal.example.jsonc.md')) throw new Error('Minimal manual example missing from runtime');
+          if (!existsSync('/app/dist/src/manual/examples/config.example.jsonc.md')) throw new Error('Full manual example missing from runtime');
+          const { currentVersion } = await import('/app/dist/src/platform/version.js');
+          const version = currentVersion();
+          if (version.version !== 'v1.2.3' || version.channel !== 'Release') throw new Error('Runtime did not resolve the build-arg version: ' + JSON.stringify(version));
           let found = false;
           try { require.resolve('@rspress/core'); found = true; }
           catch (error) { if (error.code !== 'MODULE_NOT_FOUND') throw error; }
           if (found) throw new Error('Rspress leaked into runtime');"
+      - name: Ensure the entrypoint and the documented CLI path run the compiled server
+        # An explicit shell adds pipefail, so a failing container cannot hide behind grep.
+        shell: bash
+        run: |
+          mkdir -m 700 image-config
+          cp apps/docs/examples/config.minimal.example.jsonc image-config/config.jsonc
+          chmod 600 image-config/config.jsonc
+          # One-shot command through the entrypoint: doctor loads the native SQLite,
+          # sharp and Lottie bindings and runs FFmpeg; the minimal config has no
+          # provider credentials, so it makes no network probes.
+          docker run --rm -v "$PWD/image-config:/config" surowan:docs-check \
+            doctor --config /config/config.jsonc | grep -F '"status":"ok"'
+          # The default serve command migrates SQLite and serves the panel. Then the
+          # documented exec form runs against the live container, whose entrypoint
+          # has already mapped the surowan user to the owner of /config.
+          docker run -d --name surowan-image-smoke -v "$PWD/image-config:/config" surowan:docs-check
+          trap 'status=$?; [ "$status" -eq 0 ] || docker logs surowan-image-smoke; docker rm -f surowan-image-smoke >/dev/null' EXIT
+          for _ in $(seq 60); do
+            docker logs surowan-image-smoke 2>&1 | grep -qF '"event":"admin_started"' && break
+            [ "$(docker inspect -f '{{.State.Running}}' surowan-image-smoke)" = true ] || { echo 'serve exited'; exit 1; }
+            sleep 1
+          done
+          docker logs surowan-image-smoke 2>&1 | grep -qF '"event":"admin_started"'
+          docker exec surowan-image-smoke node -e "fetch('http://127.0.0.1:8787/').then(async (response) => { if (response.status !== 200 || !(await response.text()).includes('<div id=\"root\">')) process.exit(1); })"
+          docker exec -u surowan surowan-image-smoke \
+            node /app/src/cli.ts check-config --config /config/config.jsonc | grep -F '"status":"ok"'

@@ -154,7 +154,7 @@ node src/cli.ts clients revoke 7 --config /path/to/config.jsonc
 
 ## Docker 写法
 
-镜像的 `ENTRYPOINT` 是 `/usr/local/bin/docker-entrypoint.sh`，它把参数交给 `node /app/src/cli.ts` 并以 `surowan` 用户运行，`CMD` 默认是 `serve --config /config/config.jsonc`。
+镜像里装的是与 `npm install -g @tuuject/surowan` 相同的编译产物，位于 `/app/dist`。`ENTRYPOINT` 是 `/usr/local/bin/docker-entrypoint.sh`，它把参数交给 `node /app/dist/src/cli.js` 并以 `surowan` 用户运行，`CMD` 默认是 `serve --config /config/config.jsonc`。`/app/src/cli.ts` 只是转发到同一入口的固定路径，下面的 `exec` 写法用它。
 
 一次性命令用 `run --rm`，它会替换 `CMD`，因此可直接写子命令：
 

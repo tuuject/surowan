@@ -154,7 +154,7 @@ Both forms print the same structure: `status`, `code` (the one-time `pwp_` plain
 
 ## Docker forms
 
-The image's `ENTRYPOINT` is `/usr/local/bin/docker-entrypoint.sh`, which hands its arguments to `node /app/src/cli.ts` and drops to the `surowan` user; the default `CMD` is `serve --config /config/config.jsonc`.
+The image holds the same compiled build that `npm install -g @tuuject/surowan` installs, under `/app/dist`. Its `ENTRYPOINT` is `/usr/local/bin/docker-entrypoint.sh`, which hands its arguments to `node /app/dist/src/cli.js` and drops to the `surowan` user; the default `CMD` is `serve --config /config/config.jsonc`. `/app/src/cli.ts` is a stable path that forwards to the same entry; the `exec` forms below use it.
 
 For one-shot commands use `run --rm`, which replaces `CMD`, so the subcommand goes straight after the service name:
 
