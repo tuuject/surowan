@@ -24,6 +24,7 @@ apps/docs/content/public/config.schema.json
 apps/docs/content/public/build-info.json
 apps/docs/content/public/_redirects
 src/manual/
+packages/server/LICENSE
 /version
 .idea/
 .agents/skills/

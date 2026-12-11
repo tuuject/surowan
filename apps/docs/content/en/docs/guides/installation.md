@@ -227,7 +227,44 @@ docker compose run --rm plasticwan admin-account --config /config/config.jsonc -
 
 The terminal hides the new password and asks twice; a non-interactive environment can pipe it with `--password-stdin` instead of putting it in the command line. Every run signs the account out everywhere, keeps passkeys unless you add `--revoke-passkeys`, and never touches API keys. Start the service again afterwards.
 
-## 8. Without Docker: running on the host
+## 8. Without Docker: npm global install (available once published)
+
+`@tuuject/surowan` is not published yet; this section applies after the first release. Until then, use Docker or the source checkout below. The host needs only Node.js 24 or newer and FFmpeg/FFprobe, not a Git checkout or pnpm.
+
+```bash
+npm install -g @tuuject/surowan
+mkdir -p /srv/surowan/config /srv/surowan/data
+```
+
+Save the [minimal configuration](__DOCS_BASE__/examples/config.minimal.example.jsonc) as `/srv/surowan/config/config.jsonc`, point its data paths at the directory just created, and bind the panel to loopback:
+
+```jsonc
+{
+  "data_dir": "/srv/surowan/data",
+  "paths": {
+    "database": "/srv/surowan/data/surowan.sqlite",
+    "media_cache": "/srv/surowan/data/media-cache",
+    "backups": "/srv/surowan/data/backups"
+  },
+  "admin": {
+    "host": "127.0.0.1",
+    "port": 8787
+  }
+}
+```
+
+Keep the example's other required fields unchanged. Use absolute paths; on non-Windows systems, also restrict permissions:
+
+```bash
+chmod 700 /srv/surowan/config /srv/surowan/data
+chmod 600 /srv/surowan/config/config.jsonc
+surowan check-config --config /srv/surowan/config/config.jsonc
+surowan serve --config /srv/surowan/config/config.jsonc
+```
+
+`check-config` is offline. After the service starts, follow step 3 with `surowan pairing create --web --config /srv/surowan/config/config.jsonc` to mint a one-time code and sign in. Leave restarts to systemd or your own process supervisor.
+
+## 9. Without Docker: running from source
 
 Useful with an existing process supervisor, or to run an unpublished commit. You need Node.js 24 or newer, FFmpeg/FFprobe for video sticker frame extraction, and a writable data directory.
 
