@@ -229,7 +229,7 @@ docker compose run --rm plasticwan admin-account --config /config/config.jsonc -
 
 ## 8. 不用 Docker：宿主机安装
 
-适合已有进程监督器、或者要跑未发布提交的部署。需要 Node.js 24 或更高、FFmpeg/FFprobe（视频 Sticker 取帧用），以及可写的数据目录。动画 Sticker 使用随 Node.js 依赖安装的 Lottie 渲染器，不需要 Python。
+适合已有进程监督器、或者要跑未发布提交的部署。需要 Node.js 24 或更高、FFmpeg/FFprobe（视频 Sticker 取帧用），以及可写的数据目录。
 
 ```bash
 git clone https://github.com/tuuject/surowan.git

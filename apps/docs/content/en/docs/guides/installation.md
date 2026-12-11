@@ -229,7 +229,7 @@ The terminal hides the new password and asks twice; a non-interactive environmen
 
 ## 8. Without Docker: running on the host
 
-Useful with an existing process supervisor, or to run an unpublished commit. You need Node.js 24 or newer, FFmpeg/FFprobe for video sticker frame extraction, and a writable data directory. Animated stickers use the Lottie renderer installed with the Node.js dependencies; Python is not required.
+Useful with an existing process supervisor, or to run an unpublished commit. You need Node.js 24 or newer, FFmpeg/FFprobe for video sticker frame extraction, and a writable data directory.
 
 ```bash
 git clone https://github.com/tuuject/surowan.git
