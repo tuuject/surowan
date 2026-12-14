@@ -1,6 +1,6 @@
 # @tuuject/surowan
 
-Surowan Agent Bot server. Once published, install with Node.js 24 or newer and system FFmpeg/FFprobe:
+Surowan Agent Bot server. Install with Node.js 24 or newer and system FFmpeg/FFprobe:
 
 ```bash
 npm install -g @tuuject/surowan

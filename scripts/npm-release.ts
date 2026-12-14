@@ -2,7 +2,15 @@ import { appendFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export function npmRelease(env: NodeJS.ProcessEnv): { version: string; tag: 'canary' | 'latest' } {
+export interface NpmRelease {
+  /** npm package version. */
+  readonly version: string;
+  readonly tag: 'canary' | 'latest';
+  /** Runtime version the server package writes to `dist/version` (`SUROWAN_VERSION`). */
+  readonly runtimeVersion: string;
+}
+
+export function npmRelease(env: NodeJS.ProcessEnv): NpmRelease {
   if (env.GITHUB_EVENT_NAME !== 'push' || env.GITHUB_REPOSITORY !== 'tuuject/surowan') {
     throw new Error('npm releases require a push in tuuject/surowan');
   }
@@ -13,13 +21,20 @@ export function npmRelease(env: NodeJS.ProcessEnv): { version: string; tag: 'can
     if (!/^[1-9]\d*$/.test(run) || !/^[1-9]\d*$/.test(attempt) || !/^[a-f0-9]{40}$/.test(sha)) {
       throw new Error('canary releases require a run number, run attempt and full commit SHA');
     }
-    return { version: `0.0.0-canary.${run}.${attempt}.g${sha.slice(0, 12)}`, tag: 'canary' };
+    const commit = sha.slice(0, 12);
+    // A canary is not a release: the runtime reports it as a Develop build of this commit.
+    return {
+      version: `0.0.0-canary.${run}.${attempt}.g${commit}`,
+      tag: 'canary',
+      runtimeVersion: `v0.0.0-develop-${commit}`,
+    };
   }
   const stable = /^refs\/tags\/v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(env.GITHUB_REF ?? '');
   if (stable === null || stable.slice(1).some((part) => !Number.isSafeInteger(Number(part)))) {
     throw new Error('stable releases require an exact vMAJOR.MINOR.PATCH tag (no prerelease or build suffix)');
   }
-  return { version: stable.slice(1).join('.'), tag: 'latest' };
+  const version = stable.slice(1).join('.');
+  return { version, tag: 'latest', runtimeVersion: `v${version}` };
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -27,5 +42,8 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(p
   if (!process.env.GITHUB_OUTPUT) {
     throw new Error('GITHUB_OUTPUT is required');
   }
-  appendFileSync(process.env.GITHUB_OUTPUT, `version=${release.version}\ntag=${release.tag}\n`);
+  appendFileSync(
+    process.env.GITHUB_OUTPUT,
+    `version=${release.version}\ntag=${release.tag}\nruntime_version=${release.runtimeVersion}\n`,
+  );
 }

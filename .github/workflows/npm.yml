@@ -8,17 +8,18 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: npm-publish
-  # Keep pending stable releases when more main pushes arrive (up to 100 queued runs).
-  queue: max
-  cancel-in-progress: false
-
+# Each package serializes its own staging job, so a slow server build never holds
+# back CLI staging on later pushes.
 jobs:
   publish:
     if: github.repository == 'tuuject/surowan'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: npm-publish
+      # Keep pending stable releases when more main pushes arrive (up to 100 queued jobs).
+      queue: max
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
@@ -75,3 +76,131 @@ jobs:
           packages=("$RUNNER_TEMP/npm-release/"*.tgz)
           test "${#packages[@]}" -eq 1
           npm stage publish "${packages[0]}" --access public --tag "$DIST_TAG" --ignore-scripts --provenance
+
+  # Builds and smoke-tests the server package without an OIDC token: the smoke
+  # installs registry dependencies with their lifecycle scripts. Independent of the
+  # CLI job, so one package failing never blocks the other.
+  build-server:
+    if: github.repository == 'tuuject/surowan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      file: ${{ steps.tarball.outputs.file }}
+      sha256: ${{ steps.tarball.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+
+      - name: Validate release ref and choose version
+        id: release
+        run: node scripts/npm-release.ts
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test test/npm-release.test.ts
+      - run: pnpm test test/conventions/server-package.test.ts
+
+      # Change only the disposable checkout; the tag is the stable version source.
+      - name: Set package version
+        working-directory: packages/server
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: npm version "$RELEASE_VERSION" --no-git-tag-version --allow-same-version --ignore-scripts --workspaces=false
+
+      # prepack builds the private workspace packages, Admin Panel and manual, then
+      # writes dist/version from SUROWAN_VERSION (rejected unless the runtime parses it).
+      - name: Pack server
+        env:
+          SUROWAN_VERSION: ${{ steps.release.outputs.runtime_version }}
+        run: pnpm --filter @tuuject/surowan pack --pack-destination "$RUNNER_TEMP/npm-server"
+
+      - name: Record tarball
+        id: tarball
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          packages=("$RUNNER_TEMP/npm-server/"*.tgz)
+          test "${#packages[@]}" -eq 1
+          test "$(tar -xOzf "${packages[0]}" package/package.json | jq -r .version)" = "$RELEASE_VERSION"
+          echo "file=$(basename "${packages[0]}")" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "${packages[0]}" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      # Upload before the smoke runs third-party code; publish-server stages these
+      # bytes only if they still match the digest recorded above.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: npm-server
+          path: ${{ runner.temp }}/npm-server/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+      # Installs the tarball under a temporary prefix and runs the CLI, doctor, Lottie
+      # renderer and Admin Panel; also checks the installed runtime version.
+      - name: Smoke-test the packed server
+        env:
+          SUROWAN_VERSION: ${{ steps.release.outputs.runtime_version }}
+        run: |
+          packages=("$RUNNER_TEMP/npm-server/"*.tgz)
+          SUROWAN_SMOKE_TARBALL="${packages[0]}" pnpm run server:smoke
+
+  # Runs no repository or dependency code: only npm itself holds the OIDC identity.
+  publish-server:
+    needs: build-server
+    if: github.repository == 'tuuject/surowan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: npm-publish-server
+      queue: max
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Ensure npm supports trusted publishing
+        run: npm install --global npm@11.16.0 --ignore-scripts --no-audit --no-fund
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: npm-server
+          path: ${{ runner.temp }}/npm-server
+
+      - name: Verify tarball
+        working-directory: ${{ runner.temp }}/npm-server
+        env:
+          FILE: ${{ needs.build-server.outputs.file }}
+          SHA256: ${{ needs.build-server.outputs.sha256 }}
+        run: |
+          packages=(*.tgz)
+          test "${#packages[@]}" -eq 1
+          test "${packages[0]}" = "$FILE"
+          echo "$SHA256  $FILE" | sha256sum --check --strict
+
+      - name: Inspect publish payload
+        working-directory: ${{ runner.temp }}/npm-server
+        env:
+          DIST_TAG: ${{ needs.build-server.outputs.tag }}
+          FILE: ${{ needs.build-server.outputs.file }}
+        run: npm stage publish "./$FILE" --dry-run --access public --tag "$DIST_TAG" --ignore-scripts
+
+      # Same OIDC-only, stage-only trusted publisher as the CLI; a maintainer approves with 2FA.
+      - name: Stage npm publish
+        working-directory: ${{ runner.temp }}/npm-server
+        env:
+          DIST_TAG: ${{ needs.build-server.outputs.tag }}
+          FILE: ${{ needs.build-server.outputs.file }}
+        run: npm stage publish "./$FILE" --access public --tag "$DIST_TAG" --ignore-scripts --provenance

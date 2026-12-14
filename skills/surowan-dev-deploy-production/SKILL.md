@@ -64,7 +64,7 @@ skills/surowan-dev-deploy-production/scripts/wait-runs.sh main $DEV
 | --- | --- | --- |
 | Docker | `verify` → `build` → `deploy / production`；`prune-next` 与 `deploy` 并行 | `verify`、`build` 失败则部署不会开始，线上仍是旧版本；`deploy` 失败要看日志判断线上状态；`prune-next` 只清理旧的 next 版本，不影响 |
 | Documentation | `verify`（两种 base path）、`image-smoke` | 不影响 |
-| npm | `publish`（发布 `@tuuject/surowan-utils`） | 不影响 |
+| npm | `publish`（暂存 `@tuuject/surowan-utils`）、`build-server` → `publish-server`（暂存 `@tuuject/surowan`），两者互不阻塞 | 不影响 |
 
 全部成功时向用户汇报：
 
@@ -90,7 +90,7 @@ gh run view <run id> --repo tuuject/surowan --log-failed | tail -n 200
 | `deploy / production` 报 `Host key verification failed`、`Permission denied (publickey)`、连接超时 | 服务器换了主机密钥、部署公钥未授权、网络不通 | 交还用户。不要建议关闭主机密钥校验或改用首次信任 |
 | `deploy / production` 的升级命令非零退出 | 服务器上的升级脚本失败：拉镜像失败、新容器起不来、迁移报错等 | 读日志里升级命令的输出。是新版本自身的问题（启动或迁移报错指向本次代码）就走修复流程；磁盘、Docker、网络这类服务器问题交还用户。两种情况都告诉用户线上可能停在升级到一半的状态 |
 | `deploy / production` 被取消 | 更新的 main 推送接管了部署 | 报告即可，改盯新提交的 run |
-| `prune-next`、npm | 清理旧版本或 CLI 发布失败 | 不影响线上。报告；是代码问题就走修复流程 |
+| `prune-next`、npm | 清理旧版本失败，或 CLI / server 包暂存失败 | 不影响线上。报告；是代码问题就走修复流程 |
 
 同一个 run 每次发布最多重跑一次，重跑前告诉用户归为瞬时故障的依据。重跑包含 `deploy / production` 时会在生产上再执行一次升级命令。
 

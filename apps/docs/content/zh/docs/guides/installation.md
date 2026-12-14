@@ -227,9 +227,9 @@ docker compose run --rm plasticwan admin-account --config /config/config.jsonc -
 
 终端会隐藏输入并让你重复一次新密码。非交互环境用 `--password-stdin` 从管道读，不要写在命令行参数里。每次执行都会注销该账号的所有登录 Session。Passkey 默认保留，加 `--revoke-passkeys` 才会一并删除。完成后重新 `docker compose up -d`。
 
-## 8. 不用 Docker：npm 全局安装（发布后可用）
+## 8. 不用 Docker：npm 全局安装
 
-`@tuuject/surowan` 尚未发布；首次发布后可直接使用本节，目前请先用 Docker 或下面的源码方式。宿主机只需要 Node.js 24 或更高，以及 FFmpeg/FFprobe，不需要 Git checkout 或 pnpm。
+宿主机只需要 Node.js 24 或更高，以及 FFmpeg/FFprobe，不需要 Git checkout 或 pnpm。
 
 ```bash
 npm install -g @tuuject/surowan
