@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { npmRelease } from '../scripts/npm-release.ts';
+import { parseVersion } from '../src/platform/version.ts';
 
 const env: NodeJS.ProcessEnv = {
   GITHUB_EVENT_NAME: 'push',
@@ -20,7 +21,11 @@ const releaseScript = fileURLToPath(new URL('../scripts/npm-release.ts', import.
 
 describe('npm release selection', () => {
   it('publishes main to canary with unique versions for different runs, retries and commits', () => {
-    expect(npmRelease(env)).toEqual({ version: '0.0.0-canary.123.1.g0123456789ab', tag: 'canary' });
+    expect(npmRelease(env)).toEqual({
+      version: '0.0.0-canary.123.1.g0123456789ab',
+      tag: 'canary',
+      runtimeVersion: 'v0.0.0-develop-0123456789ab',
+    });
     const releases = [
       env,
       { ...env, GITHUB_RUN_NUMBER: '124' },
@@ -31,7 +36,24 @@ describe('npm release selection', () => {
   });
 
   it('uses tag vMAJOR.MINOR.PATCH as the exact latest version', () => {
-    expect(npmRelease({ ...env, GITHUB_REF: 'refs/tags/v10.20.30' })).toEqual({ version: '10.20.30', tag: 'latest' });
+    expect(npmRelease({ ...env, GITHUB_REF: 'refs/tags/v10.20.30' })).toEqual({
+      version: '10.20.30',
+      tag: 'latest',
+      runtimeVersion: 'v10.20.30',
+    });
+  });
+
+  it('gives the server runtime a version its parser accepts on the intended channel', () => {
+    // write-version.ts rejects anything parseVersion does not accept; a canary must
+    // not report itself as a Release.
+    expect(parseVersion(npmRelease(env).runtimeVersion)).toEqual({
+      version: 'v0.0.0-develop-0123456789ab',
+      channel: 'Develop',
+    });
+    expect(parseVersion(npmRelease({ ...env, GITHUB_REF: 'refs/tags/v10.20.30' }).runtimeVersion)).toEqual({
+      version: 'v10.20.30',
+      channel: 'Release',
+    });
   });
 
   it.each([
@@ -68,7 +90,9 @@ describe('npm release selection', () => {
         encoding: 'utf8',
       });
       expect(result.status, result.stderr).toBe(0);
-      expect(readFileSync(output, 'utf8')).toBe('version=0.0.0-canary.123.1.g0123456789ab\ntag=canary\n');
+      expect(readFileSync(output, 'utf8')).toBe(
+        'version=0.0.0-canary.123.1.g0123456789ab\ntag=canary\nruntime_version=v0.0.0-develop-0123456789ab\n',
+      );
       expect(readFileSync(packagePath, 'utf8')).toBe(before);
     } finally {
       rmSync(dir, { recursive: true, force: true });

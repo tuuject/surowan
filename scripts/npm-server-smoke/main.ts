@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { applyEdits, modify } from 'jsonc-parser';
+import { parseVersion } from '../../src/platform/version.ts';
 import {
   probeAppliedMigrations,
   probeInstalledAssets,
@@ -16,6 +17,20 @@ import { commandWorks, freePort, installSignalHandlers, killProcessGroup, pathEx
 import { probeAdminJavaScript, startServer, stopServer, waitForPanel, waitForServerReady } from './server.ts';
 
 const repositoryRoot = resolve(import.meta.dirname, '../..');
+
+async function packTarball(packDirectory: string): Promise<string> {
+  console.log(`Packing @tuuject/surowan as runtime ${SMOKE_VERSION}...`);
+  await run('pnpm', ['--filter', '@tuuject/surowan', 'pack', '--pack-destination', packDirectory], {
+    cwd: repositoryRoot,
+    env: { SUROWAN_VERSION: SMOKE_VERSION },
+    timeoutMs: 600_000,
+  });
+  const tarballs = (await readdir(packDirectory)).filter((name) => name.endsWith('.tgz'));
+  assert.equal(tarballs.length, 1, 'The pack must produce exactly one tarball');
+  const tarballName = tarballs[0];
+  assert(tarballName !== undefined);
+  return join(packDirectory, tarballName);
+}
 
 export async function main(): Promise<void> {
   if (process.platform === 'win32') {
@@ -44,17 +59,16 @@ export async function main(): Promise<void> {
       mkdir(dataDirectory, { recursive: true, mode: 0o700 }),
     ]);
 
-    console.log(`Packing @tuuject/surowan as runtime ${SMOKE_VERSION}...`);
-    await run('pnpm', ['--filter', '@tuuject/surowan', 'pack', '--pack-destination', packDirectory], {
-      cwd: repositoryRoot,
-      env: { SUROWAN_VERSION: SMOKE_VERSION },
-      timeoutMs: 600_000,
-    });
-    const tarballs = (await readdir(packDirectory)).filter((name) => name.endsWith('.tgz'));
-    assert.equal(tarballs.length, 1, 'The pack must produce exactly one tarball');
-    const tarballName = tarballs[0];
-    assert(tarballName !== undefined);
-    const tarball = join(packDirectory, tarballName);
+    // The publish workflow passes the tarball it is about to stage, with the runtime
+    // version it was packed with, so the smoke covers that exact file.
+    // Only an unset variable packs a fresh tarball: a set but empty one is a caller bug.
+    const providedTarball = process.env.SUROWAN_SMOKE_TARBALL;
+    assert(providedTarball !== '', 'SUROWAN_SMOKE_TARBALL must name a tarball when set');
+    const expectedVersion = parseVersion(
+      providedTarball === undefined ? SMOKE_VERSION : (process.env.SUROWAN_VERSION ?? ''),
+    );
+    assert(expectedVersion !== undefined, 'SUROWAN_SMOKE_TARBALL requires the SUROWAN_VERSION it was packed with');
+    const tarball = providedTarball === undefined ? await packTarball(packDirectory) : resolve(providedTarball);
     const archive = await run('tar', ['-tzf', tarball], { cwd: runtimeDirectory });
     const archiveFiles = archive.stdout
       .trim()
@@ -117,7 +131,7 @@ export async function main(): Promise<void> {
     assert.match(checked.stdout, /"status":"ok"/);
     console.log('check-config: ok');
 
-    await probeInstalledAssets(packageRoot, runtimeDirectory);
+    await probeInstalledAssets(packageRoot, runtimeDirectory, expectedVersion);
     await probeLottieRenderer(packageRoot, runtimeDirectory);
 
     // Bind the port at the last possible moment; no build or dependency probe is

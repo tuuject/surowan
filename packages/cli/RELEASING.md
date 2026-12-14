@@ -4,7 +4,7 @@
 
 ## 自动化发布
 
-`.github/workflows/npm.yml` 负责发布，独立于 Docker workflow（不等待 Docker gates）：
+`.github/workflows/npm.yml` 负责发布，独立于 Docker workflow（不等待 Docker gates）。同一 workflow 的 `build-server` / `publish-server` job 按相同规则暂存 `@tuuject/surowan`，见 [`packages/server/RELEASING.md`](../server/RELEASING.md)；下文只描述 CLI 的 `publish` job：
 
 - `main` 的 push：版本 `0.0.0-canary.<run_number>.<run_attempt>.g<12 位提交 SHA>`，dist-tag `canary`。
 - 严格 `vMAJOR.MINOR.PATCH` 的 tag（无前导零、无 prerelease、无 build 后缀）：tag 中的版本号即发布版本，dist-tag `latest`。
@@ -14,7 +14,7 @@
 - CI 只做 staged publishing：`npm stage publish` 把版本放进 registry 的待审批区，不对外可见；维护者需用 `npm stage list @tuuject/surowan-utils` 查看，`npm stage approve <stage-id>`（需 2FA）后才真正发布，或用 `npm stage reject <stage-id>` 丢弃。dist-tag 在暂存时就固定，审批时不能更改。每次 `main` push 都会暂存一个 canary，不审批就不会出现在 `canary` dist-tag 上。
 - 认证使用 GitHub OIDC（job 持有 `id-token: write`）：不使用 `NPM_TOKEN`，不依赖 GitHub Environment。跑在 Node 24 上，发布前安装 npm 11.16.0（trusted publishing 要求 npm CLI ≥ 11.5.1、Node ≥ 22.14.0）。
 - 只有 `tuuject/surowan` 的 push 能进入发布 job；版本 guard（`scripts/npm-release.ts`）再次校验事件、仓库与 ref，不支持的输入会被拒绝。
-- 发布串行且不取消正在运行的任务；`queue: max` 最多保留 100 个等待任务，避免后续 main push 顶掉等待中的稳定发布。队满时 GitHub 会取消新增任务，须人工检查并重跑。
+- `publish` job 用 job 级的 `npm-publish` concurrency 组串行，不取消正在运行的任务；`queue: max` 最多保留 100 个等待任务，避免后续 main push 顶掉等待中的稳定发布。队满时 GitHub 会取消新增任务，须人工检查并重跑。
 
 稳定发布由维护者手动打 tag 触发（以下仅为示例，不在本仓库自动执行）：
 

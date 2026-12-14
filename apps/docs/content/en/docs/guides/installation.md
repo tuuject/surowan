@@ -227,9 +227,9 @@ docker compose run --rm plasticwan admin-account --config /config/config.jsonc -
 
 The terminal hides the new password and asks twice; a non-interactive environment can pipe it with `--password-stdin` instead of putting it in the command line. Every run signs the account out everywhere, keeps passkeys unless you add `--revoke-passkeys`, and never touches API keys. Start the service again afterwards.
 
-## 8. Without Docker: npm global install (available once published)
+## 8. Without Docker: npm global install
 
-`@tuuject/surowan` is not published yet; this section applies after the first release. Until then, use Docker or the source checkout below. The host needs only Node.js 24 or newer and FFmpeg/FFprobe, not a Git checkout or pnpm.
+The host needs only Node.js 24 or newer and FFmpeg/FFprobe, not a Git checkout or pnpm.
 
 ```bash
 npm install -g @tuuject/surowan

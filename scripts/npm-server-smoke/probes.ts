@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import type { SurowanVersion } from '../../src/platform/version.ts';
 import { run } from './process.ts';
 
 export interface PublishManifest {
@@ -12,7 +13,6 @@ export interface PublishManifest {
 }
 
 export const SMOKE_VERSION = '1.2.3';
-const EXPECTED_RUNTIME_VERSION = { version: 'v1.2.3', channel: 'Release' };
 
 export function validatePublishManifest(manifest: PublishManifest): void {
   assert.equal(Object.hasOwn(manifest, 'private'), false, 'Published package must not have a private field');
@@ -25,7 +25,11 @@ export function validatePublishManifest(manifest: PublishManifest): void {
   }
 }
 
-export async function probeInstalledAssets(packageRoot: string, runtimeDirectory: string): Promise<void> {
+export async function probeInstalledAssets(
+  packageRoot: string,
+  runtimeDirectory: string,
+  expectedVersion: SurowanVersion,
+): Promise<void> {
   const probe = join(runtimeDirectory, 'installed-assets.mjs');
   await writeFile(
     probe,
@@ -79,12 +83,12 @@ assert.deepEqual(version.currentVersion(), expectedVersion);
 console.log(JSON.stringify({ status: 'ok', assets: assets.length, version: version.currentVersion() }));
 `,
   );
-  const result = await run(process.execPath, [probe, packageRoot, JSON.stringify(EXPECTED_RUNTIME_VERSION)], {
+  const result = await run(process.execPath, [probe, packageRoot, JSON.stringify(expectedVersion)], {
     cwd: runtimeDirectory,
   });
   assert.match(result.stdout, /"status":"ok"/);
   console.log(
-    `Installed assets, core/plugin/MCP catalogs, and ${EXPECTED_RUNTIME_VERSION.version} Release version: ok`,
+    `Installed assets, core/plugin/MCP catalogs, and ${expectedVersion.version} ${expectedVersion.channel} version: ok`,
   );
 }
 
