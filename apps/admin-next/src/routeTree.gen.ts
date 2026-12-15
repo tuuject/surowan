@@ -15,6 +15,7 @@ import { Route as AlarmsRouteImport } from './routes/alarms'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
 import { Route as ChatsRouteImport } from './routes/chats'
 import { Route as ContextsRouteImport } from './routes/contexts'
+import { Route as CostsRouteImport } from './routes/costs'
 import { Route as DecisionGateRouteImport } from './routes/decision-gate'
 import { Route as DeveloperRouteImport } from './routes/developer'
 import { Route as DictionaryRouteImport } from './routes/dictionary'
@@ -76,6 +77,11 @@ const ChatsRoute = ChatsRouteImport.update({
 const ContextsRoute = ContextsRouteImport.update({
   id: '/contexts',
   path: '/contexts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CostsRoute = CostsRouteImport.update({
+  id: '/costs',
+  path: '/costs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DecisionGateRoute = DecisionGateRouteImport.update({
@@ -247,6 +253,7 @@ export interface FileRoutesByFullPath {
   '/api-keys': typeof ApiKeysRoute
   '/chats': typeof ChatsRoute
   '/contexts': typeof ContextsRoute
+  '/costs': typeof CostsRoute
   '/decision-gate': typeof DecisionGateRoute
   '/developer': typeof DeveloperRoute
   '/dictionary': typeof DictionaryRoute
@@ -287,6 +294,7 @@ export interface FileRoutesByTo {
   '/api-keys': typeof ApiKeysRoute
   '/chats': typeof ChatsRoute
   '/contexts': typeof ContextsRoute
+  '/costs': typeof CostsRoute
   '/decision-gate': typeof DecisionGateRoute
   '/developer': typeof DeveloperRoute
   '/dictionary': typeof DictionaryRoute
@@ -328,6 +336,7 @@ export interface FileRoutesById {
   '/api-keys': typeof ApiKeysRoute
   '/chats': typeof ChatsRoute
   '/contexts': typeof ContextsRoute
+  '/costs': typeof CostsRoute
   '/decision-gate': typeof DecisionGateRoute
   '/developer': typeof DeveloperRoute
   '/dictionary': typeof DictionaryRoute
@@ -370,6 +379,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/chats'
     | '/contexts'
+    | '/costs'
     | '/decision-gate'
     | '/developer'
     | '/dictionary'
@@ -410,6 +420,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/chats'
     | '/contexts'
+    | '/costs'
     | '/decision-gate'
     | '/developer'
     | '/dictionary'
@@ -450,6 +461,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/chats'
     | '/contexts'
+    | '/costs'
     | '/decision-gate'
     | '/developer'
     | '/dictionary'
@@ -491,6 +503,7 @@ export interface RootRouteChildren {
   ApiKeysRoute: typeof ApiKeysRoute
   ChatsRoute: typeof ChatsRoute
   ContextsRoute: typeof ContextsRoute
+  CostsRoute: typeof CostsRoute
   DecisionGateRoute: typeof DecisionGateRoute
   DeveloperRoute: typeof DeveloperRoute
   DictionaryRoute: typeof DictionaryRoute
@@ -567,6 +580,13 @@ declare module '@tanstack/react-router' {
       path: '/contexts'
       fullPath: '/contexts'
       preLoaderRoute: typeof ContextsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/costs': {
+      id: '/costs'
+      path: '/costs'
+      fullPath: '/costs'
+      preLoaderRoute: typeof CostsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/decision-gate': {
@@ -803,6 +823,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKeysRoute: ApiKeysRoute,
   ChatsRoute: ChatsRoute,
   ContextsRoute: ContextsRoute,
+  CostsRoute: CostsRoute,
   DecisionGateRoute: DecisionGateRoute,
   DeveloperRoute: DeveloperRoute,
   DictionaryRoute: DictionaryRoute,

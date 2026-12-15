@@ -32,11 +32,11 @@ Every `admin.*` field needs a restart; their types and defaults are in the [`adm
 
 ## 2. The task map
 
-The navigation has eight groups and thirty-four pages. Find yours by the job:
+The navigation has eight groups and thirty-five pages. Find yours by the job:
 
 | Group | Pages | What it is for |
 | --- | --- | --- |
-| **Monitor** | Overview, Warnings | Run volume, online state and what needs attention |
+| **Monitor** | Overview, Warnings, Costs | Run volume, online state, what needs attention and what it spends |
 | **Activity** | Tool sessions, Reviews, Contexts, Messages, Playground, Mouthpiece | Follow one run, annotate what went wrong, read raw messages |
 | **Agent data** | Memories, Group memory, Dictionary, Alarms, Recurring alarms | What the bot remembers and when it acts on a schedule |
 | **Media** | Image generation, Image generations, Image assets, Image settings | The generation workbench, history, reference assets and switches |
@@ -137,7 +137,15 @@ The **API keys** page issues keys for scripts, evaluation tools and the MCP serv
 
 The **Tool sessions** list and detail refresh on their own: **Auto refresh** is on by default (the switch sits at the top of the list and the bottom of the detail), so a running invocation keeps showing new tool calls, model calls and send states in place. The detail also has **Auto scroll to bottom**, off by default: turn it on and every new event scrolls the page down. Both choices are stored in this browser and are independent.
 
-## 11. Panel languages and preferences
+## 11. Costs: spending details and trends
+
+The **Costs** page (Monitor group) adds up what the bot spends. The top half switches between **24 hours / 7 days / 14 days / 30 days** and shows the total spent in that window, the number of charges, an hourly or daily trend chart, and breakdowns by purpose and by model. Buckets are cut at the top of the hour and at midnight in your browser's timezone, and the last one is the hour or day still in progress. The bottom half lists every charge, newest first, with filters for purpose, model and chat and the total of whatever the filters match.
+
+A charge is booked the moment the money is spent: agent, vision, tool-model, diagnostic and mouthpiece model calls, entry gate requests, tool session replays, and every image generation attempt whose provider reported a price. Amounts are in US dollars at the model's configured price at that time (for images, the provider's quote), so changing a price later does not rewrite booked charges, and a call priced at zero books nothing.
+
+The details are kept for good: `retention.online_days` never removes them. The tool sessions they link to keep their own retention, so once a session is purged its charge stays in the list and the chart, and only the link to the session turns grey and stops opening. The same happens when an image generation record is deleted. Spending from before this feature shipped was never recorded.
+
+## 12. Panel languages and preferences
 
 The panel speaks English, 中文, Deutsch and العربية. The header's language menu lists each in its own name with a check on the current one; **Panel preferences** offers the same choice. Switching is immediate and needs no refresh; the choice is stored in this browser. Until you pick one, the browser language decides: `zh`, `de` and `ar` prefixes map to Chinese, German and Arabic, everything else to English.
 
@@ -145,7 +153,7 @@ Arabic is a real right-to-left layout: navigation moves to the right and the pag
 
 **Panel preferences** only affect this browser: theme and language, never the configuration file, and never another browser or administrator. Errors returned by the server are always shown as the server wrote them.
 
-## 12. A short safety checklist
+## 13. A short safety checklist
 
 - Do not expose the panel port to the internet; reach it through a TLS reverse proxy, with `admin.public_url` set.
 - Keep two ways in: password plus a passkey, or at least treat a one-time code as the emergency door.

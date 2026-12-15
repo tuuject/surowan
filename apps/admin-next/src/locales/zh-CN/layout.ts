@@ -68,6 +68,7 @@ export const layout: typeof layoutEn = {
   nav: {
     overview: '概览',
     warnings: '警告',
+    costs: '费用',
     toolSessions: '运行记录',
     reviews: '批改',
     contexts: '上下文',

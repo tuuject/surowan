@@ -29,6 +29,12 @@ export type ImageCoreOptions = {
   executionEligibility?: (generation: { readonly id: string; readonly actorId: string }) => boolean;
   /** Debug snapshots of provider exchanges; absent means they are never recorded. */
   payloadAudit?: ProviderPayloadAudit;
+  /**
+   * Called with an attempt's id once its row holds its final status and usage,
+   * inside the transaction that wrote them; the host copies any reported
+   * charge into its own ledger. Absent means nothing is notified.
+   */
+  attemptSettled?: (attemptId: string) => void;
 };
 
 export type ImageCore = ReturnType<typeof createImageCore>;
@@ -50,6 +56,7 @@ export function createImageCore(options: ImageCoreOptions) {
     ...(options.shutdownTimeoutMs === undefined ? {} : { shutdownTimeoutMs: options.shutdownTimeoutMs }),
     ...(options.executionEligibility === undefined ? {} : { executionEligibility: options.executionEligibility }),
     ...(options.payloadAudit === undefined ? {} : { payloadAudit: options.payloadAudit }),
+    ...(options.attemptSettled === undefined ? {} : { attemptSettled: options.attemptSettled }),
     logger: options.logger ?? null,
     redactor,
   });

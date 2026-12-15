@@ -54,6 +54,12 @@ export type GenerationWorkerDeps = {
   /** Debug snapshots of provider exchanges; absent means they are never recorded. */
   payloadAudit?: ProviderPayloadAudit;
   /**
+   * Called with an attempt's id once its row holds its final status and usage,
+   * inside the transaction that wrote them; the host copies any reported
+   * charge into its own ledger. Absent means nothing is notified.
+   */
+  attemptSettled?: (attemptId: string) => void;
+  /**
    * Whether this process may execute one generation at all. The host supplies
    * it when it serves only part of the hosts that share the database, so a
    * standalone process never resumes work that belongs to a host it does not

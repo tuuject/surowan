@@ -78,6 +78,7 @@ export const textEn: CatalogText = {
     invocations: 'Invocations and resume',
     messages: 'Messages and Contexts',
     stickers: 'Stickers',
+    costs: 'Costs',
     runtime: 'Runtime controls',
     providers: 'Providers and models',
     prompts: 'Prompt versions',

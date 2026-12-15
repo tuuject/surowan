@@ -73,6 +73,7 @@ export const layout = {
   nav: {
     overview: 'Overview',
     warnings: 'Warnings',
+    costs: 'Costs',
     toolSessions: 'Tool sessions',
     reviews: 'Reviews',
     contexts: 'Contexts',

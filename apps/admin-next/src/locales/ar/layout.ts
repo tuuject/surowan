@@ -71,6 +71,7 @@ export const layout: CompleteCatalog<typeof layoutEn> = {
   nav: {
     overview: 'نظرة عامة',
     warnings: 'التحذيرات',
+    costs: 'التكاليف',
     toolSessions: 'جلسات الأدوات',
     reviews: 'المراجعات',
     contexts: 'السياقات',

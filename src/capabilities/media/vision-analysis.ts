@@ -19,6 +19,7 @@ import { invocationGateKey } from '../../platform/invocation-policy.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import { defaultVisionThinkingLevel } from '../../platform/thinking-levels.ts';
 import { applyToolSchemaKeywords } from '../../platform/tool-schema.ts';
+import { recordModelCallCharge } from '../../store/cost-ledger.ts';
 import { dailyUsage, mediaAnalyses, modelCalls } from '../../store/schema/index.ts';
 import { isDailyTokenBudgetReached, meteredTokens, readDailyTokenBudget } from '../../store/sleep.ts';
 import { mediaTooLargeText } from './download.ts';
@@ -332,6 +333,7 @@ function finishVisionCall(
       })
       .where(eq(modelCalls.id, callId))
       .run();
+    recordModelCallCharge(deps.store.orm, callId);
     if (scope.kind === 'chat') {
       deps.store.orm
         .insert(dailyUsage)

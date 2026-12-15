@@ -37,6 +37,7 @@ import { fauxRegistry } from '../../../test/helpers.ts';
 import { requestedDocsSeed } from './docs-locale.ts';
 import { localizeAdminSeed, normalizeDocsInstance } from './docs-locale-normalize.ts';
 import { seedDocsChat, seedDocsRuns } from './server-docs.ts';
+import { seedRecentCosts } from './server-costs.ts';
 import { discordFixtureRequested, seedDiscordRows } from './server-discord.ts';
 import {
   nudgeRoomScheduler,
@@ -71,6 +72,10 @@ export async function openFixtures(loaded: LoadedConfig, directory: string): Pro
     seedAdminChatRun(store);
   }
   seedAdminWarnings(store.orm);
+  // The Costs page's chart reads the last 30 days; the shared fixture's ledger rows are months old.
+  if (docs === null) {
+    seedRecentCosts(store.orm);
+  }
   if (docs !== null) {
     // Docs screenshots get the same rows in the documentation language (after
     // the bulk rows exist, so their senders are localized too) on a healthy

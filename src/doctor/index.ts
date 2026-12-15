@@ -45,6 +45,7 @@ import type { PromptTemplateValues } from '../platform/prompt-template.ts';
 import { buildModelRegistry, configuredAgentModels, modelsForChats } from '../platform/providers.ts';
 import { RuntimeConfigurationStore } from '../platform/runtime-config.ts';
 import { SecretStore } from '../platform/secrets.ts';
+import { recordModelCallCharge } from '../store/cost-ledger.ts';
 import { BUILTIN_PLUGINS } from '../plugins/builtin.ts';
 import { loadPlugins } from '../plugins/plugin.ts';
 
@@ -356,23 +357,26 @@ async function completeDoctorCall(
     });
     const usage = response.usage;
     const state = response.stopReason === 'error' || response.stopReason === 'aborted' ? 'error' : 'success';
-    store.db
-      .prepare(
-        'UPDATE model_calls SET state = ?, input_tokens = ?, output_tokens = ?, cache_read_tokens = ?, cache_write_tokens = ?, total_tokens = ?, cost = ?, duration_ms = ?, error_code = ?, finished_at = ? WHERE id = ?',
-      )
-      .run(
-        state,
-        BigInt(usage.input),
-        BigInt(usage.output),
-        BigInt(usage.cacheRead),
-        BigInt(usage.cacheWrite),
-        BigInt(usage.totalTokens),
-        usage.cost.total,
-        BigInt(Math.max(0, Math.round(performance.now() - startedAt))),
-        state === 'success' ? null : 'doctor_model_error',
-        new Date().toISOString(),
-        callId,
-      );
+    store.transaction(() => {
+      store.db
+        .prepare(
+          'UPDATE model_calls SET state = ?, input_tokens = ?, output_tokens = ?, cache_read_tokens = ?, cache_write_tokens = ?, total_tokens = ?, cost = ?, duration_ms = ?, error_code = ?, finished_at = ? WHERE id = ?',
+        )
+        .run(
+          state,
+          BigInt(usage.input),
+          BigInt(usage.output),
+          BigInt(usage.cacheRead),
+          BigInt(usage.cacheWrite),
+          BigInt(usage.totalTokens),
+          usage.cost.total,
+          BigInt(Math.max(0, Math.round(performance.now() - startedAt))),
+          state === 'success' ? null : 'doctor_model_error',
+          new Date().toISOString(),
+          callId,
+        );
+      recordModelCallCharge(store.orm, callId);
+    });
     if (state === 'error') {
       throw new Error(`Doctor model probe failed for ${model.provider}/${model.id}`);
     }

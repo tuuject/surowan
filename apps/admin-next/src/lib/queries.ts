@@ -7,6 +7,7 @@ import { getDiscord } from './api/discord.ts';
 import { getConfigStatus, getDeveloperSettings, getHarnessSettings } from './api/config.ts';
 import { getDecisionGate } from './api/decision-gate.ts';
 import { getConversationContext, listConversationContexts } from './api/contexts.ts';
+import { type CostRange, getCostSummary, listCosts } from './api/costs.ts';
 import { ApiError } from './api/core.ts';
 import type { ListFilters, Page } from './api/core.ts';
 import type { ChatHost, ChatRef } from './host.ts';
@@ -188,6 +189,20 @@ export function invocationsQuery(
   return snapshotList('invocations', listInvocations, filters, position, {
     poll: options.poll === false ? false : LIST_POLL_MS,
     refetchOnReconnect: false,
+  });
+}
+
+/** The ledger only grows; the list polls for arrivals like the other audit lists. */
+export function costsQuery(filters: ListFilters, position: SnapshotPosition) {
+  return snapshotList('costs', listCosts, filters, position);
+}
+
+/** Recent spend for the chart; refetched with the list's poll so a running bucket keeps up. */
+export function costSummaryQuery(range: CostRange, timezone: string) {
+  return queryOptions({
+    queryKey: ['costs', 'summary', range, timezone],
+    queryFn: () => getCostSummary(range, timezone),
+    refetchInterval: LIST_POLL_MS,
   });
 }
 

@@ -60,6 +60,8 @@ export type ImageServiceOptions = {
    * call starts and before each snapshot write; absent means never recorded.
    */
   recordPayloads?: () => boolean;
+  /** Copies a finished attempt's reported charge into the spending ledger; see `ImageCoreOptions`. */
+  attemptSettled?: (attemptId: string) => void;
 };
 
 /** The host's SQLite handle the image core borrows; the host keeps its lifecycle. */
@@ -95,6 +97,7 @@ export function createImageService(
     shutdownTimeoutMs: 30_000,
     ...(options.executionEligibility === undefined ? {} : { executionEligibility: options.executionEligibility }),
     ...(options.recordPayloads === undefined ? {} : { payloadAudit: createImagePayloadAudit(options.recordPayloads) }),
+    ...(options.attemptSettled === undefined ? {} : { attemptSettled: options.attemptSettled }),
     logger: options.logger ?? null,
   });
   return {

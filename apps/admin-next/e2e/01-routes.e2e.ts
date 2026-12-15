@@ -37,6 +37,8 @@ async function stubImageRead(page: Page, path: string | RegExp, body: unknown): 
 const ROUTES: readonly RouteCase[] = [
   { path: '/' },
   { path: '/warnings' },
+  { path: '/costs' },
+  { path: '/costs?range=24h' },
   { path: '/invocations' },
   { path: '/invocations/4001' },
   { path: '/contexts' },

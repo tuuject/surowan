@@ -6,6 +6,7 @@ import Compile from 'typebox/compile';
 import { deepEqual } from '../../platform/config/diff-merge.ts';
 import { sameConnection } from '../../platform/providers.ts';
 import type { BusinessStore } from '../../store/store.ts';
+import { recordModelCallCharge } from '../../store/cost-ledger.ts';
 import { modelCalls } from '../../store/schema/index.ts';
 import { AdminQueryError } from './audit/shared.ts';
 import type { ProviderWriteContext } from './providers/index.ts';
@@ -153,23 +154,26 @@ export async function checkModelHealth(
   const durationMs = elapsed();
   const usage = response?.usage;
   // Health checks are diagnostic calls like CLI doctor, not conversation turns.
-  store.orm
-    .update(modelCalls)
-    .set({
-      state: status === 'ok' ? 'success' : 'error',
-      inputTokens: usage === undefined ? null : BigInt(usage.input),
-      outputTokens: usage === undefined ? null : BigInt(usage.output),
-      cacheReadTokens: usage === undefined ? null : BigInt(usage.cacheRead),
-      cacheWriteTokens: usage === undefined ? null : BigInt(usage.cacheWrite),
-      totalTokens: usage === undefined ? null : BigInt(usage.totalTokens),
-      cost: usage?.cost.total ?? null,
-      durationMs: BigInt(durationMs),
-      errorCode: status === 'ok' ? null : `model_health_${status}`,
-      errorDetail: error,
-      finishedAt: new Date().toISOString(),
-    })
-    .where(eq(modelCalls.id, call.id))
-    .run();
+  store.transaction(() => {
+    store.orm
+      .update(modelCalls)
+      .set({
+        state: status === 'ok' ? 'success' : 'error',
+        inputTokens: usage === undefined ? null : BigInt(usage.input),
+        outputTokens: usage === undefined ? null : BigInt(usage.output),
+        cacheReadTokens: usage === undefined ? null : BigInt(usage.cacheRead),
+        cacheWriteTokens: usage === undefined ? null : BigInt(usage.cacheWrite),
+        totalTokens: usage === undefined ? null : BigInt(usage.totalTokens),
+        cost: usage?.cost.total ?? null,
+        durationMs: BigInt(durationMs),
+        errorCode: status === 'ok' ? null : `model_health_${status}`,
+        errorDetail: error,
+        finishedAt: new Date().toISOString(),
+      })
+      .where(eq(modelCalls.id, call.id))
+      .run();
+    recordModelCallCharge(store.orm, call.id);
+  });
   return {
     provider: alias,
     model: modelId,

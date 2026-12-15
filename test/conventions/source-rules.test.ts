@@ -54,6 +54,54 @@ describe('database access', () => {
       'context_messages has exactly one writer',
     ).toEqual([]);
   });
+
+  /**
+   * `model_calls` and `bucket_decisions` are purged with their invocations and
+   * batches; the spending ledger is what keeps a charge. A statement that
+   * writes a `cost` there must be followed by its src/store/cost-ledger.ts
+   * writer, or the charge disappears from the cost page after the retention
+   * window. Counted per file: a Drizzle statement runs from its builder call
+   * to the terminal `.run(` / `.get(` / `.all(`, a raw SQL one is its line.
+   */
+  const LEDGERED_WRITES = [
+    {
+      builder: /\.(?:insert|update)\(\s*modelCalls\s*\)/g,
+      raw: /\b(?:INSERT\s+INTO|UPDATE)\s+model_calls\b/g,
+      recorder: 'recordModelCallCharge(',
+    },
+    {
+      builder: /\.(?:insert|update)\(\s*bucketDecisions\s*\)/g,
+      raw: /\b(?:INSERT\s+INTO|UPDATE)\s+bucket_decisions\b/g,
+      recorder: 'recordDecisionCharge(',
+    },
+  ];
+
+  test('every cost written to an audit row is copied into the spending ledger', () => {
+    const unrecorded: string[] = [];
+    const writesCost = (statement: string): boolean => /\bcost\b/.test(statement);
+    for (const file of SRC_FILES) {
+      const source = readRepoFile(file);
+      for (const { builder, raw, recorder } of LEDGERED_WRITES) {
+        let costWrites = 0;
+        for (const match of source.matchAll(builder)) {
+          const rest = source.slice(match.index);
+          const end = rest.search(/\.(?:run|get|all)\b/);
+          costWrites += writesCost(end === -1 ? rest : rest.slice(0, end)) ? 1 : 0;
+        }
+        for (const match of source.matchAll(raw)) {
+          const rest = source.slice(match.index);
+          costWrites += writesCost(rest.slice(0, rest.indexOf('\n'))) ? 1 : 0;
+        }
+        const recorded = source.split(recorder).length - 1;
+        if (costWrites > recorded) {
+          unrecorded.push(`${file}: ${costWrites} cost write(s), ${recorded} ${recorder}...) call(s)`);
+        }
+      }
+    }
+    expect(unrecorded, 'call the src/store/cost-ledger.ts writer after the write').toEqual([]);
+    const settled = readRepoFile('packages/image-service/src/worker/generation.ts');
+    expect(settled, 'a finished image attempt notifies the host ledger').toContain('deps.attemptSettled?.(attemptId)');
+  });
 });
 
 describe('identifiers', () => {

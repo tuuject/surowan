@@ -15,7 +15,17 @@ import { waitForGeneration } from './generation-fixtures.ts';
 
 test('create persists a frozen snapshot, calls the image API once per item and stores outputs', async () => {
   const provider = fakeProvider();
-  const run = await createTestCore({ providerFetch: provider.fetchImpl });
+  // The host ledger reads the attempt row when notified, so its usage must already be there.
+  const settled: { id: string; usage: unknown }[] = [];
+  const run: Awaited<ReturnType<typeof createTestCore>> = await createTestCore({
+    providerFetch: provider.fetchImpl,
+    attemptSettled: (id) => {
+      const row = run.client.prepare('SELECT usage FROM image_generation_attempts WHERE id = ?').get(id) as {
+        usage: string | null;
+      };
+      settled.push({ id, usage: row.usage === null ? null : JSON.parse(row.usage) });
+    },
+  });
   try {
     publishDefaultConfig(run.config);
     const style = run.core.prompts.create({ name: '风格', body: '水彩画风', description: '', category: '' });
@@ -54,6 +64,10 @@ test('create persists a frozen snapshot, calls the image API once per item and s
     assert.equal(finished.attempts.length, 2);
     assert.equal(finished.outputs.length, 2);
     assert.equal(provider.calls.length, 2, '每个输出一次调用（n:1）');
+    assert.deepEqual(settled.map((entry) => entry.id).sort(), finished.attempts.map((entry) => entry.id).sort());
+    assert.ok(
+      settled.every((entry) => JSON.stringify(entry.usage) === JSON.stringify({ total_tokens: 42, cost: 0.01 })),
+    );
 
     for (const call of provider.calls) {
       assert.equal(call.url, 'https://openrouter.ai/api/v1/images');

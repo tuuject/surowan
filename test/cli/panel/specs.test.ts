@@ -29,4 +29,24 @@ describe('surowan-utils panel spec table', () => {
       await fixture.close();
     }
   }, 60_000);
+
+  it('forwards --range, --timezone and --role to the cost routes', async () => {
+    const fixture = await panelFixture();
+    try {
+      await loginPanel(fixture);
+      const summary = await runCli(
+        ['cost', 'summary', '--range', '24h', '--timezone', 'Asia/Kolkata', '--json'],
+        fixture,
+      );
+      expect(summary.code, summary.stderr).toBe(0);
+      const parsed = JSON.parse(summary.stdout) as { range: string; timezone: string; series: readonly unknown[] };
+      expect(parsed).toMatchObject({ range: '24h', timezone: 'Asia/Kolkata' });
+      expect(parsed.series).toHaveLength(24);
+      const list = await runCli(['cost', 'list', '--role', 'decision', '--json'], fixture);
+      expect(list.code, list.stderr).toBe(0);
+      expect(JSON.parse(list.stdout)).toMatchObject({ items: [], total: 0, total_cost: 0 });
+    } finally {
+      await fixture.close();
+    }
+  }, 60_000);
 });

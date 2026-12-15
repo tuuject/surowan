@@ -34,6 +34,7 @@ export type GenerationExecution = {
   readonly logger: WorkerLogger;
   readonly redactor: Redactor;
   readonly payloadAudit: ProviderPayloadAudit | undefined;
+  readonly attemptSettled: ((attemptId: string) => void) | undefined;
   readonly controllers: Map<string, AbortController>;
   readonly onFinished: Set<(generationId: string, status: GenerationStatus) => void>;
   readonly mayExecute: (generation: { readonly id: string; readonly actorId: string }) => boolean;
@@ -144,18 +145,21 @@ async function runItem(
       })
       .run();
     const outcome = await executeItem(deps, row, itemIndex, credential, controller.signal, attemptId);
-    deps.db
-      .update(generationAttempts)
-      .set({
-        status: outcome.status,
-        finishedAt: new Date().toISOString(),
-        error: outcome.error,
-        providerRequestId: outcome.providerRequestId ?? null,
-        usage: outcome.usage ?? null,
-        outputAssetId: outcome.outputAssetId ?? null,
-      })
-      .where(eq(generationAttempts.id, attemptId))
-      .run();
+    deps.db.transaction(() => {
+      deps.db
+        .update(generationAttempts)
+        .set({
+          status: outcome.status,
+          finishedAt: new Date().toISOString(),
+          error: outcome.error,
+          providerRequestId: outcome.providerRequestId ?? null,
+          usage: outcome.usage ?? null,
+          outputAssetId: outcome.outputAssetId ?? null,
+        })
+        .where(eq(generationAttempts.id, attemptId))
+        .run();
+      deps.attemptSettled?.(attemptId);
+    });
   } catch (error) {
     // Never let an unexpected failure escape without a recorded attempt.
     deps.db

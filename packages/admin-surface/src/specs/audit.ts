@@ -168,6 +168,22 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     summary: 'Show the daily usage series',
   },
   {
+    command: 'cost list',
+    method: 'GET',
+    path: 'costs',
+    params: ['role', 'model', 'host', 'chat', 'from', 'to', 'limit', 'offset', 'as-of=as_of'],
+    summary:
+      'List the permanent spending ledger newest first, with the total cost of the matching entries; links to purged invocations report available false',
+  },
+  {
+    command: 'cost summary',
+    method: 'GET',
+    path: 'costs/summary',
+    params: ['range', 'timezone'],
+    summary:
+      'Show spending over the last 24h, 7d, 14d or 30d in hourly or daily buckets, with totals by role and model',
+  },
+  {
     command: 'context list',
     method: 'GET',
     path: 'contexts',

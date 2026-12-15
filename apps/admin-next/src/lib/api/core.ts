@@ -74,6 +74,8 @@ export interface ListFilters {
   readonly target?: string | undefined;
   /** Recurring alarms: `true` or `false`. */
   readonly enabled?: string | undefined;
+  /** Costs: the purpose a charge is filed under. */
+  readonly role?: string | undefined;
 }
 
 export interface Credentials {
@@ -115,7 +117,7 @@ export function listPath(path: string, filters: ListFilters): string {
   if (filters.as_of !== undefined) {
     params.set('as_of', filters.as_of);
   }
-  for (const key of ['state', 'chat', 'host', 'set', 'search', 'model', 'day', 'target', 'enabled'] as const) {
+  for (const key of ['state', 'chat', 'host', 'set', 'search', 'model', 'day', 'target', 'enabled', 'role'] as const) {
     const value = filters[key];
     if (value !== undefined && value.length > 0) {
       params.set(key, value);

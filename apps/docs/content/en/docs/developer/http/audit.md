@@ -1,6 +1,6 @@
 ---
 title: Audit, resume and export API
-description: Read runs, usage and warnings data, download media, resume a failed run for real, and know what an invocation query can filter on.
+description: Read runs, usage, spending and warnings data, download media, resume a failed run for real, and know what an invocation query can filter on.
 ---
 
 # Audit, resume and export API
@@ -98,6 +98,66 @@ There is no bulk audit export endpoint: reviews are exported by the panel from b
 `GET /api/contexts?chat=` lists Conversation Contexts, one row per conversation, with the retained-message count and the active pointer; `GET /api/contexts/:id` returns the retained messages and the references the model may still read. A Context is not a transcript of the Chat: it is the canonical history the agent sees, trimmed by the GC rules the [guides](../../guides/tuning.md) explain.
 
 `GET /api/stickers?set=&state=&search=` lists the sticker vision index (the `set` parameter takes the configured alias).
+
+## Costs
+
+The cost routes read the permanent spending ledger (`cost_entries`). A charge is booked in the same transaction that writes the cost onto its own record: agent, vision, tool-model, diagnostic and mouthpiece model calls, Decisions gate requests, invocation replays an administrator starts, and every image generation attempt whose provider reported a price. `retention.online_days` never purges the ledger. The invocations it links to keep their own retention, so after a purge the ledger row stays and only its link goes dead. Spending from before this feature shipped was never recorded.
+
+`GET /api/costs?role=&model=&host=&chat=&from=&to=&limit=&offset=&as_of=` is newest first and snapshot paged, with one field beyond the usual page: `total_cost`, the cost of **every** snapshot row matching the filters, not just this page:
+
+```json
+{
+  "items": [
+    {
+      "id": "812",
+      "occurred_at": "2026-12-15T08:00:02.000Z",
+      "source": "model_call",
+      "role": "agent",
+      "provider": "openai",
+      "model": "gpt-4.1-mini",
+      "input_tokens": 1200,
+      "output_tokens": 80,
+      "cache_read_tokens": 900,
+      "cache_write_tokens": 0,
+      "cost": 0.0016,
+      "invocation": { "id": "4001", "available": false },
+      "image_generation": null,
+      "chat": { "host_kind": "telegram", "telegram_chat_id": "123456789", "room_id": null, "type": "supergroup", "title": "Test Group", "username": null, "message_thread_id": 0 }
+    }
+  ],
+  "total": 1,
+  "limit": 25,
+  "offset": 0,
+  "as_of": "812",
+  "new_count": 0,
+  "total_cost": 0.0016
+}
+```
+
+- `source` is what was billed: `model_call`, `decision`, `replay` or `image_attempt`. `role` is the purpose: a model call's role (`agent`, `vision_chat`, `vision_sticker`, `tool`, `doctor`, `mouthpiece`), or `decision`, `replay`, `image_generation`. The `role` filter accepts exactly these values; anything else is `400 invalid_role`.
+- `cost` is in US dollars, computed when the charge settled from the model's configured price (for images, the price the provider reported). Changing a price later does not rewrite the ledger. Only costs above zero are booked.
+- `invocation.available` is `true` only while an invocation with the same id and the same creation time still exists: one the retention sweep purged, or whose id a newer row reused, is `false`. `image_generation.available` works the same way and turns `false` once the generation record is deleted. Decisions gate requests and image attempts have no invocation.
+- `chat` is a snapshot taken when the charge was booked, so renaming or deleting the Chat later does not change it. A model call takes it from its invocation and an image attempt from the agent conversation that submitted it; costs with no Chat (diagnostics, mouthpiece drafts, sticker indexing) have `null`. `host` and `chat` filter as on the invocation list, and `model` is an exact match.
+- `from`/`to` bound the booking time, inclusive and exclusive. A timestamp without an offset reads in the global timezone; a malformed one is `400 invalid_from` / `invalid_to`, and a `from` not before `to` is `400 invalid_time_range`.
+
+`GET /api/costs/summary?range=24h|7d|14d|30d&timezone=<IANA>` feeds the panel chart. `range` defaults to `7d`; `24h` gives 24 hourly buckets and the others 7, 14 or 30 daily ones. Buckets follow the wall clock of `timezone` (the panel sends the browser's; the global timezone is the default). The last bucket is the current, unfinished hour or day, and a bucket without spending is present with zeros:
+
+```json
+{
+  "range": "7d",
+  "timezone": "Asia/Shanghai",
+  "bucket": "day",
+  "from": "2026-12-08T16:00:00.000Z",
+  "to": "2026-12-15T10:00:00.000Z",
+  "total_cost": 1.27,
+  "entry_count": 318,
+  "series": [{ "start": "2026-12-08T16:00:00.000Z", "cost": 0.18, "entries": 41, "roles": { "agent": 0.15, "decision": 0.03 } }],
+  "by_role": [{ "role": "agent", "cost": 1.02, "entries": 240 }],
+  "by_model": [{ "provider": "openai", "model": "gpt-4.1-mini", "cost": 0.98, "entries": 230 }]
+}
+```
+
+Any other `range` is `400 invalid_range`, and an unknown zone is `400 invalid_timezone`. `by_role` and `by_model` are sorted by cost, highest first.
 
 ## Resume a failed run
 

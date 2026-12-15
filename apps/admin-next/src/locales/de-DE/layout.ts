@@ -71,6 +71,7 @@ export const layout: Catalog<typeof layoutEn> = {
   nav: {
     overview: 'Übersicht',
     warnings: 'Warnungen',
+    costs: 'Kosten',
     toolSessions: 'Tool-Sitzungen',
     reviews: 'Bewertungen',
     contexts: 'Kontexte',

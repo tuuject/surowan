@@ -220,6 +220,7 @@ export type TestCoreOptions = {
   shutdownTimeoutMs?: number;
   /** File path for restart/crash tests; in-memory by default. */
   file?: string;
+  attemptSettled?: (attemptId: string) => void;
 };
 
 /** Opens a domain database (applying the test DDL) without running migrations. */
@@ -242,6 +243,7 @@ export async function createTestCore(options: TestCoreOptions): Promise<TestCore
     concurrency: options.concurrency ?? 2,
     providerTimeoutMs: options.providerTimeoutMs ?? 5000,
     ...(options.shutdownTimeoutMs === undefined ? {} : { shutdownTimeoutMs: options.shutdownTimeoutMs }),
+    ...(options.attemptSettled === undefined ? {} : { attemptSettled: options.attemptSettled }),
     logger: null,
     configStore: config,
   });

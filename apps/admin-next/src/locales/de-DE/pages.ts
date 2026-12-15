@@ -5,6 +5,7 @@ import { alarms } from './pages/alarms.ts';
 import { apiKeys } from './pages/api-keys.ts';
 import { auth } from './pages/auth.ts';
 import { chats } from './pages/chats.ts';
+import { costs } from './pages/costs.ts';
 import { discord } from './pages/discord.ts';
 import { groupMemories } from './pages/group-memories.ts';
 import { keychain } from './pages/keychain.ts';
@@ -39,4 +40,5 @@ export const pages: Catalog<typeof pagesEn> = {
   discord,
   telegram,
   warnings,
+  costs,
 };

@@ -89,6 +89,7 @@ Prompt 文件（`agent.system_prompt_file`、`chats[].instructions_file`）是�
 
 - **聊天消息、消息 Revision、Media 行与 Conversation Context**：只随 Chat 或 Conversation 被删除（或显式截断）而消失。
 - **原始 Telegram Update**：也保留在库里，不随保留窗口清理。
+- **支出账本**（`cost_entries`，即费用页）：永久保存，Chat 被删除也不动；它关联的 Invocation 仍按时清理，之后这些链接显示为不可用。
 - Chat 配置、辞典词条、Memo 条目正文（除到期）、API key 与已配对客户端：都是身份性或用户数据，只有显式删除才消失。
 
 ## 备份里的图片
