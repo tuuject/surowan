@@ -72,10 +72,6 @@ export async function openFixtures(loaded: LoadedConfig, directory: string): Pro
     seedAdminChatRun(store);
   }
   seedAdminWarnings(store.orm);
-  // The Costs page's chart reads the last 30 days; the shared fixture's ledger rows are months old.
-  if (docs === null) {
-    seedRecentCosts(store.orm);
-  }
   if (docs !== null) {
     // Docs screenshots get the same rows in the documentation language (after
     // the bulk rows exist, so their senders are localized too) on a healthy
@@ -92,6 +88,9 @@ export async function openFixtures(loaded: LoadedConfig, directory: string): Pro
       seedDocsRuns(store, docs);
     }
   }
+  // The Costs page's chart reads the last 30 days; the shared fixture's ledger rows are months old.
+  // A localized instance gets them too, after localization, so their Chat snapshots carry its titles.
+  seedRecentCosts(store.orm);
   // The Discord screenshot and QA runs add the stored side of a Discord section (see `server-discord.ts`).
   if (discordFixtureRequested()) {
     await seedDiscordRows(store);

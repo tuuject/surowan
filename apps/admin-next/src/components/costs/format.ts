@@ -1,14 +1,15 @@
 import type { CostSummary } from '@/lib/api/costs.ts';
 import i18n from '@/lib/i18n';
+import { formatUsdIn } from './usd';
 
-/**
- * A sum of USD charges. Cents once it reaches a dollar; below that four
- * decimals, because a quiet day costs fractions of a cent and `$0.00` would
- * read as "nothing was spent".
- */
+/** A sum of USD charges in the panel language (see `formatUsdIn`); every amount on the Costs page uses it. */
 export function formatUsd(value: number): string {
-  const digits = value !== 0 && Math.abs(value) < 1 ? 4 : 2;
-  return `$${value.toLocaleString(i18n.language, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+  return formatUsdIn(value, i18n.language);
+}
+
+/** Models by name: the summary totals each provider and model pair, but one model through two providers is one model. */
+export function distinctModels(totals: CostSummary['by_model']): number {
+  return new Set(totals.map((total) => total.model)).size;
 }
 
 /** Axis ticks in one precision for the whole axis, so `$0.05` never sits beside `$0.1`. */

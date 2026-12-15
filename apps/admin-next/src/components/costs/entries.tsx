@@ -19,7 +19,7 @@ import {
 import { AppLink } from '@/components/router-links';
 import type { Page } from '@/lib/api/core.ts';
 import { COST_ROLES, type CostEntry, type CostPage } from '@/lib/api/costs.ts';
-import { formatCost, formatNumber, roleLabel } from '@/lib/format';
+import { formatNumber, roleLabel } from '@/lib/format';
 import { HOST_KINDS, hostName } from '@/lib/host';
 import { chatQuery, optionalQuery, useListQuery } from '@/lib/list-query';
 import { costsQuery } from '@/lib/queries';
@@ -106,6 +106,7 @@ export function CostEntries(): ReactElement {
     }),
     [role, host, chat, model],
   );
+  const filtered = Object.values(filters).some((value) => value !== undefined);
 
   const columns: readonly ColumnSpec<CostEntry>[] = [
     {
@@ -183,7 +184,7 @@ export function CostEntries(): ReactElement {
       title: t('pages.costs.columns.cost'),
       align: 'right',
       width: 96,
-      render: (row) => <span className={css({ fontVariantNumeric: 'tabular-nums' })}>{formatCost(row.cost)}</span>,
+      render: (row) => <span className={css({ fontVariantNumeric: 'tabular-nums' })}>{formatUsd(row.cost)}</span>,
     },
     {
       key: 'related',
@@ -253,7 +254,7 @@ export function CostEntries(): ReactElement {
             rowKey={(row) => row.id}
             loading={loading}
             minWidth={1000}
-            emptyText={t('pages.costs.noEntries')}
+            emptyText={filtered ? t('pages.costs.noMatches') : t('pages.costs.noEntries')}
           />
         )}
       />

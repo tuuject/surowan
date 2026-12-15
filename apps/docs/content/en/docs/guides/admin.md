@@ -139,11 +139,11 @@ The **Tool sessions** list and detail refresh on their own: **Auto refresh** is 
 
 ## 11. Costs: spending details and trends
 
-The **Costs** page (Monitor group) adds up what the bot spends. The top half switches between **24 hours / 7 days / 14 days / 30 days** and shows the total spent in that window, the number of charges, an hourly or daily trend chart, and breakdowns by purpose and by model. Buckets are cut at the top of the hour and at midnight in your browser's timezone, and the last one is the hour or day still in progress. The bottom half lists every charge, newest first, with filters for purpose, model and chat and the total of whatever the filters match.
+The **Costs** page (Monitor group) adds up what the bot spends. The top half switches between **24 hours / 7 days / 14 days / 30 days** and shows the total spent in that window, the number of charges, the day or hour with the highest spend, an hourly or daily trend chart, and breakdowns by purpose and by model. Buckets are cut at the top of the hour and at midnight in your browser's timezone, and the last one is the hour or day still in progress. The bottom half lists every charge, newest first, with filters for purpose, model and chat and the total of whatever the filters match; when the filters match nothing, the list says so instead of claiming no charges were recorded.
 
 A charge is booked the moment the money is spent: agent, vision, tool-model, diagnostic and mouthpiece model calls, entry gate requests, tool session replays, and every image generation attempt whose provider reported a price. Amounts are in US dollars at the model's configured price at that time (for images, the provider's quote), so changing a price later does not rewrite booked charges, and a call priced at zero books nothing.
 
-The details are kept for good: `retention.online_days` never removes them. The tool sessions they link to keep their own retention, so once a session is purged its charge stays in the list and the chart, and only the link to the session turns grey and stops opening. The same happens when an image generation record is deleted. Spending from before this feature shipped was never recorded.
+The details are kept for good: `retention.online_days` never removes them. The tool sessions they link to keep their own retention, and deleting a chat's data removes its sessions too; once a session is gone its charge stays in the list and the chart, and only the link to the session turns grey and stops opening. The same happens when an image generation record is deleted. Spending from before this feature shipped was never recorded.
 
 ## 12. Panel languages and preferences
 

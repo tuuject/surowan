@@ -8,7 +8,7 @@ export type CostSource = 'model_call' | 'decision' | 'replay' | 'image_attempt';
  * The permanent spending ledger (migration 075). Rows are written by
  * `src/store/cost-ledger.ts` and are never purged, so no column references
  * another table: the invocation, image generation and Chat columns are values,
- * the Chat columns a snapshot from settle time.
+ * the Chat columns a snapshot from settle time (a replay's from its start).
  */
 export const costEntries = sqliteTable(
   'cost_entries',

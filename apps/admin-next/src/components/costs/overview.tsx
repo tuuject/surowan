@@ -12,7 +12,7 @@ import { errorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/format';
 import { costSummaryQuery } from '@/lib/queries';
 import { ModelBreakdown, RoleBreakdown } from './breakdown';
-import { bucketLabels, browserTimeZone, formatUsd, summarySpan } from './format';
+import { bucketLabels, browserTimeZone, distinctModels, formatUsd, summarySpan } from './format';
 import { SpendChart } from './spend-chart';
 
 const CHART_HEIGHT = 260;
@@ -71,9 +71,9 @@ function StatTiles({ summary, loading }: { readonly summary: CostSummary | undef
         loading={loading}
       />
       <StatTile
-        label={t('pages.costs.statCalls')}
+        label={t('pages.costs.statCharges')}
         value={summary === undefined ? '—' : formatNumber(summary.entry_count)}
-        hint={summary === undefined ? '—' : t('pages.costs.modelCount', { count: summary.by_model.length })}
+        hint={summary === undefined ? '—' : t('pages.costs.modelCount', { count: distinctModels(summary.by_model) })}
         loading={loading}
       />
       <StatTile

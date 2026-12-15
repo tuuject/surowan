@@ -6,6 +6,7 @@ import {
   createOpenRouterAdapter,
   type ImageConfigSnapshot,
   type ImageCore,
+  type ImageCoreOptions,
   type ImageProviderAdapter,
   ImageStore,
   imageSchema,
@@ -60,8 +61,8 @@ export type ImageServiceOptions = {
    * call starts and before each snapshot write; absent means never recorded.
    */
   recordPayloads?: () => boolean;
-  /** Copies a finished attempt's reported charge into the spending ledger; see `ImageCoreOptions`. */
-  attemptSettled?: (attemptId: string) => void;
+  /** Copies a finished attempt's reported charge into the spending ledger; synchronous, see `ImageCoreOptions`. */
+  attemptSettled?: NonNullable<ImageCoreOptions['attemptSettled']>;
 };
 
 /** The host's SQLite handle the image core borrows; the host keeps its lifecycle. */

@@ -137,7 +137,7 @@ The cost routes read the permanent spending ledger (`cost_entries`). A charge is
 - `source` is what was billed: `model_call`, `decision`, `replay` or `image_attempt`. `role` is the purpose: a model call's role (`agent`, `vision_chat`, `vision_sticker`, `tool`, `doctor`, `mouthpiece`), or `decision`, `replay`, `image_generation`. The `role` filter accepts exactly these values; anything else is `400 invalid_role`.
 - `cost` is in US dollars, computed when the charge settled from the model's configured price (for images, the price the provider reported). Changing a price later does not rewrite the ledger. Only costs above zero are booked.
 - `invocation.available` is `true` only while an invocation with the same id and the same creation time still exists: one the retention sweep purged, or whose id a newer row reused, is `false`. `image_generation.available` works the same way and turns `false` once the generation record is deleted. Decisions gate requests and image attempts have no invocation.
-- `chat` is a snapshot taken when the charge was booked, so renaming or deleting the Chat later does not change it. A model call takes it from its invocation and an image attempt from the agent conversation that submitted it; costs with no Chat (diagnostics, mouthpiece drafts, sticker indexing) have `null`. `host` and `chat` filter as on the invocation list, and `model` is an exact match.
+- `chat` is a snapshot taken when the charge was booked, so renaming or deleting the Chat later does not change it. A model call takes it from its invocation, a replay from the replayed invocation as it was when the replay started, and an image attempt from the agent conversation that submitted it; costs with no Chat (diagnostics, mouthpiece drafts, sticker indexing) have `null`. `host` and `chat` filter as on the invocation list, and `model` is an exact match.
 - `from`/`to` bound the booking time, inclusive and exclusive. A timestamp without an offset reads in the global timezone; a malformed one is `400 invalid_from` / `invalid_to`, and a `from` not before `to` is `400 invalid_time_range`.
 
 `GET /api/costs/summary?range=24h|7d|14d|30d&timezone=<IANA>` feeds the panel chart. `range` defaults to `7d`; `24h` gives 24 hourly buckets and the others 7, 14 or 30 daily ones. Buckets follow the wall clock of `timezone` (the panel sends the browser's; the global timezone is the default). The last bucket is the current, unfinished hour or day, and a bucket without spending is present with zeros:
@@ -157,7 +157,7 @@ The cost routes read the permanent spending ledger (`cost_entries`). A charge is
 }
 ```
 
-Any other `range` is `400 invalid_range`, and an unknown zone is `400 invalid_timezone`. `by_role` and `by_model` are sorted by cost, highest first.
+Everything counted was booked from `from` up to, but not including, `to` (the moment of the request), so a charge stamped later than the server's clock (one that ran ahead when it settled) is left out for now. Any other `range` is `400 invalid_range`, and an unknown zone is `400 invalid_timezone`. `by_role` and `by_model` are sorted by cost, highest first.
 
 ## Resume a failed run
 

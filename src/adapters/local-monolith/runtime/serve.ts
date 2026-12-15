@@ -129,7 +129,9 @@ export async function startServeServices(session: ServeContext, environment: Ser
     logger: { warn: (message) => logEvent('image_service_warning', { message }) },
     executionEligibility: imageEligible,
     recordPayloads: () => configStore.current().config.developer.record_model_payloads,
-    attemptSettled: (attemptId) => recordImageAttemptCharge(openedStore.orm, attemptId),
+    attemptSettled: (attemptId) => {
+      recordImageAttemptCharge(openedStore.orm, attemptId);
+    },
   });
   state.imageService = imageService;
   try {

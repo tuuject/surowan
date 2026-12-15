@@ -16,7 +16,15 @@ import type {
 } from '../provider.ts';
 import { type Redactor, redactWith } from '../redactor.ts';
 import { generationAttempts, generations } from '../schema.ts';
-import { type ItemOutcome, roundVerdict, type Semaphore, safeOutcome, type WorkerLogger } from './support.ts';
+import { ProviderCallError } from '../openrouter.ts';
+import {
+  type AttemptSettled,
+  type ItemOutcome,
+  roundVerdict,
+  type Semaphore,
+  safeOutcome,
+  type WorkerLogger,
+} from './support.ts';
 
 /**
  * The state one round of execution needs from the worker. `controllers`, `onFinished`,
@@ -34,7 +42,7 @@ export type GenerationExecution = {
   readonly logger: WorkerLogger;
   readonly redactor: Redactor;
   readonly payloadAudit: ProviderPayloadAudit | undefined;
-  readonly attemptSettled: ((attemptId: string) => void) | undefined;
+  readonly attemptSettled: AttemptSettled | undefined;
   readonly controllers: Map<string, AbortController>;
   readonly onFinished: Set<(generationId: string, status: GenerationStatus) => void>;
   readonly mayExecute: (generation: { readonly id: string; readonly actorId: string }) => boolean;
@@ -193,6 +201,9 @@ async function executeItem(
   }
 > {
   const snapshot = row.snapshot;
+  // What the provider reported for a call it answered. Its answer may still be
+  // unusable, but the call was billed, so a failed attempt keeps these too.
+  let reported: Pick<ProviderImage, 'providerRequestId' | 'usage'> = { providerRequestId: null, usage: null };
   try {
     const references = snapshot.imageAssets.map((asset) => {
       const { bytes } = deps.images.readContent(asset.id);
@@ -215,6 +226,7 @@ async function executeItem(
       signal,
       ...(capture === undefined ? {} : { capture }),
     });
+    reported = { providerRequestId: result.providerRequestId, usage: result.usage };
     const asset = await storeOutput(deps, row, itemIndex, result);
     return {
       status: 'succeeded',
@@ -224,7 +236,10 @@ async function executeItem(
       outputAssetId: asset.id,
     };
   } catch (error) {
-    return { ...safeOutcome(error), providerRequestId: null, usage: null, outputAssetId: null };
+    if (error instanceof ProviderCallError) {
+      reported = { providerRequestId: error.providerRequestId, usage: error.usage };
+    }
+    return { ...safeOutcome(error), ...reported, outputAssetId: null };
   }
 }
 

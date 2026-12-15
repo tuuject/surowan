@@ -114,11 +114,24 @@ export type ProviderCallKind = 'http' | 'interrupted' | 'protocol';
 
 export class ProviderCallError extends AppError {
   readonly kind: ProviderCallKind;
+  /**
+   * What an answered but unusable response still reported. The vendor bills
+   * the call regardless, so the attempt records them like a successful one.
+   */
+  readonly providerRequestId: string | null;
+  readonly usage: Record<string, number> | null;
 
-  constructor(kind: ProviderCallKind, code: string, message: string) {
+  constructor(
+    kind: ProviderCallKind,
+    code: string,
+    message: string,
+    reported: Pick<ProviderImage, 'providerRequestId' | 'usage'> = { providerRequestId: null, usage: null },
+  ) {
     super(code, message, kind === 'interrupted' ? 'interrupted' : 'provider');
     this.name = 'ProviderCallError';
     this.kind = kind;
+    this.providerRequestId = reported.providerRequestId;
+    this.usage = reported.usage;
   }
 }
 
@@ -190,20 +203,17 @@ export function createOpenRouterAdapter(options: {
     const data = Array.isArray(record.data) ? record.data : [];
     const first =
       data.length > 0 && typeof data[0] === 'object' && data[0] !== null ? (data[0] as Record<string, unknown>) : null;
-    const base64 = first !== null && typeof first.b64_json === 'string' ? first.b64_json : null;
-    if (base64 === null || base64.length === 0) {
-      throw new ProviderCallError('protocol', 'provider_protocol_error', '上游响应缺少图像数据');
-    }
-    const mediaType = first !== null && typeof first.media_type === 'string' ? first.media_type : null;
     const headerRequestId = response.headers.get('x-request-id') ?? response.headers.get('x-openrouter-request-id');
     const bodyRequestId = typeof record.id === 'string' ? record.id : null;
+    // Read before the image check: an answer without an image may still have been billed.
+    const reported = { providerRequestId: headerRequestId ?? bodyRequestId, usage: numericUsage(record.usage) };
+    const base64 = first !== null && typeof first.b64_json === 'string' ? first.b64_json : null;
+    if (base64 === null || base64.length === 0) {
+      throw new ProviderCallError('protocol', 'provider_protocol_error', '上游响应缺少图像数据', reported);
+    }
+    const mediaType = first !== null && typeof first.media_type === 'string' ? first.media_type : null;
 
-    return {
-      base64,
-      mediaType,
-      providerRequestId: headerRequestId ?? bodyRequestId,
-      usage: numericUsage(record.usage),
-    };
+    return { base64, mediaType, ...reported };
   }
 
   return { id: ADAPTER_ID, generate, endpoint, adapterVersion: ADAPTER_VERSION };

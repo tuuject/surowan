@@ -137,7 +137,7 @@ Telegram 的字节留在服务器上，调用方只能点出快照授权的那�
 - `source` 是被计费的记录：`model_call`、`decision`、`replay`、`image_attempt`。`role` 是用途：模型调用的角色（`agent`、`vision_chat`、`vision_sticker`、`tool`、`doctor`、`mouthpiece`），或 `decision`、`replay`、`image_generation`。`role` 过滤只认这些值，其他是 `400 invalid_role`。
 - `cost` 单位是美元，是计费那一刻按模型配置的价格（生图则是服务商报的价）算出来的，之后改价格不会回改账本。只有大于 0 的费用入账。
 - `invocation.available` 只有在同一 ID、同一创建时间的 Invocation 还存在时才是 `true`；被保留策略清理掉的、或 ID 被新行复用的都是 `false`。`image_generation.available` 同理，生图记录被删后为 `false`。决策门请求没有 Invocation，生图尝试也没有。
-- `chat` 是入账时的快照（Chat 后来改名或被删都不影响），模型调用来自它的 Invocation，生图来自提交它的 Agent 会话；诊断、代笔、Sticker 索引之类没有 Chat 的费用为 `null`。`host`/`chat` 过滤规则和 Invocation 列表一样，`model` 是精确匹配。
+- `chat` 是入账时的快照（Chat 后来改名或被删都不影响），模型调用来自它的 Invocation，重放来自重放开始时的源 Invocation，生图来自提交它的 Agent 会话；诊断、代笔、Sticker 索引之类没有 Chat 的费用为 `null`。`host`/`chat` 过滤规则和 Invocation 列表一样，`model` 是精确匹配。
 - `from`/`to` 是入账时间的闭开区间，不带时区的时间戳按全局时区解析，格式错误分别是 `400 invalid_from` / `invalid_to`，`from` 不早于 `to` 是 `400 invalid_time_range`。
 
 `GET /api/costs/summary?range=24h|7d|14d|30d&timezone=<IANA>` 是面板图表的数据。`range` 默认 `7d`；`24h` 按小时分 24 桶，其余按天分 7、14、30 桶。分桶按 `timezone` 的墙上时间切（面板传浏览器时区，缺省用全局时区），最后一桶是当前还没过完的小时或日，没有费用的桶也在，值为 0：
@@ -157,7 +157,7 @@ Telegram 的字节留在服务器上，调用方只能点出快照授权的那�
 }
 ```
 
-`range` 取其他值是 `400 invalid_range`，不认识的时区是 `400 invalid_timezone`。`by_role` 与 `by_model` 都按费用从高到低排列。
+统计范围是 `from` 起、`to`（即请求时刻）止，不含 `to`：入账时间晚于服务器当前时间的明细（比如入账时时钟偏快）暂不计入。`range` 取其他值是 `400 invalid_range`，不认识的时区是 `400 invalid_timezone`。`by_role` 与 `by_model` 都按费用从高到低排列。
 
 ## 续跑一次失败的运行
 

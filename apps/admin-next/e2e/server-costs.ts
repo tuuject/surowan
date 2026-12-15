@@ -37,11 +37,16 @@ const PROFILES = [
   { role: 'decision', provider: null, model: 'typesafe/jev-1.14', cost: 0.0004, input: 1_300, output: null },
 ] as const;
 
+/**
+ * A 31-bit linear congruential sequence in exact integer arithmetic:
+ * `Math.imul` keeps the low 32 bits of the product, so nothing passes
+ * `Number.MAX_SAFE_INTEGER` and rounds.
+ */
 function sequence(seed: number): () => number {
   let state = seed;
   return () => {
-    state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
-    return state / 2_147_483_648;
+    state = (Math.imul(state, 1_103_515_245) + 12_345) & 0x7fff_ffff;
+    return state / 0x8000_0000;
   };
 }
 
@@ -84,16 +89,19 @@ export function seedRecentCosts(orm: Orm, now = new Date()): void {
     });
   };
   // Thirty days of traffic with a weekly rhythm and a quiet stretch of UTC night hours.
+  // Every slot draws the same four numbers, kept or not, so the amounts of later
+  // slots do not depend on which hours the boot time makes quiet.
   for (let hoursAgo = 30 * 24 - 1; hoursAgo >= 0; hoursAgo -= 1) {
     const at = now.getTime() - hoursAgo * HOUR_MS - Math.floor(random() * 50) * 60_000;
+    const roll = random();
+    const profile = PROFILES[Math.floor(random() * PROFILES.length)] ?? PROFILES[0];
+    const scale = 0.5 + random() * 2;
     const hour = new Date(at).getUTCHours();
     const day = Math.floor(hoursAgo / 24);
     const activity = (hour >= 17 && hour <= 22 ? 0.15 : 0.7) * (day % 7 === 5 || day % 7 === 6 ? 0.6 : 1.1);
-    if (random() > activity) {
-      continue;
+    if (roll <= activity) {
+      push(at, profile, hoursAgo, scale);
     }
-    const profile = PROFILES[Math.floor(random() * PROFILES.length)] ?? PROFILES[0];
-    push(at, profile, hoursAgo, 0.5 + random() * 2);
   }
   // A replay the operator ran yesterday, and an image attempt from last week.
   const replayAt = now.getTime() - 26 * HOUR_MS;

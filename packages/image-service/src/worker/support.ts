@@ -40,6 +40,14 @@ export class Semaphore {
 
 export type WorkerLogger = { warn: (message: string) => void } | null;
 
+/**
+ * The host's synchronous hook for a settled attempt. It returns `undefined`
+ * rather than `void` because any function, an async one included, fits a
+ * `void` return; a promise does not fit `undefined`, so work that would land
+ * after the surrounding transaction has committed fails to compile.
+ */
+export type AttemptSettled = (attemptId: string) => undefined;
+
 export type GenerationWorkerDeps = {
   db: ImageDatabase;
   config: ImageConfigHandle;
@@ -53,12 +61,8 @@ export type GenerationWorkerDeps = {
   redactor: Redactor;
   /** Debug snapshots of provider exchanges; absent means they are never recorded. */
   payloadAudit?: ProviderPayloadAudit;
-  /**
-   * Called with an attempt's id once its row holds its final status and usage,
-   * inside the transaction that wrote them; the host copies any reported
-   * charge into its own ledger. Absent means nothing is notified.
-   */
-  attemptSettled?: (attemptId: string) => void;
+  /** See `ImageCoreOptions.attemptSettled`. */
+  attemptSettled?: AttemptSettled;
   /**
    * Whether this process may execute one generation at all. The host supplies
    * it when it serves only part of the hosts that share the database, so a

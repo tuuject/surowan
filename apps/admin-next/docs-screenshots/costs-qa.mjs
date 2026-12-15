@@ -1,12 +1,13 @@
 /**
  * Local Costs-page acceptance captures, not browser tests or published docs shots.
  * Photographs the page against the real mock server (`pnpm run admin:dev:mock`):
- * each chart range, the list's purged and deleted record links with the
- * tooltip open, and the desktop sidebar. Pass the mock's two loopback URLs; a
+ * each chart range, the chart tooltip, the list's purged and deleted record
+ * links with the tooltip open, a filter that matches nothing, and the desktop
+ * sidebar. Pass the mock's two loopback URLs (it prints both); a
  * `before` run against a baseline checkout only takes the sidebar, since the
  * page itself does not exist there. Same scene names pair `before/` with `after/`.
  *
- *   node docs-screenshots/costs-qa.mjs after http://127.0.0.1:5173 http://127.0.0.1:<fixture> [out] [zh-CN]
+ *   node docs-screenshots/costs-qa.mjs after http://127.0.0.1:5273 http://127.0.0.1:<fixture> [out] [zh-CN]
  */
 import { strict as assert } from 'node:assert';
 import { mkdir } from 'node:fs/promises';
@@ -41,19 +42,46 @@ async function signIn(page) {
   await expect(page.getByRole('main')).toBeVisible();
 }
 
-/** Waits for the route, the theme and the fonts, and for every summary/list request to answer. */
+/** The first response to one API path whose query carries `params` (null values match anything), parsed. */
+async function answer(page, pathname, params) {
+  const response = await page.waitForResponse((candidate) => {
+    const url = new URL(candidate.url());
+    return (
+      url.pathname === pathname &&
+      Object.entries(params).every(([key, value]) => value === null || url.searchParams.get(key) === value)
+    );
+  });
+  assert(response.ok(), `${pathname} answered HTTP ${response.status()}`);
+  return response.json();
+}
+
+/**
+ * Waits for the route, the theme and the fonts. A Costs route also waits for
+ * the page's own summary and list responses and returns them, so the steps
+ * below aim at what is on screen. The waits run in one `Promise.all` with the
+ * navigation: a step that throws first leaves no rejection unhandled.
+ */
 async function open(page, path, colorScheme) {
-  const settled = path.startsWith('/costs')
-    ? page.waitForResponse((response) => new URL(response.url()).pathname === '/api/costs/summary')
-    : Promise.resolve();
-  await page.goto(path);
-  await expect(page.locator('[data-route-error]')).toHaveCount(0);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
-  await settled;
+  const route = new URL(path, baseURL).searchParams;
+  const costs = path.startsWith('/costs')
+    ? Promise.all([
+        answer(page, '/api/costs/summary', { range: route.get('range') ?? '7d' }),
+        answer(page, '/api/costs', { role: route.get('role'), model: route.get('model') }),
+      ])
+    : null;
+  const [responses] = await Promise.all([
+    costs,
+    (async () => {
+      await page.goto(path);
+      await expect(page.locator('[data-route-error]')).toHaveCount(0);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+    })(),
+  ]);
   await page.waitForLoadState('networkidle');
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
+  return responses === null ? null : { summary: responses[0], list: responses[1] };
 }
 
 const root = join(output, phase);
@@ -102,30 +130,40 @@ try {
         await context.close();
         continue;
       }
-      for (const range of ['7d', '24h', '30d']) {
+      for (const range of ['7d', '24h', '14d', '30d']) {
         await open(page, range === '7d' ? '/costs' : `/costs?range=${range}`, colorScheme);
         await shot(`page-${range}`, page, { fullPage: true });
       }
-      await open(page, '/costs?range=7d', colorScheme);
+      const { summary } = await open(page, '/costs?range=7d', colorScheme);
       const overview = page.locator('section').first();
       await shot('overview', overview);
-      // The tooltip of the second-to-last day: its spend, calls and purposes.
-      const plot = overview.locator('[role="img"]');
-      const box = await plot.boundingBox();
-      assert(box !== null);
-      await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.6);
-      await expect(overview.locator('.recharts-tooltip-wrapper')).toBeVisible();
+      // The tooltip of the second-to-last day (its spend, charges and purposes): the
+      // pointer goes to the middle of that day's band inside the plot area, which the
+      // grid spans right of the Y axis, and the heading must name that day.
+      const target = summary.series.length - 2;
+      const grid = overview.locator('.recharts-cartesian-grid');
+      await grid.scrollIntoViewIfNeeded();
+      const plot = await grid.boundingBox();
+      assert(plot !== null && target >= 0);
+      const heading = await page.evaluate(
+        ({ start, timeZone, language }) =>
+          new Intl.DateTimeFormat(language, { weekday: 'short', month: 'short', day: 'numeric', timeZone }).format(
+            new Date(start),
+          ),
+        { start: summary.series[target].start, timeZone: summary.timezone, language },
+      );
+      await page.mouse.move(plot.x + (plot.width * (target + 0.5)) / summary.series.length, plot.y + plot.height * 0.6);
+      const tooltip = overview.locator('.recharts-tooltip-wrapper');
+      await expect(tooltip).toBeVisible();
+      await expect(tooltip).toContainText(heading);
       await shot('chart-tooltip', overview);
       await page.mouse.move(0, 0);
       // The oldest agent charges outlived their invocations; image attempts outlived their generations.
       for (const role of ['agent', 'image_generation']) {
-        await open(page, `/costs?role=${role}`, colorScheme);
+        const { list: firstPage } = await open(page, `/costs?role=${role}`, colorScheme);
         const list = page.locator('section').nth(1);
-        const total = await page.evaluate(
-          async (role) => (await (await fetch(`/api/costs?role=${role}&limit=1`)).json()).total,
-          role,
-        );
-        const lastPage = Math.max(1, Math.ceil(total / 25));
+        // The page size is whatever the list itself asked for.
+        const lastPage = Math.max(1, Math.ceil(firstPage.total / firstPage.limit));
         if (lastPage > 1) {
           // Page buttons are named per language ("第 8 页"); their text is the bare number.
           await list
@@ -141,6 +179,11 @@ try {
         await expect(page.getByRole('tooltip')).toBeVisible();
         await shot(`gone-${role}`, page);
       }
+      // Filters that match nothing say so, rather than claiming nothing was ever charged.
+      await page.mouse.move(0, 0);
+      const { list: unmatched } = await open(page, '/costs?model=no-such-model', colorScheme);
+      assert.equal(unmatched.total, 0);
+      await shot('empty-filtered', page.locator('section').nth(1));
       await context.close();
     }
   }

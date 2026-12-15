@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { TechText } from '@/components/business';
 import type { CostModelTotal, CostRoleTotal } from '@/lib/api/costs.ts';
 import { roleLabel } from '@/lib/format';
-import { formatUsd } from './format';
+import { distinctModels, formatUsd } from './format';
 
 /** Model rows past this fold into one "other models" row, so a long tail never outgrows the chart beside it. */
 const MODEL_ROWS = 6;
@@ -23,7 +23,7 @@ const bar = css({ height: '100%', borderRadius: 'full', bg: 'primary.600', _dark
 /**
  * Ranked horizontal bars (dataviz "part-to-whole, compare the parts"): one
  * hue, largest first, every bar measured against the largest so they share a
- * baseline. The figure at the end is the row's spend; calls ride the name line.
+ * baseline. The figure at the end is the row's spend; its charge count rides the name line.
  */
 function RankedBars({ rows }: { readonly rows: readonly RankedRow[] }): ReactElement {
   const { t } = useTranslation();
@@ -47,7 +47,7 @@ function RankedBars({ rows }: { readonly rows: readonly RankedRow[] }): ReactEle
               <span className={css({ color: 'text-muted', overflowWrap: 'anywhere' })}>{row.detail}</span>
             )}
             <span className={css({ color: 'text-muted', fontVariantNumeric: 'tabular-nums' })}>
-              {t('pages.costs.calls', { count: row.entries })}
+              {t('pages.costs.charges', { count: row.entries })}
             </span>
           </div>
           <span className={css({ textStyle: 'label', fontVariantNumeric: 'tabular-nums' })}>{formatUsd(row.cost)}</span>
@@ -90,7 +90,7 @@ export function ModelBreakdown({ totals }: { readonly totals: readonly CostModel
   if (rest.length > 0) {
     rows.push({
       key: '\u0000other',
-      name: t('pages.costs.otherModels', { count: rest.length }),
+      name: t('pages.costs.otherModels', { count: distinctModels(rest) }),
       cost: rest.reduce((sum, total) => sum + total.cost, 0),
       entries: rest.reduce((sum, total) => sum + total.entries, 0),
     });

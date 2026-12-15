@@ -62,7 +62,7 @@ function SpendTooltip({
     >
       <p className={css({ textStyle: 'label' })}>{heading(datum.start)}</p>
       <div className={css({ display: 'flex', justifyContent: 'space-between', gap: '4' })}>
-        <span className={css({ color: 'text-muted' })}>{t('pages.costs.calls', { count: datum.entries })}</span>
+        <span className={css({ color: 'text-muted' })}>{t('pages.costs.charges', { count: datum.entries })}</span>
         <span className={valueText}>{formatUsd(datum.cost)}</span>
       </div>
       {roles.length === 0 ? null : (
@@ -88,8 +88,8 @@ function SpendTooltip({
 
 /**
  * Spend per bucket as columns from one baseline. Columns cap at 24px and keep
- * a 4px rounded top; the tooltip names the bucket, its spend, its charged
- * calls and the purposes it went to.
+ * a 4px rounded top; the tooltip names the bucket, its spend, its number of
+ * charges and the purposes it went to.
  */
 export function SpendChart({ summary, height = 260 }: { readonly summary: CostSummary; readonly height?: number }) {
   const { t } = useTranslation();

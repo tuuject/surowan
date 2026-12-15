@@ -12,13 +12,15 @@ export const costs = {
     '30d': '30 days',
   },
   statTotal: 'Total spend',
-  statCalls: 'Charged calls',
-  statPeakDay: 'Busiest day',
-  statPeakHour: 'Busiest hour',
+  /** Ledger entries, not model calls: a replay of several model rounds is one charge. */
+  statCharges: 'Charges',
+  /** The bucket with the highest spend, not the most charges. */
+  statPeakDay: 'Highest-spend day',
+  statPeakHour: 'Highest-spend hour',
   modelCount_one: '{{count, number}} model',
   modelCount_other: '{{count, number}} models',
-  calls_one: '{{count, number}} call',
-  calls_other: '{{count, number}} calls',
+  charges_one: '{{count, number}} charge',
+  charges_other: '{{count, number}} charges',
   otherModels_one: '{{count, number}} other model',
   otherModels_other: '{{count, number}} other models',
   noSpend: 'No spend in this range',
@@ -45,8 +47,11 @@ export const costs = {
   relatedImage: 'Image generation',
   purged: 'Purged',
   deleted: 'Deleted',
-  invocationPurged: 'The retention policy removed this tool session. Its charge stays in the ledger.',
+  /** The list cannot tell retention from a deleted Chat; both remove the session. */
+  invocationPurged:
+    "This tool session was removed, by the retention policy or because its chat's data was deleted. Its charge stays in the ledger.",
   imageDeleted: 'This image generation was deleted. Its charge stays in the ledger.',
   filteredTotal: 'Total {{value}}',
   noEntries: 'No charges recorded yet',
+  noMatches: 'No charges match these filters',
 };
