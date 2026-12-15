@@ -213,6 +213,9 @@ export const PANEL_ONLY_FLAGS: readonly FlagName[] = [
   'before',
   'scope',
   'sticker-set',
+  'role',
+  'range',
+  'timezone',
 ];
 
 function rejectPanelFlags(flags: StringFlags): void {

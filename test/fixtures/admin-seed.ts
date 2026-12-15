@@ -6,6 +6,7 @@ import {
   seedAdminGroupMemories,
 } from './admin-seed-context.ts';
 import { seedAdminConversation, seedAdminMessages, seedAdminStickers } from './admin-seed-conversation.ts';
+import { seedAdminCosts } from './admin-seed-costs.ts';
 import { T } from './admin-seed-data.ts';
 import {
   seedAdminBuckets,
@@ -27,7 +28,8 @@ import {
  * - messages with revisions and media, sticker sets/analyses, a pending
  *   alarm, active + expired memories, a conversation context with messages
  *   (one payload above the admin preview cap, so the truncated marker shows)
- *   and a capability ref, and daily usage rows.
+ *   and a capability ref, daily usage rows, and spending ledger rows with
+ *   live and purged links.
  *
  * All row IDs are deterministic bigints so tests can assert on them. Do not
  * wire this into any production code path.
@@ -64,6 +66,7 @@ export function seedAdminFixture(store: SqliteStore): AdminSeedResult {
   const groupMemoryId = seedAdminGroupMemories(orm);
   seedAdminContexts(orm);
   seedAdminDailyUsage(orm);
+  seedAdminCosts(orm);
 
   return {
     chatId: T.chat,

@@ -17,6 +17,8 @@
 | `surowan_context_message_image` | read | Context 消息图片；`asset_id` 是字符串 |
 | `surowan_overview` | read | 总览 |
 | `surowan_usage` | read | 用量序列 |
+| `surowan_cost_list` | read | 永久支出账本明细，新的在前，支持 role/model/host/chat/from/to，带匹配行合计 `total_cost`；`invocation.available: false` 表示关联运行已被保留策略清理 |
+| `surowan_cost_summary` | read | 最近 24h、7d、14d 或 30d（`range`）的支出分桶（`timezone` 决定按哪个时区切小时/日）与按用途、模型的分项 |
 | `surowan_context_list` / `surowan_context_show` | read | Conversation Context |
 | `surowan_message_list` / `surowan_message_show` | read | 消息与 Revision；`host` 缺省 `telegram`，`host: "discord"` 列 Discord，行里的 `telegram_*` 字段只对 Telegram 有值，Discord 用 `message_no` / `discord_message_id` / `host_chat_id`（ID 一律字符串） |
 | `surowan_sticker_list` | read | Sticker 索引 |

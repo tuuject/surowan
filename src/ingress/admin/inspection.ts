@@ -15,6 +15,7 @@ import { REPLAY_BODY_MAX_BYTES, SECURITY_HEADERS, json, listQuery, readJsonObjec
 import { AdminQueryError, parseId } from './audit/shared.ts';
 import { getConversationContext, listConversationContexts } from './audit/conversations.ts';
 import { getInvocation } from './audit/invocation-detail.ts';
+import { costSummary, listCosts, parseCostSummaryQuery } from './audit/costs.ts';
 import { listInvocations } from './audit/invocations.ts';
 import { getMessage, listMessages } from './audit/messages.ts';
 import { overview, usage } from './audit/overview.ts';
@@ -289,6 +290,12 @@ export function createInspectionAdminHandler(deps: InspectionAdminDeps) {
         return json({ error: 'invalid_days', message: 'days must be an integer between 1 and 90' }, 400);
       }
       return json(usage(store.orm, days));
+    }
+    if (route === 'costs') {
+      return json(listCosts(store.orm, { ...query, role: url.searchParams.get('role') }, configStore.current().config));
+    }
+    if (route === 'costs/summary') {
+      return json(costSummary(store.orm, parseCostSummaryQuery(url, configStore.current().config)));
     }
     if (route === 'invocations') {
       return json(redactInspection(listInvocations(store.orm, query, configStore.current().config), secrets, token));

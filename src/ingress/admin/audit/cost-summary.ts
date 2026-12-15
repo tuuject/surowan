@@ -1,0 +1,222 @@
+import { sql } from 'drizzle-orm';
+import type { RawConfig } from '../../../platform/config/index.ts';
+import type { Orm } from '../../../store/store.ts';
+import { AdminQueryError, optionalFilter } from './shared.ts';
+
+/**
+ * The spending chart: the ledger over the last 24 hours (hourly buckets) or
+ * the last 7, 14 or 30 days (daily buckets), with totals by role and model.
+ * Buckets follow the wall clock of the requested IANA timezone (the panel
+ * sends the browser's; anything else gets the global timezone): the last
+ * bucket is the current, still running hour or day, and the first starts that
+ * many buckets earlier. Every bucket is present, empty ones as zero, so the
+ * series can be drawn as is.
+ */
+
+const RANGES = {
+  '24h': { bucket: 'hour', count: 24 },
+  '7d': { bucket: 'day', count: 7 },
+  '14d': { bucket: 'day', count: 14 },
+  '30d': { bucket: 'day', count: 30 },
+} as const;
+
+export type CostRange = keyof typeof RANGES;
+
+export interface CostSummaryQuery {
+  readonly range: CostRange;
+  readonly timezone: string;
+}
+
+const MAX_TIMEZONE_LENGTH = 64;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+export function parseCostSummaryQuery(url: URL, config: RawConfig): CostSummaryQuery {
+  const range = optionalFilter(url.searchParams.get('range')) ?? '7d';
+  if (!Object.hasOwn(RANGES, range)) {
+    throw new AdminQueryError('invalid_range', `range must be one of ${Object.keys(RANGES).join(', ')}`);
+  }
+  const timezone = optionalFilter(url.searchParams.get('timezone')) ?? config.timezone;
+  if (timezone.length > MAX_TIMEZONE_LENGTH || !isTimeZone(timezone)) {
+    throw new AdminQueryError('invalid_timezone', 'timezone must be an IANA timezone name');
+  }
+  return { range: range as CostRange, timezone };
+}
+
+function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function costSummary(orm: Orm, query: CostSummaryQuery, now = new Date()) {
+  const { bucket, count } = RANGES[query.range];
+  const starts = bucketStarts(bucket, count, query.timezone, now.getTime()).map((ms) => new Date(ms).toISOString());
+  const from = starts[0] ?? now.toISOString();
+  // A row stamped after now (a clock that was ahead when it settled) belongs to
+  // no bucket yet, so every query stops at `to` as well.
+  const to = now.toISOString();
+  // Rows are assigned to the last bucket whose start they reach; the first
+  // start is the WHERE bound, so only the later ones need a branch.
+  const bucketOf = sql.join(
+    starts.slice(1).map((start, index) => sql`WHEN occurred_at < ${start} THEN ${index}`),
+    sql` `,
+  );
+  const cells = orm.all<{
+    readonly bucket: unknown;
+    readonly role: string;
+    readonly cost: number;
+    readonly n: unknown;
+  }>(
+    sql`SELECT CASE ${bucketOf} ELSE ${starts.length - 1} END AS bucket, role, SUM(cost) AS cost, COUNT(*) AS n
+          FROM cost_entries WHERE occurred_at >= ${from} AND occurred_at < ${to}
+         GROUP BY 1, 2`,
+  );
+  const series = starts.map((start) => ({ start, cost: 0, entries: 0, roles: {} as Record<string, number> }));
+  for (const cell of cells) {
+    const point = series[Number(cell.bucket)];
+    if (point === undefined) {
+      continue;
+    }
+    point.cost += cell.cost;
+    point.entries += Number(cell.n);
+    point.roles[cell.role] = (point.roles[cell.role] ?? 0) + cell.cost;
+  }
+  const byRole = orm
+    .all<{ readonly role: string; readonly cost: number; readonly n: unknown }>(
+      sql`SELECT role, SUM(cost) AS cost, COUNT(*) AS n FROM cost_entries
+           WHERE occurred_at >= ${from} AND occurred_at < ${to} GROUP BY role ORDER BY cost DESC, role`,
+    )
+    .map((row) => ({ role: row.role, cost: row.cost, entries: Number(row.n) }));
+  const byModel = orm
+    .all<{ readonly provider: string | null; readonly model: string; readonly cost: number; readonly n: unknown }>(
+      sql`SELECT provider, model, SUM(cost) AS cost, COUNT(*) AS n FROM cost_entries
+           WHERE occurred_at >= ${from} AND occurred_at < ${to}
+           GROUP BY provider, model ORDER BY cost DESC, model, provider`,
+    )
+    .map((row) => ({ provider: row.provider, model: row.model, cost: row.cost, entries: Number(row.n) }));
+  return {
+    range: query.range,
+    timezone: query.timezone,
+    bucket,
+    from,
+    to,
+    total_cost: byRole.reduce((sum, row) => sum + row.cost, 0),
+    entry_count: byRole.reduce((sum, row) => sum + row.entries, 0),
+    series,
+    by_role: byRole,
+    by_model: byModel,
+  };
+}
+
+/** Bucket starts as UTC milliseconds, oldest first; the last one holds `nowMs`. */
+function bucketStarts(bucket: 'hour' | 'day', count: number, timezone: string, nowMs: number): number[] {
+  if (bucket === 'hour') {
+    // One zone hour at a time, each found from a moment inside it, so a
+    // half-hour shift cannot push the earlier starts off the wall clock.
+    const starts = [hourStart(timezone, nowMs)];
+    while (starts.length < count) {
+      starts.unshift(hourStart(timezone, (starts[0] ?? nowMs) - 1_000));
+    }
+    return starts;
+  }
+  const today = wallClock(timezone, nowMs);
+  // Date.UTC normalizes day underflow across month and year boundaries.
+  return Array.from({ length: count }, (_, index) =>
+    wallToInstant(Date.UTC(today.year, today.month - 1, today.day - (count - 1 - index)), timezone),
+  );
+}
+
+interface WallClock {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+  readonly hour: number;
+  readonly minute: number;
+  readonly second: number;
+}
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function wallClock(timezone: string, ms: number): WallClock {
+  let formatter = formatters.get(timezone);
+  if (formatter === undefined) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    });
+    formatters.set(timezone, formatter);
+  }
+  const parts = Object.fromEntries(formatter.formatToParts(new Date(ms)).map((part) => [part.type, part.value]));
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+    hour: Number(parts.hour),
+    minute: Number(parts.minute),
+    second: Number(parts.second),
+  };
+}
+
+/** The zone's wall clock at `ms`, written as if it were UTC (whole seconds). */
+function wallAt(timezone: string, ms: number): number {
+  const wall = wallClock(timezone, ms);
+  return Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second);
+}
+
+/**
+ * The start of the zone hour that holds `ms`, never after it: the latest
+ * moment whose wall clock reads the top of that hour, so a fall-back that
+ * repeats a whole hour starts it again rather than merging the two. When a
+ * spring-forward jump skips the top of the hour (Lord Howe goes from 02:00 to
+ * 02:30), the hour starts at the jump, its first existing moment. Within three
+ * hours only the offset at `ms` and the one before a shift can apply.
+ */
+function hourStart(timezone: string, ms: number): number {
+  const at = Math.floor(ms / 1_000) * 1_000;
+  const wall = wallClock(timezone, at);
+  const top = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour);
+  const offsetNow = top + (wall.minute * 60 + wall.second) * 1_000 - at;
+  const offsetBefore = wallAt(timezone, at - 3 * HOUR_MS) - (at - 3 * HOUR_MS);
+  const valid = [top - offsetNow, top - offsetBefore].filter(
+    (instant) => instant <= at && wallAt(timezone, instant) === top,
+  );
+  if (valid.length > 0) {
+    return Math.max(...valid);
+  }
+  // The skipped top read on the new offset falls before the jump, on the old one after it.
+  let before = top - offsetNow;
+  let after = Math.min(top - offsetBefore, at);
+  while (after - before > 1_000) {
+    const middle = before + Math.floor((after - before) / 2_000) * 1_000;
+    if (wallAt(timezone, middle) - middle === offsetNow) {
+      after = middle;
+    } else {
+      before = middle;
+    }
+  }
+  return after;
+}
+
+/**
+ * The instant a wall-clock time (written as if it were UTC) names in the zone.
+ * The offsets a day either side are the only two that can apply around one
+ * time; whichever reproduces the wall time wins, the earlier one when a
+ * fall-back repeats it. A wall time a spring-forward jump skips (some zones
+ * skip midnight itself) resolves to the first instant after the gap, so a day
+ * still starts at its first existing moment.
+ */
+function wallToInstant(wallMs: number, timezone: string): number {
+  const candidates = [wallMs - DAY_MS, wallMs + DAY_MS].map((probe) => wallMs - (wallAt(timezone, probe) - probe));
+  const valid = candidates.filter((instant) => wallAt(timezone, instant) === wallMs);
+  return valid.length > 0 ? Math.min(...valid) : Math.max(...candidates);
+}

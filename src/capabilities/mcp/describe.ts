@@ -21,6 +21,7 @@ import {
   toolModelReasoningOption,
   type ToolModelSelection,
 } from '../../platform/tool-model.ts';
+import { recordModelCallCharge } from '../../store/cost-ledger.ts';
 import { modelCalls } from '../../store/schema/index.ts';
 import type { Orm } from '../../store/store.ts';
 
@@ -174,27 +175,30 @@ export async function draftMcpServerDescription(
       readonly cost: number;
     };
   }): void => {
-    dependencies.orm
-      .update(modelCalls)
-      .set({
-        state: fields.state,
-        errorCode: fields.errorCode,
-        errorDetail: fields.errorDetail,
-        durationMs: BigInt(Math.round(performance.now() - startedAt)),
-        ...(fields.usage === undefined
-          ? {}
-          : {
-              inputTokens: BigInt(fields.usage.input),
-              outputTokens: BigInt(fields.usage.output),
-              cacheReadTokens: BigInt(fields.usage.cacheRead),
-              cacheWriteTokens: BigInt(fields.usage.cacheWrite),
-              totalTokens: BigInt(fields.usage.totalTokens),
-              cost: fields.usage.cost,
-            }),
-        finishedAt: new Date().toISOString(),
-      })
-      .where(eq(modelCalls.id, created.id))
-      .run();
+    dependencies.orm.transaction(() => {
+      dependencies.orm
+        .update(modelCalls)
+        .set({
+          state: fields.state,
+          errorCode: fields.errorCode,
+          errorDetail: fields.errorDetail,
+          durationMs: BigInt(Math.round(performance.now() - startedAt)),
+          ...(fields.usage === undefined
+            ? {}
+            : {
+                inputTokens: BigInt(fields.usage.input),
+                outputTokens: BigInt(fields.usage.output),
+                cacheReadTokens: BigInt(fields.usage.cacheRead),
+                cacheWriteTokens: BigInt(fields.usage.cacheWrite),
+                totalTokens: BigInt(fields.usage.totalTokens),
+                cost: fields.usage.cost,
+              }),
+          finishedAt: new Date().toISOString(),
+        })
+        .where(eq(modelCalls.id, created.id))
+        .run();
+      recordModelCallCharge(dependencies.orm, created.id);
+    });
   };
   try {
     const response = await dependencies.models.completeSimple(

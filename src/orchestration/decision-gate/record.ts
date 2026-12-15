@@ -1,5 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import type { DecisionGateMode } from '../../platform/decision-gate.ts';
+import { recordDecisionCharge } from '../../store/cost-ledger.ts';
 import { bucketDecisions } from '../../store/schema/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import type { DecisionRecord } from './types.ts';
@@ -46,23 +47,26 @@ export function settleDecision(
   applied: boolean,
   finishedAt: string,
 ): void {
-  store.orm
-    .update(bucketDecisions)
-    .set({
-      state: record.state,
-      outcome: record.outcome,
-      applied,
-      probability: record.probability,
-      threshold: record.threshold,
-      inputTokens: record.inputTokens,
-      cost: record.cost,
-      durationMs: record.durationMs,
-      errorCode: record.errorCode,
-      errorDetail: record.errorDetail,
-      finishedAt,
-    })
-    .where(eq(bucketDecisions.id, decisionId))
-    .run();
+  store.transaction(() => {
+    store.orm
+      .update(bucketDecisions)
+      .set({
+        state: record.state,
+        outcome: record.outcome,
+        applied,
+        probability: record.probability,
+        threshold: record.threshold,
+        inputTokens: record.inputTokens,
+        cost: record.cost,
+        durationMs: record.durationMs,
+        errorCode: record.errorCode,
+        errorDetail: record.errorDetail,
+        finishedAt,
+      })
+      .where(eq(bucketDecisions.id, decisionId))
+      .run();
+    recordDecisionCharge(store.orm, decisionId);
+  });
 }
 
 /**

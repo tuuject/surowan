@@ -14,6 +14,7 @@ import {
 import type { RuntimeConfiguration } from '../../platform/runtime-config.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import { toolModelReasoningOption } from '../../platform/tool-model.ts';
+import { recordModelCallCharge } from '../../store/cost-ledger.ts';
 import { modelCalls } from '../../store/schema/index.ts';
 import { meteredTokens } from '../../store/sleep.ts';
 import type { BusinessStore } from '../../store/store.ts';
@@ -248,23 +249,26 @@ export async function draftMouthpiece(
   const durationMs = elapsed();
   // A failed call may still have been billed: its usage stays on the row.
   const usage = response?.usage;
-  store.orm
-    .update(modelCalls)
-    .set({
-      state: failure === undefined ? 'success' : 'error',
-      inputTokens: usage === undefined ? null : BigInt(usage.input),
-      outputTokens: usage === undefined ? null : BigInt(usage.output),
-      cacheReadTokens: usage === undefined ? null : BigInt(usage.cacheRead),
-      cacheWriteTokens: usage === undefined ? null : BigInt(usage.cacheWrite),
-      totalTokens: usage === undefined ? null : BigInt(usage.totalTokens),
-      cost: usage?.cost.total ?? null,
-      durationMs: BigInt(durationMs),
-      errorCode: failure?.code ?? null,
-      errorDetail: failure?.message ?? null,
-      finishedAt: new Date().toISOString(),
-    })
-    .where(eq(modelCalls.id, call.id))
-    .run();
+  store.transaction(() => {
+    store.orm
+      .update(modelCalls)
+      .set({
+        state: failure === undefined ? 'success' : 'error',
+        inputTokens: usage === undefined ? null : BigInt(usage.input),
+        outputTokens: usage === undefined ? null : BigInt(usage.output),
+        cacheReadTokens: usage === undefined ? null : BigInt(usage.cacheRead),
+        cacheWriteTokens: usage === undefined ? null : BigInt(usage.cacheWrite),
+        totalTokens: usage === undefined ? null : BigInt(usage.totalTokens),
+        cost: usage?.cost.total ?? null,
+        durationMs: BigInt(durationMs),
+        errorCode: failure?.code ?? null,
+        errorDetail: failure?.message ?? null,
+        finishedAt: new Date().toISOString(),
+      })
+      .where(eq(modelCalls.id, call.id))
+      .run();
+    recordModelCallCharge(store.orm, call.id);
+  });
   if (failure !== undefined) {
     throw new AdminQueryError(failure.code, failure.message, FAILURE_STATUS[failure.code]);
   }

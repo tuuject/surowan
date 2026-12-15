@@ -99,6 +99,7 @@ It deliberately never removes:
 - Group-memory event summaries.
 - The raw updates received from Telegram.
 - Admin accounts, Passkeys, API keys and paired client identities: those only disappear when explicitly revoked.
+- The spending ledger behind the **Costs** page: kept for good. The tool sessions it links to are purged as usual, after which the Costs page shows their links disabled.
 
 Disk usage therefore grows with conversation volume, and `online_days` is not "how long chat history is kept". `backup` runs the same cleanup before it takes its snapshot.
 

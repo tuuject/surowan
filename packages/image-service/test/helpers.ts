@@ -17,6 +17,7 @@ import type { ImageDatabase } from '../src/db.ts';
 import { ImageStore } from '../src/image-store.ts';
 import { createOpenRouterAdapter } from '../src/openrouter.ts';
 import { imageSchema } from '../src/schema.ts';
+import type { AttemptSettled } from '../src/worker/support.ts';
 
 /**
  * Domain DDL for tests only. The authoritative migration SQL lives in the host's
@@ -220,6 +221,7 @@ export type TestCoreOptions = {
   shutdownTimeoutMs?: number;
   /** File path for restart/crash tests; in-memory by default. */
   file?: string;
+  attemptSettled?: AttemptSettled;
 };
 
 /** Opens a domain database (applying the test DDL) without running migrations. */
@@ -242,6 +244,7 @@ export async function createTestCore(options: TestCoreOptions): Promise<TestCore
     concurrency: options.concurrency ?? 2,
     providerTimeoutMs: options.providerTimeoutMs ?? 5000,
     ...(options.shutdownTimeoutMs === undefined ? {} : { shutdownTimeoutMs: options.shutdownTimeoutMs }),
+    ...(options.attemptSettled === undefined ? {} : { attemptSettled: options.attemptSettled }),
     logger: null,
     configStore: config,
   });

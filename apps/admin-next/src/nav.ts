@@ -15,6 +15,7 @@ import type { layout as layoutEn } from '@/locales/en/layout.ts';
 export type NavTo =
   | '/'
   | '/warnings'
+  | '/costs'
   | '/invocations'
   | '/reviews'
   | '/contexts'
@@ -82,6 +83,7 @@ export const NAV_GROUPS: readonly NavGroupDefinition[] = [
     items: [
       { titleKey: 'overview', to: '/' },
       { titleKey: 'warnings', to: '/warnings' },
+      { titleKey: 'costs', to: '/costs' },
     ],
   },
   {

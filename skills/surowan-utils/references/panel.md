@@ -27,6 +27,8 @@ surowan-utils mcp-server list --json            # 出站 MCP Server：状态、�
 surowan-utils image config show --json
 surowan-utils telegram show --json                 # 是否已配置 token（不回显值）与消息批次节拍的 saved/active
 surowan-utils warning list --json
+surowan-utils cost summary --range 7d --json         # 最近 7 天支出：按日分桶、按用途与模型的分项（美元）
+surowan-utils cost list --role agent --limit 20 --json   # 永久支出账本，新的在前，带 total_cost；关联运行被清理后 invocation.available 为 false
 surowan-utils memo list --chat <telegram chat id> --json
 surowan-utils group-memory list --chat <telegram chat id> --json
 surowan-utils group-memory progress --json          # 每个开启群聊记忆的 Chat：lane 游标、待整理条数、退避与最近失败

@@ -6,6 +6,7 @@ import { createGenerationService, type GenerationService } from './generations.t
 import type { ImageStore } from './image-store.ts';
 import type { ImageProviderAdapter, ProviderPayloadAudit } from './provider.ts';
 import { GenerationWorker } from './worker/index.ts';
+import type { AttemptSettled } from './worker/support.ts';
 
 /**
  * The assembled image generation core. It owns prompts, images, generations, the
@@ -29,6 +30,14 @@ export type ImageCoreOptions = {
   executionEligibility?: (generation: { readonly id: string; readonly actorId: string }) => boolean;
   /** Debug snapshots of provider exchanges; absent means they are never recorded. */
   payloadAudit?: ProviderPayloadAudit;
+  /**
+   * Called with an attempt's id once its row holds its final status and usage,
+   * inside the transaction that wrote them; the host copies any reported
+   * charge into its own ledger. Absent means nothing is notified. It must
+   * finish synchronously: the transaction commits as soon as it returns, so
+   * the `undefined` return type rejects an async callback at compile time.
+   */
+  attemptSettled?: AttemptSettled;
 };
 
 export type ImageCore = ReturnType<typeof createImageCore>;
@@ -50,6 +59,7 @@ export function createImageCore(options: ImageCoreOptions) {
     ...(options.shutdownTimeoutMs === undefined ? {} : { shutdownTimeoutMs: options.shutdownTimeoutMs }),
     ...(options.executionEligibility === undefined ? {} : { executionEligibility: options.executionEligibility }),
     ...(options.payloadAudit === undefined ? {} : { payloadAudit: options.payloadAudit }),
+    ...(options.attemptSettled === undefined ? {} : { attemptSettled: options.attemptSettled }),
     logger: options.logger ?? null,
     redactor,
   });

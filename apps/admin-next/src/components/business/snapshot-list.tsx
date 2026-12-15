@@ -232,6 +232,8 @@ export interface SnapshotListProps<T, TQueryKey extends QueryKey = QueryKey> {
    */
   readonly live?: SnapshotLiveOptions;
   readonly renderItems: (items: readonly T[], state: { readonly loading: boolean }) => React.ReactNode;
+  /** Extra footer content beside the pager, read from the page on screen (a list-wide total, say). */
+  readonly footer?: (page: Page<T>) => React.ReactNode;
   readonly actions?: React.ReactNode;
   readonly errorTitle?: string;
   /** Overrides the notice for lists whose arrivals are not new rows. */
@@ -250,6 +252,7 @@ export function SnapshotList<T, TQueryKey extends QueryKey = QueryKey>({
   filters,
   live,
   renderItems,
+  footer,
   actions,
   errorTitle,
   noticeTitle,
@@ -306,7 +309,9 @@ export function SnapshotList<T, TQueryKey extends QueryKey = QueryKey>({
               pageCount={pageCount}
               busy={query.isPlaceholderData}
               onPageChange={onPageChange}
-            />
+            >
+              {footer?.(data)}
+            </ListFooter>
           )}
         </div>
       ) : null}

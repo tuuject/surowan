@@ -69,6 +69,7 @@ export const textZh: CatalogText = {
     invocations: 'Invocation 与续跑',
     messages: '消息与 Context',
     stickers: 'Sticker',
+    costs: '费用',
     runtime: '运行控制',
     providers: 'Provider 与模型',
     prompts: 'Prompt 版本',

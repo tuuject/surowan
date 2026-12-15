@@ -70,6 +70,7 @@ const PAGE_TABLE = [
         commands: ['message list', 'message show', 'context list', 'context show', 'context message image'],
       },
       { id: 'stickers', commands: ['sticker list'] },
+      { id: 'costs', commands: ['cost list', 'cost summary'] },
       { id: 'runtime', commands: ['session cancel', 'wake', 'restart'] },
     ],
   },

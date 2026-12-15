@@ -5,6 +5,7 @@ import type { ContextGcPlan } from '../../context/gc.ts';
 import type { ContextHeader } from '../../context/store/types.ts';
 import { type BudgetScope, policyScopeChatId } from '../../platform/host-profile.ts';
 import { serializeModelRequestForAudit } from '../../platform/models/request-audit.ts';
+import { recordModelCallCharge } from '../../store/cost-ledger.ts';
 import { dailyUsage, modelCalls } from '../../store/schema/index.ts';
 import { type DailyTokenBudget, meteredTokens } from '../../store/sleep.ts';
 import type { RuntimeServices } from './types.ts';
@@ -219,6 +220,7 @@ export function finishModelCall(
       })
       .where(eq(modelCalls.id, callId))
       .run();
+    recordModelCallCharge(services.store.orm, callId);
     services.store.orm
       .insert(dailyUsage)
       .values({

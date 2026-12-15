@@ -1,6 +1,6 @@
 ---
 title: 审计、续跑与导出接口
-description: 读取运行、用量与警告数据，下载媒体，真实续跑一次失败的运行，并弄清 Invocation 查询能过滤什么。
+description: 读取运行、用量、费用与警告数据，下载媒体，真实续跑一次失败的运行，并弄清 Invocation 查询能过滤什么。
 ---
 
 # 审计、续跑与导出接口
@@ -98,6 +98,66 @@ Telegram 的字节留在服务器上，调用方只能点出快照授权的那�
 `GET /api/contexts?chat=` 列出会话 Context，一行一个会话，带保留消息数与活动指针。`GET /api/contexts/:id` 返回保留的消息与模型仍可读取的引用。Context 保存的是 Agent 实际看到的 canonical history（区别于 Chat 的原始聊天记录），按[调优指南](../../guides/tuning.md)里的 GC 规则裁剪。
 
 `GET /api/stickers?set=&state=&search=` 列出 Sticker 视觉索引（`set` 用配置里的别名）。
+
+## 费用
+
+费用接口读的是永久保存的支出账本（`cost_entries`）。每笔费用在它所属的记录写下成本时同步入账：Agent、视觉、工具模型、诊断与代笔的模型调用，入场闸门（Decisions）请求，管理员发起的 Invocation 重放，以及生图服务商报了价的每一次生图尝试。账本不受 `retention.online_days` 清理；它关联的 Invocation 仍按原策略清理，清理后账本行还在，只是链接失效。这个功能上线之前花的钱没有记录。
+
+`GET /api/costs?role=&model=&host=&chat=&from=&to=&limit=&offset=&as_of=` 新的在前、快照分页，比普通分页多一个 `total_cost`，是快照内**所有**匹配行（不只是这一页）的费用合计：
+
+```json
+{
+  "items": [
+    {
+      "id": "812",
+      "occurred_at": "2026-12-15T08:00:02.000Z",
+      "source": "model_call",
+      "role": "agent",
+      "provider": "openai",
+      "model": "gpt-4.1-mini",
+      "input_tokens": 1200,
+      "output_tokens": 80,
+      "cache_read_tokens": 900,
+      "cache_write_tokens": 0,
+      "cost": 0.0016,
+      "invocation": { "id": "4001", "available": false },
+      "image_generation": null,
+      "chat": { "host_kind": "telegram", "telegram_chat_id": "123456789", "room_id": null, "type": "supergroup", "title": "Test Group", "username": null, "message_thread_id": 0 }
+    }
+  ],
+  "total": 1,
+  "limit": 25,
+  "offset": 0,
+  "as_of": "812",
+  "new_count": 0,
+  "total_cost": 0.0016
+}
+```
+
+- `source` 是被计费的记录：`model_call`、`decision`、`replay`、`image_attempt`。`role` 是用途：模型调用的角色（`agent`、`vision_chat`、`vision_sticker`、`tool`、`doctor`、`mouthpiece`），或 `decision`、`replay`、`image_generation`。`role` 过滤只认这些值，其他是 `400 invalid_role`。
+- `cost` 单位是美元，是计费那一刻按模型配置的价格（生图则是服务商报的价）算出来的，之后改价格不会回改账本。只有大于 0 的费用入账。
+- `invocation.available` 只有在同一 ID、同一创建时间的 Invocation 还存在时才是 `true`；被保留策略清理掉的、或 ID 被新行复用的都是 `false`。`image_generation.available` 同理，生图记录被删后为 `false`。决策门请求没有 Invocation，生图尝试也没有。
+- `chat` 是入账时的快照（Chat 后来改名或被删都不影响），模型调用来自它的 Invocation，重放来自重放开始时的源 Invocation，生图来自提交它的 Agent 会话；诊断、代笔、Sticker 索引之类没有 Chat 的费用为 `null`。`host`/`chat` 过滤规则和 Invocation 列表一样，`model` 是精确匹配。
+- `from`/`to` 是入账时间的闭开区间，不带时区的时间戳按全局时区解析，格式错误分别是 `400 invalid_from` / `invalid_to`，`from` 不早于 `to` 是 `400 invalid_time_range`。
+
+`GET /api/costs/summary?range=24h|7d|14d|30d&timezone=<IANA>` 是面板图表的数据。`range` 默认 `7d`；`24h` 按小时分 24 桶，其余按天分 7、14、30 桶。分桶按 `timezone` 的墙上时间切（面板传浏览器时区，缺省用全局时区），最后一桶是当前还没过完的小时或日，没有费用的桶也在，值为 0：
+
+```json
+{
+  "range": "7d",
+  "timezone": "Asia/Shanghai",
+  "bucket": "day",
+  "from": "2026-12-08T16:00:00.000Z",
+  "to": "2026-12-15T10:00:00.000Z",
+  "total_cost": 1.27,
+  "entry_count": 318,
+  "series": [{ "start": "2026-12-08T16:00:00.000Z", "cost": 0.18, "entries": 41, "roles": { "agent": 0.15, "decision": 0.03 } }],
+  "by_role": [{ "role": "agent", "cost": 1.02, "entries": 240 }],
+  "by_model": [{ "provider": "openai", "model": "gpt-4.1-mini", "cost": 0.98, "entries": 230 }]
+}
+```
+
+统计范围是 `from` 起、`to`（即请求时刻）止，不含 `to`：入账时间晚于服务器当前时间的明细（比如入账时时钟偏快）暂不计入。`range` 取其他值是 `400 invalid_range`，不认识的时区是 `400 invalid_timezone`。`by_role` 与 `by_model` 都按费用从高到低排列。
 
 ## 续跑一次失败的运行
 

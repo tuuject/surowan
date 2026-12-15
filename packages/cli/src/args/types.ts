@@ -170,6 +170,9 @@ export interface StringFlags {
   readonly before: string | undefined;
   readonly scope: string | undefined;
   readonly 'sticker-set': string | undefined;
+  readonly role: string | undefined;
+  readonly range: string | undefined;
+  readonly timezone: string | undefined;
   readonly provider: string | undefined;
   readonly model: string | undefined;
   readonly 'thinking-level': string | undefined;

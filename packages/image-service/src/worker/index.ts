@@ -77,6 +77,7 @@ export class GenerationWorker {
       logger: this.logger,
       redactor: this.redactor,
       payloadAudit: deps.payloadAudit,
+      attemptSettled: deps.attemptSettled,
       controllers: this.controllers,
       onFinished: this.onFinished,
       mayExecute: (generation) => this.mayExecute(generation),

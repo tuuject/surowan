@@ -30,6 +30,7 @@ import { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import { WARNING_READ_RETENTION_DAYS as DEFAULT_WARNING_READ_RETENTION_DAYS } from '../../../platform/warning-catalog.ts';
 import { BUILTIN_PLUGINS } from '../../../plugins/builtin.ts';
 import { loadPlugins } from '../../../plugins/plugin.ts';
+import { recordImageAttemptCharge } from '../../../store/cost-ledger.ts';
 import { LongTaskService } from '../../../store/long-tasks/index.ts';
 import { PlaygroundStore } from '../../../store/playground/index.ts';
 import { recordPromptVersionsFromConfig } from '../../../store/prompt-versions.ts';
@@ -128,6 +129,9 @@ export async function startServeServices(session: ServeContext, environment: Ser
     logger: { warn: (message) => logEvent('image_service_warning', { message }) },
     executionEligibility: imageEligible,
     recordPayloads: () => configStore.current().config.developer.record_model_payloads,
+    attemptSettled: (attemptId) => {
+      recordImageAttemptCharge(openedStore.orm, attemptId);
+    },
   });
   state.imageService = imageService;
   try {

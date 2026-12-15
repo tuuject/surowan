@@ -37,6 +37,7 @@ import { fauxRegistry } from '../../../test/helpers.ts';
 import { requestedDocsSeed } from './docs-locale.ts';
 import { localizeAdminSeed, normalizeDocsInstance } from './docs-locale-normalize.ts';
 import { seedDocsChat, seedDocsRuns } from './server-docs.ts';
+import { seedRecentCosts } from './server-costs.ts';
 import { discordFixtureRequested, seedDiscordRows } from './server-discord.ts';
 import {
   nudgeRoomScheduler,
@@ -87,6 +88,9 @@ export async function openFixtures(loaded: LoadedConfig, directory: string): Pro
       seedDocsRuns(store, docs);
     }
   }
+  // The Costs page's chart reads the last 30 days; the shared fixture's ledger rows are months old.
+  // A localized instance gets them too, after localization, so their Chat snapshots carry its titles.
+  seedRecentCosts(store.orm);
   // The Discord screenshot and QA runs add the stored side of a Discord section (see `server-discord.ts`).
   if (discordFixtureRequested()) {
     await seedDiscordRows(store);

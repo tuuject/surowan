@@ -20,6 +20,7 @@ import { invocationGateKey } from '../../platform/invocation-policy.ts';
 import { policyScopeChatId } from '../../platform/host-profile.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import { estimateTextTokens } from '../../platform/token-estimate.ts';
+import { captureReplaySubject, recordReplayCharge } from '../../store/cost-ledger.ts';
 import { applyToolSchemaKeywords } from '../../platform/tool-schema.ts';
 import { RepeatedToolFailure } from '../repeated-tool-failure.ts';
 import { RuntimeToolCallStream } from '../tool-call-stream.ts';
@@ -101,6 +102,8 @@ export async function runReplay(
     throw new deps.error('replay_busy', 'Another replay is running', 429);
   }
   const { source, runtime, stable, scene, registry } = prepareReplay(deps, id, override);
+  // Read in the same synchronous step as the source check, before the first await.
+  const subject = captureReplaySubject(deps.store.orm, id);
   let globalTemplate: string | undefined;
   let groupTemplate: string | undefined;
   try {
@@ -378,6 +381,17 @@ export async function runReplay(
     };
     completionReason = error.code;
   }
+  const finishedAt = new Date();
+  // A replay keeps no model_calls rows, so the ledger is the only record of what it spent.
+  recordReplayCharge(deps.store.orm, {
+    replayId,
+    subject,
+    startedAt: startedAt.toISOString(),
+    finishedAt: finishedAt.toISOString(),
+    provider: model.provider,
+    model: model.id,
+    usage,
+  });
   return redacted({
     version: 2,
     replay_id: replayId,
@@ -395,8 +409,8 @@ export async function runReplay(
       thinking_level: override.thinking_level !== undefined,
     },
     started_at: startedAt.toISOString(),
-    finished_at: new Date().toISOString(),
-    latency_ms: Date.now() - startedAt.getTime(),
+    finished_at: finishedAt.toISOString(),
+    latency_ms: finishedAt.getTime() - startedAt.getTime(),
     completion_reason: completionReason,
     responded: capture.outputs.length > 0,
     send_count: capture.outputs.length,
