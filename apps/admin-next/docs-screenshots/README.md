@@ -256,6 +256,27 @@ node apps/admin-next/docs-screenshots/discord-flows.mjs http://127.0.0.1:5273 ht
   The flows that save a token leave orphaned keychain entries behind (`discord`, `discord-2`, ...); delete
   them from the Keychain page when you keep the mock running.
 
+## Local navigation comparisons
+
+A regrouping or a renamed navigation entry is checked with the sidebar fully
+expanded:
+
+```sh
+E2E_SEED_LOCALE=zh-CN pnpm run admin:dev:mock
+# In a separate terminal, with the two loopback URLs printed by the mock:
+node apps/admin-next/docs-screenshots/nav-qa.mjs before http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-nav-qa
+# Restart the mock on the edited revision and use its newly printed backend port:
+node apps/admin-next/docs-screenshots/nav-qa.mjs after http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-nav-qa
+node apps/admin-next/docs-screenshots/nav-qa.mjs compare /tmp/surowan-nav-qa
+```
+
+Each run opens every group and photographs the desktop sidebar on a 1440 × 2000
+viewport in light and dark, to
+`<output>/<phase>/sidebar-expanded.<theme>.<locale>.png` (default output is
+`surowan-nav-qa` in the system temp directory). Locales default to `zh-CN,en`;
+pass a comma-separated list after the output directory for others. `compare`
+puts each before/after pair side by side under `<output>/compare/`.
+
 ## What the screenshots do not prove
 
 They show the real panel rendering real `AdminServer` data for a fixture
