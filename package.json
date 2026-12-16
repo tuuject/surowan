@@ -31,7 +31,7 @@
     "docs:verify": "node scripts/docs/verify.ts",
     "manual:prepare": "node scripts/manual-prepare.ts",
     "postinstall": "node scripts/git-hooks.ts --postinstall && node scripts/skills-postinstall.ts",
-    "skills:sync": "skills add ./skills -y -a universal claude-code && skills experimental_sync -y --agent claude-code --include .",
+    "skills:sync": "skills add ./skills -y -a universal claude-code && skills sync -y --agent claude-code --include .",
     "hooks:install": "node scripts/git-hooks.ts",
     "lint": "biome lint . && biome format .",
     "lint:fix": "biome lint --write --unsafe . && biome format --write ."
@@ -69,7 +69,7 @@
     "@types/node": "^26.6.5",
     "@types/semver": "^7.8.0",
     "mdast-util-from-markdown": "2.0.3",
-    "skills": "1.7.2",
+    "skills": "1.11.0",
     "typescript": "5.9.3",
     "vitest": "^5.0.3"
   },
