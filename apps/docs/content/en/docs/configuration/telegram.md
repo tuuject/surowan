@@ -66,14 +66,22 @@ Adding or removing a chat is hot: removal immediately rejects that chat's update
 
 ## Participation
 
-`telegram.participation` and `telegram.chats[].participation` narrow "any message that can trigger opens a session" into "active only during scheduled hours":
+`telegram.participation` and `telegram.chats[].participation` restrict when a group participates on its own, and let trigger keywords address the bot by name:
 
 - `active_windows`: local wall-clock windows repeated daily, `HH:MM` to `HH:MM` (the end may be `24:00`); `days` holds ISO weekdays 1–7 and means every day when omitted. A window whose start equals its end is rejected.
-- `trigger_keywords`: a message whose text or caption contains one of them counts as a trigger, case-insensitively.
-- `attention_window_seconds`: how long a chat stays active after one trigger outside the windows; runtime default `300`.
-- `ask_only`: when `true`, only `/ask` can open a batch; ordinary messages are still stored and still feed group memory, and a new batch is zero-second with no attention window.
+- `trigger_keywords`: a message whose text or caption contains one of them counts as a trigger, case-insensitively; rich text matches only visible words, not link targets or file names. Keywords are independent of the schedule: outside `ask_only`, a keyword hit is a direct trigger like an @mention, bypassing proactive reply sampling and the entry gate; under a schedule gate a hit outside the windows opens a batch and refreshes the attention window, while with no gate it simply participates in ordinary batches. Keywords have no effect in `ask_only` mode.
+- `attention_window_seconds`: how long a chat stays active after one trigger outside the windows when the schedule gate is on; runtime default `300`.
+- `ask_only`: when `true`, only `/ask` can open a batch; ordinary messages are still stored and still feed group memory, and a new batch is zero-second with no attention window. Active hours, keywords and the attention window are all inert in this mode.
+
+The schedule gate turns on when the effective config has `active_windows` (including an empty `[]`), `attention_window_seconds`, or the empty object `participation: {}`; **`trigger_keywords` no longer enables the gate**. A chat or global config with only keywords is treated as unrestricted: ordinary messages still open batches, and keywords still count as direct triggers that bypass proactive sampling and the entry gate.
+
+**Semantic change**: previously, writing only `trigger_keywords` implicitly turned on the gate and made the chat trigger-only. The same file now means unrestricted. To keep "only @mentions, replies or keywords wake the bot", write `"active_windows": []` explicitly.
+
+When the panel or API adds keywords (or another non-gating field) to an originally empty `participation: {}`, the server materializes the gate explicitly when needed so the behavior stays the same: the global `{}` becomes `active_windows: []`, while a per-Chat `{}` becomes `active_windows: []` only when the global level itself does not gate (no extra field is needed when global already gates). The file may therefore contain `active_windows: []` that you did not write yourself.
 
 Inheritance: a chat that writes `active_windows` replaces the global list wholesale, `trigger_keywords` are appended to the global list, and the window length overrides the global one. Private chats are unaffected; configuring `participation` on a positive Chat ID is rejected by `check-config`.
+
+Panel: the **Trigger keywords** panel on the **Telegram** page (the **Discord** page has its own) edits the global `participation.trigger_keywords`, showing saved and running values and applying hot; **Chats** → *More actions* → *Edit active hours and keywords* edits this Chat's keywords and lists inherited global keywords read-only. In *Only /ask* mode (Discord's *Only @mentions*) the keyword editor is hidden and saving keeps existing keywords unchanged.
 
 ## Proactive replies
 

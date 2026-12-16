@@ -28,7 +28,7 @@ Each row shows the chat, its agent model and its *Chat policy*. The policy lists
 
 *Edit* sits next to *More actions* at the end of each row. The menu groups the other editors by purpose:
 
-- **Chat settings**: *Edit active hours*, *Edit proactive reply chance*, *Edit entry gate* and *Edit group memory* for groups, then *Edit MCP servers* for every chat, which binds outbound MCP servers to this chat and narrows the tools it may call.
+- **Chat settings**: *Edit active hours and keywords*, *Edit proactive reply chance*, *Edit entry gate* and *Edit group memory* for groups, then *Edit MCP servers* for every chat, which binds outbound MCP servers to this chat and narrows the tools it may call.
 - **Open related pages**: jump to Prompts, Dictionary, Memories, Group memory, Messages, Tool sessions or Alarms with `?chat=<chat ID>`, which filters that list to this chat.
 - **Remove**: remove the chat and delete its data, see below.
 
@@ -95,7 +95,9 @@ These commands only change the sender, apply to every Topic of the chat, never t
 
 ## Active hours and the attention window
 
-By default a listed group chat opens a message batch for any triggerable message. With active hours configured, only messages that address the bot directly can open one outside the schedule; a hit then opens an attention window, and messages inside it are treated as if the schedule were active.
+By default a listed group chat opens a message batch for any triggerable message. With active hours configured, only messages that address the bot directly can open one outside the schedule; a hit then opens an attention window, and messages inside it are treated as if the schedule were active. Trigger keywords are independent of the schedule: outside *Only /ask* mode a keyword hit is a direct trigger like an @mention, bypassing proactive sampling and the entry gate; with no gate ordinary messages still open batches, and keywords simply count as direct wakes.
+
+The schedule gate is turned on only by `active_windows` (including an empty `[]`), `attention_window_seconds` or the empty object `participation: {}`; writing `trigger_keywords` alone does not enable it. **Semantic change**: a keywords-only config used to make the chat trigger-only and now becomes unrestricted; write `"active_windows": []` explicitly to wake only by @mentions, replies or keywords.
 
 ```jsonc
 {
@@ -118,11 +120,11 @@ By default a listed group chat opens a message batch for any triggerable message
 - The two levels merge differently: `active_windows` is **replaced wholesale** (a chat's own list wins, and an empty array means no schedule at all), while `trigger_keywords` is **appended** to the global list (`[]` adds nothing).
 - The attention window is timed per Chat + Topic, and its length comes from `attention_window_seconds`, 300 seconds by default.
 
-Outside the schedule only four kinds of message open or refresh the window: `/ask`, a direct mention, a reply to one of the bot's own messages, and a trigger keyword. No attention window is opened during active hours, so the schedule ends exactly on time instead of lingering for one more window.
+Under the schedule gate, only four kinds of message open or refresh the window outside the schedule: `/ask`, a direct mention, a reply to one of the bot's own messages, and a trigger keyword. No attention window is opened during active hours, so the schedule ends exactly on time instead of lingering for one more window.
 
-*Edit active hours* in the panel offers four modes: *No schedule restriction* (drop this chat's periods), *Custom periods* (per weekday and time), *No active periods* (ordinary messages never wake the bot; mentions, replies and keywords do), and *Only /ask*. The dialog also tells you which keywords and attention window are kept.
+*Edit active hours and keywords* in the panel offers four modes: *No schedule restriction* (drop this chat's periods), *Custom periods* (per weekday and time), *No active periods* (ordinary messages never wake the bot; mentions, replies and keywords do), and *Only /ask*. The same dialog edits this Chat's trigger keywords: press Enter or Add to append one, each chip can be removed, leading and trailing whitespace is trimmed, and empty entries or case-insensitive duplicates are ignored. Inherited global keywords are listed below read-only, with a hint to edit them in the *Trigger keywords* panel on the **Telegram** or **Discord** page. Choosing *Only /ask* (Discord's *Only @mentions*) hides the keyword editor and keeps existing keywords unchanged on save. The dialog also tells you which attention window is kept.
 
-![A chat's active-hours dialog including the "Only /ask" option](__DOCS_BASE__/screenshots/chats/active-hours-ask-only.en.light.png)
+![A chat's active-hours-and-keywords dialog including the "Only /ask" option](__DOCS_BASE__/screenshots/chats/active-hours-ask-only.en.light.png)
 
 ## `/ask`-only mode
 

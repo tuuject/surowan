@@ -172,8 +172,12 @@ test('participation takes at_only for a Discord channel and ask_only for a Teleg
   expect((await write('/chats/-100100/participation', 'PUT', { at_only: true })).body.error).toBe('invalid_body');
   expect((await write('/chats/-100100/participation', 'PUT', { ask_only: true })).status).toBe(200);
 
+  const keywords = await write(path, 'PUT', { trigger_keywords: ['  Hello ', 'hello', 'WORLD'] });
+  expect(keywords.status).toBe(200);
+  expect((await file()).discord.chats[0]?.participation?.trigger_keywords).toEqual(['Hello', 'WORLD']);
+
   // `null` removes the override; the empty remainder removes the whole block.
-  expect((await write(path, 'PUT', { at_only: null, active_windows: null })).status).toBe(200);
+  expect((await write(path, 'PUT', { at_only: null, active_windows: null, trigger_keywords: null })).status).toBe(200);
   expect((await file()).discord.chats[0]).not.toHaveProperty('participation');
   const telegram = (await file()).telegram.chats.find((chat) => chat.id === -100100);
   expect(telegram?.participation).toEqual({ ask_only: true });

@@ -70,6 +70,19 @@ export const telegram: CompleteCatalog<typeof telegramEn> = {
   bucketInvalid: 'أصلح الحقول المميّزة قبل الحفظ.',
   bucketSave: 'حفظ وتطبيق',
   bucketDiscard: 'تجاهل التغييرات',
+  triggerKeywordsTitle: 'الكلمات المفتاحية المشغّلة',
+  triggerKeywordsDescription:
+    'الحفظ يسري فورًا. تطابق الكلمات نص الرسالة أو التسمية التوضيحية دون حساسية لحالة الأحرف. المحادثات في وضع «فقط /ask» لا تستخدم الكلمات المفتاحية.',
+  triggerKeywordsDescriptionDiscord:
+    'الحفظ يسري فورًا. تطابق الكلمات نص الرسالة دون حساسية لحالة الأحرف. القنوات في وضع «الإشارات @ فقط» لا تستخدم الكلمات المفتاحية.',
+  triggerKeywordsConflict:
+    'عُدّلت الإعدادات في مكان آخر قبل الحفظ. اختر «تجاهل التغييرات» لتحميل أحدث الكلمات المفتاحية ثم عدّل مرة أخرى.',
+  triggerKeywordsLabel: 'الكلمات المفتاحية المشغّلة العامة',
+  triggerKeywordsHelp: 'اضغط Enter أو «إضافة»؛ تُتجاهل الإدخالات الفارغة والتكرارات غير الحساسة لحالة الأحرف.',
+  triggerKeywordsPlaceholder: 'أدخل كلمة مفتاحية',
+  triggerKeywordsAdd: 'إضافة',
+  triggerKeywordsEmpty: 'لا توجد كلمات مفتاحية عامة مُعدّة.',
+  triggerKeywordsNone: 'لا شيء',
   botMessagesTitle: 'البوتات الأخرى',
   botMessagesDescription: 'تغيير هذا الإعداد يوقف عمليات التشغيل الجارية.',
   botMessagesLabel: {

@@ -9,16 +9,22 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WeekWindowsChart } from '@/components/chats/week-windows-chart';
+import {
+  type ParticipationMode,
+  initialParticipationMode,
+  unrestrictedHintKind,
+} from '@/components/chats/active-hours';
+import { TriggerKeywordsEditor, TriggerKeywordTags } from '@/components/trigger-keywords';
+import { buildParticipationPatch, type ParticipationPatch } from '@/components/chats/participation-patch';
 import type { ChatEntry, ChatsView, ParticipationView, ParticipationWindow } from '@/lib/api/chats.ts';
 import { updateChatParticipation } from '@/lib/api/chats.ts';
 import { errorMessage } from '@/lib/errors';
 import type { ChatHost } from '@/lib/host.ts';
 import { isConfigConflict } from '@/lib/model-manager';
 import { summarizeWindows } from '@/lib/participation';
+import { keywordsWithPending } from '@/lib/trigger-keywords';
 import { toast } from '@/lib/toast.ts';
 import { useProviderWrite } from '@/lib/use-provider-write';
-
-type ParticipationMode = 'unrestricted' | 'none' | 'custom' | 'ask';
 
 interface WindowDraft {
   readonly key: number;
@@ -49,23 +55,16 @@ function windowFromDraft(draft: WindowDraft): ParticipationWindow | undefined {
   return days.length === 7 ? { start: draft.start, end } : { start: draft.start, end, days };
 }
 
+function windowsFromDrafts(drafts: readonly WindowDraft[]): ParticipationWindow[] {
+  return drafts.map(windowFromDraft).filter((window): window is ParticipationWindow => window !== undefined);
+}
+
 /**
  * Telegram's trigger-only switch is `ask_only` (the `/ask` command); a Discord
  * channel's is `at_only` (an @mention of the bot). Each host rejects the other's.
  */
 function onlySwitch(host: ChatHost, participation: ParticipationView | null | undefined): boolean | undefined {
   return host === 'discord' ? participation?.at_only : participation?.ask_only;
-}
-
-function initialMode(participation: ParticipationView | null, only: boolean): ParticipationMode {
-  if (only) {
-    return 'ask';
-  }
-  const windows = participation?.active_windows;
-  if (windows === undefined) {
-    return 'unrestricted';
-  }
-  return windows.length === 0 ? 'none' : 'custom';
 }
 
 export interface ParticipationDialogProps {
@@ -157,16 +156,24 @@ function ParticipationForm({
   const summarize = (windows: readonly ParticipationWindow[]): string =>
     summarizeWindows(windows, { dayLabels, dailyLabel, separator: t('common.separator') });
   const globalWindows = view.global_participation?.active_windows ?? [];
+  const unrestrictedHint = unrestrictedHintKind(view.global_participation);
   const host = view.host_kind;
-  const [mode, setMode] = useState<ParticipationMode>(
-    initialMode(
-      participation,
-      (onlySwitch(host, participation) ?? onlySwitch(host, view.global_participation)) === true,
-    ),
-  );
-  const [drafts, setDrafts] = useState<WindowDraft[]>(() =>
-    draftsFromWindows(participation?.active_windows ?? view.global_participation?.active_windows ?? []),
-  );
+  const [baseline] = useState(() => {
+    const initialDrafts = draftsFromWindows(
+      participation?.active_windows ?? view.global_participation?.active_windows ?? [],
+    );
+    return {
+      mode: initialParticipationMode(participation, view.global_participation),
+      drafts: initialDrafts,
+      windows: windowsFromDrafts(initialDrafts),
+      keywords: participation?.trigger_keywords ?? [],
+    };
+  });
+  const [mode, setMode] = useState<ParticipationMode>(baseline.mode);
+  const [drafts, setDrafts] = useState<WindowDraft[]>(baseline.drafts);
+  const [keywords, setKeywords] = useState<readonly string[]>(baseline.keywords);
+  const [keywordDraft, setKeywordDraft] = useState('');
+  const globalKeywords = view.global_participation?.trigger_keywords ?? [];
   const [validation, setValidation] = useState<string | null>(null);
   const setDraft = (key: number, patch: (draft: WindowDraft) => WindowDraft): void => {
     setDrafts((current) => current.map((draft) => (draft.key === key ? patch(draft) : draft)));
@@ -181,18 +188,7 @@ function ParticipationForm({
     setValidation(null);
   };
   const save = useMutation({
-    mutationFn: () => {
-      const activeWindows =
-        mode === 'unrestricted' ? null : mode === 'none' ? [] : (drafts.map(windowFromDraft) as ParticipationWindow[]);
-      const only = mode === 'ask' ? true : onlySwitch(host, view.global_participation) === true ? false : null;
-      const onlyField = host === 'discord' ? { at_only: only } : { ask_only: only };
-      return updateChatParticipation(
-        host,
-        chat.id,
-        mode === 'ask' ? onlyField : { active_windows: activeWindows, ...onlyField },
-        view.revision,
-      );
-    },
+    mutationFn: (patch: ParticipationPatch) => updateChatParticipation(host, chat.id, patch, view.revision),
     onMutate: () => onPendingChange(true),
     onSuccess: (result) => {
       write.succeeded(result.apply);
@@ -219,9 +215,22 @@ function ParticipationForm({
       }
     }
     setValidation(null);
-    save.mutate();
+    const patch = buildParticipationPatch({
+      host,
+      initialMode: baseline.mode,
+      mode,
+      globalSwitch: onlySwitch(host, view.global_participation),
+      initialWindows: baseline.windows,
+      windows: windowsFromDrafts(drafts),
+      initialKeywords: baseline.keywords,
+      keywords: keywordsWithPending(keywords, keywordDraft),
+    });
+    if (patch === null) {
+      onClose();
+      return;
+    }
+    save.mutate(patch);
   };
-  const keywords = participation?.trigger_keywords?.length ?? 0;
   const attention = participation?.attention_window_seconds;
   const previewWindows =
     mode === 'custom'
@@ -236,7 +245,10 @@ function ParticipationForm({
         submit();
       }}
     >
-      <fieldset disabled={save.isPending} className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
+      <fieldset
+        disabled={save.isPending}
+        className={css({ minWidth: '0', '& > :not(:last-child)': { marginBlockEnd: '5' } })}
+      >
         <RadioGroup
           label={t('pages.chats.colActiveHours')}
           value={mode}
@@ -250,9 +262,11 @@ function ParticipationForm({
               value: 'unrestricted',
               label: t('pages.chats.modeUnrestricted'),
               description:
-                globalWindows.length === 0
-                  ? t('pages.chats.modeUnrestrictedHint')
-                  : t('pages.chats.modeUnrestrictedHintGlobal', { windows: summarize(globalWindows) }),
+                unrestrictedHint === 'globalWindows'
+                  ? t('pages.chats.modeUnrestrictedHintGlobal', { windows: summarize(globalWindows) })
+                  : unrestrictedHint === 'globalGate'
+                    ? t('pages.chats.modeUnrestrictedHintGlobalGate')
+                    : t('pages.chats.modeUnrestrictedHint'),
             },
             host === 'discord'
               ? { value: 'ask', label: t('pages.chats.modeAtOnly'), description: t('pages.chats.modeAtOnlyHint') }
@@ -364,11 +378,40 @@ function ParticipationForm({
             ))}
           </div>
         ) : null}
-        {(keywords > 0 || attention !== undefined) && (
-          <p className={css({ textStyle: 'small', color: 'text-muted' })}>
-            {keywords > 0 ? t('pages.chats.keywordsPreserved', { count: keywords }) : null}
-            {keywords > 0 && attention !== undefined ? ' ' : null}
-            {attention !== undefined ? t('pages.chats.attentionPreserved', { seconds: attention }) : null}
+        {mode === 'ask' ? (
+          keywords.length > 0 || globalKeywords.length > 0 ? (
+            <p className={css({ margin: '0', textStyle: 'small', color: 'text-muted' })}>
+              {t('pages.chats.keywordsInactive')}
+            </p>
+          ) : null
+        ) : (
+          <div className={css({ display: 'flex', flexDirection: 'column', gap: '4' })}>
+            <TriggerKeywordsEditor
+              label={t('pages.chats.keywordsLabel')}
+              help={t('pages.chats.keywordsHelp')}
+              keywords={keywords}
+              draft={keywordDraft}
+              placeholder={t('pages.chats.keywordsPlaceholder')}
+              addLabel={t('pages.chats.keywordsAdd')}
+              emptyText={t('pages.chats.keywordsEmpty')}
+              disabled={save.isPending}
+              onDraftChange={setKeywordDraft}
+              onChange={setKeywords}
+            />
+            <div className={css({ display: 'flex', flexDirection: 'column', gap: '2' })}>
+              <div>
+                <h3 className={css({ margin: '0', textStyle: 'label' })}>{t('pages.chats.keywordsInherited')}</h3>
+                <p className={css({ margin: '0', textStyle: 'small', color: 'text-muted' })}>
+                  {t('pages.chats.keywordsInheritedHint', { host: host === 'discord' ? 'Discord' : 'Telegram' })}
+                </p>
+              </div>
+              <TriggerKeywordTags keywords={globalKeywords} emptyText={t('pages.chats.keywordsInheritedEmpty')} />
+            </div>
+          </div>
+        )}
+        {attention !== undefined && (
+          <p className={css({ margin: '0', textStyle: 'small', color: 'text-muted' })}>
+            {t('pages.chats.attentionPreserved', { seconds: attention })}
           </p>
         )}
       </fieldset>

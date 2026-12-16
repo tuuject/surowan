@@ -65,15 +65,16 @@ export const chats: Catalog<typeof chatsEn> = {
     'Der Chat wird sofort entfernt, zusammen mit seinen Notizen, Bildern und gespeicherten Nachrichten. Laufende Aufrufe und Aufgaben werden gestoppt, Topic- und Modell-Überschreibungen gelöscht.',
   removeConfirm: 'Chat entfernen',
   colActiveHours: 'Aktivzeiten',
-  editActiveHours: 'Aktivzeiten bearbeiten',
-  activeHoursTitle: 'Aktivzeiten bearbeiten',
+  editActiveHours: 'Aktivzeiten und Schlüsselwörter bearbeiten',
+  activeHoursTitle: 'Aktivzeiten und Schlüsselwörter bearbeiten',
   activeHoursUnrestricted: 'Uneingeschränkt',
   activeHoursTriggerOnly: 'Nur Auslöser',
   activeHoursFollowsGlobal: 'Globaler Zeitplan',
   activeHoursTimezoneNote: 'Zeiten in {{timezone}}, jetzt <time>{{time}}</time>',
   modeUnrestricted: 'Keine Zeitplanbeschränkung',
-  modeUnrestrictedHint:
-    'Die Zeitfenster dieses Chats entfernen. Ohne globalen Zeitplan bleibt der Bot rund um die Uhr aktiv.',
+  modeUnrestrictedHint: 'Die Zeitfenster dieses Chats entfernen; der Bot bleibt rund um die Uhr aktiv.',
+  modeUnrestrictedHintGlobalGate:
+    'Die Zeitfenster dieses Chats entfernen und der globalen Einstellung folgen: Gewöhnliche Nachrichten wecken den Bot nie; nur @-Erwähnungen, Antworten oder Auslöse-Schlüsselwörter tun das.',
   modeUnrestrictedHintGlobal:
     'Die Zeitfenster dieses Chats entfernen; die globalen Zeitfenster ({{windows}}) gelten weiter.',
   modeAskOnly: 'Nur /ask',
@@ -92,7 +93,16 @@ export const chats: Catalog<typeof chatsEn> = {
   endLabel: 'Ende',
   endMidnight: 'Endet um Mitternacht (24:00)',
   invalidWindow: 'Jedes Zeitfenster braucht Beginn und Ende, und beide dürfen nicht gleich sein.',
-  keywordsPreserved: 'Die {{count}} auf diesem Chat konfigurierten Auslöse-Schlüsselwörter bleiben erhalten.',
+  keywordsHelp:
+    'Enter oder „Hinzufügen“ drücken. Leere Einträge und groß-/kleinschreibungsunabhängige Dubletten werden ignoriert.',
+  keywordsPlaceholder: 'Schlüsselwort eingeben',
+  keywordsAdd: 'Hinzufügen',
+  keywordsEmpty: 'Noch keine Auslöse-Schlüsselwörter für diesen Chat.',
+  keywordsInherited: 'Geerbte globale Schlüsselwörter',
+  keywordsInheritedHint: 'Globale Schlüsselwörter auf der {{host}}-Seite bearbeiten.',
+  keywordsInheritedEmpty: 'Keine globalen Schlüsselwörter konfiguriert.',
+  keywordsInactive:
+    'Auslöse-Schlüsselwörter wirken in diesem Modus nicht; vorhandene Schlüsselwörter bleiben erhalten.',
   attentionPreserved: 'Das auf diesem Chat konfigurierte Aufmerksamkeitsfenster von {{seconds}} s bleibt erhalten.',
   daily: 'Täglich',
   weekdaysShort: 'Mo,Di,Mi,Do,Fr,Sa,So',

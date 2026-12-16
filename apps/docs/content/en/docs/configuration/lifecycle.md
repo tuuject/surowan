@@ -40,7 +40,7 @@ A field without a single shared default — `vision.thinking_level` depends on t
 | Setting | Rule |
 | --- | --- |
 | `agent.provider` / `model` / `thinking_level` | The global section is the default and `telegram.chats[]` may override each field. `provider` and `model` must be written together; `thinking_level` may be written alone. A Topic uses its Chat's settings. |
-| `telegram.participation`, `discord.participation` | Windows are replaced wholesale (a Chat that writes `active_windows` uses its own), keywords are appended to the global list, and the attention window length overrides the global one. |
+| `telegram.participation`, `discord.participation` | Windows are replaced wholesale (a Chat that writes `active_windows` uses its own), keywords are appended to the global list and do not enable the schedule gate (`active_windows` including `[]`, `attention_window_seconds` or the empty object does), and the attention window length overrides the global one. |
 | `telegram.proactive_reply` | Inherited field by field: a Chat only writes what it changes. |
 | `telegram.decision_gate` | The six behaviour fields (`enabled`, `mode`, `threshold`, `history_messages`, `pending_messages`, `instructions`) are inherited field by field; `model`, `base_url`, `api_key` and `timeout_ms` are global only and cannot be written on a Chat. |
 | `dictionary.injection_mode` | A Chat's `dictionary_injection_mode` overrides the global one; omitting it inherits. |

@@ -32,6 +32,13 @@ export interface ParticipationRule {
    * bucket; schedules, windows and keywords do not apply.
    */
   readonly explicitTrigger: ExplicitTrigger | null;
+  /**
+   * Whether this rule gates bucket creation by schedule or attention window.
+   * Keywords alone do not gate: a keywords-only rule is still compiled so the
+   * direct-trigger checks (proactive sampling and the entry gate) can see its
+   * keywords, while the chat remains unrestricted for ordinary messages.
+   */
+  readonly gated: boolean;
   readonly windows: readonly CompiledWindow[];
   readonly keywords: readonly string[];
   readonly windowSeconds: number;
@@ -41,9 +48,10 @@ export interface ParticipationRule {
 /**
  * Merges the global participation defaults with one chat's overrides. `windows`
  * are replaced wholesale (an empty array means the chat has no scheduled
- * activity), keywords are appended, and the window length is overridden.
- * Returns `undefined` when neither level configures participation, which keeps
- * the chat on the unrestricted default behavior.
+ * activity), keywords are appended and do not enable the schedule gate, and
+ * the window length is overridden. Returns `undefined` when neither level
+ * configures a switch, gate or keyword, which keeps the chat on the
+ * unrestricted default behavior.
  */
 export function compileParticipation(options: {
   readonly global: HostParticipationConfig | undefined;
@@ -61,23 +69,31 @@ export function compileParticipation(options: {
       : (chat?.at_only ?? global?.at_only ?? false)
         ? 'mention'
         : null;
-  const hasSchedule = [global, chat].some(
+  // `trigger_keywords` is deliberately absent here: keywords are direct
+  // triggers in every non-explicit mode, independent of the schedule gate.
+  const gated = [global, chat].some(
     (value) =>
       value !== undefined &&
       (Object.keys(value).length === 0 ||
         value.active_windows !== undefined ||
-        value.trigger_keywords !== undefined ||
         value.attention_window_seconds !== undefined),
   );
-  if (explicitTrigger === null && !hasSchedule) {
+  const windows = chat?.active_windows ?? global?.active_windows ?? [];
+  // Explicit-only chats ignore keywords entirely: publishing them as direct
+  // triggers would let a batch already collecting bypass sampling and the gate
+  // when `ask_only` / `at_only` is hot-enabled.
+  const keywords =
+    explicitTrigger === null
+      ? uniqueLowerCased([...(global?.trigger_keywords ?? []), ...(chat?.trigger_keywords ?? [])])
+      : [];
+  if (explicitTrigger === null && !gated && keywords.length === 0) {
     return undefined;
   }
-  const windows = chat?.active_windows ?? global?.active_windows ?? [];
-  const keywords = [...(global?.trigger_keywords ?? []), ...(chat?.trigger_keywords ?? [])];
   return {
     explicitTrigger,
+    gated,
     windows: windows.map(compileWindow),
-    keywords: uniqueLowerCased(keywords),
+    keywords,
     windowSeconds:
       chat?.attention_window_seconds ?? global?.attention_window_seconds ?? DEFAULT_ATTENTION_WINDOW_SECONDS,
     timezone,

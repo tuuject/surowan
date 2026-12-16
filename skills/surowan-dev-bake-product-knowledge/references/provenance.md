@@ -61,6 +61,10 @@ Command discovery and role/scope boundaries outrank numeric ranges. The document
 
 Natural-language ignore/restore phrases are author-selected intent synonyms of the documented effects, not executable aliases; the index says so. Omitted from runtime text: every numeric default, field ranges, API flags and error-code tables, the panel's full page list, installation commands, model ids and prices, the Reviews draft format, backup/restore steps, MCP skill sizes and the signature string. The linked pages carry them.
 
+## Participation keyword refresh
+
+The participation facts were refreshed from the English manual (`configuration/telegram.md`, `configuration/discord.md`, `guides/chats.md`, `configuration/lifecycle.md`, `developer/http/configuration.md`) and re-checked against the Chinese pages. Keywords are now recorded as independent of the schedule gate: a keywords-only config is unrestricted, while `active_windows` (including `[]`), `attention_window_seconds` or an empty participation object gates; the panel edits global keywords on Telegram/Discord and per-Chat keywords in the active-hours dialog, hidden in explicit-only modes. This replaces the earlier wording that let `trigger_keywords` imply a schedule gate.
+
 ## Source gaps and conflicts
 
 - **No conflicts found between the two locales** for the facts baked here. Where the Chinese page adds a panel label, the fact still matches the English page.
@@ -72,6 +76,6 @@ Natural-language ignore/restore phrases are author-selected intent synonyms of t
 
 ## Handoff evidence
 
-Refreshed with `pnpm run manual:prepare` output present, so every link could be checked against the packed tree: **45 links, 35 unique paths, all present** under `src/manual/`. Measured index after this bake: 10956 characters, 11032 UTF-8 bytes, GC-style estimate **2768 tokens** (4 characters per token). Before the Discord pages it measured 9848 characters / 9924 bytes; the growth (about 1100 characters) is the Discord identity, command and capability lines plus the Telegram-only and per-platform qualifiers. The skill's 2000-token aim is **not** met — it was not met before either — so the partition stays above it until something is removed rather than reworded.
+Refreshed with `pnpm run manual:prepare` output present, so every link could be checked against the packed tree: **45 links, 35 unique paths, all present** under `src/manual/`. Measured index after this bake: 11458 characters, 11534 UTF-8 bytes, GC-style estimate **2893 tokens** (4 characters per token). Before the Discord pages it measured 9848 characters / 9924 bytes; the growth (about 1100 characters) is the Discord identity, command and capability lines plus the Telegram-only and per-platform qualifiers. The skill's 2000-token aim is **not** met — it was not met before either — so the partition stays above it until something is removed rather than reworded.
 
 `test/manual-pack.test.ts` re-checks the baked routes against a fresh pack (and now asserts the two Discord pages are among them) and the model-token budget test of the field pages. `pnpm run lint`, `pnpm run check`, `pnpm test test/docs`, `pnpm test test/manual-pack.test.ts test/prompts test/mouthpiece`, `pnpm run docs:build` and `pnpm run docs:verify` were run for this change; the five model grounding probes were **not** re-run, so runtime grounding behaviour is unchanged and remains an integration-owner check. No tokenizer dependency was added; the GC estimate is not a model-token measurement.

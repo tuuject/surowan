@@ -74,6 +74,13 @@ describe('proactive reply probability', () => {
           };
         },
       },
+      {
+        name: 'keyword without a schedule gate',
+        fields: { text: '塑料碗在吗' },
+        transform: (config) => {
+          config.telegram.participation = { trigger_keywords: ['塑料碗'] };
+        },
+      },
     ];
     for (const [index, entry] of cases.entries()) {
       const harness = await setup({

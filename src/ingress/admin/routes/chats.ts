@@ -9,7 +9,7 @@ import type { ConfigController, ConfigEdit } from '../../../platform/config/writ
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
-import { json, readJsonObject, requiredRevision, revisionRequired } from '../http.ts';
+import { PARTICIPATION_BODY_MAX_BYTES, json, readJsonObject, requiredRevision, revisionRequired } from '../http.ts';
 import { AdminQueryError, DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../audit/shared.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
 import {
@@ -139,7 +139,7 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
           loaded.fileConfig,
           host,
           id,
-          parseParticipation(await readJsonObject(request), host),
+          parseParticipation(await readJsonObject(request, PARTICIPATION_BODY_MAX_BYTES), host),
         );
       } else if (segments[2] === 'mcp') {
         edits = updateChatMcp(

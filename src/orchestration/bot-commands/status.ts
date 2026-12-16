@@ -174,6 +174,10 @@ function participationLine(
   if (rule.explicitTrigger !== null) {
     return explicitTriggerLine(rule.explicitTrigger);
   }
+  // A keywords-only rule does not gate; reporting it as silent would be wrong.
+  if (!rule.gated) {
+    return null;
+  }
   if (isWithinActiveWindows(rule, now)) {
     return '互动: 活跃时段内';
   }

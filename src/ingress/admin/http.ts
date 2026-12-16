@@ -4,6 +4,13 @@ import type { ListQuery } from './audit/shared.ts';
 import { AdminAuthError } from './auth.ts';
 
 export const MAX_BODY_BYTES = 8_192;
+/**
+ * Global trigger-keyword and per-Chat participation writes resend a whole
+ * admin-authored keyword list. The configuration schema does not cap its length,
+ * so a valid hand-written list can exceed the default 8 KiB body limit; 64 KiB
+ * still keeps the request bounded while covering realistic lists.
+ */
+export const PARTICIPATION_BODY_MAX_BYTES = 64 * 1_024;
 /** Two prompt templates may each carry 64Ki characters, including JSON escaping overhead. */
 export const REPLAY_BODY_MAX_BYTES = 1_024 * 1_024;
 

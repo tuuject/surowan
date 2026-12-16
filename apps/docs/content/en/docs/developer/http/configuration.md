@@ -101,7 +101,7 @@ Refusals worth handling: `409 prompt_conflict` (someone else saved first), `400 
 | `POST /api/chats` | `{id, topic_ids, provider, model, thinking_level}` |
 | `PUT /api/chats/:id` | same fields plus `abort_running?` |
 | `DELETE /api/chats/:id` | — |
-| `PUT /api/chats/:id/participation` | `{active_windows?, ask_only?}` |
+| `PUT /api/chats/:id/participation` | `{active_windows?, trigger_keywords?, ask_only?}` (`at_only?` on Discord) |
 | `PUT /api/chats/:id/decision-gate` | the six gate behavior fields |
 | `PUT /api/chats/:id/proactive-reply` | `{mode: "inherit"｜"off"}` or `{mode: "custom", base_probability, increment, hard_pity}` |
 | `PUT /api/chats/:id/mcp` | `{mode: "inherit"｜"none"}` or `{mode: "explicit", bindings: [{server, tools?, tool_policies?}]}` |
@@ -113,7 +113,8 @@ Details that the field names do not show:
 - `provider` / `model` are either both set or both `null` (inherit); a Chat model override must also set `thinking_level`, because an inherited level would tie the global default to this Chat's model.
 - `DELETE` is two operations in one: remove the Chat from the allowlist, then delete its stored data. When a migration alias still authorises the Chat the answer is `409 chat_still_authorized` and the data is kept; while the Chat's work is still stopping it is `409 chat_delete_pending` and the data is kept. Reload and repeat the delete to finish.
 - `participation.active_windows` is a whole replacement: `null` removes the override (inherit the global schedule), `[]` makes the Chat trigger-only. A window is `{start, end, days?}` with `HH:MM` (`end` also accepts `24:00`) and `days` as ISO weekdays 1–7. An empty window is refused, and a private Chat cannot configure participation at all.
-- `ask_only: true` restricts the Chat to `/ask`: new batches are zero-length and leave no attention window. `null` removes the override.
+- `participation.trigger_keywords` is a whole replacement: the server trims every entry, rejects non-strings and empty/whitespace-only entries, and removes case-insensitive duplicates keeping the first spelling; `null` or `[]` removes the Chat override. Clearing the last keyword (or last remaining field) removes the whole `participation` key instead of leaving an empty object. Keywords alone do not enable the schedule gate; `active_windows` (including `[]`), `attention_window_seconds` or the empty object does.
+- `ask_only: true` (`at_only: true` on Discord) restricts the Chat to `/ask` (Discord: to @mentions of the bot): new batches are zero-length and leave no attention window. `null` removes the override; keywords are inert in this mode, so omitting the keyword field preserves any stored keywords.
 - `decision-gate` accepts only `enabled`, `mode`, `threshold`, `history_messages`, `pending_messages` and `instructions`; `null` removes one, and removing all of them inherits the global section. `api_key`, `model`, `base_url` and `timeout_ms` are global only, and a private Chat cannot configure the gate.
 - `proactive-reply` with `mode: "custom"` requires all three numbers: `base_probability` and `increment` in 0–1, `hard_pity` an integer of at least 1.
 - `mcp` with `mode: "explicit"` needs at least one binding and at most 64. The whole candidate file is validated, so an unknown alias or a tool the server does not expose is answered here with the configuration's own rule instead of by a failed apply.
@@ -158,12 +159,14 @@ Every field is reported with its default filled in, so a caller never has to kno
 
 ## Telegram and sticker sets
 
-`GET /api/telegram` reports `{revision, status, telegram_section_present, token_configured, bucket_timing: {saved, active}, process_bot_messages: {saved, active}}`. `status` is the live connection state; `saved` is the value in the file on disk and `active` the value the running process uses. `token_source` is added for a session — the token itself never comes back.
+`GET /api/telegram` reports `{revision, status, telegram_section_present, token_configured, bucket_timing: {saved, active}, process_bot_messages: {saved, active}, trigger_keywords: {saved, active}}`. `status` is the live connection state; `saved` is the value in the file on disk and `active` the value the running process uses; `trigger_keywords` is the global `participation.trigger_keywords`, defaulting to `[]`. `token_source` is added for a session — the token itself never comes back. `GET /api/discord` carries the same fields, apart from `discord_section_present` and its own connection state.
 
 | Route | Body |
 | --- | --- |
 | `PUT /api/telegram/bucket-timing` | `{bucket_window_seconds?, bucket_max_seconds?, bucket_bump_seconds?}` |
 | `PUT /api/telegram/bot-messages` | `{process_bot_messages: boolean}` |
+| `PUT /api/telegram/trigger-keywords` | `{trigger_keywords: string[]}` or `{trigger_keywords: null}` |
+| `PUT /api/discord/trigger-keywords` | the same, writing the `discord` section |
 | `PUT /api/telegram` | `{token: <secret input>}` or `{token: null}` |
 | `GET /api/sticker-sets` | — |
 | `POST /api/sticker-sets` | `{name, alias, note?}` |
@@ -173,6 +176,8 @@ Every field is reported with its default filled in, so a caller never has to kno
 Bucket timing is hot-applied, but a batch already collecting keeps the timing it opened with. All three numbers are integers 0–300; `bucket_window_seconds` cannot be removed, the other two accept `null` (the ceiling then follows the window, and the bump falls back to `0`). The cross-field rules — the ceiling covers the window, the idle grace covers the ceiling — are checked on the whole file, so a value that looks fine alone can still be a `422 config_invalid`.
 
 `PUT /api/telegram/bot-messages` takes exactly one boolean field, `process_bot_messages`; any other field or type is a `400 invalid_body`. It is hot-applied: the next message from another bot follows the new value, and a change stops every running Telegram invocation — the batch it was answering gets no reply, while Discord and Playground rooms are untouched. Writing the value the file already holds writes nothing (`apply.applied` is empty) and stops nothing. A missing `telegram` section is created from defaults. Discord's `PUT /api/discord/bot-messages` follows the same rules, and a change stops only Discord's runs.
+
+`PUT /api/telegram/trigger-keywords` takes exactly `{trigger_keywords: string[] | null}`; any other field or type is a `400 invalid_body`. The server trims every entry, rejects non-strings and empty or whitespace-only entries, and removes case-insensitive duplicates before writing `telegram.participation.trigger_keywords`; both `null` and `[]` remove the field, and when that leaves an empty `participation` object the whole `participation` key is removed too (an empty object would turn every Chat trigger-only). It is hot-applied, writes only changed fields while preserving other participation fields and comments, and writes nothing when the value already matches (`apply.applied` is empty). A missing `telegram` section is created from defaults. `PUT /api/discord/trigger-keywords` follows the same rules for `discord.participation.trigger_keywords` and leaves Telegram untouched.
 
 `PUT /api/telegram` takes exactly one field. A plaintext token is registered before validation, a `{ "entry": ... }` reuses a Keychain entry, and `{token: null}` deletes it — destructive, because the jar entry it referenced is recycled. A token never carries whitespace or control characters.
 

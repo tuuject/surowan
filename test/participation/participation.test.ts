@@ -161,6 +161,43 @@ describe('participation gate', () => {
     store.close();
   });
 
+  test('keywords alone leave the chat unrestricted without recording attention', async () => {
+    for (const scope of [{ global: { trigger_keywords: ['塑料碗'] } }, { chat: { trigger_keywords: ['塑料碗'] } }]) {
+      const { store, ingestion } = await setup(scope);
+      try {
+        const ordinary = ingestion.ingest(groupMessage(1, 10, { text: 'ordinary chatter' }), OUTSIDE_PERIOD);
+        expect(ordinary.bucketId).toBeDefined();
+        expect(bucketCount(store)).toBe(1n);
+        expect(attention(store)).toBeNull();
+        const keyword = ingestion.ingest(groupMessage(2, 11, { text: 'hey 塑料碗' }), OUTSIDE_PERIOD);
+        expect(keyword.bucketId).toBeDefined();
+        expect(attention(store)).toBeNull();
+      } finally {
+        store.close();
+      }
+    }
+  });
+
+  test('an empty windows list, attention window or empty object still gates', async () => {
+    for (const kind of ['empty-windows', 'attention', 'empty-object'] as const) {
+      const { store, ingestion } = await setup({
+        global:
+          kind === 'empty-windows'
+            ? { active_windows: [] }
+            : kind === 'attention'
+              ? { attention_window_seconds: 60 }
+              : {},
+      });
+      try {
+        const result = ingestion.ingest(groupMessage(1, 10, { text: 'quiet' }), OUTSIDE_PERIOD);
+        expect(result.bucketId, kind).toBeUndefined();
+        expect(bucketCount(store), kind).toBe(0n);
+      } finally {
+        store.close();
+      }
+    }
+  });
+
   test('treats every message as triggering inside an active period', async () => {
     const { store, ingestion } = await setup({ global: { active_windows: [DAY_WINDOW] } });
     expect(ingestion.ingest(groupMessage(1, 10, { text: 'good morning' }), INSIDE_PERIOD).bucketId).toBeDefined();

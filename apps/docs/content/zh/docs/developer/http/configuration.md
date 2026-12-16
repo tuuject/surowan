@@ -101,7 +101,7 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 | `POST /api/chats` | `{id, topic_ids, provider, model, thinking_level}` |
 | `PUT /api/chats/:id` | 同样字段，外加 `abort_running?` |
 | `DELETE /api/chats/:id` | — |
-| `PUT /api/chats/:id/participation` | `{active_windows?, ask_only?}` |
+| `PUT /api/chats/:id/participation` | `{active_windows?, trigger_keywords?, ask_only?}`（Discord 用 `at_only?`） |
 | `PUT /api/chats/:id/decision-gate` | 闸门的六个行为字段 |
 | `PUT /api/chats/:id/proactive-reply` | `{mode: "inherit"｜"off"}` 或 `{mode: "custom", base_probability, increment, hard_pity}` |
 | `PUT /api/chats/:id/mcp` | `{mode: "inherit"｜"none"}` 或 `{mode: "explicit", bindings: [{server, tools?, tool_policies?}]}` |
@@ -113,7 +113,8 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 - `provider` / `model` 要么都给，要么都是 `null`（继承）。给 Chat 设模型覆盖时必须同时设 `thinking_level`，否则继承的思考强度会把全局默认绑死在这个 Chat 的模型上。
 - `DELETE` 会做两件事，先从白名单移除，再删它的数据。迁移别名仍然授权这个 Chat 时返回 `409 chat_still_authorized` 并保留数据，该 Chat 的工作还在停止时返回 `409 chat_delete_pending` 并保留数据，重新加载后再删一次即可完成。
 - `participation.active_windows` 是整体替换，`null` 去掉覆盖（继承全局时段），`[]` 让该 Chat 只在被直接触发时活动。窗口形如 `{start, end, days?}`，时间是 `HH:MM`（`end` 也接受 `24:00`），`days` 是 ISO 星期 1–7。空窗口被拒，私聊根本不能配置参与设置。
-- `ask_only: true` 把该 Chat 限制成只能 `/ask`，新桶长度为 0，且不留注意力窗口，`null` 去掉覆盖。
+- `participation.trigger_keywords` 是整体替换：服务端 trim 每一项、拒绝空串和空白项、按大小写不敏感去重（保留首次出现的拼写）；`null` 或 `[]` 删除本群覆盖。删掉最后一个关键词后若 `participation` 只剩空对象，会连同 `participation` 键一起删除。只写关键词不会开启时段门控；`active_windows`（含 `[]`）、`attention_window_seconds` 或空对象才开启门控。
+- `ask_only: true`（Discord 是 `at_only: true`）把该 Chat 限制成只能 `/ask`（Discord 是只能 @ Bot），新桶长度为 0，且不留注意力窗口，`null` 去掉覆盖；该模式下关键词不生效，保存时可省略关键词字段以保留原值。
 - `decision-gate` 只接受 `enabled`、`mode`、`threshold`、`history_messages`、`pending_messages` 与 `instructions`，`null` 去掉其中一项，全部去掉即继承全局段。`api_key`、`model`、`base_url`、`timeout_ms` 只能全局设置，私聊不能配置闸门。
 - `proactive-reply` 的 `mode: "custom"` 必须给全三个数：`base_probability` 与 `increment` 在 0–1，`hard_pity` 是不小于 1 的整数。
 - `mcp` 的 `mode: "explicit"` 至少一条、最多 64 条绑定。整个候选文件都要通过校验，所以未知别名或服务器没有暴露的工具，会在这里按配置自己的规则被拒，而不是等到应用失败。
@@ -158,12 +159,14 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 
 ## Telegram 与贴纸集
 
-`GET /api/telegram` 返回 `{revision, status, telegram_section_present, token_configured, bucket_timing: {saved, active}, process_bot_messages: {saved, active}}`。`status` 是实时连接状态，`saved` 是磁盘上文件里的值，`active` 是运行中进程用的值。Session 还会拿到 `token_source`，Token 本身永不返回。
+`GET /api/telegram` 返回 `{revision, status, telegram_section_present, token_configured, bucket_timing: {saved, active}, process_bot_messages: {saved, active}, trigger_keywords: {saved, active}}`。`status` 是实时连接状态，`saved` 是磁盘上文件里的值，`active` 是运行中进程用的值；`trigger_keywords` 是全局 `participation.trigger_keywords`，数组缺省为 `[]`。Session 还会拿到 `token_source`，Token 本身永不返回。Discord 的 `GET /api/discord` 字段相同，区别只有 `discord_section_present` 与连接状态。
 
 | 路由 | 请求体 |
 | --- | --- |
 | `PUT /api/telegram/bucket-timing` | `{bucket_window_seconds?, bucket_max_seconds?, bucket_bump_seconds?}` |
 | `PUT /api/telegram/bot-messages` | `{process_bot_messages: boolean}` |
+| `PUT /api/telegram/trigger-keywords` | `{trigger_keywords: string[]}` 或 `{trigger_keywords: null}` |
+| `PUT /api/discord/trigger-keywords` | 同上，写 `discord` 段 |
 | `PUT /api/telegram` | `{token: <密钥输入>}` 或 `{token: null}` |
 | `GET /api/sticker-sets` | — |
 | `POST /api/sticker-sets` | `{name, alias, note?}` |
@@ -173,6 +176,8 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 消息批次时间热更新，但已经在收集的批次会保留它开启时的时序。三个数都是 0–300 的整数，`bucket_window_seconds` 不能删，另外两个接受 `null`（上限跟随窗口，延长值回退为 `0`）。跨字段规则（上限覆盖窗口、空闲宽限覆盖上限）要在整个文件上校验，所以单看没问题的值仍可能是 `422 config_invalid`。
 
 `PUT /api/telegram/bot-messages` 的请求体只能是 `process_bot_messages` 这一个布尔字段，多带字段或类型不对都是 `400 invalid_body`。它热更新：下一条其他 Bot 的消息就按新值处理；值有变化时中止所有正在进行的 Telegram 运行，它们正在回复的那一批不再回复，Discord 与 Playground 房间不受影响。写入的值与文件现有的值相同时什么也不写（`apply.applied` 为空），也不中止任何运行。文件里还没有 `telegram` 段时按默认值创建。Discord 的 `PUT /api/discord/bot-messages` 规则相同，值变化时只中止 Discord 的运行。
+
+`PUT /api/telegram/trigger-keywords` 的请求体只能是 `{trigger_keywords: string[] | null}`，多带字段或类型不对都是 `400 invalid_body`。服务端 trim 每项、拒绝空串或仅空白的项、按大小写不敏感去重后写入全局 `telegram.participation.trigger_keywords`；`null` 和 `[]` 都表示删除该字段，若 `participation` 因此只剩空对象则连同整个 `participation` 键一起删除（空对象会开启时段门控）。它热更新，只写变化的字段并保留其余 `participation` 字段与注释；值与文件相同时什么也不写（`apply.applied` 为空）。文件里还没有 `telegram` 段时按默认值创建。`PUT /api/discord/trigger-keywords` 规则相同，写 `discord.participation.trigger_keywords`，不影响 Telegram。
 
 `PUT /api/telegram` 只收一个字段。明文 Token 在验证前登记，`{ "entry": ... }` 复用 Keychain 条目，`{token: null}` 删除它（破坏性操作），因为它引用的钥匙串条目会被回收。Token 不允许带空白或控制字符。
 

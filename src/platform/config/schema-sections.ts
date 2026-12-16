@@ -27,9 +27,12 @@ export const ParticipationWindowSchema = Type.Object(
 
 // `active_windows` and `trigger_keywords` are admin-authored lists whose length
 // carries no behavioral meaning, so they stay unbounded like every other list in
-// this file. An empty list is meaningful: no scheduled periods means the chat is
-// reachable only through a trigger, and no keywords means only mentions and
-// replies trigger it.
+// this file. An empty `active_windows` list is meaningful: it keeps the schedule
+// gate on with no scheduled periods, so ordinary messages only open a batch
+// while an attention window from a direct trigger (@, replies, bot commands or
+// keywords) is still open. `trigger_keywords` does not enable the gate; keywords
+// match as direct triggers in every non-explicit mode, and an empty list simply
+// adds no keyword.
 const ParticipationSharedFields = {
   active_windows: Type.Optional(Type.Array(ParticipationWindowSchema)),
   trigger_keywords: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { uniqueItems: true })),

@@ -9,6 +9,7 @@ import { Panel } from '@/components/layout/panel';
 import { BotMessagesPanel } from '@/components/telegram/bot-messages.tsx';
 import { BucketTimingPanel } from '@/components/telegram/bucket-timing.tsx';
 import { TokenPanel } from '@/components/telegram/token-panel.tsx';
+import { TriggerKeywordsPanel } from '@/components/telegram/trigger-keywords.tsx';
 import { BotIdentity, ConnectionStatusBadge, TelegramStatusReason } from '@/components/telegram/telegram-status.tsx';
 import type { TelegramView } from '@/lib/api/telegram.ts';
 import { errorMessage } from '@/lib/errors';
@@ -74,6 +75,7 @@ export default function TelegramPage(): ReactElement {
           ) : null}
           <TelegramSettings view={query.data} />
           <BucketTimingPanel view={query.data} host="telegram" />
+          <TriggerKeywordsPanel view={query.data} host="telegram" />
           <BotMessagesPanel view={query.data} host="telegram" />
         </>
       )}
