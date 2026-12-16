@@ -9,7 +9,7 @@ Image generation is an optional capability separate from [Image understanding](v
 
 ## Enabling and configuring
 
-Without an `image` section in `config.jsonc`, image generation is disabled: the bot runs normally, the model simply has no image tools, and the panel hides the image pages. Enabling it on the **Media → Image settings** page is recommended:
+Without an `image` section in `config.jsonc`, image generation is disabled: the bot runs normally, the model simply has no image tools, and the panel hides the image pages. Enabling it on the **Image generation → Image settings** page is recommended:
 
 ![Image settings with the feature enabled and a model added](__DOCS_BASE__/screenshots/images/image-settings.en.light.png)
 

@@ -59,10 +59,10 @@ export const layout: Catalog<typeof layoutEn> = {
     duplicateValue: 'Werte müssen eindeutig sein',
   },
   navGroups: {
-    monitor: 'Überwachung',
-    activity: 'Aktivität',
+    observability: 'Beobachtung',
     agentData: 'Agent-Daten',
-    media: 'Medien',
+    tools: 'Werkzeuge',
+    imageGeneration: 'Bildgenerierung',
     agentSetup: 'Agent-Einrichtung',
     telegram: 'Telegram',
     discord: 'Discord',

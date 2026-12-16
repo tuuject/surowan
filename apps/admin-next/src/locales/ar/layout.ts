@@ -59,10 +59,10 @@ export const layout: CompleteCatalog<typeof layoutEn> = {
     duplicateValue: 'يجب أن تكون القيم فريدة',
   },
   navGroups: {
-    monitor: 'المراقبة',
-    activity: 'النشاط',
+    observability: 'الرصد',
     agentData: 'بيانات الوكيل',
-    media: 'الوسائط',
+    tools: 'الأدوات',
+    imageGeneration: 'توليد الصور',
     agentSetup: 'إعداد الوكيل',
     telegram: 'Telegram',
     discord: 'Discord',

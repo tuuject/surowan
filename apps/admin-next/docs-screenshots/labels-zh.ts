@@ -98,7 +98,7 @@ export const ZH: DocsLabels = {
     },
   },
   keychain: {
-    title: '密钥',
+    title: '钥匙链',
     nameColumn: '名字',
     usedByColumn: '被使用于',
     unused: '未使用',
