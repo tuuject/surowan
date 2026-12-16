@@ -54,7 +54,7 @@ export const ZH: DocsLabels = {
     editActiveHours: '编辑活跃时间',
     editProactiveReply: '编辑主动回复概率',
     editEntryGate: '编辑入场闸门',
-    editMcp: 'MCP 服务器',
+    editMcp: '编辑 MCP 服务器',
     editGroupMemory: '编辑群聊记忆',
     dialogSave: '保存',
     activeHours: {
