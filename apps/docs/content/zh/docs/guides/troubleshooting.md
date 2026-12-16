@@ -46,7 +46,7 @@ node src/cli.ts check-config --config /path/to/config.jsonc
 
 配置文件里只写引用（`{ "jar": "<条目名>" }`、`env` 或 `command`），值在解析时才去读。不同段的失败方式不一样，这决定了你该看哪里：
 
-- **Telegram Token** 读不出来**不会**阻止启动，进程照常运行，连接状态变成「配置异常」，原因是 `token_unreadable`，并在**警告**页留下 `telegram_config_error`。在**Telegram** 设置页重新保存一次 Token，或修好**密钥**（Keychain）里的条目。
+- **Telegram Token** 读不出来**不会**阻止启动，进程照常运行，连接状态变成「配置异常」，原因是 `token_unreadable`，并在**警告**页留下 `telegram_config_error`。在**Telegram** 设置页重新保存一次 Token，或修好**钥匙链**（Keychain）里的条目。
 - **`image` 段**的凭据解析失败会让整段按「图片生成禁用」处理，配置仍然可用。
 - **入场闸门**的 `api_key` 坏掉最隐蔽，加载不报错，每次决策记一条 `secret_unresolved` 然后放行，看起来像「闸门一直在收」。开启闸门后一定要跑 `doctor`。
 - **Provider 的 API key** 坏掉会在应用配置或健康检查时报 `secret_unresolved`，运行本身仍然启动，模型调用失败。

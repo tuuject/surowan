@@ -36,10 +36,10 @@ The navigation has eight groups and thirty-five pages. Find yours by the job:
 
 | Group | Pages | What it is for |
 | --- | --- | --- |
-| **Monitor** | Overview, Warnings, Costs | Run volume, online state, what needs attention and what it spends |
-| **Activity** | Tool sessions, Reviews, Contexts, Messages, Playground, Mouthpiece | Follow one run, annotate what went wrong, read raw messages |
-| **Agent data** | Memories, Group memory, Dictionary, Alarms, Recurring alarms | What the bot remembers and when it acts on a schedule |
-| **Media** | Image generation, Image generations, Image assets, Image settings | The generation workbench, history, reference assets and switches |
+| **Observability** | Overview, Warnings, Costs, Tool sessions, Reviews, Contexts | Run volume, online state, what needs attention and what it spends; follow one run and annotate what went wrong |
+| **Agent data** | Messages, Memories, Group memory, Dictionary, Alarms, Recurring alarms | Raw messages, what the bot remembers and when it acts on a schedule |
+| **Tools** | Playground, Mouthpiece | Try the bot in a virtual room, or draft a message in its voice |
+| **Image generation** | Image generation, Image generations, Image assets, Image settings | The generation workbench, history, reference assets and switches |
 | **Agent setup** | Models, Providers, Prompts, Harness tuning, Entry gate, MCP servers, Web search | Which model it uses, what it says, what it may spend |
 | **Telegram** | Telegram, Chats, Bot admins, Bot sticker sets | Connect Telegram and bound where it acts |
 | **Discord** | Discord, Channels, Bot admins | Connect Discord and bound where it acts (Channels and Bot admins are the Chats and Bot admins pages on their Discord tab) |
@@ -139,7 +139,7 @@ The **Tool sessions** list and detail refresh on their own: **Auto refresh** is 
 
 ## 11. Costs: spending details and trends
 
-The **Costs** page (Monitor group) adds up what the bot spends. The top half switches between **24 hours / 7 days / 14 days / 30 days** and shows the total spent in that window, the number of charges, the day or hour with the highest spend, an hourly or daily trend chart, and breakdowns by purpose and by model. Buckets are cut at the top of the hour and at midnight in your browser's timezone, and the last one is the hour or day still in progress. The bottom half lists every charge, newest first, with filters for purpose, model and chat and the total of whatever the filters match; when the filters match nothing, the list says so instead of claiming no charges were recorded.
+The **Costs** page (Observability group) adds up what the bot spends. The top half switches between **24 hours / 7 days / 14 days / 30 days** and shows the total spent in that window, the number of charges, the day or hour with the highest spend, an hourly or daily trend chart, and breakdowns by purpose and by model. Buckets are cut at the top of the hour and at midnight in your browser's timezone, and the last one is the hour or day still in progress. The bottom half lists every charge, newest first, with filters for purpose, model and chat and the total of whatever the filters match; when the filters match nothing, the list says so instead of claiming no charges were recorded.
 
 A charge is booked the moment the money is spent: agent, vision, tool-model, diagnostic and mouthpiece model calls, entry gate requests, tool session replays, and every image generation attempt whose provider reported a price. Amounts are in US dollars at the model's configured price at that time (for images, the provider's quote), so changing a price later does not rewrite booked charges, and a call priced at zero books nothing.
 

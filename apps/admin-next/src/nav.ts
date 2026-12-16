@@ -1,6 +1,5 @@
 import type { ComponentType } from 'react';
 import {
-  ActivityIcon,
   DatabaseIcon,
   DiscordIcon,
   MediaIcon,
@@ -8,6 +7,7 @@ import {
   SettingsIcon,
   SlidersIcon,
   TelegramIcon,
+  WrenchIcon,
 } from '@/components/icons';
 import type { layout as layoutEn } from '@/locales/en/layout.ts';
 
@@ -71,37 +71,28 @@ export interface NavGroupDefinition {
 }
 
 /**
- * The single navigation source, in the same groups, order and routes as the
- * pre-Koi sidebar. It drives the desktop sidebar, the horizontal bar and the
- * mobile drawer; each root route's page title still comes from the i18n
- * catalog, so switching language re-labels every surface.
+ * The single navigation source. It drives the desktop sidebar, the horizontal
+ * bar and the mobile drawer; each root route's page title still comes from the
+ * i18n catalog, so switching language re-labels every surface.
  */
 export const NAV_GROUPS: readonly NavGroupDefinition[] = [
   {
-    labelKey: 'monitor',
+    labelKey: 'observability',
     icon: MonitorIcon,
     items: [
       { titleKey: 'overview', to: '/' },
       { titleKey: 'warnings', to: '/warnings' },
       { titleKey: 'costs', to: '/costs' },
-    ],
-  },
-  {
-    labelKey: 'activity',
-    icon: ActivityIcon,
-    items: [
       { titleKey: 'toolSessions', to: '/invocations' },
       { titleKey: 'reviews', to: '/reviews' },
       { titleKey: 'contexts', to: '/contexts' },
-      { titleKey: 'messages', to: '/messages' },
-      { titleKey: 'playground', to: '/playground' },
-      { titleKey: 'mouthpiece', to: '/mouthpiece' },
     ],
   },
   {
     labelKey: 'agentData',
     icon: DatabaseIcon,
     items: [
+      { titleKey: 'messages', to: '/messages' },
       { titleKey: 'memories', to: '/memories' },
       { titleKey: 'groupMemories', to: '/group-memories' },
       { titleKey: 'dictionary', to: '/dictionary' },
@@ -110,7 +101,15 @@ export const NAV_GROUPS: readonly NavGroupDefinition[] = [
     ],
   },
   {
-    labelKey: 'media',
+    labelKey: 'tools',
+    icon: WrenchIcon,
+    items: [
+      { titleKey: 'playground', to: '/playground' },
+      { titleKey: 'mouthpiece', to: '/mouthpiece' },
+    ],
+  },
+  {
+    labelKey: 'imageGeneration',
     icon: MediaIcon,
     items: [
       { titleKey: 'imageGenerate', to: '/image-generate' },

@@ -1,6 +1,6 @@
 /** Keychain 管理页。英文是源目录；其他语言逐键对齐。 */
 export const keychain = {
-  title: '密钥',
+  title: '钥匙链',
   valuesHiddenHint: '任何地方都不显示密钥的值，条目只以名字出现。',
   nameColumn: '名字',
   createdColumn: '创建时间',

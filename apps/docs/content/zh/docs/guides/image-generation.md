@@ -9,7 +9,7 @@ description: 开启和配置图片生成模型，在聊天里画图或索要原�
 
 ## 启用与设置
 
-`config.jsonc` 里没有 `image` 段时图片生成处于禁用状态，Bot 照常运行，只是模型看不到生图工具，面板也不显示图片相关页面。推荐在面板 **媒体 → 图片设置（Image settings）** 里启用：
+`config.jsonc` 里没有 `image` 段时图片生成处于禁用状态，Bot 照常运行，只是模型看不到生图工具，面板也不显示图片相关页面。推荐在面板 **图片生成 → 图片设置（Image settings）** 里启用：
 
 ![图片设置页：已启用、已添加模型、可以保存](__DOCS_BASE__/screenshots/images/image-settings.zh-CN.light.png)
 
@@ -25,7 +25,7 @@ description: 开启和配置图片生成模型，在聊天里画图或索要原�
 几条行为约定：
 
 - API key 明文只写入配置同目录的 **Keychain**（`key.json`），`config.jsonc` 只保留凭据引用。
-- 关闭开关会删除整个 `image` 段，但 Keychain 条目保留，等你在**密钥（Keychain）** 页显式清理。
+- 关闭开关会删除整个 `image` 段，但 Keychain 条目保留，等你在**钥匙链（Keychain）** 页显式清理。
 - 保存时如果配置文件已在别处被修改，会提示冲突，刷新后重试。
 - 设置页显示已启用但工作台仍显示禁用时，检查日志里的 `image_service_warning`（例如凭据无法读取），修好后在 **设置（Settings）** 应用配置。
 

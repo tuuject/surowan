@@ -61,10 +61,10 @@ export const layout = {
     duplicateValue: 'Values must be unique',
   },
   navGroups: {
-    monitor: 'Monitor',
-    activity: 'Activity',
+    observability: 'Observability',
     agentData: 'Agent data',
-    media: 'Media',
+    tools: 'Tools',
+    imageGeneration: 'Image generation',
     agentSetup: 'Agent setup',
     telegram: 'Telegram',
     discord: 'Discord',
