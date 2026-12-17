@@ -222,6 +222,31 @@ for (const route of ROUTES) {
   });
 }
 
+test.describe('Costs breakdown at phone width', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('breakdowns fit without horizontal overflow and every row cost is visible', async ({ page }) => {
+    await page.goto(await adminUrl('/costs'));
+    const breakdowns = page.locator('[data-cost-breakdown]');
+    await expect(breakdowns).toHaveCount(2);
+    for (let index = 0; index < 2; index += 1) {
+      const breakdown = breakdowns.nth(index);
+      const costs = breakdown.locator('[data-cost-breakdown-card] [data-cost-amount]');
+      await expect(costs.first()).toBeVisible();
+      const count = await costs.count();
+      expect(count).toBeGreaterThan(0);
+      for (let costIndex = 0; costIndex < count; costIndex += 1) {
+        await expect(costs.nth(costIndex)).toBeVisible();
+      }
+      const size = await breakdown.evaluate((element) => ({
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+      }));
+      expect(size.scrollWidth, JSON.stringify(size)).toBeLessThanOrEqual(size.clientWidth);
+    }
+  });
+});
+
 /** `src/routes/`: the TanStack file routes this smoke has to stay complete with. */
 const ROUTES_DIR = join(import.meta.dirname, '..', 'src', 'routes');
 
