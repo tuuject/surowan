@@ -73,6 +73,8 @@
 
 面积宽度按 breakdown 卡片自身而不是视口判断：`containerType: 'inline-size'` 的容器在 `< 480px` 时隐藏语义表格、显示带可见标签的卡片列表，`>= 480px` 时相反。桌面两栏并排（容器约 520px）保持原来的四列表格不变；390px 手机上每个用途/模型是一张卡片，第一行右侧是醒目的费用，下面用 `<dl>` 列出 Token（输入 / 输出）、缓存读、缓存写和命中率（模型栏为「Agent 缓存命中率」），最后是花费条（免费行为 0%，对读屏隐藏）。两套布局各自 `display: none` 切换，不改变 `<table>/<tr>/<td>` 的 display，也不给读屏重复内容；窄屏没有横向滚动或 sticky 首列。E2E 新增 390px 断言：两个 breakdown 的 `scrollWidth <= clientWidth`，每张卡片费用可见。
 
+评审后（`78352051`）补强：E2E 改为逐张卡片检查唯一且可见的费用、断言 breakdown 不超出视口且窄屏下 `table` 隐藏，并新增 de-DE + 7 位大合计数在 480px 容器下费用列无需滚动的断言；宽表在 `>519px` 保持单行表头与 Token 对不变，`480–519px` 允许表头换行、Token 对在斜杠处断行而数字不断开；卡片指标抽成 `BreakdownMetric`，卡片 `ul` 保留 `role="list"` 以保住 Safari 的列表语义。
+
 ## 验证
 
 ```bash
@@ -89,7 +91,7 @@ pnpm exec vitest run apps/admin-next/src/components/costs/fold.test.ts
 pnpm --filter surowan-admin-next run check
 pnpm --filter surowan-admin-next run build
 pnpm --filter surowan-admin-next run test:e2e
-# 52 passed（含新增 390px 窄屏 breakdown 断言）
+# 53 passed（含 390px 窄屏断言与 480px 临界点德语大合计数断言）
 pnpm run docs:build
 # 通过
 node apps/admin-next/docs-screenshots/costs-qa.mjs after http://127.0.0.1:5273 http://127.0.0.1:<fixture> ~/.cache/surowan-qa/costs zh-CN
@@ -108,4 +110,5 @@ e17f28d4 Document free bookings and cost token metrics
 61b9e7f5 Address Costs page review findings
 13aa1a97 Refine cache hit rates, breakdown accessibility and QA checks
 2c4d11ab Stack cost breakdowns as cards in narrow containers
+78352051 Harden breakdown card checks and 480px table wrapping
 ```
