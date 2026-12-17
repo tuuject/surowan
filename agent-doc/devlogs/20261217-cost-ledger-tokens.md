@@ -69,6 +69,10 @@
 
 - 全部采纳并修了：未上报缓存的角色不再显示 0%、breakdown 首列表头跟着 sticky、进度条行对读屏隐藏、折叠加权计算抽出纯函数并补单测、QA billing 断言检查 `items.length`、QA 翻页等待分页器稳定。
 
+### 6. 窄屏分项卡片
+
+面积宽度按 breakdown 卡片自身而不是视口判断：`containerType: 'inline-size'` 的容器在 `< 480px` 时隐藏语义表格、显示带可见标签的卡片列表，`>= 480px` 时相反。桌面两栏并排（容器约 520px）保持原来的四列表格不变；390px 手机上每个用途/模型是一张卡片，第一行右侧是醒目的费用，下面用 `<dl>` 列出 Token（输入 / 输出）、缓存读、缓存写和命中率（模型栏为「Agent 缓存命中率」），最后是花费条（免费行为 0%，对读屏隐藏）。两套布局各自 `display: none` 切换，不改变 `<table>/<tr>/<td>` 的 display，也不给读屏重复内容；窄屏没有横向滚动或 sticky 首列。E2E 新增 390px 断言：两个 breakdown 的 `scrollWidth <= clientWidth`，每张卡片费用可见。
+
 ## 验证
 
 ```bash
@@ -85,14 +89,14 @@ pnpm exec vitest run apps/admin-next/src/components/costs/fold.test.ts
 pnpm --filter surowan-admin-next run check
 pnpm --filter surowan-admin-next run build
 pnpm --filter surowan-admin-next run test:e2e
-# 51 passed
+# 52 passed（含新增 390px 窄屏 breakdown 断言）
 pnpm run docs:build
 # 通过
-node apps/admin-next/docs-screenshots/costs-qa.mjs after … zh-CN
-# SCRIPT_EXIT=0；重拍 /tmp/surowan-costs-qa/after/，before/ 不动
+node apps/admin-next/docs-screenshots/costs-qa.mjs after http://127.0.0.1:5273 http://127.0.0.1:<fixture> ~/.cache/surowan-qa/costs zh-CN
+# SCRIPT_EXIT=0；重拍 ~/.cache/surowan-qa/costs/after/，before/ 不动
 ```
 
-改前/改后截图在本地 `/tmp/surowan-costs-qa/{before,after}/`，没有进仓库。未执行：真实 Telegram / Discord 部署与付费供应商上的入账观察。
+改前/改后截图在本地 `~/.cache/surowan-qa/costs/{before,after}/`，没有进仓库。未执行：真实 Telegram / Discord 部署与付费供应商上的入账观察。
 
 ## 提交
 
@@ -103,4 +107,5 @@ bb1c5c6c Show billing filters, cache columns and token metrics on Costs page
 e17f28d4 Document free bookings and cost token metrics
 61b9e7f5 Address Costs page review findings
 13aa1a97 Refine cache hit rates, breakdown accessibility and QA checks
+2c4d11ab Stack cost breakdowns as cards in narrow containers
 ```
