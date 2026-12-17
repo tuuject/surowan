@@ -35,7 +35,14 @@ export function ChatsToolbar({
   return (
     <div className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3' })}>
       <form
-        className={css({ display: 'flex', alignItems: 'center', gap: '2', flex: '1 1 240px', maxWidth: '400px' })}
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          gap: '2',
+          flex: '1 1 240px',
+          minWidth: '0',
+          maxWidth: '400px',
+        })}
         onSubmit={(event) => {
           event.preventDefault();
           onSearch(draft.trim());

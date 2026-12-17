@@ -57,4 +57,27 @@ describe('startup catch-up participation', () => {
     });
     store.close();
   });
+
+  test('a keywords-only chat is unrestricted on startup catch-up and records no attention', async () => {
+    const { store, ingestion, scheduler, commands } = await setup({ global: { trigger_keywords: ['wake'] } });
+    const result = await runStartupCatchUp({
+      api: fakeApi([groupMessage(1, 10, { text: 'ordinary backlog' })]),
+      store,
+      ingestion,
+      scheduler,
+      commands,
+      allowedUpdates: ['message', 'edited_message', 'my_chat_member'],
+      now: () => catchUpAt,
+    });
+    expect(result.invocationIds).toHaveLength(1);
+    expect(attention(store)).toBeNull();
+    expect(
+      store.db
+        .prepare<[], { kind: string; state: string; error_code: string | null }>(
+          'SELECT kind, state, error_code FROM buckets',
+        )
+        .get(),
+    ).toEqual({ kind: 'startup_catch_up', state: 'queued', error_code: null });
+    store.close();
+  });
 });

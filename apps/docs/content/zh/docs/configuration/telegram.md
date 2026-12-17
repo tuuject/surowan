@@ -66,14 +66,22 @@ Bot 不逐条回复。一条能开批次的消息到达后先收集一小段时�
 
 ## 参与策略
 
-`telegram.participation` 与 `telegram.chats[].participation` 把「任何可触发消息都开会话」收窄成「按时段活跃」：
+`telegram.participation` 与 `telegram.chats[].participation` 可以按本地时段限制群聊何时主动参与，也可以用触发关键词点名唤醒 Bot：
 
 - `active_windows`：每天重复的本地时段，`HH:MM` 到 `HH:MM`（结束可写 `24:00`），`days` 是 ISO 星期 1–7，省略表示每天。起止相同会被拒绝。
-- `trigger_keywords`：命中消息正文或 caption 就算触发，大小写不敏感。
-- `attention_window_seconds`：时段外命中一次后保持活跃的秒数，运行时默认 `300`。
-- `ask_only`：为 `true` 时只有 `/ask` 能开批次，普通消息照常入库并进入群聊记忆，新批次是 0 秒且不留注意力窗口。
+- `trigger_keywords`：命中消息正文或 caption 就算触发，大小写不敏感；富文本只匹配看得见的文字，链接地址和文件名不算。关键词独立于时段：在非 `ask_only` 模式下，命中关键词和 @ 一样算直接触发，会绕过主动回复抽样与入场闸门；在时段门控下，时段外命中会立即开批次并刷新注意力窗口，不受限时则只是普通批次的一部分。`ask_only` 模式下关键词不生效。
+- `attention_window_seconds`：时段门控开启时，时段外命中一次后保持活跃的秒数，运行时默认 `300`。
+- `ask_only`：为 `true` 时只有 `/ask` 能开批次，普通消息照常入库并进入群聊记忆，新批次是 0 秒且不留注意力窗口；活跃时段、关键词和注意力窗口都不生效。
+
+时段门控的开启条件是生效配置里有 `active_windows`（包括空数组 `[]`）、`attention_window_seconds`，或空对象 `participation: {}`；**`trigger_keywords` 不再隐式开启门控**。只写关键词的群或全局配置会按「不限制」处理：普通消息照常开批次，关键词仍作为直接触发绕过主动回复抽样与入场闸门。
+
+**语义变更**：旧版本里只写 `trigger_keywords` 会隐式开启门控，让群变成「仅触发可唤醒」；现在同一份配置会变成「不限制」。如果你想要「只有 @、回复或关键词能唤醒」，请显式写 `"active_windows": []`。
+
+通过面板或接口往原本为空的 `participation: {}` 里添加关键词（或其它不带门控的字段）时，服务端会在需要时把门控显式物化出来以保持原语义：全局 `{}` 写成 `active_windows: []`；每群 `{}` 只在全局这一级本身不门控时写成 `active_windows: []`，全局已门控时无需补字段。因此配置文件里可能出现管理员没有手写的 `active_windows: []`。
 
 继承规则：Chat 写了 `active_windows` 就整体替换全局，`trigger_keywords` 追加到全局列表，注意力窗口长度按 Chat 覆盖全局。私聊不受影响，在正数 Chat ID 上配置 `participation` 会被 `check-config` 拒绝。
+
+面板入口：**Telegram** 页（Discord 在 **Discord** 页）的「触发关键词」面板编辑全局 `participation.trigger_keywords`，同时显示保存值与运行值，保存即热应用；**会话**页「更多操作」→「编辑活跃时间与关键词」编辑本群关键词并只读展示继承的全局关键词；`仅 /ask 唤起`（Discord 为 `仅 @机器人 唤起`）模式下隐藏关键词编辑区，保存时原样保留已有关键词。
 
 ## 主动回复
 

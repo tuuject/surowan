@@ -25,7 +25,7 @@ surowan-utils prompt versions --scope global --json
 surowan-utils search show --json
 surowan-utils mcp-server list --json            # 出站 MCP Server：状态、暴露方式与描述、发现过的 Tool、绑定的 Chat（不回显任何密钥；HTTP 的 URL 只给 origin 并带 url_redacted）
 surowan-utils image config show --json
-surowan-utils telegram show --json                 # 是否已配置 token（不回显值）与消息批次节拍的 saved/active
+surowan-utils telegram show --json                 # 是否已配置 token（不回显值）、消息批次节拍、其他机器人与全局触发关键词的 saved/active
 surowan-utils warning list --json
 surowan-utils cost summary --range 7d --json         # 最近 7 天支出：按日分桶、按用途与模型的分项（美元）
 surowan-utils cost list --role agent --limit 20 --json   # 永久支出账本，新的在前，带 total_cost；关联运行被清理后 invocation.available 为 false
@@ -73,9 +73,14 @@ surowan-utils discord bucket-timing --set-json bucket_bump_seconds=5 --dry-run -
 surowan-utils telegram bot-messages --set-json process_bot_messages=true --dry-run --json
 surowan-utils discord bot-messages --set-json process_bot_messages=true --dry-run --json
 
+# 全局触发关键词：热应用，trim 后按大小写不敏感去重；null 或 [] 删除，且不会留下空 participation
+surowan-utils telegram trigger-keywords --set-json 'trigger_keywords=["塑料碗","wan"]' --dry-run --json
+surowan-utils discord trigger-keywords --set-json 'trigger_keywords=["surowan"]' --dry-run --json
+
 # 宿主：Chat 相关命令缺省按 Telegram 读；Discord 频道加 --host discord，Chat ID 是 Snowflake 字符串（不是数字）
 surowan-utils chat list --host discord --json
 surowan-utils chat participation 1122334455667788990 --host discord --set-json at_only=true --dry-run --json
+surowan-utils chat participation -1001234567890 --set-json 'trigger_keywords=["值班"]' --dry-run --json
 
 # Prompt 编辑：--file 读原始 Markdown，- 表示 stdin；可同时写 note
 surowan-utils prompt save global --file prompt.md --set note='更简短' --json

@@ -54,7 +54,7 @@ export const CHAT_SPECS: readonly EndpointSpec[] = [
     body: true,
     revision: 'config',
     summary:
-      'Patch Chat participation: active_windows and ask_only (Telegram) or at_only (Discord); null removes an override',
+      'Patch Chat participation: active_windows, trigger_keywords and ask_only (Telegram) or at_only (Discord); null removes an override',
   },
   {
     command: 'chat decision-gate',

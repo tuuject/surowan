@@ -4,6 +4,7 @@ import type { FileConfig } from '../../../platform/config/index.ts';
 import type { ConfigEdit } from '../../../platform/config/write.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
 import { AdminQueryError } from '../audit/shared.ts';
+import { parseTriggerKeywords } from '../participation-keywords.ts';
 import { type ConfiguredChatId, fileSection } from './index.ts';
 
 // Mirrors the config file's ParticipationWindowSchema so the panel cannot write
@@ -22,14 +23,28 @@ const ActiveWindowsField = {
   // which keeps the chat trigger-only - replaces them wholesale.
   active_windows: Type.Optional(Type.Union([Type.Array(ParticipationWindowSchema), Type.Null()])),
 };
+const TriggerKeywordsField = {
+  // `null` or `[]` removes the Chat's own keywords (inheriting the global
+  // list); a non-empty array replaces them wholesale after trimming and
+  // case-insensitive de-duplication.
+  trigger_keywords: Type.Optional(Type.Union([Type.Array(Type.String()), Type.Null()])),
+};
 // Telegram's switch is `ask_only` (only `/ask` opens a bucket); Discord has no
 // `/ask`, its switch is `at_only` (only an @mention of the bot does).
 const ParticipationBodySchema = Type.Object(
-  { ...ActiveWindowsField, ask_only: Type.Optional(Type.Union([Type.Boolean(), Type.Null()])) },
+  {
+    ...ActiveWindowsField,
+    ...TriggerKeywordsField,
+    ask_only: Type.Optional(Type.Union([Type.Boolean(), Type.Null()])),
+  },
   { additionalProperties: false, minProperties: 1 },
 );
 const DiscordParticipationBodySchema = Type.Object(
-  { ...ActiveWindowsField, at_only: Type.Optional(Type.Union([Type.Boolean(), Type.Null()])) },
+  {
+    ...ActiveWindowsField,
+    ...TriggerKeywordsField,
+    at_only: Type.Optional(Type.Union([Type.Boolean(), Type.Null()])),
+  },
   { additionalProperties: false, minProperties: 1 },
 );
 const participationValidator = Compile(ParticipationBodySchema);
@@ -43,18 +58,17 @@ export function parseParticipation(value: unknown, host: HostKind = 'telegram'):
     if (!discordParticipationValidator.Check(value)) {
       throw new AdminQueryError(
         'invalid_body',
-        'Expected active_windows (array or null) and/or at_only (boolean or null)',
+        'Expected active_windows (array or null), trigger_keywords (array or null) and/or at_only (boolean or null)',
       );
     }
-    return value;
-  }
-  if (!participationValidator.Check(value)) {
+  } else if (!participationValidator.Check(value)) {
     throw new AdminQueryError(
       'invalid_body',
-      'Expected active_windows (array or null) and/or ask_only (boolean or null)',
+      'Expected active_windows (array or null), trigger_keywords (array or null) and/or ask_only (boolean or null)',
     );
   }
-  return value;
+  // Keywords are normalized once in the edit helper, which direct callers also use.
+  return value as AnyParticipationBody;
 }
 
 /** Patch managed overrides while preserving keywords and attention settings. */
@@ -81,19 +95,62 @@ export function updateChatParticipation(
   }
   const switchField = section === 'discord' ? 'at_only' : 'ask_only';
   const requested = (body as Record<string, unknown>)[switchField] as boolean | null | undefined;
+  const current: Record<string, unknown> | undefined = chat.participation;
   const next: Record<string, unknown> = { ...chat.participation };
+  let removed = false;
   if (body.active_windows === null) {
+    // An explicit "unrestricted" write also removes the implicit gate of an
+    // empty participation object, so the block can disappear cleanly.
+    if (Object.hasOwn(next, 'active_windows') || (current !== undefined && Object.keys(current).length === 0)) {
+      removed = true;
+    }
     delete next.active_windows;
   } else if (body.active_windows !== undefined) {
     next.active_windows = body.active_windows;
   }
   if (requested === null) {
+    if (Object.hasOwn(next, switchField)) {
+      removed = true;
+    }
     delete next[switchField];
   } else if (requested !== undefined) {
     next[switchField] = requested;
   }
-  const current: Record<string, unknown> | undefined = chat.participation;
-  const value = Object.keys(next).length === 0 ? undefined : next;
+  if (body.trigger_keywords !== undefined) {
+    const keywords = parseTriggerKeywords(body.trigger_keywords);
+    if (keywords.length === 0) {
+      if (Object.hasOwn(next, 'trigger_keywords')) {
+        removed = true;
+      }
+      delete next.trigger_keywords;
+    } else {
+      next.trigger_keywords = keywords;
+    }
+  }
+  // An empty object gates the Chat. Materialize the gate only when the global
+  // level does not gate on its own: the effective schedule was then empty, so
+  // `active_windows: []` is equivalent and the panel's "unrestricted" write
+  // (`active_windows: null`) can remove it again. Explicit-only mode ignores
+  // gating, so switching it on does not need the field.
+  const global = file[section]?.participation;
+  const globalGates =
+    global !== undefined &&
+    (Object.keys(global).length === 0 ||
+      global.active_windows !== undefined ||
+      global.attention_window_seconds !== undefined);
+  const materializeGate =
+    current !== undefined &&
+    Object.keys(current).length === 0 &&
+    !globalGates &&
+    body.active_windows !== null &&
+    requested !== true &&
+    Object.keys(next).length > 0 &&
+    next.active_windows === undefined &&
+    next.attention_window_seconds === undefined;
+  if (materializeGate) {
+    next.active_windows = [];
+  }
+  const value = Object.keys(next).length === 0 ? (removed ? undefined : current) : next;
   if (JSON.stringify(value) === JSON.stringify(current)) {
     return [];
   }
@@ -101,7 +158,7 @@ export function updateChatParticipation(
   if (value === undefined) {
     return [{ path, value: undefined }];
   }
-  return (['active_windows', switchField] as const).flatMap((field) =>
+  return (['active_windows', switchField, 'trigger_keywords'] as const).flatMap((field) =>
     JSON.stringify(current?.[field]) === JSON.stringify(next[field])
       ? []
       : [{ path: [...path, field], value: next[field] }],

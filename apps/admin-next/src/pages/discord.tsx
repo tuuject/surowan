@@ -10,6 +10,7 @@ import { AppLink } from '@/components/router-links';
 import { BotMessagesPanel } from '@/components/telegram/bot-messages.tsx';
 import { BucketTimingPanel } from '@/components/telegram/bucket-timing.tsx';
 import { TokenPanel } from '@/components/telegram/token-panel.tsx';
+import { TriggerKeywordsPanel } from '@/components/telegram/trigger-keywords.tsx';
 import { BotIdentity, ConnectionStatusBadge } from '@/components/telegram/telegram-status.tsx';
 import type { DiscordConnectionState, DiscordView } from '@/lib/api/discord.ts';
 import { errorMessage } from '@/lib/errors';
@@ -99,6 +100,7 @@ export default function DiscordPage(): ReactElement {
           ) : null}
           <DiscordSettings view={query.data} />
           <BucketTimingPanel view={query.data} host="discord" />
+          <TriggerKeywordsPanel view={query.data} host="discord" />
           <BotMessagesPanel view={query.data} host="discord" />
           <p className={css({ margin: '0' })}>
             <AppLink to="/chats" search={{ host: 'discord' }}>

@@ -67,6 +67,20 @@ export const telegram: Catalog<typeof telegramEn> = {
   bucketInvalid: 'Vor dem Speichern die markierten Felder korrigieren.',
   bucketSave: 'Speichern und anwenden',
   bucketDiscard: 'Änderungen verwerfen',
+  triggerKeywordsTitle: 'Auslöse-Schlüsselwörter',
+  triggerKeywordsDescription:
+    'Speichern gilt sofort. Schlüsselwörter passen auf Nachrichtentext oder Bildunterschrift, unabhängig von Groß-/Kleinschreibung. Chats im Modus „Nur /ask“ verwenden keine Schlüsselwörter.',
+  triggerKeywordsDescriptionDiscord:
+    'Speichern gilt sofort. Schlüsselwörter passen auf Nachrichtentext, unabhängig von Groß-/Kleinschreibung. Kanäle im Modus „Nur @-Erwähnungen“ verwenden keine Schlüsselwörter.',
+  triggerKeywordsConflict:
+    'Die Konfiguration wurde vor dem Speichern anderswo geändert. Wählen Sie „Änderungen verwerfen“, um die neuesten Schlüsselwörter zu laden, und bearbeiten Sie dann erneut.',
+  triggerKeywordsLabel: 'Globale Auslöse-Schlüsselwörter',
+  triggerKeywordsHelp:
+    'Enter oder „Hinzufügen“ drücken; leere Einträge und groß-/kleinschreibungsunabhängige Dubletten werden ignoriert.',
+  triggerKeywordsPlaceholder: 'Schlüsselwort eingeben',
+  triggerKeywordsAdd: 'Hinzufügen',
+  triggerKeywordsEmpty: 'Keine globalen Schlüsselwörter konfiguriert.',
+  triggerKeywordsNone: 'Keine',
   botMessagesTitle: 'Andere Bots',
   botMessagesDescription: 'Eine Änderung bricht laufende Durchläufe ab.',
   botMessagesLabel: {

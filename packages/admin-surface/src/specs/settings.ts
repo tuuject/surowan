@@ -13,7 +13,7 @@ export const TELEGRAM_SPECS: readonly EndpointSpec[] = [
     method: 'GET',
     path: 'telegram',
     summary:
-      'Show the live connection status, whether a token is configured, and the saved and running bucket timing and bot-message setting',
+      'Show the live connection status, whether a token is configured, and the saved and running bucket timing, bot-message and trigger-keyword settings',
   },
   {
     command: 'telegram bucket-timing',
@@ -32,6 +32,15 @@ export const TELEGRAM_SPECS: readonly EndpointSpec[] = [
     revision: 'config',
     summary:
       "Save and hot-apply process_bot_messages (whether other bots' messages are processed); a change stops running Telegram invocations",
+  },
+  {
+    command: 'telegram trigger-keywords',
+    method: 'PUT',
+    path: 'telegram/trigger-keywords',
+    body: true,
+    revision: 'config',
+    summary:
+      'Save and hot-apply the global telegram.participation.trigger_keywords; body is { "trigger_keywords": [...] } or { "trigger_keywords": null } to remove it',
   },
   {
     command: 'telegram token',
@@ -68,7 +77,7 @@ export const DISCORD_SPECS: readonly EndpointSpec[] = [
     method: 'GET',
     path: 'discord',
     summary:
-      'Show the live Discord connection status, whether a token is configured, and the saved and running bucket timing and bot-message setting',
+      'Show the live Discord connection status, whether a token is configured, and the saved and running bucket timing, bot-message and trigger-keyword settings',
   },
   {
     command: 'discord bucket-timing',
@@ -87,6 +96,15 @@ export const DISCORD_SPECS: readonly EndpointSpec[] = [
     revision: 'config',
     summary:
       "Save and hot-apply the Discord process_bot_messages (whether other bots' and webhooks' messages are processed); a change stops running Discord invocations",
+  },
+  {
+    command: 'discord trigger-keywords',
+    method: 'PUT',
+    path: 'discord/trigger-keywords',
+    body: true,
+    revision: 'config',
+    summary:
+      'Save and hot-apply the global discord.participation.trigger_keywords; body is { "trigger_keywords": [...] } or { "trigger_keywords": null } to remove it',
   },
   {
     command: 'discord token',

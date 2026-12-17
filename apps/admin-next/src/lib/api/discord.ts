@@ -50,3 +50,15 @@ export function putDiscordBotMessages(enabled: boolean, revision: string): Promi
     body: JSON.stringify({ process_bot_messages: enabled }),
   });
 }
+
+/** Hot-applied: participation rules recompile with the new global keywords. */
+export function putDiscordTriggerKeywords(
+  keywords: readonly string[] | null,
+  revision: string,
+): Promise<DiscordUpdateResponse> {
+  return call<DiscordUpdateResponse>('/discord/trigger-keywords', {
+    method: 'PUT',
+    headers: writeHeaders(revision),
+    body: JSON.stringify({ trigger_keywords: keywords }),
+  });
+}

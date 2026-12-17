@@ -1,14 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import type {
-  ChatEntry,
-  ChatSettingsView,
-  ChatsView,
-  ParticipationView,
-  ParticipationWindow,
-} from '@/lib/api/chats.ts';
+import type { ChatEntry, ChatSettingsView, ChatsView, ParticipationWindow } from '@/lib/api/chats.ts';
 import type { DecisionGateValues, DecisionGateView } from '@/lib/api/decision-gate.ts';
 import { thinkingLevelLabel } from '@/lib/format';
 import { summarizeWindows } from '@/lib/participation';
+import { mergeKeywords } from '@/lib/trigger-keywords';
+import { effectiveActiveHours } from './active-hours.ts';
 
 /**
  * What one allowlisted Chat actually runs with, worked out once for the table,
@@ -106,54 +102,7 @@ export function chatStatus(row: ChatEntry): ChatStatus {
   return JSON.stringify(row.saved) === JSON.stringify(row.active) ? 'active' : 'changesPending';
 }
 
-type ActiveHours =
-  | { readonly kind: 'unrestricted' }
-  | { readonly kind: 'askOnly' }
-  | { readonly kind: 'atOnly' }
-  | { readonly kind: 'triggerOnly' }
-  | { readonly kind: 'windows'; readonly windows: readonly ParticipationWindow[] };
-
-/** Mirrors the runtime's `compileParticipation`: any of these fields turns the schedule gate on. */
-function scheduled(value: ParticipationView | null): boolean {
-  return (
-    value !== null &&
-    (Object.keys(value).length === 0 ||
-      value.active_windows !== undefined ||
-      value.trigger_keywords !== undefined ||
-      value.attention_window_seconds !== undefined)
-  );
-}
-
-/**
- * The schedule a group runs on, resolved like the runtime does: ask-only (a
- * Discord channel's `at_only`) wins, no participation anywhere leaves the group unrestricted, and Chat windows
- * replace the global list wholesale (an empty list means trigger only).
- */
-export function effectiveActiveHours(
-  chat: ParticipationView | null,
-  global: ParticipationView | null,
-): { readonly hours: ActiveHours; readonly source: FactSource } {
-  if (chat === null && global === null) {
-    return { hours: { kind: 'unrestricted' }, source: 'default' };
-  }
-  if (chat?.ask_only ?? global?.ask_only ?? false) {
-    return { hours: { kind: 'askOnly' }, source: chat?.ask_only === undefined ? 'global' : 'chat' };
-  }
-  if (chat?.at_only ?? global?.at_only ?? false) {
-    return { hours: { kind: 'atOnly' }, source: chat?.at_only === undefined ? 'global' : 'chat' };
-  }
-  if (!scheduled(chat) && !scheduled(global)) {
-    return { hours: { kind: 'unrestricted' }, source: chat === null ? 'global' : 'chat' };
-  }
-  const windows = chat?.active_windows ?? global?.active_windows ?? [];
-  const source: FactSource =
-    chat?.active_windows !== undefined
-      ? 'chat'
-      : global?.active_windows !== undefined || !scheduled(chat)
-        ? 'global'
-        : 'chat';
-  return { hours: windows.length === 0 ? { kind: 'triggerOnly' } : { kind: 'windows', windows }, source };
-}
+export { effectiveActiveHours } from './active-hours.ts';
 
 const DEFAULT_ATTENTION_WINDOW_SECONDS = 300;
 const DEFAULT_GROUP_MEMORY_IDLE_MINUTES = 30;
@@ -258,19 +207,24 @@ export function useChatFacts(view: ChatsView, gate: DecisionGateView | undefined
       compact: zoneSource === 'chat' && hours.kind === 'windows' ? [zone] : null,
       mono: true,
     });
-    if (hours.kind === 'windows' || hours.kind === 'triggerOnly') {
-      // Keywords add up across both levels; the attention window is overridden.
-      const chatKeywords = settings.participation?.trigger_keywords ?? [];
-      const keywords = [...(view.global_participation?.trigger_keywords ?? []), ...chatKeywords];
-      if (keywords.length > 0) {
+    // Keywords are direct triggers in every mode except explicit-only; they add
+    // up across both levels, while the attention window is overridden per Chat.
+    if (hours.kind !== 'askOnly' && hours.kind !== 'atOnly') {
+      const merged = mergeKeywords(
+        view.global_participation?.trigger_keywords ?? [],
+        settings.participation?.trigger_keywords ?? [],
+      );
+      if (merged.keywords.length > 0) {
         facts.push({
           key: 'keywords',
           label: t('pages.chats.keywordsLabel'),
-          lines: [keywords.join(separator)],
-          source: chatKeywords.length > 0 ? 'chat' : 'global',
+          lines: [merged.keywords.join(separator)],
+          source: merged.source,
           compact: null,
         });
       }
+    }
+    if (hours.kind === 'windows' || hours.kind === 'triggerOnly') {
       const chatSeconds = settings.participation?.attention_window_seconds;
       const globalSeconds = view.global_participation?.attention_window_seconds;
       facts.push({

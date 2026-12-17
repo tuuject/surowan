@@ -64,6 +64,18 @@ export const telegram: typeof telegramEn = {
   bucketInvalid: '请先修正标出的字段再保存。',
   bucketSave: '保存并应用',
   bucketDiscard: '放弃修改',
+  triggerKeywordsTitle: '触发关键词',
+  triggerKeywordsDescription:
+    '保存后立即生效；关键词匹配消息正文或 caption，不区分大小写。设为仅 /ask 唤起的群不使用关键词。',
+  triggerKeywordsDescriptionDiscord:
+    '保存后立即生效；关键词匹配消息正文，不区分大小写。设为仅 @机器人 唤起的频道不使用关键词。',
+  triggerKeywordsConflict: '保存前，配置已在别处被修改。点「放弃修改」载入最新的关键词后再编辑。',
+  triggerKeywordsLabel: '全局触发关键词',
+  triggerKeywordsHelp: '按回车或点「添加」；空内容和不区分大小写的重复关键词会被忽略。',
+  triggerKeywordsPlaceholder: '输入关键词',
+  triggerKeywordsAdd: '添加',
+  triggerKeywordsEmpty: '尚未添加全局关键词。',
+  triggerKeywordsNone: '无',
   botMessagesTitle: '其他机器人',
   botMessagesDescription: '修改后会中止正在进行的运行。',
   botMessagesLabel: {

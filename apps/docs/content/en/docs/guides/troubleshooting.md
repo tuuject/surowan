@@ -180,7 +180,7 @@ Work through this in order and stop when one step explains it:
 
 1. **Was the message stored?** The **Messages** page filters by chat and time. If it is not there, it never reached the bot (privacy mode, restricted permissions, chat not in scope).
 2. **Is the chat in scope?** Chats missing from `telegram.chats` are never processed; after adding one, confirm *Status* says *Active*.
-3. **May it open a batch?** Outside active hours only `/ask`, a direct mention, a reply to the bot's own message or a keyword can; with `/ask`-only, only `/ask`. Both live under *Edit active hours* on **Chats**.
+3. **May it open a batch?** Outside active hours only `/ask`, a direct mention, a reply to the bot's own message or a keyword can; with `/ask`-only, only `/ask`. Both live under *Edit active hours and keywords* on **Chats**.
 4. **Is the chat paused?** `/pause` keeps storing messages but starts no runs, and *Administrator pauses* on Overview lists them.
 5. **Is the bot sleeping?** Overview shows the sleep state and wake time, and batches close as `sleeping` meanwhile. *Wake now* resumes work but does not replay skipped batches.
 6. **Did the entry gate drop it?** See `decision_gate_dropped` above.

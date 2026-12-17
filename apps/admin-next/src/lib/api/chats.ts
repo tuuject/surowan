@@ -196,13 +196,15 @@ export function updateChat(
 
 /**
  * `active_windows: null` removes the chat's windows; an empty array keeps the gate with no schedule.
- * Telegram takes `ask_only`, Discord takes `at_only`; each host rejects the other's switch.
+ * `trigger_keywords: null` or `[]` removes the chat's own keywords. Telegram takes `ask_only`,
+ * Discord takes `at_only`; each host rejects the other's switch.
  */
 export function updateChatParticipation(
   host: ChatHost,
   id: string,
   body: {
     readonly active_windows?: readonly ParticipationWindow[] | null;
+    readonly trigger_keywords?: readonly string[] | null;
     readonly ask_only?: boolean | null;
     readonly at_only?: boolean | null;
   },

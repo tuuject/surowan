@@ -40,7 +40,7 @@ description: 缺省与 null、全局到 Chat 的继承、文件与运行快照�
 | 配置 | 继承规则 |
 | --- | --- |
 | `agent.provider` / `model` / `thinking_level` | 全局是默认值，`telegram.chats[]` 可逐项覆盖；`provider` 与 `model` 必须成对写，`thinking_level` 可单独写。Topic 使用所属 Chat 的设置。 |
-| `telegram.participation`、`discord.participation` | 时段整体替换（Chat 写了 `active_windows` 就用 Chat 的），关键词追加到全局列表，注意力窗口长度按 Chat 覆盖全局。 |
+| `telegram.participation`、`discord.participation` | 时段整体替换（Chat 写了 `active_windows` 就用 Chat 的），关键词追加到全局列表且不隐式开启时段门控（`active_windows`（含 `[]`）、`attention_window_seconds` 或空对象才开启），注意力窗口长度按 Chat 覆盖全局。 |
 | `telegram.proactive_reply` | 逐字段继承：Chat 只写它要改的字段。 |
 | `telegram.decision_gate` | 六个行为字段（`enabled`、`mode`、`threshold`、`history_messages`、`pending_messages`、`instructions`）逐字段继承；`model`、`base_url`、`api_key`、`timeout_ms` 是全局字段，不能写在 Chat 上。 |
 | `dictionary.injection_mode` | Chat 的 `dictionary_injection_mode` 覆盖全局，省略即继承。 |

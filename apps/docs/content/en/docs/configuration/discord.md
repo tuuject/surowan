@@ -115,6 +115,8 @@ Adding or removing a channel is a hot apply. Removal stops receiving that channe
 
 `active_windows`, `trigger_keywords` and `attention_window_seconds` in `discord.participation` and `discord.chats[].participation` are exactly Telegram's, with the same inheritance; see [Telegram configuration: participation](telegram.md#participation). There is one difference: Discord has no `/ask`, so there is no `ask_only`. Its counterpart is `at_only`.
 
+Keywords are likewise independent of the schedule: only `active_windows` (including `[]`), `attention_window_seconds` or the empty object turns the schedule gate on; a config with only `trigger_keywords` changes from the old trigger-only behaviour to unrestricted, so write `"active_windows": []` explicitly to wake only by @mentions, replies or keywords. Outside `at_only`, a keyword hit counts as a direct trigger and bypasses proactive sampling and the entry gate (Discord has no proactive sampling or entry gate, so it simply opens a batch as usual); in `at_only` mode keywords are inert. Panel entry: the **Trigger keywords** panel on the **Discord** page edits global keywords; *Edit active hours and keywords* on the **Channels** page edits a channel's keywords and lists inherited global keywords read-only, hiding the editor while keeping existing keywords in *Only @mentions* mode.
+
 With `at_only` set to `true`, only a message that @-mentions the bot can open a batch:
 
 - "@ the bot" means the message's mention list contains this bot, so a **reply with ping on** counts; `@everyone`, `@here` and role mentions do not, and neither does a reply with ping turned off.

@@ -66,6 +66,19 @@ export const telegram = {
   bucketInvalid: 'Fix the highlighted fields before saving.',
   bucketSave: 'Save and apply',
   bucketDiscard: 'Discard changes',
+  triggerKeywordsTitle: 'Trigger keywords',
+  triggerKeywordsDescription:
+    'Saving applies at once. Keywords match message text or captions, ignoring case. Chats set to Only /ask do not use keywords.',
+  triggerKeywordsDescriptionDiscord:
+    'Saving applies at once. Keywords match message text, ignoring case. Channels set to Only @mentions do not use keywords.',
+  triggerKeywordsConflict:
+    'The configuration was changed elsewhere before saving. Choose “Discard changes” to load the latest keywords, then edit again.',
+  triggerKeywordsLabel: 'Global trigger keywords',
+  triggerKeywordsHelp: 'Press Enter or Add; empty entries and case-insensitive duplicates are ignored.',
+  triggerKeywordsPlaceholder: 'Enter a keyword',
+  triggerKeywordsAdd: 'Add',
+  triggerKeywordsEmpty: 'No global keywords configured.',
+  triggerKeywordsNone: 'None',
   botMessagesTitle: 'Other bots',
   botMessagesDescription: 'Changing this stops runs in progress.',
   botMessagesLabel: {

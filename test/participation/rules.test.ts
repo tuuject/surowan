@@ -254,6 +254,52 @@ describe('participation rules', () => {
       compileParticipation({ global: { attention_window_seconds: 60 }, chat: undefined, timezone: 'UTC' })
         ?.windowSeconds,
     ).toBe(60);
+    expect(merged?.gated).toBe(true);
     expect(compileParticipation({ global: undefined, chat: undefined, timezone: 'UTC' })).toBeUndefined();
+  });
+
+  test('keywords alone compile a rule for direct triggers without enabling the schedule gate', () => {
+    const global = compileParticipation({
+      global: { trigger_keywords: ['Global'] },
+      chat: undefined,
+      timezone: 'UTC',
+    });
+    expect(global).toMatchObject({ gated: false, keywords: ['global'], windows: [] });
+    const chat = compileParticipation({
+      global: undefined,
+      chat: { trigger_keywords: ['Local', 'local'] },
+      timezone: 'UTC',
+    });
+    expect(chat).toMatchObject({ gated: false, keywords: ['local'], windows: [] });
+    // An empty keyword list adds nothing and leaves the chat on the unrestricted default.
+    expect(
+      compileParticipation({ global: { trigger_keywords: [] }, chat: undefined, timezone: 'UTC' }),
+    ).toBeUndefined();
+    // Every remaining gate trigger still gates.
+    for (const value of [{}, { active_windows: [] }, { attention_window_seconds: 60 }]) {
+      expect(compileParticipation({ global: value, chat: undefined, timezone: 'UTC' })?.gated).toBe(true);
+    }
+  });
+
+  test('explicit-only rules do not publish trigger keywords', () => {
+    const askOnly = compileParticipation({
+      global: { ask_only: true, trigger_keywords: ['Wake'] },
+      chat: { trigger_keywords: ['Local'] },
+      timezone: 'UTC',
+    });
+    expect(askOnly).toMatchObject({ explicitTrigger: 'ask', keywords: [] });
+    const atOnly = compileParticipation({
+      global: { at_only: true, trigger_keywords: ['Wake'] },
+      chat: { ask_only: false },
+      timezone: 'UTC',
+    });
+    expect(atOnly).toMatchObject({ explicitTrigger: 'mention', keywords: [] });
+    // Once the local false overrides the global explicit-only switch, the keywords are published again.
+    const overridden = compileParticipation({
+      global: { ask_only: true, trigger_keywords: ['Wake'] },
+      chat: { ask_only: false, trigger_keywords: ['Local'] },
+      timezone: 'UTC',
+    });
+    expect(overridden).toMatchObject({ explicitTrigger: null, keywords: ['wake', 'local'] });
   });
 });

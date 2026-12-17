@@ -93,6 +93,10 @@ export function attentionWindowUntil(orm: Orm, conversationId: bigint, now: Date
 
 /** Whether a scheduled period covers `now` or the conversation's window is still open. */
 export function isConversationActive(orm: Orm, rule: ParticipationRule, conversationId: bigint, now: Date): boolean {
+  // A keywords-only rule is published for direct-trigger checks, not as a gate.
+  if (!rule.gated) {
+    return true;
+  }
   return isWithinActiveWindows(rule, now) || attentionWindowUntil(orm, conversationId, now) !== null;
 }
 
@@ -132,6 +136,13 @@ export function evaluateParticipation(options: {
 }): ParticipationDecision {
   const { orm, rule, receivedAt } = options;
   if (rule === undefined) {
+    return { bucketCreationAllowed: true, triggerKind: null, expiresAt: null };
+  }
+  // Keywords alone leave the chat unrestricted: every message may open a
+  // bucket, and no attention window is recorded because nothing is gated.
+  // This is the common path once a global keyword gives every Chat a rule, so
+  // it returns before the pause lookup; pausing is checked again when batching.
+  if (rule.explicitTrigger === null && !rule.gated) {
     return { bucketCreationAllowed: true, triggerKind: null, expiresAt: null };
   }
   // An administrator pause must not record attention either: the bucket is

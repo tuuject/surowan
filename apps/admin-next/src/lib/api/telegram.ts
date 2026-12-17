@@ -45,3 +45,15 @@ export function putTelegramBotMessages(enabled: boolean, revision: string): Prom
     body: JSON.stringify({ process_bot_messages: enabled }),
   });
 }
+
+/** Hot-applied: participation rules recompile with the new global keywords. */
+export function putTelegramTriggerKeywords(
+  keywords: readonly string[] | null,
+  revision: string,
+): Promise<TelegramUpdateResponse> {
+  return call<TelegramUpdateResponse>('/telegram/trigger-keywords', {
+    method: 'PUT',
+    headers: writeHeaders(revision),
+    body: JSON.stringify({ trigger_keywords: keywords }),
+  });
+}

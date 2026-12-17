@@ -55,4 +55,9 @@ export interface ConnectionViewBase<Reason extends string> {
   readonly bucket_timing: { readonly saved: BucketTiming; readonly active: BucketTiming };
   /** Whether other bots' messages are stored: `saved` from the file, `active` from the running process. */
   readonly process_bot_messages: { readonly saved: boolean; readonly active: boolean };
+  /** Global participation trigger keywords: `saved` from the file, `active` from the running process. */
+  readonly trigger_keywords: {
+    readonly saved: readonly string[];
+    readonly active: readonly string[];
+  };
 }

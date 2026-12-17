@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from 'vitest';
+import type { Update } from 'grammy/types';
 import { BotCommandService } from '../../src/orchestration/bot-commands/index.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
@@ -227,5 +228,41 @@ describe('bot command service', () => {
       await commands.run({ name: 'status' }, { hostKind: 'telegram', hostChatId: 123456789n }, ALICE, FIXED_NOW),
     ).toContain('本群今日 token 用量: 0\n全局今日 token 用量: 888 / 300,000 (0.30%)');
     store.close();
+  });
+
+  test('status omits the participation line for a keywords-only rule but reports a schedule gate', async () => {
+    const groupUpdate = (updateId: number, messageId: number, text: string): Update =>
+      ({
+        update_id: updateId,
+        message: {
+          message_id: messageId,
+          date: 1_700_000_000 + messageId,
+          chat: { id: -100555, type: 'supergroup', title: 'Group' },
+          from: { id: 42, is_bot: false, first_name: 'Alice' },
+          text,
+        },
+      }) as Update;
+    const chatRef = { hostKind: 'telegram' as const, hostChatId: -100555n };
+    for (const name of ['keywords-only', 'empty schedule'] as const) {
+      const { store, ingestion, commands } = await setup((config) => {
+        config.telegram.admins = [42];
+        config.telegram.chats = [{ id: -100555, instructions_file: 'chat-instructions.md' }];
+        config.telegram.participation =
+          name === 'keywords-only'
+            ? { trigger_keywords: ['wake'] }
+            : { active_windows: [], trigger_keywords: ['wake'] };
+      });
+      try {
+        ingestion.ingest(groupUpdate(1, 10, 'hello'), FIXED_NOW);
+        const status = await commands.run({ name: 'status' }, chatRef, ALICE, FIXED_NOW);
+        if (name === 'keywords-only') {
+          expect(status, name).not.toContain('互动:');
+        } else {
+          expect(status, name).toContain('互动: 静默');
+        }
+      } finally {
+        store.close();
+      }
+    }
   });
 });

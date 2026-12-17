@@ -277,6 +277,37 @@ viewport in light and dark, to
 pass a comma-separated list after the output directory for others. `compare`
 puts each before/after pair side by side under `<output>/compare/`.
 
+## Local trigger keyword comparisons and QA recordings
+
+The per-Chat keyword editor (the participation dialog) and the global
+「触发关键词」 panels on the Telegram and Discord pages are checked against the
+Discord-enabled docs fixture:
+
+```sh
+E2E_DISCORD=1 E2E_SEED_LOCALE=zh-CN pnpm run admin:dev:mock
+# In a separate terminal, with the two loopback URLs printed by the mock:
+node apps/admin-next/docs-screenshots/keyword-flows.mjs http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-keywords/before
+# Restart the mock on the edited revision and use its newly printed backend port:
+node apps/admin-next/docs-screenshots/keyword-flows.mjs http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-keywords/after
+node apps/admin-next/docs-screenshots/keyword-qa.mjs http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-keywords/qa [flow ...]
+```
+
+- `keyword-flows.mjs` takes one still per scene (`<output>/<scene>.png`): both
+  host pages, the Telegram allowlist with the group row expanded, the group's
+  dialog as it opens and in custom periods, and the `releases` channel's
+  dialog. Selectors match by pattern, so the same script photographs a revision
+  whose labels differ; files pair up by name across `before/` and `after/`.
+- `keyword-qa.mjs` records one video per flow (`<output>/flows/<flow>.webm`,
+  plus a still per step and `note` lines): per-Chat edits, explicit-only modes,
+  the global panels, a conflicting save, and edge cases (long and many keywords,
+  390 px width, cancel, double save). Flows live in `keyword-qa/`. Every flow
+  puts the seeded participation back when it ends.
+
+Run in the background (for example by an agent), the mock needs a stdin that
+stays open, such as `sleep infinity | pnpm run admin:dev:mock`: the fixture
+shuts down on end of input and deletes its temporary directory, which then
+fails boot with `ENOENT … config.jsonc`.
+
 ## What the screenshots do not prove
 
 They show the real panel rendering real `AdminServer` data for a fixture
