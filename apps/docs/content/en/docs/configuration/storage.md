@@ -89,7 +89,7 @@ A few other rows are cleaned on their own deadlines or windows:
 
 - **Chat messages, message revisions, Media rows and Conversation Context.** They disappear only when the Chat or Conversation is deleted, or the context is truncated explicitly.
 - **Raw Telegram Updates.** They stay in the database too.
-- **The spending ledger** (`cost_entries`, the Costs page). It is kept for good, also when the Chat is deleted; the Invocations it links to are still purged on schedule, and their links then read as unavailable.
+- **The spending ledger** (`cost_entries`, the Costs page). It is kept for good, also when the Chat is deleted; the Invocations it links to are still purged on schedule, and their links then read as unavailable. Since migration 076, free calls (cost zero with reported tokens) are booked too; earlier free calls are not backfilled.
 - Chat configuration, dictionary entries, Memo bodies (unless expired), API keys and paired clients: identity and user data, removed only on explicit delete.
 
 ## Images in a backup

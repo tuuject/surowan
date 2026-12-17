@@ -101,9 +101,9 @@ Telegram 的字节留在服务器上，调用方只能点出快照授权的那�
 
 ## 费用
 
-费用接口读的是永久保存的支出账本（`cost_entries`）。每笔费用在它所属的记录写下成本时同步入账：Agent、视觉、工具模型、诊断与代笔的模型调用，入场闸门（Decisions）请求，管理员发起的 Invocation 重放，以及生图服务商报了价的每一次生图尝试。账本不受 `retention.online_days` 清理；它关联的 Invocation 仍按原策略清理，清理后账本行还在，只是链接失效。这个功能上线之前花的钱没有记录。
+费用接口读的是永久保存的支出账本（`cost_entries`）。每笔费用在它所属的记录写下成本时同步入账：Agent、视觉、工具模型、诊断与代笔的模型调用，入场闸门（Decisions）请求，管理员发起的 Invocation 重放，以及生图服务商报了价的每一次生图尝试。成本大于 0 的调用入账；成本为 0 但至少有一个 Token 字段大于 0 的免费调用也入账（076 迁移之前的免费调用没有回填）；成本为空、为负，或成本为 0 且没有任何 Token 的调用不记录。账本不受 `retention.online_days` 清理；它关联的 Invocation 仍按原策略清理，清理后账本行还在，只是链接失效。这个功能上线之前花的钱没有记录。
 
-`GET /api/costs?role=&model=&host=&chat=&from=&to=&limit=&offset=&as_of=` 新的在前、快照分页，比普通分页多一个 `total_cost`，是快照内**所有**匹配行（不只是这一页）的费用合计：
+`GET /api/costs?role=&billing=&model=&host=&chat=&from=&to=&limit=&offset=&as_of=` 新的在前、快照分页，比普通分页多一个 `total_cost`，是快照内**所有**匹配行（不只是这一页）的费用合计：
 
 ```json
 {
@@ -135,7 +135,8 @@ Telegram 的字节留在服务器上，调用方只能点出快照授权的那�
 ```
 
 - `source` 是被计费的记录：`model_call`、`decision`、`replay`、`image_attempt`。`role` 是用途：模型调用的角色（`agent`、`vision_chat`、`vision_sticker`、`tool`、`doctor`、`mouthpiece`），或 `decision`、`replay`、`image_generation`。`role` 过滤只认这些值，其他是 `400 invalid_role`。
-- `cost` 单位是美元，是计费那一刻按模型配置的价格（生图则是服务商报的价）算出来的，之后改价格不会回改账本。只有大于 0 的费用入账。
+- `billing` 按是否付费筛选：`paid` 只看成本大于 0 的行，`free` 只看成本为 0 的免费行，省略时两者都返回；其他值返回 `400 invalid_billing`。`total_cost` 照旧只对筛选后的快照求和（免费行贡献 0）。
+- `cost` 单位是美元，是计费那一刻按模型配置的价格（生图则是服务商报的价）算出来的，之后改价格不会回改账本。成本大于 0 的调用入账；成本为 0 且至少有一个 Token 字段大于 0 的免费调用也入账；成本为空、为负，或成本为 0 且没有任何 Token 的调用不记录。
 - `invocation.available` 只有在同一 ID、同一创建时间的 Invocation 还存在时才是 `true`；被保留策略清理掉的、或 ID 被新行复用的都是 `false`。`image_generation.available` 同理，生图记录被删后为 `false`。决策门请求没有 Invocation，生图尝试也没有。
 - `chat` 是入账时的快照（Chat 后来改名或被删都不影响），模型调用来自它的 Invocation，重放来自重放开始时的源 Invocation，生图来自提交它的 Agent 会话；诊断、代笔、Sticker 索引之类没有 Chat 的费用为 `null`。`host`/`chat` 过滤规则和 Invocation 列表一样，`model` 是精确匹配。
 - `from`/`to` 是入账时间的闭开区间，不带时区的时间戳按全局时区解析，格式错误分别是 `400 invalid_from` / `invalid_to`，`from` 不早于 `to` 是 `400 invalid_time_range`。
@@ -151,13 +152,42 @@ Telegram 的字节留在服务器上，调用方只能点出快照授权的那�
   "to": "2026-12-15T10:00:00.000Z",
   "total_cost": 1.27,
   "entry_count": 318,
+  "free_entry_count": 24,
+  "tokens": {
+    "input_tokens": 123400,
+    "output_tokens": 5678,
+    "cache_read_tokens": 45600,
+    "cache_write_tokens": 1200
+  },
+  "agent_cache_hit_rate": 0.41,
   "series": [{ "start": "2026-12-08T16:00:00.000Z", "cost": 0.18, "entries": 41, "roles": { "agent": 0.15, "decision": 0.03 } }],
-  "by_role": [{ "role": "agent", "cost": 1.02, "entries": 240 }],
-  "by_model": [{ "provider": "openai", "model": "gpt-4.1-mini", "cost": 0.98, "entries": 230 }]
+  "by_role": [{
+    "role": "agent",
+    "cost": 1.02,
+    "entries": 240,
+    "input_tokens": 120000,
+    "output_tokens": 5500,
+    "cache_read_tokens": 45000,
+    "cache_write_tokens": 1200,
+    "cache_hit_rate": 0.27
+  }],
+  "by_model": [{
+    "provider": "openai",
+    "model": "gpt-4.1-mini",
+    "cost": 0.98,
+    "entries": 230,
+    "input_tokens": 110000,
+    "output_tokens": 5000,
+    "cache_read_tokens": 45000,
+    "cache_write_tokens": 1200,
+    "agent_cache_hit_rate": 0.29
+  }]
 }
 ```
 
 统计范围是 `from` 起、`to`（即请求时刻）止，不含 `to`：入账时间晚于服务器当前时间的明细（比如入账时时钟偏快）暂不计入。`range` 取其他值是 `400 invalid_range`，不认识的时区是 `400 invalid_timezone`。`by_role` 与 `by_model` 都按费用从高到低排列。
+
+`entry_count` 包含免费条目，`free_entry_count` 是其中成本为 0 的条数。`tokens` 以及 `by_role`、`by_model` 每行的四个 Token 字段分别是输入、输出、缓存读与缓存写的合计，NULL 按 0 求和。缓存命中率按 `cache_read_tokens / (input_tokens + cache_read_tokens + cache_write_tokens)` 计算（pi-ai 归一后的 `input_tokens` 不含缓存读写），分母为 0 时为 `null`：`by_role[].cache_hit_rate` 用该用途的合计，顶层的 `agent_cache_hit_rate` 只用整个区间 `role = 'agent'` 的行。`by_model[].agent_cache_hit_rate` 同样只用该 provider 与 model 下 `role = 'agent'` 的行计算，没有 agent 行或分母为 0 时为 `null`，避免被不开缓存的角色稀释。
 
 ## 续跑一次失败的运行
 
