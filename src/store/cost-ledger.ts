@@ -106,7 +106,8 @@ export function recordImageAttemptCharge(orm: Orm, attemptId: string): void {
        AND (CAST(json_extract(a.usage, '$.cost') AS REAL) > 0
          OR (CAST(json_extract(a.usage, '$.cost') AS REAL) = 0
            AND (CAST(json_extract(a.usage, '$.prompt_tokens') AS INTEGER) > 0
-             OR CAST(json_extract(a.usage, '$.completion_tokens') AS INTEGER) > 0)))`,
+             OR CAST(json_extract(a.usage, '$.completion_tokens') AS INTEGER) > 0
+             OR CAST(json_extract(a.usage, '$.total_tokens') AS INTEGER) > 0)))`,
   );
 }
 

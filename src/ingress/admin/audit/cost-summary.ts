@@ -138,11 +138,29 @@ export function costSummary(orm: Orm, query: CostSummaryQuery, now = new Date())
           FROM cost_entries WHERE occurred_at >= ${from} AND occurred_at < ${to} AND role = 'agent'
          GROUP BY provider, model`,
   );
-  const agentRates = new Map<string, number | null>(
-    agentModels.map((row) => [
-      modelKey(row.provider, row.model),
-      cacheHitRate(Number(row.input_tokens), Number(row.cache_read_tokens), Number(row.cache_write_tokens)),
-    ]),
+  const agentTotals = new Map<
+    string,
+    {
+      readonly input_tokens: number;
+      readonly cache_read_tokens: number;
+      readonly cache_write_tokens: number;
+      readonly cache_hit_rate: number | null;
+    }
+  >(
+    agentModels.map((row) => {
+      const input = Number(row.input_tokens);
+      const cacheRead = Number(row.cache_read_tokens);
+      const cacheWrite = Number(row.cache_write_tokens);
+      return [
+        modelKey(row.provider, row.model),
+        {
+          input_tokens: input,
+          cache_read_tokens: cacheRead,
+          cache_write_tokens: cacheWrite,
+          cache_hit_rate: cacheHitRate(input, cacheRead, cacheWrite),
+        },
+      ] as const;
+    }),
   );
   const byModel = orm
     .all<{
@@ -164,17 +182,23 @@ export function costSummary(orm: Orm, query: CostSummaryQuery, now = new Date())
            WHERE occurred_at >= ${from} AND occurred_at < ${to}
            GROUP BY provider, model ORDER BY cost DESC, model, provider`,
     )
-    .map((row) => ({
-      provider: row.provider,
-      model: row.model,
-      cost: row.cost,
-      entries: Number(row.n),
-      input_tokens: Number(row.input_tokens),
-      output_tokens: Number(row.output_tokens),
-      cache_read_tokens: Number(row.cache_read_tokens),
-      cache_write_tokens: Number(row.cache_write_tokens),
-      agent_cache_hit_rate: agentRates.get(modelKey(row.provider, row.model)) ?? null,
-    }));
+    .map((row) => {
+      const agent = agentTotals.get(modelKey(row.provider, row.model));
+      return {
+        provider: row.provider,
+        model: row.model,
+        cost: row.cost,
+        entries: Number(row.n),
+        input_tokens: Number(row.input_tokens),
+        output_tokens: Number(row.output_tokens),
+        cache_read_tokens: Number(row.cache_read_tokens),
+        cache_write_tokens: Number(row.cache_write_tokens),
+        agent_input_tokens: agent?.input_tokens ?? 0,
+        agent_cache_read_tokens: agent?.cache_read_tokens ?? 0,
+        agent_cache_write_tokens: agent?.cache_write_tokens ?? 0,
+        agent_cache_hit_rate: agent?.cache_hit_rate ?? null,
+      };
+    });
   const [free] = orm.all<{ readonly n: unknown }>(
     sql`SELECT COUNT(*) AS n FROM cost_entries
          WHERE occurred_at >= ${from} AND occurred_at < ${to} AND cost = 0`,

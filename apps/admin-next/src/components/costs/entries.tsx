@@ -19,7 +19,7 @@ import {
 } from '@/components/business';
 import { AppLink } from '@/components/router-links';
 import type { Page } from '@/lib/api/core.ts';
-import { COST_ROLES, type CostEntry, type CostPage } from '@/lib/api/costs.ts';
+import { COST_BILLING, COST_ROLES, type CostBilling, type CostEntry, type CostPage } from '@/lib/api/costs.ts';
 import { formatNumber, roleLabel } from '@/lib/format';
 import { HOST_KINDS, hostName } from '@/lib/host';
 import { chatQuery, optionalQuery, useListQuery } from '@/lib/list-query';
@@ -27,6 +27,16 @@ import { costsQuery } from '@/lib/queries';
 import { formatUsd } from './format';
 
 const EMPTY_FILTERS = { role: '', billing: '', host: '', chat: '', model: '' };
+
+const BILLING_LABEL_KEYS: Record<CostBilling, 'pages.costs.billingPaid' | 'pages.costs.billingFree'> = {
+  paid: 'pages.costs.billingPaid',
+  free: 'pages.costs.billingFree',
+};
+
+/** A URL filter value outside its allowed set is treated as unset, never sent to the API. */
+function allowedFilter<T extends string>(value: string, allowed: readonly T[]): T | undefined {
+  return (allowed as readonly string[]).includes(value) ? (value as T) : undefined;
+}
 
 const mutedLine = css({ display: 'block', textStyle: 'small', color: 'text-muted' });
 
@@ -90,7 +100,10 @@ export function CostEntries(): ReactElement {
   const { t } = useTranslation();
   const query = useListQuery(EMPTY_FILTERS);
   const resolveChatHost = useResolveChatHost();
-  const { role, billing, host, chat, model } = query.value;
+  const { host, chat, model } = query.value;
+  const role = allowedFilter(query.value.role, COST_ROLES) ?? '';
+  const billing = allowedFilter(query.value.billing, COST_BILLING) ?? '';
+  const formValue = { ...query.value, role, billing };
   const filters = useMemo(
     () => ({
       role: optionalQuery(role),
@@ -225,7 +238,7 @@ export function CostEntries(): ReactElement {
       <h2 id="costs-entries-title" className={css({ margin: '0', textStyle: 'heading-2' })}>
         {t('pages.costs.entriesTitle')}
       </h2>
-      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply} resolve={resolveChatHost}>
+      <ListSearchForm value={formValue} emptyValue={EMPTY_FILTERS} onSearch={query.apply} resolve={resolveChatHost}>
         {({ draft, change }) => (
           <>
             <QuerySelectField
@@ -238,10 +251,7 @@ export function CostEntries(): ReactElement {
               label={t('pages.costs.billingPlaceholder')}
               value={draft.billing}
               onChange={(next) => change({ billing: next })}
-              options={[
-                { value: 'paid', label: t('pages.costs.billingPaid') },
-                { value: 'free', label: t('pages.costs.billingFree') },
-              ]}
+              options={COST_BILLING.map((value) => ({ value, label: t(BILLING_LABEL_KEYS[value]) }))}
             />
             <QuerySelectField
               label={t('invocations.invocations.hostPlaceholder')}

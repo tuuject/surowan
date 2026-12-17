@@ -60,8 +60,42 @@ test('migration 076 keeps every ledger row and allows zero-cost bookings', async
   expect(() =>
     store.db.prepare(INSERT_ROW).run('zero-before', '2026-09-11T00:00:00.000Z', '2026-09-11T00:00:00.000Z', 0),
   ).toThrow(/CHECK/);
-  const before = store.db.prepare(`SELECT ${COLUMNS} FROM cost_entries ORDER BY id`).all();
+  // An upsert that conflicts and updates an existing row still advances the
+  // AUTOINCREMENT counter past MAX(id); the rebuild must carry that mark over.
+  const target = store.db
+    .prepare(
+      'SELECT source, source_ref, source_created_at, occurred_at, role, model, cost FROM cost_entries ORDER BY id DESC LIMIT 1',
+    )
+    .get() as {
+    source: string;
+    source_ref: string;
+    source_created_at: string;
+    occurred_at: string;
+    role: string;
+    model: string;
+    cost: number;
+  };
+  store.db
+    .prepare(
+      `INSERT INTO cost_entries (source, source_ref, source_created_at, occurred_at, role, model, cost)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (source, source_ref, source_created_at) DO UPDATE SET cost = excluded.cost`,
+    )
+    .run(
+      target.source,
+      target.source_ref,
+      target.source_created_at,
+      target.occurred_at,
+      target.role,
+      target.model,
+      target.cost + 0.5,
+    );
+  const seq = store.db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'cost_entries'").get() as {
+    seq: bigint;
+  };
   const maxId = store.db.prepare('SELECT MAX(id) AS id FROM cost_entries').get() as { id: bigint };
+  expect(seq.seq).toBeGreaterThan(maxId.id);
+  const before = store.db.prepare(`SELECT ${COLUMNS} FROM cost_entries ORDER BY id`).all();
   expect(before.length).toBeGreaterThan(0);
   store.close();
 
@@ -84,10 +118,13 @@ test('migration 076 keeps every ledger row and allows zero-cost bookings', async
     ]);
     expect(reopened.db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
 
-    // A zero-cost booking enters and keeps allocating above the highest existing id.
+    expect(reopened.db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'cost_entries'").get()).toEqual({
+      seq: seq.seq,
+    });
+    // A zero-cost booking enters above the carried-over high-water mark, not just above MAX(id).
     reopened.db.prepare(INSERT_ROW).run('zero-after', '2026-09-11T00:00:01.000Z', '2026-09-11T00:00:01.000Z', 0);
     expect(reopened.db.prepare("SELECT id, cost FROM cost_entries WHERE source_ref = 'zero-after'").get()).toEqual({
-      id: maxId.id + 1n,
+      id: seq.seq + 1n,
       cost: 0,
     });
     // The key still makes a repeated booking idempotent.

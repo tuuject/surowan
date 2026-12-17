@@ -180,6 +180,9 @@ Telegram 的字节留在服务器上，调用方只能点出快照授权的那�
     "output_tokens": 5000,
     "cache_read_tokens": 45000,
     "cache_write_tokens": 1200,
+    "agent_input_tokens": 100000,
+    "agent_cache_read_tokens": 45000,
+    "agent_cache_write_tokens": 1200,
     "agent_cache_hit_rate": 0.29
   }]
 }
@@ -187,7 +190,7 @@ Telegram 的字节留在服务器上，调用方只能点出快照授权的那�
 
 统计范围是 `from` 起、`to`（即请求时刻）止，不含 `to`：入账时间晚于服务器当前时间的明细（比如入账时时钟偏快）暂不计入。`range` 取其他值是 `400 invalid_range`，不认识的时区是 `400 invalid_timezone`。`by_role` 与 `by_model` 都按费用从高到低排列。
 
-`entry_count` 包含免费条目，`free_entry_count` 是其中成本为 0 的条数。`tokens` 以及 `by_role`、`by_model` 每行的四个 Token 字段分别是输入、输出、缓存读与缓存写的合计，NULL 按 0 求和。缓存命中率按 `cache_read_tokens / (input_tokens + cache_read_tokens + cache_write_tokens)` 计算（pi-ai 归一后的 `input_tokens` 不含缓存读写），分母为 0 时为 `null`：`by_role[].cache_hit_rate` 用该用途的合计，顶层的 `agent_cache_hit_rate` 只用整个区间 `role = 'agent'` 的行。`by_model[].agent_cache_hit_rate` 同样只用该 provider 与 model 下 `role = 'agent'` 的行计算，没有 agent 行或分母为 0 时为 `null`，避免被不开缓存的角色稀释。
+`entry_count` 包含免费条目，`free_entry_count` 是其中成本为 0 的条数。`tokens` 以及 `by_role`、`by_model` 每行的四个 Token 字段分别是输入、输出、缓存读与缓存写的合计，NULL 按 0 求和。缓存命中率按 `cache_read_tokens / (input_tokens + cache_read_tokens + cache_write_tokens)` 计算（pi-ai 归一后的 `input_tokens` 不含缓存读写），分母为 0 时为 `null`：`by_role[].cache_hit_rate` 用该用途的合计，顶层的 `agent_cache_hit_rate` 只用整个区间 `role = 'agent'` 的行。`by_model[].agent_cache_hit_rate` 同样只用该 provider 与 model 下 `role = 'agent'` 的行计算，没有 agent 行或分母为 0 时为 `null`，避免被不开缓存的角色稀释；同一行的 `agent_input_tokens`、`agent_cache_read_tokens`、`agent_cache_write_tokens` 是与它同源的 agent 行合计，客户端折叠多行时先分别求和再用同一公式计算，不要对比率取平均。
 
 ## 续跑一次失败的运行
 

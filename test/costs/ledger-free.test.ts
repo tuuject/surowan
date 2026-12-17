@@ -109,6 +109,7 @@ test('free calls with tokens enter the ledger once; zero-token, negative and mis
     attempt('attempt-free', 0, { prompt_tokens: 5, completion_tokens: 0, cost: 0 });
     attempt('attempt-free-empty', 1, { cost: 0 });
     attempt('attempt-free-string', 2, { prompt_tokens: 5, cost: '0' });
+    attempt('attempt-free-total-only', 3, { total_tokens: 12, cost: 0 });
 
     const subject = captureReplaySubject(store.orm, T.invocationA);
     const replay = (replayId: string, usage: Record<string, number>): void =>
@@ -131,7 +132,8 @@ test('free calls with tokens enter the ledger once; zero-token, negative and mis
         `SELECT source, source_ref, cost, input_tokens, output_tokens, cache_read_tokens
            FROM cost_entries
           WHERE source_ref IN (?, ?, ?, ?, ?, ?, 'attempt-free', 'attempt-free-empty', 'attempt-free-string',
-                               'replay-free-tokens', 'replay-free-empty', 'replay-free-negative')
+                               'attempt-free-total-only', 'replay-free-tokens', 'replay-free-empty',
+                               'replay-free-negative')
           ORDER BY source, source_ref`,
       )
       .all(
@@ -157,6 +159,14 @@ test('free calls with tokens enter the ledger once; zero-token, negative and mis
         cost: 0,
         input_tokens: 5n,
         output_tokens: 0n,
+        cache_read_tokens: null,
+      },
+      {
+        source: 'image_attempt',
+        source_ref: 'attempt-free-total-only',
+        cost: 0,
+        input_tokens: null,
+        output_tokens: null,
         cache_read_tokens: null,
       },
       {

@@ -7,8 +7,9 @@
 --
 -- SQLite cannot relax a CHECK constraint in place, so the table is rebuilt the
 -- way migrations 070 and 073 did. Nothing references `cost_entries`; rows move
--- 1:1 and both indexes return. `id` stays AUTOINCREMENT so new rows keep
--- sorting after the existing ledger.
+-- 1:1 and both indexes return. The AUTOINCREMENT high-water mark is carried
+-- over too, so an id handed out before the rebuild (and since removed, or
+-- advanced by an upsert that updated an existing row) is never reused.
 CREATE TABLE cost_entries_new (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   source TEXT NOT NULL CHECK (source IN ('model_call', 'decision', 'replay', 'image_attempt')),
@@ -44,6 +45,10 @@ SELECT
   cache_read_tokens, cache_write_tokens, cost, invocation_id, invocation_created_at, image_generation_id, chat_id,
   host_kind, host_chat_id, chat_type, chat_title, chat_username, message_thread_id
 FROM cost_entries;
+
+DELETE FROM sqlite_sequence WHERE name = 'cost_entries_new';
+INSERT INTO sqlite_sequence (name, seq)
+  SELECT 'cost_entries_new', seq FROM sqlite_sequence WHERE name = 'cost_entries';
 
 DROP TABLE cost_entries;
 ALTER TABLE cost_entries_new RENAME TO cost_entries;

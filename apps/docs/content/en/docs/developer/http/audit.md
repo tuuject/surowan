@@ -180,6 +180,9 @@ The cost routes read the permanent spending ledger (`cost_entries`). A charge is
     "output_tokens": 5000,
     "cache_read_tokens": 45000,
     "cache_write_tokens": 1200,
+    "agent_input_tokens": 100000,
+    "agent_cache_read_tokens": 45000,
+    "agent_cache_write_tokens": 1200,
     "agent_cache_hit_rate": 0.29
   }]
 }
@@ -187,7 +190,7 @@ The cost routes read the permanent spending ledger (`cost_entries`). A charge is
 
 Everything counted was booked from `from` up to, but not including, `to` (the moment of the request), so a charge stamped later than the server's clock (one that ran ahead when it settled) is left out for now. Any other `range` is `400 invalid_range`, and an unknown zone is `400 invalid_timezone`. `by_role` and `by_model` are sorted by cost, highest first.
 
-`entry_count` includes free entries, and `free_entry_count` counts the rows among them with cost zero. `tokens`, and the four token fields on every `by_role` and `by_model` row, sum input, output, cache read and cache write tokens with NULL counted as zero. A cache hit rate is `cache_read_tokens / (input_tokens + cache_read_tokens + cache_write_tokens)` (pi-ai normalizes `input_tokens` to exclude cache reads and writes), and is `null` when the denominator is zero: `by_role[].cache_hit_rate` uses that purpose's sums, while the top-level `agent_cache_hit_rate` uses only `role = 'agent'` rows across the range. `by_model[].agent_cache_hit_rate` likewise uses only `role = 'agent'` rows for that provider and model, returning `null` when there are no agent rows or the denominator is zero, so roles without prompt caching cannot dilute it.
+`entry_count` includes free entries, and `free_entry_count` counts the rows among them with cost zero. `tokens`, and the four token fields on every `by_role` and `by_model` row, sum input, output, cache read and cache write tokens with NULL counted as zero. A cache hit rate is `cache_read_tokens / (input_tokens + cache_read_tokens + cache_write_tokens)` (pi-ai normalizes `input_tokens` to exclude cache reads and writes), and is `null` when the denominator is zero: `by_role[].cache_hit_rate` uses that purpose's sums, while the top-level `agent_cache_hit_rate` uses only `role = 'agent'` rows across the range. `by_model[].agent_cache_hit_rate` likewise uses only `role = 'agent'` rows for that provider and model, returning `null` when there are no agent rows or the denominator is zero, so roles without prompt caching cannot dilute it. The same row's `agent_input_tokens`, `agent_cache_read_tokens` and `agent_cache_write_tokens` are those agent-only sums; when a client folds several rows together it sums those three fields first and applies the same formula, never averaging the rates.
 
 ## Resume a failed run
 

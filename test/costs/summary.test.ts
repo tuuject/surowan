@@ -263,6 +263,9 @@ test('summary totals tokens and cache hit rates, keeping model rates to agent ro
       cache_read_tokens: 300,
       cache_write_tokens: 0,
       // Only m1's agent row counts: 300 / (100 + 300), not the tool row's 1,000 input.
+      agent_input_tokens: 100,
+      agent_cache_read_tokens: 300,
+      agent_cache_write_tokens: 0,
       agent_cache_hit_rate: 0.75,
     });
     expect(model('m2')).toMatchObject({
@@ -270,13 +273,26 @@ test('summary totals tokens and cache hit rates, keeping model rates to agent ro
       entries: 1,
       input_tokens: 0,
       output_tokens: 2,
+      agent_input_tokens: 0,
+      agent_cache_read_tokens: 0,
+      agent_cache_write_tokens: 0,
       agent_cache_hit_rate: null,
     });
-    expect(model('m3')).toMatchObject({ cost: 0.5, entries: 1, agent_cache_hit_rate: null });
+    expect(model('m3')).toMatchObject({
+      cost: 0.5,
+      entries: 1,
+      agent_input_tokens: 0,
+      agent_cache_read_tokens: 0,
+      agent_cache_write_tokens: 0,
+      agent_cache_hit_rate: null,
+    });
     expect(model('d1')).toMatchObject({
       cost: 0,
       entries: 1,
       input_tokens: 50,
+      agent_input_tokens: 0,
+      agent_cache_read_tokens: 0,
+      agent_cache_write_tokens: 0,
       agent_cache_hit_rate: null,
     });
   } finally {

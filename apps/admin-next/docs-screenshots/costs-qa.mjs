@@ -3,7 +3,9 @@
  * Photographs the page against the real mock server (`pnpm run admin:dev:mock`):
  * each chart range, the overview metrics and breakdowns, the list's filters and
  * rows, the chart tooltip, the list's purged and deleted record links with the
- * tooltip open, a filter that matches nothing, and the desktop sidebar. Pass
+ * tooltip open, a filter that matches nothing, and the desktop sidebar. The
+ * billing-filter scenes run only after (the baseline has no billing filter).
+ * Pass
  * the mock's two loopback URLs (it prints both). Same scene names pair
  * `before/` with `after/`.
  *
@@ -66,7 +68,11 @@ async function open(page, path, colorScheme) {
   const costs = path.startsWith('/costs')
     ? Promise.all([
         answer(page, '/api/costs/summary', { range: route.get('range') ?? '7d' }),
-        answer(page, '/api/costs', { role: route.get('role'), model: route.get('model') }),
+        answer(page, '/api/costs', {
+          role: route.get('role'),
+          billing: route.get('billing'),
+          model: route.get('model'),
+        }),
       ])
     : null;
   const [responses] = await Promise.all([
@@ -132,14 +138,24 @@ try {
       }
       const { summary } = await open(page, '/costs?range=7d', colorScheme);
       const overview = page.locator('section').first();
+      const entries = page.locator('section[aria-labelledby="costs-entries-title"]');
       await shot('overview', overview);
       await shot('breakdown', overview.locator(':scope > div').last());
       // The list with its filters and token/cache columns.
-      const entries = page.locator('section').nth(1);
       await shot('entries', entries);
-      for (const billing of ['paid', 'free']) {
-        await open(page, `/costs?billing=${billing}`, colorScheme);
-        await shot(`billing-${billing}`, page.locator('section').nth(1));
+      if (phase === 'after') {
+        for (const billing of ['paid', 'free']) {
+          const { list } = await open(page, `/costs?billing=${billing}`, colorScheme);
+          assert(list.total > 0, `billing=${billing} returned no rows`);
+          for (const item of list.items) {
+            if (billing === 'paid') {
+              assert(item.cost > 0, `billing=paid returned a row with cost ${item.cost}`);
+            } else {
+              assert(item.cost === 0, `billing=free returned a row with cost ${item.cost}`);
+            }
+          }
+          await shot(`billing-${billing}`, entries);
+        }
       }
       // The tooltip of the second-to-last day (its spend, charges and purposes): the
       // pointer goes to the middle of that day's band inside the plot area, which the
@@ -165,15 +181,20 @@ try {
       // The oldest agent charges outlived their invocations; image attempts outlived their generations.
       for (const role of ['agent', 'image_generation']) {
         const { list: firstPage } = await open(page, `/costs?role=${role}`, colorScheme);
-        const list = page.locator('section').nth(1);
+        const list = entries;
         // The page size is whatever the list itself asked for.
         const lastPage = Math.max(1, Math.ceil(firstPage.total / firstPage.limit));
-        if (lastPage > 1) {
-          // Page buttons are named per language ("第 8 页"); their text is the bare number.
-          await list
-            .locator('nav li button')
-            .filter({ hasText: new RegExp(`^${lastPage}$`) })
-            .click();
+        const next = list.locator('nav > button').last();
+        for (let index = 1; index < lastPage; index += 1) {
+          await Promise.all([
+            page.waitForResponse((candidate) => {
+              const url = new URL(candidate.url());
+              return (
+                url.pathname === '/api/costs' && url.searchParams.get('offset') === String(index * firstPage.limit)
+              );
+            }),
+            next.click(),
+          ]);
           await page.waitForLoadState('networkidle');
         }
         const gone = list.locator('table [aria-disabled="true"]').last();
@@ -187,7 +208,7 @@ try {
       await page.mouse.move(0, 0);
       const { list: unmatched } = await open(page, '/costs?model=no-such-model', colorScheme);
       assert.equal(unmatched.total, 0);
-      await shot('empty-filtered', page.locator('section').nth(1));
+      await shot('empty-filtered', entries);
       await context.close();
     }
   }
