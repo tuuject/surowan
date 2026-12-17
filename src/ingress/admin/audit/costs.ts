@@ -66,6 +66,7 @@ interface CostEntryRow {
 
 export interface CostListQuery extends ListQuery {
   readonly role?: string | null;
+  readonly billing?: string | null;
 }
 
 /**
@@ -73,8 +74,9 @@ export interface CostListQuery extends ListQuery {
  * invocation link is `available` only while an invocation with the recorded id
  * and creation time still exists, so a purged one (or a later row that reused
  * its id) never resolves. Bare `from`/`to` timestamps read in the global
- * timezone, as on the invocation list. `total_cost` sums the snapshot rows
- * matching the filters, not just the page.
+ * timezone, as on the invocation list. `billing=paid` keeps charges above zero
+ * and `billing=free` keeps zero-cost (free) entries; omitted keeps both.
+ * `total_cost` sums the snapshot rows matching the filters, not just the page.
  */
 export function listCosts(
   orm: Orm,
@@ -116,6 +118,13 @@ function costConditions(query: CostListQuery, config: RawConfig): SQL[] {
       throw new AdminQueryError('invalid_role', `role must be one of ${COST_ROLES.join(', ')}`);
     }
     conditions.push(sql`ce.role = ${role}`);
+  }
+  const billing = optionalFilter(query.billing);
+  if (billing !== undefined) {
+    if (billing !== 'paid' && billing !== 'free') {
+      throw new AdminQueryError('invalid_billing', 'billing must be one of paid, free');
+    }
+    conditions.push(billing === 'paid' ? sql`ce.cost > 0` : sql`ce.cost = 0`);
   }
   const model = optionalFilter(query.model);
   if (model !== undefined) {

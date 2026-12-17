@@ -11,14 +11,50 @@ afterAll(cleanupSchemaDirectories);
 
 type Store = Awaited<ReturnType<typeof openStore>>['store'];
 
-function charge(store: Store, ref: string, at: string, cost: number, role = 'agent', model = 'gpt-4.1-mini'): void {
+interface TokenUsage {
+  readonly input?: number;
+  readonly output?: number;
+  readonly cacheRead?: number;
+  readonly cacheWrite?: number;
+}
+
+function charge(
+  store: Store,
+  ref: string,
+  at: string,
+  cost: number,
+  role = 'agent',
+  model = 'gpt-4.1-mini',
+  tokens: TokenUsage = {},
+): void {
   store.db
     .prepare(
-      `INSERT INTO cost_entries(source, source_ref, source_created_at, occurred_at, role, provider, model, cost)
-       VALUES ('model_call', ?, ?, ?, ?, 'openai', ?, ?)`,
+      `INSERT INTO cost_entries(
+         source, source_ref, source_created_at, occurred_at, role, provider, model,
+         input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost
+       )
+       VALUES ('model_call', ?, ?, ?, ?, 'openai', ?, ?, ?, ?, ?, ?)`,
     )
-    .run(ref, at, at, role, model, cost);
+    .run(
+      ref,
+      at,
+      at,
+      role,
+      model,
+      tokens.input ?? null,
+      tokens.output ?? null,
+      tokens.cacheRead ?? null,
+      tokens.cacheWrite ?? null,
+      cost,
+    );
 }
+
+const ZERO_TOKENS = {
+  input_tokens: 0,
+  output_tokens: 0,
+  cache_read_tokens: 0,
+  cache_write_tokens: 0,
+};
 
 test('daily buckets follow the local calendar day of the requested zone', async () => {
   const { store } = await openStore();
@@ -53,9 +89,9 @@ test('daily buckets follow the local calendar day of the requested zone', async 
     expect(summary.series.map((point) => point.entries)).toEqual([1, 0, 0, 0, 0, 1, 2]);
     expect(summary.series[6]?.roles).toEqual({ decision: 4, agent: 0.5 });
     expect(summary.by_role).toEqual([
-      { role: 'decision', cost: 4, entries: 1 },
-      { role: 'tool', cost: 2, entries: 1 },
-      { role: 'agent', cost: 1.5, entries: 2 },
+      { role: 'decision', cost: 4, entries: 1, ...ZERO_TOKENS, cache_hit_rate: null },
+      { role: 'tool', cost: 2, entries: 1, ...ZERO_TOKENS, cache_hit_rate: null },
+      { role: 'agent', cost: 1.5, entries: 2, ...ZERO_TOKENS, cache_hit_rate: null },
     ]);
     expect(summary.by_model.map((row) => [row.model, row.cost])).toEqual([
       ['typesafe/jev-1.14', 4],
@@ -132,9 +168,117 @@ test('a charge stamped after now stays out of every bucket and total', async () 
       const summary = costSummary(store.orm, { range, timezone: 'UTC' }, now);
       expect(summary).toMatchObject({ to: '2026-12-15T10:30:00.000Z', total_cost: 1, entry_count: 1 });
       expect(summary.series.at(-1)).toMatchObject({ cost: 1, entries: 1 });
-      expect(summary.by_role).toEqual([{ role: 'agent', cost: 1, entries: 1 }]);
+      expect(summary.by_role).toEqual([{ role: 'agent', cost: 1, entries: 1, ...ZERO_TOKENS, cache_hit_rate: null }]);
       expect(summary.by_model.map((row) => row.model)).toEqual(['gpt-4.1-mini']);
     }
+  } finally {
+    store.close();
+  }
+});
+
+test('summary totals tokens and cache hit rates, keeping model rates to agent rows', async () => {
+  const { store } = await openStore();
+  try {
+    const now = new Date('2026-12-15T10:30:00.000Z');
+    charge(store, '1', '2026-12-15T10:00:00.000Z', 1, 'agent', 'm1', {
+      input: 100,
+      output: 20,
+      cacheRead: 300,
+      cacheWrite: 0,
+    });
+    // Same model but a role that does not enable prompt caching: it must not dilute m1's agent rate.
+    charge(store, '2', '2026-12-15T10:01:00.000Z', 2, 'tool', 'm1', { input: 1_000, output: 100 });
+    // A free agent call whose denominator is zero has no hit rate, but still counts as a free entry.
+    charge(store, '3', '2026-12-15T10:02:00.000Z', 0, 'agent', 'm2', {
+      input: 0,
+      output: 2,
+      cacheRead: 0,
+      cacheWrite: 0,
+    });
+    // A paid charge with no reported tokens has no denominator.
+    charge(store, '4', '2026-12-15T10:03:00.000Z', 0.5, 'image_generation', 'm3');
+    // A free decision with input tokens is booked too.
+    charge(store, '5', '2026-12-15T10:04:00.000Z', 0, 'decision', 'd1', { input: 50 });
+
+    const summary = costSummary(store.orm, { range: '24h', timezone: 'UTC' }, now);
+    expect(summary).toMatchObject({
+      total_cost: 3.5,
+      entry_count: 5,
+      free_entry_count: 2,
+      tokens: {
+        input_tokens: 1_150,
+        output_tokens: 122,
+        cache_read_tokens: 300,
+        cache_write_tokens: 0,
+      },
+      agent_cache_hit_rate: 0.75,
+    });
+    expect(summary.by_role).toEqual([
+      {
+        role: 'tool',
+        cost: 2,
+        entries: 1,
+        input_tokens: 1_000,
+        output_tokens: 100,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+        cache_hit_rate: 0,
+      },
+      {
+        role: 'agent',
+        cost: 1,
+        entries: 2,
+        input_tokens: 100,
+        output_tokens: 22,
+        cache_read_tokens: 300,
+        cache_write_tokens: 0,
+        cache_hit_rate: 0.75,
+      },
+      {
+        role: 'image_generation',
+        cost: 0.5,
+        entries: 1,
+        ...ZERO_TOKENS,
+        cache_hit_rate: null,
+      },
+      {
+        role: 'decision',
+        cost: 0,
+        entries: 1,
+        input_tokens: 50,
+        output_tokens: 0,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+        cache_hit_rate: 0,
+      },
+    ]);
+    const model = (name: string) => summary.by_model.find((row) => row.model === name);
+    expect(model('m1')).toEqual({
+      provider: 'openai',
+      model: 'm1',
+      cost: 3,
+      entries: 2,
+      input_tokens: 1_100,
+      output_tokens: 120,
+      cache_read_tokens: 300,
+      cache_write_tokens: 0,
+      // Only m1's agent row counts: 300 / (100 + 300), not the tool row's 1,000 input.
+      agent_cache_hit_rate: 0.75,
+    });
+    expect(model('m2')).toMatchObject({
+      cost: 0,
+      entries: 1,
+      input_tokens: 0,
+      output_tokens: 2,
+      agent_cache_hit_rate: null,
+    });
+    expect(model('m3')).toMatchObject({ cost: 0.5, entries: 1, agent_cache_hit_rate: null });
+    expect(model('d1')).toMatchObject({
+      cost: 0,
+      entries: 1,
+      input_tokens: 50,
+      agent_cache_hit_rate: null,
+    });
   } finally {
     store.close();
   }
