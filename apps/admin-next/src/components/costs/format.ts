@@ -7,6 +7,14 @@ export function formatUsd(value: number): string {
   return formatUsdIn(value, i18n.language);
 }
 
+/** A 0..1 ratio in the panel language, or an em dash when there is no denominator. */
+export function formatPercent(value: number | null): string {
+  if (value === null) {
+    return '—';
+  }
+  return new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 1 }).format(value);
+}
+
 /** Models by name: the summary totals each provider and model pair, but one model through two providers is one model. */
 export function distinctModels(totals: CostSummary['by_model']): number {
   return new Set(totals.map((total) => total.model)).size;

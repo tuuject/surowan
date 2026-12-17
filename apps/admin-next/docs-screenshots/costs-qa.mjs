@@ -1,11 +1,11 @@
 /**
  * Local Costs-page acceptance captures, not browser tests or published docs shots.
  * Photographs the page against the real mock server (`pnpm run admin:dev:mock`):
- * each chart range, the chart tooltip, the list's purged and deleted record
- * links with the tooltip open, a filter that matches nothing, and the desktop
- * sidebar. Pass the mock's two loopback URLs (it prints both); a
- * `before` run against a baseline checkout only takes the sidebar, since the
- * page itself does not exist there. Same scene names pair `before/` with `after/`.
+ * each chart range, the overview metrics and breakdowns, the list's filters and
+ * rows, the chart tooltip, the list's purged and deleted record links with the
+ * tooltip open, a filter that matches nothing, and the desktop sidebar. Pass
+ * the mock's two loopback URLs (it prints both). Same scene names pair
+ * `before/` with `after/`.
  *
  *   node docs-screenshots/costs-qa.mjs after http://127.0.0.1:5273 http://127.0.0.1:<fixture> [out] [zh-CN]
  */
@@ -126,10 +126,6 @@ try {
         await open(page, '/', colorScheme);
         await shot('sidebar', page.locator('aside').first());
       }
-      if (phase === 'before') {
-        await context.close();
-        continue;
-      }
       for (const range of ['7d', '24h', '14d', '30d']) {
         await open(page, range === '7d' ? '/costs' : `/costs?range=${range}`, colorScheme);
         await shot(`page-${range}`, page, { fullPage: true });
@@ -137,6 +133,14 @@ try {
       const { summary } = await open(page, '/costs?range=7d', colorScheme);
       const overview = page.locator('section').first();
       await shot('overview', overview);
+      await shot('breakdown', overview.locator(':scope > div').last());
+      // The list with its filters and token/cache columns.
+      const entries = page.locator('section').nth(1);
+      await shot('entries', entries);
+      for (const billing of ['paid', 'free']) {
+        await open(page, `/costs?billing=${billing}`, colorScheme);
+        await shot(`billing-${billing}`, page.locator('section').nth(1));
+      }
       // The tooltip of the second-to-last day (its spend, charges and purposes): the
       // pointer goes to the middle of that day's band inside the plot area, which the
       // grid spans right of the Y axis, and the heading must name that day.

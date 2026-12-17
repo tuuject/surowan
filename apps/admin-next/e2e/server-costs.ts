@@ -129,6 +129,32 @@ export function seedRecentCosts(orm: Orm, now = new Date()): void {
     chatUsername: replayTarget?.chat_username ?? null,
     messageThreadId: replayTarget?.message_thread_id ?? null,
   });
+  // A free call whose provider reported tokens: the ledger keeps it and the Costs page marks it Free.
+  const freeAt = now.getTime() - 2 * HOUR_MS;
+  const freeTarget = targets[1 % Math.max(1, targets.length)];
+  rows.push({
+    source: 'model_call',
+    sourceRef: 'e2e-free-call-1',
+    sourceCreatedAt: new Date(freeAt - 2_000).toISOString(),
+    occurredAt: new Date(freeAt).toISOString(),
+    role: 'agent',
+    provider: 'local',
+    model: 'local/free-chat',
+    inputTokens: 800n,
+    outputTokens: 90n,
+    cacheReadTokens: 1_200n,
+    cacheWriteTokens: 200n,
+    cost: 0,
+    invocationId: freeTarget?.id ?? null,
+    invocationCreatedAt: freeTarget?.created_at ?? null,
+    chatId: freeTarget?.chat_id ?? null,
+    hostKind: freeTarget?.host_kind ?? null,
+    hostChatId: freeTarget?.host_chat_id ?? null,
+    chatType: freeTarget?.chat_type ?? null,
+    chatTitle: freeTarget?.chat_title ?? null,
+    chatUsername: freeTarget?.chat_username ?? null,
+    messageThreadId: freeTarget?.message_thread_id ?? null,
+  });
   const imageAt = now.getTime() - 6 * 24 * HOUR_MS;
   rows.push({
     source: 'image_attempt',
