@@ -46,6 +46,11 @@ const headCell = css({
   borderBottomWidth: '1px',
   borderColor: 'divider',
   whiteSpace: 'nowrap',
+  '@container (max-width: 519px)': { whiteSpace: 'normal' },
+});
+const tokenPair = css({
+  whiteSpace: 'nowrap',
+  '@container (max-width: 519px)': { whiteSpace: 'normal' },
 });
 const stickyColumn = css({
   position: 'sticky',
@@ -69,6 +74,33 @@ function RowName({ row }: { readonly row: RankedRow }): ReactElement {
       <span className={css({ color: 'text-muted', fontVariantNumeric: 'tabular-nums' })}>
         {t('pages.costs.charges', { count: row.entries })}
       </span>
+    </div>
+  );
+}
+
+function TokenPair({ input, output }: { readonly input: number; readonly output: number }): ReactElement {
+  const nowrap = css({ whiteSpace: 'nowrap' });
+  return (
+    <span className={tokenPair}>
+      <span className={nowrap}>{formatNumber(input)}</span>
+      {' / '}
+      <span className={nowrap}>{formatNumber(output)}</span>
+    </span>
+  );
+}
+
+function BreakdownMetric({ label, value }: { readonly label: string; readonly value: ReactNode }): ReactElement {
+  return (
+    <div
+      className={css({
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'baseline',
+        columnGap: '3',
+      })}
+    >
+      <dt className={css({ textStyle: 'small', color: 'text-muted' })}>{label}</dt>
+      <dd className={css({ margin: '0', textAlign: 'end', fontVariantNumeric: 'tabular-nums' })}>{value}</dd>
     </div>
   );
 }
@@ -98,6 +130,7 @@ function RankedBars({
     <div data-cost-breakdown="" className={css({ containerType: 'inline-size', minWidth: '0' })}>
       <section
         aria-label={tableLabel}
+        data-cost-table=""
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the wide table's horizontal scroll region must be reachable by keyboard.
         tabIndex={0}
         className={cx(
@@ -158,9 +191,7 @@ function RankedBars({
                       css({ paddingInlineStart: '3', textAlign: 'end', fontVariantNumeric: 'tabular-nums' }),
                     )}
                   >
-                    <span className={css({ whiteSpace: 'nowrap' })}>
-                      {formatNumber(row.inputTokens)} / {formatNumber(row.outputTokens)}
-                    </span>
+                    <TokenPair input={row.inputTokens} output={row.outputTokens} />
                     <span className={line}>
                       {t('pages.costs.cacheRead')} {formatNumber(row.cacheReadTokens)}
                     </span>
@@ -169,7 +200,9 @@ function RankedBars({
                     </span>
                   </td>
                   <td className={numberCell}>{formatPercent(row.hitRate)}</td>
-                  <td className={cx(numberCell, css({ textStyle: 'label' }))}>{formatUsd(row.cost)}</td>
+                  <td data-cost-amount="" className={cx(numberCell, css({ textStyle: 'label' }))}>
+                    {formatUsd(row.cost)}
+                  </td>
                 </tr>
                 {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: the bar row is purely decorative and has no focusable content. */}
                 <tr aria-hidden="true">
@@ -186,6 +219,8 @@ function RankedBars({
       </section>
       <section aria-label={tableLabel} className={narrowOnly}>
         <ul
+          // biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics when list-style: none; keep the explicit list role.
+          role="list"
           className={css({
             listStyle: 'none',
             margin: '0',
@@ -234,60 +269,13 @@ function RankedBars({
                   '& > :not(:last-child)': { marginBlockEnd: '1' },
                 })}
               >
-                <div
-                  className={css({
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'baseline',
-                    columnGap: '3',
-                  })}
-                >
-                  <dt className={css({ textStyle: 'small', color: 'text-muted' })}>
-                    {t('pages.costs.columns.tokens')}
-                  </dt>
-                  <dd className={css({ margin: '0', textAlign: 'end', fontVariantNumeric: 'tabular-nums' })}>
-                    {formatNumber(row.inputTokens)} / {formatNumber(row.outputTokens)}
-                  </dd>
-                </div>
-                <div
-                  className={css({
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'baseline',
-                    columnGap: '3',
-                  })}
-                >
-                  <dt className={css({ textStyle: 'small', color: 'text-muted' })}>{t('pages.costs.cacheRead')}</dt>
-                  <dd className={css({ margin: '0', textAlign: 'end', fontVariantNumeric: 'tabular-nums' })}>
-                    {formatNumber(row.cacheReadTokens)}
-                  </dd>
-                </div>
-                <div
-                  className={css({
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'baseline',
-                    columnGap: '3',
-                  })}
-                >
-                  <dt className={css({ textStyle: 'small', color: 'text-muted' })}>{t('pages.costs.cacheWrite')}</dt>
-                  <dd className={css({ margin: '0', textAlign: 'end', fontVariantNumeric: 'tabular-nums' })}>
-                    {formatNumber(row.cacheWriteTokens)}
-                  </dd>
-                </div>
-                <div
-                  className={css({
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'baseline',
-                    columnGap: '3',
-                  })}
-                >
-                  <dt className={css({ textStyle: 'small', color: 'text-muted' })}>{hitRateLabel}</dt>
-                  <dd className={css({ margin: '0', textAlign: 'end', fontVariantNumeric: 'tabular-nums' })}>
-                    {formatPercent(row.hitRate)}
-                  </dd>
-                </div>
+                <BreakdownMetric
+                  label={t('pages.costs.columns.tokens')}
+                  value={<TokenPair input={row.inputTokens} output={row.outputTokens} />}
+                />
+                <BreakdownMetric label={t('pages.costs.cacheRead')} value={formatNumber(row.cacheReadTokens)} />
+                <BreakdownMetric label={t('pages.costs.cacheWrite')} value={formatNumber(row.cacheWriteTokens)} />
+                <BreakdownMetric label={hitRateLabel} value={formatPercent(row.hitRate)} />
               </dl>
               <div aria-hidden="true" className={css({ height: '8px', marginBlockStart: '3' })}>
                 <div className={bar} style={{ width: barWidth(row.cost, largest) }} />

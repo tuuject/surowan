@@ -231,19 +231,112 @@ test.describe('Costs breakdown at phone width', () => {
     await expect(breakdowns).toHaveCount(2);
     for (let index = 0; index < 2; index += 1) {
       const breakdown = breakdowns.nth(index);
-      const costs = breakdown.locator('[data-cost-breakdown-card] [data-cost-amount]');
-      await expect(costs.first()).toBeVisible();
-      const count = await costs.count();
+      await expect(breakdown.locator('table')).toBeHidden();
+      const cards = breakdown.locator('[data-cost-breakdown-card]');
+      await expect(cards.first()).toBeVisible();
+      const count = await cards.count();
       expect(count).toBeGreaterThan(0);
-      for (let costIndex = 0; costIndex < count; costIndex += 1) {
-        await expect(costs.nth(costIndex)).toBeVisible();
+      for (let cardIndex = 0; cardIndex < count; cardIndex += 1) {
+        const card = cards.nth(cardIndex);
+        await expect(card).toBeVisible();
+        const amount = card.locator('[data-cost-amount]');
+        await expect(amount).toHaveCount(1);
+        await expect(amount).toBeVisible();
       }
-      const size = await breakdown.evaluate((element) => ({
+      const box = await breakdown.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          left: rect.left,
+          right: rect.right,
+          viewportWidth: document.documentElement.clientWidth,
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+        };
+      });
+      expect(box.scrollWidth, JSON.stringify(box)).toBeLessThanOrEqual(box.clientWidth);
+      expect(box.left, JSON.stringify(box)).toBeGreaterThanOrEqual(0);
+      expect(box.right, JSON.stringify(box)).toBeLessThanOrEqual(box.viewportWidth);
+    }
+  });
+});
+
+test.describe('Costs breakdown at the 480px container boundary', () => {
+  test('German headers and seven-digit totals keep the cost column visible without scrolling', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('admin-language', 'de-DE'));
+    await page.route(
+      (url) => url.pathname === '/api/costs/summary',
+      async (route) => {
+        const response = await route.fetch();
+        const summary = (await response.json()) as {
+          tokens: Record<string, number>;
+          by_role: Array<Record<string, unknown>>;
+          by_model: Array<Record<string, unknown>>;
+        };
+        const huge = {
+          input_tokens: 1_234_567,
+          output_tokens: 98_765,
+          cache_read_tokens: 9_876_543,
+          cache_write_tokens: 12_345,
+          agent_input_tokens: 1_200_000,
+          agent_cache_read_tokens: 9_800_000,
+          agent_cache_write_tokens: 10_000,
+          agent_cache_hit_rate: 0.37,
+          cache_hit_rate: 0.38,
+          cost: 1234.56,
+        };
+        summary.tokens = {
+          input_tokens: huge.input_tokens,
+          output_tokens: huge.output_tokens,
+          cache_read_tokens: huge.cache_read_tokens,
+          cache_write_tokens: huge.cache_write_tokens,
+        };
+        for (const rows of [summary.by_role, summary.by_model]) {
+          const first = rows[0];
+          if (first !== undefined) {
+            Object.assign(first, huge);
+          }
+        }
+        await route.fulfill({ response, json: summary });
+      },
+    );
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(await adminUrl('/costs'));
+    const breakdown = page.locator('[data-cost-breakdown]').first();
+    await expect(breakdown.locator('[data-cost-breakdown-card]').first()).toBeVisible();
+    const extra = 390 - (await breakdown.evaluate((element) => element.clientWidth));
+    expect(extra).toBeGreaterThanOrEqual(0);
+    let viewportWidth = 480 + extra;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await page.setViewportSize({ width: viewportWidth, height: 844 });
+      const containerWidth = await breakdown.evaluate((element) => element.clientWidth);
+      if (containerWidth >= 480) {
+        break;
+      }
+      viewportWidth += 480 - containerWidth;
+    }
+    expect(await breakdown.evaluate((element) => element.clientWidth)).toBeGreaterThanOrEqual(480);
+    await expect(breakdown.locator('table')).toBeVisible();
+    await expect(breakdown.locator('[data-cost-breakdown-card]').first()).toBeHidden();
+    const table = breakdown.locator('[data-cost-table]');
+    const layout = await table.evaluate((element) => {
+      const cost = element.querySelector('tbody tr td[data-cost-amount]');
+      if (cost === null) {
+        throw new Error('cost cell missing');
+      }
+      const wrap = element.getBoundingClientRect();
+      const cell = cost.getBoundingClientRect();
+      return {
         scrollWidth: element.scrollWidth,
         clientWidth: element.clientWidth,
-      }));
-      expect(size.scrollWidth, JSON.stringify(size)).toBeLessThanOrEqual(size.clientWidth);
-    }
+        wrapRight: wrap.right,
+        costRight: cell.right,
+        costWidth: cell.width,
+      };
+    });
+    expect(layout.scrollWidth, JSON.stringify(layout)).toBeLessThanOrEqual(layout.clientWidth);
+    expect(layout.costWidth, JSON.stringify(layout)).toBeGreaterThan(0);
+    expect(layout.costRight, JSON.stringify(layout)).toBeLessThanOrEqual(layout.wrapRight + 1);
   });
 });
 
