@@ -15,7 +15,10 @@ import type { Orm } from './store.ts';
  *
  * Every function is idempotent: a row is keyed by the record it bills, so a
  * second call refreshes the same ledger row instead of charging twice. A
- * missing record, or a cost that is NULL or not positive, records nothing.
+ * missing record records nothing. A charge is booked when its cost is above
+ * zero, or when it is exactly zero and at least one token count is positive
+ * (a free call that still reported usage); a NULL, negative or otherwise
+ * missing cost, or a zero-cost row with no tokens, records nothing.
  */
 
 const LEDGER_COLUMNS = sql`source, source_ref, source_created_at, occurred_at, role, provider, model,
@@ -50,7 +53,11 @@ export function recordModelCallCharge(orm: Orm, modelCallId: bigint): void {
       LEFT JOIN invocations i ON i.id = mc.invocation_id
       LEFT JOIN conversations c ON c.id = i.conversation_id
       LEFT JOIN chats ch ON ch.id = c.chat_id
-     WHERE mc.id = ${modelCallId} AND mc.cost > 0`,
+     WHERE mc.id = ${modelCallId}
+       AND (mc.cost > 0
+         OR (mc.cost = 0
+           AND (COALESCE(mc.input_tokens, 0) > 0 OR COALESCE(mc.output_tokens, 0) > 0
+             OR COALESCE(mc.cache_read_tokens, 0) > 0 OR COALESCE(mc.cache_write_tokens, 0) > 0)))`,
   );
 }
 
@@ -67,7 +74,8 @@ export function recordDecisionCharge(orm: Orm, decisionId: bigint): void {
       FROM bucket_decisions d
       LEFT JOIN conversations c ON c.id = d.conversation_id
       LEFT JOIN chats ch ON ch.id = c.chat_id
-     WHERE d.id = ${decisionId} AND d.cost > 0`,
+     WHERE d.id = ${decisionId}
+       AND (d.cost > 0 OR (d.cost = 0 AND COALESCE(d.input_tokens, 0) > 0))`,
   );
 }
 
@@ -95,7 +103,10 @@ export function recordImageAttemptCharge(orm: Orm, attemptId: string): void {
            AND c.created_at <= g.created_at
       LEFT JOIN chats ch ON ch.id = c.chat_id
      WHERE a.id = ${attemptId} AND json_type(a.usage, '$.cost') IN ('integer', 'real')
-       AND json_extract(a.usage, '$.cost') > 0`,
+       AND (CAST(json_extract(a.usage, '$.cost') AS REAL) > 0
+         OR (CAST(json_extract(a.usage, '$.cost') AS REAL) = 0
+           AND (CAST(json_extract(a.usage, '$.prompt_tokens') AS INTEGER) > 0
+             OR CAST(json_extract(a.usage, '$.completion_tokens') AS INTEGER) > 0)))`,
   );
 }
 
@@ -163,10 +174,11 @@ export interface ReplayCharge {
  * source purged meanwhile shows as gone instead of resolving to its successor.
  */
 export function recordReplayCharge(orm: Orm, charge: ReplayCharge): void {
-  if (!(charge.usage.cost > 0)) {
+  const { usage, subject } = charge;
+  const hasTokens = usage.input > 0 || usage.output > 0 || usage.cache_read > 0 || usage.cache_write > 0;
+  if (!(usage.cost > 0) && !(usage.cost === 0 && hasTokens)) {
     return;
   }
-  const { usage, subject } = charge;
   insertCharge(
     orm,
     sql`SELECT 'replay', ${charge.replayId}, ${charge.startedAt}, ${charge.finishedAt}, 'replay',

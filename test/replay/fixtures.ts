@@ -323,11 +323,15 @@ export async function fixture(options: FixtureOptions = {}) {
   };
 }
 
-/** Every table and all of its rows, for before/after comparison. */
+/**
+ * Every table and all of its rows, for before/after comparison. `cost_entries`
+ * is left out because a replay books its zero-cost charge there; the ledger is
+ * covered by test/costs and asserted in the replay test itself.
+ */
 function stateRows(store: SqliteStore): Record<string, unknown[]> {
   const names = store.db
     .prepare<[], { name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'cost_entries' ORDER BY name",
     )
     .all();
   return Object.fromEntries(

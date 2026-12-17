@@ -235,11 +235,14 @@ export async function fixture() {
   };
 }
 
-/** Every non-internal table and all of its rows, for before/after comparison. */
+/**
+ * Every non-internal table and all of its rows, for before/after comparison.
+ * `cost_entries` is left out because replay books its zero-cost charge there.
+ */
 function stateRows(store: SqliteStore): Record<string, unknown[]> {
   const names = store.db
     .prepare<[], { name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'cost_entries' ORDER BY name",
     )
     .all();
   return Object.fromEntries(
