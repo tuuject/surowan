@@ -146,7 +146,7 @@ try {
       if (phase === 'after') {
         for (const billing of ['paid', 'free']) {
           const { list } = await open(page, `/costs?billing=${billing}`, colorScheme);
-          assert(list.total > 0, `billing=${billing} returned no rows`);
+          assert(list.total > 0 && list.items.length > 0, `billing=${billing} returned no rows`);
           for (const item of list.items) {
             if (billing === 'paid') {
               assert(item.cost > 0, `billing=paid returned a row with cost ${item.cost}`);
@@ -184,18 +184,17 @@ try {
         const list = entries;
         // The page size is whatever the list itself asked for.
         const lastPage = Math.max(1, Math.ceil(firstPage.total / firstPage.limit));
-        const next = list.locator('nav > button').last();
+        const pagination = list.locator('nav');
+        const next = pagination.locator('> button').last();
         for (let index = 1; index < lastPage; index += 1) {
-          await Promise.all([
-            page.waitForResponse((candidate) => {
-              const url = new URL(candidate.url());
-              return (
-                url.pathname === '/api/costs' && url.searchParams.get('offset') === String(index * firstPage.limit)
-              );
-            }),
-            next.click(),
-          ]);
-          await page.waitForLoadState('networkidle');
+          const response = page.waitForResponse((candidate) => {
+            const url = new URL(candidate.url());
+            return url.pathname === '/api/costs' && url.searchParams.get('offset') === String(index * firstPage.limit);
+          });
+          await next.click();
+          assert((await response).ok(), `cost page offset ${index * firstPage.limit} failed`);
+          await expect(pagination.locator('[aria-current="page"]')).toHaveText(String(index + 1));
+          await expect(pagination).not.toHaveAttribute('aria-busy', 'true');
         }
         const gone = list.locator('table [aria-disabled="true"]').last();
         await expect(gone).toBeVisible();

@@ -95,6 +95,8 @@ export interface CostModelTotal extends CostTokens {
   readonly agent_input_tokens: number;
   readonly agent_cache_read_tokens: number;
   readonly agent_cache_write_tokens: number;
+  /** Whether any of this model's agent rows reported cache fields at all. */
+  readonly agent_cache_reported: boolean;
   /** The same rate over this model's `agent` rows only; null without an agent denominator. */
   readonly agent_cache_hit_rate: number | null;
 }

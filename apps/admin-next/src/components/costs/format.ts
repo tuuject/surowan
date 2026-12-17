@@ -7,12 +7,6 @@ export function formatUsd(value: number): string {
   return formatUsdIn(value, i18n.language);
 }
 
-/** `cache_read / (input + cache_read + cache_write)`, or null when nothing was sent. */
-export function cacheHitRate(input: number, cacheRead: number, cacheWrite: number): number | null {
-  const denominator = input + cacheRead + cacheWrite;
-  return denominator > 0 ? cacheRead / denominator : null;
-}
-
 /** A 0..1 ratio in the panel language, or an em dash when there is no denominator. */
 export function formatPercent(value: number | null): string {
   if (value === null) {

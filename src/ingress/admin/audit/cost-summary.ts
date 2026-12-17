@@ -14,9 +14,12 @@ import { AdminQueryError, optionalFilter } from './shared.ts';
  *
  * A cache hit rate is `cache_read / (input + cache_read + cache_write)`, where
  * the input excludes cached tokens (pi-ai's normalized usage); it is `null`
- * when that denominator is zero. Per-model rates count only `role = 'agent'`
- * rows, because only agent calls enable prompt caching; a model with no agent
- * rows has no rate rather than being diluted by caching-off roles.
+ * when that denominator is zero. A group whose cache read and cache write
+ * columns are all NULL (roles that never report cache fields, such as the
+ * entry gate) also has no rate rather than a misleading 0%. Per-model rates
+ * count only `role = 'agent'` rows, because only agent calls enable prompt
+ * caching; a model with no agent rows has no rate rather than being diluted
+ * by caching-off roles.
  */
 
 const RANGES = {
@@ -100,12 +103,14 @@ export function costSummary(orm: Orm, query: CostSummaryQuery, now = new Date())
       readonly output_tokens: unknown;
       readonly cache_read_tokens: unknown;
       readonly cache_write_tokens: unknown;
+      readonly cache_reports: unknown;
     }>(
       sql`SELECT role, SUM(cost) AS cost, COUNT(*) AS n,
                SUM(COALESCE(input_tokens, 0)) AS input_tokens,
                SUM(COALESCE(output_tokens, 0)) AS output_tokens,
                SUM(COALESCE(cache_read_tokens, 0)) AS cache_read_tokens,
-               SUM(COALESCE(cache_write_tokens, 0)) AS cache_write_tokens
+               SUM(COALESCE(cache_write_tokens, 0)) AS cache_write_tokens,
+               COUNT(cache_read_tokens) + COUNT(cache_write_tokens) AS cache_reports
             FROM cost_entries WHERE occurred_at >= ${from} AND occurred_at < ${to}
            GROUP BY role ORDER BY cost DESC, role`,
     )
@@ -113,6 +118,7 @@ export function costSummary(orm: Orm, query: CostSummaryQuery, now = new Date())
       const input = Number(row.input_tokens);
       const cacheRead = Number(row.cache_read_tokens);
       const cacheWrite = Number(row.cache_write_tokens);
+      const cacheReported = Number(row.cache_reports) > 0;
       return {
         role: row.role,
         cost: row.cost,
@@ -121,7 +127,7 @@ export function costSummary(orm: Orm, query: CostSummaryQuery, now = new Date())
         output_tokens: Number(row.output_tokens),
         cache_read_tokens: cacheRead,
         cache_write_tokens: cacheWrite,
-        cache_hit_rate: cacheHitRate(input, cacheRead, cacheWrite),
+        cache_hit_rate: cacheReported ? cacheHitRate(input, cacheRead, cacheWrite) : null,
       };
     });
   const agentModels = orm.all<{
@@ -130,11 +136,13 @@ export function costSummary(orm: Orm, query: CostSummaryQuery, now = new Date())
     readonly input_tokens: unknown;
     readonly cache_read_tokens: unknown;
     readonly cache_write_tokens: unknown;
+    readonly cache_reports: unknown;
   }>(
     sql`SELECT provider, model,
                SUM(COALESCE(input_tokens, 0)) AS input_tokens,
                SUM(COALESCE(cache_read_tokens, 0)) AS cache_read_tokens,
-               SUM(COALESCE(cache_write_tokens, 0)) AS cache_write_tokens
+               SUM(COALESCE(cache_write_tokens, 0)) AS cache_write_tokens,
+               COUNT(cache_read_tokens) + COUNT(cache_write_tokens) AS cache_reports
           FROM cost_entries WHERE occurred_at >= ${from} AND occurred_at < ${to} AND role = 'agent'
          GROUP BY provider, model`,
   );
@@ -144,6 +152,7 @@ export function costSummary(orm: Orm, query: CostSummaryQuery, now = new Date())
       readonly input_tokens: number;
       readonly cache_read_tokens: number;
       readonly cache_write_tokens: number;
+      readonly cache_reported: boolean;
       readonly cache_hit_rate: number | null;
     }
   >(
@@ -151,13 +160,15 @@ export function costSummary(orm: Orm, query: CostSummaryQuery, now = new Date())
       const input = Number(row.input_tokens);
       const cacheRead = Number(row.cache_read_tokens);
       const cacheWrite = Number(row.cache_write_tokens);
+      const cacheReported = Number(row.cache_reports) > 0;
       return [
         modelKey(row.provider, row.model),
         {
           input_tokens: input,
           cache_read_tokens: cacheRead,
           cache_write_tokens: cacheWrite,
-          cache_hit_rate: cacheHitRate(input, cacheRead, cacheWrite),
+          cache_reported: cacheReported,
+          cache_hit_rate: cacheReported ? cacheHitRate(input, cacheRead, cacheWrite) : null,
         },
       ] as const;
     }),
@@ -196,6 +207,7 @@ export function costSummary(orm: Orm, query: CostSummaryQuery, now = new Date())
         agent_input_tokens: agent?.input_tokens ?? 0,
         agent_cache_read_tokens: agent?.cache_read_tokens ?? 0,
         agent_cache_write_tokens: agent?.cache_write_tokens ?? 0,
+        agent_cache_reported: agent?.cache_reported ?? false,
         agent_cache_hit_rate: agent?.cache_hit_rate ?? null,
       };
     });

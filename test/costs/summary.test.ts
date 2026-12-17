@@ -75,6 +75,7 @@ test('daily buckets follow the local calendar day of the requested zone', async 
       to: '2026-12-15T10:00:00.000Z',
       total_cost: 7.5,
       entry_count: 4,
+      agent_cache_hit_rate: null,
     });
     expect(summary.series.map((point) => point.start)).toEqual([
       '2026-12-08T16:00:00.000Z',
@@ -187,7 +188,12 @@ test('summary totals tokens and cache hit rates, keeping model rates to agent ro
       cacheWrite: 0,
     });
     // Same model but a role that does not enable prompt caching: it must not dilute m1's agent rate.
-    charge(store, '2', '2026-12-15T10:01:00.000Z', 2, 'tool', 'm1', { input: 1_000, output: 100 });
+    charge(store, '2', '2026-12-15T10:01:00.000Z', 2, 'tool', 'm1', {
+      input: 1_000,
+      output: 100,
+      cacheRead: 0,
+      cacheWrite: 0,
+    });
     // A free agent call whose denominator is zero has no hit rate, but still counts as a free entry.
     charge(store, '3', '2026-12-15T10:02:00.000Z', 0, 'agent', 'm2', {
       input: 0,
@@ -249,7 +255,7 @@ test('summary totals tokens and cache hit rates, keeping model rates to agent ro
         output_tokens: 0,
         cache_read_tokens: 0,
         cache_write_tokens: 0,
-        cache_hit_rate: 0,
+        cache_hit_rate: null,
       },
     ]);
     const model = (name: string) => summary.by_model.find((row) => row.model === name);
@@ -266,6 +272,7 @@ test('summary totals tokens and cache hit rates, keeping model rates to agent ro
       agent_input_tokens: 100,
       agent_cache_read_tokens: 300,
       agent_cache_write_tokens: 0,
+      agent_cache_reported: true,
       agent_cache_hit_rate: 0.75,
     });
     expect(model('m2')).toMatchObject({
@@ -276,6 +283,7 @@ test('summary totals tokens and cache hit rates, keeping model rates to agent ro
       agent_input_tokens: 0,
       agent_cache_read_tokens: 0,
       agent_cache_write_tokens: 0,
+      agent_cache_reported: true,
       agent_cache_hit_rate: null,
     });
     expect(model('m3')).toMatchObject({
@@ -284,6 +292,7 @@ test('summary totals tokens and cache hit rates, keeping model rates to agent ro
       agent_input_tokens: 0,
       agent_cache_read_tokens: 0,
       agent_cache_write_tokens: 0,
+      agent_cache_reported: false,
       agent_cache_hit_rate: null,
     });
     expect(model('d1')).toMatchObject({
@@ -293,8 +302,66 @@ test('summary totals tokens and cache hit rates, keeping model rates to agent ro
       agent_input_tokens: 0,
       agent_cache_read_tokens: 0,
       agent_cache_write_tokens: 0,
+      agent_cache_reported: false,
       agent_cache_hit_rate: null,
     });
+  } finally {
+    store.close();
+  }
+});
+
+test('a role or model with no reported cache fields has no cache hit rate', async () => {
+  const { store } = await openStore();
+  try {
+    const now = new Date('2026-12-15T10:30:00.000Z');
+    charge(store, '1', '2026-12-15T10:00:00.000Z', 1, 'agent', 'no-cache', { input: 100, output: 10 });
+    const none = costSummary(store.orm, { range: '24h', timezone: 'UTC' }, now);
+    expect(none.agent_cache_hit_rate).toBeNull();
+    expect(none.by_role).toEqual([
+      {
+        role: 'agent',
+        cost: 1,
+        entries: 1,
+        input_tokens: 100,
+        output_tokens: 10,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+        cache_hit_rate: null,
+      },
+    ]);
+    expect(none.by_model).toEqual([
+      {
+        provider: 'openai',
+        model: 'no-cache',
+        cost: 1,
+        entries: 1,
+        input_tokens: 100,
+        output_tokens: 10,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+        agent_input_tokens: 100,
+        agent_cache_read_tokens: 0,
+        agent_cache_write_tokens: 0,
+        agent_cache_reported: false,
+        agent_cache_hit_rate: null,
+      },
+    ]);
+
+    // Explicit zero cache fields are a reported miss (0%), not "no cache reporting".
+    charge(store, '2', '2026-12-15T10:01:00.000Z', 1, 'agent', 'zero-cache', {
+      input: 100,
+      output: 10,
+      cacheRead: 0,
+      cacheWrite: 0,
+    });
+    const report = costSummary(store.orm, { range: '24h', timezone: 'UTC' }, now);
+    expect(report.by_model.find((row) => row.model === 'zero-cache')).toMatchObject({
+      agent_cache_reported: true,
+      agent_cache_hit_rate: 0,
+    });
+    expect(report.by_model.find((row) => row.model === 'no-cache')?.agent_cache_hit_rate).toBeNull();
+    // The role as a whole now has cache reporting from the second row, so the rate is 0%.
+    expect(report.agent_cache_hit_rate).toBe(0);
   } finally {
     store.close();
   }

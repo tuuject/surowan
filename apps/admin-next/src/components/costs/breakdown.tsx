@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { TechText } from '@/components/business';
 import type { CostModelTotal, CostRoleTotal } from '@/lib/api/costs.ts';
 import { formatNumber, roleLabel } from '@/lib/format';
-import { cacheHitRate, distinctModels, formatPercent, formatUsd } from './format';
+import { distinctModels, formatPercent, formatUsd } from './format';
+import { foldModelTotals } from './fold';
 
 /** Model rows past this fold into one "other models" row, so a long tail never outgrows the chart beside it. */
 const MODEL_ROWS = 6;
@@ -36,8 +37,13 @@ const headCell = css({
   paddingInlineStart: '3',
   borderBottomWidth: '1px',
   borderColor: 'divider',
-  textAlign: 'end',
   whiteSpace: 'nowrap',
+});
+const stickyColumn = css({
+  position: 'sticky',
+  insetInlineStart: '0',
+  bg: 'surface',
+  paddingInlineEnd: '3',
 });
 
 /**
@@ -83,16 +89,16 @@ function RankedBars({
         <caption className={css({ srOnly: true })}>{tableLabel}</caption>
         <thead>
           <tr className={css({ textStyle: 'small', color: 'text-muted' })}>
-            <th scope="col" className={cx(headCell, css({ textAlign: 'start' }))}>
+            <th scope="col" className={cx(headCell, stickyColumn, css({ zIndex: 2, textAlign: 'start' }))}>
               {nameLabel}
             </th>
-            <th scope="col" className={headCell}>
+            <th scope="col" className={cx(headCell, css({ textAlign: 'end' }))}>
               {t('pages.costs.columns.tokens')}
             </th>
-            <th scope="col" className={headCell}>
+            <th scope="col" className={cx(headCell, css({ textAlign: 'end' }))}>
               {hitRateLabel}
             </th>
-            <th scope="col" className={headCell}>
+            <th scope="col" className={cx(headCell, css({ textAlign: 'end' }))}>
               {t('pages.costs.columns.cost')}
             </th>
           </tr>
@@ -105,12 +111,9 @@ function RankedBars({
                   scope="row"
                   className={cx(
                     cell,
+                    stickyColumn,
                     css({
-                      position: 'sticky',
-                      insetInlineStart: '0',
                       zIndex: 1,
-                      bg: 'surface',
-                      paddingInlineEnd: '3',
                       textAlign: 'start',
                       fontWeight: 'normal',
                       minWidth: '120px',
@@ -154,9 +157,10 @@ function RankedBars({
                 <td className={numberCell}>{formatPercent(row.hitRate)}</td>
                 <td className={cx(numberCell, css({ textStyle: 'label' }))}>{formatUsd(row.cost)}</td>
               </tr>
-              <tr>
+              {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: the bar row is purely decorative and has no focusable content. */}
+              <tr aria-hidden="true">
                 <td colSpan={4} className={css({ paddingInlineEnd: '4', paddingBlockEnd: '3' })}>
-                  <div aria-hidden="true" className={css({ height: '8px' })}>
+                  <div className={css({ height: '8px' })}>
                     <div
                       className={bar}
                       style={{
@@ -213,19 +217,11 @@ export function ModelBreakdown({ totals }: { readonly totals: readonly CostModel
     hitRate: total.agent_cache_hit_rate,
   }));
   if (rest.length > 0) {
-    const agentInput = rest.reduce((sum, total) => sum + total.agent_input_tokens, 0);
-    const agentCacheRead = rest.reduce((sum, total) => sum + total.agent_cache_read_tokens, 0);
-    const agentCacheWrite = rest.reduce((sum, total) => sum + total.agent_cache_write_tokens, 0);
+    const folded = foldModelTotals(rest);
     rows.push({
       key: '\u0000other',
       name: t('pages.costs.otherModels', { count: distinctModels(rest) }),
-      cost: rest.reduce((sum, total) => sum + total.cost, 0),
-      entries: rest.reduce((sum, total) => sum + total.entries, 0),
-      inputTokens: rest.reduce((sum, total) => sum + total.input_tokens, 0),
-      outputTokens: rest.reduce((sum, total) => sum + total.output_tokens, 0),
-      cacheReadTokens: rest.reduce((sum, total) => sum + total.cache_read_tokens, 0),
-      cacheWriteTokens: rest.reduce((sum, total) => sum + total.cache_write_tokens, 0),
-      hitRate: cacheHitRate(agentInput, agentCacheRead, agentCacheWrite),
+      ...folded,
     });
   }
   return (
