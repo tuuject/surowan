@@ -86,6 +86,54 @@ test('the cost listing pages the ledger newest first with filters, totals and li
   }
 });
 
+test('the cost listing filters paid and free bookings and rejects another billing value', async () => {
+  const { store, server } = await fixture();
+  try {
+    seedAdminFixture(store);
+    store.db
+      .prepare(
+        `INSERT INTO cost_entries(
+           source, source_ref, source_created_at, occurred_at, role, provider, model,
+           input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost
+         )
+         VALUES ('model_call', 'free-call', '2026-09-11T00:00:00.000Z', '2026-09-11T00:00:01.000Z',
+                 'agent', 'openai', 'gpt-4.1-mini', 100, 20, 50, 0, 0)`,
+      )
+      .run();
+    const { key } = createApiKey(store.orm, 'reader', 'read');
+    const headers = { authorization: `Bearer ${key}` };
+    const get = async (path: string): Promise<Response> => await server.handle(request(path, { headers }));
+
+    const all = await readJson(await get('/api/costs'));
+    expect(all.total).toBe(6);
+    const paid = await readJson(await get('/api/costs?billing=paid'));
+    expect(paid.total).toBe(5);
+    expect(paid.total_cost).toBeCloseTo(all.total_cost, 10);
+    expect(paid.items.every((item: { cost: number }) => item.cost > 0)).toBe(true);
+    const free = await readJson(await get('/api/costs?billing=free'));
+    expect(free.total).toBe(1);
+    expect(free.total_cost).toBe(0);
+    expect(free.items).toEqual([
+      expect.objectContaining({
+        source: 'model_call',
+        role: 'agent',
+        model: 'gpt-4.1-mini',
+        input_tokens: 100,
+        output_tokens: 20,
+        cache_read_tokens: 50,
+        cache_write_tokens: 0,
+        cost: 0,
+      }),
+    ]);
+
+    const invalid = await get('/api/costs?billing=later');
+    expect(invalid.status).toBe(400);
+    expect(await readJson(invalid)).toMatchObject({ error: 'invalid_billing' });
+  } finally {
+    store.close();
+  }
+});
+
 test('a read-only API key may read the ledger and its summary', async () => {
   const { store, server } = await fixture();
   try {

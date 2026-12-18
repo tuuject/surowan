@@ -292,7 +292,17 @@ export function createInspectionAdminHandler(deps: InspectionAdminDeps) {
       return json(usage(store.orm, days));
     }
     if (route === 'costs') {
-      return json(listCosts(store.orm, { ...query, role: url.searchParams.get('role') }, configStore.current().config));
+      return json(
+        listCosts(
+          store.orm,
+          {
+            ...query,
+            role: url.searchParams.get('role'),
+            billing: url.searchParams.get('billing'),
+          },
+          configStore.current().config,
+        ),
+      );
     }
     if (route === 'costs/summary') {
       return json(costSummary(store.orm, parseCostSummaryQuery(url, configStore.current().config)));

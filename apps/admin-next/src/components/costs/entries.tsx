@@ -14,18 +14,29 @@ import {
   TechText,
   TextValue,
   TimeText,
+  ToneBadge,
   useResolveChatHost,
 } from '@/components/business';
 import { AppLink } from '@/components/router-links';
 import type { Page } from '@/lib/api/core.ts';
-import { COST_ROLES, type CostEntry, type CostPage } from '@/lib/api/costs.ts';
+import { COST_BILLING, COST_ROLES, type CostBilling, type CostEntry, type CostPage } from '@/lib/api/costs.ts';
 import { formatNumber, roleLabel } from '@/lib/format';
 import { HOST_KINDS, hostName } from '@/lib/host';
 import { chatQuery, optionalQuery, useListQuery } from '@/lib/list-query';
 import { costsQuery } from '@/lib/queries';
 import { formatUsd } from './format';
 
-const EMPTY_FILTERS = { role: '', host: '', chat: '', model: '' };
+const EMPTY_FILTERS = { role: '', billing: '', host: '', chat: '', model: '' };
+
+const BILLING_LABEL_KEYS: Record<CostBilling, 'pages.costs.billingPaid' | 'pages.costs.billingFree'> = {
+  paid: 'pages.costs.billingPaid',
+  free: 'pages.costs.billingFree',
+};
+
+/** A URL filter value outside its allowed set is treated as unset, never sent to the API. */
+function allowedFilter<T extends string>(value: string, allowed: readonly T[]): T | undefined {
+  return (allowed as readonly string[]).includes(value) ? (value as T) : undefined;
+}
 
 const mutedLine = css({ display: 'block', textStyle: 'small', color: 'text-muted' });
 
@@ -84,27 +95,24 @@ function RelatedRecord({ row }: { readonly row: CostEntry }): ReactElement {
   return <span className={css({ color: 'text-muted' })}>—</span>;
 }
 
-function cacheTokens(row: CostEntry): number | null {
-  if (row.cache_read_tokens === null && row.cache_write_tokens === null) {
-    return null;
-  }
-  return (row.cache_read_tokens ?? 0) + (row.cache_write_tokens ?? 0);
-}
-
 /** The ledger's rows, newest first, with the same filter form and snapshot paging as the other audit lists. */
 export function CostEntries(): ReactElement {
   const { t } = useTranslation();
   const query = useListQuery(EMPTY_FILTERS);
   const resolveChatHost = useResolveChatHost();
-  const { role, host, chat, model } = query.value;
+  const { host, chat, model } = query.value;
+  const role = allowedFilter(query.value.role, COST_ROLES) ?? '';
+  const billing = allowedFilter(query.value.billing, COST_BILLING) ?? '';
+  const formValue = { ...query.value, role, billing };
   const filters = useMemo(
     () => ({
       role: optionalQuery(role),
+      billing: optionalQuery(billing),
       host: optionalQuery(host),
       chat: chatQuery(chat, host),
       model: optionalQuery(model),
     }),
-    [role, host, chat, model],
+    [role, billing, host, chat, model],
   );
   const filtered = Object.values(filters).some((value) => value !== undefined);
 
@@ -163,18 +171,35 @@ export function CostEntries(): ReactElement {
       key: 'tokens',
       title: t('pages.costs.columns.tokens'),
       align: 'right',
-      width: 148,
+      width: 164,
       render: (row) => {
-        const cache = cacheTokens(row);
-        if (row.input_tokens === null && row.output_tokens === null) {
+        const hasTokens =
+          row.input_tokens !== null ||
+          row.output_tokens !== null ||
+          row.cache_read_tokens !== null ||
+          row.cache_write_tokens !== null;
+        if (!hasTokens) {
           return <span className={css({ color: 'text-muted' })}>—</span>;
         }
+        const hasMain = row.input_tokens !== null || row.output_tokens !== null;
+        const hasCache = row.cache_read_tokens !== null || row.cache_write_tokens !== null;
         return (
           <span className={css({ fontVariantNumeric: 'tabular-nums' })}>
-            {formatNumber(row.input_tokens)} / {formatNumber(row.output_tokens)}
-            {cache === null || cache === 0 ? null : (
-              <span className={mutedLine}>{t('pages.costs.cacheTokens', { value: cache })}</span>
-            )}
+            {hasMain ? (
+              <span className={css({ display: 'block' })}>
+                {formatNumber(row.input_tokens)} / {formatNumber(row.output_tokens)}
+              </span>
+            ) : null}
+            {hasCache ? (
+              <>
+                <span className={mutedLine}>
+                  {t('pages.costs.cacheRead')} {formatNumber(row.cache_read_tokens)}
+                </span>
+                <span className={mutedLine}>
+                  {t('pages.costs.cacheWrite')} {formatNumber(row.cache_write_tokens)}
+                </span>
+              </>
+            ) : null}
           </span>
         );
       },
@@ -184,7 +209,12 @@ export function CostEntries(): ReactElement {
       title: t('pages.costs.columns.cost'),
       align: 'right',
       width: 96,
-      render: (row) => <span className={css({ fontVariantNumeric: 'tabular-nums' })}>{formatUsd(row.cost)}</span>,
+      render: (row) =>
+        row.cost === 0 ? (
+          <ToneBadge tone="neutral">{t('pages.costs.free')}</ToneBadge>
+        ) : (
+          <span className={css({ fontVariantNumeric: 'tabular-nums' })}>{formatUsd(row.cost)}</span>
+        ),
     },
     {
       key: 'related',
@@ -208,7 +238,7 @@ export function CostEntries(): ReactElement {
       <h2 id="costs-entries-title" className={css({ margin: '0', textStyle: 'heading-2' })}>
         {t('pages.costs.entriesTitle')}
       </h2>
-      <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply} resolve={resolveChatHost}>
+      <ListSearchForm value={formValue} emptyValue={EMPTY_FILTERS} onSearch={query.apply} resolve={resolveChatHost}>
         {({ draft, change }) => (
           <>
             <QuerySelectField
@@ -216,6 +246,12 @@ export function CostEntries(): ReactElement {
               value={draft.role}
               onChange={(next) => change({ role: next })}
               options={COST_ROLES.map((value) => ({ value, label: roleLabel(value) }))}
+            />
+            <QuerySelectField
+              label={t('pages.costs.billingPlaceholder')}
+              value={draft.billing}
+              onChange={(next) => change({ billing: next })}
+              options={COST_BILLING.map((value) => ({ value, label: t(BILLING_LABEL_KEYS[value]) }))}
             />
             <QuerySelectField
               label={t('invocations.invocations.hostPlaceholder')}
@@ -253,7 +289,7 @@ export function CostEntries(): ReactElement {
             data={items}
             rowKey={(row) => row.id}
             loading={loading}
-            minWidth={1000}
+            minWidth={1040}
             emptyText={filtered ? t('pages.costs.noMatches') : t('pages.costs.noEntries')}
           />
         )}

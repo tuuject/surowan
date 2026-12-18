@@ -5,12 +5,21 @@ import { AdminQueryError, optionalFilter } from './shared.ts';
 
 /**
  * The spending chart: the ledger over the last 24 hours (hourly buckets) or
- * the last 7, 14 or 30 days (daily buckets), with totals by role and model.
- * Buckets follow the wall clock of the requested IANA timezone (the panel
- * sends the browser's; anything else gets the global timezone): the last
- * bucket is the current, still running hour or day, and the first starts that
- * many buckets earlier. Every bucket is present, empty ones as zero, so the
- * series can be drawn as is.
+ * the last 7, 14 or 30 days (daily buckets), with totals by role and model,
+ * token counts and cache hit rates. Buckets follow the wall clock of the
+ * requested IANA timezone (the panel sends the browser's; anything else gets
+ * the global timezone): the last bucket is the current, still running hour or
+ * day, and the first starts that many buckets earlier. Every bucket is present,
+ * empty ones as zero, so the series can be drawn as is.
+ *
+ * A cache hit rate is `cache_read / (input + cache_read + cache_write)`, where
+ * the input excludes cached tokens (pi-ai's normalized usage); it is `null`
+ * when that denominator is zero. A group whose cache read and cache write
+ * columns are all NULL (roles that never report cache fields, such as the
+ * entry gate) also has no rate rather than a misleading 0%. Per-model rates
+ * count only `role = 'agent'` rows, because only agent calls enable prompt
+ * caching; a model with no agent rows has no rate rather than being diluted
+ * by caching-off roles.
  */
 
 const RANGES = {
@@ -86,18 +95,136 @@ export function costSummary(orm: Orm, query: CostSummaryQuery, now = new Date())
     point.roles[cell.role] = (point.roles[cell.role] ?? 0) + cell.cost;
   }
   const byRole = orm
-    .all<{ readonly role: string; readonly cost: number; readonly n: unknown }>(
-      sql`SELECT role, SUM(cost) AS cost, COUNT(*) AS n FROM cost_entries
-           WHERE occurred_at >= ${from} AND occurred_at < ${to} GROUP BY role ORDER BY cost DESC, role`,
+    .all<{
+      readonly role: string;
+      readonly cost: number;
+      readonly n: unknown;
+      readonly input_tokens: unknown;
+      readonly output_tokens: unknown;
+      readonly cache_read_tokens: unknown;
+      readonly cache_write_tokens: unknown;
+      readonly cache_reports: unknown;
+    }>(
+      sql`SELECT role, SUM(cost) AS cost, COUNT(*) AS n,
+               SUM(COALESCE(input_tokens, 0)) AS input_tokens,
+               SUM(COALESCE(output_tokens, 0)) AS output_tokens,
+               SUM(COALESCE(cache_read_tokens, 0)) AS cache_read_tokens,
+               SUM(COALESCE(cache_write_tokens, 0)) AS cache_write_tokens,
+               COUNT(cache_read_tokens) + COUNT(cache_write_tokens) AS cache_reports
+            FROM cost_entries WHERE occurred_at >= ${from} AND occurred_at < ${to}
+           GROUP BY role ORDER BY cost DESC, role`,
     )
-    .map((row) => ({ role: row.role, cost: row.cost, entries: Number(row.n) }));
+    .map((row) => {
+      const input = Number(row.input_tokens);
+      const cacheRead = Number(row.cache_read_tokens);
+      const cacheWrite = Number(row.cache_write_tokens);
+      const cacheReported = Number(row.cache_reports) > 0;
+      return {
+        role: row.role,
+        cost: row.cost,
+        entries: Number(row.n),
+        input_tokens: input,
+        output_tokens: Number(row.output_tokens),
+        cache_read_tokens: cacheRead,
+        cache_write_tokens: cacheWrite,
+        cache_hit_rate: cacheReported ? cacheHitRate(input, cacheRead, cacheWrite) : null,
+      };
+    });
+  const agentModels = orm.all<{
+    readonly provider: string | null;
+    readonly model: string;
+    readonly input_tokens: unknown;
+    readonly cache_read_tokens: unknown;
+    readonly cache_write_tokens: unknown;
+    readonly cache_reports: unknown;
+  }>(
+    sql`SELECT provider, model,
+               SUM(COALESCE(input_tokens, 0)) AS input_tokens,
+               SUM(COALESCE(cache_read_tokens, 0)) AS cache_read_tokens,
+               SUM(COALESCE(cache_write_tokens, 0)) AS cache_write_tokens,
+               COUNT(cache_read_tokens) + COUNT(cache_write_tokens) AS cache_reports
+          FROM cost_entries WHERE occurred_at >= ${from} AND occurred_at < ${to} AND role = 'agent'
+         GROUP BY provider, model`,
+  );
+  const agentTotals = new Map<
+    string,
+    {
+      readonly input_tokens: number;
+      readonly cache_read_tokens: number;
+      readonly cache_write_tokens: number;
+      readonly cache_reported: boolean;
+      readonly cache_hit_rate: number | null;
+    }
+  >(
+    agentModels.map((row) => {
+      const input = Number(row.input_tokens);
+      const cacheRead = Number(row.cache_read_tokens);
+      const cacheWrite = Number(row.cache_write_tokens);
+      const cacheReported = Number(row.cache_reports) > 0;
+      return [
+        modelKey(row.provider, row.model),
+        {
+          input_tokens: input,
+          cache_read_tokens: cacheRead,
+          cache_write_tokens: cacheWrite,
+          cache_reported: cacheReported,
+          cache_hit_rate: cacheReported ? cacheHitRate(input, cacheRead, cacheWrite) : null,
+        },
+      ] as const;
+    }),
+  );
   const byModel = orm
-    .all<{ readonly provider: string | null; readonly model: string; readonly cost: number; readonly n: unknown }>(
-      sql`SELECT provider, model, SUM(cost) AS cost, COUNT(*) AS n FROM cost_entries
+    .all<{
+      readonly provider: string | null;
+      readonly model: string;
+      readonly cost: number;
+      readonly n: unknown;
+      readonly input_tokens: unknown;
+      readonly output_tokens: unknown;
+      readonly cache_read_tokens: unknown;
+      readonly cache_write_tokens: unknown;
+    }>(
+      sql`SELECT provider, model, SUM(cost) AS cost, COUNT(*) AS n,
+               SUM(COALESCE(input_tokens, 0)) AS input_tokens,
+               SUM(COALESCE(output_tokens, 0)) AS output_tokens,
+               SUM(COALESCE(cache_read_tokens, 0)) AS cache_read_tokens,
+               SUM(COALESCE(cache_write_tokens, 0)) AS cache_write_tokens
+            FROM cost_entries
            WHERE occurred_at >= ${from} AND occurred_at < ${to}
            GROUP BY provider, model ORDER BY cost DESC, model, provider`,
     )
-    .map((row) => ({ provider: row.provider, model: row.model, cost: row.cost, entries: Number(row.n) }));
+    .map((row) => {
+      const agent = agentTotals.get(modelKey(row.provider, row.model));
+      return {
+        provider: row.provider,
+        model: row.model,
+        cost: row.cost,
+        entries: Number(row.n),
+        input_tokens: Number(row.input_tokens),
+        output_tokens: Number(row.output_tokens),
+        cache_read_tokens: Number(row.cache_read_tokens),
+        cache_write_tokens: Number(row.cache_write_tokens),
+        agent_input_tokens: agent?.input_tokens ?? 0,
+        agent_cache_read_tokens: agent?.cache_read_tokens ?? 0,
+        agent_cache_write_tokens: agent?.cache_write_tokens ?? 0,
+        agent_cache_reported: agent?.cache_reported ?? false,
+        agent_cache_hit_rate: agent?.cache_hit_rate ?? null,
+      };
+    });
+  const [free] = orm.all<{ readonly n: unknown }>(
+    sql`SELECT COUNT(*) AS n FROM cost_entries
+         WHERE occurred_at >= ${from} AND occurred_at < ${to} AND cost = 0`,
+  );
+  const tokens = byRole.reduce(
+    (totals, row) => ({
+      input_tokens: totals.input_tokens + row.input_tokens,
+      output_tokens: totals.output_tokens + row.output_tokens,
+      cache_read_tokens: totals.cache_read_tokens + row.cache_read_tokens,
+      cache_write_tokens: totals.cache_write_tokens + row.cache_write_tokens,
+    }),
+    { input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0 },
+  );
+  const agentRole = byRole.find((row) => row.role === 'agent');
   return {
     range: query.range,
     timezone: query.timezone,
@@ -106,10 +233,24 @@ export function costSummary(orm: Orm, query: CostSummaryQuery, now = new Date())
     to,
     total_cost: byRole.reduce((sum, row) => sum + row.cost, 0),
     entry_count: byRole.reduce((sum, row) => sum + row.entries, 0),
+    free_entry_count: Number(free?.n ?? 0),
+    tokens,
+    agent_cache_hit_rate: agentRole?.cache_hit_rate ?? null,
     series,
     by_role: byRole,
     by_model: byModel,
   };
+}
+
+/** `cache_read / (input + cache_read + cache_write)`, or `null` when nothing was sent. */
+function cacheHitRate(input: number, cacheRead: number, cacheWrite: number): number | null {
+  const denominator = input + cacheRead + cacheWrite;
+  return denominator > 0 ? cacheRead / denominator : null;
+}
+
+/** A model total's key; provider is nullable, unlike model. */
+function modelKey(provider: string | null, model: string): string {
+  return `${provider ?? ''}\u0000${model}`;
 }
 
 /** Bucket starts as UTC milliseconds, oldest first; the last one holds `nowMs`. */

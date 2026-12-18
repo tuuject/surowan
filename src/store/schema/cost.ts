@@ -5,7 +5,7 @@ import { sqliteBigInt, sqliteBigIntId } from './shared.ts';
 export type CostSource = 'model_call' | 'decision' | 'replay' | 'image_attempt';
 
 /**
- * The permanent spending ledger (migration 075). Rows are written by
+ * The permanent spending ledger (migrations 075 and 076). Rows are written by
  * `src/store/cost-ledger.ts` and are never purged, so no column references
  * another table: the invocation, image generation and Chat columns are values,
  * the Chat columns a snapshot from settle time (a replay's from its start).
@@ -42,7 +42,7 @@ export const costEntries = sqliteTable(
   },
   (t) => [
     check('cost_entries_source_check', sql`source IN ('model_call', 'decision', 'replay', 'image_attempt')`),
-    check('cost_entries_cost_check', sql`cost > 0`),
+    check('cost_entries_cost_check', sql`cost >= 0`),
     uniqueIndex('cost_entries_source_unique').on(t.source, t.sourceRef, t.sourceCreatedAt),
     index('cost_entries_occurred_idx').on(t.occurredAt),
   ],

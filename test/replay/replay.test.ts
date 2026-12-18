@@ -138,7 +138,11 @@ test('a scene replay runs the historical public chat under the current config wi
     internalChatId: f.seed.chatId,
     threadId: 0n,
   });
-  // The whole database, production tables included, is untouched.
+  // The replay booked its zero-cost charge in the ledger.
+  expect(
+    f.store.db.prepare("SELECT source, role, model, cost FROM cost_entries WHERE source = 'replay'").all(),
+  ).toEqual([{ source: 'replay', role: 'replay', model: 'agent-model', cost: 0 }]);
+  // The rest of the database, production tables included, is untouched.
   expect(f.rows()).toEqual(before);
 });
 

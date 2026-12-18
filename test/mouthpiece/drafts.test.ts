@@ -196,7 +196,19 @@ test('a draft writes one audit row and nothing else, and no budget or context mo
 
   const after = tableCounts(fixture.store);
   expect(after.model_calls).toBe((before.model_calls ?? 0n) + 2n);
-  expect({ ...after, model_calls: before.model_calls }).toEqual(before);
+  // Both drafts reported tokens at cost zero, so both now enter the spending ledger as free calls.
+  expect(after.cost_entries).toBe((before.cost_entries ?? 0n) + 2n);
+  expect({
+    ...after,
+    model_calls: before.model_calls,
+    cost_entries: before.cost_entries,
+  }).toEqual(before);
+  expect(
+    fixture.store.db.prepare("SELECT source, role, cost FROM cost_entries WHERE role = 'mouthpiece' ORDER BY id").all(),
+  ).toEqual([
+    { source: 'model_call', role: 'mouthpiece', cost: 0 },
+    { source: 'model_call', role: 'mouthpiece', cost: 0 },
+  ]);
   expect(fixture.store.orm.select().from(conversationContexts).all()).toEqual(headBefore);
   const added = fixture.store.orm
     .select()

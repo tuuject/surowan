@@ -12,7 +12,7 @@ import { errorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/format';
 import { costSummaryQuery } from '@/lib/queries';
 import { ModelBreakdown, RoleBreakdown } from './breakdown';
-import { bucketLabels, browserTimeZone, distinctModels, formatUsd, summarySpan } from './format';
+import { bucketLabels, browserTimeZone, distinctModels, formatPercent, formatUsd, summarySpan } from './format';
 import { SpendChart } from './spend-chart';
 
 const CHART_HEIGHT = 260;
@@ -62,12 +62,31 @@ function StatTiles({ summary, loading }: { readonly summary: CostSummary | undef
     undefined,
   );
   const hourly = summary?.bucket === 'hour';
+  const tokenTotal =
+    summary === undefined
+      ? 0
+      : summary.tokens.input_tokens +
+        summary.tokens.output_tokens +
+        summary.tokens.cache_read_tokens +
+        summary.tokens.cache_write_tokens;
   return (
     <div className={css({ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '4' })}>
       <StatTile
         label={t('pages.costs.statTotal')}
         value={summary === undefined ? '—' : formatUsd(summary.total_cost)}
         hint={summary === undefined ? '—' : summarySpan(summary)}
+        loading={loading}
+      />
+      <StatTile
+        label={t('pages.costs.statTokens')}
+        value={summary === undefined ? '—' : formatNumber(tokenTotal)}
+        hint={summary === undefined ? '—' : t('pages.costs.statTokensHint')}
+        loading={loading}
+      />
+      <StatTile
+        label={t('pages.costs.statAgentCacheHit')}
+        value={summary === undefined ? '—' : formatPercent(summary.agent_cache_hit_rate)}
+        hint={summary === undefined ? '—' : t('pages.costs.statAgentCacheHitHint')}
         loading={loading}
       />
       <StatTile

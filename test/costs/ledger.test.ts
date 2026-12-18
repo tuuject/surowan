@@ -191,6 +191,14 @@ test('Decisions gate, replay and image generation charges carry their own links'
         invocation: { id: T.invocationA.toString(), available: true },
         chat: expect.objectContaining({ host_kind: 'telegram' }),
       }),
+      expect.objectContaining({
+        role: 'replay',
+        cost: 0,
+        input_tokens: 10,
+        output_tokens: 2,
+        invocation: { id: T.invocationA.toString(), available: true },
+        chat: expect.objectContaining({ host_kind: 'telegram' }),
+      }),
     ]);
     const generation = (item: Row): { id: string; available: boolean } | null =>
       item.image_generation as { id: string; available: boolean } | null;

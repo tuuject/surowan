@@ -54,6 +54,10 @@ export interface CostPage extends Page<CostEntry> {
   readonly total_cost: number;
 }
 
+export const COST_BILLING = ['paid', 'free'] as const;
+
+export type CostBilling = (typeof COST_BILLING)[number];
+
 export const COST_RANGES = ['24h', '7d', '14d', '30d'] as const;
 
 export type CostRange = (typeof COST_RANGES)[number];
@@ -67,17 +71,34 @@ export interface CostBucket {
   readonly roles: Readonly<Record<string, number>>;
 }
 
-export interface CostRoleTotal {
+export interface CostTokens {
+  readonly input_tokens: number;
+  readonly output_tokens: number;
+  readonly cache_read_tokens: number;
+  readonly cache_write_tokens: number;
+}
+
+export interface CostRoleTotal extends CostTokens {
   readonly role: string;
   readonly cost: number;
   readonly entries: number;
+  /** cache_read / (input + cache_read + cache_write), or null when nothing was sent. */
+  readonly cache_hit_rate: number | null;
 }
 
-export interface CostModelTotal {
+export interface CostModelTotal extends CostTokens {
   readonly provider: string | null;
   readonly model: string;
   readonly cost: number;
   readonly entries: number;
+  /** Agent-only sums behind `agent_cache_hit_rate`, so folded rows can be combined accurately. */
+  readonly agent_input_tokens: number;
+  readonly agent_cache_read_tokens: number;
+  readonly agent_cache_write_tokens: number;
+  /** Whether any of this model's agent rows reported cache fields at all. */
+  readonly agent_cache_reported: boolean;
+  /** The same rate over this model's `agent` rows only; null without an agent denominator. */
+  readonly agent_cache_hit_rate: number | null;
 }
 
 /**
@@ -93,6 +114,10 @@ export interface CostSummary {
   readonly to: string;
   readonly total_cost: number;
   readonly entry_count: number;
+  readonly free_entry_count: number;
+  readonly tokens: CostTokens;
+  /** The rate over every `agent` row in the range; null when there is no denominator. */
+  readonly agent_cache_hit_rate: number | null;
   readonly series: readonly CostBucket[];
   readonly by_role: readonly CostRoleTotal[];
   readonly by_model: readonly CostModelTotal[];
