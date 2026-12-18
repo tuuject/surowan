@@ -55,7 +55,7 @@ export const EN: DocsLabels = {
     editActiveHours: 'Edit active hours and keywords',
     editProactiveReply: 'Edit proactive reply chance',
     editEntryGate: 'Edit entry gate',
-    editMcp: 'MCP servers',
+    editMcp: 'Edit MCP servers',
     editGroupMemory: 'Edit group memory',
     dialogSave: 'Save',
     activeHours: {

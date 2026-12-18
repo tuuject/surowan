@@ -46,7 +46,8 @@ test('tuning/bucket-timing', async ({ page, docLocale }) => {
   await maximum.fill('60');
   await extension.fill('5');
   await expect(page.getByText(labels.telegram.bucketPending(2), { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: labels.telegram.bucketSave, exact: true }).click();
+  // The other cards on the page (Other bots) carry a save button of the same name.
+  await batches.getByRole('button', { name: labels.telegram.bucketSave, exact: true }).click();
   await expect(page.getByText(labels.telegram.bucketUnchanged, { exact: true })).toBeVisible();
   await expect(page.getByText(labels.telegram.bucketPending(2), { exact: true })).toHaveCount(0);
 
