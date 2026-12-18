@@ -21,7 +21,7 @@
   </p>
 
   <img src="assets/readme/cover.webp" width="900" alt="塑料碗主题插画：紫色调的角色、工作台与聊天屏幕" />
-  <p>塑料碗和 LLM 的关系：塑料碗是皮套，LLM（比如被称为「蓝色大肥鱼」的 DeepSeek）是中之人。</p>
+  <small>塑料碗和 LLM 的关系：塑料碗是皮套，LLM（比如被称为「蓝色大肥鱼」的 DeepSeek）是中之人。</small>
 </div>
 
 ---
@@ -133,3 +133,5 @@ Telegram 消息
 ## 许可证
 
 项目采用 [Apache License 2.0](LICENSE)。本页使用的 Logo、主题插画与心得截图均由我提供。
+
+Readme 文件开头的「蓝色大肥鱼」形象由 [上善无形](https://space.bilibili.com/4456176) 和 [ZipZipPipe](https://space.bilibili.com/4168597) 设计。
