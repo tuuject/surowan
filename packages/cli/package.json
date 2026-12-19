@@ -29,6 +29,6 @@
   },
   "devDependencies": {
     "@surowan/admin-surface": "workspace:^",
-    "rolldown": "1.2.16"
+    "rolldown": "^1.2.16"
   }
 }

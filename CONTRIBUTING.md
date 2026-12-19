@@ -22,6 +22,20 @@ pnpm run docs:dev    # 文档站，127.0.0.1:5274
 
 `pnpm run skills:sync` 把仓库 Skill 装进 `.agents/skills/`、`.claude/skills/`，并同步锁定版本的外部 Skill。`pnpm install` 实际安装依赖时，root `postinstall` 会顺带运行它；CI 和没有 `.git` 的目录（Docker 构建上下文、源码包）会跳过，同步失败只警告。依赖已是最新时 pnpm 不跑 `postinstall`，所以改了 `skills/` 或 `package.json` 的 `skills` 字段之后，要手动运行一次 `pnpm run skills:sync`。
 
+## 依赖版本
+
+依赖默认写 `^` 范围，实际安装的版本由 `pnpm-lock.yaml` 锁定（CI 与 Docker 都用 `--frozen-lockfile`）。Renovate 按 `renovate.jsonc` 每周一开 PR：范围内的更新只改锁文件，超出范围才改 `package.json`。下面这些依赖是例外：
+
+| 依赖 | 写法 | 原因 |
+| --- | --- | --- |
+| `@rspress/core` | 精确 | `pnpm-workspace.yaml` 的 `patchedDependencies` 按精确版本匹配补丁。Renovate 对它关闭，升级时手动重新生成补丁 |
+| `@uiw/react-json-view` | 精确 | 预发布（alpha）版本之间没有兼容承诺 |
+| `@earendil-works/pi-agent-core`、`@earendil-works/pi-ai` | 精确 | Agent 运行时依赖按版本实测过的框架行为（事件流、Provider 适配等），升级后要重新验证。两者一起升 |
+| `skills` | 精确 | 在 `skills:sync` 与 postinstall 里运行，小版本也改过 `skills-lock.json` 的格式和哈希 |
+| `typescript` | `~` | TypeScript 不遵循 semver，小版本会带来新的类型错误 |
+
+新增依赖要写死版本时，把原因补进这张表。`packages/server` 是发布到 npm 的包，它的运行时依赖必须等于根 `package.json` 加上被打包的 workspace 包的依赖（`test/conventions/server-package.test.ts` 检查），改根依赖时要同步改。npm 用户安装时没有锁文件，会装到范围内的最新版本。
+
 ## 提交检查（pre-commit）
 
 `.githooks/pre-commit` 拒绝超过 5,000 Token（按 `字节数 / 4` 估算，即单文件最多 20,000 字节）的文件，保证 Coding Agent 总能一次读完整个文件。`pnpm install` 实际安装依赖时由 root `postinstall` 把 `core.hooksPath` 指向 `.githooks`（没有 `.git` 的目录跳过，冲突只警告）；依赖已是最新时 pnpm 不跑 `postinstall`，已有 checkout 手动执行一次 `pnpm run hooks:install`。`core.hooksPath` 已指向别处，或默认 hooks 目录里已有非 `.sample` 的 hook 时，脚本不会覆盖，只报告冲突。
