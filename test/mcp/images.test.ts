@@ -3,9 +3,9 @@ import { fauxProvider } from '@earendil-works/pi-ai';
 import { eq, sql } from 'drizzle-orm';
 import { expect, test, vi } from 'vitest';
 import { convertMcpResult } from '../../src/capabilities/mcp/content.ts';
-import { loadToolImages } from '../../src/capabilities/media/tool-images.ts';
+import { loadToolImages, projectCompletionsToolImages } from '../../src/capabilities/media/tool-images.ts';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
-import { toolImageReferences } from '../../src/platform/tool-images.ts';
+import { toolImageRef, toolImageReferences } from '../../src/platform/tool-images.ts';
 import { contextMessages, toolCalls } from '../../src/store/schema/index.ts';
 import { purgeExpiredData } from '../../src/store/store.ts';
 import { appendImageResult, type ImageFixture, imageFixture } from './image-fixtures.ts';
@@ -56,6 +56,13 @@ test.each([false, true])(
     expect(loaded.content[0]).toEqual({ type: 'text', text: 'before' });
     expect(loaded.content[3]).toEqual({ type: 'text', text: 'between' });
     expect(loaded.content[6]).toEqual({ type: 'text', text: 'after' });
+    for (const reference of toolImageReferences(result.details)) {
+      expect(
+        loaded.content.some(
+          (block) => block.type === 'text' && block.text.includes(`image_ref: ${toolImageRef(reference.assetId)}`),
+        ),
+      ).toBe(true);
+    }
     const row = f.store.orm
       .select()
       .from(toolCalls)
@@ -79,17 +86,44 @@ test('pure-image results persist and missing images/text-only models give explic
   const f = await imageFixture();
   const result = await f.tool.execute('call_images', { only: true });
   const message = appendImageResult(f, result);
-  const noVision = await load(f, [message], false);
-  expect(JSON.stringify(noVision)).toContain('does not support image input');
-  expect(JSON.stringify(noVision)).not.toContain('"type":"image"');
   const references = toolImageReferences(result.details);
-  const asset = f.assets.assetFor(f.seed.chatId, references[0]!.assetId)!;
+  const assetId = references[0]!.assetId;
+  const ref = toolImageRef(assetId);
+  const noVision = await load(f, [message], false);
+  const noVisionJson = JSON.stringify(noVision);
+  expect(noVisionJson).toContain('does not support image input');
+  expect(noVisionJson).not.toContain('"type":"image"');
+  expect(noVisionJson).toContain(`image_ref: ${ref}`);
+  const asset = f.assets.assetFor(f.seed.chatId, assetId)!;
   await rm(asset.path);
   const missing = await load(f, [message]);
-  expect(JSON.stringify(missing)).toContain('image_missing');
+  const missingJson = JSON.stringify(missing);
+  expect(missingJson).toContain('image_missing');
+  expect(missingJson).not.toContain(`image_ref: ${ref}`);
   expect(f.store.orm.select().from(toolCalls).where(eq(toolCalls.toolCallId, 'call_images')).get()?.state).toBe(
     'success',
   );
+});
+
+test('image budget notices keep the tool image ref', async () => {
+  const f = await imageFixture();
+  const result = await f.tool.execute('call_budget', {});
+  const message = appendImageResult(f, result, 'call_budget');
+  const refs = toolImageReferences(result.details);
+  const limited = await loadToolImages([message], {
+    orm: f.store.orm,
+    dataDir: f.loaded.config.data_dir,
+    conversationId: f.seed.conversationId,
+    chatId: f.seed.chatId,
+    model: fauxProvider({
+      models: [{ id: 'limited', input: ['text', 'image'], inputLimits: { images: { maxPerRequest: 1 } } }],
+    }).getModel(),
+    signal: new AbortController().signal,
+  });
+  const limitedJson = JSON.stringify(limited);
+  expect(limitedJson).toContain('image_request_budget_exceeded');
+  expect(limitedJson).toContain(`image_ref: ${toolImageRef(refs[0]!.assetId)}`);
+  expect(limitedJson).toContain(`image_ref: ${toolImageRef(refs[1]!.assetId)}`);
 });
 
 test('image failures retain surrounding text and never degrade or resend MCP', async () => {
@@ -117,7 +151,9 @@ test('asset sweep honors audit/canonical references, cut revokes pixels, audit e
   expect((await readFile(path)).byteLength).toBeGreaterThan(0);
   expect(JSON.stringify(await load(f, [message]))).toContain('"type":"image"');
   f.contexts.clear(f.context.header);
-  expect(JSON.stringify(await load(f, [message]))).toContain('image_not_authorized');
+  const revoked = JSON.stringify(await load(f, [message]));
+  expect(revoked).toContain('image_not_authorized');
+  expect(revoked).not.toContain(`image_ref: ${toolImageRef(refs[0]!.assetId)}`);
   // Soft-evicted history still owns its UI images until the records are deleted.
   await f.assets.sweep({ staleAfterMs: -1 });
   expect((await readFile(path)).byteLength).toBeGreaterThan(0);
@@ -138,8 +174,10 @@ test('forged references cannot load another conversation or an unlisted asset', 
     model: fauxProvider({ models: [{ id: 'image-test', input: ['text', 'image'] }] }).getModel(),
     signal: new AbortController().signal,
   });
-  expect(JSON.stringify(projected)).toContain('image_not_authorized');
-  expect(JSON.stringify(projected)).not.toContain('"type":"image"');
+  const projectedJson = JSON.stringify(projected);
+  expect(projectedJson).toContain('image_not_authorized');
+  expect(projectedJson).not.toContain('"type":"image"');
+  expect(projectedJson).not.toContain('image_ref: toolimg_');
 });
 
 test('one retained-history query authorizes multiple calls and preserves call, asset, chat and cut bounds', async () => {
@@ -156,7 +194,9 @@ test('one retained-history query authorizes multiple calls and preserves call, a
       ),
     ).toHaveLength(4);
     const forgedCall = await load(f, [{ ...first, toolCallId: 'unretained' }]);
-    expect(JSON.stringify(forgedCall)).toContain('image_not_authorized');
+    const forgedCallJson = JSON.stringify(forgedCall);
+    expect(forgedCallJson).toContain('image_not_authorized');
+    expect(forgedCallJson).not.toContain('image_ref: toolimg_');
     const refs = toolImageReferences(first.details);
     const forgedAsset = {
       ...first,
@@ -173,7 +213,10 @@ test('one retained-history query authorizes multiple calls and preserves call, a
       model: fauxProvider({ models: [{ id: 'vision', input: ['text', 'image'] }] }).getModel(),
       signal: new AbortController().signal,
     });
-    expect(JSON.stringify(wrongChat)).not.toContain('"type":"image"');
+    const wrongChatJson = JSON.stringify(wrongChat);
+    expect(wrongChatJson).not.toContain('"type":"image"');
+    expect(wrongChatJson).toContain('image_missing');
+    expect(wrongChatJson).not.toContain('image_ref: toolimg_');
     f.store.orm.run(
       sql`UPDATE context_messages SET evicted_at = '2000-01-01' WHERE context_id = ${f.context.header.id}`,
     );
@@ -224,4 +267,47 @@ test('reusing an old unreferenced asset renews the existing staging grace', asyn
   expect(reused.id).toBe(reference.assetId);
   await f.assets.sweep();
   expect(await f.assets.read(reference.assetId)).not.toBeNull();
+});
+
+test('completions projection only reuses an actual tool-image label, never preceding body text', () => {
+  const inline = {
+    role: 'toolResult' as const,
+    toolCallId: 'call_inline',
+    toolName: 'local__raw',
+    content: [
+      { type: 'text' as const, text: 'tool body text' },
+      { type: 'image' as const, data: 'AAAA', mimeType: 'image/png' },
+    ],
+    details: {},
+    isError: false,
+    timestamp: 1,
+  };
+  const projected = projectCompletionsToolImages([inline]);
+  const user = projected.find((message) => message.role === 'user');
+  if (user?.role !== 'user' || typeof user.content === 'string') {
+    throw new Error('Expected a synthetic user message');
+  }
+  expect(user.content).toEqual([
+    { type: 'text', text: 'Tool result image 1 from local__raw (tool_call_id: call_inline)' },
+    { type: 'image', data: 'AAAA', mimeType: 'image/png' },
+  ]);
+  const tool = projected.find((message) => message.role === 'toolResult');
+  expect(tool?.content).toEqual([{ type: 'text', text: 'tool body text' }]);
+
+  const ref = toolImageRef('b'.repeat(32));
+  const label = `Tool result image 1 from local__raw (tool_call_id: call_inline_2; image_ref: ${ref})`;
+  const labelled = {
+    ...inline,
+    toolCallId: 'call_inline_2',
+    content: [
+      { type: 'text' as const, text: label },
+      { type: 'image' as const, data: 'BBBB', mimeType: 'image/png' },
+    ],
+  };
+  const labelledProjected = projectCompletionsToolImages([labelled]);
+  const labelledUser = labelledProjected.find((message) => message.role === 'user');
+  if (labelledUser?.role !== 'user' || typeof labelledUser.content === 'string') {
+    throw new Error('Expected a synthetic user message');
+  }
+  expect(labelledUser.content[0]).toEqual({ type: 'text', text: label });
 });

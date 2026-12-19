@@ -1,14 +1,14 @@
-import { imageSchema, type GenerationSnapshot } from '@surowan/image-service';
-import { expect, test } from 'vitest';
+import { type GenerationSnapshot, imageSchema } from '@surowan/image-service';
 import sharp from 'sharp';
+import { expect, test } from 'vitest';
 import { createExecuteTool } from '../../src/capabilities/execute-tool.ts';
 import { createImageBridge } from '../../src/image/bridge/index.ts';
 import { AgentAssetUnavailableError } from '../../src/image/bridge/submission.ts';
-import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import imagePlugin from '../../src/plugins/image/index.ts';
+import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { toolCalls } from '../../src/store/schema/index.ts';
 import { createToolAudit } from '../../src/store/tool-audit.ts';
-import { type ImageAgentFixture, installImageAgentHooks, fixture, fakeScope } from './agent-fixtures.ts';
+import { fakeScope, fixture, type ImageAgentFixture, installImageAgentHooks } from './agent-fixtures.ts';
 
 // ---------------------------------------------------------------------------
 // The agent-facing asset library: `search_image_assets` lists only assets an
@@ -222,6 +222,10 @@ test('a demotion during input preparation still refuses before anything is creat
       fixtureRef.service.core.images.update(hero.id, { agentVisible: false });
       return { base64: png.toString('base64'), mime: 'image/png' };
     },
+    prepareToolImage: async () => {
+      throw new Error('unexpected tool image preparation');
+    },
+    authorizeToolImages: () => true,
   });
   try {
     await expect(
@@ -235,7 +239,7 @@ test('a demotion during input preparation still refuses before anything is creat
         resolution: undefined,
         outputSize: undefined,
         outputCount: 1,
-        inputMediaIds: [1n],
+        inputImages: [{ kind: 'media', mediaId: 1n }],
         libraryAssetIds: [hero.id],
         extendedData: undefined,
       }),
@@ -315,7 +319,7 @@ test('the bridge refuses a library asset demoted between the search and the subm
       resolution: undefined,
       outputSize: undefined,
       outputCount: 1,
-      inputMediaIds: [],
+      inputImages: [],
       libraryAssetIds: [hero.id],
       extendedData: undefined,
     }),

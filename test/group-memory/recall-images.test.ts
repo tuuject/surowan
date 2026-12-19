@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
-import { ContextRefStore } from '../../src/context/refs.ts';
 import { createGroupMemoryReadTools } from '../../src/context/group-memory/tools/index.ts';
+import { ContextRefStore } from '../../src/context/refs.ts';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
+import type { GenerationInputImage } from '../../src/platform/image-input.ts';
 import { createImageGenerateTool } from '../../src/plugins/image/image.ts';
 import type { ImagePluginBridge } from '../../src/plugins/plugin.ts';
 import { invocationCapabilities } from '../helpers.ts';
@@ -18,12 +19,12 @@ import { groupMemoryFixture, groupMemoryReadEnvironment, seedMessage, seedMessag
 
 const HOUR = 3_600_000;
 
-function recordingBridge(submitted: bigint[][]): ImagePluginBridge {
+function recordingBridge(submitted: GenerationInputImage[][]): ImagePluginBridge {
   return {
     enabled: () => true,
     enabledFor: () => true,
     submit: async (params) => {
-      submitted.push([...params.inputMediaIds]);
+      submitted.push([...params.inputImages]);
       return { generationId: 'gen_recall', replayed: false, modelId: 'model', outputCount: 1 };
     },
     modelList: () => [],
@@ -126,7 +127,7 @@ test('a 31-hour-old picture recalled without its Context message resolves into i
 
     // The real reference resolution path, not a mocked lookup: the ref the tool
     // returned is what image_generate accepts.
-    const submitted: bigint[][] = [];
+    const submitted: GenerationInputImage[][] = [];
     const recentRef = refs[0];
     if (recentRef === undefined) {
       throw new Error('recall returned no image ref');
@@ -137,7 +138,7 @@ test('a 31-hour-old picture recalled without its Context message resolves into i
       { prompt: 'revise the reference picture', input_image_refs: [recentRef] },
       new AbortController().signal,
     );
-    expect(submitted).toEqual([[recentMedia]]);
+    expect(submitted).toEqual([[{ kind: 'media', mediaId: recentMedia }]]);
 
     expect(auditRows(f.store, invocationId)).toEqual([
       { toolCallId: 'call-recall', toolName: 'read_group_messages', state: 'success', errorCode: null },

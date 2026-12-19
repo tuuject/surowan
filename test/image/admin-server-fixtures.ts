@@ -132,6 +132,8 @@ export async function fixture(
     store,
     tasks,
     prepareInputImage: async () => ({ base64: '', mime: 'image/png' }),
+    prepareToolImage: async () => ({ base64: '', mime: 'image/png' }),
+    authorizeToolImages: () => true,
   });
   cleanup.push(() => bridge.stop());
   const server = new AdminServer({

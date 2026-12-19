@@ -9,9 +9,9 @@ import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts
 import { ToolError } from '../../platform/tool-error.ts';
 import { media as mediaTable } from '../../store/schema/index.ts';
 import type { BusinessStore, Orm } from '../../store/store.ts';
-import type { LocalAssetResolver } from './index.ts';
 import { type MediaDownloader, MediaUnavailableError, mediaTooLarge, mediaTooLargeText } from './download.ts';
 import { MAX_DOWNLOAD_BYTES, type NormalizedImage, normalizeImage, prepareMediaImage } from './image.ts';
+import type { LocalAssetResolver } from './index.ts';
 
 /**
  * A stored row as `prepareMediaImage` wants it, plus the host columns the row
@@ -112,7 +112,7 @@ export async function prepareImageBytes(
       signal,
     );
     return {
-      base64: Buffer.from(await readFile(normalized.path)).toString('base64'),
+      base64: (await readFile(normalized.path)).toString('base64'),
       mime: normalized.mimeType,
     };
   } finally {
@@ -153,7 +153,7 @@ export async function loadDirectImages(
         const normalized = await prepareRowImage(deps, media, join(imageDirectory, 'input'), imageDirectory, signal);
         content.push({
           type: 'image',
-          data: Buffer.from(await readFile(normalized.path)).toString('base64'),
+          data: (await readFile(normalized.path)).toString('base64'),
           mimeType: normalized.mimeType,
         });
       } catch (error) {

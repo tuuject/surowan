@@ -43,7 +43,7 @@ describe('playground image generation', () => {
         resolution: undefined,
         outputSize: undefined,
         outputCount: undefined,
-        inputMediaIds: [],
+        inputImages: [],
         libraryAssetIds: [],
         extendedData: undefined,
       }),

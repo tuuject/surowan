@@ -1,8 +1,8 @@
-import { hostExecutionProfile } from '../../../platform/host-profile.ts';
 import { resolveChatConfig } from '../../../platform/config/index.ts';
-import type { BusinessStore } from '../../../store/store.ts';
+import { hostExecutionProfile } from '../../../platform/host-profile.ts';
 import type { CapabilityRefResolver, InvocationContext } from '../../../platform/invocation-context.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
+import type { BusinessStore } from '../../../store/store.ts';
 import type { MemoBlobStore } from '../blobs.ts';
 import type { MemoPadStore } from '../store.ts';
 
@@ -20,6 +20,16 @@ export interface MemoToolEnvironment extends MemoReadEnvironment {
   readonly capabilities: CapabilityRefResolver;
   /** Loads one context-authorized media ref as a normalized image. */
   readonly prepareImage: (mediaId: bigint, signal: AbortSignal) => Promise<{ base64: string; mime: string }>;
+  /**
+   * Resolves one retained tool-image ref (`toolimg_…`) in a single scan of this
+   * Conversation's history, only when the Conversation minted it and the asset
+   * still belongs to this Chat. The returned handle reads the bytes when used.
+   */
+  readonly resolveToolImage?: (ref: string) =>
+    | {
+        read(signal: AbortSignal): Promise<{ readonly base64: string; readonly mime: string }>;
+      }
+    | undefined;
 }
 
 /**

@@ -10,23 +10,23 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { ConfigReloader } from '../../../src/adapters/local-monolith/config/reload.ts';
-import { McpManager } from '../../../src/capabilities/mcp/index.ts';
 import { jarEntryDigests, mcpServerKeyDigests } from '../../../src/adapters/local-monolith/config/reload-digests.ts';
 import { CronerScheduleEngine } from '../../../src/adapters/local-monolith/recurring-schedule.ts';
 import { publishStickerSets } from '../../../src/adapters/local-monolith/runtime/sticker-sets.ts';
+import { McpManager } from '../../../src/capabilities/mcp/index.ts';
+import { createImageBridge } from '../../../src/image/bridge/index.ts';
+import { createImageService } from '../../../src/image/service.ts';
 import { AdminServer } from '../../../src/ingress/admin/index.ts';
 import { ImConnectionRegistry } from '../../../src/platform/im-connection.ts';
 import { keychainPath } from '../../../src/platform/keychain.ts';
 import { AgentModelSwitcher } from '../../../src/platform/models/switch.ts';
 import { buildModelRegistry } from '../../../src/platform/providers.ts';
-import { createImageBridge } from '../../../src/image/bridge/index.ts';
-import { createImageService } from '../../../src/image/service.ts';
 import { RuntimeConfigurationStore } from '../../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../../src/platform/secrets.ts';
 import { LongTaskService } from '../../../src/store/long-tasks/index.ts';
 import { RecurringAlarmService } from '../../../src/store/recurring-alarms/index.ts';
-import { prepareConfig } from './server-config.ts';
 import { requestedDocsSeed } from './docs-locale.ts';
+import { prepareConfig } from './server-config.ts';
 import { installDocsImageUpstream } from './server-docs-image.ts';
 import { openFixtures } from './server-fixtures.ts';
 import { handleHook, json } from './server-hooks.ts';
@@ -184,6 +184,8 @@ export async function main(): Promise<void> {
           store,
           tasks,
           prepareInputImage: () => Promise.reject(new Error('The E2E fixture translates no conversation media')),
+          prepareToolImage: () => Promise.reject(new Error('The E2E fixture translates no tool images')),
+          authorizeToolImages: () => false,
         });
   const recurringAlarms = new RecurringAlarmService({
     store,

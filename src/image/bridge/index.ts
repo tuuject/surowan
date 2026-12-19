@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { isHostKind } from '../../platform/im-host/identity.ts';
-import type { BusinessStore } from '../../store/store.ts';
 import type { LongTaskService } from '../../store/long-tasks/index.ts';
 import { chats, conversations, rooms } from '../../store/schema/index.ts';
+import type { BusinessStore } from '../../store/store.ts';
 import type { ImageService } from '../service.ts';
 import { createLibrary } from './library.ts';
 import { createReconcile } from './reconcile.ts';
@@ -46,6 +46,27 @@ export interface ImageBridgeOptions {
     mediaId: bigint,
     signal: AbortSignal,
   ) => Promise<{ readonly base64: string; readonly mime: string }>;
+  /**
+   * Re-authorizes and reads one retained tool-image asset as generation input.
+   * It receives the conversation and Chat ids so the implementation can verify
+   * both the retained history reference and Chat ownership.
+   */
+  readonly prepareToolImage: (request: {
+    readonly conversationId: bigint;
+    readonly chatId: bigint;
+    readonly assetId: string;
+    readonly signal: AbortSignal;
+  }) => Promise<{ readonly base64: string; readonly mime: string }>;
+  /**
+   * Synchronous final authorization for every tool-image input of one submit.
+   * It is checked immediately before the paid create, even on a cached
+   * conversion, so evicted history or a foreign Chat can never submit.
+   */
+  readonly authorizeToolImages: (request: {
+    readonly conversationId: bigint;
+    readonly chatId: bigint;
+    readonly assetIds: readonly string[];
+  }) => boolean;
 }
 
 export function createImageBridge(options: ImageBridgeOptions) {
@@ -99,8 +120,11 @@ export function createImageBridge(options: ImageBridgeOptions) {
   const submission = createSubmission({
     core,
     tasks,
+    store,
     enabledFor,
     prepareInputImage: options.prepareInputImage,
+    prepareToolImage: options.prepareToolImage,
+    authorizeToolImages: options.authorizeToolImages,
   });
   const reconcileHalf = createReconcile({ core, store, tasks, canExecute });
   const library = createLibrary({ core });

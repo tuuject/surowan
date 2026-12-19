@@ -11,6 +11,7 @@ import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts
 import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { KeyedSemaphore } from '../../src/platform/concurrency.ts';
+import type { GenerationInputImage } from '../../src/platform/image-input.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
 import imagePlugin from '../../src/plugins/image/index.ts';
@@ -18,12 +19,12 @@ import { type ImagePluginBridge, loadPlugins } from '../../src/plugins/plugin.ts
 import { longTasks, taskReceipts, toolCalls } from '../../src/store/schema/index.ts';
 import { fauxRegistry, testConfigStore, testTelegramRuntime } from '../helpers.ts';
 import {
-  installImageAgentHooks,
-  fixture,
-  submitFixtureWork,
-  generationIdOf,
-  waitFor,
   fakeScope,
+  fixture,
+  generationIdOf,
+  installImageAgentHooks,
+  submitFixtureWork,
+  waitFor,
 } from './agent-fixtures.ts';
 
 // ---------------------------------------------------------------------------
@@ -96,6 +97,8 @@ test('reconcile() settles outstanding image tasks after a restart', async () => 
     store: fixtureRef.store,
     tasks: fixtureRef.tasks,
     prepareInputImage: async () => ({ base64: '', mime: 'image/png' }),
+    prepareToolImage: async () => ({ base64: '', mime: 'image/png' }),
+    authorizeToolImages: () => true,
   });
   secondBridge.reconcile();
   const scope = fixtureRef.tasks.scoped('image', 42n);
@@ -208,6 +211,10 @@ test.each([
       store: f.store,
       tasks: f.tasks,
       prepareInputImage: (mediaId, signal) => media.prepareInputImage(mediaId, signal),
+      prepareToolImage: async () => {
+        throw new Error('unexpected tool image preparation');
+      },
+      authorizeToolImages: () => true,
     });
     onTestFinished(() => bridge.stop());
     const plugins = loadPlugins([imagePlugin], { image: bridge });
@@ -294,12 +301,12 @@ test.each([
 test('input media references become intent-level input images', async () => {
   const fixtureRef = await fixture();
   const calls: string[] = [];
-  const submitted: { inputMediaIds: bigint[] }[] = [];
+  const submitted: { inputImages: GenerationInputImage[] }[] = [];
   const probingBridge: ImagePluginBridge = {
     ...fixtureRef.pluginBridge,
     submit: async (params) => {
       calls.push('submit');
-      submitted.push({ inputMediaIds: [...params.inputMediaIds] });
+      submitted.push({ inputImages: [...params.inputImages] });
       return { generationId: 'g', replayed: false, modelId: 'gpt-image-1', outputCount: 1 };
     },
   };
@@ -311,5 +318,5 @@ test('input media references become intent-level input images', async () => {
     new AbortController().signal,
   );
   expect(calls).toEqual(['submit']);
-  expect(submitted[0]?.inputMediaIds).toEqual([5n]);
+  expect(submitted[0]?.inputImages).toEqual([{ kind: 'media', mediaId: 5n }]);
 });
