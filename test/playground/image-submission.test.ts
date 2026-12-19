@@ -7,8 +7,8 @@
  */
 import { stat } from 'node:fs/promises';
 import { describe, expect, test } from 'vitest';
-import { dailyUsage, hostSends, media } from '../../src/store/schema/index.ts';
 import { imageDeliveryState } from '../../src/store/image-delivery.ts';
+import { dailyUsage, hostSends, media } from '../../src/store/schema/index.ts';
 import {
   enableRoomImage,
   generationRows,
@@ -114,7 +114,7 @@ describe('playground image generation', () => {
         resolution: undefined,
         outputSize: undefined,
         outputCount: undefined,
-        inputMediaIds: [1n],
+        inputImages: [{ kind: 'media', mediaId: 1n }],
         libraryAssetIds: [],
         extendedData: undefined,
       }),

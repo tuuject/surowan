@@ -150,7 +150,7 @@ export const ReadMemoryInputSchema = Type.Object(
 
 export const SaveMemoImageInputSchema = Type.Object(
   {
-    /** A conversation-authorized `img_` reference from the current batch or retained history. */
+    /** A conversation-authorized `img_` ref or retained tool-result `toolimg_` ref. */
     image_ref: Type.String({ minLength: 1, maxLength: 128 }),
   },
   { additionalProperties: false },

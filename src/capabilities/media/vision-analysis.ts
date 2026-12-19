@@ -5,8 +5,8 @@ import {
   type AssistantMessage,
   getSupportedThinkingLevels,
   type Model,
-  type ModelThinkingLevel,
   type Models,
+  type ModelThinkingLevel,
 } from '@earendil-works/pi-ai';
 import { and, eq, sql } from 'drizzle-orm';
 import Type, { type Static } from 'typebox';
@@ -167,7 +167,7 @@ async function analyze(
       const callId = startVisionCall(deps, scope, analysisId, run);
       let response: AssistantMessage;
       try {
-        const data = Buffer.from(await readFile(normalized.path)).toString('base64');
+        const data = (await readFile(normalized.path)).toString('base64');
         response = await run.models.completeSimple(
           run.model,
           {

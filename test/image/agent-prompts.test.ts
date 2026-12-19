@@ -9,7 +9,7 @@ import { createImageBridge } from '../../src/image/bridge/index.ts';
 import imagePlugin from '../../src/plugins/image/index.ts';
 import { toolCalls } from '../../src/store/schema/index.ts';
 import { createToolAudit } from '../../src/store/tool-audit.ts';
-import { type ImageAgentFixture, fakeScope, fixture, installImageAgentHooks } from './agent-fixtures.ts';
+import { fakeScope, fixture, type ImageAgentFixture, installImageAgentHooks } from './agent-fixtures.ts';
 
 installImageAgentHooks();
 
@@ -214,6 +214,10 @@ test('image_generate checks the length again when a template grows during media 
       f.service.core.prompts.update(style.id, { body: '水'.repeat(32_000) });
       return { base64: png.toString('base64'), mime: 'image/png' };
     },
+    prepareToolImage: async () => {
+      throw new Error('unexpected tool image preparation');
+    },
+    authorizeToolImages: () => true,
   });
   try {
     const execute = gateway(f, bridge, () => 1n);
@@ -274,6 +278,10 @@ test.each(['demote', 'archive'] as const)(
         }
         return { base64: png.toString('base64'), mime: 'image/png' };
       },
+      prepareToolImage: async () => {
+        throw new Error('unexpected tool image preparation');
+      },
+      authorizeToolImages: () => true,
     });
     try {
       const execute = gateway(f, bridge, () => 1n);

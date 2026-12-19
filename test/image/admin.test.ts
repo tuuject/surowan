@@ -101,6 +101,8 @@ async function fixture(): Promise<{
     store,
     tasks,
     prepareInputImage: async () => ({ base64: '', mime: 'image/png' }),
+    prepareToolImage: async () => ({ base64: '', mime: 'image/png' }),
+    authorizeToolImages: () => true,
   });
   cleanup.push(() => bridge.stop());
   const storeForConfig = await testConfigStore(loaded);

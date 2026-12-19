@@ -10,11 +10,13 @@ import type { MediaDownloader } from '../../../capabilities/media/download.ts';
 import { MediaService } from '../../../capabilities/media/index.ts';
 import { PlaygroundAssetStore } from '../../../capabilities/media/local-assets.ts';
 import { ingestToolImage } from '../../../capabilities/media/tool-image-store.ts';
+import { createToolImageResolver, readToolImageAsBase64 } from '../../../capabilities/media/tool-images.ts';
 import { StickerService } from '../../../capabilities/stickers/index.ts';
 import { SleepingService } from '../../../context/group-memory/sleeping.ts';
 import { MemoBlobStore } from '../../../context/memo-pad/blobs.ts';
 import { MemoPadStore } from '../../../context/memo-pad/store.ts';
 import { createImageBridge } from '../../../image/bridge/index.ts';
+import { AgentToolImageUnavailableError } from '../../../image/bridge/submission.ts';
 import { generationEligibilityForHosts } from '../../../image/host-eligibility.ts';
 import { createImageService } from '../../../image/service.ts';
 import { PlaygroundIngress } from '../../../ingress/playground.ts';
@@ -38,14 +40,14 @@ import { RecurringAlarmService } from '../../../store/recurring-alarms/index.ts'
 import { WarningService } from '../../../store/warnings.ts';
 import { jarEntryDigests, mcpServerKeyDigests } from '../config/reload-digests.ts';
 import { ServeLock, SqliteStore, stopRunningInstance, watchStopRequests } from '../database.ts';
-import { BUNDLED_MANUAL_DIR, bundledManualSpace, FileSystemDocSpaces } from '../doc-spaces.ts';
-import { createHostTooling } from '../host-tooling.ts';
-import { CronerScheduleEngine } from '../recurring-schedule.ts';
-import { BUNDLED_SYSTEM_RESOURCES_DIR, FileSystemResources } from '../system-resources.ts';
 import { DiscordReadiness } from '../discord/connection-support.ts';
 import { DiscordConnectionManager } from '../discord/index.ts';
 import { DiscordInstanceHolder } from '../discord/instance.ts';
 import { DiscordMediaClient } from '../discord/media.ts';
+import { BUNDLED_MANUAL_DIR, bundledManualSpace, FileSystemDocSpaces } from '../doc-spaces.ts';
+import { createHostTooling } from '../host-tooling.ts';
+import { CronerScheduleEngine } from '../recurring-schedule.ts';
+import { BUNDLED_SYSTEM_RESOURCES_DIR, FileSystemResources } from '../system-resources.ts';
 import { TelegramReadiness } from '../telegram/connection-support.ts';
 import { TelegramConnectionManager } from '../telegram/index.ts';
 import { ForwardingTelegramMedia, TelegramInstanceHolder } from '../telegram/instance.ts';
@@ -274,6 +276,27 @@ export async function startServeServices(session: ServeContext, environment: Ser
     tasks,
     eligible: imageEligible,
     prepareInputImage: (mediaId, signal) => media.prepareInputImage(mediaId, signal),
+    authorizeToolImages: ({ conversationId, chatId, assetIds }) => {
+      const resolver = createToolImageResolver({
+        orm: openedStore.orm,
+        dataDir: configStore.current().config.data_dir,
+        conversationId,
+        chatId,
+      });
+      return assetIds.every((assetId) => resolver.authorizeAsset(assetId));
+    },
+    prepareToolImage: async ({ conversationId, chatId, assetId, signal }) => {
+      const resolved = createToolImageResolver({
+        orm: openedStore.orm,
+        dataDir: configStore.current().config.data_dir,
+        conversationId,
+        chatId,
+      }).resolveAsset(assetId);
+      if (resolved === undefined) {
+        throw new AgentToolImageUnavailableError();
+      }
+      return await readToolImageAsBase64(resolved, signal);
+    },
   });
   state.imageBridge = bridge;
   bridge.reconcile();

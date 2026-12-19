@@ -11,27 +11,19 @@
  */
 import { createDocumentTools } from '../../capabilities/document-tools.ts';
 import { capability, type ExecutableCapability } from '../../capabilities/execute-tool.ts';
+import type { McpManager } from '../../capabilities/mcp/index.ts';
+import type { MediaService } from '../../capabilities/media/index.ts';
+import { createToolImageResolver, readToolImageAsBase64 } from '../../capabilities/media/tool-images.ts';
+import type { StickerService } from '../../capabilities/stickers/index.ts';
+import type { MemoBlobStore } from '../../context/memo-pad/blobs.ts';
+import { MEMO_WRITE_INPUT_MAX_BYTES } from '../../context/memo-pad/index.ts';
+import type { MemoPadStore } from '../../context/memo-pad/store.ts';
 import {
   createMemoWriteTools,
   createSaveMemoImageTool,
   type MemoToolEnvironment,
 } from '../../context/memo-pad/tools/index.ts';
-import type { MemoBlobStore } from '../../context/memo-pad/blobs.ts';
-import { MEMO_WRITE_INPUT_MAX_BYTES } from '../../context/memo-pad/index.ts';
-import type { MemoPadStore } from '../../context/memo-pad/store.ts';
-import type { MediaService } from '../../capabilities/media/index.ts';
-import type { McpManager } from '../../capabilities/mcp/index.ts';
-import type { StickerService } from '../../capabilities/stickers/index.ts';
 import type { ImageBridge } from '../../image/bridge/index.ts';
-import type { SecretStore } from '../../platform/secrets.ts';
-
-import type { DocSpaces } from '../../platform/doc-spaces.ts';
-import { hostExecutionProfile } from '../../platform/host-profile.ts';
-import type { SkillVisibilityTarget, SystemSkill } from '../../platform/system-resources.ts';
-import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
-import type { LongTaskService } from '../../store/long-tasks/index.ts';
-import type { BusinessStore } from '../../store/store.ts';
-import type { LoadedPlugins } from '../../plugins/plugin.ts';
 import type {
   AgentRuntimeOptions,
   CapabilityToolFactory,
@@ -39,6 +31,15 @@ import type {
   ToolFactory,
   ToolImageStore,
 } from '../../orchestration/agent-runtime/types.ts';
+
+import type { DocSpaces } from '../../platform/doc-spaces.ts';
+import { hostExecutionProfile } from '../../platform/host-profile.ts';
+import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
+import type { SecretStore } from '../../platform/secrets.ts';
+import type { SkillVisibilityTarget, SystemSkill } from '../../platform/system-resources.ts';
+import type { LoadedPlugins } from '../../plugins/plugin.ts';
+import type { LongTaskService } from '../../store/long-tasks/index.ts';
+import type { BusinessStore } from '../../store/store.ts';
 
 export interface HostToolingOptions {
   readonly store: BusinessStore;
@@ -118,6 +119,7 @@ export function createHostTooling(options: HostToolingOptions): HostTooling {
     if (profile.stickers && currentStickers !== undefined) {
       tools.push(capability(currentStickers.createSearchTool(context, capabilities), false));
     }
+    const dataDir = configStore.current().config.data_dir;
     const memoEnvironment: MemoToolEnvironment = {
       store,
       memoPad,
@@ -126,6 +128,18 @@ export function createHostTooling(options: HostToolingOptions): HostTooling {
       configStore,
       capabilities,
       prepareImage: (mediaId, signal) => media.prepareSceneImage(mediaId, signal),
+      resolveToolImage: (ref) => {
+        const resolved = createToolImageResolver({
+          orm: store.orm,
+          dataDir,
+          conversationId: context.conversationId,
+          chatId: context.internalChatId,
+        }).resolveRef(ref);
+        if (resolved === undefined) {
+          return undefined;
+        }
+        return { read: (signal) => readToolImageAsBase64(resolved, signal) };
+      },
     };
     tools.push(
       ...createMemoWriteTools(memoEnvironment).map((tool) =>

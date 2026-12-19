@@ -99,7 +99,7 @@ export function createWebFetchTool(
   const imageRule =
     storeImage === undefined
       ? ''
-      : ' Images in the Markdown stay as ![alt](url) links; a Preview image header line, when present, is the page og:image, often the only link to a post photo the extraction dropped. To look at one, call web_fetch with that image URL: a JPEG, PNG or WebP response comes back as an attached image (one per call); pass referer: the page URL when the site refuses images without it. You SHOULD fetch an image only when its visual content matters to the task.';
+      : ' Images in the Markdown stay as ![alt](url) links; a Preview image header line, when present, is the page og:image, often the only link to a post photo the extraction dropped. To look at one, call web_fetch with that image URL: a JPEG, PNG or WebP response comes back as an attached image (one per call) whose label carries a toolimg_ image_ref; pass referer: the page URL when the site refuses images without it. You SHOULD fetch an image only when its visual content matters to the task.';
   return {
     name: 'web_fetch',
     label: storeImage === undefined ? 'Fetch a web page' : 'Fetch a web page or image',

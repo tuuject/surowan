@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createModels, fauxProvider, type FauxProviderHandle } from '@earendil-works/pi-ai';
+import { createModels, type FauxProviderHandle, fauxProvider } from '@earendil-works/pi-ai';
 import { createOpenRouterAdapter, type ImageAsset } from '@surowan/image-service';
 import sharp from 'sharp';
 import { afterEach, beforeEach, expect } from 'vitest';
@@ -169,6 +169,8 @@ export async function fixture(options: FixtureOptions): Promise<ExtractFixture> 
     store,
     tasks: new LongTaskService(store.orm, () => undefined),
     prepareInputImage: async () => ({ base64: '', mime: 'image/png' }),
+    prepareToolImage: async () => ({ base64: '', mime: 'image/png' }),
+    authorizeToolImages: () => true,
   });
   cleanup.push(() => bridge.stop());
   const server = new AdminServer({ store, configStore, secrets, imageService: service, imageBridge: bridge });

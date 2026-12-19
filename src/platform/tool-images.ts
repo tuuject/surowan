@@ -83,3 +83,20 @@ export function parseStoredToolContent(json: string | null): StoredToolContent |
 export function toolImageMarker(assetId: string): string {
   return `[image ${assetId}]`;
 }
+
+/**
+ * Model-visible reference to a tool image. Tool image asset ids are 32 hex
+ * digits just like some other ids, so the prefix keeps the namespace explicit
+ * and rejects a bare or foreign id before any lookup.
+ */
+export const TOOL_IMAGE_REF_PREFIX = 'toolimg_';
+const TOOL_IMAGE_REF_PATTERN = /^toolimg_([a-f0-9]{32})$/;
+
+export function toolImageRef(assetId: string): string {
+  return `${TOOL_IMAGE_REF_PREFIX}${assetId}`;
+}
+
+/** Returns the local asset id for a well-formed tool image reference. */
+export function parseToolImageRef(ref: string): string | undefined {
+  return TOOL_IMAGE_REF_PATTERN.exec(ref)?.[1];
+}

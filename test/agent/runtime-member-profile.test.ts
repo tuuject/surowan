@@ -109,6 +109,7 @@ test('the avatar reaches the provider as an image and stays a reference on disk'
   const assets = localImageAssets(store.orm, loaded.config.data_dir);
   let providerSawImage = false;
   let toolResult: ToolResultMessage | undefined;
+  let imageLabel: string | undefined;
   faux.setResponses([
     fauxAssistantMessage(fauxToolCall('read_member_profile', { member: `uid:${ALICE}` }, { id: 'profile_call' }), {
       stopReason: 'toolUse',
@@ -124,6 +125,10 @@ test('the avatar reaches the provider as an image and stays a reference on disk'
       }
       toolResult = result;
       providerSawImage = result.content.some((block) => block.type === 'image');
+      imageLabel = result.content.find(
+        (block): block is Extract<typeof block, { type: 'text' }> =>
+          block.type === 'text' && block.text.includes('image_ref: toolimg_'),
+      )?.text;
       return fauxAssistantMessage('');
     },
   ]);
@@ -168,6 +173,8 @@ test('the avatar reaches the provider as an image and stays a reference on disk'
     reason: 'completed',
   });
   expect(providerSawImage).toBe(true);
+  const labelRef = /image_ref: (toolimg_[a-f0-9]{32})/.exec(imageLabel ?? '')?.[1];
+  expect(labelRef).toBeDefined();
   const text = toolResult?.content.find((block) => block.type === 'text');
   expect(text).toMatchObject({ type: 'text' });
   expect(JSON.parse(text?.type === 'text' ? text.text : '{}')).toMatchObject({
@@ -182,6 +189,10 @@ test('the avatar reaches the provider as an image and stays a reference on disk'
   expect(stored).toHaveLength(1);
   expect(stored[0]?.payload_json).toContain('toolImages');
   expect(stored[0]?.payload_json).not.toContain('iVBORw0KGgo');
+  const storedDetails = JSON.parse(stored[0]?.payload_json ?? '{}') as {
+    details?: { toolImages?: { items?: { assetId?: string }[] } };
+  };
+  expect(labelRef).toBe(`toolimg_${storedDetails.details?.toolImages?.items?.[0]?.assetId}`);
   store.close();
 });
 

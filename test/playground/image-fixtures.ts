@@ -23,23 +23,23 @@ import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { createHostTooling, imageDeliveryResolver } from '../../src/adapters/local-monolith/host-tooling.ts';
 import { createPlaygroundHost } from '../../src/adapters/local-monolith/playground/index.ts';
-
+import { resolveConversation } from '../../src/adapters/local-monolith/runtime/support.ts';
 import {
   BUNDLED_SYSTEM_RESOURCES_DIR,
   FileSystemResources,
 } from '../../src/adapters/local-monolith/system-resources.ts';
-import { PlaygroundAssetStore } from '../../src/capabilities/media/local-assets.ts';
 import { MediaService } from '../../src/capabilities/media/index.ts';
+import { PlaygroundAssetStore } from '../../src/capabilities/media/local-assets.ts';
 import { ContextBuilder } from '../../src/context/builder/index.ts';
-import { ContextRefStore } from '../../src/context/refs.ts';
 import { MemoBlobStore } from '../../src/context/memo-pad/blobs.ts';
 import { MemoPadStore } from '../../src/context/memo-pad/store.ts';
+import { ContextRefStore } from '../../src/context/refs.ts';
 import { createImageBridge } from '../../src/image/bridge/index.ts';
 import { createImageService } from '../../src/image/service.ts';
 import { PlaygroundIngress } from '../../src/ingress/playground.ts';
 import { createCoreRuntime } from '../../src/orchestration/runtime.ts';
 import { KeyedSemaphore } from '../../src/platform/concurrency.ts';
-import { noMemoReads, unavailableCapabilities, type InvocationContext } from '../../src/platform/invocation-context.ts';
+import { type InvocationContext, noMemoReads, unavailableCapabilities } from '../../src/platform/invocation-context.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import type { SystemSkill } from '../../src/platform/system-resources.ts';
@@ -47,7 +47,7 @@ import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';
 import { loadPlugins } from '../../src/plugins/plugin.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { PlaygroundStore } from '../../src/store/playground/index.ts';
-import { imageGenerations, longTasks, messages, messageRevisions, taskReceipts } from '../../src/store/schema/index.ts';
+import { imageGenerations, longTasks, messageRevisions, messages, taskReceipts } from '../../src/store/schema/index.ts';
 import {
   afterThisTest,
   fauxRegistry,
@@ -57,7 +57,6 @@ import {
   writeTestConfig,
   writeTestKeychain,
 } from '../helpers.ts';
-import { resolveConversation } from '../../src/adapters/local-monolith/runtime/support.ts';
 
 export const directories: string[] = [];
 export const cleanups: (() => Promise<void> | void)[] = [];
@@ -192,6 +191,10 @@ export async function playgroundImageFixture(options: FixtureOptions = {}) {
         .toBuffer();
       return { base64: png.toString('base64'), mime: 'image/png' };
     },
+    prepareToolImage: async () => {
+      throw new Error('unexpected tool image preparation');
+    },
+    authorizeToolImages: () => true,
   });
   afterThisTest(
     () => bridge.stop(),
@@ -403,7 +406,7 @@ export function submitGeneration(f: Fixture, invocationId: bigint | null, toolCa
     resolution: undefined,
     outputSize: undefined,
     outputCount: undefined,
-    inputMediaIds: [],
+    inputImages: [],
     libraryAssetIds: [],
     extendedData: undefined,
   });

@@ -68,6 +68,10 @@ test('scene replay searches the snapshotted prompt library and returns the same 
     prepareInputImage: async () => {
       throw new Error('unexpected media preparation');
     },
+    prepareToolImage: async () => {
+      throw new Error('unexpected tool image preparation');
+    },
+    authorizeToolImages: () => true,
   });
   try {
     const prompts = service.core.prompts;

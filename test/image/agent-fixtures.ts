@@ -1,21 +1,23 @@
-import { noMemoReads } from '../../src/platform/invocation-context.ts';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createImageConfigSnapshot, createOpenRouterAdapter, type ModelDefinition } from '@surowan/image-service';
 import sharp from 'sharp';
 import { afterEach, beforeEach, expect } from 'vitest';
-import { createExecuteTool } from '../../src/capabilities/execute-tool.ts';
-import { createImageBridge } from '../../src/image/bridge/index.ts';
-import { createImageService } from '../../src/image/service.ts';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { createExecuteTool } from '../../src/capabilities/execute-tool.ts';
+import { createToolImageResolver, readToolImageAsBase64 } from '../../src/capabilities/media/tool-images.ts';
+import { createImageBridge } from '../../src/image/bridge/index.ts';
+import { AgentToolImageUnavailableError } from '../../src/image/bridge/submission.ts';
+import { createImageService } from '../../src/image/service.ts';
+import { noMemoReads } from '../../src/platform/invocation-context.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import imagePlugin from '../../src/plugins/image/index.ts';
 import type { ImagePluginBridge, InvocationScope } from '../../src/plugins/plugin.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { buckets, chats, conversations, invocations } from '../../src/store/schema/index.ts';
 import { createToolAudit } from '../../src/store/tool-audit.ts';
@@ -144,6 +146,27 @@ export async function fixture(plan: readonly boolean[] = [], hold?: ProviderHold
         .toBuffer();
       return { base64: png.toString('base64'), mime: 'image/png' };
     },
+    authorizeToolImages: ({ conversationId, chatId, assetIds }) => {
+      const resolver = createToolImageResolver({
+        orm: store.orm,
+        dataDir: loaded.config.data_dir,
+        conversationId,
+        chatId,
+      });
+      return assetIds.every((assetId) => resolver.authorizeAsset(assetId));
+    },
+    prepareToolImage: async ({ conversationId, chatId, assetId, signal }) => {
+      const resolved = createToolImageResolver({
+        orm: store.orm,
+        dataDir: loaded.config.data_dir,
+        conversationId,
+        chatId,
+      }).resolveAsset(assetId);
+      if (resolved === undefined) {
+        throw new AgentToolImageUnavailableError();
+      }
+      return await readToolImageAsBase64(resolved, signal);
+    },
   });
   cleanup.push(() => bridge.stop());
   // Task rows reference real conversations; seed chat 100 / conversation 42
@@ -260,7 +283,7 @@ export async function submitFixtureWork(
     resolution: undefined,
     outputSize: undefined,
     outputCount: options.outputCount,
-    inputMediaIds: [],
+    inputImages: [],
     libraryAssetIds: [],
     extendedData: undefined,
   });

@@ -1,7 +1,11 @@
 import { expandPrompt, type GenerationActor, generationCreateSchema, scanReferences } from '@surowan/image-service';
+import { eq } from 'drizzle-orm';
+import type { GenerationInputImage } from '../../platform/image-input.ts';
 import { ToolError } from '../../platform/tool-error.ts';
 import type { LongTaskService } from '../../store/long-tasks/index.ts';
 import { TaskQuotaError } from '../../store/long-tasks/quota.ts';
+import { conversations } from '../../store/schema/index.ts';
+import type { BusinessStore } from '../../store/store.ts';
 import type { ImageCoreHandle } from './index.ts';
 import { IMAGE_INVOCATION_QUOTA, RECEIPT_PROMPT_PREVIEW_LENGTH } from './shared.ts';
 
@@ -28,8 +32,11 @@ export interface SubmitParams {
   readonly resolution: string | undefined;
   readonly outputSize: string | undefined;
   readonly outputCount: number | undefined;
-  /** Conversation-authorized media references (img_…), resolved by the caller. */
-  readonly inputMediaIds: readonly bigint[];
+  /**
+   * Conversation-authorized image inputs resolved by the caller: media rows
+   * from `img_` references and retained tool-image asset ids, in request order.
+   */
+  readonly inputImages: readonly GenerationInputImage[];
   /**
    * Library asset ids (`search_image_assets` results) used as reference images.
    * The assets are global, so promotion is re-checked here on every use: an id
@@ -69,6 +76,16 @@ export class AgentAssetUnavailableError extends ToolError {
   }
 }
 
+/** The tool audits this when a tool-image reference lost its authorization before submission. */
+export class AgentToolImageUnavailableError extends ToolError {
+  readonly code = 'image_tool_ref_unauthorized' as const;
+
+  constructor() {
+    super('tool image reference is not available in this conversation');
+    this.name = 'AgentToolImageUnavailableError';
+  }
+}
+
 function reachedLibraryAssets(authoredPrompt: string, libraryAssetIds: readonly string[]) {
   const images = new Set(libraryAssetIds);
   const prompts = new Set<string>();
@@ -88,6 +105,8 @@ function reachedLibraryAssets(authoredPrompt: string, libraryAssetIds: readonly 
 export interface SubmissionDeps {
   readonly core: ImageCoreHandle;
   readonly tasks: LongTaskService;
+  /** Resolves a conversation's owning Chat; used to scope tool-image assets. */
+  readonly store: BusinessStore;
   /** Whether the conversation may submit new generations (host opt-in included). */
   readonly enabledFor: (conversationId: bigint) => boolean;
   /** Prepares a stored media row (conversation media) as generation input. */
@@ -95,13 +114,43 @@ export interface SubmissionDeps {
     mediaId: bigint,
     signal: AbortSignal,
   ) => Promise<{ readonly base64: string; readonly mime: string }>;
+  /** Re-authorizes and reads one retained tool-image asset as generation input. */
+  readonly prepareToolImage: (request: {
+    readonly conversationId: bigint;
+    readonly chatId: bigint;
+    readonly assetId: string;
+    readonly signal: AbortSignal;
+  }) => Promise<{ readonly base64: string; readonly mime: string }>;
+  /**
+   * Synchronous final authorization for every tool-image input of one submit.
+   * Unlike `prepareToolImage` it does not read bytes and is always called before
+   * the synchronous create, even when the conversion cache was hit.
+   */
+  readonly authorizeToolImages: (request: {
+    readonly conversationId: bigint;
+    readonly chatId: bigint;
+    readonly assetIds: readonly string[];
+  }) => boolean;
 }
 
 export function createSubmission(deps: SubmissionDeps) {
-  const { core, tasks, enabledFor, prepareInputImage } = deps;
+  const { core, tasks, store, enabledFor, prepareInputImage, prepareToolImage, authorizeToolImages } = deps;
   // A media row re-used as input within this process resolves to the same
   // asset, so repeated generations do not copy the same source image again.
   const inputAssetCache = new Map<bigint, string>();
+  const toolInputAssetCache = new Map<string, string>();
+
+  function conversationChatId(conversationId: bigint): bigint {
+    const row = store.orm
+      .select({ chatId: conversations.chatId })
+      .from(conversations)
+      .where(eq(conversations.id, conversationId))
+      .get();
+    if (row === undefined) {
+      throw new ToolError('Conversation is not available');
+    }
+    return row.chatId;
+  }
 
   /** Resolves one media row to a core input asset, reusing prior conversions. */
   async function inputAssetId(mediaId: bigint, signal: AbortSignal): Promise<string> {
@@ -129,6 +178,33 @@ export function createSubmission(deps: SubmissionDeps) {
     return asset.id;
   }
 
+  /** Resolves one retained tool image to a core asset, re-checking ownership and history. */
+  async function toolInputAssetId(conversationId: bigint, chatId: bigint, assetId: string, signal: AbortSignal) {
+    const key = `${chatId.toString()}:${assetId}`;
+    const cached = toolInputAssetCache.get(key);
+    if (cached !== undefined) {
+      const existing = core.images.get(cached);
+      if (existing !== null && existing.deletedAt === null) {
+        return cached;
+      }
+      toolInputAssetCache.delete(key);
+    }
+    const { base64, mime } = await prepareToolImage({ conversationId, chatId, assetId, signal });
+    if (mime !== 'image/png' && mime !== 'image/jpeg' && mime !== 'image/webp') {
+      throw new ToolError(`Media type ${mime} is not supported as generation input`);
+    }
+    const asset = await core.images.create({
+      name: `输入图 tool-${assetId}`,
+      base64,
+      mime,
+      description: '',
+      category: '',
+      source: 'upload',
+    });
+    toolInputAssetCache.set(key, asset.id);
+    return asset.id;
+  }
+
   function assertAgentAssets(assets: ReturnType<typeof reachedLibraryAssets>): void {
     for (const id of assets.images) {
       if (core.images.getAgentVisible(id) === null) {
@@ -151,9 +227,12 @@ export function createSubmission(deps: SubmissionDeps) {
     if (!enabledFor(params.conversationId)) {
       throw new ToolError('image generation is disabled');
     }
-    if (params.inputMediaIds.length + params.libraryAssetIds.length > MAX_INPUT_REFS) {
+    if (params.inputImages.length + params.libraryAssetIds.length > MAX_INPUT_REFS) {
       throw new ToolError(`at most ${MAX_INPUT_REFS} input images are accepted`);
     }
+    const toolImageAssetIds = [
+      ...new Set(params.inputImages.flatMap((input) => (input.kind === 'toolImage' ? [input.assetId] : []))),
+    ];
     // The tool pre-checks promotion, but the assets are global and an admin may
     // archive or demote one between the search and this submit, so every
     // reached id is re-checked here: the fast refusal before any await.
@@ -176,14 +255,20 @@ export function createSubmission(deps: SubmissionDeps) {
     ) {
       throw new TaskQuotaError();
     }
-    if (!replay && params.inputMediaIds.length > 0) {
-      // Reject an oversized expansion before materializing any conversation media. The core repeats the
+    if (!replay && params.inputImages.length > 0) {
+      // Reject an oversized expansion before materializing any conversation image. The core repeats the
       // check at create time because an admin can change a template while conversion awaits.
       expandPrompt(params.authoredPrompt, core.prompts);
     }
     const inputAssetIds: string[] = [];
-    for (const mediaId of params.inputMediaIds) {
-      inputAssetIds.push(await inputAssetId(mediaId, signal));
+    let chatId: bigint | undefined;
+    for (const input of params.inputImages) {
+      if (input.kind === 'media') {
+        inputAssetIds.push(await inputAssetId(input.mediaId, signal));
+      } else {
+        chatId ??= conversationChatId(params.conversationId);
+        inputAssetIds.push(await toolInputAssetId(params.conversationId, chatId, input.assetId, signal));
+      }
     }
     // Preparing inputs awaits, and the switch may close meanwhile. Only a
     // generation created before it closed is accepted work; this one is not yet.
@@ -196,6 +281,16 @@ export function createSubmission(deps: SubmissionDeps) {
     // immediately before the synchronous create that owns the paid call — is
     // the gate that decides.
     assertAgentAssets(assets);
+    // The conversion cache only reuses a core asset; it is never authorization.
+    // Re-check every tool-image input against retained history and Chat
+    // ownership right before the paid create, including cached ones.
+    if (toolImageAssetIds.length > 0) {
+      chatId ??= conversationChatId(params.conversationId);
+      if (!authorizeToolImages({ conversationId: params.conversationId, chatId, assetIds: toolImageAssetIds })) {
+        throw new AgentToolImageUnavailableError();
+      }
+    }
+    signal.throwIfAborted();
 
     const parsed = generationCreateSchema.safeParse({
       authoredPrompt: params.authoredPrompt,

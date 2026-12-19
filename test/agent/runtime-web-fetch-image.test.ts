@@ -176,10 +176,6 @@ test('a web image fetched through execute reaches the provider as pixels and sta
   // The provider sees the envelope, then the labeled image with real pixels.
   expect(imageResult.content.map((block) => block.type)).toEqual(['text', 'text', 'image']);
   expect(JSON.parse(resultText(imageResult)).text).toContain('Format: image attached below');
-  expect(imageResult.content[1]).toEqual({
-    type: 'text',
-    text: `Tool result image 1 from execute (tool_call_id: ${imageResult.toolCallId})`,
-  });
   expect(imageResult.content[2]).toMatchObject({ type: 'image', mimeType: 'image/jpeg' });
 
   // Canonical history and audit keep the reference: marker after the envelope, no bytes.
@@ -192,6 +188,10 @@ test('a web image fetched through execute reaches the provider as pixels and sta
     details: { action: string; tool: string; toolImages: { version: 1; items: { assetId: string }[] } };
   };
   const assetId = persisted.details.toolImages.items[0]?.assetId ?? '';
+  expect(imageResult.content[1]).toEqual({
+    type: 'text',
+    text: `Tool result image 1 from execute (tool_call_id: ${imageResult.toolCallId}; image_ref: toolimg_${assetId})`,
+  });
   expect(persisted.details).toMatchObject({
     action: 'call',
     tool: 'web_fetch',

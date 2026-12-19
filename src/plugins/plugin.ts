@@ -1,16 +1,17 @@
-import type { AgentAssetSummary, AgentPromptSummary, Page, PublicModel } from '@surowan/image-service';
 import { basename } from 'node:path';
+import type { AgentAssetSummary, AgentPromptSummary, Page, PublicModel } from '@surowan/image-service';
 import type { ExecutableCapability } from '../capabilities/execute-tool.ts';
 import type { ContextInjector } from '../context/injector.ts';
 import type { RawConfig } from '../platform/config/index.ts';
 import { HOST_KINDS, type HostKind } from '../platform/im-host/identity.ts';
+import type { GenerationInputImage } from '../platform/image-input.ts';
 import type { InvocationContext } from '../platform/invocation-context.ts';
+import type { SecretStore } from '../platform/secrets.ts';
 import type { ToolImageReference } from '../platform/tool-images.ts';
-import type { BusinessStore, Orm } from '../store/store.ts';
 import { LongTaskService, type PluginTaskScope } from '../store/long-tasks/index.ts';
 import { RECURRING_ALARM_PLUGIN_ID } from '../store/recurring-alarms/payload.ts';
+import type { BusinessStore, Orm } from '../store/store.ts';
 import { createToolAudit, type ToolAudit } from '../store/tool-audit.ts';
-import type { SecretStore } from '../platform/secrets.ts';
 
 const PLUGIN_ID_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
 /**
@@ -98,7 +99,7 @@ export interface ImagePluginBridge {
       resolution: string | undefined;
       outputSize: string | undefined;
       outputCount: number | undefined;
-      inputMediaIds: readonly bigint[];
+      inputImages: readonly GenerationInputImage[];
       /** Library asset ids from `search_image_assets`; re-checked on every use. */
       libraryAssetIds: readonly string[];
       extendedData: Record<string, unknown> | undefined;
