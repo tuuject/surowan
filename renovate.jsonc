@@ -29,6 +29,14 @@
       "enabled": false
     },
     {
+      // pi-agent-core depends on pi-ai, and both stay exact-pinned because
+      // the agent runtime relies on framework behavior verified per version
+      // (see CONTRIBUTING.md). One PR keeps them in lockstep.
+      "description": "Upgrade the Pi agent packages together",
+      "matchPackageNames": ["@earendil-works/pi-agent-core", "@earendil-works/pi-ai"],
+      "groupName": "Pi agent packages"
+    },
+    {
       // docker-compose.yml is a deployment template that deliberately follows
       // the project's own :latest image; the Docker workflow owns those tags.
       "description": "Do not update the project's own image in docker-compose.yml",
