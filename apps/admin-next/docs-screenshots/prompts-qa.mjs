@@ -59,6 +59,15 @@ async function openFirstChat(page) {
   await expect(scopes.nth(1)).toHaveAttribute('aria-pressed', 'true');
 }
 
+function editorPanel(page) {
+  return page.getByRole('region').filter({ has: page.locator('.cm-content') });
+}
+
+async function openVariableMenu(page) {
+  await editorPanel(page).locator('button[aria-haspopup="menu"]').click();
+  await expect(page.getByRole('menuitem', { name: /agent\.nickname/ })).toBeVisible();
+}
+
 /**
  * Each scene reaches one state from a fresh `/prompts` load. `fullPage` scenes
  * photograph the whole document so the sticky top bar never paints over a section.
@@ -67,8 +76,26 @@ const SCENES = [
   { name: 'page-global', viewport: DESKTOP, fullPage: true, run: async () => {} },
   { name: 'page-chat', viewport: DESKTOP, fullPage: true, run: openFirstChat },
   { name: 'phone-global', viewport: PHONE, fullPage: true, run: async () => {} },
+  { name: 'menu-global', viewport: DESKTOP, fullPage: false, run: openVariableMenu },
+  {
+    name: 'inserted-global',
+    viewport: DESKTOP,
+    fullPage: true,
+    run: async (page) => {
+      // The caret sits at the start of the seeded text, so an append fallback
+      // (the editor forgetting its caret while the menu is open) fails the check.
+      const editor = page.locator('.cm-content').first();
+      const original = await editor.innerText();
+      await editor.click();
+      await page.keyboard.press('Control+Home');
+      await openVariableMenu(page);
+      await page.getByRole('menuitem', { name: /agent\.nickname/ }).click();
+      await expect(editor).toBeFocused();
+      await expect.poll(() => editor.innerText()).toBe(`{{ agent.nickname }}${original}`);
+    },
+  },
 ];
-const AFTER_ONLY = new Set([]);
+const AFTER_ONLY = new Set(['menu-global', 'inserted-global']);
 
 async function capture(phase, frontend, backend, output, languages) {
   const baseURL = loopbackOrigin(frontend);
