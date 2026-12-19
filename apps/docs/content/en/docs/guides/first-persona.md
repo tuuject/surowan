@@ -32,7 +32,7 @@ The change takes effect from the **next run**; runs already in flight keep the v
 
 ![The Prompts page with a saved global persona, its version and source visible](__DOCS_BASE__/screenshots/first-persona/prompt-editor.en.light.png)
 
-A persona may use a few template variables: `{{ agent.nickname }}` (how the current Agent model is shown in Telegram commands), `{{ agent.provider }}`, `{{ agent.model }}`, `{{ vision.provider }}`, `{{ vision.model }}` and `{{ timezone }}`. An unknown variable name is rejected when you save.
+A persona may use a few template variables: `{{ agent.nickname }}` (how the current Agent model is shown in Telegram commands), `{{ agent.provider }}`, `{{ agent.model }}`, `{{ vision.provider }}`, `{{ vision.model }}` and `{{ timezone }}`. An unknown variable name is rejected when you save. Choose **Insert variable** at the top right of the editor to insert one at the cursor.
 
 ## 3. A draft to start from
 

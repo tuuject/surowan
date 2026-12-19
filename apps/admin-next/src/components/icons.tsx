@@ -8,6 +8,7 @@ import brain from '@iconify-icons/fa7-solid/brain';
 import clock from '@iconify-icons/fa7-solid/clock';
 import clockRotateLeft from '@iconify-icons/fa7-solid/clock-rotate-left';
 import cloudArrowDown from '@iconify-icons/fa7-solid/cloud-arrow-down';
+import code from '@iconify-icons/fa7-solid/code';
 import codeMerge from '@iconify-icons/fa7-solid/code-merge';
 import commentDots from '@iconify-icons/fa7-solid/comment-dots';
 import comments from '@iconify-icons/fa7-solid/comments';
@@ -103,6 +104,7 @@ export const LogoutIcon = icon(rightFromBracket, true);
 
 // Actions.
 export const EditIcon = icon(pen);
+export const CodeIcon = icon(code);
 export const CancelIcon = icon(ban);
 export const MoreIcon = icon(ellipsis);
 export const HealthIcon = icon(heartPulse);

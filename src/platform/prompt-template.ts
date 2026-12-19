@@ -20,6 +20,9 @@ const TEMPLATE_VALUES: Readonly<Record<string, (values: PromptTemplateValues) =>
   timezone: (values) => values.timezone,
 };
 
+/** The template variable names the engine accepts, in declaration order. */
+export const PROMPT_TEMPLATE_KEYS: readonly string[] = Object.keys(TEMPLATE_VALUES);
+
 function templateKey(value: string): string {
   return value.trim();
 }

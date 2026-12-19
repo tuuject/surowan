@@ -68,13 +68,21 @@ function MarkdownControl({
         if (view === null) {
           return;
         }
+        // Scroll to the caret: an append to a long prompt lands below the editor's scroll viewport.
         if (touched || view.hasFocus) {
-          view.dispatch(view.state.replaceSelection(text));
+          view.dispatch({ ...view.state.replaceSelection(text), scrollIntoView: true });
         } else {
           const end = view.state.doc.length;
-          view.dispatch({ changes: { from: end, insert: text }, selection: { anchor: end + text.length } });
+          view.dispatch({
+            changes: { from: end, insert: text },
+            selection: { anchor: end + text.length },
+            scrollIntoView: true,
+          });
         }
         view.focus();
+        // A menu item focuses itself right after `onSelect` returns, so reassert
+        // focus on the next microtask to keep the caret in the editor.
+        queueMicrotask(() => view.focus());
         setTouched(true);
       },
     }),

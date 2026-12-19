@@ -32,7 +32,7 @@ description: 写一份简短的人格，在虚拟群聊里试几场，看出问�
 
 ![提示词页：全局人格已保存，版本与来源可见](__DOCS_BASE__/screenshots/first-persona/prompt-editor.zh-CN.light.png)
 
-人格可以使用几个模板变量：`{{ agent.nickname }}`（当前主模型在 Telegram 命令里的显示名）、`{{ agent.provider }}`、`{{ agent.model }}`、`{{ vision.provider }}`、`{{ vision.model }}`、`{{ timezone }}`。写错变量名会在保存时被拒绝。
+人格可以使用几个模板变量：`{{ agent.nickname }}`（当前主模型在 Telegram 命令里的显示名）、`{{ agent.provider }}`、`{{ agent.model }}`、`{{ vision.provider }}`、`{{ vision.model }}`、`{{ timezone }}`。写错变量名会在保存时被拒绝。点编辑器右上角的 **插入变量**，可以把变量插入到光标处。
 
 ## 3. 一份可以照着改的草稿
 

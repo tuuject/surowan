@@ -5,11 +5,11 @@ import { SuccessIcon, WarningIcon } from '@tuuject/koi-react/icons';
 import { Input } from '@tuuject/koi-react/input';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { sizes } from '@tuuject/koi-tokens/dimensions';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, type Ref, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MonoValue, TimeText, ToneBadge } from '@/components/business';
 import type { PromptDocument, PromptVersionItem } from '@/lib/api/prompts.ts';
-import { MarkdownInput } from './markdown-input';
+import { MarkdownInput, type MarkdownInsertHandle } from './markdown-input';
 import { type Notice, type PromptDraft, sourceLabelKey, sourceTone } from './prompt-draft';
 
 /** The same limit the API enforces on a version note. */
@@ -65,12 +65,14 @@ export function PromptEditor({
   notice,
   saving,
   onSave,
+  insertRef,
 }: {
   readonly file: PromptDocument;
   readonly applied: PromptVersionItem | null;
   readonly notice: Notice | null;
   readonly saving: boolean;
   readonly onSave: (draft: PromptDraft) => void;
+  readonly insertRef?: Ref<MarkdownInsertHandle | null> | undefined;
 }): ReactElement {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<PromptDraft | null>(null);
@@ -87,6 +89,7 @@ export function PromptEditor({
           value={current.text}
           placeholder={t('pages.prompts.promptPlaceholder')}
           minHeight="384px"
+          insertRef={insertRef}
           onChange={(text) => setDraft({ hash: file.content_hash, text, note: current.note })}
         />
       </Field>
