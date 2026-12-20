@@ -133,6 +133,7 @@ const PAGE_TABLE = [
         id: 'telegram',
         commands: [
           'telegram show',
+          'telegram update',
           'telegram bucket-timing',
           'telegram bot-messages',
           'telegram trigger-keywords',
@@ -144,6 +145,7 @@ const PAGE_TABLE = [
         id: 'discord',
         commands: [
           'discord show',
+          'discord update',
           'discord bucket-timing',
           'discord bot-messages',
           'discord trigger-keywords',

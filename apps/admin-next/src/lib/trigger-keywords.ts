@@ -39,35 +39,3 @@ export function mergeKeywords(
   const chatContributes = chatKeywords.some((keyword) => !globalKeys.has(keyword.toLowerCase()));
   return { keywords, source: chatContributes ? 'chat' : 'global' };
 }
-
-export interface KeywordSnapshot {
-  readonly saved: readonly string[];
-  readonly revision: string;
-}
-
-/**
- * Decides whether server props should replace the form's local snapshot.
- * A successful save marks the pre-save props revision as `superseded` so those
- * still-rendered props cannot undo the save before the query subscription
- * catches up. Any other revision clears `superseded`; genuine remote snapshots
- * are adopted only while the form has no pending normalized change and the
- * input contains no non-whitespace text.
- */
-export function snapshotUpdate(input: {
-  readonly saved: readonly string[];
-  readonly revision: string;
-  readonly baseline: KeywordSnapshot;
-  readonly dirty: boolean;
-  readonly draft: string;
-  readonly superseded: string | null;
-}): { readonly adopt: boolean; readonly superseded: string | null } {
-  if (input.superseded !== null && input.revision === input.superseded) {
-    return { adopt: false, superseded: input.superseded };
-  }
-  const changed = !sameKeywordList(input.saved, input.baseline.saved) || input.revision !== input.baseline.revision;
-  if (!changed) {
-    return { adopt: false, superseded: null };
-  }
-  const adopt = !input.dirty && input.draft.trim() === '';
-  return { adopt, superseded: null };
-}

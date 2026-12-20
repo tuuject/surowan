@@ -28,7 +28,7 @@ Bot 用 Gateway 长连接收消息、用 REST 发消息，由 Bot 主动外连�
 
 ## 保存 Token 并连接
 
-在面板的 **Discord** 页把 Token 粘贴进 **新的机器人 Token**，选 **保存 Token**。Token 进入 Keychain，`config.jsonc` 只留 `{ "jar": "条目名" }` 引用，面板写入的条目默认叫 `discord`。保存即生效，不需要重启。
+在面板的 **Discord** 页把 Token 粘贴进 **新的机器人 Token**，点页面底部保存栏的 **保存并应用**。整页是一张表单，包含 Token、消息批次、触发关键词与其他机器人开关，每个分区会标出未保存或待修正项；只有改过的字段会写进一次带版本校验的请求。点 **放弃修改** 恢复文件里的值；若保存前配置已在别处被修改，草稿会保留并提示冲突，放弃后载入最新设置再改即可。Token 进入 Keychain，`config.jsonc` 只留 `{ "jar": "条目名" }` 引用，面板写入的条目默认叫 `discord`。保存即生效，不需要重启。清空 Token 也是草稿操作：点 **清空 Token**，保存时再确认对话框。
 
 `token` 是 SecretRef，写成字符串会被拒绝。三种状态要分清：
 
@@ -115,7 +115,7 @@ Bot 用 Gateway 长连接收消息、用 REST 发消息，由 Bot 主动外连�
 
 `discord.participation` 与 `discord.chats[].participation` 的 `active_windows`、`trigger_keywords`、`attention_window_seconds` 与 Telegram 完全相同，继承规则也相同，见 [Telegram 配置：参与策略](telegram.md#参与策略)。区别只有一处：Discord 没有 `/ask`，所以没有 `ask_only`，对应的开关叫 `at_only`。
 
-关键词同样独立于时段：只有 `active_windows`（含 `[]`）、`attention_window_seconds` 或空对象才开启时段门控；只写 `trigger_keywords` 的配置从旧版的「仅触发」变为「不限制」，想只靠 @、回复或关键词唤醒请显式写 `"active_windows": []`。在非 `at_only` 模式下命中关键词算直接触发，会绕过主动回复抽样与入场闸门（Discord 没有主动回复与入场闸门时仍会正常开批次）；`at_only` 模式下关键词不生效。面板入口：**Discord** 页的「触发关键词」面板编辑全局关键词；**频道**页的「编辑活跃时间与关键词」编辑本频道关键词并只读展示继承的全局关键词，`仅 @机器人 唤起` 模式下隐藏编辑区并保留已有值。
+关键词同样独立于时段：只有 `active_windows`（含 `[]`）、`attention_window_seconds` 或空对象才开启时段门控；只写 `trigger_keywords` 的配置从旧版的「仅触发」变为「不限制」，想只靠 @、回复或关键词唤醒请显式写 `"active_windows": []`。在非 `at_only` 模式下命中关键词算直接触发，会绕过主动回复抽样与入场闸门（Discord 没有主动回复与入场闸门时仍会正常开批次）；`at_only` 模式下关键词不生效。面板入口：**Discord** 页的「触发关键词」分区编辑全局关键词，随整页一起保存；**频道**页的「编辑活跃时间与关键词」编辑本频道关键词并只读展示继承的全局关键词，`仅 @机器人 唤起` 模式下隐藏编辑区并保留已有值。
 
 `at_only` 为 `true` 时，只有 @ Bot 的消息能开批次：
 
@@ -169,7 +169,7 @@ Telegram 的 long polling 不允许同一个 Token 同时被两个进程使用�
 
 ## 其他开关
 
-- `process_bot_messages`（必填）：是否处理其他 Bot 与 webhook 的消息。`false` 时它们被直接丢弃，`true` 时入库但永远不能创建批次，避免两个 Bot 互相唤醒。热字段，面板 **Discord** 页的「其他机器人」一组可以直接切换。值有变化时会中止所有运行中的 Discord Invocation（Telegram 不受影响），它们正在回复的那一批不再回复，下一条消息开新的运行。
+- `process_bot_messages`（必填）：是否处理其他 Bot 与 webhook 的消息。`false` 时它们被直接丢弃，`true` 时入库但永远不能创建批次，避免两个 Bot 互相唤醒。热字段，在面板 **Discord** 页的「其他机器人」分区切换后，与页面上其他改动一起保存即可。值有变化时会中止所有运行中的 Discord Invocation（Telegram 不受影响），它们正在回复的那一批不再回复，下一条消息开新的运行。
 - `mention_typing_enabled`（可选，缺省 `true`）：被 @ 且消息进入批次时立刻显示「正在输入」。重启字段。
 
 ## 生效方式

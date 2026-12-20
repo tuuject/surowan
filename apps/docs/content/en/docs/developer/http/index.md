@@ -231,7 +231,7 @@ A configuration write has two halves: the file changes, then the running process
 - `applied` lists the field paths this write hot-applied.
 - `restart_required` lists fields that only a restart activates, and is often already non-empty because of earlier edits.
 - `outside_serve` is non-empty in a standalone panel, where nothing is running to apply to.
-- When the file was written but the apply failed, the status is `409` or `422` (or `500` for `publish_incomplete`) and the message starts with `config.jsonc was updated but not applied:`. The change is on disk; reload and re-apply rather than resending the old body.
+- When the file was written but the apply failed, the status is `409` or `422` (or `500` for `publish_incomplete`) and the message starts with `config.jsonc was updated but not applied:`. The connection save routes (`PUT`/`PATCH /api/telegram` and `/api/discord`) instead set `file_written: true` and use the storage-neutral prefix `Connection settings were saved but not applied:`. The change is on disk; reload and re-apply rather than resending the old body.
 
 `POST /api/config/apply` re-reads the file and applies what is hot-updatable. `GET /api/config/status` reports the active generation, both hashes, `restart_required` and the last apply error. `POST /api/restart` exists only when the deployment declares a supervisor.
 

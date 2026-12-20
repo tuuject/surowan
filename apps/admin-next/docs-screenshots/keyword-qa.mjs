@@ -25,6 +25,9 @@
  *                      duplicate keeps Save disabled and Discard enabled, hold a draft while another editor
  *                      saves a newer list (409 alert, draft kept, Discard syncs to the server list), check the
  *                      group dialog's inherited global tags, then clear and save
+ *   tg-file-written    Telegram mixed save with a fail-next-config-apply hook: a held read-back locks the form
+ *                      until release and a later save uses the recovered revision; a failed read-back
+ *                      shows recovery-needed, preserves the draft through a failed Reload, then Reload applies it
  *   discord-keywords   Discord page global panel: verify the description no longer mentions captions,
  *                      add/remove/save/reload/clear; seeded Discord channel dialog starts in @mention-only,
  *                      switch to unrestricted to add/remove/save, reopen, switch to @mention-only to hide
@@ -39,6 +42,7 @@ import { chromium } from '@playwright/test';
 import { flows as chatFlows } from './keyword-qa/chats.mjs';
 import { flows as discordFlows } from './keyword-qa/discord.mjs';
 import { flows as edgeFlows } from './keyword-qa/edge-cases.mjs';
+import { flows as fileWrittenFlows } from './keyword-qa/file-written.mjs';
 import {
   apiState,
   assert,
@@ -60,7 +64,7 @@ import {
 } from './keyword-qa/kit.mjs';
 import { flows as telegramFlows } from './keyword-qa/telegram.mjs';
 
-const FLOWS = { ...chatFlows, ...telegramFlows, ...discordFlows, ...edgeFlows };
+const FLOWS = { ...chatFlows, ...telegramFlows, ...discordFlows, ...edgeFlows, ...fileWrittenFlows };
 
 const names = wanted.length === 0 ? Object.keys(FLOWS) : wanted;
 for (const name of names) {

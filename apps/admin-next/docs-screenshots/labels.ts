@@ -44,14 +44,14 @@ export interface DocsLabels {
     readonly tokenMissing: string;
     readonly tokenLabel: string;
     readonly save: string;
-    readonly saved: string;
+    readonly unchanged: string;
+    readonly pending: (count: number) => string;
+    readonly removePlanned: string;
     readonly clear: string;
+    readonly clearConfirm: string;
     readonly bucketTitle: string;
     readonly bucketMax: string;
     readonly bucketBump: string;
-    readonly bucketSave: string;
-    readonly bucketUnchanged: string;
-    readonly bucketPending: (count: number) => string;
   };
   readonly chats: {
     readonly title: string;

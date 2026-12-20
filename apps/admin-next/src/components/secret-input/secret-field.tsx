@@ -34,6 +34,9 @@ export function SecretField({
   disabled,
   onChange,
   idPrefix,
+  valueError,
+  nameError,
+  entryError,
 }: {
   readonly label: string;
   readonly draft: SecretDraft;
@@ -45,6 +48,12 @@ export function SecretField({
   readonly disabled?: boolean;
   readonly onChange: (draft: SecretDraft) => void;
   readonly idPrefix: string;
+  /** Error shown on the new-value field. */
+  readonly valueError?: string | undefined;
+  /** Extra entry-name error the caller validates beyond the shared pattern. */
+  readonly nameError?: string | undefined;
+  /** Error shown on the existing-entry select. */
+  readonly entryError?: string | undefined;
 }): ReactElement {
   const { t } = useTranslation();
   const externalSource = source?.kind === 'env' || source?.kind === 'command' ? source : null;
@@ -95,7 +104,7 @@ export function SecretField({
       ) : null}
       {mode === 'new' ? (
         <>
-          <Field label={label} help={t('common.secret.valueHint')}>
+          <Field label={label} help={t('common.secret.valueHint')} error={valueError}>
             <Input
               id={idPrefix}
               type="password"
@@ -113,7 +122,11 @@ export function SecretField({
               dir="ltr"
             />
           </Field>
-          <Field label={t('common.secret.entryName')} help={t('common.secret.nameHint')}>
+          <Field
+            label={t('common.secret.entryName')}
+            help={t('common.secret.nameHint')}
+            error={secretNameInvalid(draft) ? t('common.secret.nameInvalid') : nameError}
+          >
             <Input
               id={`${idPrefix}-name`}
               // An untouched draft shows the derived name: editing it makes the
@@ -126,15 +139,10 @@ export function SecretField({
               dir="ltr"
             />
           </Field>
-          {secretNameInvalid(draft) ? (
-            <p role="alert" className={css({ textStyle: 'small', color: 'error-text' })}>
-              {t('common.secret.nameInvalid')}
-            </p>
-          ) : null}
         </>
       ) : null}
       {mode === 'entry' ? (
-        <Field label={label} help={t('common.secret.existingHint')}>
+        <Field label={label} help={t('common.secret.existingHint')} error={entryError}>
           <Select
             id={`${idPrefix}-entry`}
             placeholder={t('common.secret.selectEntry')}

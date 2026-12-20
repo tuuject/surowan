@@ -103,7 +103,7 @@ description: 按太吵、太慢、太贵、不接话和说话怪这几种症状�
 
 上例的效果：孤零零一条消息 5 秒后交给模型，有人连着说话时，每句话都让它多等到这句之后 8 秒，但从第一句算起最多等 30 秒，之后的消息进下一批。
 
-![Telegram 设置页的「消息批次」一组，三个时间字段与保存按钮](__DOCS_BASE__/screenshots/tuning/bucket-timing.zh-CN.light.png)
+![Telegram 设置页的「消息批次」分区，三个时间字段与页面底部的保存栏](__DOCS_BASE__/screenshots/tuning/bucket-timing.zh-CN.light.png)
 
 保存时会检查三条规则：
 
@@ -111,7 +111,7 @@ description: 按太吵、太慢、太贵、不接话和说话怪这几种症状�
 - `agent.context.idle_grace_seconds` 要么是 0（关闭长驻运行），要么不小于 `bucket_max_seconds`。所以想在 Telegram 页把最长等待调到 60 秒，就得先把空闲等待调到 0 或至少 60 秒。
 - `agent.context.max_wall_clock_seconds` 必须大于 `idle_grace_seconds`。
 
-生效时机：在 **Telegram** 设置页的「消息批次」里保存后立即生效，手改配置文件之后到 **设置**（Settings）点「应用配置文件」也一样，都不用重启。新的时间只影响之后开始收集的批次，正在收集的那一批仍按它开始时的时间结算。
+生效时机：在 **Telegram** 设置页的「消息批次」分区改完，点页面底部的 **保存并应用**（页面上其他改动会一起保存）后立即生效，手改配置文件之后到 **设置**（Settings）点「应用配置文件」也一样，都不用重启。新的时间只影响之后开始收集的批次，正在收集的那一批仍按它开始时的时间结算。
 
 只有能触发 Bot 的消息会延长等待。其他 Bot 的消息、入群退群这类服务消息、未开启贴纸触发时的单独 Sticker 会被收进这一批，但不会推迟它。
 

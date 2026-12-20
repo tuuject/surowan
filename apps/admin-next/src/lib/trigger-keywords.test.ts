@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { keywordsWithPending, mergeKeywords, sameKeywordList, snapshotUpdate } from './trigger-keywords.ts';
+import { keywordsWithPending, mergeKeywords, sameKeywordList } from './trigger-keywords.ts';
 
 describe('trigger keyword helpers', () => {
   test('keywordsWithPending trims, appends new entries and ignores case-insensitive duplicates', () => {
@@ -24,87 +24,5 @@ describe('trigger keyword helpers', () => {
       source: 'chat',
     });
     expect(mergeKeywords(['Wake'], [])).toEqual({ keywords: ['Wake'], source: 'global' });
-  });
-});
-
-describe('snapshotUpdate handles save-superseded props and pending drafts', () => {
-  test('ignores still-rendered pre-save props and clears once another revision arrives', () => {
-    const baseline = { saved: ['B'], revision: 'r1' };
-    expect(
-      snapshotUpdate({
-        saved: ['A'],
-        revision: 'r0',
-        baseline,
-        dirty: false,
-        draft: '',
-        superseded: 'r0',
-      }),
-    ).toEqual({ adopt: false, superseded: 'r0' });
-    expect(
-      snapshotUpdate({
-        saved: ['B'],
-        revision: 'r1',
-        baseline,
-        dirty: false,
-        draft: '',
-        superseded: 'r0',
-      }),
-    ).toEqual({ adopt: false, superseded: null });
-    // A clean form still adopts a genuine remote change that returns to earlier content.
-    expect(
-      snapshotUpdate({
-        saved: ['A'],
-        revision: 'r0',
-        baseline,
-        dirty: false,
-        draft: '',
-        superseded: null,
-      }),
-    ).toEqual({ adopt: true, superseded: null });
-  });
-
-  test('keeps dirty drafts pinned but adopts remote snapshots only when clean with no pending input', () => {
-    const baseline = { saved: ['Wake'], revision: 'r0' };
-    expect(
-      snapshotUpdate({
-        saved: ['Remote'],
-        revision: 'r1',
-        baseline,
-        dirty: true,
-        draft: '',
-        superseded: null,
-      }),
-    ).toEqual({ adopt: false, superseded: null });
-    // A duplicate pending word is normalized-clean but must not be erased by a poll.
-    expect(
-      snapshotUpdate({
-        saved: [],
-        revision: 'r1',
-        baseline,
-        dirty: false,
-        draft: 'wake',
-        superseded: null,
-      }),
-    ).toEqual({ adopt: false, superseded: null });
-    expect(
-      snapshotUpdate({
-        saved: [],
-        revision: 'r1',
-        baseline,
-        dirty: false,
-        draft: '',
-        superseded: null,
-      }),
-    ).toEqual({ adopt: true, superseded: null });
-    expect(
-      snapshotUpdate({
-        saved: [],
-        revision: 'r1',
-        baseline,
-        dirty: false,
-        draft: '   ',
-        superseded: null,
-      }),
-    ).toEqual({ adopt: true, superseded: null });
   });
 });

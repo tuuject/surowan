@@ -65,6 +65,10 @@ surowan-utils decision-gate update --set-json threshold=0.6 --set-json mode=shad
 # 单个 Chat 的覆盖：只接受 enabled/mode/threshold/history_messages/pending_messages/instructions
 surowan-utils chat decision-gate <telegram chat id> --set-json enabled=true --dry-run --json
 
+# 合并保存 Telegram / Discord 连接页的任意字段（一次带版本校验的写入并尝试应用，其他单项命令仍可用）
+surowan-utils telegram update --set-json 'bucket_timing={"bucket_bump_seconds":5}' --set-json process_bot_messages=true --dry-run --json
+surowan-utils discord update --set-json 'trigger_keywords=["surowan"]' --dry-run --json
+
 # 消息批次节拍：热应用，只影响之后新开的批次；null 删除可选字段
 surowan-utils telegram bucket-timing --set-json bucket_bump_seconds=5 --set-json bucket_max_seconds=60 --dry-run --json
 surowan-utils discord bucket-timing --set-json bucket_bump_seconds=5 --dry-run --json   # Discord 段的节拍，同样热应用
@@ -152,4 +156,4 @@ printf '%s' "$NEW_PROMPT" | surowan-utils prompt save global --file - --json
 
 ## 报告
 
-写操作完成后报告：执行的命令、被改的字段与前后值、`apply` 结果（`applied`、`restart_required`、`outside_serve`）、复查命令的输出摘要，以及仍待人工处理的事项（例如需要重启才生效的字段）。失败时报告 stderr 的 `error`/`message`、退出码，并说明文件是否已写入（`config.jsonc was updated but not applied:` 前缀表示已写盘但未应用）。
+写操作完成后报告：执行的命令、被改的字段与前后值、`apply` 结果（`applied`、`restart_required`、`outside_serve`）、复查命令的输出摘要，以及仍待人工处理的事项（例如需要重启才生效的字段）。失败时报告 stderr 的 `error`/`message`、退出码，并说明文件是否已写入（`config.jsonc was updated but not applied:` 前缀表示已写盘但未应用；连接保存接口 `PATCH /api/telegram`、`PATCH /api/discord` 使用存储中立前缀 `Connection settings were saved but not applied:`）。

@@ -11,6 +11,7 @@
  * `connection.mjs`, `chats.mjs` or `pages.mjs`; the shared helpers are in `kit.mjs`; each flow is one video,
  * kept under half a minute):
  *   token             save a new bot token, then clear it
+ *   mixed-save        change a token and the batch timing together, one PATCH, read both back
  *   statuses          walk the connection through every state and photograph the page
  *   chats             add a channel, edit its model, switch it to @mention-only, switch its group memory on, remove it
  *

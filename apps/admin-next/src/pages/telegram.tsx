@@ -4,52 +4,19 @@ import { Button } from '@tuuject/koi-react/button';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KvList, ListPageHeader, TimeText } from '@/components/business';
-import { Panel } from '@/components/layout/panel';
-import { BotMessagesPanel } from '@/components/telegram/bot-messages.tsx';
-import { BucketTimingPanel } from '@/components/telegram/bucket-timing.tsx';
-import { TokenPanel } from '@/components/telegram/token-panel.tsx';
-import { TriggerKeywordsPanel } from '@/components/telegram/trigger-keywords.tsx';
-import { BotIdentity, ConnectionStatusBadge, TelegramStatusReason } from '@/components/telegram/telegram-status.tsx';
-import type { TelegramView } from '@/lib/api/telegram.ts';
+import { ListPageHeader } from '@/components/business';
+import { ConnectionForm } from '@/components/connection/connection-form.tsx';
 import { errorMessage } from '@/lib/errors';
 import { telegramQuery } from '@/lib/queries';
-
-function TelegramSettings({ view }: { readonly view: TelegramView }): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <>
-      <Panel title={t('pages.telegram.connectionTitle')}>
-        <KvList
-          items={[
-            {
-              label: t('pages.telegram.fieldStatus'),
-              value: (
-                <span className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2' })}>
-                  <ConnectionStatusBadge state={view.status} />
-                  <TelegramStatusReason state={view.status} />
-                </span>
-              ),
-            },
-            {
-              label: t('pages.telegram.fieldSince'),
-              value: <TimeText value={view.status.since} />,
-            },
-            { label: t('pages.telegram.fieldBot'), value: <BotIdentity bot={view.status.bot} /> },
-          ]}
-        />
-      </Panel>
-      <TokenPanel host="telegram" view={view} sectionPresent={view.telegram_section_present} />
-    </>
-  );
-}
+import { useConnectionSave } from '@/lib/use-connection-save.ts';
 
 export default function TelegramPage(): ReactElement {
   const { t } = useTranslation();
   const query = useQuery(telegramQuery);
+  const save = useConnectionSave('telegram');
 
   return (
-    <div className={css({ maxWidth: '768px', marginInline: 'auto', '& > * + *': { marginBlockStart: '6' } })}>
+    <div className={css({ maxWidth: '960px', marginInline: 'auto', '& > * + *': { marginBlockStart: '6' } })}>
       <ListPageHeader title={t('pages.telegram.title')} description={t('pages.telegram.description')} />
       {query.isPending ? <p className={css({ margin: '0', color: 'text-muted' })}>{t('common.loading')}</p> : null}
       {!query.isPending && query.data === undefined ? (
@@ -73,10 +40,7 @@ export default function TelegramPage(): ReactElement {
               {errorMessage(query.error)}
             </Alert>
           ) : null}
-          <TelegramSettings view={query.data} />
-          <BucketTimingPanel view={query.data} host="telegram" />
-          <TriggerKeywordsPanel view={query.data} host="telegram" />
-          <BotMessagesPanel view={query.data} host="telegram" />
+          <ConnectionForm host="telegram" view={query.data} save={save} />
         </>
       )}
     </div>

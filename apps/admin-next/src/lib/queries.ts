@@ -3,14 +3,12 @@ import { listApiKeys, listBotAdmins } from './api/admin.ts';
 import { listAlarms } from './api/alarms.ts';
 import { getSession, listPasskeys } from './api/auth.ts';
 import { getChats } from './api/chats.ts';
-import { getDiscord } from './api/discord.ts';
 import { getConfigStatus, getDeveloperSettings, getHarnessSettings } from './api/config.ts';
-import { getDecisionGate } from './api/decision-gate.ts';
 import { getConversationContext, listConversationContexts } from './api/contexts.ts';
-import { type CostRange, getCostSummary, listCosts } from './api/costs.ts';
-import { ApiError } from './api/core.ts';
 import type { ListFilters, Page } from './api/core.ts';
-import type { ChatHost, ChatRef } from './host.ts';
+import { ApiError } from './api/core.ts';
+import { type CostRange, getCostSummary, listCosts } from './api/costs.ts';
+import { getDecisionGate } from './api/decision-gate.ts';
 import type { DictionaryScope } from './api/dictionary.ts';
 import { getDictionarySettings, listDictionary, listDictionaryChats } from './api/dictionary.ts';
 import { getGroupMemoryProgress, listGroupMemories, listGroupMemoryRuns } from './api/group-memories.ts';
@@ -32,10 +30,11 @@ import { getPromptDiff, getPromptDocument, getPromptVersions } from './api/promp
 import { getProviderPresets, getProviders } from './api/providers.ts';
 import { listRecurringAlarms } from './api/recurring-alarms.ts';
 import { listStickerSets, listStickers } from './api/stickers.ts';
-import { getTelegram } from './api/telegram.ts';
 import { getOverview } from './api/usage.ts';
 import { getVersion } from './api/version.ts';
 import { listWarnings } from './api/warnings.ts';
+import { fetchDiscordConnection, fetchTelegramConnection } from './connection-query.ts';
+import type { ChatHost, ChatRef } from './host.ts';
 
 export const PAGE_SIZE = 25;
 /** How often an open list asks whether rows arrived after its snapshot. */
@@ -91,14 +90,14 @@ export const warningsSummaryQuery = queryOptions({
  */
 export const telegramQuery = queryOptions({
   queryKey: ['telegram'],
-  queryFn: getTelegram,
+  queryFn: fetchTelegramConnection,
   refetchInterval: 10_000,
 });
 
 /** Same cadence and same reasons as `telegramQuery`; a deployment without a reloader answers 503. */
 export const discordQuery = queryOptions({
   queryKey: ['discord'],
-  queryFn: getDiscord,
+  queryFn: fetchDiscordConnection,
   refetchInterval: 10_000,
 });
 

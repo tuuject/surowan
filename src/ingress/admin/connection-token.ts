@@ -11,7 +11,11 @@ export function parseToken(body: Record<string, unknown>): SecretInput | null {
   if (keys.length !== 1 || !Object.hasOwn(body, 'token')) {
     throw new AdminQueryError('invalid_body', 'Expected { token: SecretInput | null }');
   }
-  const token = body.token;
+  return parseTokenValue(body.token);
+}
+
+/** Validates one `token` value, shared by the token-only and combined patch routes. */
+export function parseTokenValue(token: unknown): SecretInput | null {
   if (token === null) {
     return null;
   }

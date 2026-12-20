@@ -12,18 +12,20 @@
  *
  * Both hosts' pages are this one handler: the section name, the keychain entry
  * a fresh token is filed under and the schema each timing field is validated by
- * are the only things that differ. A second copy of the write path would be a
- * second place to get the keychain rollback and revision rules wrong.
+ * are the only things that differ. The single-field and combined write routes
+ * share the same validation, edit builders and token plan, so there is one place
+ * to get the keychain rollback and revision rules right.
  */
-import type { FileConfig, RawConfig, SecretRef } from '../../platform/config/index.ts';
-import type { ConfigApplyResult, ConfigController, ConfigEdit, SecretWrite } from '../../platform/config/write.ts';
-import { secretEdit } from '../../platform/config/write.ts';
+import type { FileConfig, RawConfig } from '../../platform/config/index.ts';
+import type { ConfigApplyResult, ConfigController, ConfigEdit } from '../../platform/config/write.ts';
 import type { ImConnectionRegistry } from '../../platform/im-connection.ts';
 import { KeychainError } from '../../platform/keychain.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import { AdminQueryError } from './audit/shared.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from './config-file.ts';
+import { connectionPatchEdits, parseConnectionPatchBody, processBotMessagesEdits } from './connection/patch.ts';
+import { planTokenWrite } from './connection/token-write.ts';
 import {
   type BucketTimingFields,
   bucketTimingEdits,
@@ -32,8 +34,9 @@ import {
 } from './connection-bucket.ts';
 import { parseToken } from './connection-token.ts';
 import {
-  PARTICIPATION_BODY_MAX_BYTES,
+  CONNECTION_PATCH_BODY_MAX_BYTES,
   json,
+  PARTICIPATION_BODY_MAX_BYTES,
   readJsonObject,
   redact,
   requiredRevision,
@@ -41,13 +44,7 @@ import {
 } from './http.ts';
 import { keychainErrorStatus } from './keychain-error.ts';
 import { globalTriggerKeywordsEdits, parseTriggerKeywordsBody } from './participation-keywords.ts';
-import {
-  type CallerClass,
-  resolveSecretInput,
-  SecretAllocator,
-  sameSecretRef,
-  secretSourceOf,
-} from './secret-input.ts';
+import { type CallerClass, secretSourceOf } from './secret-input.ts';
 
 export interface HostConnectionAdminDeps {
   readonly connections: Pick<ImConnectionRegistry, 'get'>;
@@ -146,17 +143,48 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
     reloader: ConfigController,
     result: ConfigApplyResult,
     withSource: boolean,
+    includeTokenPath = false,
+    persisted = true,
   ): Promise<Response> => {
     if (!result.ok) {
-      const message = result.fileWritten
-        ? `config.jsonc was updated but not applied: ${result.message}`
-        : result.message;
-      return json({ error: result.code, message: redact(secrets, message) }, CONFIG_WRITE_STATUS[result.code] ?? 409);
+      const persistedFailure = result.fileWritten && persisted;
+      const message =
+        persistedFailure && result.code !== 'publish_incomplete'
+          ? `Connection settings were saved but not applied: ${result.message}`
+          : result.message;
+      return json(
+        {
+          error: result.code,
+          message: redact(secrets, message),
+          ...(persistedFailure ? { file_written: true } : {}),
+        },
+        CONFIG_WRITE_STATUS[result.code] ?? 409,
+      );
     }
     return json({
       ...(await viewOf(await readConfigFile(reloader, secrets), withSource)),
-      apply: { applied: result.applied, restart_required: result.restartRequired, outside_serve: result.outsideServe },
+      apply: {
+        // A retried connection or an in-place token rotation changes no file
+        // reference, so the configuration diff cannot report it.
+        applied:
+          includeTokenPath && !result.applied.includes(tokenName) ? [...result.applied, tokenName] : result.applied,
+        restart_required: result.restartRequired,
+        outside_serve: result.outsideServe,
+      },
     });
+  };
+
+  const hasSecretWrite = (write: {
+    readonly add?: Readonly<Record<string, string>>;
+    readonly replace?: readonly unknown[];
+  }): boolean => Object.keys(write.add ?? {}).length > 0 || (write.replace?.length ?? 0) > 0;
+
+  /** Keychain failures answer like every other secret write; other errors keep the global handler. */
+  const keychainFailure = async (error: unknown): Promise<Response> => {
+    if (error instanceof KeychainError) {
+      return json({ error: error.code, message: redact(secrets, error.message) }, keychainErrorStatus(error));
+    }
+    throw error;
   };
 
   /** Applies edits like every other configuration write and answers with the fresh view. */
@@ -169,6 +197,9 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
     return await respondWithResult(reloader, await reloader.writeAndApply(edits, revision), withSource);
   };
 
+  const conflictResponse = (): Response =>
+    json({ error: 'config_conflict', message: 'The configuration file changed; reload before editing' }, 409);
+
   const writeToken = async (reloader: ConfigController, request: Request, caller: CallerClass): Promise<Response> => {
     const revision = requiredRevision(request);
     if (revision === null) {
@@ -177,11 +208,23 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
     const input = parseToken(await readJsonObject(request));
     const current = await readConfigFile(reloader, secrets);
     if (revision !== current.revision) {
-      return json({ error: 'config_conflict', message: 'The configuration file changed; reload before editing' }, 409);
+      return conflictResponse();
     }
     const withSource = caller === 'session';
-    if (input === null) {
-      if (current.loaded.fileConfig[section]?.token === undefined) {
+    try {
+      const plan = await planTokenWrite({
+        section,
+        keychainName: spec.keychainName,
+        tokenPath,
+        tokenName,
+        input,
+        caller,
+        currentFile: current.loaded.fileConfig,
+        connections,
+        reloader,
+        secrets,
+      });
+      if (plan.idempotentClear) {
         // Idempotent clear: the token is already absent, and writing an
         // undefined value would fail as a no-op edit.
         return json({
@@ -189,81 +232,111 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
           apply: { applied: [], restart_required: reloader.status().restartRequired, outside_serve: [] },
         });
       }
-      return await writeAndRespond(reloader, [{ path: tokenPath, value: undefined }], revision, withSource);
-    }
-    const currentRef: SecretRef | undefined = current.loaded.fileConfig[section]?.token;
-    const resolved = resolveSecretInput(
-      input,
-      {
-        path: tokenName,
-        editPath: tokenPath,
-        current: currentRef,
-        suggestedName: spec.keychainName,
-      },
-      caller,
-      new SecretAllocator(
-        new Set((await reloader.keychainSnapshot()).entries.map((entry) => entry.name)),
-        // The token path is the only use that matters here; a raw-file usage
-        // report would answer it, but an unparsable file must not silently
-        // allocate a new entry either, so the exclusive-use re-check inside
-        // `writeSecretsAndApply` makes the final call.
-        { [spec.keychainName]: [tokenName] },
-      ),
-    );
-    if (resolved.kind !== 'reuse') {
-      secrets?.remember(resolved.plaintext);
-    }
-    const edits: ConfigEdit[] = [];
-    if (resolved.kind === 'new' && !sameSecretRef(resolved.ref, currentRef)) {
-      edits.push(secretEdit(tokenPath, resolved.plaintext, resolved.name));
-    } else if (resolved.kind === 'reuse' && !sameSecretRef(resolved.ref, currentRef)) {
-      edits.push({ path: tokenPath, value: resolved.ref });
-    }
-    // A repair, and an explicit name equal to the entry the file already
-    // references but the key jar lacks, move no reference: no edit carries the
-    // plaintext, so it is added to the key jar directly.
-    const fillsDanglingEntry =
-      resolved.kind === 'repair' || (resolved.kind === 'new' && sameSecretRef(resolved.ref, currentRef));
-    const secretsWrite: SecretWrite = {
-      ...(fillsDanglingEntry ? { add: { [resolved.name]: resolved.plaintext } } : {}),
-      ...(resolved.kind === 'rotate'
-        ? { replace: [{ name: resolved.name, value: resolved.plaintext, requestedBy: tokenName }] }
-        : {}),
-    };
-    // The manager never retries a configuration error on its own (a revoked
-    // token or a missing intent stays that way until someone changes it), so an
-    // explicit save is the operator's retry: it reaches the manager even when
-    // the token is the one it already holds. Any other state needs no nudge.
-    const retry = connections.get(section).status === 'config_error';
-    try {
-      // One lock hold: revision check, exclusive-use re-check, keychain write
-      // (with rollback), file edit (if any), apply.
-      const result = await reloader.writeSecretsAndApply(
-        edits,
-        secretsWrite,
-        revision,
-        retry ? { reconnect: section } : undefined,
-      );
-      if (!result.ok) {
-        const message = result.fileWritten
-          ? `config.jsonc was updated but not applied: ${result.message}`
-          : result.message;
-        return json({ error: result.code, message: redact(secrets, message) }, CONFIG_WRITE_STATUS[result.code] ?? 409);
-      }
-      return json({
-        ...(await viewOf(await readConfigFile(reloader, secrets), withSource)),
-        apply: {
-          // A retried connection was rebuilt even though nothing in the file moved.
-          applied: retry && !result.applied.includes(tokenName) ? [...result.applied, tokenName] : result.applied,
-          restart_required: result.restartRequired,
-          outside_serve: result.outsideServe,
-        },
-      });
+      // Clearing never touches the key jar, so a broken key.json must not
+      // block disabling the bot; only a non-null token uses the secret path.
+      const result =
+        input === null
+          ? await reloader.writeAndApply(plan.edits, revision)
+          : await reloader.writeSecretsAndApply(
+              plan.edits,
+              plan.secretsWrite,
+              revision,
+              plan.retry ? { reconnect: section } : undefined,
+            );
+      const persisted = plan.edits.length > 0 || hasSecretWrite(plan.secretsWrite);
+      return await respondWithResult(reloader, result, withSource, plan.retry, persisted);
     } catch (error) {
-      if (error instanceof KeychainError) {
-        return json({ error: error.code, message: redact(secrets, error.message) }, keychainErrorStatus(error));
+      return await keychainFailure(error);
+    }
+  };
+
+  /**
+   * Persists all requested connection settings in one revision-checked write,
+   * then applies the saved configuration. Validation failures and revision
+   * conflicts write nothing; an apply failure after the write leaves the
+   * changes on disk and is reported as written-but-not-applied.
+   */
+  const writePatch = async (reloader: ConfigController, request: Request, caller: CallerClass): Promise<Response> => {
+    const revision = requiredRevision(request);
+    if (revision === null) {
+      return revisionRequired();
+    }
+    const parsed = parseConnectionPatchBody(
+      section,
+      spec.bucketFields,
+      await readJsonObject(request, CONNECTION_PATCH_BODY_MAX_BYTES),
+    );
+    const current = await readConfigFile(reloader, secrets);
+    if (revision !== current.revision) {
+      return conflictResponse();
+    }
+    const withSource = caller === 'session';
+    try {
+      const tokenPlan =
+        parsed.token === undefined
+          ? undefined
+          : await planTokenWrite({
+              section,
+              keychainName: spec.keychainName,
+              tokenPath,
+              tokenName,
+              input: parsed.token.input,
+              caller,
+              currentFile: current.loaded.fileConfig,
+              connections,
+              reloader,
+              secrets,
+            });
+      const edits: ConfigEdit[] = [
+        ...(tokenPlan?.edits ?? []),
+        ...connectionPatchEdits({
+          section,
+          fields: spec.bucketFields,
+          file: current.loaded.fileConfig,
+          config: current.loaded.config,
+          parsed,
+        }),
+      ];
+      const hasSecretChanges = tokenPlan !== undefined && hasSecretWrite(tokenPlan.secretsWrite);
+      const retry = tokenPlan?.retry === true;
+      if (edits.length === 0 && !hasSecretChanges && !retry) {
+        // A no-op still needs the locked revision check: another writer may
+        // have moved the file while the token plan read the keychain.
+        let latestRevision: string;
+        try {
+          latestRevision = await reloader.revision();
+        } catch (error) {
+          if (error instanceof AdminQueryError) {
+            throw error;
+          }
+          throw new AdminQueryError('config_invalid', redact(secrets, error), 422);
+        }
+        if (revision !== latestRevision) {
+          return conflictResponse();
+        }
+        return json({
+          ...(await viewOf(current, withSource)),
+          apply: { applied: [], restart_required: reloader.status().restartRequired, outside_serve: [] },
+        });
       }
-      throw error;
+      const usesSecretPath = parsed.token !== undefined && parsed.token.input !== null;
+      const result = usesSecretPath
+        ? await reloader.writeSecretsAndApply(
+            edits,
+            tokenPlan?.secretsWrite ?? {},
+            revision,
+            retry ? { reconnect: section } : undefined,
+          )
+        : await reloader.writeAndApply(edits, revision);
+      return await respondWithResult(
+        reloader,
+        result,
+        withSource,
+        retry || hasSecretChanges,
+        edits.length > 0 || hasSecretChanges,
+      );
+    } catch (error) {
+      return await keychainFailure(error);
     }
   };
 
@@ -279,7 +352,7 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
     const values = parseBucketTiming(section, spec.bucketFields, await readJsonObject(request));
     const current = await readConfigFile(reloader, secrets);
     if (revision !== current.revision) {
-      return json({ error: 'config_conflict', message: 'The configuration file changed; reload before editing' }, 409);
+      return conflictResponse();
     }
     const edits = bucketTimingEdits(section, spec.bucketFields, current.loaded.fileConfig[section], values);
     if (edits.length === 0) {
@@ -305,20 +378,16 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
     const enabled = parseBotMessages(await readJsonObject(request));
     const current = await readConfigFile(reloader, secrets);
     if (revision !== current.revision) {
-      return json({ error: 'config_conflict', message: 'The configuration file changed; reload before editing' }, 409);
+      return conflictResponse();
     }
-    if (current.loaded.config[section].process_bot_messages === enabled) {
+    const edits = processBotMessagesEdits(section, current.loaded.config, enabled);
+    if (edits.length === 0) {
       return json({
         ...(await viewOf(current, false)),
         apply: { applied: [], restart_required: [], outside_serve: [] },
       });
     }
-    return await writeAndRespond(
-      reloader,
-      [{ path: [section, 'process_bot_messages'], value: enabled }],
-      revision,
-      false,
-    );
+    return await writeAndRespond(reloader, edits, revision, false);
   };
 
   /**
@@ -335,7 +404,7 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
     const keywords = parseTriggerKeywordsBody(await readJsonObject(request, PARTICIPATION_BODY_MAX_BYTES));
     const current = await readConfigFile(reloader, secrets);
     if (revision !== current.revision) {
-      return json({ error: 'config_conflict', message: 'The configuration file changed; reload before editing' }, 409);
+      return conflictResponse();
     }
     const edits = globalTriggerKeywordsEdits(section, current.loaded.fileConfig, keywords);
     if (edits.length === 0) {
@@ -379,6 +448,9 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
       }
       if (request.method === 'PUT') {
         return await writeToken(reloader, request, caller);
+      }
+      if (request.method === 'PATCH') {
+        return await writePatch(reloader, request, caller);
       }
       return json({ error: 'method_not_allowed', message: `Unsupported ${spec.label} operation` }, 405);
     },

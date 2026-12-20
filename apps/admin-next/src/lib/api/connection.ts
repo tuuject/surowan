@@ -1,4 +1,4 @@
-import type { SecretSource } from './keychain.ts';
+import type { SecretInput, SecretSource } from './keychain.ts';
 
 /** What the page of a chat host's connection shows; Telegram and Discord share the shape. */
 export type ConnectionStatus = 'disabled' | 'connected' | 'network_error' | 'config_error';
@@ -42,6 +42,18 @@ export interface ConnectionApplySummary {
   readonly applied: readonly string[];
   readonly restart_required: readonly string[];
   readonly outside_serve: readonly string[];
+}
+
+/**
+ * One `PATCH /api/<host>` body. Every field is optional and at least one must
+ * be present; `token: null` clears the token, `trigger_keywords: null` or `[]`
+ * removes the global keywords.
+ */
+export interface ConnectionPatch {
+  readonly token?: SecretInput | null;
+  readonly bucket_timing?: BucketTimingUpdate;
+  readonly trigger_keywords?: readonly string[] | null;
+  readonly process_bot_messages?: boolean;
 }
 
 /** The part of a host's connection page the panel treats the same way for every host. */

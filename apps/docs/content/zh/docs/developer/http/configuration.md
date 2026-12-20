@@ -168,6 +168,8 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 | `PUT /api/telegram/trigger-keywords` | `{trigger_keywords: string[]}` 或 `{trigger_keywords: null}` |
 | `PUT /api/discord/trigger-keywords` | 同上，写 `discord` 段 |
 | `PUT /api/telegram` | `{token: <密钥输入>}` 或 `{token: null}` |
+| `PATCH /api/telegram` | `{token?, bucket_timing?, trigger_keywords?, process_bot_messages?}`（任一组合，至少一项） |
+| `PATCH /api/discord` | 同上，写 `discord` 段 |
 | `GET /api/sticker-sets` | — |
 | `POST /api/sticker-sets` | `{name, alias, note?}` |
 | `PUT /api/sticker-sets/:alias` | `{alias?, note?}` |
@@ -180,6 +182,8 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 `PUT /api/telegram/trigger-keywords` 的请求体只能是 `{trigger_keywords: string[] | null}`，多带字段或类型不对都是 `400 invalid_body`。服务端 trim 每项、拒绝空串或仅空白的项、按大小写不敏感去重后写入全局 `telegram.participation.trigger_keywords`；`null` 和 `[]` 都表示删除该字段，若 `participation` 因此只剩空对象则连同整个 `participation` 键一起删除（空对象会开启时段门控）。它热更新，只写变化的字段并保留其余 `participation` 字段与注释；值与文件相同时什么也不写（`apply.applied` 为空）。文件里还没有 `telegram` 段时按默认值创建。`PUT /api/discord/trigger-keywords` 规则相同，写 `discord.participation.trigger_keywords`，不影响 Telegram。
 
 `PUT /api/telegram` 只收一个字段。明文 Token 在验证前登记，`{ "entry": ... }` 复用 Keychain 条目，`{token: null}` 删除它（破坏性操作），因为它引用的钥匙串条目会被回收。Token 不允许带空白或控制字符。
+
+`PATCH /api/telegram`（以及 `PATCH /api/discord`）把 `token`（密钥输入或 `null` 表示清除）、`bucket_timing`（与单项路由相同的可选字段与校验）、`trigger_keywords`（同样的 trim、去重与 `null`/`[]` 删除规则）与 `process_bot_messages` 任意组合成一次带 `If-Match` 版本校验的写入，随后尝试应用一次。所有键都可选但至少给一个；未知键或类型不对是 `400 invalid_body`。所有部分先校验再写入：校验失败是 `400`，版本过期是 `409 config_conflict`，两者都不会改动文件或 Keychain。全部编辑合并进这一次写入，因此要么全部落盘，要么全部不写。如果文件已写入但应用失败，响应会返回 `file_written: true`，消息以 `Connection settings were saved but not applied:` 开头，改动留在磁盘上，直到之后应用成功（`publish_incomplete` 表示配置已经生效但收尾发布失败；此时只需重新应用配置文件，不必重发同一次 PATCH）。修改 `process_bot_messages` 会中止该宿主正在运行的调用。Token 保留单项接口的语义——Keychain 分配、原地轮换与回滚、`config_error` 连接的重试、幂等清除、响应与日志不出现明文，只有面板 Session 才返回 `token_source`。请求里的值都与文件一致，或在健康连接上重新提交当前条目时，不写入也不应用。
 
 贴纸集：`name` 可以是集名或 `t.me/addstickers/<name>` 链接，它的 Telegram 名就是身份，加上之后不能再改，只能改别名（昵称，`[A-Za-z][A-Za-z0-9_-]{0,63}`）与备注。增删一个贴纸集会中止正在跑的 Telegram 运行，被移除集合的索引会保留，方便以后重新添加。
 

@@ -1,21 +1,23 @@
 /** Edge cases: 300-character keywords, 15 chips, phone widths, cancel discard and double-click save. */
 import {
-  TG_GROUP,
   apiState,
   assert,
   buttonGeometry,
   chipLayout,
   chipTexts,
   closeDialog,
+  connectionActionStatus,
   editableChips,
   expect,
   locatorRect,
   mark,
   openParticipation,
   pageMetrics,
+  patchResponse,
   pause,
   settled,
   still,
+  TG_GROUP,
   takeWrites,
   text,
   toasts,
@@ -25,6 +27,7 @@ export const flows = {
   async 'edge-cases'(page) {
     const tg = text.pages.telegram;
     const chats = text.pages.chats;
+    const form = text.connection;
     const flow = 'edge-cases';
 
     await page.goto('/telegram');
@@ -42,8 +45,9 @@ export const flows = {
     });
     const input = panel.getByPlaceholder(tg.triggerKeywordsPlaceholder);
     const add = panel.getByRole('button', { name: tg.triggerKeywordsAdd, exact: true });
-    const save = panel.getByRole('button', { name: tg.bucketSave, exact: true });
-    const discard = panel.getByRole('button', { name: tg.bucketDiscard, exact: true });
+    const save = page.getByRole('button', { name: form.save, exact: true });
+    const discard = page.getByRole('button', { name: form.discard, exact: true });
+    const actionStatus = () => connectionActionStatus(page).innerText();
     mark('telegram panel add button geometry', await buttonGeometry(add));
 
     // Only a pending input still enables discard and gets cleared by it.
@@ -54,11 +58,7 @@ export const flows = {
       draft: await input.inputValue(),
       discardEnabled: await discard.isEnabled(),
       saveEnabled: await save.isEnabled(),
-      status: await panel
-        .getByRole('status')
-        .last()
-        .innerText()
-        .catch(() => null),
+      status: await actionStatus(),
     });
     await panel.scrollIntoViewIfNeeded();
     await pause(page, 120);
@@ -105,21 +105,29 @@ export const flows = {
     await still(page, flow, '1-long-keyword');
 
     takeWrites();
-    await panel.getByRole('button', { name: tg.bucketSave, exact: true }).click();
-    await pause(page, 750);
+    const longSaved = await patchResponse(page, 'telegram', () => save.click());
+    assert.strictEqual(longSaved.status(), 200);
+    await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
+    await pause(page, 500);
     mark('long keyword save writes', takeWrites());
     mark('long keyword save toasts', await toasts(page));
     const longApi = await apiState(page);
     mark('long keyword api', longApi);
-    assert.strictEqual(longApi.telegramKeywords.saved[0]?.length, 300);
+    assert.deepStrictEqual(longApi.telegramKeywords.saved, [longKeyword]);
+    assert.deepStrictEqual(longApi.telegramKeywords.active, [longKeyword]);
     await page.getByRole('region', { name: tg.triggerKeywordsTitle }).scrollIntoViewIfNeeded();
     await pause(page, 120);
     await still(page, flow, '2-long-saved');
 
     await editableChips(panel).first().getByRole('button').click();
     await pause(page, 200);
-    await panel.getByRole('button', { name: tg.bucketSave, exact: true }).click();
-    await pause(page, 650);
+    const clearSaved = await patchResponse(page, 'telegram', () => save.click());
+    assert.strictEqual(clearSaved.status(), 200);
+    await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
+    const clearedLong = await apiState(page);
+    assert.deepStrictEqual(clearedLong.telegramKeywords.saved, []);
+    assert.deepStrictEqual(clearedLong.telegramKeywords.active, []);
+    await pause(page, 400);
 
     for (let index = 1; index <= 15; index += 1) {
       await input.fill(`关键词${String(index).padStart(2, '0')}`);
@@ -152,15 +160,17 @@ export const flows = {
     await still(page, flow, '3-fifteen-keywords');
 
     takeWrites();
-    await panel.getByRole('button', { name: tg.bucketDiscard, exact: true }).click();
+    await page.getByRole('button', { name: form.discard, exact: true }).click();
     await pause(page, 350);
     mark('writes after discarding 15', takeWrites());
+    await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
     mark('chips after discarding 15', await editableChips(panel).count());
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/telegram');
     await expect(page.getByRole('main')).toBeVisible();
     await settled(page);
+    await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
     await pause(page, 400);
     const phonePanel = page.getByRole('region', { name: tg.triggerKeywordsTitle });
     const phoneInput = phonePanel.getByPlaceholder(tg.triggerKeywordsPlaceholder);
@@ -228,6 +238,7 @@ export const flows = {
     await page.goto('/discord');
     await expect(page.getByRole('main')).toBeVisible();
     await settled(page);
+    await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
     await pause(page, 400);
     const phoneDiscordPanel = page.getByRole('region', { name: tg.triggerKeywordsTitle });
     const phoneDiscordDescription = await phoneDiscordPanel.locator('p').first().innerText();

@@ -96,6 +96,32 @@ export const takeWrites = () => state.writes.splice(0).map((write) => write.repl
 /** The toasts on screen right now. */
 export const toasts = (page) => page.locator('.koi-toast__root').allInnerTexts();
 
+/** Runs a save trigger together with its connection-form PATCH waiter so neither outlives the other. */
+export async function patchResponse(page, host, trigger) {
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (candidate) => candidate.request().method() === 'PATCH' && new URL(candidate.url()).pathname === `/api/${host}`,
+    ),
+    Promise.resolve().then(trigger),
+  ]);
+  return response;
+}
+
+/** Arms the E2E fixture's one-shot apply failure for the next config write. */
+export async function failNextConfigApply() {
+  const response = await fetch(new URL('/__e2e/fail-next-config-apply', fixtureURL), { method: 'POST' });
+  assert(response.ok, `fail-next-config-apply answered ${response.status}`);
+}
+
+/** Disarms any still-armed one-shot apply failure before cleanup writes. */
+export async function clearFailNextConfigApply() {
+  const response = await fetch(new URL('/__e2e/clear-fail-next-config-apply', fixtureURL), { method: 'POST' });
+  assert(response.ok, `clear-fail-next-config-apply answered ${response.status}`);
+}
+
+/** The connection form's action-bar status, addressed by its stable status id. */
+export const connectionActionStatus = (page) => page.locator('#connection-form-status');
+
 /**
  * Setup and teardown the recording has no reason to show: the same writes the
  * panel makes, sent from inside its own signed-in page.

@@ -1,15 +1,17 @@
 /** Discord global panel and seeded channel dialogue flows for trigger keywords. */
 import {
-  DISCORD_GENERAL,
   apiState,
   assert,
   buttonGeometry,
   chipTexts,
   closeDialog,
+  connectionActionStatus,
+  DISCORD_GENERAL,
   editableChips,
   expect,
   mark,
   openParticipation,
+  patchResponse,
   pause,
   readonlyTags,
   settled,
@@ -26,6 +28,7 @@ export const flows = {
     // The global panel reuses the Telegram page copy keys for both hosts.
     const tg = text.pages.telegram;
     const chats = text.pages.chats;
+    const form = text.connection;
     const flow = 'discord-keywords';
 
     await page.goto('/discord');
@@ -62,11 +65,18 @@ export const flows = {
     await pause(page, 250);
     mark('global chips before save', await chipTexts(panel));
     takeWrites();
-    await panel.getByRole('button', { name: tg.bucketSave, exact: true }).click();
-    await pause(page, 750);
+    const globalSaved = await patchResponse(page, 'discord', () =>
+      page.getByRole('button', { name: form.save, exact: true }).click(),
+    );
+    assert.strictEqual(globalSaved.status(), 200);
+    await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
+    await pause(page, 500);
     mark('discord global writes on save', takeWrites());
     mark('discord global toasts', await toasts(page));
-    mark('api after discord global save', await apiState(page));
+    const afterGlobalSave = await apiState(page);
+    mark('api after discord global save', afterGlobalSave);
+    assert.deepStrictEqual(afterGlobalSave.discordKeywords.saved, ['公告']);
+    assert.deepStrictEqual(afterGlobalSave.discordKeywords.active, ['公告']);
     await page.getByRole('region', { name: tg.triggerKeywordsTitle }).scrollIntoViewIfNeeded();
     await pause(page, 120);
     await still(page, flow, '2-global-saved');
@@ -74,9 +84,11 @@ export const flows = {
     await page.reload();
     await expect(page.getByRole('main')).toBeVisible();
     await settled(page);
+    await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
     await pause(page, 350);
     const panelReloaded = page.getByRole('region', { name: tg.triggerKeywordsTitle });
     mark('discord global chips after reload', await chipTexts(panelReloaded));
+    assert.deepStrictEqual(await chipTexts(panelReloaded), ['公告']);
     await panelReloaded.scrollIntoViewIfNeeded();
     await pause(page, 120);
     await still(page, flow, '3-global-reloaded');
@@ -235,11 +247,18 @@ export const flows = {
     }
     await pause(page, 200);
     takeWrites();
-    await panelFinal.getByRole('button', { name: tg.bucketSave, exact: true }).click();
-    await pause(page, 750);
+    const globalCleared = await patchResponse(page, 'discord', () =>
+      page.getByRole('button', { name: form.save, exact: true }).click(),
+    );
+    assert.strictEqual(globalCleared.status(), 200);
+    await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
+    await pause(page, 400);
     mark('discord global clear writes', takeWrites());
     mark('discord global clear toasts', await toasts(page));
-    mark('api after clearing discord global', await apiState(page));
+    const afterClear = await apiState(page);
+    mark('api after clearing discord global', afterClear);
+    assert.deepStrictEqual(afterClear.discordKeywords.saved, []);
+    assert.deepStrictEqual(afterClear.discordKeywords.active, []);
     await panelFinal.scrollIntoViewIfNeeded();
     await pause(page, 120);
     await still(page, flow, '13-global-cleared');

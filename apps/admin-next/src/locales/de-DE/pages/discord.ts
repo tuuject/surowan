@@ -37,15 +37,11 @@ export const discord: Catalog<typeof discordEn> = {
   tokenMissing: 'Es ist kein Token konfiguriert.',
   sectionMissing: 'Noch keine Discord-Einstellungen. Beim Speichern eines Tokens werden sie angelegt.',
   tokenLabel: 'Neues Bot-Token',
-  save: 'Token speichern',
-  saving: 'Wird gespeichert…',
-  saved: 'Discord-Token gespeichert',
   clear: 'Token löschen',
   clearTitle: 'Das Discord-Bot-Token löschen?',
   clearDescription:
     'Discord stoppt und trennt die Verbindung. Die übrigen Discord-Einstellungen bleiben erhalten. Das lässt sich nicht rückgängig machen.',
   clearConfirm: 'Token löschen',
-  cleared: 'Discord-Token gelöscht',
   readFailed: 'Discord-Einstellungen konnten nicht gelesen werden',
   manageChats: 'Discord-Kanäle verwalten',
 };
