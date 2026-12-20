@@ -149,13 +149,12 @@ test.each([
   expect(f.rows()).toEqual(before);
 });
 
-test('prompt overrides reject unknown templates, NUL, BOM, oversize and emptied global layers', async () => {
+test('prompt overrides reject malformed templates, NUL, BOM, oversize and emptied global layers', async () => {
   const f = await fixture();
   const stable = stablePrompt(f.store, f.loaded.config, f.seed.invocationA);
   const cases: readonly [ReplayPromptOverrides, string][] = [
-    [{ global_prompt: '{{agent.api_key}}' }, 'replay_prompt_invalid'],
-    [{ group_prompt: '{{ nope }}' }, 'replay_prompt_invalid'],
     [{ global_prompt: '{{agent.model' }, 'replay_prompt_invalid'],
+    [{ group_prompt: '{{#ctx}}x' }, 'replay_prompt_invalid'],
     [{ global_prompt: 'a\u0000b' }, 'replay_prompt_invalid'],
     [{ global_prompt: 'a\uFEFFb' }, 'replay_prompt_invalid'],
     [{ global_prompt: 'x'.repeat(65_537) }, 'replay_prompt_too_large'],
@@ -166,6 +165,17 @@ test('prompt overrides reject unknown templates, NUL, BOM, oversize and emptied 
     await expect(f.run(override)).rejects.toMatchObject({ code });
   }
   expect(f.faux.state.callCount).toBe(0);
+
+  // Unknown variable names render empty instead of rejecting the override.
+  f.faux.setResponses([
+    (context) => {
+      expect(getCurrentSystemPrompt(context.messages)).toBe(
+        composeAgentPrompt({ ...stable.promptLayers, global: 'A{{agent.api_key}}B' }, stable.templateValues),
+      );
+      return fauxAssistantMessage('unknown ignored');
+    },
+  ]);
+  expect(await f.run({ global_prompt: 'A{{agent.api_key}}B' })).toMatchObject({ error: null });
 
   // Comments are stripped before the override becomes a template.
   f.faux.setResponses([

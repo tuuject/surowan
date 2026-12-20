@@ -1,3 +1,4 @@
+import type { SecretStore } from '../../platform/secrets.ts';
 import type { ImConnectionRegistry } from '../../platform/im-connection.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import {
@@ -23,6 +24,8 @@ export interface WarningsAdminDeps {
   readonly connections: Pick<ImConnectionRegistry, 'get'>;
   /** Live per-alias MCP states; absent outside `serve`, where no MCP runs. */
   readonly mcpServerStates?: (() => readonly McpServerAvailability[]) | undefined;
+  /** Scrubs known secret values from prompt-derived warning names, like the prompt views do. */
+  readonly secrets?: Pick<SecretStore, 'redact'> | undefined;
 }
 
 function categoryOf(code: string): WarningCategory {
@@ -35,7 +38,7 @@ function categoryOf(code: string): WarningCategory {
  * warnings can be marked read or cleared.
  */
 export function createWarningsAdminHandler(deps: WarningsAdminDeps) {
-  const { warnings, store, configStore, connections } = deps;
+  const { warnings, store, configStore, connections, secrets } = deps;
 
   const list = (url: URL): Response => {
     for (const key of url.searchParams.keys()) {
@@ -65,7 +68,7 @@ export function createWarningsAdminHandler(deps: WarningsAdminDeps) {
     return json({
       generated_at: now.toISOString(),
       standing: [
-        ...standingWarnings(configStore.current().config, connections, now, deps.mcpServerStates?.() ?? []),
+        ...standingWarnings(configStore.current().config, connections, now, deps.mcpServerStates?.() ?? [], secrets),
         ...(invalidKeys.length === 0
           ? []
           : [

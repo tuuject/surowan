@@ -22,6 +22,11 @@ export const warnings: typeof warningsEn = {
   mcpDeprecatedAliases: '仍设置于：{{aliases}}',
   mcpUndescribedAliases: '服务器：<aliases>{{aliases}}</aliases>',
   deprecatedConfigFields: '仍设置：{{fields}}',
+  unknownTemplateVariables: '未知：{{names}}',
+  templateVariablesGlobal: '全局提示词',
+  templateVariablesChat: '会话 <chat>{{chat}}</chat>',
+  templateVariableDiscordHint:
+    '请编辑该 Discord 频道的 instructions_file 所指向的 Markdown 文件；提示词页只编辑全局提示词和 Telegram 会话。',
   mcpNextReconnect: '下次重试 <time>{{time}}</time>',
   lastFailedAt: '最近失败：<time>{{time}}</time>',
   createdAt: '创建于 <time>{{time}}</time>',
@@ -41,6 +46,7 @@ export const warnings: typeof warningsEn = {
     openDiscord: '打开 Discord 设置',
     openHarness: '打开运行参数',
     openApiKeys: '打开 API 密钥',
+    openPrompts: '打开提示词',
   },
   codes: {
     developer_payload_recording: {
@@ -106,6 +112,10 @@ export const warnings: typeof warningsEn = {
     api_key_invalid_permissions: {
       title: 'API 密钥权限无效',
       body: '有 API 密钥的权限无效，暂时无法使用。请到 API 密钥页为它们保存一个权限模式。',
+    },
+    prompt_template_unknown_variable: {
+      title: '提示词模板引用了未知变量',
+      body: '未知的模板变量名会渲染为空文本。未知名称写在 {{#…}} 区块中会跳过该区块内容，写在 {{^…}} 区块中则总是包含其内容。请修正这些提示词，或从编辑器菜单插入有效变量。',
     },
     config_fields_deprecated: {
       title: '配置中仍有已废弃字段',

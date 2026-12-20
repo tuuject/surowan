@@ -43,7 +43,29 @@ description: 主模型的三个身份字段、Token 预算、发送规则、Conv
 
 ## Conversation Context
 
-`system_prompt_file` 指向人格 Prompt，路径相对配置文件目录，省略即空 Prompt（核心协议在代码里，不依赖它）。文件剔除 HTML 注释后必须仍有正文，否则拒绝加载。Prompt 里可以用 `{{ agent.nickname }}`、`{{ agent.provider }}`、`{{ agent.model }}`、`{{ vision.provider }}`、`{{ vision.model }}`、`{{ timezone }}` 六个模板变量，未知表达式会拒绝配置。
+`system_prompt_file` 指向人格 Prompt，路径相对配置文件目录，省略即空 Prompt（核心协议在代码里，不依赖它）。文件剔除 HTML 注释后必须仍有正文，否则拒绝加载。
+
+Prompt 用 mustache 语法渲染，关闭 HTML 转义，也不提供 partial。可用变量是：
+
+- `{{ agent.nickname }}`（未设昵称时为 `provider / model`）、`{{ agent.provider }}`、`{{ agent.model }}`
+- `{{ vision.provider }}`、`{{ vision.model }}`
+- `{{ timezone }}`
+- `{{ ctx.platform }}`：`telegram`、`discord` 或 `playground`；没有会话的渲染（如嘴替）为空
+- 区块条件（写成 `{{#ctx.is_telegram}}…{{/ctx.is_telegram}}`，可用 `{{^ctx.is_group}}…{{/ctx.is_group}}` 取反）：`ctx.is_telegram`、`ctx.is_discord`、`ctx.is_playground`、`ctx.is_private`、`ctx.is_group`；`ctx.is_group` 对 Telegram 群组/超级群组、Discord 频道和虚拟群聊房间为真（Telegram 频道不算）
+- `{{ ctx.group_name }}`：群组或频道的标题，标题已知且 `ctx.is_group` 为真时才有值，否则为空；标题由群管理员设定，会先把换行和控制字符折叠成单个空格、去掉首尾空白并截断到 128 个字符，再进入提示词
+
+区块示例：
+
+```markdown
+{{#ctx.is_group}}
+你在群组《{{ ctx.group_name }}》里说话。
+{{/ctx.is_group}}
+{{^ctx.is_private}}
+只在公开场合用这个口吻。
+{{/ctx.is_private}}
+```
+
+未知变量名（包括区块名）不会拒绝配置或面板保存：值渲染为空，`{{#…}}` 区块跳过内容，`{{^…}}` 区块总是包含内容；它们会在「警告」页作为持续警告列出所在层/会话与变量名，加载配置时也会输出对应警告，`check-config` 可以看到。未闭合标签、区块不匹配或区块嵌套超过 32 层等语法错误仍会拒绝配置和保存。`{{ ctx.group_name }}` 会随群组改名而变化：改名后下一次运行会重新渲染提示词，该会话保留的对话上下文也会重建一次。
 
 `history_messages`（默认 `20`）是每次新开 Invocation 冻结的历史条数上限，接进运行中 Invocation 的批次不带历史。
 

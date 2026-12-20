@@ -1,14 +1,19 @@
 import { expect, test } from 'vitest';
-import { PROMPT_TEMPLATE_KEYS, validatePromptTemplate } from '../../src/platform/prompt-template.ts';
+import {
+  PROMPT_TEMPLATE_KEYS,
+  unknownPromptTemplateVariables,
+  validatePromptTemplate,
+} from '../../src/platform/prompt/template.ts';
 import {
   TEMPLATE_VARIABLES,
-  templateVariableToken,
+  templateVariableInsertion,
+  templateVariableLabel,
 } from '../../apps/admin-next/src/components/prompts/template-variables.ts';
 
 // The Admin panel keeps its own copy of the template variables it offers for
 // insertion (the panel bundle cannot import server code), so this test is the
-// drift guard: every server key must be listed exactly once, and every token
-// the panel inserts must pass the server validator.
+// drift guard: every server path must be listed exactly once, and every token
+// or section snippet the panel inserts must parse and resolve every name.
 
 test('the admin template variables mirror the server keys', () => {
   const adminKeys = TEMPLATE_VARIABLES.map((variable) => variable.key);
@@ -16,10 +21,21 @@ test('the admin template variables mirror the server keys', () => {
   expect([...adminKeys].sort()).toEqual([...PROMPT_TEMPLATE_KEYS].sort());
 });
 
-test('every inserted token is accepted by the prompt template validator', () => {
+test('every inserted token or section snippet is valid and has no unknown names', () => {
   for (const variable of TEMPLATE_VARIABLES) {
-    const token = templateVariableToken(variable.key);
-    expect(token).toBe(`{{ ${variable.key} }}`);
-    expect(() => validatePromptTemplate(token, 'prompt')).not.toThrow();
+    const insertion = templateVariableInsertion(variable);
+    const snippet =
+      insertion.kind === 'wrap'
+        ? `${insertion.before}${templateVariableLabel(variable).includes('…') ? 'body' : ''}${insertion.after}`
+        : insertion.text;
+    expect(templateVariableLabel(variable).length).toBeGreaterThan(0);
+    expect(() => validatePromptTemplate(snippet, 'prompt')).not.toThrow();
+    expect(unknownPromptTemplateVariables(snippet)).toEqual([]);
+    if (insertion.kind === 'insert') {
+      expect(insertion.text).toBe(`{{ ${variable.key} }}`);
+    } else {
+      expect(insertion.before).toBe(`{{#${variable.key}}}`);
+      expect(insertion.after).toBe(`{{/${variable.key}}}`);
+    }
   }
 });

@@ -1,6 +1,6 @@
 import { PERSONA_PROMPT } from './agent-protocol.ts';
-import { stripHtmlComments } from './prompt-markdown.ts';
-import { renderPromptTemplate, type PromptTemplateValues, validatePromptTemplate } from './prompt-template.ts';
+import { stripHtmlComments } from './prompt/markdown.ts';
+import { renderPromptTemplate, type PromptTemplateValues, validatePromptTemplate } from './prompt/template.ts';
 
 /** One global/group replay override, bounded like the configuration prompt files. */
 export const MAX_PROMPT_OVERRIDE_CHARS = 65_536;
@@ -62,10 +62,11 @@ export function composeAgentPrompt(layers: AgentPromptLayers, values: PromptTemp
 /**
  * Validates one prompt layer written outside the configuration loader (a replay
  * override or a panel save). It goes through the same boundary as the loader's
- * prompt files: BOM and NUL checks, then the empty-global and template-variable
- * checks on the text the model will see, i.e. without HTML comments. The text
- * is returned as authored, comments included; `composeAgentPrompt` strips them
- * when it renders the layer against the active configuration's values.
+ * prompt files: BOM and NUL checks, then the empty-global and template-syntax
+ * checks on the text the model will see, i.e. without HTML comments. Unknown
+ * variable names are allowed here: they render empty and surface as a warning.
+ * The text is returned as authored, comments included; `composeAgentPrompt`
+ * strips them when it renders the layer against the active configuration's values.
  */
 export function preparePromptOverride(value: string, layer: PromptLayer): string {
   if (value.length > MAX_PROMPT_OVERRIDE_CHARS) {
@@ -89,11 +90,8 @@ export function preparePromptOverride(value: string, layer: PromptLayer): string
   }
   try {
     validatePromptTemplate(modelText, `${layer} prompt`);
-  } catch {
-    throw new PromptOverrideError(
-      'replay_prompt_invalid',
-      `${layer} prompt contains an unsupported template variable or a malformed template expression`,
-    );
+  } catch (error) {
+    throw new PromptOverrideError('replay_prompt_invalid', error instanceof Error ? error.message : String(error));
   }
   return value;
 }

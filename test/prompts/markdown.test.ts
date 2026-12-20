@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { stripHtmlComments } from '../../src/platform/prompt-markdown.ts';
+import { stripHtmlComments } from '../../src/platform/prompt/markdown.ts';
 
 test('removes annotations that span multiple lines', () => {
   expect(stripHtmlComments('A\n<!--\nwhy\n-->\nB')).toBe('A\nB');

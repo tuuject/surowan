@@ -94,8 +94,59 @@ const SCENES = [
       await expect.poll(() => editor.innerText()).toBe(`{{ agent.nickname }}${original}`);
     },
   },
+  {
+    name: 'wrapped-global',
+    viewport: DESKTOP,
+    fullPage: true,
+    run: async (page) => {
+      // A boolean item wraps the selection in its section tags.
+      const editor = page.locator('.cm-content').first();
+      const original = await editor.innerText();
+      await editor.click();
+      await page.keyboard.press('Control+A');
+      await openVariableMenu(page);
+      await page.getByRole('menuitem', { name: /ctx\.is_group/ }).click();
+      await expect(editor).toBeFocused();
+      await expect.poll(() => editor.innerText()).toBe(`{{#ctx.is_group}}${original}{{/ctx.is_group}}`);
+    },
+  },
+  {
+    // Last on purpose: it saves a misspelled variable to the mock, photographs the
+    // Warnings page, then saves the original text back so later runs start clean.
+    name: 'warning-unknown',
+    viewport: DESKTOP,
+    fullPage: true,
+    run: async (page) => {
+      const editor = page.locator('.cm-content').first();
+      const original = await editor.innerText();
+      const save = editorPanel(page).locator('button:not([aria-haspopup])').last();
+      const replaceText = async (text) => {
+        await editor.click();
+        await page.keyboard.press('Control+A');
+        await page.keyboard.insertText(text);
+        await expect.poll(() => editor.innerText()).toBe(text);
+        await save.click();
+        await expect(editorPanel(page).getByRole('status')).toBeVisible();
+      };
+      try {
+        await replaceText(`${original} {{ agent.nick }}`);
+        await page.goto('/warnings');
+        // A whole-name match: `agent.nickname` or `agent.nick.extra` must not satisfy it.
+        await expect(page.getByText(/agent\.nick(?![\w.])/).first()).toBeVisible();
+        await page.waitForLoadState('networkidle');
+        return await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' });
+      } finally {
+        // Restore the shared mock's global prompt even when a step above failed.
+        await page.goto('/prompts');
+        await expect(editor).toBeVisible();
+        if ((await editor.innerText()) !== original) {
+          await replaceText(original);
+        }
+      }
+    },
+  },
 ];
-const AFTER_ONLY = new Set(['menu-global', 'inserted-global']);
+const AFTER_ONLY = new Set(['menu-global', 'inserted-global', 'wrapped-global', 'warning-unknown']);
 
 async function capture(phase, frontend, backend, output, languages) {
   const baseURL = loopbackOrigin(frontend);
@@ -137,12 +188,17 @@ async function capture(phase, frontend, backend, output, languages) {
           await page.goto('/prompts');
           await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
           await settle(page);
-          await scene.run(page);
+          // A scene that leaves the page (and restores state) returns its own shot.
+          const sceneShot = await scene.run(page);
           await settle(page);
           // Park the pointer away from any control so no hover state leaks into the shot.
           await page.mouse.move(scene.viewport.width - 2, scene.viewport.height - 2);
           const path = join(root, [scene.name, colorScheme, language, 'png'].join('.'));
-          await page.screenshot({ path, fullPage: scene.fullPage, animations: 'disabled', caret: 'hide' });
+          if (sceneShot === undefined) {
+            await page.screenshot({ path, fullPage: scene.fullPage, animations: 'disabled', caret: 'hide' });
+          } else {
+            await writeFile(path, sceneShot);
+          }
           console.log(path);
           await context.close();
         }

@@ -2,6 +2,7 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import type { ReactElement } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { TechText } from '@/components/business';
+import { AppLink } from '@/components/router-links';
 import type { WarningItem } from '@/lib/api/warnings.ts';
 import { formatTime } from '@/lib/format';
 
@@ -60,6 +61,40 @@ function invalidApiKeyLabels(variables: Readonly<Record<string, unknown>>): read
       return [];
     }
     return [item.name];
+  });
+}
+
+/** `entries` arrives as plain JSON: every field is read defensively, never trusted. */
+export function unknownTemplateEntries(variables: Readonly<Record<string, unknown>>): readonly {
+  readonly layer: 'global' | 'group';
+  readonly host: string | null;
+  readonly chatId: string | null;
+  readonly names: readonly string[];
+}[] {
+  const value = variables.entries;
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.flatMap((item) => {
+    if (typeof item !== 'object' || item === null) {
+      return [];
+    }
+    const entry = item as Record<string, unknown>;
+    const layer = entry.layer === 'global' || entry.layer === 'group' ? entry.layer : null;
+    const names = Array.isArray(entry.names)
+      ? entry.names.filter((name): name is string => typeof name === 'string')
+      : [];
+    if (layer === null || names.length === 0) {
+      return [];
+    }
+    return [
+      {
+        layer,
+        host: typeof entry.host === 'string' ? entry.host : null,
+        chatId: typeof entry.chat_id === 'string' ? entry.chat_id : null,
+        names,
+      },
+    ];
   });
 }
 
@@ -177,6 +212,61 @@ export function WarningDetails({ warning }: { readonly warning: WarningItem }): 
           })}
         </p>
       );
+    case 'prompt_template_unknown_variable': {
+      const entries = unknownTemplateEntries(variables);
+      return (
+        <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '1' } })}>
+          <p className={css({ textStyle: 'body', color: 'text-muted' })}>
+            {t('pages.warnings.codes.prompt_template_unknown_variable.body')}
+          </p>
+          {entries.map((entry) => {
+            const renderScope = (item: ReturnType<typeof unknownTemplateEntries>[number]): ReactElement => {
+              if (item.layer === 'global') {
+                return <>{t('pages.warnings.templateVariablesGlobal')}</>;
+              }
+              const chatLabel = (
+                <Trans
+                  i18nKey="pages.warnings.templateVariablesChat"
+                  values={{ chat: item.chatId ?? '—' }}
+                  components={{ chat: <TechText /> }}
+                />
+              );
+              return item.host === 'telegram' && item.chatId !== null ? (
+                <AppLink
+                  to="/prompts"
+                  search={{ chat: item.chatId }}
+                  className={css({ color: 'text-brand', textDecoration: 'underline' })}
+                >
+                  {chatLabel}
+                </AppLink>
+              ) : (
+                chatLabel
+              );
+            };
+            const scope = renderScope(entry);
+            return (
+              <div key={`${entry.layer}:${entry.host ?? ''}:${entry.chatId ?? ''}`}>
+                <p
+                  className={css({
+                    textStyle: 'small',
+                    color: 'text-muted',
+                    fontFamily: 'mono',
+                    overflowWrap: 'anywhere',
+                  })}
+                >
+                  {scope} · {t('pages.warnings.unknownTemplateVariables', { names: entry.names.join(', ') })}
+                </p>
+                {entry.host === 'discord' ? (
+                  <p className={css({ textStyle: 'small', color: 'text-muted' })}>
+                    {t('pages.warnings.templateVariableDiscordHint')}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
     case 'config_fields_deprecated': {
       const fields = stringListVariable(variables, 'fields');
       return (
