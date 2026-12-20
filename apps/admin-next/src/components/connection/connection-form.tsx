@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { css } from '@tuuject/koi-react/styled-system/css';
-import { type ReactElement, useRef, useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog, FormActionBar } from '@/components/business';
 import { Panel } from '@/components/layout/panel';
@@ -50,7 +50,8 @@ export function ConnectionForm({
   const [handledCommittedId, setHandledCommittedId] = useState<number | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [reloading, setReloading] = useState(false);
-  const submitting = useRef(false);
+  const [reloadError, setReloadError] = useState<string | null>(null);
+  const recoveryNeeded = save.recoveryNeeded;
   const { baseline, draft } = state;
   const availableEntries = keychain.data === undefined ? undefined : entries;
   const selectableEntries =
@@ -101,52 +102,68 @@ export function ConnectionForm({
   };
 
   const sendSave = (onSettled?: () => void): void => {
-    if (submitting.current || save.isPending || reloading || parsed.changeCount === 0 || parsed.invalid) {
+    if (reloading || recoveryNeeded || parsed.changeCount === 0 || parsed.invalid || save.isBusy()) {
       return;
     }
-    // The ref blocks a second click that lands before the pending render
-    // disables the button (for example a double click on the confirm dialog).
-    submitting.current = true;
+    setReloadError(null);
     save.mutate(
       {
         patch: parsed.changes,
         revision: baseline.revision,
         supersededRevision: view.revision,
       },
-      {
-        onSettled: () => {
-          submitting.current = false;
-          onSettled?.();
-        },
-      },
+      onSettled === undefined ? {} : { onSettled },
     );
   };
 
-  const conflict = save.isError && isConfigConflict(save.error);
+  const conflict = save.isError && !recoveryNeeded && isConfigConflict(save.error);
   const otherPendingChanges = parsed.changeCount - (parsed.tokenRemoval ? 1 : 0);
+  const actionError = (): string | null => {
+    if (reloadError !== null) {
+      const failed = t('connection.reloadFailed', { message: reloadError });
+      return recoveryNeeded ? `${t('connection.recoveryNeeded')} ${failed}` : failed;
+    }
+    if (recoveryNeeded) {
+      return t('connection.recoveryNeeded');
+    }
+    if (conflict) {
+      return t('connection.conflict');
+    }
+    return save.isError ? errorMessage(save.error) : null;
+  };
   const handleDiscard = (): void => {
-    if (save.isPending || reloading) {
+    if (save.isBusy() || reloading) {
       return;
     }
-    if (!conflict) {
-      save.reset();
+    if (!conflict && !recoveryNeeded) {
+      if (!save.reset()) {
+        return;
+      }
       setConfirmClear(false);
+      setReloadError(null);
       const next = baselineOf(view);
       setState({ baseline: next, draft: freshDraftOf(next, host) });
       setSuperseded(null);
       return;
     }
     setReloading(true);
+    setReloadError(null);
     void save
       .reloadLatest()
-      .then((latest) => {
-        if (latest !== undefined) {
-          save.reset();
-          setConfirmClear(false);
-          const next = baselineOf(latest);
-          setState({ baseline: next, draft: freshDraftOf(next, host) });
-          setSuperseded(view.revision);
+      .then((result) => {
+        if (!result.ok) {
+          setReloadError(errorMessage(result.error));
+          return;
         }
+        if (recoveryNeeded) {
+          save.clearRecovery();
+        } else if (!save.reset()) {
+          return;
+        }
+        setConfirmClear(false);
+        const next = baselineOf(result.view);
+        setState({ baseline: next, draft: freshDraftOf(next, host) });
+        setSuperseded(view.revision);
       })
       .finally(() => setReloading(false));
   };
@@ -202,7 +219,7 @@ export function ConnectionForm({
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (parsed.changeCount === 0 || parsed.invalid || save.isPending || reloading) {
+            if (parsed.changeCount === 0 || parsed.invalid || save.isBusy() || reloading || recoveryNeeded) {
               return;
             }
             if (parsed.tokenRemoval) {
@@ -213,7 +230,7 @@ export function ConnectionForm({
           }}
         >
           <fieldset
-            disabled={save.isPending || reloading}
+            disabled={save.isPending || reloading || recoveryNeeded}
             className={css({
               minWidth: '0',
               margin: '0',
@@ -238,9 +255,11 @@ export function ConnectionForm({
               draft={draft}
               errors={parsed.errors.token}
               entries={selectableEntries}
-              savePending={save.isPending}
+              savePending={save.isPending || recoveryNeeded}
+              refreshingEntries={keychain.isFetching}
               onTokenChange={(token) => updateDraft({ token })}
               onTokenRemoveChange={(tokenRemove) => updateDraft({ tokenRemove })}
+              onRefreshEntries={() => void keychain.refetch()}
             />
 
             <ConnectionBucketTimingSection
@@ -280,13 +299,15 @@ export function ConnectionForm({
           <FormActionBar
             status={status}
             statusId="connection-form-status"
-            error={conflict ? t('connection.conflict') : save.isError ? errorMessage(save.error) : null}
+            error={actionError()}
             submitLabel={t('connection.save')}
             submittingLabel={t('connection.saving')}
             submitting={save.isPending}
-            submitDisabled={parsed.changeCount === 0 || parsed.invalid || save.isPending || reloading}
-            discardLabel={t('connection.discard')}
-            discardDisabled={(!parsed.discardable && !save.isError) || save.isPending || reloading}
+            submitDisabled={parsed.changeCount === 0 || parsed.invalid || save.isPending || reloading || recoveryNeeded}
+            discardLabel={recoveryNeeded ? t('common.reload') : t('connection.discard')}
+            discardDisabled={
+              save.isPending || reloading || (!recoveryNeeded && !conflict && !parsed.discardable && !save.isError)
+            }
             onDiscard={handleDiscard}
           />
         </form>

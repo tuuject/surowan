@@ -11,6 +11,7 @@ export {
   colorScheme,
   connectionActionStatus,
   expect,
+  failNextConfigApply,
   GENERAL,
   join,
   language,

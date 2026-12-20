@@ -48,11 +48,13 @@ test('tools/search-settings', async ({ page, docLocale }) => {
   await page.getByLabel(labels.search.filtersLabel, { exact: true }).fill(seed.search.filter);
   // The save is an ordinary config apply; wait for its answer, then read the
   // same values back from the API before the shutter.
-  const write = page.waitForResponse(
-    (response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === '/api/search/config',
-  );
-  await page.getByRole('button', { name: labels.search.save, exact: true }).click();
-  expect((await write).ok()).toBe(true);
+  const [write] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === '/api/search/config',
+    ),
+    page.getByRole('button', { name: labels.search.save, exact: true }).click(),
+  ]);
+  expect(write.ok()).toBe(true);
   await expect(page.getByRole('button', { name: labels.search.save, exact: true })).toBeEnabled();
 
   const view = await apiJson<SearchView>(page, await adminUrl('/api/search/config'));

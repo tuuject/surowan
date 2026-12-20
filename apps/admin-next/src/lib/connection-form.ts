@@ -199,11 +199,14 @@ export function parseConnectionDraft(input: {
   let tokenError: TokenDraftError | undefined;
   let tokenRequest: SecretInput | null | undefined;
   const tokenRemoval = draft.tokenRemove && baseline.tokenConfigured;
+  const currentEntrySelected = namesCurrentEntry(draft.token, baseline.tokenSource);
+  const sendsEntryReference = draft.token.mode === 'entry' && (currentEntrySelected ? configError : true);
   if (draft.tokenRemove) {
     if (tokenRemoval) {
       tokenRequest = null;
     }
   } else if (
+    sendsEntryReference &&
     draft.token.mode === 'entry' &&
     draft.token.entry.length > 0 &&
     availableEntries !== undefined &&
@@ -214,7 +217,7 @@ export function parseConnectionDraft(input: {
     tokenError = 'nameInvalid';
   } else if (reservedTokenEntryName(draft.token)) {
     tokenError = 'nameReserved';
-  } else if (!namesCurrentEntry(draft.token, baseline.tokenSource) || configError) {
+  } else if (!currentEntrySelected || configError) {
     // Selecting the current entry is only a save request when retrying a configuration error.
     const value = secretValueOf(draft.token, host);
     if (value !== null) {
@@ -275,8 +278,7 @@ export function parseConnectionDraft(input: {
     (botMessagesChanged ? 1 : 0);
 
   const initialToken = initialSecretDraft(baseline.tokenSource, host);
-  const neutralCurrentEntry =
-    !draft.tokenRemove && namesCurrentEntry(draft.token, baseline.tokenSource) && !configError;
+  const neutralCurrentEntry = !draft.tokenRemove && currentEntrySelected && !configError;
   const tokenRawDirty = draft.tokenRemove || (!neutralCurrentEntry && !sameSecretDraft(draft.token, initialToken));
   const initialBucket = bucketDraftOf(baseline.bucketTiming);
   const bucketRawDirty = BUCKET_KEYS.some((key) => draft.bucketTiming[key] !== initialBucket[key]);

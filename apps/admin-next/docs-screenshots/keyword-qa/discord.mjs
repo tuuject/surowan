@@ -5,6 +5,7 @@ import {
   buttonGeometry,
   chipTexts,
   closeDialog,
+  connectionActionStatus,
   DISCORD_GENERAL,
   editableChips,
   expect,
@@ -64,13 +65,18 @@ export const flows = {
     await pause(page, 250);
     mark('global chips before save', await chipTexts(panel));
     takeWrites();
-    const globalSaved = patchResponse(page, 'discord');
-    await page.getByRole('button', { name: form.save, exact: true }).click();
-    assert.strictEqual((await globalSaved).status(), 200);
+    const globalSaved = await patchResponse(page, 'discord', () =>
+      page.getByRole('button', { name: form.save, exact: true }).click(),
+    );
+    assert.strictEqual(globalSaved.status(), 200);
+    await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
     await pause(page, 500);
     mark('discord global writes on save', takeWrites());
     mark('discord global toasts', await toasts(page));
-    mark('api after discord global save', await apiState(page));
+    const afterGlobalSave = await apiState(page);
+    mark('api after discord global save', afterGlobalSave);
+    assert.deepStrictEqual(afterGlobalSave.discordKeywords.saved, ['公告']);
+    assert.deepStrictEqual(afterGlobalSave.discordKeywords.active, ['公告']);
     await page.getByRole('region', { name: tg.triggerKeywordsTitle }).scrollIntoViewIfNeeded();
     await pause(page, 120);
     await still(page, flow, '2-global-saved');
@@ -78,9 +84,11 @@ export const flows = {
     await page.reload();
     await expect(page.getByRole('main')).toBeVisible();
     await settled(page);
+    await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
     await pause(page, 350);
     const panelReloaded = page.getByRole('region', { name: tg.triggerKeywordsTitle });
     mark('discord global chips after reload', await chipTexts(panelReloaded));
+    assert.deepStrictEqual(await chipTexts(panelReloaded), ['公告']);
     await panelReloaded.scrollIntoViewIfNeeded();
     await pause(page, 120);
     await still(page, flow, '3-global-reloaded');
@@ -239,9 +247,11 @@ export const flows = {
     }
     await pause(page, 200);
     takeWrites();
-    const globalCleared = patchResponse(page, 'discord');
-    await page.getByRole('button', { name: form.save, exact: true }).click();
-    assert.strictEqual((await globalCleared).status(), 200);
+    const globalCleared = await patchResponse(page, 'discord', () =>
+      page.getByRole('button', { name: form.save, exact: true }).click(),
+    );
+    assert.strictEqual(globalCleared.status(), 200);
+    await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
     await pause(page, 400);
     mark('discord global clear writes', takeWrites());
     mark('discord global clear toasts', await toasts(page));

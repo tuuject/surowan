@@ -103,13 +103,16 @@ export const flows = {
       draft: await input.inputValue(),
     });
     takeWrites();
-    const savedResponse = patchResponse(page, 'telegram');
-    await save.click();
-    assert.strictEqual((await savedResponse).status(), 200);
+    const savedResponse = await patchResponse(page, 'telegram', () => save.click());
+    assert.strictEqual(savedResponse.status(), 200);
+    await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
     await pause(page, 500);
     mark('writes on save', takeWrites());
     mark('toasts after save', await toasts(page));
-    mark('api after save', await apiState(page));
+    const afterSave = await apiState(page);
+    mark('api after save', afterSave);
+    assert.deepStrictEqual(afterSave.telegramKeywords.saved, ['Wake', 'UP']);
+    assert.deepStrictEqual(afterSave.telegramKeywords.active, ['Wake', 'UP']);
     mark('visible restart wording on page', await page.getByText(/需要重启|重启后生效/).count());
     mark('after save chips and draft', {
       chips: await chipTexts(panel),
@@ -189,11 +192,7 @@ export const flows = {
     assert.deepStrictEqual(await chipTexts(panel), ['Wake', 'UP', 'A草稿']);
 
     takeWrites();
-    const conflictResponsePromise = page.waitForResponse(
-      (candidate) => candidate.request().method() === 'PATCH' && new URL(candidate.url()).pathname === '/api/telegram',
-    );
-    await save.click();
-    const conflictResponse = await conflictResponsePromise;
+    const conflictResponse = await patchResponse(page, 'telegram', () => save.click());
     mark('conflict response status', conflictResponse.status());
     assert.strictEqual(conflictResponse.status(), 409);
     await pause(page, 650);
@@ -253,9 +252,11 @@ export const flows = {
     await pause(page, 250);
     mark('chips after clearing', await chipTexts(panel2));
     takeWrites();
-    const clearSaved = patchResponse(page, 'telegram');
-    await page.getByRole('button', { name: form.save, exact: true }).click();
-    assert.strictEqual((await clearSaved).status(), 200);
+    const clearSaved = await patchResponse(page, 'telegram', () =>
+      page.getByRole('button', { name: form.save, exact: true }).click(),
+    );
+    assert.strictEqual(clearSaved.status(), 200);
+    await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
     await pause(page, 500);
     mark('writes on clear save', takeWrites());
     mark('toasts after clear save', await toasts(page));
@@ -285,32 +286,47 @@ export const flows = {
     const gate = new Promise((resolve) => {
       release = resolve;
     });
+    let heldGets = 0;
     await page.route('**/api/telegram', async (route) => {
       if (route.request().method() === 'GET') {
+        heldGets += 1;
         await gate;
       }
       await route.continue();
     });
     try {
-      const slowConflictPromise = page.waitForResponse(
-        (candidate) =>
-          candidate.request().method() === 'PATCH' && new URL(candidate.url()).pathname === '/api/telegram',
-      );
-      await save.click();
-      const slowConflict = await slowConflictPromise;
+      const slowConflict = await patchResponse(page, 'telegram', () => save.click());
       assert.strictEqual(slowConflict.status(), 409);
       const slowAlert = page.getByRole('alert').filter({ hasText: form.conflict });
       await expect(slowAlert).toHaveText(form.conflict);
-      await pause(page, 250);
+      await expect.poll(() => heldGets).toBeGreaterThan(0);
+      await pause(page, 200);
+      const heldBeforeDiscard = heldGets;
       await discard.click();
-      await pause(page, 400);
+      await expect.poll(() => heldGets).toBeGreaterThan(heldBeforeDiscard);
+      await expect(discard).toBeDisabled();
+      await pause(page, 250);
       assert.deepStrictEqual(await chipTexts(panel), ['慢草稿']);
       await expect(slowAlert).toHaveText(form.conflict);
       release();
       await expect.poll(async () => await chipTexts(panel)).toEqual(['E保存']);
       await expect(slowAlert).toHaveCount(0);
+      await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
       await pause(page, 200);
       await still(page, flow, '12-slow-conflict-discarded');
+      // The discarded draft adopts the refreshed revision, so a following edit saves cleanly.
+      await input.fill('后续');
+      await input.press('Enter');
+      await pause(page, 200);
+      const afterReload = await patchResponse(page, 'telegram', () => save.click());
+      assert.strictEqual(afterReload.status(), 200);
+      assert.deepStrictEqual(afterReload.request().postDataJSON(), { trigger_keywords: ['E保存', '后续'] });
+      await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
+      const updated = await apiState(page);
+      assert.deepStrictEqual(updated.telegramKeywords.saved, ['E保存', '后续']);
+      assert.deepStrictEqual(updated.telegramKeywords.active, ['E保存', '后续']);
+      await pause(page, 200);
+      await still(page, flow, '13-revision-updated');
     } finally {
       release();
       await page.unroute('**/api/telegram');

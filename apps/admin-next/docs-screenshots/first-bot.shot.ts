@@ -62,11 +62,12 @@ test('first-bot/telegram-connected', async ({ page, docLocale }) => {
   await page.getByLabel(labels.telegram.tokenLabel, { exact: true }).fill('123456:DOCS-EXAMPLE-TOKEN');
   await page.locator('#telegram-token-name').fill('docs-telegram');
   await expect(page.getByRole('button', { name: labels.telegram.save, exact: true })).toBeEnabled();
-  const savedResponsePromise = page.waitForResponse(
-    (response) => response.request().method() === 'PATCH' && new URL(response.url()).pathname === '/api/telegram',
-  );
-  await page.getByRole('button', { name: labels.telegram.save, exact: true }).click();
-  const savedResponse = await savedResponsePromise;
+  const [savedResponse] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.request().method() === 'PATCH' && new URL(response.url()).pathname === '/api/telegram',
+    ),
+    page.getByRole('button', { name: labels.telegram.save, exact: true }).click(),
+  ]);
   expect(savedResponse.status()).toBe(200);
   const savedBody = (await savedResponse.json()) as TelegramView;
   expect(savedBody.token_source).toEqual({ kind: 'entry', name: 'docs-telegram' });
@@ -101,11 +102,12 @@ test('first-bot/telegram-token-empty', async ({ page, docLocale }) => {
   await page.getByRole('button', { name: labels.telegram.save, exact: true }).click();
   const confirm = page.getByRole('alertdialog');
   await expect(confirm).toBeVisible();
-  const clearedResponsePromise = page.waitForResponse(
-    (response) => response.request().method() === 'PATCH' && new URL(response.url()).pathname === '/api/telegram',
-  );
-  await confirm.getByRole('button', { name: labels.telegram.clearConfirm, exact: true }).click();
-  const clearedResponse = await clearedResponsePromise;
+  const [clearedResponse] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.request().method() === 'PATCH' && new URL(response.url()).pathname === '/api/telegram',
+    ),
+    confirm.getByRole('button', { name: labels.telegram.clearConfirm, exact: true }).click(),
+  ]);
   expect(clearedResponse.status()).toBe(200);
   const clearedBody = (await clearedResponse.json()) as TelegramView;
   expect(clearedBody.token_configured).toBe(false);

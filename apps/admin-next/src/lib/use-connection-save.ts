@@ -28,6 +28,10 @@ export interface CommittedConnection {
   readonly supersededRevision: string;
 }
 
+export type ReloadConnectionResult =
+  | { readonly ok: true; readonly view: TelegramView | DiscordView }
+  | { readonly ok: false; readonly error: unknown };
+
 interface SafeSaveVariables {
   readonly revision: string;
   readonly supersededRevision: string;
@@ -49,49 +53,73 @@ function isFileWrittenError(error: unknown): boolean {
   );
 }
 
+/** Keeps the original API error shape and carries the snapshot read after a committed write. */
+class FileWrittenSaveError extends ApiError {
+  readonly recovered: TelegramView | DiscordView | undefined;
+
+  constructor(error: ApiError, recovered: TelegramView | DiscordView | undefined) {
+    super(error.status, error.code, error.message, error.payload);
+    this.name = 'FileWrittenSaveError';
+    this.recovered = recovered;
+  }
+}
+
 /**
  * One save mutation for a whole connection page. It lives above the form so a
  * failed apply's message survives re-renders, and the request patch (which can
  * carry a plaintext token) travels through a ref rather than mutation variables;
- * the mutation cache only ever holds the revision metadata. A successful write
- * publishes the returned view, refreshes the derived views the page affects,
- * and announces the apply once.
+ * the mutation cache only ever holds the revision metadata. A committed-but-
+ * unapplied write reconciles its saved snapshot inside the mutation, keeping
+ * the form locked until the read-back settles. A successful write publishes the
+ * returned view, refreshes the derived views the page affects, and announces
+ * the apply once.
  */
 export function useConnectionSave(host: ChatHost) {
   const queryClient = useQueryClient();
   const write = useProviderWrite();
   const [saved, setSaved] = useState<SavedConnection | null>(null);
   const [committed, setCommitted] = useState<CommittedConnection | null>(null);
+  const [recoveryNeeded, setRecoveryNeeded] = useState(false);
   const pendingPatch = useRef<ConnectionPatch | null>(null);
+  const inFlight = useRef(false);
   const queryKey = host === 'telegram' ? telegramQuery.queryKey : discordQuery.queryKey;
 
-  const fetchLatest = async (): Promise<TelegramView | DiscordView | undefined> => {
+  /** Starts a dedicated GET; cancel any in-flight poll/refetch so an older snapshot cannot win. */
+  const fetchLatest = async (): Promise<ReloadConnectionResult> => {
+    await queryClient.cancelQueries({ queryKey, exact: true });
     try {
-      const fresh = await queryClient.fetchQuery<TelegramView | DiscordView>({
-        queryKey,
-        queryFn: () => (host === 'telegram' ? getTelegram() : getDiscord()),
-        staleTime: 0,
-      });
+      const fresh = host === 'telegram' ? await getTelegram() : await getDiscord();
       queryClient.setQueryData(queryKey, fresh);
-      return fresh;
-    } catch {
-      return undefined;
+      return { ok: true, view: fresh };
+    } catch (error) {
+      return { ok: false, error };
     }
   };
 
   const mutation = useMutation<ConnectionResult, Error, SafeSaveVariables>({
-    mutationFn: ({ revision }) => {
+    mutationFn: async ({ revision }) => {
       const patch = pendingPatch.current;
       pendingPatch.current = null;
       if (patch === null) {
-        return Promise.reject(new Error('Connection patch was not prepared'));
+        throw new Error('Connection patch was not prepared');
       }
-      return host === 'telegram' ? patchTelegram(patch, revision) : patchDiscord(patch, revision);
+      try {
+        return host === 'telegram' ? await patchTelegram(patch, revision) : await patchDiscord(patch, revision);
+      } catch (error) {
+        if (isFileWrittenError(error) && error instanceof ApiError) {
+          const recovery = await fetchLatest();
+          throw new FileWrittenSaveError(error, recovery.ok ? recovery.view : undefined);
+        }
+        throw error;
+      }
     },
     gcTime: 0,
+    networkMode: 'always',
+    retry: false,
     onSuccess: (result, variables) => {
       const view = stripApply(result);
       queryClient.setQueryData(queryKey, view);
+      setRecoveryNeeded(false);
       setSaved((previous) => ({
         id: (previous?.id ?? 0) + 1,
         view,
@@ -109,27 +137,65 @@ export function useConnectionSave(host: ChatHost) {
       // file, and a conflict needs the latest snapshot for "Discard changes".
       write.failed(error);
       void queryClient.invalidateQueries({ queryKey: keychainQuery.queryKey });
-      if (isFileWrittenError(error)) {
-        void fetchLatest().then((fresh) => {
-          if (fresh === undefined) {
-            return;
-          }
+      const fileWritten = error instanceof FileWrittenSaveError || isFileWrittenError(error);
+      if (fileWritten) {
+        void Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['warnings'] }),
+          queryClient.invalidateQueries({ queryKey: overviewQuery.queryKey }),
+        ]);
+      }
+      if (error instanceof FileWrittenSaveError) {
+        if (error.recovered === undefined) {
+          setRecoveryNeeded(true);
+        } else {
+          setRecoveryNeeded(false);
           setCommitted((previous) => ({
             id: (previous?.id ?? 0) + 1,
-            view: fresh,
+            view: error.recovered as TelegramView | DiscordView,
             supersededRevision: variables.revision,
           }));
-        });
+        }
       }
+    },
+    onSettled: () => {
+      inFlight.current = false;
     },
   });
 
-  const mutate = (input: ConnectionSaveInput, options?: Parameters<typeof mutation.mutate>[1]) => {
+  const mutate = (input: ConnectionSaveInput, options?: Parameters<typeof mutation.mutate>[1]): boolean => {
+    if (inFlight.current || mutation.isPending) {
+      return false;
+    }
+    inFlight.current = true;
     pendingPatch.current = input.patch;
-    return mutation.mutate({ revision: input.revision, supersededRevision: input.supersededRevision }, options);
+    mutation.mutate({ revision: input.revision, supersededRevision: input.supersededRevision }, options);
+    return true;
   };
 
-  return { ...mutation, mutate, saved, committed, reloadLatest: fetchLatest };
+  const reset = (): boolean => {
+    if (inFlight.current) {
+      return false;
+    }
+    mutation.reset();
+    return true;
+  };
+
+  const isBusy = (): boolean => inFlight.current || mutation.isPending;
+
+  // Do not expose `mutateAsync`: it would bypass the pending patch prepared by `mutate`.
+  const { mutateAsync: _mutateAsync, mutate: _rawMutate, reset: _rawReset, ...mutationState } = mutation;
+
+  return {
+    ...mutationState,
+    mutate,
+    reset,
+    isBusy,
+    saved,
+    committed,
+    recoveryNeeded,
+    clearRecovery: () => setRecoveryNeeded(false),
+    reloadLatest: fetchLatest,
+  };
 }
 
 export type ConnectionSave = ReturnType<typeof useConnectionSave>;

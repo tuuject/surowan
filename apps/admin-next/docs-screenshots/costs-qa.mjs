@@ -187,12 +187,16 @@ try {
         const pagination = list.locator('nav');
         const next = pagination.locator('> button').last();
         for (let index = 1; index < lastPage; index += 1) {
-          const response = page.waitForResponse((candidate) => {
-            const url = new URL(candidate.url());
-            return url.pathname === '/api/costs' && url.searchParams.get('offset') === String(index * firstPage.limit);
-          });
-          await next.click();
-          assert((await response).ok(), `cost page offset ${index * firstPage.limit} failed`);
+          const [response] = await Promise.all([
+            page.waitForResponse((candidate) => {
+              const url = new URL(candidate.url());
+              return (
+                url.pathname === '/api/costs' && url.searchParams.get('offset') === String(index * firstPage.limit)
+              );
+            }),
+            next.click(),
+          ]);
+          assert(response.ok(), `cost page offset ${index * firstPage.limit} failed`);
           await expect(pagination.locator('[aria-current="page"]')).toHaveText(String(index + 1));
           await expect(pagination).not.toHaveAttribute('aria-busy', 'true');
         }

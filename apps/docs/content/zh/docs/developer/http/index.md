@@ -232,7 +232,7 @@ API 自己从不返回 `502` 或 `504`，这样前面的反向代理就不会把
 - `applied` 是这次写入热更新的字段路径。
 - `restart_required` 是要重启才生效的字段，常因为早先的编辑而本来就不为空。
 - `outside_serve` 只在独立面板里非空，那里没有进程可应用。
-- 文件写了但应用失败时，状态是 `409`、`422`（或 `publish_incomplete` 的 `500`），消息以 `config.jsonc was updated but not applied:` 开头。改动已经在磁盘上，请重新加载并重新应用，而不是把旧请求体重发一次。
+- 文件写了但应用失败时，状态是 `409`、`422`（或 `publish_incomplete` 的 `500`），消息以 `config.jsonc was updated but not applied:` 开头。连接保存接口（`PUT`/`PATCH /api/telegram` 与 `/api/discord`）则返回 `file_written: true`，并使用存储中立前缀 `Connection settings were saved but not applied:`。改动已经在磁盘上，请重新加载并重新应用，而不是把旧请求体重发一次。
 
 `POST /api/config/apply` 重新读文件并应用可热更新的部分。`GET /api/config/status` 给出活动代次、两个哈希、`restart_required` 与上一次应用错误。`POST /api/restart` 只在部署声明了 supervisor 时存在。
 

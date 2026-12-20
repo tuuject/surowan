@@ -144,18 +144,19 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
     result: ConfigApplyResult,
     withSource: boolean,
     includeTokenPath = false,
+    persisted = true,
   ): Promise<Response> => {
     if (!result.ok) {
-      const message = !result.fileWritten
-        ? result.message
-        : result.code === 'publish_incomplete'
-          ? result.message
-          : `config.jsonc was updated but not applied: ${result.message}`;
+      const persistedFailure = result.fileWritten && persisted;
+      const message =
+        persistedFailure && result.code !== 'publish_incomplete'
+          ? `Connection settings were saved but not applied: ${result.message}`
+          : result.message;
       return json(
         {
           error: result.code,
           message: redact(secrets, message),
-          ...(result.fileWritten ? { file_written: true } : {}),
+          ...(persistedFailure ? { file_written: true } : {}),
         },
         CONFIG_WRITE_STATUS[result.code] ?? 409,
       );
@@ -242,7 +243,8 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
               revision,
               plan.retry ? { reconnect: section } : undefined,
             );
-      return await respondWithResult(reloader, result, withSource, plan.retry);
+      const persisted = plan.edits.length > 0 || hasSecretWrite(plan.secretsWrite);
+      return await respondWithResult(reloader, result, withSource, plan.retry, persisted);
     } catch (error) {
       return await keychainFailure(error);
     }
@@ -298,8 +300,11 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
       const hasSecretChanges = tokenPlan !== undefined && hasSecretWrite(tokenPlan.secretsWrite);
       const retry = tokenPlan?.retry === true;
       if (edits.length === 0 && !hasSecretChanges && !retry) {
-        // Every submitted value already matches the file, or the same entry
-        // was resubmitted on a healthy connection: neither write nor apply.
+        // A no-op still needs the locked revision check: another writer may
+        // have moved the file while the token plan read the keychain.
+        if (revision !== (await reloader.revision())) {
+          return conflictResponse();
+        }
         return json({
           ...(await viewOf(current, withSource)),
           apply: { applied: [], restart_required: reloader.status().restartRequired, outside_serve: [] },
@@ -314,7 +319,13 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
             retry ? { reconnect: section } : undefined,
           )
         : await reloader.writeAndApply(edits, revision);
-      return await respondWithResult(reloader, result, withSource, retry || hasSecretChanges);
+      return await respondWithResult(
+        reloader,
+        result,
+        withSource,
+        retry || hasSecretChanges,
+        edits.length > 0 || hasSecretChanges,
+      );
     } catch (error) {
       return await keychainFailure(error);
     }

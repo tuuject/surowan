@@ -330,4 +330,15 @@ describe('connection draft safety against polls', () => {
     expect(present.errors.token).toBeUndefined();
     expect(present.changes).toEqual({ token: { entry: 'deleted-entry' } });
   });
+
+  test('the current healthy entry is not validated against a stale keychain list', () => {
+    const current = { token: { mode: 'entry', entry: 'telegram' } } as const;
+    const stale = parse(current, false, baseline, ['other-entry']);
+    expect(stale.errors.token).toBeUndefined();
+    expect(stale.invalid).toBe(false);
+    expect(stale.changes).toEqual({});
+    // A retry after a configuration error does send the reference, so it is checked.
+    expect(parse(current, true, baseline, ['other-entry']).errors.token).toBe('entryMissing');
+    expect(parse(current, true, baseline, ['telegram']).errors.token).toBeUndefined();
+  });
 });

@@ -23,7 +23,7 @@ export const TELEGRAM_SPECS: readonly EndpointSpec[] = [
     revision: 'config',
     nullClearedBy: { token: 'telegram token clear' },
     summary:
-      'Save token, bucket timing, bot-message and trigger-keyword settings together, then attempt to hot-apply them; changing process_bot_messages stops running Telegram invocations',
+      'Save any combination of token, bucket timing, bot-message and trigger-keyword settings, then attempt to hot-apply them; applying a change to process_bot_messages stops running Telegram invocations',
   },
   {
     command: 'telegram bucket-timing',
@@ -97,7 +97,7 @@ export const DISCORD_SPECS: readonly EndpointSpec[] = [
     revision: 'config',
     nullClearedBy: { token: 'discord token clear' },
     summary:
-      'Save the Discord token, bucket timing, bot-message and trigger-keyword settings together, then attempt to hot-apply them; changing process_bot_messages stops running Discord invocations',
+      'Save any combination of Discord token, bucket timing, bot-message and trigger-keyword settings, then attempt to hot-apply them; applying a change to process_bot_messages stops running Discord invocations',
   },
   {
     command: 'discord bucket-timing',

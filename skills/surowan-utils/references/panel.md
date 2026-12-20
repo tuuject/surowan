@@ -156,4 +156,4 @@ printf '%s' "$NEW_PROMPT" | surowan-utils prompt save global --file - --json
 
 ## 报告
 
-写操作完成后报告：执行的命令、被改的字段与前后值、`apply` 结果（`applied`、`restart_required`、`outside_serve`）、复查命令的输出摘要，以及仍待人工处理的事项（例如需要重启才生效的字段）。失败时报告 stderr 的 `error`/`message`、退出码，并说明文件是否已写入（`config.jsonc was updated but not applied:` 前缀表示已写盘但未应用）。
+写操作完成后报告：执行的命令、被改的字段与前后值、`apply` 结果（`applied`、`restart_required`、`outside_serve`）、复查命令的输出摘要，以及仍待人工处理的事项（例如需要重启才生效的字段）。失败时报告 stderr 的 `error`/`message`、退出码，并说明文件是否已写入（`config.jsonc was updated but not applied:` 前缀表示已写盘但未应用；连接保存接口 `PATCH /api/telegram`、`PATCH /api/discord` 使用存储中立前缀 `Connection settings were saved but not applied:`）。

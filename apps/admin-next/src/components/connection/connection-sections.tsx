@@ -36,8 +36,10 @@ export function ConnectionTokenSection({
   errors,
   entries,
   savePending,
+  refreshingEntries,
   onTokenChange,
   onTokenRemoveChange,
+  onRefreshEntries,
 }: {
   readonly host: ChatHost;
   readonly baseline: ConnectionBaseline;
@@ -45,8 +47,10 @@ export function ConnectionTokenSection({
   readonly errors: ConnectionParse['errors']['token'];
   readonly entries: readonly string[];
   readonly savePending: boolean;
+  readonly refreshingEntries: boolean;
   readonly onTokenChange: (token: ConnectionDraft['token']) => void;
   readonly onTokenRemoveChange: (remove: boolean) => void;
+  readonly onRefreshEntries: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -103,23 +107,23 @@ export function ConnectionTokenSection({
                 disabled={savePending}
                 onChange={onTokenChange}
                 idPrefix={`${host}-token`}
-                nameError={
-                  errors === 'nameReserved' ? (
-                    <p role="alert" className={css({ textStyle: 'small', color: 'error-text' })}>
-                      {t('connection.token.nameReserved')}
-                    </p>
-                  ) : undefined
-                }
+                valueError={errors === 'invalidToken' ? t('connection.token.invalid') : undefined}
+                nameError={errors === 'nameReserved' ? t('connection.token.nameReserved') : undefined}
+                entryError={errors === 'entryMissing' ? t('connection.token.entryMissing') : undefined}
               />
-              {errors === 'invalidToken' ? (
-                <p role="alert" className={css({ margin: '0', textStyle: 'small', color: 'error-text' })}>
-                  {t('connection.token.invalid')}
-                </p>
-              ) : null}
               {errors === 'entryMissing' ? (
-                <p role="alert" className={css({ margin: '0', textStyle: 'small', color: 'error-text' })}>
-                  {t('connection.token.entryMissing')}
-                </p>
+                <div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    color="secondary"
+                    disabled={savePending || refreshingEntries}
+                    onClick={onRefreshEntries}
+                  >
+                    {t('common.reload')}
+                  </Button>
+                </div>
               ) : null}
             </>
           )}

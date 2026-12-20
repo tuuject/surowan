@@ -1,4 +1,5 @@
 /** The connection page: saving and clearing the token, every connection state, the bucket timing. */
+import { randomUUID } from 'node:crypto';
 import {
   connectionActionStatus,
   expect,
@@ -50,9 +51,8 @@ async function bucketTiming(page) {
   await still(page, 'bucket-timing', '5-discarded');
   await fill(['20', '90', '3']);
   takeWrites();
-  const saved = patchResponse(page, 'discord');
-  await save.click();
-  expect((await saved).status()).toBe(200);
+  const saved = await patchResponse(page, 'discord', () => save.click());
+  expect(saved.status()).toBe(200);
   await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
   await pause(page, 500);
   observe('writes after a valid save', takeWrites());
@@ -65,9 +65,8 @@ async function bucketTiming(page) {
   await still(page, 'bucket-timing', '7-reloaded');
   // Put the seeded timing back.
   await fill(['15', '60', '5']);
-  const restored = patchResponse(page, 'discord');
-  await save.click();
-  expect((await restored).status()).toBe(200);
+  const restored = await patchResponse(page, 'discord', () => save.click());
+  expect(restored.status()).toBe(200);
   await pause(page, 500);
   await still(page, 'bucket-timing', '8-restored');
 }
@@ -86,11 +85,15 @@ export const flows = {
       await token.fill('MTIzNDU2Nzg5MDEyMzQ1Njc4.Gabcde.not-a-real-token-value');
       await pause(page);
       await still(page, 'token', '2-filled');
-      const saved = patchResponse(page, 'discord');
-      await page.getByRole('button', { name: form.save, exact: true }).click();
-      const savedResponse = await saved;
+      const savedResponse = await patchResponse(page, 'discord', () =>
+        page.getByRole('button', { name: form.save, exact: true }).click(),
+      );
       expect(savedResponse.status()).toBe(200);
-      expect((await savedResponse.json()).token_configured).toBe(true);
+      const savedBody = await savedResponse.json();
+      expect(savedBody.token_configured).toBe(true);
+      expect(savedBody.token_source).toMatchObject({ kind: 'entry', name: expect.stringMatching(/^discord(?:-|$)/) });
+      expect(savedBody.token_source.name).not.toBe('e2e-discord');
+      await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
       await pause(page, 700);
       await still(page, 'token', '3-saved');
       // Clearing is a draft: the notice explains it, and saving opens the confirmation.
@@ -102,13 +105,14 @@ export const flows = {
       await expect(page.getByRole('alertdialog')).toBeVisible();
       await pause(page);
       await still(page, 'token', '5-clear-dialog');
-      const cleared = patchResponse(page, 'discord');
-      await page.getByRole('button', { name: copy.clearConfirm, exact: true }).click();
-      const clearedResponse = await cleared;
+      const clearedResponse = await patchResponse(page, 'discord', () =>
+        page.getByRole('button', { name: copy.clearConfirm, exact: true }).click(),
+      );
       expect(clearedResponse.status()).toBe(200);
       expect((await clearedResponse.json()).token_configured).toBe(false);
       await expect(page.getByRole('alertdialog')).toBeHidden();
       await expect(page.getByText(copy.tokenMissing, { exact: true })).toBeVisible();
+      await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
       await pause(page, 700);
       // Once there is no token, the clear action is not offered.
       await expect(page.getByRole('button', { name: copy.clear, exact: true })).toHaveCount(0);
@@ -154,22 +158,35 @@ export const flows = {
       await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
       const token = page.locator('#discord-token');
       const name = page.locator('#discord-token-name');
+      const max = page.getByLabel(text.pages.telegram.bucketFields.max.label);
       const save = page.getByRole('button', { name: form.save, exact: true });
       await still(page, 'token-edge', '1-start');
       // A valid custom entry name is a draft and must survive an unrelated revision poll.
       await name.fill('qa-custom-entry');
       const poll = page.waitForResponse(
-        (response) => response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/discord',
+        async (response) => {
+          if (
+            !response.ok() ||
+            response.request().method() !== 'GET' ||
+            new URL(response.url()).pathname !== '/api/discord'
+          ) {
+            return false;
+          }
+          const body = await response.json().catch(() => null);
+          return body?.bucket_timing?.saved?.bucket_max_seconds === 55;
+        },
         { timeout: 20_000 },
       );
-      const externalWrite = await panelCall(page, 'PUT', '/api/discord/bucket-timing', {
-        bucket_window_seconds: 15,
-        bucket_max_seconds: 55,
-        bucket_bump_seconds: 5,
-      });
+      const [externalWrite] = await Promise.all([
+        panelCall(page, 'PUT', '/api/discord/bucket-timing', {
+          bucket_window_seconds: 15,
+          bucket_max_seconds: 55,
+          bucket_bump_seconds: 5,
+        }),
+        poll,
+      ]);
       observe('external config write for poll', externalWrite);
       expect(externalWrite).toBe(200);
-      await poll;
       await pause(page, 300);
       observe('custom entry name after poll', await name.inputValue());
       expect(await name.inputValue()).toBe('qa-custom-entry');
@@ -178,6 +195,7 @@ export const flows = {
       await pause(page, 200);
       observe('entry name after discard', await name.inputValue());
       expect(await name.inputValue()).toBe('discord');
+      await expect(max).toHaveValue('55');
       takeWrites();
       // An empty field: nothing to save, and Enter must not send anything either.
       observe('save disabled with an empty field', await save.isDisabled());
@@ -204,11 +222,10 @@ export const flows = {
       await still(page, 'token-edge', '3-huge-token');
       // A long one the server takes.
       await token.fill('B'.repeat(1500));
-      const longSave = patchResponse(page, 'discord');
-      await save.click();
-      const longResponse = await longSave;
+      const longResponse = await patchResponse(page, 'discord', () => save.click());
       expect(longResponse.status()).toBe(200);
       expect((await longResponse.json()).token_configured).toBe(true);
+      await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
       await pause(page, 500);
       await still(page, 'token-edge', '4-long-token-saved');
       // Reuse a keychain entry instead of typing one.
@@ -218,11 +235,10 @@ export const flows = {
       observe('entries offered', await page.locator('#discord-token-entry option').allInnerTexts());
       await still(page, 'token-edge', '5-entry-mode');
       await page.locator('#discord-token-entry').selectOption('e2e-discord');
-      const entrySave = patchResponse(page, 'discord');
-      await save.click();
-      const entryResponse = await entrySave;
+      const entryResponse = await patchResponse(page, 'discord', () => save.click());
       expect(entryResponse.status()).toBe(200);
       expect((await entryResponse.json()).token_source).toEqual({ kind: 'entry', name: 'e2e-discord' });
+      await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
       await pause(page, 500);
       observe('source choice after saving an entry', await page.locator('#discord-token-source').inputValue());
       await still(page, 'token-edge', '6-entry-saved');
@@ -231,16 +247,17 @@ export const flows = {
       await page.getByRole('button', { name: copy.clear, exact: true }).click();
       await expect(page.getByText(form.token.removePlanned, { exact: true })).toBeVisible();
       await pause(page, 250);
-      observe('writes while removal is only a draft', takeWrites());
+      expect(takeWrites(), 'staging token removal must not write').toEqual([]);
       await save.click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
       await pause(page, 500);
-      const clearResponse = patchResponse(page, 'discord');
-      await page.getByRole('alertdialog').getByRole('button', { name: copy.clearConfirm, exact: true }).dblclick();
-      const cleared = await clearResponse;
+      const cleared = await patchResponse(page, 'discord', () =>
+        page.getByRole('alertdialog').getByRole('button', { name: copy.clearConfirm, exact: true }).dblclick(),
+      );
       expect(cleared.status()).toBe(200);
       expect((await cleared.json()).token_configured).toBe(false);
       await expect(page.getByText(copy.tokenMissing, { exact: true })).toBeVisible();
+      await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
       await pause(page, 500);
       const writes = takeWrites();
       observe('writes after a double click on the clear confirm', writes);
@@ -288,12 +305,11 @@ export const flows = {
       observe('save enabled with the entry in use selected', await save.isEnabled());
       expect(await save.isEnabled()).toBe(true);
       takeWrites();
-      const retry = patchResponse(page, 'discord');
-      await save.click();
-      const retryResponse = await retry;
+      const retryResponse = await patchResponse(page, 'discord', () => save.click());
       expect(retryResponse.status()).toBe(200);
       expect(retryResponse.request().postDataJSON()).toEqual({ token: { entry: 'e2e-discord' } });
       expect((await retryResponse.json()).apply.applied).toContain('discord.token');
+      await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
       await pause(page, 500);
       observe('writes after the retry', takeWrites());
       await still(page, 'intent-resave', '3-retried');
@@ -307,13 +323,18 @@ export const flows = {
       expect(await save.isEnabled()).toBe(false);
       await still(page, 'intent-resave', '4-connected');
     } finally {
-      await restoreSeededConnection(page);
+      try {
+        await restoreSeededConnection(page);
+      } finally {
+        await hook('discord-connection', { status: 'connected' });
+      }
     }
   },
 
   async 'mixed-save'(page) {
     const copy = text.pages.discord;
     const form = text.connection;
+    const entryName = `qa-mixed-${randomUUID()}`;
     await hook('discord-connection', { status: 'connected' });
     try {
       await page.goto('/discord');
@@ -322,36 +343,45 @@ export const flows = {
       const name = page.locator('#discord-token-name');
       const window = page.getByLabel(text.pages.telegram.bucketFields.window.label);
       await token.fill('MTIzNDU2Nzg5MDEyMzQ1Njc4.Gabcde.not-a-real-token-valuemixed');
-      await name.fill('qa-mixed-token');
+      await name.fill(entryName);
       await window.fill('20');
       await expect(page.getByRole('button', { name: form.save, exact: true })).toBeEnabled();
       takeWrites();
-      const saved = patchResponse(page, 'discord');
-      await page.getByRole('button', { name: form.save, exact: true }).click();
-      const response = await saved;
+      const response = await patchResponse(page, 'discord', () =>
+        page.getByRole('button', { name: form.save, exact: true }).click(),
+      );
       expect(response.status()).toBe(200);
       expect(response.request().postDataJSON()).toMatchObject({
-        token: { value: 'MTIzNDU2Nzg5MDEyMzQ1Njc4.Gabcde.not-a-real-token-valuemixed', name: 'qa-mixed-token' },
+        token: { value: 'MTIzNDU2Nzg5MDEyMzQ1Njc4.Gabcde.not-a-real-token-valuemixed', name: entryName },
         bucket_timing: { bucket_window_seconds: 20 },
       });
       const body = await response.json();
-      expect(body.token_source).toEqual({ kind: 'entry', name: 'qa-mixed-token' });
+      expect(body.token_source).toEqual({ kind: 'entry', name: entryName });
       expect(body.bucket_timing.saved.bucket_window_seconds).toBe(20);
-      const writes = takeWrites();
-      observe('mixed save writes', writes);
-      expect(writes).toEqual(['PATCH /api/discord']);
+      await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
       const readBack = await page.evaluate(async () => await (await fetch('/api/discord')).json());
       observe('mixed save read back', {
         token_source: readBack.token_source,
         bucket_timing: readBack.bucket_timing,
       });
-      expect(readBack.token_source).toEqual({ kind: 'entry', name: 'qa-mixed-token' });
+      expect(readBack.token_source).toEqual({ kind: 'entry', name: entryName });
       expect(readBack.bucket_timing.saved.bucket_window_seconds).toBe(20);
       expect(readBack.bucket_timing.active.bucket_window_seconds).toBe(20);
       await pause(page, 600);
       await still(page, 'mixed-save', '1-saved');
+      const writes = takeWrites();
+      observe('mixed save writes', writes);
+      expect(writes).toEqual(['PATCH /api/discord']);
     } finally {
-      await restoreSeededConnection(page);
+      try {
+        await restoreSeededConnection(page);
+      } finally {
+        const cleanup = await page.evaluate(
+          async (name) => (await fetch(`/api/keychain/${encodeURIComponent(name)}`, { method: 'DELETE' })).status,
+          entryName,
+        );
+        observe('mixed token entry cleanup', cleanup);
+      }
     }
   },
 
