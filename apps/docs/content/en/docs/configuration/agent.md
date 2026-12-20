@@ -43,7 +43,29 @@ All of these converge on the single send boundary `send`: ordinary assistant tex
 
 ## Conversation Context
 
-`system_prompt_file` points at the persona prompt, resolved against the configuration file's directory; omitting it means an empty prompt (the core protocol lives in code and does not depend on it). The file must still have content after HTML comments are stripped, otherwise loading fails. Six template variables are available: `{{ agent.nickname }}`, `{{ agent.provider }}`, `{{ agent.model }}`, `{{ vision.provider }}`, `{{ vision.model }}` and `{{ timezone }}`; an unknown expression rejects the configuration.
+`system_prompt_file` points at the persona prompt, resolved against the configuration file's directory; omitting it means an empty prompt (the core protocol lives in code and does not depend on it). The file must still have content after HTML comments are stripped, otherwise loading fails.
+
+The prompt is rendered with mustache syntax, with HTML escaping off and no partials. The available variables are:
+
+- `{{ agent.nickname }}` (falls back to `provider / model` when no nickname is set), `{{ agent.provider }}`, `{{ agent.model }}`
+- `{{ vision.provider }}`, `{{ vision.model }}`
+- `{{ timezone }}`
+- `{{ ctx.platform }}`: `telegram`, `discord` or `playground`; empty where there is no Chat (such as the Mouthpiece)
+- Section conditions (written `{{#ctx.is_telegram}}…{{/ctx.is_telegram}}`, or inverted with `{{^ctx.is_group}}…{{/ctx.is_group}}`): `ctx.is_telegram`, `ctx.is_discord`, `ctx.is_playground`, `ctx.is_private`, `ctx.is_group`; `ctx.is_group` is true for Telegram groups/supergroups, Discord channels and Playground rooms (Telegram channels do not count)
+- `{{ ctx.group_name }}`: the group or channel title when known and `ctx.is_group` is true, otherwise empty; the title is chosen by the group's admins and has line breaks and control characters collapsed to a single space, is trimmed, and is capped at 128 characters before it enters the prompt
+
+Section example:
+
+```markdown
+{{#ctx.is_group}}
+You are speaking in the group "{{ ctx.group_name }}".
+{{/ctx.is_group}}
+{{^ctx.is_private}}
+Use this voice only in public rooms.
+{{/ctx.is_private}}
+```
+
+An unknown variable name (including a section name) does not reject the configuration or a panel save: values render as empty text, a `{{#…}}` section skips its content and a `{{^…}}` section always includes it. The name appears as a standing warning on the Warnings page with its layer/Chat and name, and is also reported as a config warning (visible in `check-config`). Syntax errors such as unclosed tags, mismatched sections or section nesting deeper than 32 still reject the configuration and saves. `{{ ctx.group_name }}` changes when the group is renamed: the next run renders the prompt anew, so that Chat's retained conversation context is rebuilt once.
 
 `history_messages` (default `20`) caps how many earlier messages a new invocation freezes; batches attached to a running invocation carry no history.
 

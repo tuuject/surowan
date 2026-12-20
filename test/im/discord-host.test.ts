@@ -251,8 +251,10 @@ describe('discord conversation policy', () => {
 describe('discord connection warnings', () => {
   const config = {
     developer: { record_model_payloads: false, record_agent_thinking: false, agentation: false },
-    agent: { provider: 'p', model: 'm', thinking_level: 'low' },
+    agent: { provider: 'p', model: 'm', thinking_level: 'low', system_prompt: '' },
     vision: { provider: 'p', model: 'm' },
+    telegram: { chats: [] },
+    discord: { chats: [] },
   } as unknown as RawConfig;
   const now = new Date('2026-12-04T00:00:00.000Z');
   const registry = new ImConnectionRegistry(() => now);

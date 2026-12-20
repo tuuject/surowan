@@ -1,5 +1,6 @@
 import { Field as BaseField } from '@base-ui/react/field';
 import { markdown } from '@codemirror/lang-markdown';
+import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import type { Extension } from '@uiw/react-codemirror';
@@ -7,13 +8,28 @@ import CodeMirror from '@uiw/react-codemirror';
 import { type ComponentProps, type Ref, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { useTheme } from '@/components/themes/theme-provider';
 
+export interface MarkdownInsertOptions {
+  /**
+   * Separate mustache tags from adjacent literal `{` / `}` characters with a
+   * space so they cannot fuse into `{{{` / `}}}`. Only mustache template
+   * insertions opt in; other callers keep exact insertions.
+   */
+  readonly bracePadding?: boolean;
+}
+
 /** Imperative insertion into the editor; reached through `insertRef`. */
 export interface MarkdownInsertHandle {
   /**
    * Inserts text at the caret, replacing the selection. When the editor was
    * never focused (it has no caret yet), the text lands at the end instead.
    */
-  insertAtCursor(text: string): void;
+  insertAtCursor(text: string, options?: MarkdownInsertOptions): void;
+  /**
+   * Wraps the selection with `before` and `after`. With no selection, inserts
+   * both tags and leaves the caret between them. When the editor was never
+   * focused, the pair lands at the end with the caret between the tags.
+   */
+  wrapSelection(before: string, after: string, options?: MarkdownInsertOptions): void;
 }
 
 type MarkdownInputProps = Pick<
@@ -61,33 +77,88 @@ function MarkdownControl({
   const [touched, setTouched] = useState(false);
   // Field labels and descriptions must target the editable DOM, not its wrapper.
   useImperativeHandle<HTMLElement | null, HTMLElement | null>(ref, () => view?.contentDOM ?? null, [view]);
-  useImperativeHandle<MarkdownInsertHandle | null, MarkdownInsertHandle | null>(
-    insertRef,
-    () => ({
-      insertAtCursor: (text: string) => {
+  useImperativeHandle<MarkdownInsertHandle | null, MarkdownInsertHandle | null>(insertRef, () => {
+    const afterInsert = (target: EditorView): void => {
+      target.focus();
+      // A menu item focuses itself right after `onSelect` returns, so reassert
+      // focus on the next microtask to keep the caret in the editor.
+      queueMicrotask(() => target.focus());
+      setTouched(true);
+    };
+    // A literal `{` directly before or `}` directly after would fuse with a
+    // mustache tag (`{{{…` / `…}}}`), so separate the insertion point with a space.
+    const prefixAt = (target: EditorView, position: number, pad: boolean): string =>
+      pad && position > 0 && target.state.sliceDoc(position - 1, position) === '{' ? ' ' : '';
+    const suffixAt = (target: EditorView, position: number, pad: boolean): string =>
+      pad && position < target.state.doc.length && target.state.sliceDoc(position, position + 1) === '}' ? ' ' : '';
+    return {
+      insertAtCursor: (text: string, options?: MarkdownInsertOptions) => {
         if (view === null) {
           return;
         }
+        const pad = options?.bracePadding === true;
         // Scroll to the caret: an append to a long prompt lands below the editor's scroll viewport.
         if (touched || view.hasFocus) {
-          view.dispatch({ ...view.state.replaceSelection(text), scrollIntoView: true });
+          const { changes, selection } = view.state.changeByRange((range) => {
+            const insert = `${prefixAt(view, range.from, pad)}${text}${suffixAt(view, range.to, pad)}`;
+            return {
+              changes: { from: range.from, to: range.to, insert },
+              range: EditorSelection.cursor(range.from + insert.length),
+            };
+          });
+          view.dispatch({ changes, selection, scrollIntoView: true });
         } else {
           const end = view.state.doc.length;
+          const insert = `${prefixAt(view, end, pad)}${text}`;
           view.dispatch({
-            changes: { from: end, insert: text },
-            selection: { anchor: end + text.length },
+            changes: { from: end, insert },
+            selection: { anchor: end + insert.length },
             scrollIntoView: true,
           });
         }
-        view.focus();
-        // A menu item focuses itself right after `onSelect` returns, so reassert
-        // focus on the next microtask to keep the caret in the editor.
-        queueMicrotask(() => view.focus());
-        setTouched(true);
+        afterInsert(view);
       },
-    }),
-    [view, touched],
-  );
+      wrapSelection: (before: string, after: string, options?: MarkdownInsertOptions) => {
+        if (view === null) {
+          return;
+        }
+        const pad = options?.bracePadding === true;
+        if (touched || view.hasFocus) {
+          // Every selection range is wrapped in one transaction; a collapsed
+          // range gets the caret between its two tags.
+          const { changes, selection } = view.state.changeByRange((range) => {
+            const prefix = prefixAt(view, range.from, pad);
+            const suffix = suffixAt(view, range.to, pad);
+            const selected = view.state.sliceDoc(range.from, range.to);
+            // Also separate the inner boundaries: `}` at the start would fuse
+            // with the opener's `}}`, `{` at the end with the closer's `{{`.
+            const innerBefore = pad && selected.startsWith('}') ? ' ' : '';
+            const innerAfter = pad && selected.endsWith('{') ? ' ' : '';
+            const insert = `${prefix}${before}${innerBefore}${selected}${innerAfter}${after}${suffix}`;
+            return {
+              changes: { from: range.from, to: range.to, insert },
+              range: EditorSelection.cursor(
+                range.from === range.to
+                  ? range.from + prefix.length + before.length + innerBefore.length
+                  : range.from + insert.length,
+              ),
+            };
+          });
+          view.dispatch({ changes, selection, scrollIntoView: true });
+        } else {
+          const end = view.state.doc.length;
+          const prefix = prefixAt(view, end, pad);
+          const insert = `${prefix}${before}${after}`;
+          view.dispatch({
+            changes: { from: end, insert },
+            selection: { anchor: end + prefix.length + before.length },
+            scrollIntoView: true,
+          });
+        }
+        afterInsert(view);
+      },
+    };
+  }, [view, touched]);
   useEffect(() => {
     if (view === null || labelledBy === undefined) {
       return;

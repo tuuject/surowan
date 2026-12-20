@@ -4,10 +4,14 @@ import { type AgentPromptLayers, composeAgentPrompt } from '../../platform/agent
 import { configuredModel, type RawConfig } from '../../platform/config/index.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { hostPromptLayers, hostSkillIndex } from '../../platform/host-prompts.ts';
-import { parseHostKind, type HostKind } from '../../platform/im-host/identity.ts';
+import { hostKindFlags, parseHostKind, type HostKind } from '../../platform/im-host/identity.ts';
 import type { CompletionContext, DirectImage, VisibleSender } from '../../platform/invocation-context.ts';
 import { resolveInvocationPolicy, type InvocationPolicy } from '../../platform/invocation-policy.ts';
-import type { PromptTemplateModel, PromptTemplateValues } from '../../platform/prompt-template.ts';
+import type {
+  PromptTemplateContext,
+  PromptTemplateModel,
+  PromptTemplateValues,
+} from '../../platform/prompt/template.ts';
 import { renderSkillIndexPrompt, type SystemSkill } from '../../platform/system-resources.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { LongTaskService } from '../../store/long-tasks/index.ts';
@@ -19,6 +23,19 @@ import type { ContextHeader } from '../store/types.ts';
 import { MemoPadStore } from '../memo-pad/store.ts';
 import type { MemoStateUpdate } from '../memo-pad/index.ts';
 import { activeVisionModel } from '../../platform/config/resolve.ts';
+
+/** Group titles come from group admins: keep them single-line, bounded and inert. */
+const GROUP_NAME_MAX_CHARS = 128;
+function normalizeGroupName(title: string | null): string {
+  if (title === null) {
+    return '';
+  }
+  const normalized = title.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
+  const codePoints = [...normalized];
+  return (
+    codePoints.length <= GROUP_NAME_MAX_CHARS ? normalized : codePoints.slice(0, GROUP_NAME_MAX_CHARS).join('')
+  ).trimEnd();
+}
 
 /**
  * The batch of new room messages does not fit the remaining context budget.
@@ -38,6 +55,7 @@ interface InvocationIdentityRow {
   readonly host_chat_id: bigint | null;
   readonly message_thread_id: bigint;
   readonly chat_type: string;
+  readonly chat_title: string | null;
   readonly bucket_kind: 'realtime' | 'startup_catch_up';
   readonly bucket_id: bigint;
 }
@@ -52,6 +70,8 @@ export interface ContextIdentity {
   readonly hostKind: HostKind;
   readonly threadId: bigint;
   readonly chatType: string;
+  /** Stored `chats.title`; a group or channel title, absent for a private chat or before ingestion knows it. */
+  readonly chatTitle: string | null;
   readonly bucketKind: 'realtime' | 'startup_catch_up';
   readonly completion: CompletionContext | null;
   readonly timezone: string;
@@ -150,7 +170,7 @@ export class ContextBuilder {
     const identity = this.#store.orm
       .all<InvocationIdentityRow>(
         sql`SELECT i.conversation_id, c.id AS chat_id, c.host_kind, c.host_chat_id,
-                v.message_thread_id, c.type AS chat_type,
+                v.message_thread_id, c.type AS chat_type, c.title AS chat_title,
                 b.kind AS bucket_kind, b.id AS bucket_id
          FROM invocations i
          JOIN buckets b ON b.id = i.bucket_id
@@ -177,6 +197,7 @@ export class ContextBuilder {
       hostKind,
       threadId: identity.message_thread_id,
       chatType: identity.chat_type,
+      chatTitle: identity.chat_title,
       bucketKind: identity.bucket_kind,
       completion: new LongTaskService(this.#store.orm).getCompletion(invocationId, identity.bucket_id) ?? null,
       timezone: policy.timezone,
@@ -204,10 +225,23 @@ export class ContextBuilder {
   ): StablePrompt {
     const vision = activeVisionModel(config.vision);
     const nickname = configuredModel(config, agentModel.provider, agentModel.model)?.nickname;
+    const isPrivate = identity.chatType === 'private';
+    const isGroup =
+      identity.chatType === 'group' ||
+      identity.chatType === 'supergroup' ||
+      (hostExecutionProfile(identity.hostKind).chatSource === 'room' && identity.chatType !== 'private');
+    const ctx: PromptTemplateContext = {
+      platform: identity.hostKind,
+      ...hostKindFlags(identity.hostKind),
+      is_private: isPrivate,
+      is_group: isGroup,
+      group_name: isGroup ? normalizeGroupName(identity.chatTitle) : '',
+    };
     const templateValues: PromptTemplateValues = {
       agent: { ...agentModel, ...(nickname === undefined ? {} : { nickname }) },
       vision: { provider: vision?.provider ?? '', model: vision?.model ?? '' },
       timezone: identity.timezone,
+      ctx,
     };
     // The shared layers as this host reads them; Telegram and Playground read them untouched.
     const hostPrompts = hostPromptLayers(identity.hostKind);

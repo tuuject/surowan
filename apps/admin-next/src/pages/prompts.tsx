@@ -29,7 +29,7 @@ import { type Notice, type PromptDraft, sourceLabelKey, sourceTone } from '@/com
 import type { MarkdownInsertHandle } from '@/components/prompts/markdown-input';
 import { PromptEditor } from '@/components/prompts/prompt-editor';
 import { PromptScopeRail } from '@/components/prompts/prompt-scope-rail';
-import { TemplateVariableMenu } from '@/components/prompts/template-variable-menu';
+import { TemplateVariableMenu, insertTemplateVariable } from '@/components/prompts/template-variable-menu';
 import { ApiError } from '@/lib/api/core.ts';
 import type { PromptSaveResponse, PromptScopeRef, PromptVersionItem } from '@/lib/api/prompts.ts';
 import { cancelPromptRunning, failedPromptVersion, restorePromptVersion, savePrompt } from '@/lib/api/prompts.ts';
@@ -323,7 +323,7 @@ export default function PromptsPage(): ReactElement {
             action={
               <TemplateVariableMenu
                 disabled={fileQuery.isPending || fileQuery.isError || file === undefined}
-                onInsert={(token) => insertRef.current?.insertAtCursor(token)}
+                onInsert={(insertion) => insertTemplateVariable(insertRef.current, insertion)}
               />
             }
           >
@@ -342,11 +342,12 @@ export default function PromptsPage(): ReactElement {
               </Alert>
             ) : (
               <PromptEditor
-                // Remount when the applied version moves (save, restore, an
-                // external apply picked up on refetch): a restore can return the
-                // file to the hash the draft was pinned to, and only a fresh
-                // editor reliably re-seeds from the file view.
-                key={applied?.id ?? 'no-applied-version'}
+                // Remount when the applied version or file content moves (save,
+                // restore, a conflict refetch picking up a hand edit): a restore
+                // can return the file to the hash the draft was pinned to, and
+                // only a fresh editor reliably re-seeds from the file view.
+                // Ordinary typing only changes the local draft, not this hash.
+                key={`${applied?.id ?? 'no-applied-version'}:${file.content_hash}`}
                 file={file}
                 applied={applied}
                 notice={notice}

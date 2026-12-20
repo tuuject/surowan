@@ -3,7 +3,11 @@ import { join } from 'node:path';
 import { renderOperatorPrompt } from './agent-prompt.ts';
 import { configuredModel, type RawConfig } from './config/index.ts';
 import { activeVisionModel } from './config/resolve.ts';
-import type { PromptTemplateModel, PromptTemplateValues } from './prompt-template.ts';
+import {
+  EMPTY_PROMPT_TEMPLATE_CONTEXT,
+  type PromptTemplateModel,
+  type PromptTemplateValues,
+} from './prompt/template.ts';
 
 /**
  * Mouthpiece drafts: the operator states what they mean, optionally with the
@@ -47,6 +51,7 @@ export function composeMouthpiecePrompt(config: RawConfig, agentModel: PromptTem
     agent: { ...agentModel, ...(nickname === undefined ? {} : { nickname }) },
     vision: { provider: vision?.provider ?? '', model: vision?.model ?? '' },
     timezone: config.timezone,
+    ctx: EMPTY_PROMPT_TEMPLATE_CONTEXT,
   };
   const persona = renderOperatorPrompt(config.agent.system_prompt, values).trim();
   return persona.length === 0 ? MOUTHPIECE_PROMPT : `${MOUTHPIECE_PROMPT}\n\n${persona}`;

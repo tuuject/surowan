@@ -2,7 +2,7 @@ import { call, type Page } from './core.ts';
 
 export type WarningSeverity = 'warning' | 'critical';
 
-export type WarningCategory = 'developer' | 'models' | 'runtime' | 'security';
+export type WarningCategory = 'config' | 'developer' | 'models' | 'runtime' | 'security';
 
 export interface WarningBase {
   readonly kind: 'standing' | 'event';

@@ -41,7 +41,7 @@ import { unwiredImHost } from '../platform/im-host/index.ts';
 import { previewContext } from '../platform/invocation-context.ts';
 import { keychainPath, migrateKeychain } from '../platform/keychain.ts';
 import { renderOperatorPrompt } from '../platform/agent-prompt.ts';
-import type { PromptTemplateValues } from '../platform/prompt-template.ts';
+import { EMPTY_PROMPT_TEMPLATE_CONTEXT, type PromptTemplateValues } from '../platform/prompt/template.ts';
 import { buildModelRegistry, configuredAgentModels, modelsForChats } from '../platform/providers.ts';
 import { RuntimeConfigurationStore } from '../platform/runtime-config.ts';
 import { SecretStore } from '../platform/secrets.ts';
@@ -71,6 +71,7 @@ export function renderDoctorAgentPrompt(config: RawConfig): string {
     agent: { provider, model, ...(nickname === undefined ? {} : { nickname }) },
     vision: { provider: config.vision.provider ?? 'unconfigured', model: config.vision.model ?? 'unconfigured' },
     timezone: config.timezone,
+    ctx: EMPTY_PROMPT_TEMPLATE_CONTEXT,
   };
   return renderOperatorPrompt(config.agent.system_prompt, values);
 }

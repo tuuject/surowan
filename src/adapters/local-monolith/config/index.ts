@@ -4,8 +4,12 @@ import { dirname, resolve } from 'node:path';
 import { type ParseError, parse as parseJsonc, printParseErrorCode } from 'jsonc-parser';
 import { type FileConfig, type RawConfig, assembleRawConfig } from '../../../platform/config/index.ts';
 import type { PersistedConfig } from '../../../platform/config/write.ts';
-import { stripHtmlComments } from '../../../platform/prompt-markdown.ts';
-import { validatePromptTemplate } from '../../../platform/prompt-template.ts';
+import { stripHtmlComments } from '../../../platform/prompt/markdown.ts';
+import {
+  configuredPromptTemplateUnknownVariables,
+  promptTemplateUnknownVariableNotice,
+} from '../../../platform/config/prompt-template-warnings.ts';
+import { validatePromptTemplate } from '../../../platform/prompt/template.ts';
 import { validateFileConfig } from '../../../platform/config/validate.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
 
@@ -64,7 +68,14 @@ export async function loadConfig(path: string, options: LoadConfigOptions = {}):
   for (const file of promptFiles) {
     hash.update(`\u0000${file.content}`);
   }
-  return { config, fileConfig: validated, configPath, hash: hash.digest('hex'), warnings };
+  const templateWarnings = configuredPromptTemplateUnknownVariables(config).map(promptTemplateUnknownVariableNotice);
+  return {
+    config,
+    fileConfig: validated,
+    configPath,
+    hash: hash.digest('hex'),
+    warnings: [...warnings, ...templateWarnings],
+  };
 }
 
 interface PromptFile {

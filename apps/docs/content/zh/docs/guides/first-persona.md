@@ -32,7 +32,7 @@ description: 写一份简短的人格，在虚拟群聊里试几场，看出问�
 
 ![提示词页：全局人格已保存，版本与来源可见](__DOCS_BASE__/screenshots/first-persona/prompt-editor.zh-CN.light.png)
 
-人格可以使用几个模板变量：`{{ agent.nickname }}`（当前主模型在 Telegram 命令里的显示名）、`{{ agent.provider }}`、`{{ agent.model }}`、`{{ vision.provider }}`、`{{ vision.model }}`、`{{ timezone }}`。写错变量名会在保存时被拒绝。点编辑器右上角的 **插入变量**，可以把变量插入到光标处。
+人格用 mustache 语法渲染（关闭 HTML 转义，没有 partial），可以使用主模型、图片识别模型、时区变量，以及 `ctx.platform`、`ctx.group_name`（标题已知时有值）和布尔区块条件 `ctx.is_telegram`、`ctx.is_discord`、`ctx.is_playground`、`ctx.is_private`、`ctx.is_group`（写成 `{{#ctx.is_group}}…{{/ctx.is_group}}`）。写错变量名不会拒绝保存，只会渲染为空并在「警告」页提示；语法错误仍会拒绝保存。点编辑器右上角的 **插入变量**，可以把变量插入到光标处，区块变量会包裹选中文本，未选中时把光标放在首尾标签之间。
 
 ## 3. 一份可以照着改的草稿
 

@@ -226,6 +226,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       configStore: options.configStore,
       connections,
       ...(options.mcpServerStates === undefined ? {} : { mcpServerStates: options.mcpServerStates }),
+      ...(secrets === undefined ? {} : { secrets }),
     }),
     search: createSearchAdminRoutes({
       configReloader: reloader,

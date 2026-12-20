@@ -149,7 +149,7 @@ export async function startServeServices(session: ServeContext, environment: Ser
     enabled: imageService.core.config.hasValidConfig(),
   });
   if (loaded.warnings.length > 0) {
-    logEvent('config_warnings', { warnings: loaded.warnings.join(' | ') });
+    logEvent('config_warnings', { warnings: loaded.warnings.map((warning) => secrets.redact(warning)).join(' | ') });
   }
   const warnings = new WarningService(openedStore.orm);
   warnings.start({

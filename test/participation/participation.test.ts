@@ -249,6 +249,7 @@ describe('participation gate', () => {
         hostKind: 'telegram',
         threadId: 0n,
         chatType: 'supergroup',
+        chatTitle: null,
         bucketKind: 'realtime',
         completion: null,
         timezone: config.timezone,

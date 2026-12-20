@@ -3,6 +3,7 @@ import type { ImageContent, ModelThinkingLevel } from '@earendil-works/pi-ai';
 import type { KeyedSemaphore } from '../../platform/concurrency.ts';
 import type { RawConfig } from '../../platform/config/index.ts';
 import type { InvocationContext } from '../../platform/invocation-context.ts';
+import type { PromptTemplateContext } from '../../platform/prompt/template.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import type { SkillVisibilityTarget, SystemResources, SystemSkill } from '../../platform/system-resources.ts';
@@ -97,9 +98,10 @@ export interface ReplayPrompts {
   readonly global_prompt: string;
   readonly group_prompt: string;
   readonly template_values: {
-    readonly agent: { readonly provider: string; readonly model: string };
+    readonly agent: { readonly provider: string; readonly model: string; readonly nickname?: string };
     readonly vision: { readonly provider: string; readonly model: string };
     readonly timezone: string;
+    readonly ctx: PromptTemplateContext;
   };
   readonly core_read_only: true;
 }

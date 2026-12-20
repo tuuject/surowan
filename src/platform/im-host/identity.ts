@@ -3,6 +3,19 @@ export const HOST_KINDS = ['telegram', 'playground', 'discord'] as const;
 
 export type HostKind = (typeof HOST_KINDS)[number];
 
+/** The platform booleans prompt templates expose, so core code needs no host literals. */
+export function hostKindFlags(kind: HostKind): {
+  readonly is_telegram: boolean;
+  readonly is_discord: boolean;
+  readonly is_playground: boolean;
+} {
+  return {
+    is_telegram: kind === 'telegram',
+    is_discord: kind === 'discord',
+    is_playground: kind === 'playground',
+  };
+}
+
 /** Whether `value` is one of the host kinds this build serves. */
 export function isHostKind(value: unknown): value is HostKind {
   return (HOST_KINDS as readonly unknown[]).includes(value);

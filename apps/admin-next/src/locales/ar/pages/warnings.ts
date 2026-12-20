@@ -37,6 +37,11 @@ export const warnings: CompleteCatalog<typeof warningsEn> = {
   mcpDeprecatedAliases: 'ما يزال معيّنًا في: {{aliases}}',
   mcpUndescribedAliases: 'الخوادم: <aliases>{{aliases}}</aliases>',
   deprecatedConfigFields: 'ما يزال معيّنًا: {{fields}}',
+  unknownTemplateVariables: 'غير معروف: {{names}}',
+  templateVariablesGlobal: 'التوجيه العام',
+  templateVariablesChat: 'المحادثة <chat>{{chat}}</chat>',
+  templateVariableDiscordHint:
+    'عدّل ملف Markdown الذي يشير إليه instructions_file لهذه القناة على Discord؛ صفحة التوجيهات تحرّر التوجيه العام ومحادثات Telegram فقط.',
   mcpNextReconnect: 'المحاولة التالية <time>{{time}}</time>',
   lastFailedAt: 'آخر إخفاق: <time>{{time}}</time>',
   createdAt: 'أُنشئ <time>{{time}}</time>',
@@ -56,6 +61,7 @@ export const warnings: CompleteCatalog<typeof warningsEn> = {
     openDiscord: 'فتح إعدادات Discord',
     openHarness: 'فتح معاملات التشغيل',
     openApiKeys: 'فتح مفاتيح API',
+    openPrompts: 'فتح التوجيهات',
   },
   codes: {
     developer_payload_recording: {
@@ -130,6 +136,10 @@ export const warnings: CompleteCatalog<typeof warningsEn> = {
     api_key_invalid_permissions: {
       title: 'مفاتيح API بصلاحيات غير صالحة',
       body: 'مفتاح API واحد أو أكثر لديه صلاحيات غير صالحة ولا يمكنه تسجيل الدخول. احفظ وضعًا لكل منها في صفحة مفاتيح API.',
+    },
+    prompt_template_unknown_variable: {
+      title: 'قوالب التوجيه تستخدم متغيرات غير معروفة',
+      body: 'تُعرض أسماء المتغيرات غير المعروفة كنص فارغ. الاسم غير المعروف في قسم ⁦{{#…}}⁩ يتخطّى محتوى القسم، وفي قسم ⁦{{^…}}⁩ يتضمّن محتواه دائمًا. صحّح هذه التوجيهات أو أدرج متغيرًا صالحًا من قائمة المحرّر.',
     },
     config_fields_deprecated: {
       title: 'حقول إعدادات مهملة ما تزال مضبوطة',
