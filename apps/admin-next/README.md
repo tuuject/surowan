@@ -210,8 +210,16 @@ Models 页只给 Current models 摘要保留 Card，Provider 导航、Connection
 
 ### 设置类表单 `setting-row.tsx` 与 `form-action-bar.tsx`
 
-- 设置页是限宽 768px 的一栏，每组设置一张 `Panel`；控件用 Koi `Field` 包裹，即时
-  生效的开关用 `Switch`，保存后才生效的选择用 `Checkbox`。
+- 设置页通常是限宽 768px 的一栏，每组设置一张 `Panel`；Harness tuning、Telegram 与
+  Discord 这类长表单为 960px，带 `SectionNavigation` 分区目录与底部唯一的
+  `FormActionBar`，整页一次保存。控件用 Koi `Field` 包裹，即时生效的开关用
+  `Switch`，保存后才生效的选择用 `Checkbox`。
+- Telegram 与 Discord 页面（`src/pages/telegram.tsx`、`discord.tsx` +
+  `components/connection/connection-form.tsx`）共用同一张整页表单：草稿与 baseline
+  分开保存，轮询只在一个干净的页面上跟随新快照；有未保存改动时保留 baseline 的
+  `If-Match` 与草稿，409 `config_conflict` 在保存栏提示并由「放弃修改」载入最新值。
+  纯 diff/校验逻辑在 `src/lib/connection-form.ts`。清空 token 是草稿操作，保存时先经
+  现有确认弹窗才发送 `PATCH /api/<host>`。
 - `SettingRow({ label, description?, hint?, children })`：左侧标签与说明、右侧控件，
   `children` 拿到 `{ id, describedBy }` 接线。
 - `FormActionBar`：长表单底部的粘性保存条（玻璃底 + `float` 阴影）；`status` 常驻

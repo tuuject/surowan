@@ -45,11 +45,11 @@ test('tuning/bucket-timing', async ({ page, docLocale }) => {
   // The documented flow: raise the ceiling, extend per message, save.
   await maximum.fill('60');
   await extension.fill('5');
-  await expect(page.getByText(labels.telegram.bucketPending(2), { exact: true })).toBeVisible();
-  // The other cards on the page (Other bots) carry a save button of the same name.
-  await batches.getByRole('button', { name: labels.telegram.bucketSave, exact: true }).click();
-  await expect(page.getByText(labels.telegram.bucketUnchanged, { exact: true })).toBeVisible();
-  await expect(page.getByText(labels.telegram.bucketPending(2), { exact: true })).toHaveCount(0);
+  await expect(page.getByText(labels.telegram.pending(2), { exact: true })).toBeVisible();
+  // One save bar serves the whole page.
+  await page.getByRole('button', { name: labels.telegram.save, exact: true }).click();
+  await expect(page.getByText(labels.telegram.unchanged, { exact: true })).toBeVisible();
+  await expect(page.getByText(labels.telegram.pending(2), { exact: true })).toHaveCount(0);
 
   const view = await apiJson<TelegramView>(page, await adminUrl('/api/telegram'));
   const applied: BucketTiming = { bucket_window_seconds: 15, bucket_max_seconds: 60, bucket_bump_seconds: 5 };

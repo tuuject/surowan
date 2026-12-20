@@ -28,7 +28,7 @@ In the [Discord Developer Portal](https://discord.com/developers/applications):
 
 ## Save the token and connect
 
-On the panel's **Discord** page, paste the token into **New bot token** and choose **Save token**. The token goes into the Keychain and `config.jsonc` keeps only a `{ "jar": "entry-name" }` reference; the panel names the entry `discord` by default. It applies at once; no restart.
+On the panel's **Discord** page, paste the token into **New bot token** and choose **Save and apply** in the save bar at the bottom of the page. The page is one form covering the token, message batches, trigger keywords and the other-bots switch, with section markers for unsaved or invalid changes. Only changed fields are sent in one revision-checked request; **Discard changes** restores the file's values, and a conflict with an edit made elsewhere keeps the draft until you discard it and load the latest settings. The token goes into the Keychain and `config.jsonc` keeps only a `{ "jar": "entry-name" }` reference; the panel names the entry `discord` by default. It applies at once; no restart. Clearing the token is a draft step too: choose **Clear token**, then save and confirm the dialog.
 
 `token` is a SecretRef; a plain string is rejected. Tell three states apart:
 
@@ -115,7 +115,7 @@ Adding or removing a channel is a hot apply. Removal stops receiving that channe
 
 `active_windows`, `trigger_keywords` and `attention_window_seconds` in `discord.participation` and `discord.chats[].participation` are exactly Telegram's, with the same inheritance; see [Telegram configuration: participation](telegram.md#participation). There is one difference: Discord has no `/ask`, so there is no `ask_only`. Its counterpart is `at_only`.
 
-Keywords are likewise independent of the schedule: only `active_windows` (including `[]`), `attention_window_seconds` or the empty object turns the schedule gate on; a config with only `trigger_keywords` changes from the old trigger-only behaviour to unrestricted, so write `"active_windows": []` explicitly to wake only by @mentions, replies or keywords. Outside `at_only`, a keyword hit counts as a direct trigger and bypasses proactive sampling and the entry gate (Discord has no proactive sampling or entry gate, so it simply opens a batch as usual); in `at_only` mode keywords are inert. Panel entry: the **Trigger keywords** panel on the **Discord** page edits global keywords; *Edit active hours and keywords* on the **Channels** page edits a channel's keywords and lists inherited global keywords read-only, hiding the editor while keeping existing keywords in *Only @mentions* mode.
+Keywords are likewise independent of the schedule: only `active_windows` (including `[]`), `attention_window_seconds` or the empty object turns the schedule gate on; a config with only `trigger_keywords` changes from the old trigger-only behaviour to unrestricted, so write `"active_windows": []` explicitly to wake only by @mentions, replies or keywords. Outside `at_only`, a keyword hit counts as a direct trigger and bypasses proactive sampling and the entry gate (Discord has no proactive sampling or entry gate, so it simply opens a batch as usual); in `at_only` mode keywords are inert. Panel entry: the **Trigger keywords** section on the **Discord** page edits global keywords and is saved with the rest of the page; *Edit active hours and keywords* on the **Channels** page edits a channel's keywords and lists inherited global keywords read-only, hiding the editor while keeping existing keywords in *Only @mentions* mode.
 
 With `at_only` set to `true`, only a message that @-mentions the bot can open a batch:
 
@@ -169,7 +169,7 @@ Telegram's long polling does not let two processes share a token; the second get
 
 ## Other switches
 
-- `process_bot_messages` (required): whether messages from other bots and webhooks are processed. With `false` they are dropped outright; with `true` they are stored but can never create a batch, so two bots cannot wake each other. Hot field; the *Other bots* group on the panel's **Discord** page switches it directly. A change stops every running Discord invocation (Telegram is untouched): the batch it was answering gets no reply, and the next message starts a new run.
+- `process_bot_messages` (required): whether messages from other bots and webhooks are processed. With `false` they are dropped outright; with `true` they are stored but can never create a batch, so two bots cannot wake each other. Hot field; switch it in the *Other bots* section on the panel's **Discord** page and save the page together with any other changes. A change stops every running Discord invocation (Telegram is untouched): the batch it was answering gets no reply, and the next message starts a new run.
 - `mention_typing_enabled` (optional, default `true`): show "typing" right away when the bot is @-mentioned and the message enters a batch. Restart field.
 
 ## When changes take effect

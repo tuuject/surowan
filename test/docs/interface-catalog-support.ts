@@ -10,7 +10,7 @@ export const EN_PAGES = pagesByLocale.get('en') ?? new Map<string, string>();
 
 /** The rendered rows of one page: a body row starts with a method cell. */
 export function tableRows(page: string): readonly string[] {
-  return page.split('\n').filter((line) => /^\| (?:GET|POST|PUT|DELETE) \|/.test(line));
+  return page.split('\n').filter((line) => /^\| (?:GET|POST|PUT|PATCH|DELETE) \|/.test(line));
 }
 
 /** The route cell of a rendered row: the second `| … |` field. */

@@ -26,17 +26,11 @@ export const telegram: Catalog<typeof telegramEn> = {
   tokenMissing: 'Es ist kein Token konfiguriert.',
   sectionMissing: 'Noch keine Telegram-Einstellungen. Beim Speichern eines Tokens werden sie angelegt.',
   tokenLabel: 'Neues Bot-Token',
-  tokenPlaceholder: '123456:ABC-DEF…',
-  tokenHint: 'Das Token von @BotFather einfügen. Nach dem Speichern wird es nie wieder angezeigt.',
-  save: 'Token speichern',
-  saving: 'Wird gespeichert…',
-  saved: 'Telegram-Token gespeichert',
   clear: 'Token löschen',
   clearTitle: 'Das Telegram-Bot-Token löschen?',
   clearDescription:
     'Telegram stoppt und trennt die Verbindung. Die übrigen Telegram-Einstellungen bleiben erhalten. Das lässt sich nicht rückgängig machen.',
   clearConfirm: 'Token löschen',
-  cleared: 'Telegram-Token gelöscht',
   readFailed: 'Telegram-Einstellungen konnten nicht gelesen werden',
   bucketTitle: 'Nachrichtenpakete',
   bucketDescription: 'Speichern gilt ab dem nächsten Paket. Ein bereits sammelndes Paket behält seinen Takt.',
@@ -61,19 +55,11 @@ export const telegram: Catalog<typeof telegramEn> = {
     belowWindow: 'Muss mindestens der Mindestwartezeit entsprechen',
   },
   bucketRunning: 'Läuft: {{value}}',
-  bucketUnchanged: 'Keine ungespeicherten Änderungen',
-  bucketPending_one: '{{count}} ungespeicherte Änderung',
-  bucketPending_other: '{{count}} ungespeicherte Änderungen',
-  bucketInvalid: 'Vor dem Speichern die markierten Felder korrigieren.',
-  bucketSave: 'Speichern und anwenden',
-  bucketDiscard: 'Änderungen verwerfen',
   triggerKeywordsTitle: 'Auslöse-Schlüsselwörter',
   triggerKeywordsDescription:
     'Speichern gilt sofort. Schlüsselwörter passen auf Nachrichtentext oder Bildunterschrift, unabhängig von Groß-/Kleinschreibung. Chats im Modus „Nur /ask“ verwenden keine Schlüsselwörter.',
   triggerKeywordsDescriptionDiscord:
     'Speichern gilt sofort. Schlüsselwörter passen auf Nachrichtentext, unabhängig von Groß-/Kleinschreibung. Kanäle im Modus „Nur @-Erwähnungen“ verwenden keine Schlüsselwörter.',
-  triggerKeywordsConflict:
-    'Die Konfiguration wurde vor dem Speichern anderswo geändert. Wählen Sie „Änderungen verwerfen“, um die neuesten Schlüsselwörter zu laden, und bearbeiten Sie dann erneut.',
   triggerKeywordsLabel: 'Globale Auslöse-Schlüsselwörter',
   triggerKeywordsHelp:
     'Enter oder „Hinzufügen“ drücken; leere Einträge und groß-/kleinschreibungsunabhängige Dubletten werden ignoriert.',

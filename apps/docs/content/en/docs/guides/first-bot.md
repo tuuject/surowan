@@ -25,7 +25,7 @@ Open **Telegram**:
 
 1. In the **Bot Token** card, paste the token into **New Bot Token**.
 2. **Entry name** defaults to `telegram`; you may change it. The token goes into the Keychain, and `config.jsonc` only names the entry, never the value.
-3. Choose **Save token**. It applies immediately; no restart.
+3. Choose **Save and apply** in the save bar at the bottom of the page. It applies immediately; no restart. The page is one form: any other section you change is saved in the same request.
 
 Once saved, the **Connection** card shows **Status: Connected**, the bot's `@username` and numeric ID, and `Since` for when the connection was made. If the status is **Config error** with "Token rejected", the token was copied wrong or revoked; "This token is used by another process" means a second instance is polling the same bot — stop that one first.
 

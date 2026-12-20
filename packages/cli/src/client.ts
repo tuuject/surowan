@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { type KeyObject, createHash, randomBytes, sign } from 'node:crypto';
+import { createHash, type KeyObject, randomBytes, sign } from 'node:crypto';
 import { canonicalSignatureString, formatSignatureAuthorization } from '@surowan/admin-surface';
 import { CliError, usageError } from './errors.ts';
 
@@ -267,7 +267,7 @@ export class AdminClient {
    * `PUT /api/prompts/group?chat=…` select their target through it.
    */
   async request(
-    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,
     query: URLSearchParams | undefined,
     body: unknown,

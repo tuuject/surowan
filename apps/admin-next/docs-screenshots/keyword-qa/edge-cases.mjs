@@ -1,6 +1,5 @@
 /** Edge cases: 300-character keywords, 15 chips, phone widths, cancel discard and double-click save. */
 import {
-  TG_GROUP,
   apiState,
   assert,
   buttonGeometry,
@@ -16,6 +15,7 @@ import {
   pause,
   settled,
   still,
+  TG_GROUP,
   takeWrites,
   text,
   toasts,
@@ -25,6 +25,7 @@ export const flows = {
   async 'edge-cases'(page) {
     const tg = text.pages.telegram;
     const chats = text.pages.chats;
+    const form = text.connection;
     const flow = 'edge-cases';
 
     await page.goto('/telegram');
@@ -42,8 +43,14 @@ export const flows = {
     });
     const input = panel.getByPlaceholder(tg.triggerKeywordsPlaceholder);
     const add = panel.getByRole('button', { name: tg.triggerKeywordsAdd, exact: true });
-    const save = panel.getByRole('button', { name: tg.bucketSave, exact: true });
-    const discard = panel.getByRole('button', { name: tg.bucketDiscard, exact: true });
+    const save = page.getByRole('button', { name: form.save, exact: true });
+    const discard = page.getByRole('button', { name: form.discard, exact: true });
+    const actionStatus = () =>
+      page
+        .locator('form > div [role="status"]')
+        .last()
+        .innerText()
+        .catch(() => null);
     mark('telegram panel add button geometry', await buttonGeometry(add));
 
     // Only a pending input still enables discard and gets cleared by it.
@@ -54,11 +61,7 @@ export const flows = {
       draft: await input.inputValue(),
       discardEnabled: await discard.isEnabled(),
       saveEnabled: await save.isEnabled(),
-      status: await panel
-        .getByRole('status')
-        .last()
-        .innerText()
-        .catch(() => null),
+      status: await actionStatus(),
     });
     await panel.scrollIntoViewIfNeeded();
     await pause(page, 120);
@@ -105,7 +108,7 @@ export const flows = {
     await still(page, flow, '1-long-keyword');
 
     takeWrites();
-    await panel.getByRole('button', { name: tg.bucketSave, exact: true }).click();
+    await page.getByRole('button', { name: form.save, exact: true }).click();
     await pause(page, 750);
     mark('long keyword save writes', takeWrites());
     mark('long keyword save toasts', await toasts(page));
@@ -118,7 +121,7 @@ export const flows = {
 
     await editableChips(panel).first().getByRole('button').click();
     await pause(page, 200);
-    await panel.getByRole('button', { name: tg.bucketSave, exact: true }).click();
+    await page.getByRole('button', { name: form.save, exact: true }).click();
     await pause(page, 650);
 
     for (let index = 1; index <= 15; index += 1) {
@@ -152,7 +155,7 @@ export const flows = {
     await still(page, flow, '3-fifteen-keywords');
 
     takeWrites();
-    await panel.getByRole('button', { name: tg.bucketDiscard, exact: true }).click();
+    await page.getByRole('button', { name: form.discard, exact: true }).click();
     await pause(page, 350);
     mark('writes after discarding 15', takeWrites());
     mark('chips after discarding 15', await editableChips(panel).count());

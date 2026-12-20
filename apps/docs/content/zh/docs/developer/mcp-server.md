@@ -84,6 +84,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 | `surowan_mcp_server_describe` | `POST /api/mcp-servers/:alias/description-draft` | `paid` + `confirm` | 用 Tool Model 起草服务器描述，只返回草稿 |
 | `surowan_chat_mcp` | `PUT /api/chats/:id/mcp` | 写 | 按 Chat 绑定或收窄 MCP 服务器 |
 | `surowan_sticker_set_list` / `_add` / `_update` / `_remove` | `/api/sticker-sets` | 读 / 写 + `confirm` | 贴纸集别名、备注与索引状态 |
+| `surowan_telegram_update` / `surowan_discord_update` | `PATCH /api/telegram`、`PATCH /api/discord` | 写 | 一次原子保存 Token（仅新明文）、消息批次时间、触发关键词与其他机器人开关；`token: null` 必须走带确认的清除工具 |
 | `surowan_telegram_bucket_timing` | `PUT /api/telegram/bucket-timing` | 写 | 自适应消息批次时间（window/bump/max） |
 | `surowan_telegram_bot_messages` | `PUT /api/telegram/bot-messages` | 写 | 是否处理其他 Bot 的消息；值变化时中止运行中的 Telegram Invocation |
 | `surowan_discord_bot_messages` | `PUT /api/discord/bot-messages` | 写 | 是否处理其他 Bot 与 webhook 的消息；值变化时中止运行中的 Discord Invocation |

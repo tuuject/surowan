@@ -65,6 +65,10 @@ surowan-utils decision-gate update --set-json threshold=0.6 --set-json mode=shad
 # 单个 Chat 的覆盖：只接受 enabled/mode/threshold/history_messages/pending_messages/instructions
 surowan-utils chat decision-gate <telegram chat id> --set-json enabled=true --dry-run --json
 
+# 合并保存 Telegram / Discord 连接页的任意字段（一次原子写入，其他单项命令仍可用）
+surowan-utils telegram update --set-json 'bucket_timing={"bucket_bump_seconds":5}' --set-json process_bot_messages=true --dry-run --json
+surowan-utils discord update --set-json 'trigger_keywords=["surowan"]' --dry-run --json
+
 # 消息批次节拍：热应用，只影响之后新开的批次；null 删除可选字段
 surowan-utils telegram bucket-timing --set-json bucket_bump_seconds=5 --set-json bucket_max_seconds=60 --dry-run --json
 surowan-utils discord bucket-timing --set-json bucket_bump_seconds=5 --dry-run --json   # Discord 段的节拍，同样热应用

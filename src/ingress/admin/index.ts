@@ -16,8 +16,8 @@ import {
 import type { PayloadClearResult } from './developer.ts';
 import { closeServer, json, parseOriginHost, redact } from './http.ts';
 import { McpEndpoint } from './mcp/index.ts';
-import { AdminPasskeys } from './passkeys.ts';
 import type { AdminConfig, AdminServerOptions } from './options.ts';
+import { AdminPasskeys } from './passkeys.ts';
 import { type AdminRoutes, createAdminRoutes } from './routes/index.ts';
 
 export class AdminServer {
@@ -176,11 +176,17 @@ export class AdminServer {
       request.method !== 'GET' &&
       request.method !== 'POST' &&
       request.method !== 'PUT' &&
+      request.method !== 'PATCH' &&
       request.method !== 'DELETE'
     ) {
       return json({ error: 'method_not_allowed', message: 'Unsupported method' }, 405);
     }
-    if (request.method === 'POST' || request.method === 'PUT' || request.method === 'DELETE') {
+    if (
+      request.method === 'POST' ||
+      request.method === 'PUT' ||
+      request.method === 'PATCH' ||
+      request.method === 'DELETE'
+    ) {
       const origin = request.headers.get('origin');
       if (origin !== null) {
         const originHost = parseOriginHost(origin);

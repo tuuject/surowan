@@ -280,7 +280,8 @@ puts each before/after pair side by side under `<output>/compare/`.
 ## Local trigger keyword comparisons and QA recordings
 
 The per-Chat keyword editor (the participation dialog) and the global
-「触发关键词」 panels on the Telegram and Discord pages are checked against the
+「触发关键词」 sections of the unified Telegram and Discord connection forms (each
+page has one save bar covering all sections) are checked against the
 Discord-enabled docs fixture:
 
 ```sh

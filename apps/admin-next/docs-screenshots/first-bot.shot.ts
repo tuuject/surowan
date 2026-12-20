@@ -59,8 +59,9 @@ test('first-bot/telegram-connected', async ({ page, docLocale }) => {
   // The documented flow sets the token on this page. The value is a placeholder
   // that never leaves the fixture; the form must accept and persist it.
   await page.getByLabel(labels.telegram.tokenLabel, { exact: true }).fill('123456:DOCS-EXAMPLE-TOKEN');
+  await expect(page.getByRole('button', { name: labels.telegram.save, exact: true })).toBeEnabled();
   await page.getByRole('button', { name: labels.telegram.save, exact: true }).click();
-  await expect(page.locator('[data-koi-toast]').filter({ hasText: labels.telegram.saved })).toBeVisible();
+  await expect(page.locator('[data-koi-toast]').filter({ hasText: labels.common.applied })).toBeVisible();
   await expect(page.getByText(labels.telegram.tokenConfigured, { exact: true })).toBeVisible();
 
   // The fixture runs no connection manager, so the registry is moved by hand;
@@ -85,12 +86,15 @@ test('first-bot/telegram-token-empty', async ({ page, docLocale }) => {
   await page.goto(await adminUrl('/telegram'));
   await expect(page.getByText(labels.telegram.tokenConfigured, { exact: true })).toBeVisible();
 
-  // The real dialog deletes the keychain value and leaves the section in place.
+  // Clearing is a draft change first; the dialog appears when the whole form is saved.
   await page.getByRole('button', { name: labels.telegram.clear, exact: true }).click();
+  await expect(page.getByText(labels.telegram.removePlanned, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: labels.telegram.save, exact: true }).click();
   const confirm = page.getByRole('alertdialog');
   await expect(confirm).toBeVisible();
-  await confirm.getByRole('button', { name: labels.telegram.clear, exact: true }).click();
+  await confirm.getByRole('button', { name: labels.telegram.clearConfirm, exact: true }).click();
   await expect(confirm).toBeHidden();
+  await expect(page.locator('[data-koi-toast]').filter({ hasText: labels.common.applied })).toBeVisible();
   await expect(page.getByText(labels.telegram.tokenMissing, { exact: true })).toBeVisible();
   // The connection panel must show the reason the page is empty, not a stale status.
   await expect(page.getByText(labels.telegram.disabled, { exact: true })).toBeVisible();

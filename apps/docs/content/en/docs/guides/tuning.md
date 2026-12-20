@@ -103,7 +103,7 @@ Three fields decide how long a batch collects between its first message and the 
 
 The example above behaves like this: a lone message reaches the model after 5 seconds; while people keep talking, every message extends the wait to 8 seconds after itself, but never past 30 seconds from the first message, and anything later starts the next batch.
 
-![The Message batches group on the Telegram settings page, with the three timing fields and the save button](__DOCS_BASE__/screenshots/tuning/bucket-timing.en.light.png)
+![The Message batches section on the Telegram settings page, with the three timing fields and the page save bar](__DOCS_BASE__/screenshots/tuning/bucket-timing.en.light.png)
 
 Three rules are checked when you save:
 
@@ -111,7 +111,7 @@ Three rules are checked when you save:
 - `agent.context.idle_grace_seconds` is either 0 (long-lived invocations off) or at least `bucket_max_seconds`. Raising the maximum wait to 60 seconds therefore requires the idle grace to be 0 or at least 60.
 - `agent.context.max_wall_clock_seconds` must be larger than `idle_grace_seconds`.
 
-Saving them in the *Message batches* group of the **Telegram** page applies immediately; hand edits apply when you press *Apply config file* in **Settings**. Neither needs a restart. New timings only affect batches that start collecting afterwards — a batch already collecting keeps the timing it opened with.
+Change them in the *Message batches* section of the **Telegram** page and save with **Save and apply** at the bottom of the page (together with any other changes on that page); they apply immediately. Hand edits apply when you press *Apply config file* in **Settings**. Neither needs a restart. New timings only affect batches that start collecting afterwards — a batch already collecting keeps the timing it opened with.
 
 Only messages that could have triggered the bot extend a batch. Other bots, join/leave service messages and a sticker on its own (unless sticker triggering is enabled) join the batch without pushing it later.
 

@@ -1,6 +1,5 @@
 /** Telegram page global trigger-keyword panel flow: save, discard, case duplicates and a conflict. */
 import {
-  TG_GROUP,
   apiState,
   assert,
   buttonGeometry,
@@ -14,6 +13,7 @@ import {
   readonlyTags,
   settled,
   still,
+  TG_GROUP,
   takeWrites,
   text,
   toasts,
@@ -23,6 +23,7 @@ export const flows = {
   async 'tg-global-keywords'(page) {
     const tg = text.pages.telegram;
     const chats = text.pages.chats;
+    const form = text.connection;
     const flow = 'tg-global-keywords';
 
     await page.goto('/telegram');
@@ -33,8 +34,14 @@ export const flows = {
     await pause(page, 350);
     const input = panel.getByPlaceholder(tg.triggerKeywordsPlaceholder);
     const add = panel.getByRole('button', { name: tg.triggerKeywordsAdd, exact: true });
-    const save = panel.getByRole('button', { name: tg.bucketSave, exact: true });
-    const discard = panel.getByRole('button', { name: tg.bucketDiscard, exact: true });
+    const save = page.getByRole('button', { name: form.save, exact: true });
+    const discard = page.getByRole('button', { name: form.discard, exact: true });
+    const actionStatus = () =>
+      page
+        .locator('form > div [role="status"]')
+        .last()
+        .innerText()
+        .catch(() => null);
 
     mark('panel description', await panel.locator('p').first().innerText());
     mark('panel initial chips', await chipTexts(panel));
@@ -50,14 +57,7 @@ export const flows = {
     await add.click();
     await pause(page, 250);
     mark('chips after adding 发布 + 更新', await chipTexts(panel));
-    mark(
-      'status after adding',
-      await panel
-        .getByRole('status')
-        .last()
-        .innerText()
-        .catch(() => null),
-    );
+    mark('status after adding', await actionStatus());
     await panel.scrollIntoViewIfNeeded();
     await pause(page, 120);
     await still(page, flow, '2-added');
@@ -67,14 +67,7 @@ export const flows = {
     await pause(page, 350);
     mark('writes on discard', takeWrites());
     mark('chips after discard', await chipTexts(panel));
-    mark(
-      'status after discard',
-      await panel
-        .getByRole('status')
-        .last()
-        .innerText()
-        .catch(() => null),
-    );
+    mark('status after discard', await actionStatus());
     await panel.scrollIntoViewIfNeeded();
     await pause(page, 120);
     await still(page, flow, '3-discarded');
@@ -87,11 +80,7 @@ export const flows = {
       draft: await input.inputValue(),
       discardEnabled: await discard.isEnabled(),
       saveEnabled: await save.isEnabled(),
-      status: await panel
-        .getByRole('status')
-        .last()
-        .innerText()
-        .catch(() => null),
+      status: await actionStatus(),
     });
     await panel.scrollIntoViewIfNeeded();
     await pause(page, 120);
@@ -139,11 +128,7 @@ export const flows = {
       draft: await input.inputValue(),
       saveDisabled: await save.isDisabled(),
       discardEnabled: await discard.isEnabled(),
-      status: await panel
-        .getByRole('status')
-        .last()
-        .innerText()
-        .catch(() => null),
+      status: await actionStatus(),
     };
     mark('saved Wake with input wake', caseState);
     assert.strictEqual(caseState.saveDisabled, true);
@@ -206,16 +191,14 @@ export const flows = {
 
     takeWrites();
     const conflictResponsePromise = page.waitForResponse(
-      (candidate) =>
-        candidate.request().method() === 'PUT' &&
-        new URL(candidate.url()).pathname === '/api/telegram/trigger-keywords',
+      (candidate) => candidate.request().method() === 'PATCH' && new URL(candidate.url()).pathname === '/api/telegram',
     );
     await save.click();
     const conflictResponse = await conflictResponsePromise;
     mark('conflict response status', conflictResponse.status());
     assert.strictEqual(conflictResponse.status(), 409);
     await pause(page, 650);
-    const alerts = await panel.getByRole('alert').allInnerTexts();
+    const alerts = await page.locator('form [role="alert"]').allInnerTexts();
     mark('conflict alert', alerts);
     assert.ok(alerts.length > 0, 'expected a conflict alert');
     mark('chips after conflict (draft retained)', await chipTexts(panel));
@@ -235,7 +218,7 @@ export const flows = {
       writes: takeWrites(),
       chips: await chipTexts(panel),
       draft: await input.inputValue(),
-      alerts: await panel.getByRole('alert').allInnerTexts(),
+      alerts: await page.locator('form [role="alert"]').allInnerTexts(),
       saveDisabled: await save.isDisabled(),
       discardDisabled: await discard.isDisabled(),
     };
@@ -269,7 +252,7 @@ export const flows = {
     await pause(page, 250);
     mark('chips after clearing', await chipTexts(panel2));
     takeWrites();
-    await panel2.getByRole('button', { name: tg.bucketSave, exact: true }).click();
+    await page.getByRole('button', { name: form.save, exact: true }).click();
     await pause(page, 750);
     mark('writes on clear save', takeWrites());
     mark('toasts after clear save', await toasts(page));

@@ -1,11 +1,11 @@
 /** Discord global panel and seeded channel dialogue flows for trigger keywords. */
 import {
-  DISCORD_GENERAL,
   apiState,
   assert,
   buttonGeometry,
   chipTexts,
   closeDialog,
+  DISCORD_GENERAL,
   editableChips,
   expect,
   mark,
@@ -26,6 +26,7 @@ export const flows = {
     // The global panel reuses the Telegram page copy keys for both hosts.
     const tg = text.pages.telegram;
     const chats = text.pages.chats;
+    const form = text.connection;
     const flow = 'discord-keywords';
 
     await page.goto('/discord');
@@ -62,7 +63,7 @@ export const flows = {
     await pause(page, 250);
     mark('global chips before save', await chipTexts(panel));
     takeWrites();
-    await panel.getByRole('button', { name: tg.bucketSave, exact: true }).click();
+    await page.getByRole('button', { name: form.save, exact: true }).click();
     await pause(page, 750);
     mark('discord global writes on save', takeWrites());
     mark('discord global toasts', await toasts(page));
@@ -235,7 +236,7 @@ export const flows = {
     }
     await pause(page, 200);
     takeWrites();
-    await panelFinal.getByRole('button', { name: tg.bucketSave, exact: true }).click();
+    await page.getByRole('button', { name: form.save, exact: true }).click();
     await pause(page, 750);
     mark('discord global clear writes', takeWrites());
     mark('discord global clear toasts', await toasts(page));

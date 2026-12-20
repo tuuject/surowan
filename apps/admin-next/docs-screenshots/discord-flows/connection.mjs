@@ -1,17 +1,21 @@
 /** The connection page: saving and clearing the token, every connection state, the bucket timing. */
 import { expect, hook, observe, pause, restoreSeededConnection, still, takeWrites, text, toasts } from './kit.mjs';
 
+const appliedToast = (page) =>
+  page.locator('[data-koi-toast]').filter({ hasText: text.models.models.feedback.applied });
+
 /** Letters, 301, a ceiling below the window, discard, a valid save and a reload. */
 async function bucketTiming(page) {
   const copy = text.pages.telegram;
+  const form = text.connection;
   await hook('discord-connection', { status: 'connected' });
   await page.goto('/discord');
   await expect(page.getByRole('heading', { name: text.pages.discord.title })).toBeVisible();
   const window = page.getByLabel(copy.bucketFields.window.label);
   const max = page.getByLabel(copy.bucketFields.max.label);
   const bump = page.getByLabel(copy.bucketFields.bump.label);
-  const save = page.getByRole('button', { name: copy.bucketSave, exact: true });
-  const discard = page.getByRole('button', { name: copy.bucketDiscard, exact: true });
+  const save = page.getByRole('button', { name: form.save, exact: true });
+  const discard = page.getByRole('button', { name: form.discard, exact: true });
   await window.scrollIntoViewIfNeeded();
   await pause(page);
   await still(page, 'bucket-timing', '1-start');
@@ -56,6 +60,7 @@ async function bucketTiming(page) {
 export const flows = {
   async token(page) {
     const copy = text.pages.discord;
+    const form = text.connection;
     await hook('discord-connection', { status: 'connected' });
     await page.goto('/discord');
     await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
@@ -65,20 +70,25 @@ export const flows = {
     await token.fill('MTIzNDU2Nzg5MDEyMzQ1Njc4.Gabcde.not-a-real-token-value');
     await pause(page);
     await still(page, 'token', '2-filled');
-    await page.getByRole('button', { name: copy.save, exact: true }).click();
-    await expect(page.getByText(copy.saved)).toBeVisible();
+    await page.getByRole('button', { name: form.save, exact: true }).click();
+    await expect(appliedToast(page)).toBeVisible();
     await pause(page, 1200);
     await still(page, 'token', '3-saved');
+    // Clearing is a draft: the notice explains it, and saving opens the confirmation.
     await page.getByRole('button', { name: copy.clear, exact: true }).click();
+    await expect(page.getByText(form.token.removePlanned, { exact: true })).toBeVisible();
+    await pause(page);
+    await still(page, 'token', '4-clear-draft');
+    await page.getByRole('button', { name: form.save, exact: true }).click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
     await pause(page);
-    await still(page, 'token', '4-clear-dialog');
+    await still(page, 'token', '5-clear-dialog');
     await page.getByRole('button', { name: copy.clearConfirm, exact: true }).click();
-    await expect(page.getByText(copy.cleared)).toBeVisible();
+    await expect(appliedToast(page)).toBeVisible();
     await pause(page, 1200);
-    await still(page, 'token', '5-cleared');
-    // Clearing twice is fine: the clear button is disabled once there is no token.
-    await expect(page.getByRole('button', { name: copy.clear, exact: true })).toBeDisabled();
+    await still(page, 'token', '6-cleared');
+    // Once there is no token, the clear action is not offered.
+    await expect(page.getByRole('button', { name: copy.clear, exact: true })).toHaveCount(0);
     await restoreSeededConnection(page);
   },
 
@@ -111,12 +121,13 @@ export const flows = {
 
   async 'token-edge'(page) {
     const copy = text.pages.discord;
+    const form = text.connection;
     await hook('discord-connection', { status: 'connected' });
     await page.goto('/discord');
     await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
     const token = page.locator('#discord-token');
     const name = page.locator('#discord-token-name');
-    const save = page.getByRole('button', { name: copy.save, exact: true });
+    const save = page.getByRole('button', { name: form.save, exact: true });
     await still(page, 'token-edge', '1-start');
     // An empty field: nothing to save, and Enter must not send anything either.
     observe('save disabled with an empty field', await save.isDisabled());
@@ -129,22 +140,20 @@ export const flows = {
     await token.fill('MTIzNDU2Nzg5MDEy.Gabcde.not-a-real-token');
     await pause(page);
     observe('save disabled with an invalid entry name', await save.isDisabled());
-    await save.click();
-    await pause(page, 900);
-    observe('toasts after saving with an invalid entry name', await toasts(page));
+    observe('invalid entry name alert', await page.getByRole('alert').allInnerTexts());
     await still(page, 'token-edge', '2-bad-name');
     // A token far past any real one.
     await name.fill('discord');
-    // Past the 4096 characters the token check allows, inside the 8 KiB body the server reads at all.
+    // Past the 4096 characters the token check allows.
     await token.fill('A'.repeat(4200));
-    await save.click();
-    await pause(page, 900);
-    observe('toasts after a 4200 character token', await toasts(page));
+    await pause(page);
+    observe('save disabled after a 4200 character token', await save.isDisabled());
+    observe('long token alert', await page.getByRole('alert').allInnerTexts());
     await still(page, 'token-edge', '3-huge-token');
     // A long one the server takes.
     await token.fill('B'.repeat(1500));
     await save.click();
-    await expect(page.getByText(copy.saved)).toBeVisible();
+    await expect(appliedToast(page)).toBeVisible();
     await pause(page, 1000);
     await still(page, 'token-edge', '4-long-token-saved');
     // Reuse a keychain entry instead of typing one.
@@ -155,17 +164,19 @@ export const flows = {
     await still(page, 'token-edge', '5-entry-mode');
     await page.locator('#discord-token-entry').selectOption('e2e-discord');
     await save.click();
-    await expect(page.getByText(copy.saved)).toBeVisible();
+    await expect(appliedToast(page)).toBeVisible();
     await pause(page, 1000);
     observe('source choice after saving an entry', await page.locator('#discord-token-source').inputValue());
     await still(page, 'token-edge', '6-entry-saved');
-    // Clear it with a double click on the confirm button.
-    takeWrites();
+    // Clear it: the draft notice, the action bar save, the dialog, and a double click on confirm.
     await page.getByRole('button', { name: copy.clear, exact: true }).click();
+    await expect(page.getByText(form.token.removePlanned, { exact: true })).toBeVisible();
+    takeWrites();
+    await save.click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
     await pause(page, 500);
     await page.getByRole('alertdialog').getByRole('button', { name: copy.clearConfirm, exact: true }).dblclick();
-    await pause(page, 600);
+    await pause(page, 800);
     observe('writes after a double click on the clear confirm', takeWrites());
     observe('toasts after a double click on the clear confirm', await toasts(page));
     await still(page, 'token-edge', '7-clear-twice');
@@ -180,6 +191,7 @@ export const flows = {
    */
   async 'intent-resave'(page) {
     const copy = text.pages.discord;
+    const form = text.connection;
     await hook('discord-connection', { status: 'connected' });
     await page.goto('/discord');
     await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
@@ -188,11 +200,9 @@ export const flows = {
     await page.goto('/discord');
     await expect(page.getByRole('heading', { name: copy.title })).toBeVisible();
     await pause(page, 900);
+    const save = page.getByRole('button', { name: form.save, exact: true });
     observe('token description', await page.getByText(copy.tokenConfigured).count());
-    observe(
-      'save disabled right after the guide says to save again',
-      await page.getByRole('button', { name: copy.save, exact: true }).isDisabled(),
-    );
+    observe('save disabled right after the guide says to save again', await save.isDisabled());
     observe('form offers', await page.locator('#discord-token-source option').allInnerTexts());
     await still(page, 'intent-resave', '1-guide');
     await page.locator('#discord-token-source').selectOption('entry');
@@ -204,11 +214,10 @@ export const flows = {
     await still(page, 'intent-resave', '2-entry-mode');
     // The entry in use is the retry: the guide says "save again", and the save is enabled for exactly
     // that while the connection is a configuration error.
-    const save = page.getByRole('button', { name: copy.save, exact: true });
     observe('save enabled with the entry in use selected', await save.isEnabled());
     takeWrites();
     await save.click();
-    await expect(page.getByText(copy.saved)).toBeVisible();
+    await expect(appliedToast(page)).toBeVisible();
     await pause(page, 900);
     observe('writes after the retry', takeWrites());
     await still(page, 'intent-resave', '3-retried');

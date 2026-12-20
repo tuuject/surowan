@@ -13,7 +13,7 @@
  * shape, so the CLI never invents a second, drifting copy of a schema.
  */
 
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
  * Where the `If-Match` value comes from when the caller does not pin one.

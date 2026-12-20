@@ -84,6 +84,7 @@ Tool annotations are derived from the route: `readOnlyHint` only on reads, `dest
 | `surowan_mcp_server_describe` | `POST /api/mcp-servers/:alias/description-draft` | `paid` + `confirm` | Drafts a server description with the Tool Model; returns the draft only |
 | `surowan_chat_mcp` | `PUT /api/chats/:id/mcp` | write | Bind or narrow MCP servers per chat |
 | `surowan_sticker_set_list` / `_add` / `_update` / `_remove` | `/api/sticker-sets` | read / write + `confirm` | Sticker-set alias, note and index state |
+| `surowan_telegram_update` / `surowan_discord_update` | `PATCH /api/telegram`, `PATCH /api/discord` | write | Atomic combined save of token (new plaintext only), bucket timing, trigger keywords and other-bots switch; `null` token must use the confirmed clear tool |
 | `surowan_telegram_bucket_timing` | `PUT /api/telegram/bucket-timing` | write | Adaptive message-batch timing (window, bump, max) |
 | `surowan_telegram_bot_messages` | `PUT /api/telegram/bot-messages` | write | Whether other bots' messages are processed; a change stops running Telegram invocations |
 | `surowan_discord_bot_messages` | `PUT /api/discord/bot-messages` | write | Whether other bots' and webhooks' messages are processed; a change stops running Discord invocations |

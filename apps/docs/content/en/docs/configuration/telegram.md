@@ -19,6 +19,8 @@ This page explains cross-field constraints and semantics. The task of connecting
 
 `token` is a hot field: rotating the keychain entry or switching to another SecretRef makes the connection manager follow it on the next apply.
 
+Panel: the **Telegram** page is one form covering the token, message batches, trigger keywords and other-bots switch, with section markers and a single **Save and apply** bar at the bottom. Only changed fields are written in one revision-checked request; **Discard changes** restores the file's values, and a conflict with an edit made elsewhere keeps the draft until you discard it and load the latest settings. Clearing the token is a draft step: choose **Clear token**, then save and confirm the dialog.
+
 ## Batch timing
 
 The bot does not answer message by message. A message that can open a batch starts a short collection window, and the whole batch is handed to the model when it closes. All three fields are integer seconds in 0–300:
@@ -81,7 +83,7 @@ When the panel or API adds keywords (or another non-gating field) to an original
 
 Inheritance: a chat that writes `active_windows` replaces the global list wholesale, `trigger_keywords` are appended to the global list, and the window length overrides the global one. Private chats are unaffected; configuring `participation` on a positive Chat ID is rejected by `check-config`.
 
-Panel: the **Trigger keywords** panel on the **Telegram** page (the **Discord** page has its own) edits the global `participation.trigger_keywords`, showing saved and running values and applying hot; **Chats** → *More actions* → *Edit active hours and keywords* edits this Chat's keywords and lists inherited global keywords read-only. In *Only /ask* mode (Discord's *Only @mentions*) the keyword editor is hidden and saving keeps existing keywords unchanged.
+Panel: the **Trigger keywords** section on the **Telegram** page (the **Discord** page has its own) edits the global `participation.trigger_keywords`, showing saved and running values, applying hot, and saving with the rest of the page; **Chats** → *More actions* → *Edit active hours and keywords* edits this Chat's keywords and lists inherited global keywords read-only. In *Only /ask* mode (Discord's *Only @mentions*) the keyword editor is hidden and saving keeps existing keywords unchanged.
 
 ## Proactive replies
 
@@ -181,7 +183,7 @@ Which model consolidates is decided by `tool_model` (which inherits the global a
 
 ## Other switches
 
-- `process_bot_messages` (required): whether other bots' messages are processed. With `false` they only keep update audit rows; with `true` they are stored but can never open a batch, so two bots cannot wake each other. Hot field; the *Other bots* group on the panel's **Telegram** page switches it directly. A change stops every running Telegram invocation: the batch it was answering gets no reply, and the next message starts a new run.
+- `process_bot_messages` (required): whether other bots' messages are processed. With `false` they only keep update audit rows; with `true` they are stored but can never open a batch, so two bots cannot wake each other. Hot field; switch it in the *Other bots* section on the panel's **Telegram** page and save the page together with any other changes. A change stops every running Telegram invocation: the batch it was answering gets no reply, and the next message starts a new run.
 - `sticker_trigger_enabled` (optional, default `false`): whether a lone sticker can open a batch. Restart field.
 - `mention_typing_enabled` (optional, default `true`): show "typing" immediately when the bot is mentioned and the message enters a batch. Restart field.
 

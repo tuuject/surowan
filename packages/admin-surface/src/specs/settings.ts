@@ -16,6 +16,16 @@ export const TELEGRAM_SPECS: readonly EndpointSpec[] = [
       'Show the live connection status, whether a token is configured, and the saved and running bucket timing, bot-message and trigger-keyword settings',
   },
   {
+    command: 'telegram update',
+    method: 'PATCH',
+    path: 'telegram',
+    body: true,
+    revision: 'config',
+    nullClearedBy: { token: 'telegram token clear' },
+    summary:
+      'Save and hot-apply any combination of token, bucket timing, bot-message and trigger-keyword settings in one atomic write',
+  },
+  {
     command: 'telegram bucket-timing',
     method: 'PUT',
     path: 'telegram/bucket-timing',
@@ -78,6 +88,16 @@ export const DISCORD_SPECS: readonly EndpointSpec[] = [
     path: 'discord',
     summary:
       'Show the live Discord connection status, whether a token is configured, and the saved and running bucket timing, bot-message and trigger-keyword settings',
+  },
+  {
+    command: 'discord update',
+    method: 'PATCH',
+    path: 'discord',
+    body: true,
+    revision: 'config',
+    nullClearedBy: { token: 'discord token clear' },
+    summary:
+      'Save and hot-apply any combination of Discord token, bucket timing, bot-message and trigger-keyword settings in one atomic write',
   },
   {
     command: 'discord bucket-timing',
