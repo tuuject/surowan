@@ -37,7 +37,7 @@ export interface ConnectionDraft {
   readonly processBotMessages: boolean;
 }
 
-export type TokenDraftError = 'nameInvalid' | 'invalidToken';
+export type TokenDraftError = 'nameInvalid' | 'nameReserved' | 'invalidToken' | 'entryMissing';
 export type BucketTimingDraftError = 'integer' | 'range' | 'belowWindow';
 
 export interface ConnectionParse {
@@ -50,7 +50,6 @@ export interface ConnectionParse {
   readonly invalid: boolean;
   /** The draft asks to clear the token; the page confirms before submitting. */
   readonly tokenRemoval: boolean;
-  readonly effectiveKeywords: readonly string[];
   readonly discardable: boolean;
   /** True when a poll may replace baseline and draft without losing user input. */
   readonly adoptable: boolean;
@@ -168,6 +167,13 @@ function secretInputInvalid(value: SecretInput): boolean {
   return text.length === 0 || text.length > 4_096 || /\s/u.test(text) || /\p{Cc}/u.test(text);
 }
 
+const RESERVED_TOKEN_ENTRY_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** Entry names the server refuses because they are keys of every object. */
+export function reservedTokenEntryName(draft: SecretDraft): boolean {
+  return draft.mode === 'new' && RESERVED_TOKEN_ENTRY_NAMES.has(draft.name);
+}
+
 /**
  * Splits one page's draft into the PATCH body and the per-section flags. Only
  * valid differences from the baseline enter the body; invalid inputs still
@@ -179,8 +185,10 @@ export function parseConnectionDraft(input: {
   readonly draft: ConnectionDraft;
   /** Whether the live connection is stopped by a configuration error (token retry). */
   readonly configError: boolean;
+  /** Loaded keychain entry names; `undefined` until the list has been read. */
+  readonly availableEntries?: readonly string[];
 }): ConnectionParse {
-  const { host, baseline, draft, configError } = input;
+  const { host, baseline, draft, configError, availableEntries } = input;
   const changes: {
     token?: SecretInput | null;
     bucket_timing?: BucketTimingUpdate;
@@ -195,22 +203,19 @@ export function parseConnectionDraft(input: {
     if (tokenRemoval) {
       tokenRequest = null;
     }
+  } else if (
+    draft.token.mode === 'entry' &&
+    draft.token.entry.length > 0 &&
+    availableEntries !== undefined &&
+    !availableEntries.includes(draft.token.entry)
+  ) {
+    tokenError = 'entryMissing';
   } else if (secretNameInvalid(draft.token)) {
     tokenError = 'nameInvalid';
-  } else if (namesCurrentEntry(draft.token, baseline.tokenSource)) {
-    // Naming the entry in use is normally no change; on a configuration error
-    // it is the explicit retry the connection manager waits for.
-    if (configError) {
-      const value = secretValueOf(draft.token, host);
-      if (value !== null) {
-        if (secretInputInvalid(value)) {
-          tokenError = 'invalidToken';
-        } else {
-          tokenRequest = value;
-        }
-      }
-    }
-  } else {
+  } else if (reservedTokenEntryName(draft.token)) {
+    tokenError = 'nameReserved';
+  } else if (!namesCurrentEntry(draft.token, baseline.tokenSource) || configError) {
+    // Selecting the current entry is only a save request when retrying a configuration error.
     const value = secretValueOf(draft.token, host);
     if (value !== null) {
       if (secretInputInvalid(value)) {
@@ -279,6 +284,7 @@ export function parseConnectionDraft(input: {
     draft.keywordInput !== '' || !sameKeywordList(draft.triggerKeywords, baseline.triggerKeywords);
   const botRawDirty = draft.processBotMessages !== baseline.processBotMessages;
 
+  const rawDirty = tokenRawDirty || bucketRawDirty || keywordRawDirty || botRawDirty;
   return {
     changes,
     changeCount,
@@ -288,9 +294,8 @@ export function parseConnectionDraft(input: {
     },
     invalid,
     tokenRemoval,
-    effectiveKeywords,
-    discardable: tokenRawDirty || bucketRawDirty || keywordRawDirty || botRawDirty || invalid,
-    adoptable: changeCount === 0 && !invalid && draft.keywordInput.trim() === '',
+    discardable: rawDirty || invalid,
+    adoptable: !(rawDirty || invalid),
     sections: {
       token: { changed: tokenChanged, invalid: tokenInvalid },
       bucketTiming: { changed: bucketChanged, invalid: bucketInvalid },

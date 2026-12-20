@@ -8,6 +8,7 @@ import {
   connectionSnapshotUpdate,
   freshDraftOf,
   parseConnectionDraft,
+  reservedTokenEntryName,
 } from './connection-form.ts';
 
 const baseline: ConnectionBaseline = {
@@ -24,12 +25,18 @@ function draft(edits: Partial<ConnectionDraft> = {}): ConnectionDraft {
   return { ...freshDraftOf(baseline, 'telegram'), ...edits };
 }
 
-function parse(edits: Partial<ConnectionDraft> = {}, configError = false, base: ConnectionBaseline = baseline) {
+function parse(
+  edits: Partial<ConnectionDraft> = {},
+  configError = false,
+  base: ConnectionBaseline = baseline,
+  availableEntries?: readonly string[],
+) {
   return parseConnectionDraft({
     host: 'telegram',
     baseline: base,
     draft: draft(edits),
     configError,
+    ...(availableEntries === undefined ? {} : { availableEntries }),
   });
 }
 
@@ -242,7 +249,7 @@ describe('connection draft validation and patch body', () => {
     expect(duplicate.discardable).toBe(true);
     expect(duplicate.adoptable).toBe(false);
     expect(parse({ triggerKeywords: [] }).changes).toEqual({ trigger_keywords: [] });
-    expect(parse({ keywordInput: '   ' }).adoptable).toBe(true);
+    expect(parse({ keywordInput: '   ' }).adoptable).toBe(false);
   });
 
   test('bot messages switch and combined sections produce one patch body with a count per item', () => {
@@ -267,5 +274,60 @@ describe('connection draft validation and patch body', () => {
       botMessages: { changed: true, invalid: false },
     });
     expect(combined.adoptable).toBe(false);
+  });
+});
+
+describe('connection draft safety against polls', () => {
+  test('raw edits that are not saveable still block adopting a polled revision', () => {
+    const cases = [
+      parse({ token: { mode: 'new', value: '', name: 'custom-entry' } }),
+      parse({ token: { mode: 'entry', entry: '' } }),
+      parse({ bucketTiming: { bucket_window_seconds: '15 ', bucket_max_seconds: '', bucket_bump_seconds: '0' } }),
+      parse({ keywordInput: '   ' }),
+    ];
+    for (const parsed of cases) {
+      expect(parsed.changeCount).toBe(0);
+      expect(parsed.invalid).toBe(false);
+      expect(parsed.discardable).toBe(true);
+      expect(parsed.adoptable).toBe(false);
+    }
+    const nameOnly = parse({ token: { mode: 'new', value: '', name: 'custom-entry' } });
+    const next: ConnectionBaseline = { ...baseline, revision: 'r1' };
+    expect(
+      connectionSnapshotUpdate({
+        incoming: next,
+        baseline,
+        superseded: null,
+        clean: nameOnly.adoptable,
+      }),
+    ).toEqual({ adopt: false, superseded: null });
+  });
+
+  test('reserved entry names are flagged like the server and never enter the patch', () => {
+    for (const name of ['__proto__', 'constructor', 'prototype']) {
+      const draftToken = { mode: 'new', value: 'fresh-token', name } as const;
+      expect(reservedTokenEntryName(draftToken)).toBe(true);
+      const parsed = parse({ token: draftToken });
+      expect(parsed.errors.token).toBe('nameReserved');
+      expect(parsed.invalid).toBe(true);
+      expect(parsed.changes).toEqual({});
+      expect(parsed.sections.token).toEqual({ changed: false, invalid: true });
+    }
+    expect(reservedTokenEntryName({ mode: 'new', value: 'fresh-token', name: 'custom' })).toBe(false);
+  });
+
+  test('a selected keychain entry deleted after selection is invalid when the list is loaded', () => {
+    const selected = parse({ token: { mode: 'entry', entry: 'deleted-entry' } }, false, baseline, ['telegram']);
+    expect(selected.errors.token).toBe('entryMissing');
+    expect(selected.invalid).toBe(true);
+    expect(selected.changes).toEqual({});
+    expect(selected.sections.token).toEqual({ changed: false, invalid: true });
+    expect(parse({ token: { mode: 'entry', entry: 'deleted-entry' } }).errors.token).toBeUndefined();
+    const present = parse({ token: { mode: 'entry', entry: 'deleted-entry' } }, false, baseline, [
+      'telegram',
+      'deleted-entry',
+    ]);
+    expect(present.errors.token).toBeUndefined();
+    expect(present.changes).toEqual({ token: { entry: 'deleted-entry' } });
   });
 });

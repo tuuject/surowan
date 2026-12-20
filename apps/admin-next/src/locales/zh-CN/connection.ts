@@ -18,6 +18,10 @@ export const connection: typeof connectionEn = {
   token: {
     removePlanned: '保存后会将 Token 移除。',
     undoRemove: '撤销移除',
-    invalid: 'Token 不能为空，也不能包含空白或换行（最多 4096 个字符）。',
+    clearWithChanges_one: '将移除 Token，并保存其余 {{count}} 项改动。',
+    clearWithChanges_other: '将移除 Token，并保存其余 {{count}} 项改动。',
+    invalid: 'Token 不能为空，也不能包含空白或控制字符（最多 4096 个字符）。',
+    nameReserved: '条目名不能使用 __proto__、constructor 或 prototype。',
+    entryMissing: '选中的钥匙链条目已不存在，请选择其他条目或输入新的 Token。',
   },
 };

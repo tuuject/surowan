@@ -10,6 +10,7 @@ import {
   expect,
   mark,
   openParticipation,
+  patchResponse,
   pause,
   readonlyTags,
   settled,
@@ -63,8 +64,10 @@ export const flows = {
     await pause(page, 250);
     mark('global chips before save', await chipTexts(panel));
     takeWrites();
+    const globalSaved = patchResponse(page, 'discord');
     await page.getByRole('button', { name: form.save, exact: true }).click();
-    await pause(page, 750);
+    assert.strictEqual((await globalSaved).status(), 200);
+    await pause(page, 500);
     mark('discord global writes on save', takeWrites());
     mark('discord global toasts', await toasts(page));
     mark('api after discord global save', await apiState(page));
@@ -236,11 +239,16 @@ export const flows = {
     }
     await pause(page, 200);
     takeWrites();
+    const globalCleared = patchResponse(page, 'discord');
     await page.getByRole('button', { name: form.save, exact: true }).click();
-    await pause(page, 750);
+    assert.strictEqual((await globalCleared).status(), 200);
+    await pause(page, 400);
     mark('discord global clear writes', takeWrites());
     mark('discord global clear toasts', await toasts(page));
-    mark('api after clearing discord global', await apiState(page));
+    const afterClear = await apiState(page);
+    mark('api after clearing discord global', afterClear);
+    assert.deepStrictEqual(afterClear.discordKeywords.saved, []);
+    assert.deepStrictEqual(afterClear.discordKeywords.active, []);
     await panelFinal.scrollIntoViewIfNeeded();
     await pause(page, 120);
     await still(page, flow, '13-global-cleared');

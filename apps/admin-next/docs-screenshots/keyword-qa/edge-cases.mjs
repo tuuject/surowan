@@ -6,12 +6,14 @@ import {
   chipLayout,
   chipTexts,
   closeDialog,
+  connectionActionStatus,
   editableChips,
   expect,
   locatorRect,
   mark,
   openParticipation,
   pageMetrics,
+  patchResponse,
   pause,
   settled,
   still,
@@ -45,12 +47,7 @@ export const flows = {
     const add = panel.getByRole('button', { name: tg.triggerKeywordsAdd, exact: true });
     const save = page.getByRole('button', { name: form.save, exact: true });
     const discard = page.getByRole('button', { name: form.discard, exact: true });
-    const actionStatus = () =>
-      page
-        .locator('form > div [role="status"]')
-        .last()
-        .innerText()
-        .catch(() => null);
+    const actionStatus = () => connectionActionStatus(page).innerText();
     mark('telegram panel add button geometry', await buttonGeometry(add));
 
     // Only a pending input still enables discard and gets cleared by it.
@@ -108,8 +105,10 @@ export const flows = {
     await still(page, flow, '1-long-keyword');
 
     takeWrites();
+    const longSaved = patchResponse(page, 'telegram');
     await page.getByRole('button', { name: form.save, exact: true }).click();
-    await pause(page, 750);
+    assert.strictEqual((await longSaved).status(), 200);
+    await pause(page, 500);
     mark('long keyword save writes', takeWrites());
     mark('long keyword save toasts', await toasts(page));
     const longApi = await apiState(page);
@@ -121,8 +120,10 @@ export const flows = {
 
     await editableChips(panel).first().getByRole('button').click();
     await pause(page, 200);
+    const clearSaved = patchResponse(page, 'telegram');
     await page.getByRole('button', { name: form.save, exact: true }).click();
-    await pause(page, 650);
+    assert.strictEqual((await clearSaved).status(), 200);
+    await pause(page, 400);
 
     for (let index = 1; index <= 15; index += 1) {
       await input.fill(`关键词${String(index).padStart(2, '0')}`);

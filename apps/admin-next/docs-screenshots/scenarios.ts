@@ -114,8 +114,9 @@ export const DOCS_SCENARIOS: readonly DocsScenario[] = [
   },
   {
     id: 'tuning/bucket-timing',
-    description: 'Telegram page: the message-batch timing card after a save.',
-    target: 'The batch timing was saved through this card: a 60 s ceiling and a 5 s extension, no unsaved changes.',
+    description: 'Telegram page: the message-batch timing section after a save.',
+    target:
+      'The batch timing was saved through the page save bar: a 60 s ceiling and a 5 s extension, no unsaved changes, with the save bar in view.',
     pages: ['guides/tuning'],
   },
   {

@@ -34,6 +34,7 @@ import {
 } from './connection-bucket.ts';
 import { parseToken } from './connection-token.ts';
 import {
+  CONNECTION_PATCH_BODY_MAX_BYTES,
   json,
   PARTICIPATION_BODY_MAX_BYTES,
   readJsonObject,
@@ -142,24 +143,40 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
     reloader: ConfigController,
     result: ConfigApplyResult,
     withSource: boolean,
-    retryToken = false,
+    includeTokenPath = false,
   ): Promise<Response> => {
     if (!result.ok) {
-      const message = result.fileWritten
-        ? `config.jsonc was updated but not applied: ${result.message}`
-        : result.message;
-      return json({ error: result.code, message: redact(secrets, message) }, CONFIG_WRITE_STATUS[result.code] ?? 409);
+      const message = !result.fileWritten
+        ? result.message
+        : result.code === 'publish_incomplete'
+          ? result.message
+          : `config.jsonc was updated but not applied: ${result.message}`;
+      return json(
+        {
+          error: result.code,
+          message: redact(secrets, message),
+          ...(result.fileWritten ? { file_written: true } : {}),
+        },
+        CONFIG_WRITE_STATUS[result.code] ?? 409,
+      );
     }
     return json({
       ...(await viewOf(await readConfigFile(reloader, secrets), withSource)),
       apply: {
-        // A retried connection was rebuilt even though nothing in the file moved.
-        applied: retryToken && !result.applied.includes(tokenName) ? [...result.applied, tokenName] : result.applied,
+        // A retried connection or an in-place token rotation changes no file
+        // reference, so the configuration diff cannot report it.
+        applied:
+          includeTokenPath && !result.applied.includes(tokenName) ? [...result.applied, tokenName] : result.applied,
         restart_required: result.restartRequired,
         outside_serve: result.outsideServe,
       },
     });
   };
+
+  const hasSecretWrite = (write: {
+    readonly add?: Readonly<Record<string, string>>;
+    readonly replace?: readonly unknown[];
+  }): boolean => Object.keys(write.add ?? {}).length > 0 || (write.replace?.length ?? 0) > 0;
 
   /** Keychain failures answer like every other secret write; other errors keep the global handler. */
   const keychainFailure = async (error: unknown): Promise<Response> => {
@@ -193,35 +210,38 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
       return conflictResponse();
     }
     const withSource = caller === 'session';
-    const plan = await planTokenWrite({
-      section,
-      keychainName: spec.keychainName,
-      tokenPath,
-      tokenName,
-      input,
-      caller,
-      currentFile: current.loaded.fileConfig,
-      connections,
-      reloader,
-      secrets,
-    });
-    if (plan.idempotentClear) {
-      // Idempotent clear: the token is already absent, and writing an
-      // undefined value would fail as a no-op edit.
-      return json({
-        ...(await viewOf(current, withSource)),
-        apply: { applied: [], restart_required: reloader.status().restartRequired, outside_serve: [] },
-      });
-    }
     try {
-      // One lock hold: revision check, exclusive-use re-check, keychain write
-      // (with rollback), file edit (if any), apply.
-      const result = await reloader.writeSecretsAndApply(
-        plan.edits,
-        plan.secretsWrite,
-        revision,
-        plan.retry ? { reconnect: section } : undefined,
-      );
+      const plan = await planTokenWrite({
+        section,
+        keychainName: spec.keychainName,
+        tokenPath,
+        tokenName,
+        input,
+        caller,
+        currentFile: current.loaded.fileConfig,
+        connections,
+        reloader,
+        secrets,
+      });
+      if (plan.idempotentClear) {
+        // Idempotent clear: the token is already absent, and writing an
+        // undefined value would fail as a no-op edit.
+        return json({
+          ...(await viewOf(current, withSource)),
+          apply: { applied: [], restart_required: reloader.status().restartRequired, outside_serve: [] },
+        });
+      }
+      // Clearing never touches the key jar, so a broken key.json must not
+      // block disabling the bot; only a non-null token uses the secret path.
+      const result =
+        input === null
+          ? await reloader.writeAndApply(plan.edits, revision)
+          : await reloader.writeSecretsAndApply(
+              plan.edits,
+              plan.secretsWrite,
+              revision,
+              plan.retry ? { reconnect: section } : undefined,
+            );
       return await respondWithResult(reloader, result, withSource, plan.retry);
     } catch (error) {
       return await keychainFailure(error);
@@ -229,10 +249,10 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
   };
 
   /**
-   * Saves any combination of token, bucket timing, trigger keywords and
-   * bot-message policy in one revision-checked write: every piece is
-   * validated first, the edits are merged and one reloader call writes and
-   * applies them together. A failure leaves the file untouched.
+   * Persists all requested connection settings in one revision-checked write,
+   * then applies the saved configuration. Validation failures and revision
+   * conflicts write nothing; an apply failure after the write leaves the
+   * changes on disk and is reported as written-but-not-applied.
    */
   const writePatch = async (reloader: ConfigController, request: Request, caller: CallerClass): Promise<Response> => {
     const revision = requiredRevision(request);
@@ -242,63 +262,59 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
     const parsed = parseConnectionPatchBody(
       section,
       spec.bucketFields,
-      await readJsonObject(request, PARTICIPATION_BODY_MAX_BYTES),
+      await readJsonObject(request, CONNECTION_PATCH_BODY_MAX_BYTES),
     );
     const current = await readConfigFile(reloader, secrets);
     if (revision !== current.revision) {
       return conflictResponse();
     }
     const withSource = caller === 'session';
-    const tokenPlan =
-      parsed.token === undefined
-        ? undefined
-        : await planTokenWrite({
-            section,
-            keychainName: spec.keychainName,
-            tokenPath,
-            tokenName,
-            input: parsed.token.input,
-            caller,
-            currentFile: current.loaded.fileConfig,
-            connections,
-            reloader,
-            secrets,
-          });
-    const edits: ConfigEdit[] = [
-      ...(tokenPlan?.edits ?? []),
-      ...connectionPatchEdits({
-        section,
-        fields: spec.bucketFields,
-        file: current.loaded.fileConfig,
-        config: current.loaded.config,
-        parsed,
-      }),
-    ];
-    if (tokenPlan?.idempotentClear === true && edits.length === 0) {
-      return json({
-        ...(await viewOf(current, withSource)),
-        apply: { applied: [], restart_required: reloader.status().restartRequired, outside_serve: [] },
-      });
-    }
-    if (tokenPlan === undefined && edits.length === 0) {
-      // Every submitted value already matches the file: write and reload nothing.
-      return json({
-        ...(await viewOf(current, withSource)),
-        apply: { applied: [], restart_required: reloader.status().restartRequired, outside_serve: [] },
-      });
-    }
-    const retry = tokenPlan?.retry === true;
     try {
-      const result =
-        tokenPlan === undefined
-          ? await reloader.writeAndApply(edits, revision)
-          : await reloader.writeSecretsAndApply(
-              edits,
-              tokenPlan.secretsWrite,
-              revision,
-              retry ? { reconnect: section } : undefined,
-            );
-      return await respondWithResult(reloader, result, withSource, retry);
+      const tokenPlan =
+        parsed.token === undefined
+          ? undefined
+          : await planTokenWrite({
+              section,
+              keychainName: spec.keychainName,
+              tokenPath,
+              tokenName,
+              input: parsed.token.input,
+              caller,
+              currentFile: current.loaded.fileConfig,
+              connections,
+              reloader,
+              secrets,
+            });
+      const edits: ConfigEdit[] = [
+        ...(tokenPlan?.edits ?? []),
+        ...connectionPatchEdits({
+          section,
+          fields: spec.bucketFields,
+          file: current.loaded.fileConfig,
+          config: current.loaded.config,
+          parsed,
+        }),
+      ];
+      const hasSecretChanges = tokenPlan !== undefined && hasSecretWrite(tokenPlan.secretsWrite);
+      const retry = tokenPlan?.retry === true;
+      if (edits.length === 0 && !hasSecretChanges && !retry) {
+        // Every submitted value already matches the file, or the same entry
+        // was resubmitted on a healthy connection: neither write nor apply.
+        return json({
+          ...(await viewOf(current, withSource)),
+          apply: { applied: [], restart_required: reloader.status().restartRequired, outside_serve: [] },
+        });
+      }
+      const usesSecretPath = parsed.token !== undefined && parsed.token.input !== null;
+      const result = usesSecretPath
+        ? await reloader.writeSecretsAndApply(
+            edits,
+            tokenPlan?.secretsWrite ?? {},
+            revision,
+            retry ? { reconnect: section } : undefined,
+          )
+        : await reloader.writeAndApply(edits, revision);
+      return await respondWithResult(reloader, result, withSource, retry || hasSecretChanges);
     } catch (error) {
       return await keychainFailure(error);
     }

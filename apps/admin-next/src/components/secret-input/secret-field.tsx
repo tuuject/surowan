@@ -2,7 +2,7 @@ import { Field } from '@tuuject/koi-react/field';
 import { Input } from '@tuuject/koi-react/input';
 import { Select } from '@tuuject/koi-react/select';
 import { css } from '@tuuject/koi-react/styled-system/css';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SecretSource } from '@/lib/api/keychain.ts';
 import { type SecretDraft, secretNameInvalid } from '@/lib/secret-draft.ts';
@@ -34,6 +34,7 @@ export function SecretField({
   disabled,
   onChange,
   idPrefix,
+  nameError,
 }: {
   readonly label: string;
   readonly draft: SecretDraft;
@@ -45,6 +46,8 @@ export function SecretField({
   readonly disabled?: boolean;
   readonly onChange: (draft: SecretDraft) => void;
   readonly idPrefix: string;
+  /** Extra entry-name error the caller validates beyond the shared pattern. */
+  readonly nameError?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const externalSource = source?.kind === 'env' || source?.kind === 'command' ? source : null;
@@ -130,7 +133,9 @@ export function SecretField({
             <p role="alert" className={css({ textStyle: 'small', color: 'error-text' })}>
               {t('common.secret.nameInvalid')}
             </p>
-          ) : null}
+          ) : (
+            nameError
+          )}
         </>
       ) : null}
       {mode === 'entry' ? (

@@ -247,8 +247,8 @@ node apps/admin-next/docs-screenshots/discord-flows.mjs http://127.0.0.1:5273 ht
   Pages are photographed once their lists have loaded (`discord-flows/settle.mjs`), never on `networkidle`:
   the Invocations list holds an `EventSource` open, so the network never idles there.
 - `discord-flows.mjs` records one video per flow (`<output>/flows/<flow>.webm`, plus a still per step):
-  `token`, `statuses` and `chats` are the main flows, the others (`token-edge`, `chat-validation`,
-  `host-filter`, `details-discord`, ...) walk the unhappy paths and print what they saw as `note` lines.
+  `token`, `mixed-save`, `statuses` and `chats` are the main flows, the others (`token-edge`,
+  `chat-validation`, `host-filter`, `details-discord`, ...) walk the unhappy paths and print what they saw as `note` lines.
   New flows go into `discord-flows/{connection,chats,pages}.mjs`; `kit.mjs` holds the shared helpers (look rows
   up with `discordIds`, never by a number SQLite happened to assign; flows that change the seeded token or
   timing call `restoreSeededConnection`, flows that add channels run inside `withChannels`).

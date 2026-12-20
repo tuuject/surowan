@@ -21,7 +21,13 @@ export const connection: Catalog<typeof connectionEn> = {
   token: {
     removePlanned: 'Das Token wird beim Speichern entfernt.',
     undoRemove: 'Entfernen rückgängig',
+    clearWithChanges_one: 'Dadurch wird das Token entfernt und die übrige {{count}} ausstehende Änderung gespeichert.',
+    clearWithChanges_other:
+      'Dadurch wird das Token entfernt und die übrigen {{count}} ausstehenden Änderungen gespeichert.',
     invalid:
-      'Das Token muss eine nicht leere Zeichenkette ohne Leerzeichen oder Zeilenumbrüche sein (höchstens 4096 Zeichen).',
+      'Das Token muss eine nicht leere Zeichenkette ohne Leerraum- oder Steuerzeichen sein (höchstens 4096 Zeichen).',
+    nameReserved: 'Der Eintragsname __proto__, constructor oder prototype ist nicht zulässig.',
+    entryMissing:
+      'Der gewählte Keychain-Eintrag existiert nicht mehr. Wählen Sie einen anderen Eintrag oder geben Sie ein neues Token ein.',
   },
 };

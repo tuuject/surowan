@@ -96,6 +96,15 @@ export const takeWrites = () => state.writes.splice(0).map((write) => write.repl
 /** The toasts on screen right now. */
 export const toasts = (page) => page.locator('.koi-toast__root').allInnerTexts();
 
+/** The one connection-form save request for a host; arm before clicking Save. */
+export const patchResponse = (page, host) =>
+  page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && new URL(response.url()).pathname === `/api/${host}`,
+  );
+
+/** The connection form's action-bar status, addressed by its stable status id. */
+export const connectionActionStatus = (page) => page.locator('#connection-form-status');
+
 /**
  * Setup and teardown the recording has no reason to show: the same writes the
  * panel makes, sent from inside its own signed-in page.

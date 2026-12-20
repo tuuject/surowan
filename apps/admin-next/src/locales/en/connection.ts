@@ -21,6 +21,10 @@ export const connection = {
   token: {
     removePlanned: 'The token will be removed when you save.',
     undoRemove: 'Undo removal',
-    invalid: 'The token must be a non-empty string without spaces or line breaks (at most 4096 characters).',
+    clearWithChanges_one: 'This removes the token and saves the other {{count}} pending change.',
+    clearWithChanges_other: 'This removes the token and saves the other {{count}} pending changes.',
+    invalid: 'The token must be a non-empty string without whitespace or control characters (at most 4096 characters).',
+    nameReserved: 'Entry name __proto__, constructor or prototype is not allowed.',
+    entryMissing: 'The selected keychain entry no longer exists. Choose another entry or enter a new token.',
   },
 };

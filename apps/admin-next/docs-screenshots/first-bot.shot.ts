@@ -21,6 +21,7 @@ import { docsLabels } from './labels.ts';
 
 interface TelegramView {
   readonly token_configured: boolean;
+  readonly token_source?: { readonly kind: string; readonly name?: string } | null;
   readonly status: { readonly status: string };
 }
 
@@ -59,9 +60,16 @@ test('first-bot/telegram-connected', async ({ page, docLocale }) => {
   // The documented flow sets the token on this page. The value is a placeholder
   // that never leaves the fixture; the form must accept and persist it.
   await page.getByLabel(labels.telegram.tokenLabel, { exact: true }).fill('123456:DOCS-EXAMPLE-TOKEN');
+  await page.locator('#telegram-token-name').fill('docs-telegram');
   await expect(page.getByRole('button', { name: labels.telegram.save, exact: true })).toBeEnabled();
+  const savedResponsePromise = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && new URL(response.url()).pathname === '/api/telegram',
+  );
   await page.getByRole('button', { name: labels.telegram.save, exact: true }).click();
-  await expect(page.locator('[data-koi-toast]').filter({ hasText: labels.common.applied })).toBeVisible();
+  const savedResponse = await savedResponsePromise;
+  expect(savedResponse.status()).toBe(200);
+  const savedBody = (await savedResponse.json()) as TelegramView;
+  expect(savedBody.token_source).toEqual({ kind: 'entry', name: 'docs-telegram' });
   await expect(page.getByText(labels.telegram.tokenConfigured, { exact: true })).toBeVisible();
 
   // The fixture runs no connection manager, so the registry is moved by hand;
@@ -75,6 +83,7 @@ test('first-bot/telegram-connected', async ({ page, docLocale }) => {
   const view = (await (await page.request.get(await adminUrl('/api/telegram'))).json()) as TelegramView;
   expect(view.status.status).toBe('connected');
   expect(view.token_configured).toBe(true);
+  expect(view.token_source).toEqual({ kind: 'entry', name: 'docs-telegram' });
 
   await captureScreenshot(page, docLocale, 'first-bot/telegram-connected');
 });
@@ -92,9 +101,16 @@ test('first-bot/telegram-token-empty', async ({ page, docLocale }) => {
   await page.getByRole('button', { name: labels.telegram.save, exact: true }).click();
   const confirm = page.getByRole('alertdialog');
   await expect(confirm).toBeVisible();
+  const clearedResponsePromise = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && new URL(response.url()).pathname === '/api/telegram',
+  );
   await confirm.getByRole('button', { name: labels.telegram.clearConfirm, exact: true }).click();
+  const clearedResponse = await clearedResponsePromise;
+  expect(clearedResponse.status()).toBe(200);
+  const clearedBody = (await clearedResponse.json()) as TelegramView;
+  expect(clearedBody.token_configured).toBe(false);
+  expect(clearedBody.token_source).toBeNull();
   await expect(confirm).toBeHidden();
-  await expect(page.locator('[data-koi-toast]').filter({ hasText: labels.common.applied })).toBeVisible();
   await expect(page.getByText(labels.telegram.tokenMissing, { exact: true })).toBeVisible();
   // The connection panel must show the reason the page is empty, not a stale status.
   await expect(page.getByText(labels.telegram.disabled, { exact: true })).toBeVisible();
@@ -102,6 +118,7 @@ test('first-bot/telegram-token-empty', async ({ page, docLocale }) => {
 
   const view = (await (await page.request.get(await adminUrl('/api/telegram'))).json()) as TelegramView;
   expect(view.token_configured).toBe(false);
+  expect(view.token_source).toBeNull();
   expect(view.status.status).toBe('disabled');
 
   await captureScreenshot(page, docLocale, 'first-bot/telegram-token-empty');

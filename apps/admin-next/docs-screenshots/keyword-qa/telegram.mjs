@@ -1,14 +1,16 @@
-/** Telegram page global trigger-keyword panel flow: save, discard, case duplicates and a conflict. */
+/** Telegram page global trigger-keyword panel flow: save, discard, case duplicates and conflicts. */
 import {
   apiState,
   assert,
   buttonGeometry,
   chipTexts,
   closeDialog,
+  connectionActionStatus,
   editableChips,
   expect,
   mark,
   openParticipation,
+  patchResponse,
   pause,
   readonlyTags,
   settled,
@@ -36,12 +38,7 @@ export const flows = {
     const add = panel.getByRole('button', { name: tg.triggerKeywordsAdd, exact: true });
     const save = page.getByRole('button', { name: form.save, exact: true });
     const discard = page.getByRole('button', { name: form.discard, exact: true });
-    const actionStatus = () =>
-      page
-        .locator('form > div [role="status"]')
-        .last()
-        .innerText()
-        .catch(() => null);
+    const actionStatus = () => connectionActionStatus(page).innerText();
 
     mark('panel description', await panel.locator('p').first().innerText());
     mark('panel initial chips', await chipTexts(panel));
@@ -106,8 +103,10 @@ export const flows = {
       draft: await input.inputValue(),
     });
     takeWrites();
+    const savedResponse = patchResponse(page, 'telegram');
     await save.click();
-    await pause(page, 700);
+    assert.strictEqual((await savedResponse).status(), 200);
+    await pause(page, 500);
     mark('writes on save', takeWrites());
     mark('toasts after save', await toasts(page));
     mark('api after save', await apiState(page));
@@ -198,9 +197,10 @@ export const flows = {
     mark('conflict response status', conflictResponse.status());
     assert.strictEqual(conflictResponse.status(), 409);
     await pause(page, 650);
-    const alerts = await page.locator('form [role="alert"]').allInnerTexts();
+    const conflictAlert = page.getByRole('alert').filter({ hasText: form.conflict });
+    await expect(conflictAlert).toHaveText(form.conflict);
+    const alerts = await conflictAlert.allInnerTexts();
     mark('conflict alert', alerts);
-    assert.ok(alerts.length > 0, 'expected a conflict alert');
     mark('chips after conflict (draft retained)', await chipTexts(panel));
     assert.deepStrictEqual(await chipTexts(panel), ['Wake', 'UP', 'A草稿']);
     const afterConflict = await apiState(page);
@@ -227,6 +227,7 @@ export const flows = {
     assert.deepStrictEqual(afterDiscard.chips, ['B保存']);
     assert.strictEqual(afterDiscard.draft, '');
     assert.deepStrictEqual(afterDiscard.alerts, []);
+    await expect(conflictAlert).toHaveCount(0);
     await panel.scrollIntoViewIfNeeded();
     await pause(page, 120);
     await still(page, flow, '9-conflict-discarded');
@@ -252,8 +253,10 @@ export const flows = {
     await pause(page, 250);
     mark('chips after clearing', await chipTexts(panel2));
     takeWrites();
+    const clearSaved = patchResponse(page, 'telegram');
     await page.getByRole('button', { name: form.save, exact: true }).click();
-    await pause(page, 750);
+    assert.strictEqual((await clearSaved).status(), 200);
+    await pause(page, 500);
     mark('writes on clear save', takeWrites());
     mark('toasts after clear save', await toasts(page));
     const cleared = await apiState(page);
@@ -263,5 +266,54 @@ export const flows = {
     await panel2.scrollIntoViewIfNeeded();
     await pause(page, 120);
     await still(page, flow, '11-cleared');
+
+    // A slow post-409 refresh: Discard waits for the latest snapshot instead of resetting to the stale view.
+    await input.fill('慢草稿');
+    await input.press('Enter');
+    await pause(page, 250);
+    const slowExternal = await page.evaluate(async () => {
+      const view = await (await fetch('/api/telegram')).json();
+      const response = await fetch('/api/telegram/trigger-keywords', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'if-match': view.revision },
+        body: JSON.stringify({ trigger_keywords: ['E保存'] }),
+      });
+      return response.status;
+    });
+    assert.strictEqual(slowExternal, 200);
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/telegram', async (route) => {
+      if (route.request().method() === 'GET') {
+        await gate;
+      }
+      await route.continue();
+    });
+    try {
+      const slowConflictPromise = page.waitForResponse(
+        (candidate) =>
+          candidate.request().method() === 'PATCH' && new URL(candidate.url()).pathname === '/api/telegram',
+      );
+      await save.click();
+      const slowConflict = await slowConflictPromise;
+      assert.strictEqual(slowConflict.status(), 409);
+      const slowAlert = page.getByRole('alert').filter({ hasText: form.conflict });
+      await expect(slowAlert).toHaveText(form.conflict);
+      await pause(page, 250);
+      await discard.click();
+      await pause(page, 400);
+      assert.deepStrictEqual(await chipTexts(panel), ['慢草稿']);
+      await expect(slowAlert).toHaveText(form.conflict);
+      release();
+      await expect.poll(async () => await chipTexts(panel)).toEqual(['E保存']);
+      await expect(slowAlert).toHaveCount(0);
+      await pause(page, 200);
+      await still(page, flow, '12-slow-conflict-discarded');
+    } finally {
+      release();
+      await page.unroute('**/api/telegram');
+    }
   },
 };

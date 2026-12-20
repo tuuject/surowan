@@ -47,7 +47,11 @@ test('tuning/bucket-timing', async ({ page, docLocale }) => {
   await extension.fill('5');
   await expect(page.getByText(labels.telegram.pending(2), { exact: true })).toBeVisible();
   // One save bar serves the whole page.
+  const savedResponsePromise = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && new URL(response.url()).pathname === '/api/telegram',
+  );
   await page.getByRole('button', { name: labels.telegram.save, exact: true }).click();
+  expect((await savedResponsePromise).status()).toBe(200);
   await expect(page.getByText(labels.telegram.unchanged, { exact: true })).toBeVisible();
   await expect(page.getByText(labels.telegram.pending(2), { exact: true })).toHaveCount(0);
 
@@ -56,6 +60,9 @@ test('tuning/bucket-timing', async ({ page, docLocale }) => {
   expect(view.bucket_timing.saved).toEqual(applied);
   expect(view.bucket_timing.active).toEqual(applied);
 
+  await scrollToForCapture(page, { scrollTo: batches, align: 'start' });
+  await expect(page.getByRole('button', { name: labels.telegram.save, exact: true })).toBeInViewport();
+  await expect(page.getByText(labels.telegram.unchanged, { exact: true })).toBeInViewport();
   await captureScreenshot(page, docLocale, 'tuning/bucket-timing', 'viewport', {
     scrollTo: batches,
     align: 'start',

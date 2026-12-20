@@ -11,6 +11,13 @@ export const MAX_BODY_BYTES = 8_192;
  * still keeps the request bounded while covering realistic lists.
  */
 export const PARTICIPATION_BODY_MAX_BYTES = 64 * 1_024;
+/**
+ * The combined connection PATCH carries a full trigger-keyword list plus an
+ * optional 4096-character token and the small scalar settings. 16 KiB over the
+ * keyword-only limit covers the worst-case UTF-8/JSON token encoding and the
+ * other fields without losing the bound.
+ */
+export const CONNECTION_PATCH_BODY_MAX_BYTES = PARTICIPATION_BODY_MAX_BYTES + 16 * 1_024;
 /** Two prompt templates may each carry 64Ki characters, including JSON escaping overhead. */
 export const REPLAY_BODY_MAX_BYTES = 1_024 * 1_024;
 
