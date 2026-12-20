@@ -52,6 +52,15 @@ test('a scene replay runs the historical public chat under the current config wi
       agent: { provider: 'agent', model: 'agent-model' },
       vision: { provider: 'vision', model: 'vision-model' },
       timezone: 'UTC',
+      ctx: {
+        platform: 'telegram',
+        is_telegram: true,
+        is_discord: false,
+        is_playground: false,
+        is_private: false,
+        is_group: true,
+        group_name: 'Surowan Test Group',
+      },
     },
     core_read_only: true,
   });

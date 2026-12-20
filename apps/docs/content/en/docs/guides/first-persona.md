@@ -32,7 +32,7 @@ The change takes effect from the **next run**; runs already in flight keep the v
 
 ![The Prompts page with a saved global persona, its version and source visible](__DOCS_BASE__/screenshots/first-persona/prompt-editor.en.light.png)
 
-A persona may use a few template variables: `{{ agent.nickname }}` (how the current Agent model is shown in Telegram commands), `{{ agent.provider }}`, `{{ agent.model }}`, `{{ vision.provider }}`, `{{ vision.model }}` and `{{ timezone }}`. An unknown variable name is rejected when you save.
+A persona is rendered with mustache syntax (HTML escaping off, no partials) and may use the Agent model, Vision model and timezone variables plus `ctx.platform`, `ctx.group_name` (set when the title is known) and the boolean section conditions `ctx.is_telegram`, `ctx.is_discord`, `ctx.is_playground`, `ctx.is_private` and `ctx.is_group` (written `{{#ctx.is_group}}…{{/ctx.is_group}}`). An unknown variable name does not reject a save: it renders as empty and raises a warning on the Warnings page; syntax errors still reject the save. Choose **Insert variable** at the top right of the editor to insert one at the cursor; section variables wrap the selection, or place the caret between their opening and closing tags when nothing is selected.
 
 ## 3. A draft to start from
 

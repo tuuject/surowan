@@ -25,6 +25,11 @@ export const warnings = {
   mcpDeprecatedAliases: 'Still set on: {{aliases}}',
   mcpUndescribedAliases: 'Servers: <aliases>{{aliases}}</aliases>',
   deprecatedConfigFields: 'Still set: {{fields}}',
+  unknownTemplateVariables: 'Unknown: {{names}}',
+  templateVariablesGlobal: 'Global prompt',
+  templateVariablesChat: 'Chat <chat>{{chat}}</chat>',
+  templateVariableDiscordHint:
+    'Edit the Markdown file that instructions_file points to for this Discord channel; the Prompts page edits only the global prompt and Telegram Chats.',
   mcpNextReconnect: 'next retry <time>{{time}}</time>',
   lastFailedAt: 'Last failure: <time>{{time}}</time>',
   createdAt: 'Created <time>{{time}}</time>',
@@ -44,6 +49,7 @@ export const warnings = {
     openDiscord: 'Open Discord settings',
     openHarness: 'Open run settings',
     openApiKeys: 'Open API keys',
+    openPrompts: 'Open Prompts',
   },
   codes: {
     developer_payload_recording: {
@@ -112,6 +118,10 @@ export const warnings = {
     api_key_invalid_permissions: {
       title: 'API keys with invalid permissions',
       body: 'One or more API keys have invalid permissions and cannot sign in. Save a mode for each on the API keys page.',
+    },
+    prompt_template_unknown_variable: {
+      title: 'Prompt templates reference unknown variables',
+      body: 'Unknown template variable names render as empty text. In a {{#…}} section an unknown name skips the section content; in a {{^…}} section it always includes it. Fix these prompts, or insert a valid variable from the editor menu.',
     },
     config_fields_deprecated: {
       title: 'Deprecated configuration fields still set',

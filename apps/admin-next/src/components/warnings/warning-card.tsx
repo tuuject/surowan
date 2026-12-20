@@ -8,14 +8,14 @@ import { TechText, ToneBadge } from '@/components/business';
 import { ButtonLink } from '@/components/router-links';
 import type { EventWarning, WarningItem, WarningSeverity } from '@/lib/api/warnings.ts';
 import { formatTime } from '@/lib/format';
-import { stringVariable, WarningDetails } from './warning-details.tsx';
+import { stringVariable, unknownTemplateEntries, WarningDetails } from './warning-details.tsx';
 function severityTone(severity: WarningSeverity): 'warning' | 'danger' {
   return severity === 'critical' ? 'danger' : 'warning';
 }
 
-function WarningAction({ code }: { readonly code: string }): ReactElement | null {
+function WarningAction({ warning }: { readonly warning: WarningItem }): ReactElement | null {
   const { t } = useTranslation();
-  switch (code) {
+  switch (warning.code) {
     case 'developer_payload_recording':
       return (
         <ButtonLink to="/developer" variant="outline" color="secondary">
@@ -67,6 +67,28 @@ function WarningAction({ code }: { readonly code: string }): ReactElement | null
           {t('pages.warnings.actions.openApiKeys')}
         </ButtonLink>
       );
+    case 'prompt_template_unknown_variable': {
+      const editable = unknownTemplateEntries(warning.variables).filter(
+        (entry) => entry.layer === 'global' || entry.host === 'telegram',
+      );
+      if (editable.length === 0) {
+        return null;
+      }
+      const hasGlobal = editable.some((entry) => entry.layer === 'global');
+      const telegramChatIds = editable.flatMap((entry) =>
+        entry.host === 'telegram' && entry.chatId !== null ? [entry.chatId] : [],
+      );
+      const singleChatId = !hasGlobal && telegramChatIds.length === 1 ? telegramChatIds[0] : undefined;
+      return singleChatId === undefined ? (
+        <ButtonLink to="/prompts" variant="outline" color="secondary">
+          {t('pages.warnings.actions.openPrompts')}
+        </ButtonLink>
+      ) : (
+        <ButtonLink to="/prompts" search={{ chat: singleChatId }} variant="outline" color="secondary">
+          {t('pages.warnings.actions.openPrompts')}
+        </ButtonLink>
+      );
+    }
     case 'config_fields_deprecated':
     case 'mcp_required_deprecated':
     case 'mcp_server_unavailable':
@@ -110,6 +132,8 @@ function WarningTitle({ warning }: { readonly warning: WarningItem }): ReactElem
       return <>{t('pages.warnings.codes.api_key_invalid_permissions.title')}</>;
     case 'config_fields_deprecated':
       return <>{t('pages.warnings.codes.config_fields_deprecated.title')}</>;
+    case 'prompt_template_unknown_variable':
+      return <>{t('pages.warnings.codes.prompt_template_unknown_variable.title')}</>;
     case 'mcp_required_deprecated':
       return <>{t('pages.warnings.codes.mcp_required_deprecated.title')}</>;
     case 'mcp_server_unavailable':
@@ -201,7 +225,7 @@ export function WarningCard({
           </div>
         </div>
         <div className={css({ display: 'flex', flexShrink: '0', flexWrap: 'wrap', alignItems: 'center', gap: '2' })}>
-          <WarningAction code={warning.code} />
+          <WarningAction warning={warning} />
           {unread ? (
             <Button
               type="button"

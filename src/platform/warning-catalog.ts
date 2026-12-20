@@ -1,5 +1,10 @@
 import { activeVisionModel } from './config/resolve.ts';
 import { hostConfigured, type RawConfig } from './config/index.ts';
+import {
+  configuredPromptTemplateUnknownVariables,
+  type PromptTemplateRedactor,
+  type PromptTemplateUnknownVariableEntry,
+} from './config/prompt-template-warnings.ts';
 import { hostsWhere } from './host-profile.ts';
 import type { HostKind } from './im-host/identity.ts';
 import type { ImConnectionRegistry } from './im-connection.ts';
@@ -15,7 +20,7 @@ import { DISCORD_MAX_TEXT_LENGTH } from './im-host/policy.ts';
 
 export type WarningSeverity = 'warning' | 'critical';
 
-export type WarningCategory = 'developer' | 'models' | 'runtime' | 'security';
+export type WarningCategory = 'config' | 'developer' | 'models' | 'runtime' | 'security';
 
 export type WarningKind = 'standing' | 'event';
 
@@ -43,6 +48,10 @@ export const WARNING_DEFINITIONS = {
   // Deprecated file-level fields are accepted for upgrade compatibility; the
   // warning names them for as long as the active configuration keeps them.
   config_fields_deprecated: { kind: 'standing', category: 'developer', severity: 'warning' },
+  // A mustache template name that resolves to nothing renders empty rather
+  // than rejecting the config; the operator should see which prompts still
+  // reference it so a typo does not silently drop a section or value.
+  prompt_template_unknown_variable: { kind: 'standing', category: 'config', severity: 'warning' },
   // MCP availability is a live condition like the Telegram ones: the warnings
   // exist exactly while the live server states say so. `degraded` means an
   // attempt already failed, and `starting` warns only when it is a retry —
@@ -128,6 +137,7 @@ export function standingWarnings(
   connections: Pick<ImConnectionRegistry, 'get'>,
   now = new Date(),
   mcp: readonly McpServerAvailability[] = [],
+  redactor?: PromptTemplateRedactor,
 ): StandingWarning[] {
   const updatedAt = now.toISOString();
   const standing: StandingWarning[] = [];
@@ -202,6 +212,15 @@ export function standingWarnings(
   const deprecatedFields = config.deprecated_fields ?? [];
   if (deprecatedFields.length > 0) {
     standing.push(entry('config_fields_deprecated', { fields: deprecatedFields }));
+  }
+  // Unknown template names are not config errors, but they render as empty
+  // text, so every layer and Chat with one is named while it stays in place.
+  const unknownTemplates: readonly PromptTemplateUnknownVariableEntry[] = configuredPromptTemplateUnknownVariables(
+    config,
+    redactor,
+  );
+  if (unknownTemplates.length > 0) {
+    standing.push(entry('prompt_template_unknown_variable', { entries: unknownTemplates }));
   }
   const live = new Map(mcp.map((server) => [server.alias, server]));
   const unavailable = (config.mcp?.servers ?? [])

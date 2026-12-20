@@ -1,6 +1,6 @@
 import { type DecisionGateConfig, type RawConfig, resolveChatConfig } from '../../platform/config/index.ts';
 import type { ConfigController } from '../../platform/config/write.ts';
-import { stripHtmlComments } from '../../platform/prompt-markdown.ts';
+import { stripHtmlComments } from '../../platform/prompt/markdown.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import type { Orm } from '../../store/store.ts';

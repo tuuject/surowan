@@ -4,7 +4,7 @@ import { Button, IconButton } from '@tuuject/koi-react/button';
 import { SearchIcon } from '@tuuject/koi-react/icons';
 import { Skeleton } from '@tuuject/koi-react/skeleton';
 import { css } from '@tuuject/koi-react/styled-system/css';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChatLabel,
@@ -26,8 +26,10 @@ import { RefreshIcon } from '@/components/icons';
 import { Panel } from '@/components/layout/panel';
 import { DiffView } from '@/components/prompts/diff-view';
 import { type Notice, type PromptDraft, sourceLabelKey, sourceTone } from '@/components/prompts/prompt-draft';
+import type { MarkdownInsertHandle } from '@/components/prompts/markdown-input';
 import { PromptEditor } from '@/components/prompts/prompt-editor';
 import { PromptScopeRail } from '@/components/prompts/prompt-scope-rail';
+import { TemplateVariableMenu, insertTemplateVariable } from '@/components/prompts/template-variable-menu';
 import { ApiError } from '@/lib/api/core.ts';
 import type { PromptSaveResponse, PromptScopeRef, PromptVersionItem } from '@/lib/api/prompts.ts';
 import { cancelPromptRunning, failedPromptVersion, restorePromptVersion, savePrompt } from '@/lib/api/prompts.ts';
@@ -78,6 +80,7 @@ export default function PromptsPage(): ReactElement {
     setRestoreOpen(false);
   }
   const file = fileQuery.data;
+  const insertRef = useRef<MarkdownInsertHandle | null>(null);
   const applied = versions.data?.current ?? null;
   const items = versions.data?.items ?? [];
   const pagination = useClientPagination(items, scopeValue);
@@ -314,7 +317,16 @@ export default function PromptsPage(): ReactElement {
             },
           })}
         >
-          <Panel variant="plain" title={scopeTitle}>
+          <Panel
+            variant="plain"
+            title={scopeTitle}
+            action={
+              <TemplateVariableMenu
+                disabled={fileQuery.isPending || fileQuery.isError || file === undefined}
+                onInsert={(insertion) => insertTemplateVariable(insertRef.current, insertion)}
+              />
+            }
+          >
             {fileQuery.isPending ? (
               <Skeleton className={css({ height: '256px', width: '100%', borderRadius: 'xl' })} />
             ) : fileQuery.isError || file === undefined ? (
@@ -330,16 +342,18 @@ export default function PromptsPage(): ReactElement {
               </Alert>
             ) : (
               <PromptEditor
-                // Remount when the applied version moves (save, restore, an
-                // external apply picked up on refetch): a restore can return the
-                // file to the hash the draft was pinned to, and only a fresh
-                // editor reliably re-seeds from the file view.
-                key={applied?.id ?? 'no-applied-version'}
+                // Remount when the applied version or file content moves (save,
+                // restore, a conflict refetch picking up a hand edit): a restore
+                // can return the file to the hash the draft was pinned to, and
+                // only a fresh editor reliably re-seeds from the file view.
+                // Ordinary typing only changes the local draft, not this hash.
+                key={`${applied?.id ?? 'no-applied-version'}:${file.content_hash}`}
                 file={file}
                 applied={applied}
                 notice={notice}
                 saving={save.isPending}
                 onSave={(draft) => save.mutate(draft)}
+                insertRef={insertRef}
               />
             )}
           </Panel>

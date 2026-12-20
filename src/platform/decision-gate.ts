@@ -85,9 +85,11 @@ export interface DecisionGateBotIdentity {
   readonly username: string;
 }
 
-// `prompt-template.ts` is not reusable here: it validates against a closed set
-// of `agent.*`, `vision.*` and `timezone` keys and throws on anything else,
-// while this template has its own two names and must never fail at runtime.
+// `prompt/template.ts` is not reusable here: its engine resolves names only
+// against the closed `agent.*`, `vision.*`, `ctx.*` and `timezone` allowlist
+// (unknown names render empty) and throws on malformed mustache syntax, while
+// this template has its own two names and must never fail at runtime; its own
+// renderer intentionally leaves unknown placeholders as written.
 const DECISION_GATE_PLACEHOLDER = /\{\{\s*bot\.(name|username)\s*\}\}/g;
 
 /**

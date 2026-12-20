@@ -6,7 +6,7 @@
 
 先说明 replay 会真实调用所选模型（默认当前 Chat 配置，可显式临时覆盖）并产生费用，但不发送 Telegram 消息、不修改生产会话和业务数据（鉴权仍会更新 key 使用时间）。取得用户对目标 ID、次数、可选 prompt 覆盖和可选模型/thinking 覆盖的明确授权；用户仅说“看看为什么没回复”不构成重放授权。临时模型/thinking 覆盖（`--provider`/`--model`/`--thinking-level`）只影响这一次重放：不写回配置、不修改生产 Context/审计/预算，但会改变 prompt 变量、图片能力、context budget、Schema、Provider 连接与真实费用。已有明确授权时按范围执行，不扩大到批量或自动重试，不尝试用 Session Cookie 重放。切片重放还需 `--confirm-paid` 显式确认计费。
 
-免费、无模型调用的只读核对不需要重放授权：`invocation preflight <id> --json`（切片选择加 `--before-send`）返回 `available`、稳定 `reason`、`prompt_overrides_available`、`omitted_images` 与可用时的 `scene`；`invocation prompts <id> --json` 给出该场景将使用的当前两层模板与变量，`source` 为 `active`；`models list --json` 只读列出当前 active 配置中可接受 text 输入的已配置模型（免费、不探测 Provider，列表不是授权，不能拿它当“可尝试清单”）。这些不是历史 prompt 或历史模型请求；`config show` 与 `prompt get global|group` 也只是当前配置。重放不依赖 Developer 报文录制，不要求源 Invocation 曾调用模型。
+免费、无模型调用的只读核对不需要重放授权：`invocation preflight <id> --json`（切片选择加 `--before-send`）返回 `available`、稳定 `reason`、`prompt_overrides_available`、`omitted_images` 与可用时的 `scene`；`invocation prompts <id> --json` 给出该场景将使用的当前两层模板与变量（`template_values` 含 `agent`、`vision`、`timezone` 与 `ctx`），`source` 为 `active`；`models list --json` 只读列出当前 active 配置中可接受 text 输入的已配置模型（免费、不探测 Provider，列表不是授权，不能拿它当“可尝试清单”）。这些不是历史 prompt 或历史模型请求；`config show` 与 `prompt get global|group` 也只是当前配置。重放不依赖 Developer 报文录制，不要求源 Invocation 曾调用模型。
 
 ```bash
 # 免费只读预检与当前场景 prompt
@@ -34,7 +34,7 @@ surowan-utils invocation replay 12345 --before-send 678 --confirm-paid --json
 
 - 切片 replay 缺少 `--confirm-paid` 时，在参数解析阶段以退出码 `2` 和 `confirm_paid_required` 拒绝，不读取 prompt 文件或 stdin，也不发预检或 POST。未切片 replay 不要求该 flag；免费 `preflight` 不接受该 flag。
 - 通过本地校验后，CLI 在 POST 前请求一次预检（切片重放带同一 `--before-send`）；不可用时按引擎原因码失败，不发送 replay。若请求覆盖而 `prompt_overrides_available` 为 false，同样不 POST；`--before-send` 是重放边界而不是 prompt 覆盖，不要求该权限；不要把此字段解释成旧 v1/v2 模型快照版本。
-- `--global-prompt` 是完整替换 global 层：去空白后不能为空、最多 65,536 字符，否则本地以退出码 `2` 失败；`--group-prompt` 可为空以显式清空群指令。`-` 从非终端 stdin 读取，两层不能同时使用 `-`（`conflicting_prompt_input`）。HTML 注释会被剥离；模板按当前变量白名单校验，未知变量返回 `replay_prompt_invalid`。当前固定协议、Skill 索引与能力说明不可覆盖；没有整体 `--system-prompt` 参数或别名。
+- `--global-prompt` 是完整替换 global 层：去空白后不能为空、最多 65,536 字符，否则本地以退出码 `2` 失败；`--group-prompt` 可为空以显式清空群指令。`-` 从非终端 stdin 读取，两层不能同时使用 `-`（`conflicting_prompt_input`）。HTML 注释会被剥离；模板按 mustache 解析，未知变量不拒绝覆盖而是渲染为空（语法错误才返回 `replay_prompt_invalid`）。当前固定协议、Skill 索引与能力说明不可覆盖；没有整体 `--system-prompt` 参数或别名。
 - 覆盖不写回配置或 key jar。只使用用户指定或批准的文件，不把凭据放入 prompt。
 - 临时模型/thinking 选择：`--provider <alias>` 与 `--model <id>` 必须成对（本地 `invalid_model_override`、退出码 2；1–256 字符、不含控制字符），`--thinking-level` 取 `off`/`minimal`/`low`/`medium`/`high`/`xhigh`/`max`（本地 `invalid_thinking_level`、退出码 2）、可单独给出（只临时改 thinking，模型仍按当前 Chat 配置）。给模型对而不给 thinking 时使用该模型支持的最弱级别（非推理模型为 `off`）；请求模型不支持的级别会被拒绝；不给任何选择时按当前 Chat 配置。CLI 把相同的 `provider`/`model`/`thinking_level` 放进预检查询与 POST body，预检与重放必须使用同一选择；模型选择不是 prompt 覆盖，不要求 `prompt_overrides_available`。
 - 模型/thinking 覆盖只影响这一次重放：不写回配置、不修改生产 Context/审计/预算，但选中模型决定 prompt 变量、图片能力、context budget、Schema、Provider 连接与真实费用。核对响应的实际 `model`（`{ provider, id, thinking_level }`）、`fidelity.model_selection`（`current_chat_config`/`temporary_override`）与 `overrides` 的 `provider`/`model`/`thinking_level` 布尔，报告实际模型与保真差异；严禁自动尝试 `models list` 里的每个模型。

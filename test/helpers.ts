@@ -26,7 +26,7 @@ import type {
 } from '../src/platform/invocation-context.ts';
 import { noMemoReads } from '../src/platform/invocation-context.ts';
 import { keychainPath } from '../src/platform/keychain.ts';
-import type { PromptTemplateModel } from '../src/platform/prompt-template.ts';
+import type { PromptTemplateModel } from '../src/platform/prompt/template.ts';
 import { buildModelRegistry } from '../src/platform/providers.ts';
 import { RuntimeConfigurationStore } from '../src/platform/runtime-config.ts';
 import { SecretStore } from '../src/platform/secrets.ts';

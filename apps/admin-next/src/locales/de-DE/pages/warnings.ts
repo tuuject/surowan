@@ -25,6 +25,11 @@ export const warnings: Catalog<typeof warningsEn> = {
   mcpDeprecatedAliases: 'Noch gesetzt bei: {{aliases}}',
   mcpUndescribedAliases: 'Server: <aliases>{{aliases}}</aliases>',
   deprecatedConfigFields: 'Noch gesetzt: {{fields}}',
+  unknownTemplateVariables: 'Unbekannt: {{names}}',
+  templateVariablesGlobal: 'Globaler Prompt',
+  templateVariablesChat: 'Chat <chat>{{chat}}</chat>',
+  templateVariableDiscordHint:
+    'Die Markdown-Datei bearbeiten, auf die instructions_file für diesen Discord-Kanal zeigt; die Prompts-Seite bearbeitet nur den globalen Prompt und Telegram-Chats.',
   mcpNextReconnect: 'nächster Versuch <time>{{time}}</time>',
   lastFailedAt: 'Letzter Fehlschlag: <time>{{time}}</time>',
   createdAt: 'Erstellt <time>{{time}}</time>',
@@ -44,6 +49,7 @@ export const warnings: Catalog<typeof warningsEn> = {
     openDiscord: 'Discord-Einstellungen öffnen',
     openHarness: 'Laufparameter öffnen',
     openApiKeys: 'API-Schlüssel öffnen',
+    openPrompts: 'Prompts öffnen',
   },
   codes: {
     developer_payload_recording: {
@@ -112,6 +118,10 @@ export const warnings: Catalog<typeof warningsEn> = {
     api_key_invalid_permissions: {
       title: 'API-Schlüssel mit ungültigen Berechtigungen',
       body: 'Ein oder mehrere API-Schlüssel haben ungültige Berechtigungen und können sich nicht anmelden. Auf der Seite API-Schlüssel für jeden einen Modus speichern.',
+    },
+    prompt_template_unknown_variable: {
+      title: 'Prompt-Vorlagen verwenden unbekannte Variablen',
+      body: 'Unbekannte Variablennamen in Vorlagen werden als leerer Text gerendert. Steht ein unbekannter Name in einem {{#…}}-Abschnitt, wird dessen Inhalt übersprungen; in einem {{^…}}-Abschnitt wird er immer eingeschlossen. Diese Prompts korrigieren oder im Editor-Menü eine gültige Variable einfügen.',
     },
     config_fields_deprecated: {
       title: 'Veraltete Konfigurationsfelder noch gesetzt',

@@ -57,6 +57,7 @@
     "grammy": "^1.46.0",
     "hono": "^4.13.23",
     "jsonc-parser": "^3.3.1",
+    "mustache": "^4.2.0",
     "re2js": "^2.9.0",
     "semver": "^7.8.6",
     "sharp": "^0.35.5",
@@ -66,6 +67,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.15",
     "@types/better-sqlite3": "^9.6.0",
+    "@types/mustache": "^4.2.6",
     "@types/node": "^26.6.5",
     "@types/semver": "^7.8.0",
     "mdast-util-from-markdown": "^2.0.3",

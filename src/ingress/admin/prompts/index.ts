@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { lstat, mkdir, open, rename, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { PromptOverrideError, preparePromptOverride } from '../../../platform/agent-prompt.ts';
-import { stripHtmlComments } from '../../../platform/prompt-markdown.ts';
+import { stripHtmlComments } from '../../../platform/prompt/markdown.ts';
 import type {
   ConfigApplyResult,
   ConfigController,

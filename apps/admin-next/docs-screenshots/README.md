@@ -308,6 +308,34 @@ stays open, such as `sleep infinity | pnpm run admin:dev:mock`: the fixture
 shuts down on end of input and deletes its temporary directory, which then
 fails boot with `ENOENT … config.jsonc`.
 
+## Local Prompts page comparisons
+
+`prompts-qa.mjs` photographs `/prompts` against the mock server, light and
+dark, in the locales given (default `zh-CN,en`):
+
+```sh
+E2E_SEED_LOCALE=zh-CN pnpm run admin:dev:mock
+# In a separate terminal, with the two loopback URLs printed by the mock:
+node apps/admin-next/docs-screenshots/prompts-qa.mjs before http://127.0.0.1:5273 http://127.0.0.1:PORT ~/.cache/surowan-qa/prompts
+node apps/admin-next/docs-screenshots/prompts-qa.mjs after  http://127.0.0.1:5273 http://127.0.0.1:PORT ~/.cache/surowan-qa/prompts
+node apps/admin-next/docs-screenshots/prompts-qa.mjs compare ~/.cache/surowan-qa/prompts
+```
+
+Scenes (`<output>/<phase>/<scene>.<theme>.<locale>.png`): the global scope and
+the first Chat scope as full pages at 1456×804, the global scope at 390×844,
+and four scenes only the `after` phase takes because the baseline lacks them
+(`AFTER_ONLY`): the 「插入变量」 menu open; the editor after inserting
+`{{ agent.nickname }}` at the start of the text (the scene fails unless the
+token lands at the caret and the editor keeps focus); the whole text wrapped
+in a `{{#ctx.is_group}}…{{/ctx.is_group}}` section (fails unless the wrap is
+exact and the editor keeps focus); and, last, the Warnings page as a full page
+after saving the global prompt with an unknown `{{ agent.nick }}`. That last
+scene saves through the mock and restores the original text afterwards, even
+on failure, but each save adds a prompt version, so start a fresh mock before
+a second run or the version labels in the earlier scenes drift. `compare` puts
+each before/after pair side by side in `<output>/compare/`. The same stdin
+note as above applies when the mock runs in the background.
+
 ## What the screenshots do not prove
 
 They show the real panel rendering real `AdminServer` data for a fixture
