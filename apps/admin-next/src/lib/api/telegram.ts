@@ -11,8 +11,8 @@ export interface TelegramView extends ConnectionViewBase<TelegramConfigError> {
 
 export type TelegramUpdateResponse = TelegramView & { readonly apply: ConnectionApplySummary };
 
-export function getTelegram(): Promise<TelegramView> {
-  return call<TelegramView>('/telegram');
+export function getTelegram(signal?: AbortSignal): Promise<TelegramView> {
+  return call<TelegramView>('/telegram', signal === undefined ? undefined : { signal });
 }
 
 /**

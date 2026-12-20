@@ -14,7 +14,7 @@ export const connection = {
     'The configuration was changed elsewhere before saving. Choose “Discard changes” to load the latest settings, then edit again.',
   reloadFailed: 'Could not read the latest settings: {{message}}',
   recoveryNeeded:
-    'The settings were written but could not be read back. Reload or discard changes to load the saved settings before saving again.',
+    'The settings were saved, but the form could not read them back. Select “Reload” to load the saved settings before saving again.',
   sections: {
     navigation: 'Form sections',
     jump: 'Jump to section',

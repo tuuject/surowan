@@ -113,6 +113,12 @@ export async function failNextConfigApply() {
   assert(response.ok, `fail-next-config-apply answered ${response.status}`);
 }
 
+/** Disarms any still-armed one-shot apply failure before cleanup writes. */
+export async function clearFailNextConfigApply() {
+  const response = await fetch(new URL('/__e2e/clear-fail-next-config-apply', fixtureURL), { method: 'POST' });
+  assert(response.ok, `clear-fail-next-config-apply answered ${response.status}`);
+}
+
 /** The connection form's action-bar status, addressed by its stable status id. */
 export const connectionActionStatus = (page) => page.locator('#connection-form-status');
 

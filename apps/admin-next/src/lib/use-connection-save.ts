@@ -2,8 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import type { ConnectionPatch } from './api/connection.ts';
 import { ApiError } from './api/core.ts';
-import { type DiscordUpdateResponse, type DiscordView, getDiscord, patchDiscord } from './api/discord.ts';
-import { getTelegram, patchTelegram, type TelegramUpdateResponse, type TelegramView } from './api/telegram.ts';
+import { type DiscordUpdateResponse, type DiscordView, patchDiscord } from './api/discord.ts';
+import { patchTelegram, type TelegramUpdateResponse, type TelegramView } from './api/telegram.ts';
+import { fetchDiscordConnection, fetchTelegramConnection } from './connection-query.ts';
 import type { ChatHost } from './host.ts';
 import { discordQuery, keychainQuery, overviewQuery, telegramQuery } from './queries.ts';
 import { useProviderWrite } from './use-provider-write.ts';
@@ -84,12 +85,28 @@ export function useConnectionSave(host: ChatHost) {
   const inFlight = useRef(false);
   const queryKey = host === 'telegram' ? telegramQuery.queryKey : discordQuery.queryKey;
 
-  /** Starts a dedicated GET; cancel any in-flight poll/refetch so an older snapshot cannot win. */
+  /**
+   * Refreshes through the shared connection query: cancel any in-flight poll
+   * first so a stale response cannot win, then fetchQuery coordinates with
+   * later polls and is aborted with the protected cache on sign-out.
+   */
   const fetchLatest = async (): Promise<ReloadConnectionResult> => {
     await queryClient.cancelQueries({ queryKey, exact: true });
     try {
-      const fresh = host === 'telegram' ? await getTelegram() : await getDiscord();
-      queryClient.setQueryData(queryKey, fresh);
+      const fresh =
+        host === 'telegram'
+          ? await queryClient.fetchQuery({
+              queryKey: telegramQuery.queryKey,
+              queryFn: fetchTelegramConnection,
+              staleTime: 0,
+              networkMode: 'always',
+            })
+          : await queryClient.fetchQuery({
+              queryKey: discordQuery.queryKey,
+              queryFn: fetchDiscordConnection,
+              staleTime: 0,
+              networkMode: 'always',
+            });
       return { ok: true, view: fresh };
     } catch (error) {
       return { ok: false, error };

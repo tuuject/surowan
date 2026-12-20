@@ -2,6 +2,7 @@
 import {
   assert,
   chipTexts,
+  clearFailNextConfigApply,
   connectionActionStatus,
   expect,
   failNextConfigApply,
@@ -19,13 +20,28 @@ export const flows = {
     const tg = text.pages.telegram;
     const form = text.connection;
     const flow = 'tg-file-written';
-    let initialKeywords = [];
-    let initialBot = false;
+    let baseline = null;
+    let writeAttempted = false;
     let releaseGate = () => {};
     try {
       await page.goto('/telegram');
       await expect(page.getByRole('main')).toBeVisible();
       await settled(page);
+      const starting = await page.evaluate(async () => {
+        const view = await (await fetch('/api/telegram')).json();
+        return { keywords: view.trigger_keywords, botMessages: view.process_bot_messages };
+      });
+      assert.deepStrictEqual(
+        starting.keywords.saved,
+        starting.keywords.active,
+        'tg-file-written requires saved and active trigger keywords to match',
+      );
+      assert.strictEqual(
+        starting.botMessages.saved,
+        starting.botMessages.active,
+        'tg-file-written requires saved and active process_bot_messages to match',
+      );
+      baseline = { keywords: [...starting.keywords.saved], botMessages: starting.botMessages.saved };
       const panel = page.getByRole('region', { name: tg.triggerKeywordsTitle });
       await expect(panel).toBeVisible();
       await pause(page, 350);
@@ -33,8 +49,8 @@ export const flows = {
       const botSection = page.locator('[data-form-section="botMessages"]');
       const botSwitch = botSection.getByRole('switch');
       const save = page.getByRole('button', { name: form.save, exact: true });
-      initialKeywords = await chipTexts(panel);
-      initialBot = await botSwitch.isChecked();
+      assert.deepStrictEqual(await chipTexts(panel), baseline.keywords);
+      assert.strictEqual(await botSwitch.isChecked(), baseline.botMessages);
       await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
 
       // Hold the read-back GET so the form stays locked until the explicit release.
@@ -56,6 +72,7 @@ export const flows = {
         }
         await route.continue().catch(() => {});
       });
+      writeAttempted = true;
       const failedWrite = await patchResponse(page, 'telegram', () => save.click());
       assert.strictEqual(failedWrite.status(), 409);
       const failedBody = await failedWrite.json();
@@ -88,10 +105,10 @@ export const flows = {
       const errorAlert = page.getByRole('alert').filter({ hasText: 'Connection settings were saved but not applied' });
       await expect(errorAlert).toBeVisible();
       await expect(connectionActionStatus(page)).toHaveText(form.unchanged);
-      const expectedKeywords = [...initialKeywords, '落盘词'];
+      const expectedKeywords = [...baseline.keywords, '落盘词'];
       await expect.poll(async () => await chipTexts(panel)).toEqual(expectedKeywords);
       await expect(botSwitch).toBeChecked({ checked: savedBot });
-      const activeValue = initialBot ? text.common.enabled : text.common.disabled;
+      const activeValue = baseline.botMessages ? text.common.enabled : text.common.disabled;
       await expect(botSection.getByRole('status')).toHaveText(tg.bucketRunning.replace('{{value}}', activeValue));
       const afterFailure = await page.evaluate(async () => await (await fetch('/api/telegram')).json());
       mark('saved and active after the recovered failure', {
@@ -105,9 +122,9 @@ export const flows = {
         },
       });
       assert.deepStrictEqual(afterFailure.trigger_keywords.saved, expectedKeywords);
-      assert.deepStrictEqual(afterFailure.trigger_keywords.active, initialKeywords);
+      assert.deepStrictEqual(afterFailure.trigger_keywords.active, baseline.keywords);
       assert.strictEqual(afterFailure.process_bot_messages.saved, savedBot);
-      assert.strictEqual(afterFailure.process_bot_messages.active, initialBot);
+      assert.strictEqual(afterFailure.process_bot_messages.active, baseline.botMessages);
       await pause(page, 200);
       await still(page, flow, '2-recovered');
 
@@ -142,6 +159,7 @@ export const flows = {
       await input.fill('读回失败');
       await input.press('Enter');
       await pause(page, 200);
+      writeAttempted = true;
       const unreadableWrite = await patchResponse(page, 'telegram', () => save.click());
       assert.strictEqual(unreadableWrite.status(), 409);
       assert.strictEqual((await unreadableWrite.json()).file_written, true);
@@ -175,22 +193,29 @@ export const flows = {
     } finally {
       releaseGate();
       await page.unroute('**/api/telegram').catch(() => {});
-      if (page.url().includes('/telegram')) {
-        const cleanup = await page
-          .evaluate(
-            async ({ keywords, bot }) => {
-              const view = await (await fetch('/api/telegram')).json();
-              const response = await fetch('/api/telegram', {
-                method: 'PATCH',
-                headers: { 'content-type': 'application/json', 'if-match': view.revision },
-                body: JSON.stringify({ trigger_keywords: keywords, process_bot_messages: bot }),
-              });
-              return response.status;
-            },
-            { keywords: initialKeywords, bot: initialBot },
-          )
-          .catch((error) => String(error));
+      await clearFailNextConfigApply();
+      if (baseline !== null && writeAttempted) {
+        const cleanup = await page.evaluate(
+          async ({ keywords, bot }) => {
+            const view = await (await fetch('/api/telegram')).json();
+            const response = await fetch('/api/telegram', {
+              method: 'PATCH',
+              headers: { 'content-type': 'application/json', 'if-match': view.revision },
+              body: JSON.stringify({ trigger_keywords: keywords, process_bot_messages: bot }),
+            });
+            const after = await (await fetch('/api/telegram')).json();
+            return {
+              status: response.status,
+              saved: { keywords: after.trigger_keywords.saved, botMessages: after.process_bot_messages.saved },
+              active: { keywords: after.trigger_keywords.active, botMessages: after.process_bot_messages.active },
+            };
+          },
+          { keywords: baseline.keywords, bot: baseline.botMessages },
+        );
         mark('file-written flow cleanup', cleanup);
+        assert.strictEqual(cleanup.status, 200);
+        assert.deepStrictEqual(cleanup.saved, baseline);
+        assert.deepStrictEqual(cleanup.active, baseline);
       }
     }
   },

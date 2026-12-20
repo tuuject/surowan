@@ -302,7 +302,16 @@ export function createHostConnectionAdminHandler(spec: HostConnectionSpec, deps:
       if (edits.length === 0 && !hasSecretChanges && !retry) {
         // A no-op still needs the locked revision check: another writer may
         // have moved the file while the token plan read the keychain.
-        if (revision !== (await reloader.revision())) {
+        let latestRevision: string;
+        try {
+          latestRevision = await reloader.revision();
+        } catch (error) {
+          if (error instanceof AdminQueryError) {
+            throw error;
+          }
+          throw new AdminQueryError('config_invalid', redact(secrets, error), 422);
+        }
+        if (revision !== latestRevision) {
           return conflictResponse();
         }
         return json({

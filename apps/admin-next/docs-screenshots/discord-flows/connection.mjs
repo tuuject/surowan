@@ -375,12 +375,23 @@ export const flows = {
     } finally {
       try {
         await restoreSeededConnection(page);
+        const restored = await page.evaluate(async () => {
+          const view = await (await fetch('/api/discord')).json();
+          return { token: view.token_source, timing: view.bucket_timing };
+        });
+        observe('mixed save restored seed', restored);
+        const timing = { bucket_window_seconds: 15, bucket_max_seconds: 60, bucket_bump_seconds: 5 };
+        expect(restored).toEqual({
+          token: { kind: 'entry', name: 'e2e-discord' },
+          timing: { saved: timing, active: timing },
+        });
       } finally {
         const cleanup = await page.evaluate(
           async (name) => (await fetch(`/api/keychain/${encodeURIComponent(name)}`, { method: 'DELETE' })).status,
           entryName,
         );
         observe('mixed token entry cleanup', cleanup);
+        expect(cleanup).toBe(200);
       }
     }
   },

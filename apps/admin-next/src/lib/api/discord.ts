@@ -16,8 +16,8 @@ export interface DiscordView extends ConnectionViewBase<DiscordConfigError> {
 
 export type DiscordUpdateResponse = DiscordView & { readonly apply: ConnectionApplySummary };
 
-export function getDiscord(): Promise<DiscordView> {
-  return call<DiscordView>('/discord');
+export function getDiscord(signal?: AbortSignal): Promise<DiscordView> {
+  return call<DiscordView>('/discord', signal === undefined ? undefined : { signal });
 }
 
 /**

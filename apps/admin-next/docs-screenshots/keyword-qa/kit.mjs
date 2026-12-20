@@ -8,6 +8,7 @@ import { expect, GENERAL, observe, pause, settled, state, text } from '../discor
 export {
   assert,
   baseURL,
+  clearFailNextConfigApply,
   colorScheme,
   connectionActionStatus,
   expect,

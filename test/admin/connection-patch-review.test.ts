@@ -232,6 +232,27 @@ test('PATCH no-op rechecks the revision after planning', async () => {
   }
 });
 
+test('PATCH no-op maps a revision read failure to config_invalid', async () => {
+  const p = await started();
+  const view = await readJson(await p.call('/telegram'));
+  const original = p.fixture.reloader.revision.bind(p.fixture.reloader);
+  let calls = 0;
+  const spy = vi.spyOn(p.fixture.reloader, 'revision').mockImplementation(async () => {
+    calls += 1;
+    if (calls === 3) {
+      throw new Error('config file moved');
+    }
+    return original();
+  });
+  try {
+    const response = await p.call('/telegram', patch(view.revision, { token: { entry: 'telegram' } }));
+    expect(response.status).toBe(422);
+    expect(await readJson(response)).toMatchObject({ error: 'config_invalid', message: 'config file moved' });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
 test('persisted failure errors use storage-neutral wording', async () => {
   const p = await started();
   const failed = {

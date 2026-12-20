@@ -9,11 +9,13 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { applyEdits, modify } from 'jsonc-parser';
+import { AdminAuth } from '../../../src/ingress/admin/auth.ts';
+import type { ImConnectionConfigError } from '../../../src/platform/im-connection.ts';
 import {
   adminPairings,
-  adminUsers,
   adminPasskeys,
   adminSessions,
+  adminUsers,
   buckets,
   chats,
   conversations,
@@ -22,12 +24,10 @@ import {
   memoPadEntries,
   taskReceipts,
 } from '../../../src/store/schema/index.ts';
-import { AdminAuth } from '../../../src/ingress/admin/auth.ts';
-import type { ImConnectionConfigError } from '../../../src/platform/im-connection.ts';
 import { enterSleep, wakeFromSleep } from '../../../src/store/sleep.ts';
 import { asRunResult } from '../../../src/store/store.ts';
-import { handleLiveHook } from './server-live.ts';
 import { shutdown } from './server-lifecycle.ts';
+import { handleLiveHook } from './server-live.ts';
 import { holdHealthGate, relayStatsPayload, releaseHealthGate, resetRelayStats } from './server-relay.ts';
 import { type PlaygroundModelStep, playgroundSeedPayload, roomModelCalls, setPlaygroundModel } from './server-rooms.ts';
 import { state as serverState } from './server-state.ts';
@@ -160,6 +160,10 @@ export async function handleHook(request: Request, url: URL): Promise<Response> 
   }
   if (request.method === 'POST' && route === '/fail-next-config-apply') {
     serverState.failNextConfigApply = true;
+    return json({ ok: true });
+  }
+  if (request.method === 'POST' && route === '/clear-fail-next-config-apply') {
+    serverState.failNextConfigApply = false;
     return json({ ok: true });
   }
   if (request.method === 'POST' && route === '/deprecated-config') {

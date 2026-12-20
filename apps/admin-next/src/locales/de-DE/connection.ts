@@ -14,7 +14,7 @@ export const connection: Catalog<typeof connectionEn> = {
     'Die Konfiguration wurde vor dem Speichern anderswo geändert. Wählen Sie „Änderungen verwerfen“, um die neuesten Einstellungen zu laden, und bearbeiten Sie dann erneut.',
   reloadFailed: 'Die neuesten Einstellungen konnten nicht gelesen werden: {{message}}',
   recoveryNeeded:
-    'Die Einstellungen wurden gespeichert, konnten aber nicht zurückgelesen werden. Laden Sie die gespeicherten Einstellungen neu oder verwerfen Sie die Änderungen, bevor Sie erneut speichern.',
+    'Die Einstellungen wurden gespeichert, konnten aber nicht zurückgelesen werden. Wählen Sie „Neu laden“, um die gespeicherten Einstellungen zu laden, bevor Sie erneut speichern.',
   sections: {
     navigation: 'Formularabschnitte',
     jump: 'Zu Abschnitt springen',

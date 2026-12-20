@@ -10,7 +10,7 @@ export const connection: typeof connectionEn = {
   invalid: '请先修正标出的字段再保存。',
   conflict: '保存前，配置已在别处被修改。点「放弃修改」载入最新设置后再编辑。',
   reloadFailed: '无法读取最新设置：{{message}}',
-  recoveryNeeded: '设置已写入，但无法读回最新配置。请重新载入或放弃更改以载入已保存的设置，之后再保存。',
+  recoveryNeeded: '设置已保存，但无法读回最新配置。请点「重新加载」载入已保存的设置后再保存。',
   sections: {
     navigation: '表单分区',
     jump: '跳转到分区',
