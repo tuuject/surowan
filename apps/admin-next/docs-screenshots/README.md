@@ -323,12 +323,18 @@ node apps/admin-next/docs-screenshots/prompts-qa.mjs compare ~/.cache/surowan-qa
 
 Scenes (`<output>/<phase>/<scene>.<theme>.<locale>.png`): the global scope and
 the first Chat scope as full pages at 1456×804, the global scope at 390×844,
-and two scenes only the `after` phase takes because the baseline lacks them
-(`AFTER_ONLY`): the 「插入变量」 menu open, and the editor after inserting
+and four scenes only the `after` phase takes because the baseline lacks them
+(`AFTER_ONLY`): the 「插入变量」 menu open; the editor after inserting
 `{{ agent.nickname }}` at the start of the text (the scene fails unless the
-token lands at the caret and the editor keeps focus). `compare` puts each
-before/after pair side by side in `<output>/compare/`. The same stdin note as
-above applies when the mock runs in the background.
+token lands at the caret and the editor keeps focus); the whole text wrapped
+in a `{{#ctx.is_group}}…{{/ctx.is_group}}` section (fails unless the wrap is
+exact and the editor keeps focus); and, last, the Warnings page as a full page
+after saving the global prompt with an unknown `{{ agent.nick }}`. That last
+scene saves through the mock and restores the original text afterwards, even
+on failure, but each save adds a prompt version, so start a fresh mock before
+a second run or the version labels in the earlier scenes drift. `compare` puts
+each before/after pair side by side in `<output>/compare/`. The same stdin
+note as above applies when the mock runs in the background.
 
 ## What the screenshots do not prove
 
