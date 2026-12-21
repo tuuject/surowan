@@ -4,47 +4,29 @@ import { resources } from '../locales/resources.ts';
 
 export const LANGUAGE_KEY = 'admin-language';
 
-export type AppLanguage = 'en' | 'zh-CN' | 'de-DE' | 'ar';
+export type AppLanguage = 'en' | 'zh-CN';
 
-export type TextDirection = 'ltr' | 'rtl';
-
-export const LANGUAGES: readonly AppLanguage[] = ['en', 'zh-CN', 'de-DE', 'ar'];
+export const LANGUAGES: readonly AppLanguage[] = ['en', 'zh-CN'];
 
 /** Each language named in itself, so it stays recognisable whatever the current language. */
 export const LANGUAGE_LABELS: Record<AppLanguage, string> = {
   en: 'English',
   'zh-CN': '中文',
-  'de-DE': 'Deutsch',
-  ar: 'العربية',
 };
 
 /**
- * The one place that knows a language's writing direction. Feature code asks
- * `useDirection()`/`directionFor()` and never inspects the language itself.
+ * Languages the panel no longer offers. A stored choice of one of them resolves
+ * to English, not to the browser language: whoever picked it chose a language
+ * other than Chinese on purpose.
  */
-export const LANGUAGE_DIRECTIONS: Record<AppLanguage, TextDirection> = {
-  en: 'ltr',
-  'zh-CN': 'ltr',
-  'de-DE': 'ltr',
-  ar: 'rtl',
-};
+const RETIRED_LANGUAGES: readonly string[] = ['de-DE', 'ar'];
 
 /** A stored preference, a browser language tag or `i18next.language` mapped onto a supported language. */
 export function toAppLanguage(value: string | undefined): AppLanguage {
-  if (value === 'en' || value === 'zh-CN' || value === 'de-DE' || value === 'ar') {
+  if (value === 'en' || value === 'zh-CN') {
     return value;
   }
-  const lower = (value ?? '').toLowerCase();
-  if (lower.startsWith('zh')) {
-    return 'zh-CN';
-  }
-  if (lower.startsWith('de')) {
-    return 'de-DE';
-  }
-  if (lower.startsWith('ar')) {
-    return 'ar';
-  }
-  return 'en';
+  return (value ?? '').toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
 }
 
 /**
@@ -57,6 +39,9 @@ export function resolveInitialLanguage(): AppLanguage {
     if (stored !== null && (LANGUAGES as readonly string[]).includes(stored)) {
       return toAppLanguage(stored);
     }
+    if (stored !== null && RETIRED_LANGUAGES.includes(stored)) {
+      return 'en';
+    }
   } catch {
     // localStorage unavailable
   }
@@ -66,24 +51,17 @@ export function resolveInitialLanguage(): AppLanguage {
   return 'en';
 }
 
-/** The writing direction of a language; the only direction lookup in the app. */
-export function directionFor(language: AppLanguage): TextDirection {
-  return LANGUAGE_DIRECTIONS[language];
-}
-
 /** The active language, as an `AppLanguage` (react-i18next hands out `i18n.language` as a plain string). */
 export function currentLanguage(language: string | undefined = i18next.language): AppLanguage {
   return toAppLanguage(language);
 }
 
-/** `document.documentElement` carries both: `lang` for translation/hyphenation, `dir` for layout. */
+/** `document.documentElement.lang` drives translation prompts and hyphenation; the title follows the language. */
 function applyDocumentLanguage(language: AppLanguage): void {
   if (typeof document === 'undefined') {
     return;
   }
-  const root = document.documentElement;
-  root.lang = language;
-  root.dir = directionFor(language);
+  document.documentElement.lang = language;
   document.title = i18next.t('brand.adminTitle');
 }
 

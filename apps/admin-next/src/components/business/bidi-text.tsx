@@ -5,8 +5,8 @@ import type { ReactElement, ReactNode } from 'react';
  * Bidi boundary rules for the panel.
  *
  * Technical strings (ids, keys, URLs, paths, headers, JSON, timestamps) are
- * left-to-right whatever the UI language is. Dropped into an Arabic sentence
- * unchanged, the bidi algorithm is free to reorder their punctuation
+ * left-to-right. Next to right-to-left free text (a chat title or a name in
+ * Arabic or Hebrew), the bidi algorithm is free to reorder their punctuation
  * (`gpt-4o-mini` next to a colon, a `-1001…` chat id, `/api/models?v=2`), so
  * they are isolated — by markup (`bdi dir="ltr"`), never by invisible control
  * characters, so selecting and copying yields exactly the stored string.

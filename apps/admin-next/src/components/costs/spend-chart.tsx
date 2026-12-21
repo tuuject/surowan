@@ -104,9 +104,7 @@ export function SpendChart({ summary, height = 260 }: { readonly summary: CostSu
   const axis = usdAxis(Math.max(0, ...data.map((datum) => datum.cost)));
   const tickWidth = Math.max(...axis.ticks.map((tick) => formatUsdTick(tick, axis.digits).length)) * 7 + 12;
   return (
-    // A time axis stays LTR in Arabic too: the whole plot is isolated rather than half-mirrored.
     <div
-      dir="ltr"
       className={seriesColor}
       style={{ height, width: '100%' }}
       role="img"

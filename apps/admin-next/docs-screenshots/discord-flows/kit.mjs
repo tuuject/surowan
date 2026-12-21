@@ -12,7 +12,7 @@ import { trackRequests } from './settle.mjs';
 
 export const [frontend, backend, outputArg = join(tmpdir(), 'surowan-discord-qa'), ...wanted] = process.argv.slice(2);
 export const language = process.env.FLOW_LOCALE ?? 'zh-CN';
-assert(Object.hasOwn(resources, language), 'FLOW_LOCALE must be zh-CN, en, de-DE or ar');
+assert(Object.hasOwn(resources, language), 'FLOW_LOCALE must be zh-CN or en');
 export const text = resources[language].translation;
 export const VIEWPORTS = { desktop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } };
 export const viewportName = process.env.FLOW_VIEWPORT ?? 'desktop';

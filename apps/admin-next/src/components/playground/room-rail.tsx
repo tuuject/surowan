@@ -5,7 +5,6 @@ import { Spinner } from '@tuuject/koi-react/spinner';
 import { css, cx } from '@tuuject/koi-react/styled-system/css';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useTextDirection } from '@/components/app-direction';
 import { SettingsIcon } from '@/components/icons';
 import type { PlaygroundParticipant, PlaygroundRoom } from '@/lib/api/playground.ts';
 
@@ -62,10 +61,6 @@ const ROOMS_SPLIT = css({
 const ROOMS_FULL = css({ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: '0' });
 const MEMBERS = css({ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: '0' });
 
-/**
- * Room titles follow the rail's reading direction even when the title itself is
- * LTR, so the presence of a count never moves the title's start edge.
- */
 const ROOM_TITLE = css({
   flex: '1',
   minWidth: '0',
@@ -92,7 +87,6 @@ export function RoomRail({
   onOpenSettings,
 }: RoomRailProps): ReactElement {
   const { t } = useTranslation();
-  const direction = useTextDirection();
   const roomSelected = roomId.length > 0;
 
   return (
@@ -168,7 +162,7 @@ export function RoomRail({
                       aria-describedby={held > 0 ? descriptionId : undefined}
                       onClick={() => onSelectRoom(entry.id)}
                     >
-                      <span dir={direction} className={ROOM_TITLE}>
+                      <span className={ROOM_TITLE}>
                         <bdi dir="auto">{entry.title}</bdi>
                       </span>
                       {held > 0 ? (

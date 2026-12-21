@@ -8,7 +8,7 @@ import { type AppLanguage, currentLanguage, LANGUAGE_LABELS, LANGUAGES, setLangu
 /**
  * Header language picker: Koi's Menu with every supported language in its own
  * name, the active one marked. The choice is stored under `admin-language` by
- * `setLanguage`, which also flips `lang`/`dir` on the document.
+ * `setLanguage`, which also sets `lang` on the document.
  */
 export function LanguageToggle() {
   const { t, i18n } = useTranslation();

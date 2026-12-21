@@ -44,15 +44,13 @@ const toggleClass = css({
   '&[aria-expanded=true]': { color: 'text' },
 });
 
-// Closed it points along the reading direction, open it points down; `rotate`
-// composes with the RTL mirror, which is a transform.
+// Closed it points right, open it points down.
 const chevronClass = css({
   flexShrink: '0',
   transitionProperty: 'rotate',
   transitionDuration: 'token(durations.check)',
   transitionTimingFunction: 'token(easings.spring)',
   '[aria-expanded=true] > &': { rotate: '90deg' },
-  '[dir="rtl"] [aria-expanded=true] > &': { rotate: '-90deg' },
   '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0s' },
 });
 

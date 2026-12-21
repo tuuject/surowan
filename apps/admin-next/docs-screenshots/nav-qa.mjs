@@ -17,7 +17,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 
-const LANGUAGES = ['zh-CN', 'en', 'de-DE', 'ar'];
+const LANGUAGES = ['zh-CN', 'en'];
 const DEFAULT_OUTPUT = join(tmpdir(), 'surowan-nav-qa');
 
 function loopbackOrigin(value) {

@@ -9,10 +9,8 @@ const HOUR_TICKS = [0, 6, 12, 18, 24];
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 
 /**
- * The label column follows its content instead of a fixed 40px: Arabic has no
- * standard short weekday names (CLDR's "short" form is the full name), so a fixed
- * box would run `الأربعاء` into the track. One grid, so the axis row and every day
- * row share the same first-column width in every language.
+ * The label column follows its content instead of a fixed width. One grid, so the
+ * axis row and every day row share the same first-column width in every language.
  */
 const GRID = css({ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', columnGap: '2' });
 

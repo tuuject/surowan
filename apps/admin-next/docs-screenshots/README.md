@@ -164,7 +164,7 @@ asset tabs, generation history and task details at 1440 × 1000 and 390 × 844 i
 light and dark. The after run also captures both grids and prompt editing.
 Files go to `<output>/before/` or `<output>/after/` (default output is
 `surowan-image-qa` in the system temp directory). Optionally pass a UI locale
-(e.g. `ar`) and a Koi palette (e.g. `rose`) after the output directory.
+(e.g. `en`) and a Koi palette (e.g. `rose`) after the output directory.
 Set `IMAGE_QA_FORCE_PREVIEW_FAILURE=1` on an after run to fail one fixture
 thumbnail and capture the original-image fallback. Use a separate output
 directory if keeping both runs.
@@ -192,7 +192,7 @@ drawers, at 1440 × 1000 and 390 × 844 in light and dark. Files go to
 temp directory). `record` creates a fresh room, then drives adding a member,
 sending two messages, releasing, waiting for the reply, opening its run, jumping
 to the message and replying to it; it writes `playground-flow.webm` under
-`<output>/record/`. Optionally pass a UI locale (e.g. `ar`) and a Koi palette
+`<output>/record/`. Optionally pass a UI locale (e.g. `en`) and a Koi palette
 (e.g. `rose`) after the output directory; the script only talks to the two
 loopback origins and never touches the checkout.
 

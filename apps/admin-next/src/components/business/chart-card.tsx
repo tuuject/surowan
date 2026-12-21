@@ -119,8 +119,7 @@ export function TimeSeriesChart({
 }): ReactElement {
   return (
     <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '3' } })}>
-      {/* A time axis stays LTR in Arabic UIs too: isolate the whole plot instead of half-mirroring it. */}
-      <div style={{ height }} dir="ltr" className={css({ width: '100%' })}>
+      <div style={{ height }} className={css({ width: '100%' })}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={[...data]} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
             <CartesianGrid strokeDasharray="3 3" className={css({ stroke: 'divider' })} />

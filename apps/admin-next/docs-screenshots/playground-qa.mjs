@@ -27,7 +27,7 @@ function loopbackOrigin(value) {
 }
 
 assert(phase === 'before' || phase === 'after' || phase === 'record', 'Choose before, after or record');
-assert(Object.hasOwn(resources, language), 'Choose zh-CN, en, de-DE or ar');
+assert(Object.hasOwn(resources, language), 'Choose zh-CN or en');
 const baseURL = loopbackOrigin(frontend);
 const fixtureURL = loopbackOrigin(backend);
 const t = resources[language].translation;
@@ -53,26 +53,6 @@ const copy = {
     first: "Help me find a friendlier tone for tonight's release note.",
     second: 'One more for the archive: nothing to answer before Friday.',
     followUp: 'Got it, I will soften the first two lines.',
-  },
-  'de-DE': {
-    heldRoom: 'Halten-Demo',
-    resultRoom: 'Lauf-Ergebnis',
-    recordRoom: 'Ablauf-Demo',
-    member: 'Bo',
-    reply: 'Gern, hier ist eine leichtere Version. Die ersten zwei Zeilen kannst du schon lesen.',
-    first: 'Hilf mir, den Ton der heutigen Versionsnotiz freundlicher zu machen.',
-    second: 'Noch etwas fürs Archiv: vor Freitag muss nichts beantwortet werden.',
-    followUp: 'Verstanden, ich entschärfe die ersten zwei Zeilen.',
-  },
-  ar: {
-    heldRoom: 'عرض الاحتجاز',
-    resultRoom: 'نتيجة التشغيل',
-    recordRoom: 'عرض المسار',
-    member: 'بو',
-    reply: 'بالتأكيد، هذه صيغة أخف. أول سطرين جاهزان للقراءة.',
-    first: 'ساعدني في جعل نبرة ملاحظات الإصدار الليلة ألطف.',
-    second: 'ملاحظة أخرى للأرشيف: لا شيء يحتاج ردًا قبل الجمعة.',
-    followUp: 'فهمت، سأخفف أول سطرين.',
   },
 }[language];
 
