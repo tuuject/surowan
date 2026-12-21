@@ -27,8 +27,9 @@ import {
   type ControlCommandName,
   isControlCommandName,
 } from '../../orchestration/bot-commands/catalog.ts';
-import { IGNORED_HELP_HINT } from '../../orchestration/bot-commands/help.ts';
 import type { BotCommandService, CommandSender, ParsedCommand } from '../../orchestration/bot-commands/index.ts';
+import { commandMessages } from '../../orchestration/bot-commands/messages/index.ts';
+import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE, resolveChatLanguage } from '../../platform/chat-language.ts';
 import { resolveChatConfig } from '../../platform/config/index.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import { latestDiscordMessageNo, recordDiscordChatGuild } from '../../store/discord-numbering.ts';
@@ -44,12 +45,6 @@ import { displayNameOf } from './messages.ts';
  */
 export const DISCORD_COMMAND_ARGUMENT_OPTION = 'value';
 export const DISCORD_ARGUMENT_COMMANDS: ReadonlySet<ControlCommandName> = new Set(['model', 'effort']);
-
-export const UNKNOWN_COMMAND_REPLY = '未知命令。';
-export const NOT_IN_SERVER_REPLY = '该命令只能在服务器频道中使用。';
-export const CHANNEL_NOT_ENABLED_REPLY = '此频道未启用。';
-export const THREAD_NOT_SUPPORTED_REPLY = '暂不支持在子区或论坛帖子中使用该命令。';
-export const UNKNOWN_SENDER_REPLY = '无法识别发送者。';
 
 /** A command that passed screening: what to acknowledge it with, and what `admit` has yet to confirm. */
 export interface RunnableCommand {
@@ -102,17 +97,19 @@ export class DiscordCommandEdge {
     }
     const { interaction } = parsed;
     const name = interaction.name;
+    const earlyLanguage = this.#languageForChannel(interaction.channel?.id);
+    const earlyMessages = commandMessages(earlyLanguage);
     if (!isControlCommandName(name)) {
-      return { kind: 'reject', reply: UNKNOWN_COMMAND_REPLY };
+      return { kind: 'reject', reply: earlyMessages.unknownCommand };
     }
     if (interaction.guildId === undefined || interaction.channel === undefined) {
-      return { kind: 'reject', reply: NOT_IN_SERVER_REPLY };
+      return { kind: 'reject', reply: earlyMessages.notInServer };
     }
     // Phase 1 has no threads. Discord says what the channel is, so a thread id an
     // operator copied into the allowlist is refused here like any channel the
     // bot was not told about, before the allowlist is even asked.
     if (interaction.channel.type !== undefined && !isConversationChannelType(interaction.channel.type)) {
-      return { kind: 'reject', reply: THREAD_NOT_SUPPORTED_REPLY };
+      return { kind: 'reject', reply: earlyMessages.threadNotSupported };
     }
     const hostChatId = BigInt(interaction.channel.id);
     const chat = { hostKind: DISCORD_INGESTION_HOST_KIND, hostChatId } as const;
@@ -122,7 +119,7 @@ export class DiscordCommandEdge {
     }
     const sender = senderOf(interaction.member);
     if (sender === null) {
-      return { kind: 'reject', reply: UNKNOWN_SENDER_REPLY };
+      return { kind: 'reject', reply: earlyMessages.unknownSender };
     }
     const entry = botCommandEntry(name);
     const argument = argumentOf(interaction.stringOptions, name);
@@ -180,21 +177,43 @@ export class DiscordCommandEdge {
     member: InteractionMember | null,
   ): string | null {
     const chatConfig = resolveChatConfig(this.#configStore.current().config, this.#store.orm, chat);
+    const language = resolveChatLanguage(chatConfig?.language);
+    const messages = commandMessages(language);
     if (chatConfig === undefined) {
-      return CHANNEL_NOT_ENABLED_REPLY;
+      return messages.channelNotEnabled;
     }
     const sender = senderOf(member);
     if (sender === null) {
-      return UNKNOWN_SENDER_REPLY;
+      return messages.unknownSender;
     }
     const entry = botCommandEntry(name);
     // A member who opted out may only use the commands that let them opt back
     // in; the others are refused instead of being silently dropped, because an
     // interaction that is not answered shows the caller an error.
     if ((chatConfig.ignored_user_ids ?? []).includes(sender.id.toString()) && !entry.ignoredPassthrough) {
-      return IGNORED_HELP_HINT;
+      return messages.ignoredHelpHint;
     }
-    return this.#commands.refusal(name, DISCORD_INGESTION_HOST_KIND, sender);
+    return this.#commands.refusal(name, DISCORD_INGESTION_HOST_KIND, sender, language);
+  }
+
+  /** The Chat's current command language, for replies the interaction handler writes itself. */
+  languageOf(chat: {
+    readonly hostKind: typeof DISCORD_INGESTION_HOST_KIND;
+    readonly hostChatId: bigint;
+  }): ChatLanguage {
+    const chatConfig = resolveChatConfig(this.#configStore.current().config, this.#store.orm, chat);
+    return resolveChatLanguage(chatConfig?.language);
+  }
+
+  #languageForChannel(channelId: string | undefined): ChatLanguage {
+    if (channelId === undefined) {
+      return DEFAULT_CHAT_LANGUAGE;
+    }
+    const chatConfig = resolveChatConfig(this.#configStore.current().config, this.#store.orm, {
+      hostKind: DISCORD_INGESTION_HOST_KIND,
+      hostChatId: BigInt(channelId),
+    });
+    return resolveChatLanguage(chatConfig?.language);
   }
 
   /** The latest message number of a channel, 0 when it has no Chat row yet. Never creates one. */

@@ -1,11 +1,13 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { ConversationContextStore } from '../../context/store/index.ts';
+import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE } from '../../platform/chat-language.ts';
 import type { ChatConfigRef } from '../../platform/config/index.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { chatPause, conversationContextCutoffs, conversations } from '../../store/schema/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import type { ConversationRuntime } from '../conversation-runtime.ts';
 import type { BucketScheduler } from '../scheduler/index.ts';
+import { commandMessages } from './messages/index.ts';
 
 export interface BotCommandSessionDeps {
   readonly store: BusinessStore;
@@ -15,7 +17,12 @@ export interface BotCommandSessionDeps {
   internalChatId(chat: ChatConfigRef): bigint | null;
 }
 
-export function pauseChat(deps: BotCommandSessionDeps, chat: ChatConfigRef, now: Date): string {
+export function pauseChat(
+  deps: BotCommandSessionDeps,
+  chat: ChatConfigRef,
+  now: Date,
+  language: ChatLanguage = DEFAULT_CHAT_LANGUAGE,
+): string {
   const chatId = deps.internalChatId(chat);
   if (chatId === null) {
     throw new Error(`Chat ${chat.hostChatId} has no stored row`);
@@ -50,16 +57,20 @@ export function pauseChat(deps: BotCommandSessionDeps, chat: ChatConfigRef, now:
     );
   });
   deps.scheduler.pauseChat(chatId);
-  return '已暂停本群互动，发送 /resume 可恢复。';
+  return commandMessages(language).paused;
 }
 
-export function resumeChat(deps: BotCommandSessionDeps, chat: ChatConfigRef): string {
+export function resumeChat(
+  deps: BotCommandSessionDeps,
+  chat: ChatConfigRef,
+  language: ChatLanguage = DEFAULT_CHAT_LANGUAGE,
+): string {
   const chatId = deps.internalChatId(chat);
   if (chatId === null) {
     throw new Error(`Chat ${chat.hostChatId} has no stored row`);
   }
   deps.store.orm.delete(chatPause).where(eq(chatPause.chatId, chatId)).run();
-  return '已恢复本群互动。';
+  return commandMessages(language).resumed;
 }
 
 // Cuts one Conversation's agent-session history at `messageId`: the cutoff row
@@ -79,6 +90,7 @@ export function cutTopic(
   messageId: bigint | undefined,
   threadId: bigint | undefined,
   now: Date,
+  language: ChatLanguage = DEFAULT_CHAT_LANGUAGE,
 ): string {
   if (messageId === undefined) {
     throw new Error('cut_topic command is missing the message number to cut at');
@@ -129,7 +141,9 @@ export function cutTopic(
     // Drop the in-memory transcript too; the canonical history is the truth.
     deps.conversationRuntime?.forget(conversationId);
   }
-  return `已切掉${hostExecutionProfile(chat.hostKind).commandWording.cutPoint}及更早的历史，并清空该话题的连续 Context。`;
+  const messages = commandMessages(language);
+  const cutPoint = messages.hostTerms.cutPoint[hostExecutionProfile(chat.hostKind).commandWording.cutPoint];
+  return messages.cutTopicDone(cutPoint);
 }
 
 // Discards one Conversation's continuous Context without moving the chat
@@ -146,10 +160,12 @@ export function rebuildContext(
   chat: ChatConfigRef,
   threadId: bigint | undefined,
   now: Date,
+  language: ChatLanguage = DEFAULT_CHAT_LANGUAGE,
 ): string {
   const chatId = deps.internalChatId(chat);
+  const messages = commandMessages(language);
   if (chatId === null) {
-    return '当前 Chat 尚未入库，无需重建连续 Context。';
+    return messages.rebuildNotStored;
   }
   const conversationId = deps.store.orm
     .select({ id: conversations.id })
@@ -157,13 +173,13 @@ export function rebuildContext(
     .where(and(eq(conversations.chatId, chatId), eq(conversations.messageThreadId, threadId ?? 0n)))
     .get()?.id;
   if (conversationId === undefined) {
-    return '当前话题还没有连续 Context，无需重建。';
+    return messages.rebuildNoContext;
   }
   deps.scheduler.abortConversation(conversationId, 'context_rebuild');
   const rebuilt = deps.contexts.rebuildForConversations([conversationId], now);
   deps.conversationRuntime?.forget(conversationId);
   if (rebuilt === 0) {
-    return '当前话题还没有连续 Context，无需重建。';
+    return messages.rebuildNoContext;
   }
   console.log(
     JSON.stringify({
@@ -174,5 +190,5 @@ export function rebuildContext(
       at: now.toISOString(),
     }),
   );
-  return '已终止当前 Invocation 并丢弃连续 Context；下一条消息会基于最近的聊天记录重新构建。';
+  return messages.rebuildDone;
 }

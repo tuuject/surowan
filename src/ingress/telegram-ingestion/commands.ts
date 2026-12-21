@@ -6,6 +6,7 @@
  * `BotCommandService` ever sees.
  */
 
+import type { Api } from 'grammy';
 import type { Message } from 'grammy/types';
 import {
   type ControlCommandName,
@@ -14,6 +15,7 @@ import {
   isControlCommandName,
 } from '../../orchestration/bot-commands/catalog.ts';
 import type { CommandSender, ParsedCommand } from '../../orchestration/bot-commands/index.ts';
+import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE } from '../../platform/chat-language.ts';
 import { botCommandToken } from '../../platform/telegram-markdown/cues.ts';
 
 /**
@@ -59,25 +61,76 @@ export interface BotCommandRegistration {
   readonly description: string;
 }
 
-// Single source of truth for the Telegram command menu: the neutral catalog's
-// Telegram entries, with the admin marker appended to admin-only descriptions.
-// Everything here is either recognized as a control command or model-facing /ask.
-export const BOT_COMMANDS: readonly BotCommandRegistration[] = commandsFor('telegram').map((entry) => ({
-  command: entry.name,
-  description: commandListing(entry, 'telegram'),
-}));
-
-export interface CommandRegistrationApi {
-  setMyCommands(commands: readonly BotCommandRegistration[]): Promise<unknown>;
+/** A Telegram chat-scoped command menu. */
+export interface CommandScopeChat {
+  readonly type: 'chat';
+  readonly chat_id: number;
 }
 
-export async function registerBotCommands(api: CommandRegistrationApi): Promise<void> {
-  for (const entry of BOT_COMMANDS) {
+type CommandRegistrationSignal = Parameters<Api['setMyCommands']>[2];
+type CommandDeletionSignal = Parameters<Api['deleteMyCommands']>[1];
+
+export interface CommandRegistrationApi {
+  setMyCommands(
+    commands: readonly BotCommandRegistration[],
+    other?: { readonly scope?: CommandScopeChat },
+    signal?: CommandRegistrationSignal,
+  ): Promise<unknown>;
+  deleteMyCommands(other?: { readonly scope?: CommandScopeChat }, signal?: CommandDeletionSignal): Promise<unknown>;
+}
+
+/** The Telegram command menu for one language; the neutral catalog's entries with the admin marker. */
+export function botCommandsFor(language: ChatLanguage): readonly BotCommandRegistration[] {
+  return commandsFor('telegram').map((entry) => ({
+    command: entry.name,
+    description: commandListing(entry, 'telegram', language),
+  }));
+}
+
+// The global menu keeps the default language: Telegram only lets a chat override
+// the whole menu, so a Chat with another language gets its own chat scope.
+export const BOT_COMMANDS: readonly BotCommandRegistration[] = botCommandsFor(DEFAULT_CHAT_LANGUAGE);
+
+function assertHandled(commands: readonly BotCommandRegistration[]): void {
+  for (const entry of commands) {
     if (!isControlCommandName(entry.command) && entry.command !== 'ask') {
       throw new Error(`Command not handled by parseBotCommand: ${entry.command}`);
     }
   }
-  await api.setMyCommands(BOT_COMMANDS);
+}
+
+export async function registerBotCommands(
+  api: CommandRegistrationApi,
+  language: ChatLanguage = DEFAULT_CHAT_LANGUAGE,
+): Promise<void> {
+  const commands = botCommandsFor(language);
+  assertHandled(commands);
+  await api.setMyCommands(commands);
+}
+
+/** Sets the menu seen by one Chat in its own language. */
+export async function setChatBotCommands(
+  api: CommandRegistrationApi,
+  chatId: number,
+  language: ChatLanguage,
+  signal?: AbortSignal,
+): Promise<void> {
+  const commands = botCommandsFor(language);
+  assertHandled(commands);
+  await api.setMyCommands(
+    commands,
+    { scope: { type: 'chat', chat_id: chatId } },
+    signal as unknown as CommandRegistrationSignal,
+  );
+}
+
+/** Removes a Chat's own menu so it falls back to the global default menu. */
+export async function clearChatBotCommands(
+  api: CommandRegistrationApi,
+  chatId: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  await api.deleteMyCommands({ scope: { type: 'chat', chat_id: chatId } }, signal as unknown as CommandDeletionSignal);
 }
 
 // Telegram command tokens are case-insensitive and may carry an explicit

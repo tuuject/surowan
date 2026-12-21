@@ -15,10 +15,12 @@ import type { TelegramIngestion } from '../../../ingress/telegram-ingestion/inde
 import { BOT_COMMANDS, registerBotCommands } from '../../../ingress/telegram-ingestion/commands.ts';
 import { STARTUP_CATCH_UP_STATE_KEY } from '../../../orchestration/invocation-queue/index.ts';
 import type { ImConnectionState } from '../../../platform/im-connection.ts';
+import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import { appState } from '../../../store/schema/index.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import { logEvent } from '../runtime/support.ts';
+import { TelegramCommandScopeQueue } from './command-sync-queue.ts';
 import { TelegramPoller } from './connection-polling.ts';
 import { identityOf, messageOf, type RunningTelegram, type TelegramConnectionHooks } from './connection-support.ts';
 import type { TelegramIdentity, TelegramInstanceHolder } from './instance.ts';
@@ -39,6 +41,7 @@ export type ConnectOutcome =
 
 export interface TelegramConnectorOptions {
   readonly store: BusinessStore;
+  readonly configStore: RuntimeConfigurationStore;
   readonly secrets: SecretStore;
   readonly holder: TelegramInstanceHolder;
   /** Builds ingestion for a fresh identity. */
@@ -50,6 +53,8 @@ export interface TelegramConnectorOptions {
   readonly now: () => Date;
   readonly initialRetryMs: number;
   readonly maxRetryMs: number;
+  /** Injectable wait for menu retry backoff; tests resolve without sleeping. */
+  readonly sleep: (ms: number, signal: AbortSignal) => Promise<void>;
   readonly stopTimeoutMs: number;
   readonly hooks: () => TelegramConnectionHooks | undefined;
   /** Publishes a registry state; the manager deduplicates unchanged ones. */
@@ -71,14 +76,59 @@ export class TelegramConnector {
   #stickers: StickerService | undefined;
   /** The instance whose API the sticker worker uses. */
   #stickersOwner: RunningTelegram | undefined;
+  readonly #commandQueue: TelegramCommandScopeQueue;
 
   constructor(options: TelegramConnectorOptions) {
     this.#options = options;
+    this.#commandQueue = new TelegramCommandScopeQueue({
+      store: options.store,
+      configStore: options.configStore,
+      now: options.now,
+      initialRetryMs: options.initialRetryMs,
+      maxRetryMs: options.maxRetryMs,
+      sleep: options.sleep,
+      isCurrent: (instance) => this.#isCommandInstanceCurrent(instance),
+      redact: (error) => options.secrets.redact(messageOf(error)),
+      logError: (error) => {
+        logEvent('telegram_command_sync_failed', {
+          error: options.secrets.redact(messageOf(error)),
+        });
+      },
+    });
   }
 
   /** The sticker worker of the live instance, if there is one. */
   get stickers(): StickerService | undefined {
     return this.#stickers;
+  }
+
+  /** Queues a per-chat menu sync after a configuration update; no-op without a live instance. */
+  syncCommands(): Promise<void> {
+    const instance = this.#instance;
+    if (instance === undefined || !this.#isCommandInstanceCurrent(instance)) {
+      return Promise.resolve();
+    }
+    return this.#commandQueue.request(instance);
+  }
+
+  #isCommandInstanceCurrent(instance: RunningTelegram): boolean {
+    return this.#instance === instance && !instance.stopped && !instance.commandAbort.signal.aborted;
+  }
+
+  #requestCommandSync(migrationTarget?: bigint): void {
+    const instance = this.#instance;
+    if (instance === undefined || !this.#isCommandInstanceCurrent(instance)) {
+      return;
+    }
+    const request = {
+      migration: true,
+      ...(migrationTarget === undefined ? {} : { migrationTargets: [migrationTarget] }),
+    };
+    void this.#commandQueue.request(instance, request).catch((error: unknown) => {
+      logEvent('telegram_command_sync_failed', {
+        error: this.#options.secrets.redact(messageOf(error)),
+      });
+    });
   }
 
   /** One full connect attempt, including the cold-start backlog pass. */
@@ -122,19 +172,34 @@ export class TelegramConnector {
       return { kind: 'aborted' };
     }
     const poller = this.#createPoller(bot);
+    const ingestion = this.#options.createIngestion(me);
+    ingestion.setMigrationListener?.((migration) => this.#requestCommandSync(migration.newChatId));
+    const commandAbort = new AbortController();
+    const abortCommand = (): void => commandAbort.abort();
+    if (signal.aborted) {
+      commandAbort.abort();
+    } else {
+      signal.addEventListener('abort', abortCommand, { once: true });
+    }
     const instance: RunningTelegram = {
       api: bot.api,
       bot,
       token,
       me,
-      ingestion: this.#options.createIngestion(me),
+      ingestion,
       poller,
+      commandAbort,
       stopped: false,
       networkError: false,
     };
     this.#adopt(instance);
     this.#options.holder.set({ api: bot.api, bot, token, me });
     poller.observe(bot.api);
+    void this.#commandQueue.request(instance, { initial: true }).catch((error: unknown) => {
+      logEvent('telegram_command_sync_failed', {
+        error: this.#options.secrets.redact(messageOf(error)),
+      });
+    });
     await this.#startStickers(instance);
     if (signal.aborted) {
       await this.abandon(instance);
@@ -159,6 +224,8 @@ export class TelegramConnector {
    * reach here after the replacement is live, and must not tear it down.
    */
   async stop(instance: RunningTelegram): Promise<void> {
+    instance.commandAbort.abort();
+    this.#commandQueue.cancel(instance);
     if (this.#instance === instance) {
       this.#adopt(undefined);
     }
@@ -183,6 +250,8 @@ export class TelegramConnector {
     this.#instance = undefined;
     if (instance !== undefined) {
       instance.stopped = true;
+      instance.commandAbort.abort();
+      this.#commandQueue.cancel(instance);
       await instance.poller.stop(this.#options.stopTimeoutMs);
     }
     await this.#stopStickers();

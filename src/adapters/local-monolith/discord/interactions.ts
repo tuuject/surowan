@@ -33,6 +33,8 @@ import type { DiscordCommandEdge } from '../../../ingress/discord-ingestion/comm
 import { type InteractionEnvelope, parseEnvelope } from '../../../ingress/discord-ingestion/interaction.ts';
 import type { CommandOutcome } from '../../../orchestration/bot-commands/index.ts';
 import type { BotCommandService } from '../../../orchestration/bot-commands/index.ts';
+import { commandMessages } from '../../../orchestration/bot-commands/messages/index.ts';
+import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE } from '../../../platform/chat-language.ts';
 import { logEvent } from '../runtime/support.ts';
 import { isInteractionAlreadyAcknowledged } from './failures.ts';
 import {
@@ -42,14 +44,14 @@ import {
   type DiscordTransport,
 } from './transport.ts';
 
-/** What a member is told when the command itself failed. */
-export const COMMAND_FAILED_REPLY = '命令执行失败，请稍后再试。';
+/** What a member is told when the command itself failed, in the default language. */
+export const COMMAND_FAILED_REPLY = commandMessages(DEFAULT_CHAT_LANGUAGE).commandFailed;
 
 /**
  * What stays in the channel when a command that was announced publicly could not
  * be dismissed: nothing about why, only that nothing happened.
  */
-export const COMMAND_NOT_RUN_REPLY = '命令未能执行。';
+export const COMMAND_NOT_RUN_REPLY = commandMessages(DEFAULT_CHAT_LANGUAGE).commandNotRun;
 
 /** Discord's limit for the content of one message, in characters. */
 const MESSAGE_LIMIT = 2_000;
@@ -141,6 +143,7 @@ export function createInteractionHandler(deps: DiscordInteractionDeps): DiscordI
     envelope: InteractionEnvelope,
     visibility: RunnableCommand['visibility'],
     text: string,
+    language: ChatLanguage,
   ): Promise<void> {
     const content = fitReply(text);
     try {
@@ -164,7 +167,7 @@ export function createInteractionHandler(deps: DiscordInteractionDeps): DiscordI
         await transport.editInteractionResponse(
           envelope.applicationId,
           envelope.token,
-          { content: COMMAND_NOT_RUN_REPLY, allowed_mentions: COMMAND_MENTIONS },
+          { content: commandMessages(language).commandNotRun, allowed_mentions: COMMAND_MENTIONS },
           deps.lifetime,
         );
         return;
@@ -191,15 +194,17 @@ export function createInteractionHandler(deps: DiscordInteractionDeps): DiscordI
       return;
     }
     const logged = { command: screened.command.name, chat_id: screened.chat.hostChatId.toString() };
+    const language = deps.edge.languageOf(screened.chat);
+    const messages = commandMessages(language);
     let admission: ReturnType<DiscordCommandEdge['admit']>;
     try {
       admission = deps.edge.admit(screened);
     } catch (error) {
       logEvent('command_failed', { ...logged, stage: 'admit', ...describe(error) });
-      admission = { kind: 'reject', reply: COMMAND_FAILED_REPLY };
+      admission = { kind: 'reject', reply: messages.commandFailed };
     }
     if (admission.kind === 'reject') {
-      await answerPrivately(transport, envelope, screened.visibility, admission.reply);
+      await answerPrivately(transport, envelope, screened.visibility, admission.reply, language);
       return;
     }
     if (admission.chatCreated) {
@@ -210,14 +215,14 @@ export function createInteractionHandler(deps: DiscordInteractionDeps): DiscordI
       outcome = await deps.commands.runOutcome(screened.command, screened.chat, screened.sender);
     } catch (error) {
       logEvent('command_failed', { ...logged, stage: 'run', ...describe(error) });
-      outcome = { kind: 'failed', text: COMMAND_FAILED_REPLY };
+      outcome = { kind: 'failed', text: messages.commandFailed };
     }
     // A command may have changed what is waiting to run (`/resume`): the scheduler
     // hears of it now, not after the answer has been written, which can fail or
     // take as long as Discord does.
     deps.wake();
     if (outcome.kind !== 'done') {
-      await answerPrivately(transport, envelope, screened.visibility, outcome.text);
+      await answerPrivately(transport, envelope, screened.visibility, outcome.text, language);
       return;
     }
     try {
@@ -246,7 +251,7 @@ export function createInteractionHandler(deps: DiscordInteractionDeps): DiscordI
         // An interaction nobody answers shows its caller an error of Discord's own;
         // a command that could not even be looked at gets the same private notice as one that failed.
         logEvent('command_failed', { stage: 'screen', ...describe(error) });
-        screened = { kind: 'reject', reply: COMMAND_FAILED_REPLY };
+        screened = { kind: 'reject', reply: commandMessages(DEFAULT_CHAT_LANGUAGE).commandFailed };
       }
       if (screened.kind === 'ignore') {
         return;

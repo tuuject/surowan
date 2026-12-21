@@ -5,8 +5,10 @@
  * allowed without being advertised.
  */
 
+import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE } from '../../platform/chat-language.ts';
 import { type HostCommandWording, hostExecutionProfile } from '../../platform/host-profile.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
+import { commandMessages } from './messages/index.ts';
 
 export type BotCommandName =
   | 'ask'
@@ -44,10 +46,10 @@ export interface BotCommandCatalogEntry {
   readonly name: BotCommandName;
   /**
    * The menu/help text without the admin marker; see `ADMIN_DESCRIPTION_SUFFIX`.
-   * A text that names a host concept is a function of the host's wording; read
-   * it through `commandDescription`.
+   * A text that names a host concept is a function of the locale and the host's
+   * semantic wording; read it through `commandDescription`.
    */
-  readonly description: string | ((wording: HostCommandWording) => string);
+  readonly description: string | ((language: ChatLanguage, wording: HostCommandWording) => string);
   /** The hosts that offer this command; `/help` and every command list are filtered by it. */
   readonly hosts: readonly HostKind[];
   readonly tier: BotCommandTier;
@@ -61,7 +63,8 @@ export interface BotCommandCatalogEntry {
   readonly ignoredPassthrough: boolean;
 }
 
-export const ADMIN_DESCRIPTION_SUFFIX = '（仅管理员）';
+/** The default-language admin marker, exported for tests and callers that show one fixed locale. */
+export const ADMIN_DESCRIPTION_SUFFIX = commandMessages(DEFAULT_CHAT_LANGUAGE).adminSuffix;
 
 // Menu order doubles as `/help` order. Keep entries stable: the Telegram menu
 // and `/help` both render this list in order.
@@ -71,7 +74,7 @@ export const ADMIN_DESCRIPTION_SUFFIX = '（仅管理员）';
 export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
   {
     name: 'ask',
-    description: '显式唤起 Bot 回答这条消息',
+    description: (language) => commandMessages(language).describe.ask,
     hosts: ['telegram'],
     tier: 'anyone',
     visibility: 'public',
@@ -79,7 +82,7 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
   },
   {
     name: 'help',
-    description: '查看你可以使用的命令',
+    description: (language) => commandMessages(language).describe.help,
     hosts: ['telegram', 'discord'],
     tier: 'anyone',
     visibility: 'caller',
@@ -87,7 +90,7 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
   },
   {
     name: 'pause',
-    description: '暂停本群互动',
+    description: (language) => commandMessages(language).describe.pause,
     hosts: ['telegram', 'discord'],
     tier: 'admin',
     visibility: 'public',
@@ -95,7 +98,7 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
   },
   {
     name: 'resume',
-    description: '恢复本群互动',
+    description: (language) => commandMessages(language).describe.resume,
     hosts: ['telegram', 'discord'],
     tier: 'admin',
     visibility: 'public',
@@ -103,7 +106,7 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
   },
   {
     name: 'status',
-    description: '查看当前模型、thinking effort 与本日 token 用量',
+    description: (language) => commandMessages(language).describe.status,
     hosts: ['telegram', 'discord'],
     tier: 'anyone',
     visibility: 'caller',
@@ -111,7 +114,7 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
   },
   {
     name: 'model',
-    description: '查看或切换 agent 模型',
+    description: (language) => commandMessages(language).describe.model,
     hosts: ['telegram', 'discord'],
     tier: 'admin',
     visibility: 'public',
@@ -119,7 +122,7 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
   },
   {
     name: 'effort',
-    description: '查看或设置本群模型的思考强度',
+    description: (language) => commandMessages(language).describe.effort,
     hosts: ['telegram', 'discord'],
     tier: 'admin',
     visibility: 'public',
@@ -127,7 +130,10 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
   },
   {
     name: 'cut_topic',
-    description: (wording) => `切掉${wording.cutPoint}及更早的历史，仅对新会话生效`,
+    description: (language, wording) => {
+      const messages = commandMessages(language);
+      return messages.describe.cutTopic(messages.hostTerms.cutPoint[wording.cutPoint]);
+    },
     hosts: ['telegram', 'discord'],
     tier: 'admin',
     visibility: 'public',
@@ -135,7 +141,7 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
   },
   {
     name: 'rebuild_context',
-    description: '丢弃并重建此话题的连续 Context，保留聊天记录',
+    description: (language) => commandMessages(language).describe.rebuildContext,
     hosts: ['telegram', 'discord'],
     tier: 'admin',
     visibility: 'public',
@@ -143,7 +149,10 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
   },
   {
     name: 'whoami',
-    description: (wording) => `查看你的 ${wording.accountId}`,
+    description: (language, wording) => {
+      const messages = commandMessages(language);
+      return messages.describe.whoami(messages.hostTerms.accountId[wording.accountId]);
+    },
     hosts: ['telegram', 'discord'],
     tier: 'member',
     visibility: 'caller',
@@ -153,7 +162,7 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
     // Telegram's allowlist is a command because a group is added by talking to
     // the bot in it; a Discord channel is added in the panel or the file.
     name: 'allowlist',
-    description: '将本群加入白名单，立即生效',
+    description: (language) => commandMessages(language).describe.allowlist,
     hosts: ['telegram'],
     tier: 'admin',
     visibility: 'public',
@@ -161,7 +170,7 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
   },
   {
     name: 'ignoreme',
-    description: '让 Bot 忽略你在本 Chat 的消息',
+    description: (language) => commandMessages(language).describe.ignoreme,
     hosts: ['telegram', 'discord'],
     tier: 'member',
     visibility: 'caller',
@@ -169,7 +178,7 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
   },
   {
     name: 'unignoreme',
-    description: '恢复 Bot 接收你在本 Chat 的消息',
+    description: (language) => commandMessages(language).describe.unignoreme,
     hosts: ['telegram', 'discord'],
     tier: 'member',
     visibility: 'caller',
@@ -187,17 +196,25 @@ export function hostOffers(entry: BotCommandCatalogEntry, host: HostKind): boole
   return entry.hosts.includes(host);
 }
 
-/** The menu/help text of an entry as `host` words it, without the admin marker. */
-export function commandDescription(entry: BotCommandCatalogEntry, host: HostKind): string {
+/** The menu/help text of an entry in `language` as `host` words it, without the admin marker. */
+export function commandDescription(
+  entry: BotCommandCatalogEntry,
+  host: HostKind,
+  language: ChatLanguage = DEFAULT_CHAT_LANGUAGE,
+): string {
   return typeof entry.description === 'string'
     ? entry.description
-    : entry.description(hostExecutionProfile(host).commandWording);
+    : entry.description(language, hostExecutionProfile(host).commandWording);
 }
 
 /** The text a host's command list shows: the description, marked when only administrators may run it. */
-export function commandListing(entry: BotCommandCatalogEntry, host: HostKind): string {
-  const description = commandDescription(entry, host);
-  return entry.tier === 'admin' ? `${description}${ADMIN_DESCRIPTION_SUFFIX}` : description;
+export function commandListing(
+  entry: BotCommandCatalogEntry,
+  host: HostKind,
+  language: ChatLanguage = DEFAULT_CHAT_LANGUAGE,
+): string {
+  const description = commandDescription(entry, host, language);
+  return entry.tier === 'admin' ? `${description}${commandMessages(language).adminSuffix}` : description;
 }
 
 const CONTROL_NAMES: ReadonlySet<string> = new Set(

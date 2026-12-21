@@ -1,8 +1,14 @@
 import { CAPABILITIES_PROMPT, CORE_AGENT_PROTOCOL } from './agent-protocol.ts';
+import {
+  type ChatLanguage,
+  DEFAULT_CHAT_LANGUAGE,
+  type DocumentationLocale,
+  documentationLocale,
+} from './chat-language.ts';
 import type { HostKind } from './im-host/identity.ts';
+import { productKnowledgeFor } from './product-knowledge.ts';
 import { SYSTEM_URI_PREFIX, type SystemResources, type SystemSkill } from './system-resources.ts';
 import { DISCORD_PROMPT_VARIANT } from './prompts/discord-variant.ts';
-import { PRODUCT_KNOWLEDGE_INDEX } from './product-knowledge.ts';
 
 /**
  * The shared prompt layers are written around Telegram, and a Playground room
@@ -30,11 +36,11 @@ export interface HostPromptVariant {
    */
   readonly skills: Readonly<Record<string, readonly PromptEdit[]>>;
   /**
-   * Text appended to the product knowledge index. The index is baked from the
-   * user manuals, so a note beside it survives a re-bake where an edit inside it
-   * would not.
+   * Text appended to the product knowledge partition for each documentation
+   * locale. The partition is baked from the user manuals, so a note beside it
+   * survives a re-bake where an edit inside it would not.
    */
-  readonly productKnowledgeNote: string | null;
+  readonly productKnowledgeNotes: Readonly<Record<DocumentationLocale, string | null>>;
 }
 
 /** The three shared layers as one host reads them. */
@@ -68,27 +74,31 @@ export function applyPromptEdits(layer: string, text: string, edits: readonly Pr
   return result;
 }
 
-const cache = new Map<HostKind, HostPromptLayers>();
+const cache = new Map<string, HostPromptLayers>();
 
-/** The shared layers as `host` reads them; a host without a variant gets the shared text itself. */
-export function hostPromptLayers(host: HostKind): HostPromptLayers {
-  const cached = cache.get(host);
+/**
+ * The shared layers as `host` and `language` read them; a host without a
+ * variant gets the shared text itself, and product knowledge follows the Chat's
+ * language (zh-* reads the Chinese partition, everything else English).
+ */
+export function hostPromptLayers(host: HostKind, language: ChatLanguage = DEFAULT_CHAT_LANGUAGE): HostPromptLayers {
+  const key = `${host}:${language}`;
+  const cached = cache.get(key);
   if (cached !== undefined) {
     return cached;
   }
   const variant = VARIANTS[host];
+  const productKnowledge = productKnowledgeFor(language);
+  const note = variant?.productKnowledgeNotes[documentationLocale(language)] ?? null;
   const layers: HostPromptLayers =
     variant === null
-      ? { core: CORE_AGENT_PROTOCOL, capabilities: CAPABILITIES_PROMPT, productKnowledge: PRODUCT_KNOWLEDGE_INDEX }
+      ? { core: CORE_AGENT_PROTOCOL, capabilities: CAPABILITIES_PROMPT, productKnowledge }
       : {
           core: applyPromptEdits('core protocol', CORE_AGENT_PROTOCOL, variant.core),
           capabilities: applyPromptEdits('capabilities', CAPABILITIES_PROMPT, variant.capabilities),
-          productKnowledge:
-            variant.productKnowledgeNote === null
-              ? PRODUCT_KNOWLEDGE_INDEX
-              : `${PRODUCT_KNOWLEDGE_INDEX}\n\n${variant.productKnowledgeNote}`,
+          productKnowledge: note === null ? productKnowledge : `${productKnowledge}\n\n${note}`,
         };
-  cache.set(host, layers);
+  cache.set(key, layers);
   return layers;
 }
 

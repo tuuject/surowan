@@ -32,6 +32,10 @@ export const chats = {
   hostSwitch: 'Chat platform',
   topicIdsLabel: 'Topic IDs',
   topicIdsHint: 'Leave empty to allow all topics. Otherwise, only the listed Topic IDs are allowed.',
+  chatLanguageLabel: 'Bot command language',
+  chatLanguageHint:
+    'Language for this Chat’s bot command replies and, on Telegram, its command menu. Chinese locales (zh-CN, zh-HK, zh-TW) use the Simplified Chinese manual and product knowledge; all other locales use English. Default is Simplified Chinese.',
+  chatLanguageDefault: 'Default (Simplified Chinese)',
   agentModelLabel: 'Agent model',
   globalDefaultModel: 'Global default ({{model}})',
   modelHint: 'Changing the model resets thinking to its weakest effort. Global default clears both overrides.',

@@ -30,6 +30,10 @@ export const chats: typeof chatsEn = {
   hostSwitch: '会话平台',
   topicIdsLabel: '话题 ID',
   topicIdsHint: '留空表示允许所有话题；否则仅允许列出的话题 ID。',
+  chatLanguageLabel: 'Bot 命令语言',
+  chatLanguageHint:
+    '本会话的 Bot 命令回复语言，也用于 Telegram 命令菜单。中文选项（zh-CN、zh-HK、zh-TW）均使用简体中文手册与产品知识，其他语言使用英文手册与产品知识。默认使用简体中文。',
+  chatLanguageDefault: '默认（简体中文）',
   agentModelLabel: '主模型',
   globalDefaultModel: '全局默认（{{model}}）',
   modelHint: '更换模型会把思考强度重置为该模型支持的最弱档；选择全局默认会同时清除模型和思考强度的覆盖。',

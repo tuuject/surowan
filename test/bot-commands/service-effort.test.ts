@@ -78,9 +78,9 @@ describe('bot command service', () => {
         ALICE,
         FIXED_NOW,
       );
-      expect(reply).toContain('本群模型: vision / vision-model');
-      expect(reply).toContain('思考强度: off\n');
-      expect(reply).toContain('可选: off（该模型不支持思考）');
+      expect(reply).toContain('本群模型：vision / vision-model');
+      expect(reply).toContain('思考强度：off\n');
+      expect(reply).toContain('可选：off（该模型不支持思考）');
       expect(reply).toContain('使用 /effort default 恢复继承全局');
       store.close();
     });
@@ -96,8 +96,8 @@ describe('bot command service', () => {
       const menu = (
         await commands.run({ name: 'effort' }, { hostKind: 'telegram', hostChatId: CHAT_ID }, ALICE, FIXED_NOW)
       ).split('\n');
-      expect(menu[0]).toBe('本群模型: 常用聊天模型 A');
-      expect(menu).toContain(`可选: ${SUPPORTED}`);
+      expect(menu[0]).toBe('本群模型：常用聊天模型 A');
+      expect(menu).toContain(`可选：${SUPPORTED}`);
       expect(menu.join('\n')).not.toContain('agent / agent-model');
 
       const unsupported = await commands.run(
@@ -106,7 +106,7 @@ describe('bot command service', () => {
         ALICE,
         FIXED_NOW,
       );
-      expect(unsupported).toBe(`常用聊天模型 A 不支持思考强度 xhigh。可选: ${SUPPORTED}`);
+      expect(unsupported).toBe(`常用聊天模型 A 不支持思考强度 xhigh。可选：${SUPPORTED}`);
       store.close();
     });
 
@@ -126,9 +126,9 @@ describe('bot command service', () => {
         FIXED_NOW,
       );
       expect(reply.split('\n')).toEqual([
-        '本群模型: agent / agent-model',
-        '思考强度: high（继承全局）',
-        '可选: high',
+        '本群模型：agent / agent-model',
+        '思考强度：high（继承全局）',
+        '可选：high',
         '使用 /effort 级别 设置本群强度，/effort default 恢复继承全局',
       ]);
       store.close();
@@ -170,7 +170,7 @@ describe('bot command service', () => {
           ALICE,
           FIXED_NOW,
         );
-        expect(reply).toBe('已为本群设置思考强度: high，已写入 config.jsonc，将在下一次 agent session 生效。');
+        expect(reply).toBe('已为本群设置思考强度：high，已写入 config.jsonc，将在下一次 agent session 生效。');
         const loaded = await loadConfig(reloader.configPath);
         const chat = loaded.fileConfig.telegram?.chats.find((entry) => entry.id === 123456789);
         expect(chat).toMatchObject({ thinking_level: 'high' });
@@ -183,7 +183,7 @@ describe('bot command service', () => {
           (
             await commands.run({ name: 'status' }, { hostKind: 'telegram', hostChatId: CHAT_ID }, ALICE, FIXED_NOW)
           ).split('\n')[1],
-        ).toBe('思考强度: high');
+        ).toBe('思考强度：high');
       } finally {
         store.close();
       }
@@ -202,7 +202,7 @@ describe('bot command service', () => {
             ALICE,
             FIXED_NOW,
           ),
-        ).toContain('已为本群设置思考强度: off');
+        ).toContain('已为本群设置思考强度：off');
         const loaded = await loadConfig(reloader.configPath);
         expect(loaded.fileConfig.telegram?.chats).toEqual([
           { id: 123456789, provider: 'vision', model: 'vision-model', thinking_level: 'off' },
@@ -223,15 +223,15 @@ describe('bot command service', () => {
           ALICE,
           FIXED_NOW,
         );
-        expect(unknown.startsWith('无效的思考强度: ultra。\n')).toBe(true);
-        expect(unknown).toContain(`可选: ${SUPPORTED}`);
+        expect(unknown.startsWith('无效的思考强度：ultra。\n')).toBe(true);
+        expect(unknown).toContain(`可选：${SUPPORTED}`);
         const unsupported = await commands.run(
           { name: 'effort', argument: 'xhigh' },
           { hostKind: 'telegram', hostChatId: CHAT_ID },
           ALICE,
           FIXED_NOW,
         );
-        expect(unsupported).toBe(`agent / agent-model 不支持思考强度 xhigh。可选: ${SUPPORTED}`);
+        expect(unsupported).toBe(`agent / agent-model 不支持思考强度 xhigh。可选：${SUPPORTED}`);
         expect(configStore.current()).toBe(before);
         expect((await loadConfig(reloader.configPath)).fileConfig).toEqual(original.fileConfig);
       } finally {
@@ -258,8 +258,8 @@ describe('bot command service', () => {
         const status = (
           await commands.run({ name: 'status' }, { hostKind: 'telegram', hostChatId: CHAT_ID }, ALICE, FIXED_NOW)
         ).split('\n');
-        expect(status[0]).toBe('本群模型: agent / agent-model');
-        expect(status[1]).toBe('思考强度: low（继承全局）');
+        expect(status[0]).toBe('本群模型：agent / agent-model');
+        expect(status[1]).toBe('思考强度：low（继承全局）');
         const generation = configStore.current().generation;
         const again = await commands.run(
           { name: 'effort', argument: 'default' },
@@ -288,7 +288,7 @@ describe('bot command service', () => {
           .run();
         expect(
           await commands.run({ name: 'effort' }, { hostKind: 'telegram', hostChatId: BigInt(newId) }, ALICE, FIXED_NOW),
-        ).toContain('思考强度: low\n');
+        ).toContain('思考强度：low\n');
         expect(
           await commands.run(
             { name: 'effort', argument: 'high' },
@@ -296,7 +296,7 @@ describe('bot command service', () => {
             ALICE,
             FIXED_NOW,
           ),
-        ).toContain('已为本群设置思考强度: high');
+        ).toContain('已为本群设置思考强度：high');
         expect((await loadConfig(reloader.configPath)).fileConfig.telegram?.chats).toEqual([
           { id: oldId, thinking_level: 'high' },
         ]);

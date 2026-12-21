@@ -89,7 +89,7 @@ test('/model reports a write failure without touching the file or the active con
       { hostKind: 'telegram', hostChatId: BigInt(CHAT_ID) },
       ADMIN,
     );
-    expect(reply.startsWith('切换失败: ')).toBe(true);
+    expect(reply.startsWith('切换失败：')).toBe(true);
     expect(await fixture.readText()).toBe(broken);
     expect(fixture.configStore.current()).toBe(before);
   } finally {
@@ -142,7 +142,7 @@ test('/model reports a read-only configuration directory', async () => {
       { hostKind: 'telegram', hostChatId: BigInt(CHAT_ID) },
       ADMIN,
     );
-    expect(reply.startsWith('切换失败: ')).toBe(true);
+    expect(reply.startsWith('切换失败：')).toBe(true);
     await chmod(fixture.directory, 0o700);
     expect(await fixture.readText()).toBe(original);
     expect(fixture.configStore.current()).toBe(before);
@@ -164,7 +164,7 @@ test('/model reports a written file that could not be applied', async () => {
       { hostKind: 'telegram', hostChatId: BigInt(CHAT_ID) },
       ADMIN,
     );
-    expect(reply.startsWith('已写入 config.jsonc，但应用失败: ')).toBe(true);
+    expect(reply.startsWith('已写入 config.jsonc，但应用失败：')).toBe(true);
     // The write happened, the application did not.
     const written = await loadConfig(fixture.configPath);
     expect(written.config.telegram.chats[0]?.provider).toBe('agent');

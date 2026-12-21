@@ -84,7 +84,7 @@ surowan-utils harness update --set-json values.history_messages=40 --json
 surowan-utils decision-gate update --set-json threshold=0.6 --set-json mode=shadow --json
 surowan-utils decision-gate update --set api_key='<新密钥>' --json   # 新明文按 decision-gate 存入 keychain
 surowan-utils chat decision-gate -1001234567890 --set-json mode=shadow --set-json threshold=null --json
-surowan-utils chat create --set id=-1009876543210 --set-json topic_ids=null --set-json provider=null --set-json model=null --set-json thinking_level=null --json
+surowan-utils chat create --set id=-1009876543210 --set-json topic_ids=null --set-json language=null --set-json provider=null --set-json model=null --set-json thinking_level=null --json
 surowan-utils memo create --set chat_id=-1001234567890 --set summary=偏好 --set detail=细节 --set-json ttl_seconds=null --json
 surowan-utils prompt save global --file prompt.md --set note='更简短' --json   # --file 读原始 Markdown
 

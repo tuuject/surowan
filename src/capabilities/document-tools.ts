@@ -63,7 +63,11 @@ export function createDocumentTools(
 }
 
 function accessContext(context: InvocationContext): DocAccessContext {
-  return { conversationId: context.conversationId, internalChatId: context.internalChatId };
+  return {
+    conversationId: context.conversationId,
+    internalChatId: context.internalChatId,
+    language: context.language,
+  };
 }
 
 function createListDocumentsTool(
@@ -89,7 +93,7 @@ function createListDocumentsTool(
         const access = accessContext(options.context);
         const spaces = await options.spaces.spaces(access);
         if (input.space === undefined) {
-          const text = renderDocSpaceList(spaces);
+          const text = renderDocSpaceList(spaces, { language: options.context.language });
           const documents = spaces.reduce((total, space) => total + space.documents, 0);
           finishToolCall(options.store.orm, auditId, 'success', text, null, { startedAt, pendingOnly: true });
           return { content: [{ type: 'text', text }], details: { space: null, documents } };

@@ -137,6 +137,7 @@ export class TelegramConnectionManager {
     this.#onSettled = options.onSettled;
     this.#connector = new TelegramConnector({
       store: options.store,
+      configStore: options.configStore,
       secrets: options.secrets,
       holder: options.holder,
       createIngestion: options.createIngestion,
@@ -145,6 +146,7 @@ export class TelegramConnectionManager {
       now: this.#now,
       initialRetryMs: this.#initialRetryMs,
       maxRetryMs: this.#maxRetryMs,
+      sleep: this.#sleep,
       stopTimeoutMs: this.#stopTimeoutMs,
       hooks: () => this.#hooks,
       publish: (state) => this.#publish(state),
@@ -161,6 +163,19 @@ export class TelegramConnectionManager {
   /** The sticker worker of the live instance, if there is one. */
   get stickers(): StickerService | undefined {
     return this.#connector.stickers;
+  }
+
+  /**
+   * Queues per-chat command menu reconciliation after configuration changed or
+   * a migration was recorded; no-op without a live instance. The returned
+   * promise resolves after queued work and reports unexpected failures.
+   */
+  syncCommands(): Promise<void> {
+    return this.#connector.syncCommands().catch((error: unknown) => {
+      logEvent('telegram_command_sync_failed', {
+        error: this.#secrets.redact(messageOf(error)),
+      });
+    });
   }
 
   isReady(): boolean {

@@ -99,10 +99,10 @@ describe('bot command service', () => {
       ALICE,
       FIXED_NOW,
     );
-    expect(status).toContain('本群模型: agent / agent-model（继承全局）');
-    expect(status).toContain('思考强度: low（继承全局）');
+    expect(status).toContain('本群模型：agent / agent-model（继承全局）');
+    expect(status).toContain('思考强度：low（继承全局）');
     expect(status).toContain(
-      '本群今日 token 用量: 1,234\n全局今日 token 用量: 1,300 / 300,000 (0.43%)\n读取: 500\n写入: 200\n缓存读取: 400\n缓存写入: 134',
+      '本群今日 token 用量：1,234\n全局今日 token 用量：1,300 / 300,000 (0.43%)\n读取：500\n写入：200\n缓存读取：400\n缓存写入：134',
     );
     expect(status).not.toContain('已暂停');
     await commands.run({ name: 'pause' }, { hostKind: 'telegram', hostChatId: 123456789n }, ALICE, FIXED_NOW);
@@ -136,7 +136,7 @@ describe('bot command service', () => {
           ALICE,
           FIXED_NOW,
         );
-        expect(status).toContain(override ? '本群模型: 常用聊天模型 A\n' : '本群模型: 常用聊天模型 A（继承全局）');
+        expect(status).toContain(override ? '本群模型：常用聊天模型 A\n' : '本群模型：常用聊天模型 A（继承全局）');
         expect(status).not.toContain('agent / agent-model');
       } finally {
         store.close();
@@ -208,7 +208,7 @@ describe('bot command service', () => {
     });
     expect(
       await commands.run({ name: 'status' }, { hostKind: 'telegram', hostChatId: 123456789n }, ALICE, FIXED_NOW),
-    ).toContain('本群模型: vision / vision-model（继承全局）');
+    ).toContain('本群模型：vision / vision-model（继承全局）');
     store.close();
   });
 
@@ -226,7 +226,7 @@ describe('bot command service', () => {
       .run(FIXED_NOW.toISOString().slice(0, 10), '987654321', FIXED_NOW.toISOString());
     expect(
       await commands.run({ name: 'status' }, { hostKind: 'telegram', hostChatId: 123456789n }, ALICE, FIXED_NOW),
-    ).toContain('本群今日 token 用量: 0\n全局今日 token 用量: 888 / 300,000 (0.30%)');
+    ).toContain('本群今日 token 用量：0\n全局今日 token 用量：888 / 300,000 (0.30%)');
     store.close();
   });
 
@@ -256,9 +256,9 @@ describe('bot command service', () => {
         ingestion.ingest(groupUpdate(1, 10, 'hello'), FIXED_NOW);
         const status = await commands.run({ name: 'status' }, chatRef, ALICE, FIXED_NOW);
         if (name === 'keywords-only') {
-          expect(status, name).not.toContain('互动:');
+          expect(status, name).not.toContain('互动：');
         } else {
-          expect(status, name).toContain('互动: 静默');
+          expect(status, name).toContain('互动：静默');
         }
       } finally {
         store.close();

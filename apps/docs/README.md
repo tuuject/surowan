@@ -92,11 +92,11 @@ locale ∈ { zh-CN, en }
 
 `docs:verify` 双向检查截图：每个页面引用必须是本语言的 `*.light.png`、id 在 manifest 里、文件真实存在，且不能残留占位符；每个场景又必须在两种语言里各被至少一页引用（`checkScreenshotReferences`，`test/docs/screenshot-references.test.ts` 覆盖同一批规则）。alt 不能为空：离线手册把图片换成 `(Screenshot: <alt>)`，空的 alt 会让那一步在图里失传。
 
-## 镜像内置的英文手册
+## 镜像内置的中英文手册
 
-`pnpm run manual:prepare`（Docker 构建自动执行）把 `content/en/docs/**/*.md`、按 `_meta.json` 顺序生成的英文配置字段分页与 `examples/` 打包到 `src/manual/`（gitignored），供 Bot 的 `list_documents`/`read_document` 能力按需读取。只打包 `en`：镜像不携带中文重复页，索引更短。打包顺序来自 `_meta.json`，嵌套目录（`developer/http/`）在它被列出的位置成为 `###` 小节；生成页按注册表补齐，配置字段分页紧跟索引、其余未被侧栏收录的生成页与侧栏外的手写页一起列在末尾的 "Other pages"，既不重复也不丢失。`__DOCS_BASE__/examples/` 下的下载示例被包成原文引用页（`examples/*.md`）并把链接改写到包内，`__DOCS_BASE__/screenshots/` 的图片变成 `(Screenshot: <alt>)` 文字，其他 `__DOCS_BASE__` 资源只保留链接文字；打包后残留占位符即失败。新增或移动页面只改正文与 `_meta.json`，下一次构建自动同步。
+`pnpm run manual:prepare`（Docker 构建自动执行）把 `content/en/docs/**/*.md` 与 `content/zh/docs/**/*.md`、按 `_meta.json` 顺序生成的各语言配置字段分页与 `examples/` 分别打包到 `src/manual/en/` 与 `src/manual/zh/`（gitignored，相对路径一致），供 Bot 的 `list_documents`/`read_document` 能力按需读取：`zh-*` 会话读取中文包，其他语言读取英文包。打包顺序来自 `_meta.json`，嵌套目录（`developer/http/`）在它被列出的位置成为 `###` 小节；生成页按注册表补齐，配置字段分页紧跟索引、其余未被侧栏收录的生成页与侧栏外的手写页一起列在末尾的 "Other pages"，既不重复也不丢失。`__DOCS_BASE__/examples/` 下的下载示例被包成原文引用页（`examples/*.md`）并把链接改写到包内，`__DOCS_BASE__/screenshots/` 的图片变成 `(Screenshot: <alt>)` 文字，其他 `__DOCS_BASE__` 资源只保留链接文字；打包后残留占位符即失败。新增或移动页面只改正文与 `_meta.json`，下一次构建自动同步。
 
-`.dockerignore` 只让 `content/en/docs` 与 `apps/docs/examples` 进入镜像构建上下文，中文正文、`content/public`、主题与站点配置都不进镜像。
+`.dockerignore` 让 `content/en/docs`、`content/zh/docs` 与 `apps/docs/examples` 进入镜像构建上下文（仅忽略各语言的 `_nav.json` 与首页 `index.md`），`content/public`、主题与站点配置都不进镜像。
 
 ## 示例
 

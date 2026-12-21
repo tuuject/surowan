@@ -248,6 +248,7 @@ describe('participation gate', () => {
         hostChatId: BigInt(GROUP_CHAT_ID),
         hostKind: 'telegram',
         threadId: 0n,
+        language: 'zh-CN',
         chatType: 'supergroup',
         chatTitle: null,
         bucketKind: 'realtime',

@@ -159,6 +159,7 @@ export function renderInvocationContext(
   return {
     invocationId,
     hostKind: identity.hostKind,
+    language: identity.language,
     hostChatId: identity.hostChatId,
     internalChatId: identity.internalChatId,
     threadId: identity.threadId,

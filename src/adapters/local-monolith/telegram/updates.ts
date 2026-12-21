@@ -7,7 +7,9 @@
 import type { Context } from 'grammy';
 import { commandSender } from '../../../ingress/telegram-ingestion/commands.ts';
 import type { TelegramIngestion } from '../../../ingress/telegram-ingestion/index.ts';
+import { fitReplyText } from '../../../orchestration/bot-commands/format.ts';
 import type { BotCommandService, ParsedCommand } from '../../../orchestration/bot-commands/index.ts';
+import { TELEGRAM_MAX_TEXT_LENGTH } from '../../../platform/im-host/policy.ts';
 import { activeSleepUntil } from '../../../store/sleep.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import { logEvent, resolveConversation } from '../runtime/support.ts';
@@ -59,7 +61,7 @@ async function replyToCommand(context: Context, commands: BotCommandService, com
     return;
   }
   try {
-    await context.api.sendMessage(String(chatId), text, {
+    await context.api.sendMessage(String(chatId), fitReplyText(text, TELEGRAM_MAX_TEXT_LENGTH), {
       ...(message.message_thread_id === undefined ? {} : { message_thread_id: message.message_thread_id }),
       reply_parameters: { message_id: message.message_id },
     });

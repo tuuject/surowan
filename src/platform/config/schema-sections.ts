@@ -1,4 +1,5 @@
-import Type from 'typebox';
+import Type, { type TLiteral } from 'typebox';
+import { CHAT_LANGUAGES, type ChatLanguage } from '../chat-language.ts';
 import {
   MCP_SERVER_ALIAS_PATTERN,
   PositiveInteger,
@@ -375,6 +376,14 @@ export const ChatMcpBindingSchema = Type.Object(
 export const DISCORD_ID_PATTERN = '^[1-9][0-9]{16,19}$';
 export const DiscordIdSchema = Type.String({ pattern: DISCORD_ID_PATTERN });
 
+function chatLanguageLiterals(): [TLiteral<ChatLanguage>, ...TLiteral<ChatLanguage>[]] {
+  const [first] = CHAT_LANGUAGES;
+  return [Type.Literal(first), ...CHAT_LANGUAGES.slice(1).map((language) => Type.Literal(language))];
+}
+
+/** The Chat's language for bot command replies, manual selection and product knowledge. */
+export const ChatLanguageSchema = Type.Union(chatLanguageLiterals());
+
 /**
  * One configured Discord channel. The Telegram-only fields (`topic_ids`,
  * `proactive_reply`, `decision_gate`) do not exist here: Phase 1 has no
@@ -383,6 +392,7 @@ export const DiscordIdSchema = Type.String({ pattern: DISCORD_ID_PATTERN });
 export const DiscordChatSchema = Type.Object(
   {
     id: DiscordIdSchema,
+    language: Type.Optional(ChatLanguageSchema),
     ignored_user_ids: Type.Optional(Type.Array(DiscordIdSchema, { uniqueItems: true })),
     timezone: Type.Optional(Type.String({ minLength: 1 })),
     instructions_file: Type.Optional(Type.String({ minLength: 1 })),
@@ -400,6 +410,7 @@ export const DiscordChatSchema = Type.Object(
 export const ChatSchema = Type.Object(
   {
     id: Type.Integer(),
+    language: Type.Optional(ChatLanguageSchema),
     topic_ids: Type.Optional(Type.Array(PositiveInteger, { minItems: 1, uniqueItems: true })),
     ignored_user_ids: Type.Optional(Type.Array(PositiveInteger, { uniqueItems: true })),
     timezone: Type.Optional(Type.String({ minLength: 1 })),

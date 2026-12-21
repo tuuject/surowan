@@ -26,6 +26,7 @@ import { TelegramInstanceHolder } from '../../src/adapters/local-monolith/telegr
 import { ImConnectionRegistry, type ImConnectionState } from '../../src/platform/im-connection.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
+import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import type { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import type { StickerService } from '../../src/capabilities/stickers/index.ts';
 import {
@@ -37,7 +38,7 @@ import {
   longTasks,
   taskReceipts,
 } from '../../src/store/schema/index.ts';
-import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
+import { type FixtureConfig, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 export type FixtureTokenMode = 'jar' | 'absent' | 'unreadable';
 
@@ -53,6 +54,12 @@ type Transformer = (
   signal?: unknown,
 ) => Promise<unknown>;
 
+export interface FakeCommandCall {
+  readonly kind: 'set' | 'delete';
+  readonly commands: readonly { readonly command: string; readonly description: string }[] | null;
+  readonly scope: { readonly type: 'chat'; readonly chat_id: number } | undefined;
+}
+
 /** One grammY Bot as the manager sees it. */
 export class FakeTelegramBot {
   readonly token: string;
@@ -63,6 +70,11 @@ export class FakeTelegramBot {
   stopCount = 0;
   webhookOptions: { readonly drop_pending_updates?: boolean } | undefined;
   commandsRegistered = false;
+  readonly commandCalls: FakeCommandCall[] = [];
+  /** When it returns true for a call, that call rejects without being recorded. */
+  failCommand: ((call: FakeCommandCall) => boolean) | undefined;
+  /** Injectable gate for command API calls; receives the call and its abort signal. */
+  beforeCommand: ((call: FakeCommandCall, signal: AbortSignal | undefined) => Promise<void> | void) | undefined;
   startError: unknown;
   getUpdatesError: unknown;
   /** Set by the factory before the manager starts polling. */
@@ -79,8 +91,32 @@ export class FakeTelegramBot {
         },
       },
       getMe,
-      setMyCommands: async () => {
+      setMyCommands: async (
+        commands: readonly { readonly command: string; readonly description: string }[],
+        other?: { readonly scope?: { readonly type: 'chat'; readonly chat_id: number } },
+        signal?: AbortSignal,
+      ) => {
+        signal?.throwIfAborted();
+        const call: FakeCommandCall = { kind: 'set', commands, scope: other?.scope };
+        await this.beforeCommand?.(call, signal);
+        if (this.failCommand?.(call) === true) {
+          throw new Error('setMyCommands failed for test');
+        }
+        this.commandCalls.push(call);
         this.commandsRegistered = true;
+        return true;
+      },
+      deleteMyCommands: async (
+        other?: { readonly scope?: { readonly type: 'chat'; readonly chat_id: number } },
+        signal?: AbortSignal,
+      ) => {
+        signal?.throwIfAborted();
+        const call: FakeCommandCall = { kind: 'delete', commands: null, scope: other?.scope };
+        await this.beforeCommand?.(call, signal);
+        if (this.failCommand?.(call) === true) {
+          throw new Error('deleteMyCommands failed for test');
+        }
+        this.commandCalls.push(call);
         return true;
       },
       deleteWebhook: async (options: { readonly drop_pending_updates?: boolean }) => {
@@ -171,6 +207,10 @@ export interface FixtureOptions {
   readonly abortGraceMs?: number;
   /** Observes the readiness gate closing after a transition. */
   readonly onSettled?: () => void;
+  /** Edits the fixture configuration before it is loaded. */
+  readonly transform?: (config: FixtureConfig) => void;
+  /** Runs on each fake Bot before the manager uses it (for injecting failures). */
+  readonly configureBot?: (bot: FakeTelegramBot) => void;
 }
 
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -179,6 +219,7 @@ export interface ConnectionFixture {
   readonly directory: string;
   readonly configPath: string;
   readonly store: SqliteStore;
+  readonly configStore: RuntimeConfigurationStore;
   readonly manager: TelegramConnectionManager;
   readonly holder: TelegramInstanceHolder;
   readonly connections: ImConnectionRegistry;
@@ -219,6 +260,7 @@ export async function openConnectionFixture(options: FixtureOptions = {}): Promi
     if (mode === 'unreadable') {
       telegram.token = { jar: 'not-in-the-key-jar' };
     }
+    options.transform?.(config);
   });
   await writeTestConfig(directory, configPath, json);
   const loaded = await loadConfig(configPath);
@@ -282,6 +324,7 @@ export async function openConnectionFixture(options: FixtureOptions = {}): Promi
       if (options.startError !== undefined) {
         bot.startError = options.startError(bot);
       }
+      options.configureBot?.(bot);
       bots.push(bot);
       return bot as unknown as Bot;
     },
@@ -314,6 +357,7 @@ export async function openConnectionFixture(options: FixtureOptions = {}): Promi
     directory,
     configPath,
     store,
+    configStore,
     manager,
     holder,
     connections,

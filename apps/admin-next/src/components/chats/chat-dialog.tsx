@@ -7,6 +7,7 @@ import { Select } from '@tuuject/koi-react/select';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CHAT_LANGUAGES, CHAT_LANGUAGE_LABELS, type ChatLanguage } from '@/lib/chat-language';
 import { thinkingLevelLabel } from '@/lib/format';
 import type { ChatEntry, ChatSettings, ChatsView } from '@/lib/api/chats.ts';
 import { createChat, updateChat } from '@/lib/api/chats.ts';
@@ -116,6 +117,7 @@ function ChatForm({
   const [id, setId] = useState(chat?.id ?? '');
   const [topics, setTopics] = useState(chat?.saved?.topic_ids?.join(', ') ?? '');
   const saved = chat?.saved ?? null;
+  const [language, setLanguage] = useState<ChatLanguage | ''>(saved?.language ?? '');
   const inheritsModel = saved === null || saved.provider === null;
   const [model, setModel] = useState(inheritsModel ? 'inherit' : modelKey(saved.provider, saved.model ?? ''));
   // A model override always carries its own thinking; a hand-edited file that
@@ -202,6 +204,7 @@ function ChatForm({
     save.mutate({
       settings: {
         ...(host === 'discord' ? {} : { topic_ids: topicIds }),
+        language: language === '' ? null : language,
         provider: override?.provider ?? null,
         model: override?.model ?? null,
         thinking_level: thinking === 'inherit' ? null : thinking,
@@ -245,6 +248,16 @@ function ChatForm({
             />
           </Field>
         )}
+        <Field id="chat-language" label={t('pages.chats.chatLanguageLabel')} help={t('pages.chats.chatLanguageHint')}>
+          <Select value={language} onChange={(event) => setLanguage(event.target.value as ChatLanguage | '')}>
+            <option value="">{t('pages.chats.chatLanguageDefault')}</option>
+            {CHAT_LANGUAGES.map((code) => (
+              <option key={code} value={code} dir="auto">
+                {CHAT_LANGUAGE_LABELS[code]}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label={t('pages.chats.agentModelLabel')} help={t('pages.chats.modelHint')}>
           <Select
             value={model}

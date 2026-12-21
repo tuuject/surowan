@@ -320,7 +320,7 @@ test('Telegram keeps listing the other changes an apply carried in, path by path
     expect(reply).toBe(
       [
         '已忽略你在本 Chat 的消息，配置已立即生效。发送 /unignoreme 可恢复。',
-        '同时应用了配置文件中的其它修改: telegram.bucket_window_seconds',
+        '同时应用了配置文件中的其它修改：telegram.bucket_window_seconds',
       ].join('\n'),
     );
   } finally {

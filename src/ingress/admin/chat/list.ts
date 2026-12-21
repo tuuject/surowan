@@ -43,6 +43,7 @@ function chatSettings(
     ? null
     : {
         topic_ids: chat.topic_ids?.map(String) ?? null,
+        language: chat.language ?? null,
         provider: chat.provider ?? null,
         model: chat.model ?? null,
         thinking_level: chat.thinking_level ?? null,
@@ -66,6 +67,7 @@ function discordChatSettings(config: { agent?: AgentSettings | null }, chat: Dis
   return chat === undefined
     ? null
     : {
+        language: chat.language ?? null,
         provider: chat.provider ?? null,
         model: chat.model ?? null,
         thinking_level: chat.thinking_level ?? null,

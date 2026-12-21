@@ -1,7 +1,7 @@
 import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
 import type { DiscordFileChat, FileChat, FileConfig, TelegramSectionConfig } from '../../../platform/config/index.ts';
-import { DISCORD_ID_PATTERN } from '../../../platform/config/schema-sections.ts';
+import { ChatLanguageSchema, DISCORD_ID_PATTERN } from '../../../platform/config/schema-sections.ts';
 import type { ConfigEdit } from '../../../platform/config/write.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
 import { AdminQueryError, parseSnowflake } from '../audit/shared.ts';
@@ -35,8 +35,10 @@ const GroupMemoryBodySchema = Type.Object(
   { additionalProperties: false },
 );
 const groupMemoryValidator = Compile(GroupMemoryBodySchema);
+const LanguageProperty = Type.Optional(Type.Union([ChatLanguageSchema, Type.Null()]));
 const SettingsProperties = {
   topic_ids: Type.Union([Type.Array(TopicIdSchema, { minItems: 1, uniqueItems: true }), Type.Null()]),
+  language: LanguageProperty,
   provider: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
   model: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
   thinking_level: Type.Union([ThinkingLevelSchema, Type.Null()]),
@@ -54,6 +56,7 @@ const createValidator = Compile(CreateSchema);
 // A Discord channel has no Topics, so its settings are the model override alone.
 // Its id is a Snowflake: a decimal string the whole way, never a number.
 const DiscordSettingsProperties = {
+  language: LanguageProperty,
   provider: SettingsProperties.provider,
   model: SettingsProperties.model,
   thinking_level: SettingsProperties.thinking_level,
@@ -113,7 +116,7 @@ export function parseChatSettings(value: unknown, host: HostKind = 'telegram'): 
     if (!discordSettingsValidator.Check(value)) {
       throw new AdminQueryError(
         'invalid_body',
-        'Expected provider, model and thinking_level (and optionally abort_running); use null to inherit',
+        'Expected provider, model and thinking_level (and optionally language or abort_running); use null to inherit',
       );
     }
     return value;
@@ -121,7 +124,7 @@ export function parseChatSettings(value: unknown, host: HostKind = 'telegram'): 
   if (!settingsValidator.Check(value)) {
     throw new AdminQueryError(
       'invalid_body',
-      'Expected topic_ids, provider, model and thinking_level (and optionally abort_running); use null to inherit or allow all topics',
+      'Expected topic_ids, provider, model and thinking_level (and optionally language or abort_running); use null to inherit or allow all topics',
     );
   }
   return value;
@@ -130,14 +133,17 @@ export function parseChatSettings(value: unknown, host: HostKind = 'telegram'): 
 export function parseCreateChat(value: unknown, host: HostKind = 'telegram'): AnyCreateChatBody {
   if (host === 'discord') {
     if (!discordCreateValidator.Check(value)) {
-      throw new AdminQueryError('invalid_body', 'Expected a string Chat ID and provider, model and thinking_level');
+      throw new AdminQueryError(
+        'invalid_body',
+        'Expected a string Chat ID; provider, model and thinking_level; optional language',
+      );
     }
     return value;
   }
   if (!createValidator.Check(value)) {
     throw new AdminQueryError(
       'invalid_body',
-      'Expected a string Chat ID and topic_ids, provider, model and thinking_level',
+      'Expected a string Chat ID; topic_ids, provider, model and thinking_level; optional language',
     );
   }
   return value;
@@ -193,6 +199,7 @@ function managedSettings(body: Omit<ChatSettingsBody, 'abort_running'>): Omit<Fi
   });
   return {
     ...(topicIds === undefined ? {} : { topic_ids: topicIds }),
+    ...(body.language === undefined || body.language === null ? {} : { language: body.language }),
     ...(body.provider === null ? {} : { provider: body.provider }),
     ...(body.model === null ? {} : { model: body.model }),
     ...(body.thinking_level === null ? {} : { thinking_level: body.thinking_level }),
@@ -202,6 +209,7 @@ function managedSettings(body: Omit<ChatSettingsBody, 'abort_running'>): Omit<Fi
 function managedDiscordSettings(body: Omit<DiscordChatSettingsBody, 'abort_running'>): Omit<DiscordFileChat, 'id'> {
   checkModelOverride(body);
   return {
+    ...(body.language === undefined || body.language === null ? {} : { language: body.language }),
     ...(body.provider === null ? {} : { provider: body.provider }),
     ...(body.model === null ? {} : { model: body.model }),
     ...(body.thinking_level === null ? {} : { thinking_level: body.thinking_level }),
@@ -261,6 +269,9 @@ function chatIndex(file: FileConfig, host: HostKind, id: ConfiguredChatId): numb
   return index;
 }
 
+type ManagedChatSettings = Partial<Pick<FileChat, 'topic_ids' | 'language' | 'provider' | 'model' | 'thinking_level'>> &
+  Partial<Pick<DiscordFileChat, 'language' | 'provider' | 'model' | 'thinking_level'>>;
+
 export function updateChat(
   file: FileConfig,
   host: HostKind,
@@ -269,14 +280,21 @@ export function updateChat(
 ): ConfigEdit[] {
   const index = chatIndex(file, host, id);
   const { section, chats } = fileSection(file, host);
-  const current: Partial<Record<(typeof MANAGED_KEYS)['telegram'][number], unknown>> | undefined = chats[index];
-  const settings: Partial<Record<(typeof MANAGED_KEYS)['telegram'][number], unknown>> =
-    'topic_ids' in body ? managedSettings(body) : managedDiscordSettings(body);
+  const current: ManagedChatSettings | undefined = chats[index];
+  const settings: ManagedChatSettings = 'topic_ids' in body ? managedSettings(body) : managedDiscordSettings(body);
   const edits: ConfigEdit[] = [];
   // Edit only the managed fields, preserving instructions, participation and other Chat settings.
   for (const key of MANAGED_KEYS[section]) {
     if (JSON.stringify(current?.[key]) !== JSON.stringify(settings[key])) {
       edits.push({ path: [section, 'chats', index, key], value: settings[key] });
+    }
+  }
+  // An omitted `language` leaves the stored value alone; null removes it so the Chat
+  // returns to the default language. Older clients that do not send it keep working.
+  if (body.language !== undefined) {
+    const next = body.language === null ? undefined : body.language;
+    if (current?.language !== next) {
+      edits.push({ path: [section, 'chats', index, 'language'], value: next });
     }
   }
   return edits;

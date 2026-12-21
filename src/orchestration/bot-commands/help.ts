@@ -1,3 +1,4 @@
+import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE } from '../../platform/chat-language.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
 import {
   type BotCommandCatalogEntry,
@@ -6,12 +7,15 @@ import {
   commandsFor,
   hostOffers,
 } from './catalog.ts';
+import { commandMessages } from './messages/index.ts';
 
-export const IGNORED_HELP_HINT = '你已让 Bot 忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。';
+export const IGNORED_HELP_HINT = commandMessages(DEFAULT_CHAT_LANGUAGE).ignoredHelpHint;
 
 export interface HelpAccess {
   /** The host the reply is for: it decides which commands exist and how they are worded. */
   readonly hostKind: HostKind;
+  /** The Chat's command language; absent keeps the default Simplified Chinese. */
+  readonly language?: ChatLanguage;
   /** Whether the sender is in the host's live `admins` list. */
   readonly isAdmin: boolean;
   /** Whether the sender's ID is in this chat's live `ignored_user_ids`. */
@@ -26,15 +30,21 @@ export interface HelpAccess {
  * listing them would send them into a void; only the passthrough commands stay.
  */
 export function renderHelp(access: HelpAccess): string {
+  const language = access.language ?? DEFAULT_CHAT_LANGUAGE;
+  const messages = commandMessages(language);
   const available = visibleCommands(commandsFor(access.hostKind), access);
   const memberCommands = available.filter((entry) => entry.tier !== 'admin');
   const adminCommands = available.filter((entry) => entry.tier === 'admin');
-  const lines = memberCommands.map((entry) => commandLine(entry, access.hostKind));
+  const lines = memberCommands.map((entry) => commandLine(entry, access.hostKind, language));
   if (adminCommands.length > 0) {
-    lines.push('', '管理员命令：', ...adminCommands.map((entry) => commandLine(entry, access.hostKind)));
+    lines.push(
+      '',
+      messages.helpAdminHeading,
+      ...adminCommands.map((entry) => commandLine(entry, access.hostKind, language)),
+    );
   }
   if (access.isIgnored) {
-    lines.push('', IGNORED_HELP_HINT);
+    lines.push('', messages.ignoredHelpHint);
   }
   return lines.join('\n');
 }
@@ -55,8 +65,8 @@ export function visibleCommands(
   );
 }
 
-function commandLine(entry: BotCommandCatalogEntry, host: HostKind): string {
-  return `/${entry.name} — ${commandDescription(entry, host)}`;
+function commandLine(entry: BotCommandCatalogEntry, host: HostKind, language: ChatLanguage): string {
+  return `/${entry.name} — ${commandDescription(entry, host, language)}`;
 }
 
 function tierAllows(tier: BotCommandTier, isAdmin: boolean, identified: boolean): boolean {

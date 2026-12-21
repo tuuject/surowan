@@ -15,6 +15,7 @@
  */
 import { posix } from 'node:path';
 import { fromMarkdown } from 'mdast-util-from-markdown';
+import type { DocumentationLocale } from '../../src/platform/chat-language.ts';
 import { exampleNames } from './prepare.ts';
 
 /** Prefix the site build swaps for its public base path; the runtime has no site to link to. */
@@ -77,9 +78,12 @@ function applyEdits(text: string, edits: readonly Edit[]): string {
   return parts.join('');
 }
 
-/** `(Screenshot: alt)`, the caption the offline manual keeps instead of a picture. */
-function caption(alt: string | null | undefined): string {
+/** The caption the offline manual keeps instead of a picture. */
+function caption(alt: string | null | undefined, locale: DocumentationLocale): string {
   const text = (alt ?? '').trim();
+  if (locale === 'zh') {
+    return text.length === 0 ? '（截图）' : `（截图：${text}）`;
+  }
   return text.length === 0 ? '(Screenshot)' : `(Screenshot: ${text})`;
 }
 
@@ -92,7 +96,7 @@ function rawLabel(node: MarkdownNode, text: string): string {
   return start === undefined || end === undefined ? '' : text.slice(start.start, end.end);
 }
 
-function captionEdits(text: string): Edit[] {
+function captionEdits(text: string, locale: DocumentationLocale): Edit[] {
   const edits: Edit[] = [];
   walkTree(fromMarkdown(text), (node) => {
     if (node.type !== 'image' && node.type !== 'imageReference') {
@@ -100,7 +104,7 @@ function captionEdits(text: string): Edit[] {
     }
     const span = offsets(node);
     if (span !== undefined) {
-      edits.push({ ...span, text: caption(node.alt) });
+      edits.push({ ...span, text: caption(node.alt, locale) });
     }
   });
   return edits;
@@ -188,7 +192,7 @@ function assertNoPublicPrefix(text: string, pagePath: string): void {
 }
 
 /** Rewrites the public references of one page; throws when one cannot be rewritten. */
-export function rewritePublicLinks(text: string, pagePath: string): string {
+export function rewritePublicLinks(text: string, pagePath: string, locale: DocumentationLocale = 'en'): string {
   // Nothing an image or a public link needs: keep the bytes and skip the parse.
   // Every image starts with `![`, so this cannot hide one.
   if (!text.includes('![') && !text.includes(PUBLIC_PREFIX)) {
@@ -196,7 +200,7 @@ export function rewritePublicLinks(text: string, pagePath: string): string {
   }
   // Images first: an image inside a link label must already be a caption when
   // the label is sliced for the link's replacement.
-  const captioned = applyEdits(text, captionEdits(text));
+  const captioned = applyEdits(text, captionEdits(text, locale));
   const rewritten = applyEdits(captioned, linkEdits(captioned, pagePath));
   assertNoPublicPrefix(rewritten, pagePath);
   return rewritten;

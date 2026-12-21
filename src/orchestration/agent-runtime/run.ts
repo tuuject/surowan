@@ -115,6 +115,7 @@ export async function runInvocation(
     invocationId,
     conversationId: identity.conversationId,
     hostKind: identity.hostKind,
+    language: identity.language,
     hostChatId: identity.hostChatId,
     internalChatId: identity.internalChatId,
     threadId: identity.threadId,

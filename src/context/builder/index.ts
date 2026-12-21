@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { type AgentPromptLayers, composeAgentPrompt } from '../../platform/agent-prompt.ts';
+import type { ChatLanguage } from '../../platform/chat-language.ts';
 import { configuredModel, type RawConfig } from '../../platform/config/index.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { hostPromptLayers, hostSkillIndex } from '../../platform/host-prompts.ts';
@@ -67,6 +68,8 @@ export interface ContextIdentity {
   readonly hostChatId: bigint | null;
   /** Internal `chats.id`; Memo Pad and blob ownership use this. */
   readonly internalChatId: bigint;
+  /** The Chat's language, resolved once into the invocation policy. */
+  readonly language: ChatLanguage;
   readonly hostKind: HostKind;
   readonly threadId: bigint;
   readonly chatType: string;
@@ -201,6 +204,7 @@ export class ContextBuilder {
       bucketKind: identity.bucket_kind,
       completion: new LongTaskService(this.#store.orm).getCompletion(invocationId, identity.bucket_id) ?? null,
       timezone: policy.timezone,
+      language: policy.language,
       policy,
     };
   }
@@ -243,8 +247,10 @@ export class ContextBuilder {
       timezone: identity.timezone,
       ctx,
     };
-    // The shared layers as this host reads them; Telegram and Playground read them untouched.
-    const hostPrompts = hostPromptLayers(identity.hostKind);
+    // The shared layers as this host and language read them; Telegram and
+    // Playground read the host wording untouched, while product knowledge follows
+    // the Chat's language.
+    const hostPrompts = hostPromptLayers(identity.hostKind, identity.language);
     const conversationMode =
       identity.chatType === 'private' ? 'Conversation mode: private chat.' : 'Conversation mode: group chat.';
     const directImages = supportsImages && options?.imageInput !== 'on_demand';

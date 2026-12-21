@@ -148,7 +148,13 @@ export function createHostTooling(options: HostToolingOptions): HostTooling {
     );
     tools.push(capability(createSaveMemoImageTool(memoEnvironment), true));
     if (docSpaces !== undefined) {
-      tools.push(...createDocumentTools({ store, spaces: docSpaces, context }).map((tool) => capability(tool, false)));
+      tools.push(
+        ...createDocumentTools({
+          store,
+          spaces: docSpaces,
+          context,
+        }).map((tool) => capability(tool, false)),
+      );
     }
     tools.push(
       ...plugins.capabilities(

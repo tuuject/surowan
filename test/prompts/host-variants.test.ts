@@ -8,7 +8,7 @@ import { fauxAssistantMessage, getCurrentSystemPrompt } from '@earendil-works/pi
 import { afterEach, expect, test } from 'vitest';
 import { CAPABILITIES_PROMPT, CORE_AGENT_PROTOCOL } from '../../src/platform/agent-protocol.ts';
 import { applyPromptEdits, hostPromptLayers, hostSystemResources } from '../../src/platform/host-prompts.ts';
-import { PRODUCT_KNOWLEDGE_INDEX } from '../../src/platform/product-knowledge.ts';
+import { PRODUCT_KNOWLEDGE_EN, PRODUCT_KNOWLEDGE_ZH } from '../../src/platform/product-knowledge.ts';
 import { DISCORD_PROMPT_VARIANT } from '../../src/platform/prompts/discord-variant.ts';
 import { closeConnectionFixtures, openChain } from '../discord/chain-fixtures.ts';
 import { chainWithInvocation } from '../discord/send-fixtures.ts';
@@ -18,12 +18,20 @@ import { fixture, stablePrompt } from '../replay/fixtures.ts';
 afterEach(closeConnectionFixtures);
 
 test('Telegram and the Playground read the shared layers exactly as written', () => {
-  for (const host of ['telegram', 'playground'] as const) {
-    const layers = hostPromptLayers(host);
-    // The very same strings: nothing was rendered, replaced or appended.
-    expect(layers.core).toBe(CORE_AGENT_PROTOCOL);
-    expect(layers.capabilities).toBe(CAPABILITIES_PROMPT);
-    expect(layers.productKnowledge).toBe(PRODUCT_KNOWLEDGE_INDEX);
+  // An unset language defaults to Simplified Chinese; other languages read the
+  // English product knowledge partition.
+  for (const [language, productKnowledge] of [
+    [undefined, PRODUCT_KNOWLEDGE_ZH],
+    ['en-US', PRODUCT_KNOWLEDGE_EN],
+    ['de', PRODUCT_KNOWLEDGE_EN],
+  ] as const) {
+    for (const host of ['telegram', 'playground'] as const) {
+      const layers = hostPromptLayers(host, language);
+      // The very same strings: nothing was rendered, replaced or appended.
+      expect(layers.core).toBe(CORE_AGENT_PROTOCOL);
+      expect(layers.capabilities).toBe(CAPABILITIES_PROMPT);
+      expect(layers.productKnowledge).toBe(productKnowledge);
+    }
   }
 });
 
@@ -32,9 +40,7 @@ test('a Telegram conversation’s system prompt is built from the untouched laye
   const { promptLayers } = stablePrompt(f.store, f.loaded.config, f.seed.invocationA);
   expect(
     promptLayers.prefix.startsWith(
-      [CORE_AGENT_PROTOCOL, 'Conversation mode: group chat.', PRODUCT_KNOWLEDGE_INDEX, CAPABILITIES_PROMPT].join(
-        '\n\n',
-      ),
+      [CORE_AGENT_PROTOCOL, 'Conversation mode: group chat.', PRODUCT_KNOWLEDGE_ZH, CAPABILITIES_PROMPT].join('\n\n'),
     ),
   ).toBe(true);
 });
@@ -78,13 +84,18 @@ test('Discord reads the same rules in Discord’s words', () => {
     expect(core).toContain(rule);
   }
   expect(core.length).toBeLessThan(CORE_AGENT_PROTOCOL.length);
-  // The product knowledge index is kept whole, with the Discord note after it.
-  expect(productKnowledge.startsWith(PRODUCT_KNOWLEDGE_INDEX)).toBe(true);
-  expect(productKnowledge.slice(PRODUCT_KNOWLEDGE_INDEX.length)).toContain('## On Discord');
-  expect(productKnowledge).toContain('There is no `/ask` and no `/allowlist`.');
+  // The product knowledge partition is kept whole, with the Discord note after it.
+  expect(productKnowledge.startsWith(PRODUCT_KNOWLEDGE_ZH)).toBe(true);
+  expect(productKnowledge.slice(PRODUCT_KNOWLEDGE_ZH.length)).toContain('## Discord 上的差异');
+  expect(productKnowledge).toContain('没有 `/ask` 和 `/allowlist`');
   // The note names the manual pages that carry the exact Discord details.
-  expect(productKnowledge.slice(PRODUCT_KNOWLEDGE_INDEX.length)).toContain('(configuration/discord.md)');
-  expect(productKnowledge.slice(PRODUCT_KNOWLEDGE_INDEX.length)).toContain('(developer/discord-commands.md)');
+  expect(productKnowledge.slice(PRODUCT_KNOWLEDGE_ZH.length)).toContain('(configuration/discord.md)');
+  expect(productKnowledge.slice(PRODUCT_KNOWLEDGE_ZH.length)).toContain('(developer/discord-commands.md)');
+  // English Chats get the English partition and the English Discord note.
+  const english = hostPromptLayers('discord', 'en-US').productKnowledge;
+  expect(english.startsWith(PRODUCT_KNOWLEDGE_EN)).toBe(true);
+  expect(english.slice(PRODUCT_KNOWLEDGE_EN.length)).toContain('## On Discord');
+  expect(english).toContain('There is no `/ask` and no `/allowlist`.');
 });
 
 test('what a Discord sender folded in a spoiler is protected as it is on Telegram, in Discord’s syntax', () => {
@@ -147,4 +158,30 @@ test('a skill document is read as written, except the sentences Discord words di
   expect((await hostSystemResources(resources, 'discord').readText(other)).text).toBe(
     (await resources.readText(other)).text,
   );
+});
+
+test('Chat language selects the product-knowledge partition and changes the stable prompt hash', async () => {
+  const chinese = await fixture({
+    change: (config) => {
+      const chat = config.telegram.chats[0];
+      if (chat !== undefined) {
+        chat.language = 'zh-HK';
+      }
+    },
+  });
+  const english = await fixture({
+    change: (config) => {
+      const chat = config.telegram.chats[0];
+      if (chat !== undefined) {
+        chat.language = 'en-US';
+      }
+    },
+  });
+  const zh = stablePrompt(chinese.store, chinese.loaded.config, chinese.seed.invocationA);
+  const en = stablePrompt(english.store, english.loaded.config, english.seed.invocationA);
+  expect(zh.promptLayers.prefix).toContain(PRODUCT_KNOWLEDGE_ZH);
+  expect(zh.promptLayers.prefix).not.toContain(PRODUCT_KNOWLEDGE_EN);
+  expect(en.promptLayers.prefix).toContain(PRODUCT_KNOWLEDGE_EN);
+  expect(en.promptLayers.prefix).not.toContain(PRODUCT_KNOWLEDGE_ZH);
+  expect(zh.systemPromptHash).not.toBe(en.systemPromptHash);
 });

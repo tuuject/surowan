@@ -37,9 +37,9 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 # The package's prebuild compiles the private workspace packages, the Admin
-# Panel and the English manual (only content/en/docs and the examples enter the
-# build context, see .dockerignore); build bundles src with rolldown, copies the
-# runtime assets and writes dist/version.
+# Panel and both bundled manuals (content/en/docs and content/zh/docs plus the
+# examples enter the build context, see .dockerignore); build bundles src with
+# rolldown, copies the runtime assets and writes dist/version.
 # A cached install layer looks stale next to freshly checked-out manifests, so
 # pnpm's pre-run reinstall, which fails on the docs-only patch, is disabled for
 # the nested pnpm calls too. The build context has no .git, so the asset copy

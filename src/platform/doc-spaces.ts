@@ -8,6 +8,8 @@
  * exist, and reads are bounded.
  */
 
+import type { ChatLanguage } from './chat-language.ts';
+
 export const DOC_PATH_MAX_LENGTH = 512;
 export const DOC_READ_MAX_BYTES = 32_768;
 export const DOC_SPACE_ID_PATTERN = '^[a-z][a-z0-9-]{0,31}$';
@@ -37,6 +39,8 @@ export interface DocAccessContext {
   readonly conversationId: bigint;
   /** Internal `chats.id`; never a host-native id. */
   readonly internalChatId: bigint;
+  /** The Chat's language, which selects the localized bundled manual partition. */
+  readonly language: ChatLanguage;
 }
 
 export interface DocSpaceSummary {
@@ -138,9 +142,14 @@ export function resolveDocPath(link: string, base?: string): readonly string[] {
 }
 
 /** The compact space list the model sees before it chooses a space to read. */
-export function renderDocSpaceList(spaces: readonly DocSpaceSummary[]): string {
+export function renderDocSpaceList(
+  spaces: readonly DocSpaceSummary[],
+  options?: { readonly language?: ChatLanguage },
+): string {
   if (spaces.length === 0) {
-    return 'No document spaces are installed in this runtime.';
+    return options?.language === undefined
+      ? 'No document spaces are installed in this runtime.'
+      : `No document spaces are available for this chat's language (${options.language}).`;
   }
   return [
     'Document spaces available to you (readonly):',

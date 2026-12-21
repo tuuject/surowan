@@ -7,12 +7,12 @@ description: How slash commands are registered and recognised on Discord, who ma
 
 On Discord the bot's control commands are **slash commands**. As on Telegram, their replies are **deterministic**: they bypass the `send` tool, never reach the model and are not stored as chat messages; a failure only writes a log line. The Telegram counterparts are in [Telegram commands](telegram-commands.md); setting Discord up is in [Discord configuration](../configuration/discord.md).
 
-The reply strings in the source are Chinese-only — this page quotes them verbatim and explains them in English.
+The reply strings quoted on this page are the default Simplified Chinese copy. Replies, `/help`, refusals and failure notices follow the channel's `language` setting (see [Bot command language](../guides/chats.md#bot-command-language)); the slash-command descriptions themselves are registered globally, so they stay in the default Simplified Chinese because Discord has no per-channel command list.
 
 ## Registration and recognition
 
 - A command arrives only as a Discord interaction: a slash command chosen after typing `/` in the message box. A hand-typed `/pause` is just an ordinary message.
-- Every time the bot connects to Discord it registers the whole command list again, and that list is what members see in the message box. It holds only the commands Discord offers; there is no `/ask` and no `/allowlist`.
+- Every time the bot connects to Discord it registers the whole command list again, and that list is what members see in the message box. It is registered in the default Simplified Chinese language and holds only the commands Discord offers; there is no `/ask` and no `/allowlist`. Replies and help follow the channel's own language.
 - Commands work in server channels only, never in direct messages.
 - Only `/model` and `/effort` take an argument, one optional text option named `value`; the other commands take none.
 - A command runs only in a channel already listed in `discord.chats`; threads and forum posts are not supported.
@@ -60,7 +60,7 @@ An admin gets an extra block: a blank line, the `管理员命令：` heading, th
 
 ### /status
 
-Shows this channel's model (its nickname if it has one), the thinking effort and whether it is inherited, this channel's token usage today, the Discord-wide usage today with its percentage of the daily budget, and the read / write / cache-read / cache-write split. It then adds, as applicable, `互动: 已暂停`, `参与模式：仅 @Bot 唤起`, `互动: 活跃时段内` or `互动: 注意力窗口至 …`, and finally the context block: `上下文：保留 N 条消息（其中回复 M 条）` followed by `上次清理：YYYY-MM-DD HH:mm` in the channel's own time zone (`上次清理：尚未清理` before the first collection).
+Shows this channel's model (its nickname if it has one), the thinking effort and whether it is inherited, this channel's token usage today, the Discord-wide usage today with its percentage of the daily budget, and the read / write / cache-read / cache-write split. It then adds, as applicable, `互动：已暂停`, `参与模式：仅 @Bot 唤起`, `互动：活跃时段内` or `互动：注意力窗口至 …`, and finally the context block: `上下文：保留 N 条消息（其中回复 M 条）` followed by `上次清理：YYYY-MM-DD HH:mm` in the channel's own time zone (`上次清理：尚未清理` before the first collection).
 
 Usage is counted in Discord's own ledger and excludes Telegram's.
 

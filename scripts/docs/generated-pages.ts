@@ -4,8 +4,8 @@ import type { DocsLocale } from './locales.ts';
 
 /**
  * Pages the documentation site generates instead of storing them in Git. The
- * site is generated for every locale, the Bot manual packs the generated `en`
- * pages, and `verify.ts` uses the same predicates to tell generated pages from
+ * site and the Bot manual are generated for every locale (`en` and `zh`), and
+ * `verify.ts` uses the same predicates to tell generated pages from
  * hand-written ones (generated pages hide the edit link and the Git timestamp).
  *
  * A new generated page set is one entry in `generatedPageSets`: a path predicate

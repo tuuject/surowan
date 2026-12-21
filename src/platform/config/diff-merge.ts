@@ -134,6 +134,7 @@ const HOT_GROUP_MEMORY_PATHS = [
   /^telegram\.chats\[-?\d+\]\.group_memory(\.|$)/,
   /^discord\.chats\[\d+\]\.group_memory(\.|$)/,
 ];
+const HOT_CHAT_LANGUAGE_PATHS = [/^telegram\.chats\[-?\d+\]\.language$/, /^discord\.chats\[\d+\]\.language$/];
 const HOT_PROACTIVE_REPLY_PATHS = [
   /^telegram\.proactive_reply(\.|$)/,
   /^telegram\.chats\[-?\d+\]\.proactive_reply(\.|$)/,
@@ -171,6 +172,11 @@ export function classify(path: string): ConfigChangeKind {
   // recall tools from the published configuration, so a change applies without a
   // restart. Existing memories stay valid.
   if (HOT_GROUP_MEMORY_PATHS.some((pattern) => pattern.test(path))) {
+    return 'hot';
+  }
+  // Command replies, the selected manual and product knowledge are read from
+  // the published snapshot; a language edit or clear never needs a restart.
+  if (HOT_CHAT_LANGUAGE_PATHS.some((pattern) => pattern.test(path))) {
     return 'hot';
   }
   // Same for spontaneous-participation tuning: the gate resolves the current

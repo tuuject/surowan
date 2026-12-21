@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { CHAT_LANGUAGE_LABELS } from '@/lib/chat-language';
 import type { ChatEntry, ChatSettingsView, ChatsView, ParticipationWindow } from '@/lib/api/chats.ts';
 import type { DecisionGateValues, DecisionGateView } from '@/lib/api/decision-gate.ts';
 import { thinkingLevelLabel } from '@/lib/format';
@@ -33,7 +34,8 @@ export type FactKey =
   | 'gatePending'
   | 'gateQuestion'
   | 'groupMemory'
-  | 'mcp';
+  | 'mcp'
+  | 'language';
 
 export interface ChatFact {
   readonly key: FactKey;
@@ -399,12 +401,24 @@ export function useChatFacts(view: ChatsView, gate: DecisionGateView | undefined
    * Everything one side of a Chat configures beyond its topics and model, in
    * reading order; each side reads the global entry gate of the same side.
    */
+  const languageFact = (settings: ChatSettingsView): ChatFact => {
+    const text =
+      settings.language === null ? t('pages.chats.chatLanguageDefault') : CHAT_LANGUAGE_LABELS[settings.language];
+    return {
+      key: 'language',
+      label: t('pages.chats.chatLanguageLabel'),
+      lines: [text],
+      source: settings.language === null ? 'default' : 'chat',
+      compact: null,
+    };
+  };
+
   const policy = (row: ChatEntry, side: SettingsSide): readonly ChatFact[] => {
     const settings = row[side];
     if (settings === null) {
       return [];
     }
-    const facts: ChatFact[] = [];
+    const facts: ChatFact[] = [languageFact(settings)];
     if (isGroupChat(row)) {
       const proactiveFact = proactive(settings);
       facts.push(

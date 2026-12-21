@@ -1,5 +1,6 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
+import { type ChatLanguage, documentationLocale, type DocumentationLocale } from '../../platform/chat-language.ts';
 import {
   DOC_INDEX_PATH,
   DOC_READ_MAX_BYTES,
@@ -26,26 +27,53 @@ export interface DocSpaceDefinition {
   readonly id: string;
   readonly title: string;
   readonly description: string;
-  /** Absolute directory the space is served from. */
+  /** Absolute directory the space is served from when it has no localized roots. */
   readonly root: string;
   readonly index?: string;
+  /**
+   * Per-language roots for a space whose documents are packed in both
+   * languages under identical paths. `language` is the Chat's language and
+   * selects the Chinese or English partition.
+   */
+  readonly localizedRoots?: Readonly<Record<DocumentationLocale, string>>;
 }
 
-/** The manual shipped with this runtime: the docs site's Markdown, packed at build time. */
+/**
+ * The manual shipped with this runtime: the docs site's Markdown in English and
+ * Chinese, packed at build time under `root/en` and `root/zh`. The space keeps
+ * one id and one set of relative paths; the reader's Chat language picks the root.
+ */
 export function bundledManualSpace(root: string): DocSpaceDefinition {
+  const en = join(root, 'en');
+  const zh = join(root, 'zh');
   return {
     id: 'manual',
     title: 'Surowan User Manual',
     description: 'Deployment, configuration and maintenance guide for Surowan, shipped with the running version',
-    root,
+    root: en,
+    localizedRoots: { en, zh },
   };
+}
+
+interface LoadedSpaceRoot {
+  /** Real path of the root, so symlink containment compares resolved paths. */
+  readonly root: string;
+  readonly documents: number;
 }
 
 interface LoadedSpace {
   readonly definition: DocSpaceDefinition;
-  /** Real path of the root, so symlink containment compares resolved paths. */
-  readonly root: string;
-  readonly documents: number;
+  /** Present only for locales whose directory was packed. */
+  readonly roots: Readonly<Partial<Record<DocumentationLocale, LoadedSpaceRoot>>>;
+}
+
+function summaryOf(space: LoadedSpace, root: LoadedSpaceRoot): DocSpaceSummary {
+  return {
+    id: space.definition.id,
+    title: space.definition.title,
+    description: space.definition.description,
+    documents: root.documents,
+  };
 }
 
 function isInsideRoot(root: string, target: string): boolean {
@@ -63,9 +91,9 @@ export class FileSystemDocSpaces implements DocSpaces {
   }
 
   /**
-   * Loads every definition whose root exists. A root that was never installed
-   * (a checkout before `pnpm run manual:prepare`) is reported through `missing`
-   * instead of failing startup; a root that exists but has no index, or an
+   * Loads every available locale root. A missing partition (a checkout before
+   * `pnpm run manual:prepare`, or a partial pack) is reported through `missing`
+   * instead of failing startup; an existing root that has no index, or an
    * invalid definition, is a packaging error and throws.
    */
   static async load(definitions: readonly DocSpaceDefinition[]): Promise<FileSystemDocSpaces> {
@@ -82,91 +110,147 @@ export class FileSystemDocSpaces implements DocSpaces {
       if (resolveDocPath(indexPath).length !== 1) {
         throw new Error(`Document space ${definition.id} has an invalid index path: ${indexPath}`);
       }
-      let root: string;
-      try {
-        root = await realpath(definition.root);
-      } catch (error) {
-        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-          missing.push(definition.id);
+      const candidateRoots: Record<DocumentationLocale, string> = definition.localizedRoots ?? {
+        en: definition.root,
+        zh: definition.root,
+      };
+      const roots: Partial<Record<DocumentationLocale, LoadedSpaceRoot>> = {};
+      const missingLocales: DocumentationLocale[] = [];
+      const loadedByRoot = new Map<string, LoadedSpaceRoot>();
+      const resolvedCandidates = new Map<string, string | null>();
+      for (const locale of ['en', 'zh'] as const) {
+        const candidate = candidateRoots[locale];
+        let root = resolvedCandidates.get(candidate);
+        if (root === undefined) {
+          try {
+            root = await realpath(candidate);
+            resolvedCandidates.set(candidate, root);
+          } catch (error) {
+            if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+              resolvedCandidates.set(candidate, null);
+              missingLocales.push(locale);
+              continue;
+            }
+            throw error;
+          }
+        }
+        if (root === null) {
+          missingLocales.push(locale);
           continue;
         }
-        throw error;
+        const cached = loadedByRoot.get(root);
+        if (cached !== undefined) {
+          roots[locale] = cached;
+          continue;
+        }
+        if (!(await stat(root)).isDirectory()) {
+          throw new Error(`Document space root is not a directory: ${candidateRoots[locale]}`);
+        }
+        const index = join(root, indexPath);
+        let indexReal: string;
+        try {
+          indexReal = await realpath(index);
+        } catch {
+          throw new Error(`Document space ${definition.id} is missing its index document: ${indexPath}`);
+        }
+        if (!isInsideRoot(root, indexReal) || !(await stat(indexReal)).isFile()) {
+          throw new Error(`Document space ${definition.id} has an invalid index document: ${indexPath}`);
+        }
+        const entries = await readdir(root, { recursive: true, withFileTypes: true });
+        const documents = entries.filter(
+          (entry) =>
+            entry.isFile() &&
+            entry.name.endsWith('.md') &&
+            relative(root, join(entry.parentPath, entry.name)).split(sep).join('/') !== indexPath,
+        ).length;
+        const loadedRoot: LoadedSpaceRoot = { root, documents };
+        loadedByRoot.set(root, loadedRoot);
+        roots[locale] = loadedRoot;
       }
-      if (!(await stat(root)).isDirectory()) {
-        throw new Error(`Document space root is not a directory: ${definition.root}`);
+      if (Object.keys(roots).length === 0) {
+        missing.push(definition.id);
+        continue;
       }
-      const index = join(root, indexPath);
-      let indexReal: string;
-      try {
-        indexReal = await realpath(index);
-      } catch {
-        throw new Error(`Document space ${definition.id} is missing its index document: ${indexPath}`);
+      for (const locale of missingLocales) {
+        missing.push(`${definition.id}:${locale}`);
       }
-      if (!isInsideRoot(root, indexReal) || !(await stat(indexReal)).isFile()) {
-        throw new Error(`Document space ${definition.id} has an invalid index document: ${indexPath}`);
-      }
-      const entries = await readdir(root, { recursive: true, withFileTypes: true });
-      const documents = entries.filter(
-        (entry) =>
-          entry.isFile() &&
-          entry.name.endsWith('.md') &&
-          relative(root, join(entry.parentPath, entry.name)).split(sep).join('/') !== indexPath,
-      ).length;
-      loaded.push({ definition, root, documents });
+      loaded.push({ definition, roots });
     }
     return new FileSystemDocSpaces(loaded, missing);
   }
 
-  /** Installed spaces, for startup logging; `missing` lists definitions without a root. */
+  /** Installed spaces, for startup logging; a space with at least one locale is included. */
   get summaries(): readonly DocSpaceSummary[] {
-    return this.#loaded.map((space) => ({
-      id: space.definition.id,
-      title: space.definition.title,
-      description: space.definition.description,
-      documents: space.documents,
-    }));
+    return this.#loaded.flatMap((space) => {
+      const root = space.roots.en ?? space.roots.zh;
+      return root === undefined ? [] : [summaryOf(space, root)];
+    });
   }
 
+  /** Space ids with a missing partition, `id:locale` for partial packs. */
   get missing(): readonly string[] {
     return this.#missing;
   }
 
-  // The access context is unused by bundled filesystem spaces. A per-user wiki
-  // implementation resolves the conversation's own directories here, which is
-  // why every method receives it instead of taking an owner id from the model.
-  async spaces(_context: DocAccessContext): Promise<readonly DocSpaceSummary[]> {
-    return this.summaries;
+  #summariesFor(language: ChatLanguage): readonly DocSpaceSummary[] {
+    const locale = documentationLocale(language);
+    return this.#loaded.flatMap((space) => {
+      const root = space.roots[locale];
+      return root === undefined ? [] : [summaryOf(space, root)];
+    });
   }
 
-  async index(_context: DocAccessContext, space: string): Promise<DocText> {
-    const loaded = this.#requireSpace(space);
-    return this.#readDocument(loaded, resolveDocPath(loaded.definition.index ?? DOC_INDEX_PATH));
+  // The access context selects the localized root and is also what a per-user
+  // wiki implementation would resolve ownership from.
+  async spaces(context: DocAccessContext): Promise<readonly DocSpaceSummary[]> {
+    return this.#summariesFor(context.language);
   }
 
-  async read(_context: DocAccessContext, space: string, path: string, base?: string): Promise<DocText> {
-    const loaded = this.#requireSpace(space);
-    return this.#readDocument(loaded, resolveDocPath(path, base));
+  async index(context: DocAccessContext, space: string): Promise<DocText> {
+    const selected = this.#requireSpace(space, context.language);
+    return this.#readDocument(selected, resolveDocPath(selected.space.definition.index ?? DOC_INDEX_PATH));
   }
 
-  #requireSpace(space: string): LoadedSpace {
-    const loaded = this.#loaded.find((candidate) => candidate.definition.id === space);
-    if (loaded === undefined) {
-      const available = this.summaries.map((summary) => summary.id).join(', ') || 'none installed';
-      throw new DocSpaceError('unknown_space', `No such document space: ${space} (available: ${available})`);
+  async read(context: DocAccessContext, space: string, path: string, base?: string): Promise<DocText> {
+    const selected = this.#requireSpace(space, context.language);
+    return this.#readDocument(selected, resolveDocPath(path, base));
+  }
+
+  #requireSpace(
+    space: string,
+    language: ChatLanguage,
+  ): { readonly space: LoadedSpace; readonly root: LoadedSpaceRoot } {
+    const locale = documentationLocale(language);
+    for (const candidate of this.#loaded) {
+      if (candidate.definition.id !== space) {
+        continue;
+      }
+      const root = candidate.roots[locale];
+      if (root !== undefined) {
+        return { space: candidate, root };
+      }
     }
-    return loaded;
+    const available =
+      this.#summariesFor(language)
+        .map((summary) => summary.id)
+        .join(', ') || 'none installed';
+    throw new DocSpaceError('unknown_space', `No such document space: ${space} (available: ${available})`);
   }
 
-  async #readDocument(loaded: LoadedSpace, segments: readonly string[]): Promise<DocText> {
+  async #readDocument(
+    selected: { readonly space: LoadedSpace; readonly root: LoadedSpaceRoot },
+    segments: readonly string[],
+  ): Promise<DocText> {
+    const { space, root } = selected;
     try {
-      const file = await realpath(join(loaded.root, ...segments));
+      const file = await realpath(join(root.root, ...segments));
       // Symlinks that leave the space root resolve outside of it and are not readable.
-      if (!isInsideRoot(loaded.root, file) || !(await stat(file)).isFile()) {
+      if (!isInsideRoot(root.root, file) || !(await stat(file)).isFile()) {
         throw new DocSpaceError('document_not_found', 'Document does not exist');
       }
       const raw = await readFile(file, 'utf8');
       const text = truncateUtf8(raw, DOC_READ_MAX_BYTES);
-      return { space: loaded.definition.id, path: segments.join('/'), text, truncated: text !== raw };
+      return { space: space.definition.id, path: segments.join('/'), text, truncated: text !== raw };
     } catch (error) {
       if (error instanceof DocSpaceError) {
         throw error;

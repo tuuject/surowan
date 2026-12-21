@@ -72,7 +72,13 @@ for (const path of assets) {
 }
 const manual = await docs.FileSystemDocSpaces.load([docs.bundledManualSpace(docs.BUNDLED_MANUAL_DIR)]);
 assert.equal(manual.missing.length, 0);
-assert(manual.summaries[0].documents > 0);
+for (const [language, heading] of [['en-US', '# Surowan User Manual'], ['zh-CN', '# Surowan 用户手册']]) {
+  const context = { conversationId: 0n, internalChatId: 0n, language };
+  const summary = (await manual.spaces(context)).find((space) => space.id === 'manual');
+  assert((summary?.documents ?? 0) > 0, language + ' manual must have documents');
+  const index = await manual.index(context, 'manual');
+  assert.equal(index.text.split('\\n')[0], heading, language + ' manual index must be localized');
+}
 const coreSystem = await resources.FileSystemResources.load(resources.BUNDLED_SYSTEM_RESOURCES_DIR);
 assert(coreSystem.skills.length > 0, 'Core system skills must be non-empty without plugins');
 const allSystem = await resources.FileSystemResources.load(resources.BUNDLED_SYSTEM_RESOURCES_DIR, plugins.skillDirectories);

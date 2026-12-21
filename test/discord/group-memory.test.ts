@@ -260,6 +260,7 @@ test('the group-memory tools word the platform as the host they run on', async (
       invocationId,
       conversationId: memory.conversationId,
       hostKind: 'telegram',
+      language: 'zh-CN',
       hostChatId: -100123n,
       internalChatId: memory.chatId,
       threadId: 0n,

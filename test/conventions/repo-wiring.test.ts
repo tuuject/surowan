@@ -86,11 +86,14 @@ describe('deployment', () => {
 });
 
 describe('modules and skills', () => {
-  test('invocation-context.ts stays a leaf: type-only imports of HostKind only', () => {
+  test('invocation-context.ts stays a leaf: only type-only imports of HostKind and ChatLanguage', () => {
     const imports = [...readRepoFile('src/platform/invocation-context.ts').matchAll(/^import\b[^;]*;/gm)].map(
       (m) => m[0],
     );
-    expect(imports).toEqual(["import type { HostKind } from './im-host/identity.ts';"]);
+    expect(imports).toEqual([
+      "import type { ChatLanguage } from './chat-language.ts';",
+      "import type { HostKind } from './im-host/identity.ts';",
+    ]);
   });
 
   test('every repository skill is pinned in skills-lock.json', () => {

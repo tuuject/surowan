@@ -40,7 +40,7 @@ test('each host reports the spend of its own scope, in both the Chat and the glo
       ALICE,
       FIXED_NOW,
     );
-    expect(telegram).toContain('本群今日 token 用量: 1,234\n全局今日 token 用量: 1,234 / 300,000 (0.41%)');
+    expect(telegram).toContain('本群今日 token 用量：1,234\n全局今日 token 用量：1,234 / 300,000 (0.41%)');
 
     const discord = await commands.run(
       { name: 'status' },
@@ -49,7 +49,7 @@ test('each host reports the spend of its own scope, in both the Chat and the glo
       FIXED_NOW,
     );
     // 77 for this channel, 100 across the Discord ledger: nothing of Telegram's 1,234 or the room's 9,999.
-    expect(discord).toContain('本群今日 token 用量: 77\n全局今日 token 用量: 100 / 300,000 (0.03%)');
+    expect(discord).toContain('本群今日 token 用量：77\n全局今日 token 用量：100 / 300,000 (0.03%)');
   } finally {
     store.close();
   }
@@ -76,7 +76,7 @@ test('a Discord channel with no spend of its own still reads a zero, not another
       ALICE,
       FIXED_NOW,
     );
-    expect(discord).toContain('本群今日 token 用量: 0\n全局今日 token 用量: 0 / 300,000 (0.00%)');
+    expect(discord).toContain('本群今日 token 用量：0\n全局今日 token 用量：0 / 300,000 (0.00%)');
   } finally {
     store.close();
   }

@@ -25,7 +25,7 @@ import { createToolAudit } from '../../src/store/tool-audit.ts';
 import { renderInvocationContext, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 const directories: string[] = [];
-const access: DocAccessContext = { conversationId: 1n, internalChatId: 2n };
+const access: DocAccessContext = { conversationId: 1n, internalChatId: 2n, language: 'en-US' };
 
 afterAll(async () => {
   await Promise.all(
@@ -39,15 +39,27 @@ async function tempRoot(prefix = 'surowan-doc-spaces-'): Promise<string> {
   return root;
 }
 
-async function writePack(root: string, pages: Readonly<Record<string, string>>, index?: string): Promise<void> {
-  await mkdir(root, { recursive: true });
+async function writePackLanguage(
+  root: string,
+  language: 'en' | 'zh',
+  pages: Readonly<Record<string, string>>,
+  index?: string,
+): Promise<void> {
+  const directory = join(root, language);
+  await mkdir(directory, { recursive: true });
   await writeFile(
-    join(root, 'index.md'),
+    join(directory, 'index.md'),
     index ?? '# Fixture manual\n\n- [Start](guides/installation.md): first page\n',
   );
   for (const [path, text] of Object.entries(pages)) {
-    await mkdir(dirname(join(root, path)), { recursive: true });
-    await writeFile(join(root, path), text);
+    await mkdir(dirname(join(directory, path)), { recursive: true });
+    await writeFile(join(directory, path), text);
+  }
+}
+
+async function writePack(root: string, pages: Readonly<Record<string, string>>, index?: string): Promise<void> {
+  for (const language of ['en', 'zh'] as const) {
+    await writePackLanguage(root, language, pages, index);
   }
 }
 
@@ -178,6 +190,27 @@ test('loads a space from disk and serves its index and documents', async () => {
   expect(linked.text).toBe('# Configuration\n');
 });
 
+test('selects the Chinese pack for zh-* and the English pack for every other language', async () => {
+  const root = await tempRoot();
+  await writePackLanguage(root, 'en', { 'guide.md': '# English guide\n' }, '# English manual\n');
+  await writePackLanguage(root, 'zh', { 'guide.md': '# 中文指南\n' }, '# 中文手册\n');
+  const spaces = await FileSystemDocSpaces.load([bundledManualSpace(root)]);
+  const read = (language: DocAccessContext['language']) =>
+    spaces.read({ conversationId: 1n, internalChatId: 2n, language }, 'manual', 'guide.md');
+  expect((await read('zh-CN')).text).toBe('# 中文指南\n');
+  expect((await read('zh-HK')).text).toBe('# 中文指南\n');
+  expect((await read('zh-TW')).text).toBe('# 中文指南\n');
+  expect((await read('en-US')).text).toBe('# English guide\n');
+  expect((await read('de')).text).toBe('# English guide\n');
+  expect((await read('ar')).text).toBe('# English guide\n');
+  expect((await spaces.index({ conversationId: 1n, internalChatId: 2n, language: 'ja' }, 'manual')).text).toBe(
+    '# English manual\n',
+  );
+  expect((await spaces.index({ conversationId: 1n, internalChatId: 2n, language: 'zh-TW' }, 'manual')).text).toBe(
+    '# 中文手册\n',
+  );
+});
+
 test('reports an uninstalled pack and rejects reads with the available spaces', async () => {
   const spaces = await FileSystemDocSpaces.load([bundledManualSpace(join(await tempRoot(), 'absent'))]);
   expect(spaces.summaries).toEqual([]);
@@ -189,7 +222,8 @@ test('reports an uninstalled pack and rejects reads with the available spaces', 
 
 test('treats a root without its index as a packaging error', async () => {
   const root = await tempRoot();
-  await mkdir(root, { recursive: true });
+  await mkdir(join(root, 'en'), { recursive: true });
+  await mkdir(join(root, 'zh'), { recursive: true });
   await expect(FileSystemDocSpaces.load([bundledManualSpace(root)])).rejects.toThrow('missing its index document');
 
   await writePack(root, {});
@@ -206,13 +240,14 @@ test('rejects traversal, absolute paths, non-markdown files, and symlink escapes
   const outside = await tempRoot('surowan-doc-spaces-outside-');
   await writeFile(join(outside, 'secret.md'), '# Secret\n');
   await writePack(root, { 'guides/installation.md': '# Quick start\n' });
+  const enRoot = join(root, 'en');
   // Windows refuses symlink creation without Developer Mode or elevation; the
   // escape checks below still run for the platform-independent paths.
   const symlinks = process.platform !== 'win32';
   if (symlinks) {
-    await symlink(join(outside, 'secret.md'), join(root, 'leak.md'));
-    await symlink(outside, join(root, 'linked'));
-    await symlink(join(root, 'guides/installation.md'), join(root, 'alias.md'));
+    await symlink(join(outside, 'secret.md'), join(enRoot, 'leak.md'));
+    await symlink(outside, join(enRoot, 'linked'));
+    await symlink(join(enRoot, 'guides/installation.md'), join(enRoot, 'alias.md'));
   }
   const spaces = await FileSystemDocSpaces.load([bundledManualSpace(root)]);
 
@@ -225,7 +260,7 @@ test('rejects traversal, absolute paths, non-markdown files, and symlink escapes
     await expectReadError(spaces.read(access, 'manual', 'leak.md'), 'document_not_found');
     await expectReadError(spaces.read(access, 'manual', 'linked/secret.md'), 'document_not_found');
   }
-  await mkdir(join(root, 'folder.md'), { recursive: true });
+  await mkdir(join(enRoot, 'folder.md'), { recursive: true });
   await expectReadError(spaces.read(access, 'manual', 'folder.md'), 'document_not_found');
 
   // A symlink whose target stays inside the space root is still readable.
