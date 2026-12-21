@@ -137,6 +137,7 @@ export class TelegramConnectionManager {
     this.#onSettled = options.onSettled;
     this.#connector = new TelegramConnector({
       store: options.store,
+      configStore: options.configStore,
       secrets: options.secrets,
       holder: options.holder,
       createIngestion: options.createIngestion,
@@ -161,6 +162,11 @@ export class TelegramConnectionManager {
   /** The sticker worker of the live instance, if there is one. */
   get stickers(): StickerService | undefined {
     return this.#connector.stickers;
+  }
+
+  /** Re-syncs per-chat command menus after configuration changed; no-op without a live instance. */
+  syncCommands(): Promise<void> {
+    return this.#connector.syncCommands();
   }
 
   isReady(): boolean {

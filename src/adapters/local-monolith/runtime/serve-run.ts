@@ -359,6 +359,9 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
         logEvent('web_search_disabled', { stopped });
       }
       webSearchWasAvailable = available;
+      // Chat command language and per-chat menus follow the published config;
+      // failures are logged inside the connection and never block the apply.
+      await telegramConnection.syncCommands();
       startedScheduler.wake();
       // A hand-edited prompt file picked up by this apply becomes a version
       // here; panel saves already recorded themselves before applying.
