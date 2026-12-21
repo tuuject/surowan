@@ -90,7 +90,7 @@ export const es: BotCommandMessages = {
   modelListNickname: (index, nickname) => `${index}. ${nickname}`,
   modelMenuHowTo:
     'Usa /model <número> para cambiar, /model page <n> para pasar de página, /model default para borrar la anulación de este chat',
-  modelListOmitted: (count) => `… y se omitieron ${count} modelos más.`,
+  modelListOmitted: (count) => `… Modelos no mostrados: ${count}.`,
   statusChatTokens: (tokens) => `Uso de tokens de este chat hoy: ${tokens}`,
   statusGlobalTokens: (used, max, percentage) => `Uso global de tokens hoy: ${used} / ${max} (${percentage})`,
   statusRead: (tokens) => `Lectura: ${tokens}`,
@@ -101,14 +101,14 @@ export const es: BotCommandMessages = {
   contextNotEstablished: 'Context: aún no establecido',
   contextLine: (topicId, messages, sends) =>
     `Context${topicId === null ? '' : ` #${topicId}`}: mensajes conservados: ${messages} (respuestas: ${sends})`,
-  contextsOmitted: (count) => `… y se omitieron ${count} Contextos de tema más.`,
+  contextsOmitted: (count) => `… Contextos de tema no mostrados: ${count}.`,
   lastCleanupNotYet: 'Última limpieza: aún no ejecutada',
   lastCleanupAt: (time) => `Última limpieza: ${time}`,
   participationActive: 'Interacción: dentro del horario activo',
   participationSilent: (askSupported) =>
-    `Interacción: silenciosa (solo las menciones al bot, las respuestas al bot o las palabras clave configuradas${
-      askSupported ? ', o /ask' : ''
-    } activan)`,
+    `Interacción: silenciosa (el bot solo se activa con menciones o respuestas dirigidas a él${
+      askSupported ? ', palabras clave configuradas o /ask' : ' o palabras clave configuradas'
+    })`,
   participationAttentionUntil: (until) => `Interacción: ventana de atención hasta ${until}`,
   participationAskOnly: 'Modo de participación: solo /ask activa al bot',
   participationMentionOnly: 'Modo de participación: solo las menciones al bot lo activan',

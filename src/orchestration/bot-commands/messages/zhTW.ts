@@ -21,7 +21,8 @@ export const zhTW: BotCommandMessages = {
     status: '查看目前模型、thinking effort 與今日 token 用量',
     model: '查看或切換 agent 模型',
     effort: '查看或設定本群組模型的思考強度',
-    cutTopic: (cutPoint) => `切掉${cutPoint}及更早的歷史，僅對新的 agent session 生效`,
+    cutTopic: (cutPoint) =>
+      `停止目前的 Invocation 並清空此主題的連續 Context，之後的呼叫不再讀取${cutPoint}及更早的歷史`,
     rebuildContext: '捨棄並重建此主題的連續 Context，保留聊天記錄',
     whoami: (accountId) => `查看你的 ${accountId}`,
     allowlist: '將本群組加入白名單，立即生效',

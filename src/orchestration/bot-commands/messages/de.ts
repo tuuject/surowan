@@ -92,7 +92,7 @@ export const de: BotCommandMessages = {
   modelListNickname: (index, nickname) => `${index}. ${nickname}`,
   modelMenuHowTo:
     'Mit /model <Nummer> wechseln, mit /model page <Seite> blättern, mit /model default die Chat-Überschreibung entfernen',
-  modelListOmitted: (count) => `… und ${count} weitere Modelle wurden ausgelassen.`,
+  modelListOmitted: (count) => `… Nicht angezeigte Modelle: ${count}.`,
   statusChatTokens: (tokens) => `Token-Nutzung dieses Chats heute: ${tokens}`,
   statusGlobalTokens: (used, max, percentage) => `Globale Token-Nutzung heute: ${used} / ${max} (${percentage})`,
   statusRead: (tokens) => `Lesen: ${tokens}`,
@@ -103,7 +103,7 @@ export const de: BotCommandMessages = {
   contextNotEstablished: 'Context: noch nicht angelegt',
   contextLine: (topicId, messages, sends) =>
     `Context${topicId === null ? '' : ` #${topicId}`}: gespeicherte Nachrichten: ${messages} (Antworten: ${sends})`,
-  contextsOmitted: (count) => `… und ${count} weitere Themen-Kontexte wurden ausgelassen.`,
+  contextsOmitted: (count) => `… Nicht angezeigte Themen-Kontexte: ${count}.`,
   lastCleanupNotYet: 'Letzte Bereinigung: noch nicht gelaufen',
   lastCleanupAt: (time) => `Letzte Bereinigung: ${time}`,
   participationActive: 'Interaktion: innerhalb der aktiven Zeiten',

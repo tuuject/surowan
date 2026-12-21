@@ -91,7 +91,7 @@ export const fr: BotCommandMessages = {
   modelListNickname: (index, nickname) => `${index}. ${nickname}`,
   modelMenuHowTo:
     'Utilisez /model <numéro> pour changer, /model page <n> pour tourner les pages, /model default pour effacer la surcharge de ce chat',
-  modelListOmitted: (count) => `… et ${count} autres modèles ont été omis.`,
+  modelListOmitted: (count) => `… Nombre de modèles non affichés : ${count}.`,
   statusChatTokens: (tokens) => `Tokens utilisés par ce chat aujourd’hui : ${tokens}`,
   statusGlobalTokens: (used, max, percentage) =>
     `Tokens utilisés globalement aujourd’hui : ${used} / ${max} (${percentage})`,
@@ -103,14 +103,14 @@ export const fr: BotCommandMessages = {
   contextNotEstablished: 'Context : pas encore établi',
   contextLine: (topicId, messages, sends) =>
     `Context${topicId === null ? '' : ` #${topicId}`} : messages conservés : ${messages} (réponses : ${sends})`,
-  contextsOmitted: (count) => `… et ${count} autres Contextes de sujet ont été omis.`,
+  contextsOmitted: (count) => `… Nombre de contextes de sujet non affichés : ${count}.`,
   lastCleanupNotYet: 'Dernier nettoyage : pas encore exécuté',
   lastCleanupAt: (time) => `Dernier nettoyage : ${time}`,
   participationActive: 'Interaction : dans les heures actives',
   participationSilent: (askSupported) =>
-    `Interaction : silencieux (seules les mentions du bot, les réponses au bot ou les mots-clés configurés${
-      askSupported ? ', ou /ask' : ''
-    } déclenchent)`,
+    `Interaction : silencieuse (déclenchement uniquement par une mention du bot, une réponse au bot, un mot-clé configuré${
+      askSupported ? ' ou /ask' : ''
+    })`,
   participationAttentionUntil: (until) => `Interaction : fenêtre d’attention jusqu’à ${until}`,
   participationAskOnly: 'Mode de participation : seul /ask réveille le bot',
   participationMentionOnly: 'Mode de participation : seules les mentions du bot le réveillent',

@@ -14,7 +14,7 @@
  * is `~/.cache/surowan-qa/bot-command-locales`.
  */
 import { strict as assert } from 'node:assert';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
@@ -81,8 +81,7 @@ async function capture(phase, frontend, backend, output, languages) {
       console.log(`VERSION ${phase} ${language} ${version}`);
 
       const pagePath = join(root, `chats-page.${language}.png`);
-      await page.screenshot({ path: pagePath, fullPage: true, animations: 'disabled', caret: 'hide' });
-      console.log(pagePath);
+      const pageImage = await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' });
 
       const view = await page.evaluate(async () => {
         const response = await fetch('/api/chats?host=telegram');
@@ -93,10 +92,7 @@ async function capture(phase, frontend, backend, output, languages) {
       });
       const target = view.items.find((item) => item.id === TARGET_CHAT_ID);
       assert(target !== undefined, `Start the mock with E2E_SEED_LOCALE=zh-CN so Chat ${TARGET_CHAT_ID} is seeded`);
-      const row = page
-        .locator('table tbody tr')
-        .filter({ hasText: target.title ?? TARGET_CHAT_ID })
-        .first();
+      const row = page.locator(`table tbody tr:has([data-chat-id="${TARGET_CHAT_ID}"])`).first();
       await expect(row).toBeVisible();
       await row.getByRole('button', { name: EDIT_LABELS[language], exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
@@ -110,6 +106,8 @@ async function capture(phase, frontend, backend, output, languages) {
       } else {
         await expect(languageControl).toBeVisible();
       }
+      await writeFile(pagePath, pageImage);
+      console.log(pagePath);
       const dialogPath = join(root, `chats-edit.${language}.png`);
       await page.screenshot({ path: dialogPath, fullPage: true, animations: 'disabled', caret: 'hide' });
       console.log(dialogPath);

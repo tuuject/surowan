@@ -86,7 +86,7 @@ export const ru: BotCommandMessages = {
   modelListNickname: (index, nickname) => `${index}. ${nickname}`,
   modelMenuHowTo:
     'Используйте /model <номер> для переключения, /model page <стр> для листания, /model default для сброса переопределения чата',
-  modelListOmitted: (count) => `… и ещё ${count} моделей было опущено.`,
+  modelListOmitted: (count) => `… Не показано моделей: ${count}.`,
   statusChatTokens: (tokens) => `Расход токенов этого чата сегодня: ${tokens}`,
   statusGlobalTokens: (used, max, percentage) => `Общий расход токенов сегодня: ${used} / ${max} (${percentage})`,
   statusRead: (tokens) => `Чтение: ${tokens}`,
@@ -97,7 +97,7 @@ export const ru: BotCommandMessages = {
   contextNotEstablished: 'Context: ещё не создан',
   contextLine: (topicId, messages, sends) =>
     `Context${topicId === null ? '' : ` #${topicId}`}: сохранено сообщений: ${messages} (ответов: ${sends})`,
-  contextsOmitted: (count) => `… и ещё ${count} контекстов тем было опущено.`,
+  contextsOmitted: (count) => `… Не показано контекстов тем: ${count}.`,
   lastCleanupNotYet: 'Последняя очистка: ещё не выполнялась',
   lastCleanupAt: (time) => `Последняя очистка: ${time}`,
   participationActive: 'Взаимодействие: в активные часы',
