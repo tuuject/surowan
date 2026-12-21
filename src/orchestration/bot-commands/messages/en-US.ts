@@ -29,7 +29,8 @@ export const enUS: BotCommandMessages = {
     unignoreme: 'Ask the bot to read your messages in this Chat again',
   },
   helpAdminHeading: 'Admin commands:',
-  ignoredHelpHint: 'You asked the bot to ignore your messages in this Chat; send /unignoreme to restore them.',
+  ignoredHelpHint:
+    'You asked the bot to ignore your messages in this Chat; send /unignoreme to resume normal message handling.',
   denied: 'Only administrators of this bot can use this command.',
   unavailable: 'This command is unavailable on this platform.',
   unknownSender: 'Could not identify the sender.',
@@ -45,13 +46,13 @@ export const enUS: BotCommandMessages = {
   chatNotFound: 'This Chat was not found in the configuration.',
   updateIgnoredFailed: (message) => `Failed to update the ignore list: ${message}`,
   ignoredDone:
-    'The bot will now ignore your messages in this Chat; the configuration applied immediately. Send /unignoreme to restore them.',
+    'The bot will now ignore your messages in this Chat; the configuration applied immediately. Send /unignoreme to resume normal message handling.',
   unignoredDone: 'The bot will read your messages in this Chat again; the configuration applied immediately.',
   otherChangesDetailed: (paths) => `Also applied other changes from the configuration file: ${paths}`,
   otherChangesCounted: (count) => `Also applied other configuration changes from the file: ${count}.`,
   modelUnavailable: 'Runtime model switching is unavailable.',
-  invalidPage: 'Invalid page number.',
-  invalidIndex: 'Invalid index.',
+  invalidPage: 'Invalid page number.\n',
+  invalidIndex: 'Invalid index.\n',
   stoppedOldModelRuns: (count) =>
     `Stopped sessions still using the old model: ${count}. Messages they were handling will receive no reply.`,
   resetModelFailed: (message) => `Reset failed: ${message}`,
@@ -86,6 +87,7 @@ export const enUS: BotCommandMessages = {
   modelListNickname: (index, nickname) => `${index}. ${nickname}`,
   modelMenuHowTo:
     'Use /model <number> to switch, /model page <n> to turn pages, /model default to clear this chat’s override',
+  modelListOmitted: (count) => `…and ${count} more models omitted.`,
   statusChatTokens: (tokens) => `This chat's token usage today: ${tokens}`,
   statusGlobalTokens: (used, max, percentage) => `Global token usage today: ${used} / ${max} (${percentage})`,
   statusRead: (tokens) => `Read: ${tokens}`,
@@ -96,13 +98,17 @@ export const enUS: BotCommandMessages = {
   contextNotEstablished: 'Context: not yet established',
   contextLine: (topicId, messages, sends) =>
     `Context${topicId === null ? '' : ` #${topicId}`}: messages kept: ${messages} (replies: ${sends})`,
+  contextsOmitted: (count) => `…and ${count} more topic contexts omitted.`,
   lastCleanupNotYet: 'Last cleanup: not yet run',
   lastCleanupAt: (time) => `Last cleanup: ${time}`,
   participationActive: 'Interaction: within active hours',
-  participationSilent: 'Interaction: quiet (only @mentions, replies or keywords trigger)',
+  participationSilent: (askSupported) =>
+    `Interaction: quiet (only mentions of or replies to the bot, configured keywords${
+      askSupported ? ', or /ask' : ''
+    } trigger)`,
   participationAttentionUntil: (until) => `Interaction: attention window until ${until}`,
   participationAskOnly: 'Participation mode: only /ask wakes the bot',
-  participationMentionOnly: 'Participation mode: only @mentions wake the bot',
+  participationMentionOnly: 'Participation mode: only mentions of the bot wake it',
   paused: 'Paused interaction in this chat. Send /resume to resume.',
   resumed: 'Resumed interaction in this chat.',
   cutTopicDone: (cutPoint) =>
@@ -110,7 +116,7 @@ export const enUS: BotCommandMessages = {
   rebuildNotStored: 'This Chat is not stored yet; there is no continuous Context to rebuild.',
   rebuildNoContext: 'This topic has no continuous Context yet; nothing to rebuild.',
   rebuildDone:
-    'Stopped the current Invocation and discarded the continuous Context; the next message will rebuild it from recent chat history.',
+    'Stopped the current Invocation and discarded the continuous Context; the next invocation will rebuild it from recent chat history.',
   unknownCommand: 'Unknown command.',
   notInServer: 'This command can only be used in a server channel.',
   channelNotEnabled: 'This channel is not enabled.',

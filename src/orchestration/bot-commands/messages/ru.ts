@@ -29,7 +29,7 @@ export const ru: BotCommandMessages = {
   },
   helpAdminHeading: 'Команды администраторов:',
   ignoredHelpHint:
-    'Вы попросили бота игнорировать ваши сообщения в этом чате; отправьте /unignoreme, чтобы вернуть их.',
+    'Вы попросили бота игнорировать ваши сообщения в этом чате; отправьте /unignoreme, чтобы возобновить обычную обработку сообщений.',
   denied: 'Эту команду могут использовать только администраторы этого бота.',
   unavailable: 'Эта команда недоступна на данной платформе.',
   unknownSender: 'Не удалось определить отправителя.',
@@ -45,13 +45,13 @@ export const ru: BotCommandMessages = {
   chatNotFound: 'Этот чат не найден в конфигурации.',
   updateIgnoredFailed: (message) => `Не удалось обновить список игнорируемых: ${message}`,
   ignoredDone:
-    'Бот теперь игнорирует ваши сообщения в этом чате; конфигурация применена сразу. Отправьте /unignoreme, чтобы вернуть их.',
+    'Бот теперь игнорирует ваши сообщения в этом чате; конфигурация применена сразу. Отправьте /unignoreme, чтобы возобновить обычную обработку сообщений.',
   unignoredDone: 'Бот снова будет читать ваши сообщения в этом чате; конфигурация применена сразу.',
   otherChangesDetailed: (paths) => `Также применены другие изменения из файла конфигурации: ${paths}`,
   otherChangesCounted: (count) => `Также применены другие изменения из файла конфигурации: ${count}.`,
   modelUnavailable: 'Смена модели во время работы недоступна.',
-  invalidPage: 'Некорректный номер страницы.',
-  invalidIndex: 'Некорректный индекс.',
+  invalidPage: 'Некорректный номер страницы.\n',
+  invalidIndex: 'Некорректный индекс.\n',
   stoppedOldModelRuns: (count) =>
     `Остановлены сессии, ещё работавшие на старой модели: ${count}. Сообщения, которые они обрабатывали, не получат ответа.`,
   resetModelFailed: (message) => `Не удалось сбросить: ${message}`,
@@ -86,6 +86,7 @@ export const ru: BotCommandMessages = {
   modelListNickname: (index, nickname) => `${index}. ${nickname}`,
   modelMenuHowTo:
     'Используйте /model <номер> для переключения, /model page <стр> для листания, /model default для сброса переопределения чата',
+  modelListOmitted: (count) => `… и ещё ${count} моделей было опущено.`,
   statusChatTokens: (tokens) => `Расход токенов этого чата сегодня: ${tokens}`,
   statusGlobalTokens: (used, max, percentage) => `Общий расход токенов сегодня: ${used} / ${max} (${percentage})`,
   statusRead: (tokens) => `Чтение: ${tokens}`,
@@ -96,20 +97,24 @@ export const ru: BotCommandMessages = {
   contextNotEstablished: 'Context: ещё не создан',
   contextLine: (topicId, messages, sends) =>
     `Context${topicId === null ? '' : ` #${topicId}`}: сохранено сообщений: ${messages} (ответов: ${sends})`,
+  contextsOmitted: (count) => `… и ещё ${count} контекстов тем было опущено.`,
   lastCleanupNotYet: 'Последняя очистка: ещё не выполнялась',
   lastCleanupAt: (time) => `Последняя очистка: ${time}`,
   participationActive: 'Взаимодействие: в активные часы',
-  participationSilent: 'Взаимодействие: тихо (срабатывают только @упоминания, ответы или ключевые слова)',
+  participationSilent: (askSupported) =>
+    `Взаимодействие: тихо (срабатывают только @упоминания бота, ответы боту или настроенные ключевые слова${
+      askSupported ? ', или /ask' : ''
+    })`,
   participationAttentionUntil: (until) => `Взаимодействие: окно внимания до ${until}`,
   participationAskOnly: 'Режим участия: только /ask пробуждает бота',
-  participationMentionOnly: 'Режим участия: только @упоминания пробуждают бота',
+  participationMentionOnly: 'Режим участия: только упоминания бота пробуждают его',
   paused: 'Взаимодействие в этом чате приостановлено. Отправьте /resume, чтобы продолжить.',
   resumed: 'Взаимодействие в этом чате возобновлено.',
   cutTopicDone: (cutPoint) => `История обрезана по ${cutPoint} включительно, непрерывный Context этой темы очищен.`,
   rebuildNotStored: 'Этот чат ещё не сохранён; непрерывного Context для пересборки нет.',
   rebuildNoContext: 'У этой темы ещё нет непрерывного Context; пересобирать нечего.',
   rebuildDone:
-    'Текущая Invocation остановлена, непрерывный Context отброшен; следующее сообщение пересоберёт его из недавней истории чата.',
+    'Текущая Invocation остановлена, непрерывный Context отброшен; при следующем вызове он будет пересобран из недавней истории чата.',
   unknownCommand: 'Неизвестная команда.',
   notInServer: 'Эту команду можно использовать только в канале сервера.',
   channelNotEnabled: 'Этот канал не включён.',

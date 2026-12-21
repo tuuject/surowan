@@ -4,7 +4,7 @@ export const de: BotCommandMessages = {
   adminSuffix: ' (nur Admins)',
   hostTerms: {
     accountId: {
-      'telegram-numeric-id': 'Telegram-Nummer',
+      'telegram-numeric-id': 'numerische Telegram-Benutzer-ID',
       'discord-user-id': 'Discord-Benutzer-ID',
     },
     cutPoint: {
@@ -29,7 +29,7 @@ export const de: BotCommandMessages = {
   },
   helpAdminHeading: 'Admin-Befehle:',
   ignoredHelpHint:
-    'Du hast den Bot deine Nachrichten in diesem Chat ignorieren lassen; sende /unignoreme, um das wiederherzustellen.',
+    'Du hast den Bot deine Nachrichten in diesem Chat ignorieren lassen; sende /unignoreme, um die normale Nachrichtenverarbeitung wieder aufzunehmen.',
   denied: 'Nur Administratoren dieses Bots können diesen Befehl verwenden.',
   unavailable: 'Dieser Befehl ist auf dieser Plattform nicht verfügbar.',
   unknownSender: 'Der Absender konnte nicht identifiziert werden.',
@@ -46,15 +46,15 @@ export const de: BotCommandMessages = {
   chatNotFound: 'Dieser Chat wurde in der Konfiguration nicht gefunden.',
   updateIgnoredFailed: (message) => `Aktualisieren der Ignorierliste fehlgeschlagen: ${message}`,
   ignoredDone:
-    'Der Bot ignoriert deine Nachrichten in diesem Chat jetzt; die Konfiguration gilt sofort. Sende /unignoreme, um das wiederherzustellen.',
+    'Der Bot ignoriert deine Nachrichten in diesem Chat jetzt; die Konfiguration gilt sofort. Sende /unignoreme, um die normale Nachrichtenverarbeitung wieder aufzunehmen.',
   unignoredDone: 'Der Bot liest deine Nachrichten in diesem Chat wieder; die Konfiguration gilt sofort.',
   otherChangesDetailed: (paths) =>
     `Weitere Änderungen aus der Konfigurationsdatei wurden ebenfalls angewendet: ${paths}`,
   otherChangesCounted: (count) =>
     `Weitere Änderungen aus der Konfigurationsdatei wurden ebenfalls angewendet: ${count}.`,
   modelUnavailable: 'Das Wechseln des Laufzeitmodells ist nicht verfügbar.',
-  invalidPage: 'Ungültige Seitennummer.',
-  invalidIndex: 'Ungültiger Index.',
+  invalidPage: 'Ungültige Seitennummer.\n',
+  invalidIndex: 'Ungültiger Index.\n',
   stoppedOldModelRuns: (count) =>
     `Beendete Sitzungen, die noch das alte Modell nutzten: ${count}. Nachrichten, die sie bearbeitet haben, erhalten keine Antwort.`,
   resetModelFailed: (message) => `Zurücksetzen fehlgeschlagen: ${message}`,
@@ -62,7 +62,7 @@ export const de: BotCommandMessages = {
   notConfigured: 'nicht konfiguriert',
   inheritedGlobalSuffix: ' (von global geerbt)',
   modelResetDone: (target) =>
-    `Die Modellüberschreibung dieses Chats wurde entfernt; gilt jetzt global ${target}. Sofort angewendet.`,
+    `Die Modellüberschreibung dieses Chats wurde entfernt. Dieser Chat folgt jetzt der globalen Modelleinstellung: ${target}. Sofort wirksam.`,
   modelSwitched: (target) =>
     `Dieser Chat wurde umgestellt auf: ${target}. In config.jsonc geschrieben und sofort angewendet.`,
   thinkingReset: (level) => `Thinking-Effort wurde auf die schwächste Stufe dieses Modells zurückgesetzt: ${level}`,
@@ -92,6 +92,7 @@ export const de: BotCommandMessages = {
   modelListNickname: (index, nickname) => `${index}. ${nickname}`,
   modelMenuHowTo:
     'Mit /model <Nummer> wechseln, mit /model page <Seite> blättern, mit /model default die Chat-Überschreibung entfernen',
+  modelListOmitted: (count) => `… und ${count} weitere Modelle wurden ausgelassen.`,
   statusChatTokens: (tokens) => `Token-Nutzung dieses Chats heute: ${tokens}`,
   statusGlobalTokens: (used, max, percentage) => `Globale Token-Nutzung heute: ${used} / ${max} (${percentage})`,
   statusRead: (tokens) => `Lesen: ${tokens}`,
@@ -102,13 +103,17 @@ export const de: BotCommandMessages = {
   contextNotEstablished: 'Context: noch nicht angelegt',
   contextLine: (topicId, messages, sends) =>
     `Context${topicId === null ? '' : ` #${topicId}`}: gespeicherte Nachrichten: ${messages} (Antworten: ${sends})`,
+  contextsOmitted: (count) => `… und ${count} weitere Themen-Kontexte wurden ausgelassen.`,
   lastCleanupNotYet: 'Letzte Bereinigung: noch nicht gelaufen',
   lastCleanupAt: (time) => `Letzte Bereinigung: ${time}`,
   participationActive: 'Interaktion: innerhalb der aktiven Zeiten',
-  participationSilent: 'Interaktion: ruhig (nur @Erwähnungen, Antworten oder Schlüsselwörter lösen aus)',
+  participationSilent: (askSupported) =>
+    `Interaktion: ruhig (nur @Erwähnungen des Bots, Antworten auf den Bot oder konfigurierte Schlüsselwörter${
+      askSupported ? ' oder /ask' : ''
+    } lösen aus)`,
   participationAttentionUntil: (until) => `Interaktion: Aufmerksamkeitsfenster bis ${until}`,
   participationAskOnly: 'Teilnahmemodus: nur /ask weckt den Bot',
-  participationMentionOnly: 'Teilnahmemodus: nur @Erwähnungen wecken den Bot',
+  participationMentionOnly: 'Teilnahmemodus: nur Erwähnungen des Bots wecken ihn',
   paused: 'Interaktion in diesem Chat pausiert. Sende /resume, um sie fortzusetzen.',
   resumed: 'Interaktion in diesem Chat fortgesetzt.',
   cutTopicDone: (cutPoint) =>
@@ -116,7 +121,7 @@ export const de: BotCommandMessages = {
   rebuildNotStored: 'Dieser Chat ist noch nicht gespeichert; es gibt keinen fortlaufenden Context zum Neuaufbau.',
   rebuildNoContext: 'Dieses Thema hat noch keinen fortlaufenden Context; nichts neu aufzubauen.',
   rebuildDone:
-    'Die aktuelle Invocation wurde beendet und der fortlaufende Context verworfen; die nächste Nachricht baut ihn aus dem aktuellen Chatverlauf neu auf.',
+    'Die aktuelle Invocation wurde beendet und der fortlaufende Context verworfen; beim nächsten Aufruf wird er aus dem aktuellen Chatverlauf neu aufgebaut.',
   unknownCommand: 'Unbekannter Befehl.',
   notInServer: 'Dieser Befehl kann nur in einem Serverkanal verwendet werden.',
   channelNotEnabled: 'Dieser Kanal ist nicht aktiviert.',

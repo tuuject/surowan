@@ -106,7 +106,7 @@ describe('bot command replies follow the Chat language', () => {
   test('host wording stays localized per language', () => {
     for (const [language, telegramId, discordId] of [
       ['en-US', 'Telegram numeric ID', 'Discord user ID'],
-      ['de', 'Telegram-Nummer', 'Discord-Benutzer-ID'],
+      ['de', 'numerische Telegram-Benutzer-ID', 'Discord-Benutzer-ID'],
       ['zh-HK', 'Telegram 數字 ID', 'Discord 用戶 ID'],
       ['zh-TW', 'Telegram 數字 ID', 'Discord 使用者 ID'],
     ] as const) {

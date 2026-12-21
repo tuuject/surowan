@@ -28,7 +28,8 @@ export const es: BotCommandMessages = {
     unignoreme: 'Pedir al bot que vuelva a leer tus mensajes en este Chat',
   },
   helpAdminHeading: 'Comandos de administración:',
-  ignoredHelpHint: 'Has pedido al bot que ignore tus mensajes en este Chat; envía /unignoreme para restaurarlos.',
+  ignoredHelpHint:
+    'Has pedido al bot que ignore tus mensajes en este Chat; envía /unignoreme para reanudar el procesamiento normal de mensajes.',
   denied: 'Solo los administradores de este bot pueden usar este comando.',
   unavailable: 'Este comando no está disponible en esta plataforma.',
   unknownSender: 'No se ha podido identificar al remitente.',
@@ -44,13 +45,13 @@ export const es: BotCommandMessages = {
   chatNotFound: 'No se encontró este Chat en la configuración.',
   updateIgnoredFailed: (message) => `No se pudo actualizar la lista de ignorados: ${message}`,
   ignoredDone:
-    'El bot ignorará tus mensajes en este Chat; la configuración se aplicó de inmediato. Envía /unignoreme para restaurarlos.',
+    'El bot ignorará tus mensajes en este Chat; la configuración se aplicó de inmediato. Envía /unignoreme para reanudar el procesamiento normal de mensajes.',
   unignoredDone: 'El bot volverá a leer tus mensajes en este Chat; la configuración se aplicó de inmediato.',
   otherChangesDetailed: (paths) => `También se aplicaron otros cambios del archivo de configuración: ${paths}`,
   otherChangesCounted: (count) => `También se aplicaron otros cambios del archivo de configuración: ${count}.`,
   modelUnavailable: 'El cambio de modelo en tiempo de ejecución no está disponible.',
-  invalidPage: 'Número de página no válido.',
-  invalidIndex: 'Índice no válido.',
+  invalidPage: 'Número de página no válido.\n',
+  invalidIndex: 'Índice no válido.\n',
   stoppedOldModelRuns: (count) =>
     `Sesiones detenidas que seguían usando el modelo anterior: ${count}. Los mensajes que estaban tratando no recibirán respuesta.`,
   resetModelFailed: (message) => `Error al restablecer: ${message}`,
@@ -89,6 +90,7 @@ export const es: BotCommandMessages = {
   modelListNickname: (index, nickname) => `${index}. ${nickname}`,
   modelMenuHowTo:
     'Usa /model <número> para cambiar, /model page <n> para pasar de página, /model default para borrar la anulación de este chat',
+  modelListOmitted: (count) => `… y se omitieron ${count} modelos más.`,
   statusChatTokens: (tokens) => `Uso de tokens de este chat hoy: ${tokens}`,
   statusGlobalTokens: (used, max, percentage) => `Uso global de tokens hoy: ${used} / ${max} (${percentage})`,
   statusRead: (tokens) => `Lectura: ${tokens}`,
@@ -99,20 +101,24 @@ export const es: BotCommandMessages = {
   contextNotEstablished: 'Context: aún no establecido',
   contextLine: (topicId, messages, sends) =>
     `Context${topicId === null ? '' : ` #${topicId}`}: mensajes conservados: ${messages} (respuestas: ${sends})`,
+  contextsOmitted: (count) => `… y se omitieron ${count} Contextos de tema más.`,
   lastCleanupNotYet: 'Última limpieza: aún no ejecutada',
   lastCleanupAt: (time) => `Última limpieza: ${time}`,
   participationActive: 'Interacción: dentro del horario activo',
-  participationSilent: 'Interacción: silenciosa (solo menciones @, respuestas o palabras clave activan)',
+  participationSilent: (askSupported) =>
+    `Interacción: silenciosa (solo las menciones al bot, las respuestas al bot o las palabras clave configuradas${
+      askSupported ? ', o /ask' : ''
+    } activan)`,
   participationAttentionUntil: (until) => `Interacción: ventana de atención hasta ${until}`,
   participationAskOnly: 'Modo de participación: solo /ask activa al bot',
-  participationMentionOnly: 'Modo de participación: solo las menciones @ activan al bot',
+  participationMentionOnly: 'Modo de participación: solo las menciones al bot lo activan',
   paused: 'Interacción pausada en este chat. Envía /resume para reanudarla.',
   resumed: 'Interacción reanudada en este chat.',
   cutTopicDone: (cutPoint) => `Historial cortado hasta ${cutPoint} inclusive, y Context continuo de este tema borrado.`,
   rebuildNotStored: 'Este Chat aún no está guardado; no hay Context continuo que reconstruir.',
   rebuildNoContext: 'Este tema aún no tiene Context continuo; no hay nada que reconstruir.',
   rebuildDone:
-    'Se detuvo la Invocation actual y se descartó el Context continuo; el siguiente mensaje lo reconstruirá a partir del historial reciente.',
+    'Se detuvo la Invocation actual y se descartó el Context continuo; se reconstruirá en la próxima invocación a partir del historial reciente.',
   unknownCommand: 'Comando desconocido.',
   notInServer: 'Este comando solo puede usarse en un canal de servidor.',
   channelNotEnabled: 'Este canal no está habilitado.',

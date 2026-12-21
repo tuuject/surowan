@@ -1,4 +1,5 @@
 import { HOST_KINDS, type HostKind } from './im-host/identity.ts';
+import { DISCORD_MAX_TEXT_LENGTH, TELEGRAM_MAX_TEXT_LENGTH } from './im-host/policy.ts';
 
 /**
  * `daily_usage.scope` a host's spend accumulates into. The column is free text
@@ -188,6 +189,10 @@ export interface HostExecutionProfile {
   readonly wording: HostWording;
   /** The bot commands' own wording; see {@link HostCommandWording}. */
   readonly commandWording: HostCommandWording;
+  /** Longest command reply this host accepts in one text message. */
+  readonly commandReplyLimit: number;
+  /** Whether `/ask` is a command on this host. */
+  readonly askCommand: boolean;
 }
 
 /** A usable file name held under `key` of a media row's raw JSON, or `undefined`. */
@@ -252,6 +257,8 @@ export const TELEGRAM_PROFILE: HostExecutionProfile = {
     messageIdRange: 'Telegram message-id range',
   },
   commandWording: { accountId: 'telegram-numeric-id', cutPoint: 'message', configReplies: 'detailed' },
+  commandReplyLimit: TELEGRAM_MAX_TEXT_LENGTH,
+  askCommand: true,
 };
 
 export const PLAYGROUND_PROFILE: HostExecutionProfile = {
@@ -304,6 +311,8 @@ export const PLAYGROUND_PROFILE: HostExecutionProfile = {
   },
   // A room runs no bot commands; the wording is Telegram's, like its send tools'.
   commandWording: { accountId: 'telegram-numeric-id', cutPoint: 'message', configReplies: 'detailed' },
+  commandReplyLimit: TELEGRAM_MAX_TEXT_LENGTH,
+  askCommand: true,
 };
 
 export const DISCORD_PROFILE: HostExecutionProfile = {
@@ -362,6 +371,8 @@ export const DISCORD_PROFILE: HostExecutionProfile = {
   },
   // A slash command is not a message: it cuts at the latest number the channel has handed out.
   commandWording: { accountId: 'discord-user-id', cutPoint: 'now', configReplies: 'counted' },
+  commandReplyLimit: DISCORD_MAX_TEXT_LENGTH,
+  askCommand: false,
 };
 
 const PROFILES: Record<HostKind, HostExecutionProfile> = {

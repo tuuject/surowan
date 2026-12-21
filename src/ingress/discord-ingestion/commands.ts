@@ -46,12 +46,6 @@ import { displayNameOf } from './messages.ts';
 export const DISCORD_COMMAND_ARGUMENT_OPTION = 'value';
 export const DISCORD_ARGUMENT_COMMANDS: ReadonlySet<ControlCommandName> = new Set(['model', 'effort']);
 
-export const UNKNOWN_COMMAND_REPLY = commandMessages(DEFAULT_CHAT_LANGUAGE).unknownCommand;
-export const NOT_IN_SERVER_REPLY = commandMessages(DEFAULT_CHAT_LANGUAGE).notInServer;
-export const CHANNEL_NOT_ENABLED_REPLY = commandMessages(DEFAULT_CHAT_LANGUAGE).channelNotEnabled;
-export const THREAD_NOT_SUPPORTED_REPLY = commandMessages(DEFAULT_CHAT_LANGUAGE).threadNotSupported;
-export const UNKNOWN_SENDER_REPLY = commandMessages(DEFAULT_CHAT_LANGUAGE).unknownSender;
-
 /** A command that passed screening: what to acknowledge it with, and what `admit` has yet to confirm. */
 export interface RunnableCommand {
   readonly kind: 'run';

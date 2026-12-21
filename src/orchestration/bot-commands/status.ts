@@ -13,6 +13,8 @@ import { chats, dailyUsage } from '../../store/schema/index.ts';
 import { readDailyTokenBudget } from '../../store/sleep.ts';
 import { type BusinessStore, isChatPaused } from '../../store/store.ts';
 import { commandMessages } from './messages/index.ts';
+import type { BotCommandMessages } from './messages/index.ts';
+import { commandReplyLimit, formatContextCount, formatCount, formatPercent } from './format.ts';
 
 export interface BotCommandStatusDeps {
   readonly store: BusinessStore;
@@ -54,7 +56,7 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
   );
   const dailyBudgetBasisPoints =
     (dailyBudget.usedTokens * 10_000n + dailyBudget.maxTokens / 2n) / dailyBudget.maxTokens;
-  const dailyBudgetPercentage = `${dailyBudgetBasisPoints / 100n}.${(dailyBudgetBasisPoints % 100n).toString().padStart(2, '0')}%`;
+  const dailyBudgetPercentage = formatPercent(language, dailyBudgetBasisPoints);
   const tokenBreakdown =
     chatId === null
       ? null
@@ -88,28 +90,54 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
   const lines = [
     messages.menuModelLine(modelLabel),
     messages.menuEffortLine(effective.thinking_level ?? messages.notConfigured, !hasThinkingOverride),
-    messages.statusChatTokens(tokens.toLocaleString('en-US')),
+    messages.statusChatTokens(formatCount(language, tokens)),
     messages.statusGlobalTokens(
-      dailyBudget.usedTokens.toLocaleString('en-US'),
-      dailyBudget.maxTokens.toLocaleString('en-US'),
+      formatCount(language, dailyBudget.usedTokens),
+      formatCount(language, dailyBudget.maxTokens),
       dailyBudgetPercentage,
     ),
-    messages.statusRead((tokenBreakdown?.readTokens ?? 0n).toLocaleString('en-US')),
-    messages.statusWrite((tokenBreakdown?.writeTokens ?? 0n).toLocaleString('en-US')),
-    messages.statusCacheRead((tokenBreakdown?.cacheReadTokens ?? 0n).toLocaleString('en-US')),
-    messages.statusCacheWrite((tokenBreakdown?.cacheWriteTokens ?? 0n).toLocaleString('en-US')),
+    messages.statusRead(formatCount(language, tokenBreakdown?.readTokens ?? 0n)),
+    messages.statusWrite(formatCount(language, tokenBreakdown?.writeTokens ?? 0n)),
+    messages.statusCacheRead(formatCount(language, tokenBreakdown?.cacheReadTokens ?? 0n)),
+    messages.statusCacheWrite(formatCount(language, tokenBreakdown?.cacheWriteTokens ?? 0n)),
   ];
+  const maxCharacters = commandReplyLimit(ref.hostKind);
   if (paused) {
     lines.push(messages.statusPaused);
-    lines.push(...contextLines(deps, ref, chat, language));
-    return lines.join('\n');
+    return renderStatus(lines, contextBlocks(deps, ref, chat, language), messages, maxCharacters);
   }
   const participation = participationLine(deps, ref, chatId, now, language);
   if (participation !== null) {
     lines.push(participation);
   }
-  lines.push(...contextLines(deps, ref, chat, language));
-  return lines.join('\n');
+  return renderStatus(lines, contextBlocks(deps, ref, chat, language), messages, maxCharacters);
+}
+
+/** Joins the report, dropping trailing topic blocks that would exceed the host's text limit. */
+function renderStatus(
+  baseLines: readonly string[],
+  blocks: readonly (readonly string[])[],
+  messages: BotCommandMessages,
+  maxCharacters: number,
+): string {
+  const render = (kept: number, omitted: number): string => {
+    const lines = [...baseLines, ...blocks.slice(0, kept).flat()];
+    if (omitted > 0) {
+      lines.push(messages.contextsOmitted(omitted));
+    }
+    return lines.join('\n');
+  };
+  const full = render(blocks.length, 0);
+  if (full.length <= maxCharacters) {
+    return full;
+  }
+  for (let kept = blocks.length - 1; kept >= 0; kept -= 1) {
+    const candidate = render(kept, blocks.length - kept);
+    if (candidate.length <= maxCharacters) {
+      return candidate;
+    }
+  }
+  return render(0, blocks.length);
 }
 
 /**
@@ -117,31 +145,30 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
  * history the agent sees, how many of those rows are successful sends, and when
  * the last collection ran, shown in the chat's own clock.
  */
-function contextLines(
+function contextBlocks(
   deps: BotCommandStatusDeps,
   ref: ChatConfigRef,
   chat: ChatConfigEntry,
   language: ChatLanguage,
-): string[] {
+): readonly (readonly string[])[] {
   const messages = commandMessages(language);
   const rows =
     ref.hostChatId === null
       ? []
       : listConversationContexts(deps.store, { chat: { hostKind: ref.hostKind, hostChatId: ref.hostChatId } });
   if (rows.length === 0) {
-    return [messages.contextNotEstablished];
+    return [[messages.contextNotEstablished]];
   }
   const timezone = chat.timezone ?? deps.configStore.current().config.timezone;
-  return rows.flatMap((row) => {
+  return rows.map((row) => {
     const topicId = row.messageThreadId === 0n ? null : row.messageThreadId.toString();
     const header = deps.contexts.header(row.conversationId);
     const stats = header === undefined ? null : deps.contexts.stats(header);
-    const messagesCount = stats?.messageCount ?? Number(row.messageCount);
-    const sends = stats?.retainedSends ?? 0;
+    const messagesCount = formatContextCount(language, stats?.messageCount ?? Number(row.messageCount));
+    const sends = formatContextCount(language, stats?.retainedSends ?? 0);
+    const lastGcAt = stats?.lastGcAt ?? null;
     const collected =
-      stats?.lastGcAt == null
-        ? messages.lastCleanupNotYet
-        : messages.lastCleanupAt(localMinute(stats.lastGcAt, timezone));
+      lastGcAt === null ? messages.lastCleanupNotYet : messages.lastCleanupAt(localMinute(lastGcAt, timezone));
     return [messages.contextLine(topicId, messagesCount, sends), collected];
   });
 }
@@ -200,7 +227,9 @@ function participationLine(
     return messages.participationActive;
   }
   const until = chatId === null ? null : chatAttentionUntil(deps.store.orm, chatId, now);
-  return until === null ? messages.participationSilent : messages.participationAttentionUntil(until);
+  return until === null
+    ? messages.participationSilent(hostExecutionProfile(ref.hostKind).askCommand)
+    : messages.participationAttentionUntil(until);
 }
 
 /** What the explicit-only mode accepts, worded by the trigger kind and never by the host. */

@@ -15,6 +15,7 @@ import type { BucketScheduler } from '../scheduler/index.ts';
 import { botCommandEntry, hostOffers } from './catalog.ts';
 import type { CommandSender } from './index.ts';
 import { commandMessages } from './messages/index.ts';
+import { commandReplyLimit } from './format.ts';
 
 export interface BotCommandConfigDeps {
   readonly store: BusinessStore;
@@ -181,6 +182,7 @@ export async function switchChatModel(
 ): Promise<string> {
   const before = deps.configStore.current();
   const config = before.config;
+  const replyLimit = commandReplyLimit(ref.hostKind);
   const chatConfig = resolveChatConfig(config, deps.store.orm, ref);
   const language = resolveChatLanguage(chatConfig?.language);
   const messages = commandMessages(language);
@@ -197,7 +199,7 @@ export async function switchChatModel(
   const options = switcher.list();
 
   if (argument === undefined) {
-    return modelMenu(config, 1, options, effective, chatConfig, language);
+    return modelMenu(config, 1, options, effective, chatConfig, language, replyLimit);
   }
 
   const pageMatch = /^page\s+(\d+)$/.exec(argument);
@@ -205,15 +207,31 @@ export async function switchChatModel(
     const page = Number.parseInt(pageMatch[1] ?? '', 10);
     const pageCount = Math.max(1, Math.ceil(options.length / MODEL_PAGE_SIZE));
     if (!Number.isSafeInteger(page) || page < 1 || page > pageCount) {
-      return `${messages.invalidPage}${modelMenu(config, 1, options, effective, chatConfig, language)}`;
+      return `${messages.invalidPage}${modelMenu(
+        config,
+        1,
+        options,
+        effective,
+        chatConfig,
+        language,
+        replyLimit - messages.invalidPage.length,
+      )}`;
     }
-    return modelMenu(config, page, options, effective, chatConfig, language);
+    return modelMenu(config, page, options, effective, chatConfig, language, replyLimit);
   }
   const reset = argument === 'default';
   const index = /^\d+$/.test(argument) ? Number.parseInt(argument, 10) : NaN;
   const option = options[index - 1];
   if (!reset && option === undefined) {
-    return `${messages.invalidIndex}${modelMenu(config, 1, options, effective, chatConfig, language)}`;
+    return `${messages.invalidIndex}${modelMenu(
+      config,
+      1,
+      options,
+      effective,
+      chatConfig,
+      language,
+      replyLimit - messages.invalidIndex.length,
+    )}`;
   }
   const result =
     option === undefined
@@ -229,11 +247,10 @@ export async function switchChatModel(
     : 0;
   const stopped = aborted > 0 ? messages.stoppedOldModelRuns(aborted) : null;
   if (!result.ok) {
+    const modelFailure = reset ? messages.resetModelFailed : messages.switchModelFailed;
     const failure = result.fileWritten
       ? messages.configWrittenApplyFailed(result.message)
-      : reset
-        ? messages.resetModelFailed(result.message)
-        : messages.switchModelFailed(result.message);
+      : modelFailure(result.message);
     return failedWrite(ref, stopped === null ? failure : `${failure}\n${stopped}`, result.message);
   }
   const current = deps.configStore.current().config;
@@ -411,6 +428,7 @@ function modelMenu(
   effective: AgentSettings,
   chatConfig: ChatConfigEntry,
   language: ChatLanguage,
+  maxCharacters: number,
 ): string {
   const messages = commandMessages(language);
   const hasProviderOverride = chatConfig.provider !== undefined;
@@ -423,22 +441,41 @@ function modelMenu(
     effective.provider === undefined || effective.model === undefined
       ? messages.notConfigured
       : `${modelDisplayLabel(config, effective.provider, effective.model)}${hasProviderOverride || hasModelOverride ? '' : messages.inheritedGlobalSuffix}`;
-  const lines = [
+  const prefixLines = [
     messages.menuModelLine(modelLabel),
     messages.menuEffortLine(effective.thinking_level ?? messages.notConfigured, !hasThinkingOverride),
     messages.modelListHeading(page, pageCount, options.length),
   ];
+  const entryLines: string[] = [];
   for (let index = start; index < end; index += 1) {
     const option = options[index];
     if (option === undefined) {
       break;
     }
-    lines.push(
+    entryLines.push(
       option.nickname === undefined
         ? messages.modelListOption(index + 1, option.provider, option.model, option.name)
         : messages.modelListNickname(index + 1, option.nickname),
     );
   }
-  lines.push(messages.modelMenuHowTo);
-  return lines.join('\n');
+  const render = (kept: number): string => {
+    const lines = [...prefixLines, ...entryLines.slice(0, kept)];
+    const omitted = entryLines.length - kept;
+    if (omitted > 0) {
+      lines.push(messages.modelListOmitted(omitted));
+    }
+    lines.push(messages.modelMenuHowTo);
+    return lines.join('\n');
+  };
+  const full = render(entryLines.length);
+  if (full.length <= maxCharacters) {
+    return full;
+  }
+  for (let kept = entryLines.length - 1; kept >= 0; kept -= 1) {
+    const candidate = render(kept);
+    if (candidate.length <= maxCharacters) {
+      return candidate;
+    }
+  }
+  return render(0);
 }

@@ -88,6 +88,7 @@ export interface BotCommandMessages {
   readonly modelListOption: (index: number, provider: string, model: string, name: string) => string;
   readonly modelListNickname: (index: number, nickname: string) => string;
   readonly modelMenuHowTo: string;
+  readonly modelListOmitted: (count: number) => string;
   readonly statusChatTokens: (tokens: string) => string;
   readonly statusGlobalTokens: (used: string, max: string, percentage: string) => string;
   readonly statusRead: (tokens: string) => string;
@@ -96,11 +97,12 @@ export interface BotCommandMessages {
   readonly statusCacheWrite: (tokens: string) => string;
   readonly statusPaused: string;
   readonly contextNotEstablished: string;
-  readonly contextLine: (topicId: string | null, messages: number, sends: number) => string;
+  readonly contextLine: (topicId: string | null, messages: number | string, sends: number | string) => string;
+  readonly contextsOmitted: (count: number) => string;
   readonly lastCleanupNotYet: string;
   readonly lastCleanupAt: (time: string) => string;
   readonly participationActive: string;
-  readonly participationSilent: string;
+  readonly participationSilent: (askSupported: boolean) => string;
   readonly participationAttentionUntil: (until: string) => string;
   readonly participationAskOnly: string;
   readonly participationMentionOnly: string;

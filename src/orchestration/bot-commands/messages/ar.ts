@@ -1,5 +1,7 @@
 import type { BotCommandMessages } from './index.ts';
 
+const ltr = (text: string): string => `\u2066${text}\u2069`;
+
 export const ar: BotCommandMessages = {
   adminSuffix: ' (للمشرفين فقط)',
   hostTerms: {
@@ -28,7 +30,7 @@ export const ar: BotCommandMessages = {
     unignoreme: 'اطلب من البوت قراءة رسائلك في هذه الدردشة مجددًا',
   },
   helpAdminHeading: 'أوامر المشرفين:',
-  ignoredHelpHint: 'طلبت من البوت تجاهل رسائلك في هذه الدردشة؛ أرسل /unignoreme لاستعادتها.',
+  ignoredHelpHint: `طلبت من البوت تجاهل رسائلك في هذه الدردشة؛ أرسل ${ltr('/unignoreme')} لاستئناف معالجة الرسائل الجديدة.`,
   denied: 'هذا الأمر متاح لمشرفي هذا البوت فقط.',
   unavailable: 'هذا الأمر غير متاح على هذه المنصة.',
   unknownSender: 'تعذّر التعرّف على المرسل.',
@@ -43,13 +45,13 @@ export const ar: BotCommandMessages = {
   ignoreUnknownSender: 'تعذّر التعرّف على المرسل؛ أرسل الأمر من حساب شخصي.',
   chatNotFound: 'لم يتم العثور على هذه الدردشة في الإعدادات.',
   updateIgnoredFailed: (message) => `فشل تحديث قائمة التجاهل: ${message}`,
-  ignoredDone: 'سيتجاهل البوت رسائلك في هذه الدردشة الآن؛ طُبّقت الإعدادات فورًا. أرسل /unignoreme لاستعادتها.',
+  ignoredDone: `سيتجاهل البوت رسائلك في هذه الدردشة الآن؛ طُبّقت الإعدادات فورًا. أرسل ${ltr('/unignoreme')} لاستئناف معالجة الرسائل الجديدة.`,
   unignoredDone: 'سيقرأ البوت رسائلك في هذه الدردشة مجددًا؛ طُبّقت الإعدادات فورًا.',
   otherChangesDetailed: (paths) => `طُبّقت أيضًا تغييرات أخرى من ملف الإعدادات: ${paths}`,
   otherChangesCounted: (count) => `طُبّقت أيضًا تغييرات أخرى من ملف الإعدادات: ${count}.`,
   modelUnavailable: 'تبديل النموذج أثناء التشغيل غير متاح.',
-  invalidPage: 'رقم صفحة غير صالح.',
-  invalidIndex: 'رقم فهرس غير صالح.',
+  invalidPage: 'رقم صفحة غير صالح.\n',
+  invalidIndex: 'رقم فهرس غير صالح.\n',
   stoppedOldModelRuns: (count) =>
     `أُوقفت الجلسات التي ما زالت تستخدم النموذج القديم: ${count}. الرسائل التي كانت تعالجها لن تتلقى ردًا.`,
   resetModelFailed: (message) => `فشل الاسترجاع: ${message}`,
@@ -74,13 +76,13 @@ export const ar: BotCommandMessages = {
   menuAvailableLine: (supported, thinks) => `المتاح: ${supported}${thinks ? '' : ' (هذا النموذج لا يدعم التفكير)'}`,
   effortMenuHowTo: (thinks) =>
     thinks
-      ? 'استخدم /effort <المستوى> لتعيين جهد هذه الدردشة، أو /effort default لوراثة الإعداد العام'
-      : 'استخدم /effort default لوراثة الإعداد العام',
+      ? `استخدم ${ltr('/effort <المستوى>')} لتعيين جهد هذه الدردشة، أو ${ltr('/effort default')} لوراثة الإعداد العام`
+      : `استخدم ${ltr('/effort default')} لوراثة الإعداد العام`,
   modelListHeading: (page, pageCount, total) => `النماذج المتاحة (الصفحة ${page}/${pageCount}، الإجمالي: ${total}):`,
   modelListOption: (index, provider, model, name) => `${index}. ${provider} / ${model} (${name})`,
   modelListNickname: (index, nickname) => `${index}. ${nickname}`,
-  modelMenuHowTo:
-    'استخدم /model <الرقم> للتبديل، و/model page <الصفحة> لتقليب الصفحات، و/model default لإزالة تجاوز هذه الدردشة',
+  modelMenuHowTo: `استخدم ${ltr('/model <الرقم>')} للتبديل، ثم ${ltr('/model page <الصفحة>')} لتقليب الصفحات، ثم ${ltr('/model default')} لإزالة تجاوز هذه الدردشة`,
+  modelListOmitted: (count) => `… وتم حذف ${count} نموذجًا إضافيًا.`,
   statusChatTokens: (tokens) => `استهلاك الرموز لهذه الدردشة اليوم: ${tokens}`,
   statusGlobalTokens: (used, max, percentage) => `استهلاك الرموز العام اليوم: ${used} / ${max} (${percentage})`,
   statusRead: (tokens) => `القراءة: ${tokens}`,
@@ -91,19 +93,24 @@ export const ar: BotCommandMessages = {
   contextNotEstablished: 'Context: لم يُنشأ بعد',
   contextLine: (topicId, messages, sends) =>
     `Context${topicId === null ? '' : ` #${topicId}`}: الرسائل المحفوظة: ${messages} (الردود: ${sends})`,
+  contextsOmitted: (count) => `… وتم حذف سياقات ${count} موضوعًا إضافيًا.`,
   lastCleanupNotYet: 'آخر تنظيف: لم يُنفّذ بعد',
   lastCleanupAt: (time) => `آخر تنظيف: ${time}`,
   participationActive: 'التفاعل: ضمن ساعات النشاط',
-  participationSilent: 'التفاعل: صامت (فقط @ والإشارات والردود أو الكلمات المفتاحية تُفعّل)',
+  participationSilent: (askSupported) =>
+    `التفاعل: صامت (فقط الإشارة إلى البوت أو الرد عليه أو الكلمات المفتاحية${
+      askSupported ? ` أو ${ltr('/ask')}` : ''
+    } تُفعّل)`,
   participationAttentionUntil: (until) => `التفاعل: نافذة الانتباه حتى ${until}`,
-  participationAskOnly: 'وضع المشاركة: /ask فقط يوقظ البوت',
-  participationMentionOnly: 'وضع المشاركة: إشارات @ فقط توقظ البوت',
-  paused: 'أُوقف التفاعل في هذه الدردشة مؤقتًا. أرسل /resume للاستئناف.',
+  participationAskOnly: `وضع المشاركة: ${ltr('/ask')} فقط يوقظ البوت`,
+  participationMentionOnly: 'وضع المشاركة: إشارات @ إلى البوت فقط توقظه',
+  paused: `أُوقف التفاعل في هذه الدردشة مؤقتًا. أرسل ${ltr('/resume')} للاستئناف.`,
   resumed: 'استُؤنف التفاعل في هذه الدردشة.',
   cutTopicDone: (cutPoint) => `قُطع السجل حتى ${cutPoint} وما قبله، وأُفرغ Context الموضوع المستمر.`,
   rebuildNotStored: 'هذه الدردشة غير محفوظة بعد؛ لا يوجد Context مستمر لإعادة بنائه.',
   rebuildNoContext: 'هذا الموضوع ليس له Context مستمر بعد؛ لا شيء لإعادة بنائه.',
-  rebuildDone: 'أُوقف Invocation الحالي وأُهمل Context المستمر؛ ستعيد الرسالة التالية بناءه من سجل الدردشة الأخير.',
+  rebuildDone:
+    'أُوقف Invocation الحالي وأُهمل Context المستمر؛ ستتم إعادة بنائه عند الاستدعاء التالي من سجل الدردشة الأخير.',
   unknownCommand: 'أمر غير معروف.',
   notInServer: 'يمكن استخدام هذا الأمر في قناة سيرفر فقط.',
   channelNotEnabled: 'هذه القناة غير مفعّلة.',
