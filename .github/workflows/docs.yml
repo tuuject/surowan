@@ -83,12 +83,15 @@ jobs:
           const sources = readdirSync('/app/dist', { recursive: true }).filter((path) => /[.]tsx?$/.test(path));
           if (sources.length > 0) throw new Error('TypeScript sources in the package build: ' + sources.join(', '));
           if (readdirSync('/app/src').join() !== 'cli.ts') throw new Error('Only the CLI forward may remain under /app/src');
-          const index = readFileSync('/app/dist/src/manual/index.md', 'utf8');
-          if (!index.startsWith('# Surowan User Manual')) throw new Error('Manual index missing from runtime');
-          if (!existsSync('/app/dist/src/manual/guides/installation.md')) throw new Error('Manual pages missing from runtime');
-          if (!existsSync('/app/dist/src/manual/developer/http/index.md')) throw new Error('Nested manual section missing from runtime');
-          if (!existsSync('/app/dist/src/manual/examples/config.minimal.example.jsonc.md')) throw new Error('Minimal manual example missing from runtime');
-          if (!existsSync('/app/dist/src/manual/examples/config.example.jsonc.md')) throw new Error('Full manual example missing from runtime');
+          for (const [locale, title] of [['en', '# Surowan User Manual'], ['zh', '# Surowan 用户手册']]) {
+            const root = '/app/dist/src/manual/' + locale;
+            const index = readFileSync(root + '/index.md', 'utf8');
+            if (!index.startsWith(title)) throw new Error(locale + ' manual index missing from runtime');
+            if (!existsSync(root + '/guides/installation.md')) throw new Error(locale + ' manual pages missing from runtime');
+            if (!existsSync(root + '/developer/http/index.md')) throw new Error(locale + ' nested manual section missing from runtime');
+            if (!existsSync(root + '/examples/config.minimal.example.jsonc.md')) throw new Error(locale + ' minimal manual example missing from runtime');
+            if (!existsSync(root + '/examples/config.example.jsonc.md')) throw new Error(locale + ' full manual example missing from runtime');
+          }
           const { currentVersion } = await import('/app/dist/src/platform/version.js');
           const version = currentVersion();
           if (version.version !== 'v1.2.3' || version.channel !== 'Release') throw new Error('Runtime did not resolve the build-arg version: ' + JSON.stringify(version));

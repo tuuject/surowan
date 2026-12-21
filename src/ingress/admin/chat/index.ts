@@ -269,6 +269,9 @@ function chatIndex(file: FileConfig, host: HostKind, id: ConfiguredChatId): numb
   return index;
 }
 
+type ManagedChatSettings = Partial<Pick<FileChat, 'topic_ids' | 'language' | 'provider' | 'model' | 'thinking_level'>> &
+  Partial<Pick<DiscordFileChat, 'language' | 'provider' | 'model' | 'thinking_level'>>;
+
 export function updateChat(
   file: FileConfig,
   host: HostKind,
@@ -277,8 +280,8 @@ export function updateChat(
 ): ConfigEdit[] {
   const index = chatIndex(file, host, id);
   const { section, chats } = fileSection(file, host);
-  const current = chats[index] as unknown as Record<string, unknown> | undefined;
-  const settings: Record<string, unknown> = 'topic_ids' in body ? managedSettings(body) : managedDiscordSettings(body);
+  const current: ManagedChatSettings | undefined = chats[index];
+  const settings: ManagedChatSettings = 'topic_ids' in body ? managedSettings(body) : managedDiscordSettings(body);
   const edits: ConfigEdit[] = [];
   // Edit only the managed fields, preserving instructions, participation and other Chat settings.
   for (const key of MANAGED_KEYS[section]) {

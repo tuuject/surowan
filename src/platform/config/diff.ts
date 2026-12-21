@@ -298,7 +298,6 @@ function mergeChat(
       key === 'provider' ||
       key === 'model' ||
       key === 'thinking_level' ||
-      key === 'language' ||
       key === 'ignored_user_ids' ||
       key === 'dictionary_injection_mode'
     ) {

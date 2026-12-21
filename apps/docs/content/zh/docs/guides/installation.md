@@ -277,7 +277,7 @@ pnpm run manual:prepare
 cp apps/docs/examples/config.minimal.example.jsonc config/config.jsonc
 ```
 
-- `pnpm install` 会连带构建工作区里的包。`admin:build` 生成面板静态文件。`manual:prepare` 打包 Bot 用 `list_documents` 读取的英文手册（不打包也能启动，只是没有这份手册）。
+- `pnpm install` 会连带构建工作区里的包。`admin:build` 生成面板静态文件。`manual:prepare` 打包 Bot 通过 `list_documents` 读取的中英文两套手册（`zh-*` 会话读取中文，其余语言读取英文；不打包也能启动，只是没有手册）。
 - 最小配置用的是容器内路径，宿主机要改成绝对路径，并把面板收回回环：
 
 ```jsonc

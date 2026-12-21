@@ -277,7 +277,7 @@ pnpm run manual:prepare
 cp apps/docs/examples/config.minimal.example.jsonc config/config.jsonc
 ```
 
-- `pnpm install` also builds the workspace packages; `admin:build` produces the panel's static files; `manual:prepare` packs the English manual the bot reads through `list_documents` (without it the service still starts, just without that manual).
+- `pnpm install` also builds the workspace packages; `admin:build` produces the panel's static files; `manual:prepare` packs the English and Chinese manuals the bot reads through `list_documents` (`zh-*` Chats read the Chinese one, every other language reads English; without it the service still starts, just without the manuals).
 - The minimal configuration uses container paths. On a host, switch to absolute paths and pull the panel back to loopback:
 
 ```jsonc

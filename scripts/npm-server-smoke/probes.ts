@@ -72,7 +72,10 @@ for (const path of assets) {
 }
 const manual = await docs.FileSystemDocSpaces.load([docs.bundledManualSpace(docs.BUNDLED_MANUAL_DIR)]);
 assert.equal(manual.missing.length, 0);
-assert(manual.summaries[0].documents > 0);
+const manualEn = await manual.spaces({ conversationId: 0n, internalChatId: 0n, language: 'en-US' });
+const manualZh = await manual.spaces({ conversationId: 0n, internalChatId: 0n, language: 'zh-CN' });
+assert(manualEn[0].documents > 0, 'English manual must be installed');
+assert(manualZh[0].documents > 0, 'Chinese manual must be installed');
 const coreSystem = await resources.FileSystemResources.load(resources.BUNDLED_SYSTEM_RESOURCES_DIR);
 assert(coreSystem.skills.length > 0, 'Core system skills must be non-empty without plugins');
 const allSystem = await resources.FileSystemResources.load(resources.BUNDLED_SYSTEM_RESOURCES_DIR, plugins.skillDirectories);

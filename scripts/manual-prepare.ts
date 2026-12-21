@@ -77,7 +77,10 @@ export async function packManual(options: {
   readonly contentRoot?: string;
   /** The locale of a single fixture content root; defaults to English. */
   readonly language?: DocumentationLocale;
-  /** Overrides the generated-page registry; tests use it to prove discovery without a generator. */
+  /**
+   * Overrides the generated-page registry for a single `contentRoot` pack;
+   * bilingual packing always generates each locale separately.
+   */
   readonly generatedPages?: ReadonlyMap<string, string>;
 }): Promise<ManualPackResult> {
   const outDir = resolve(options.outDir);
@@ -86,27 +89,39 @@ export async function packManual(options: {
   }
   if (options.contentRoot !== undefined) {
     const language = options.language ?? 'en';
-    const documents = await packOneLocale({
-      outDir,
+    const built = await buildOneLocale({
       language,
       contentRoot: resolve(options.contentRoot),
       generatedPages: options.generatedPages ?? renderGeneratedPages(language),
     });
-    return { outDir, documents, locales: { [language]: documents } };
+    await removeStaleDocuments(outDir);
+    await writeLocale(outDir, built);
+    return { outDir, documents: built.documents, locales: { [language]: built.documents } };
   }
+  if (options.generatedPages !== undefined) {
+    throw new Error('generatedPages requires contentRoot; bilingual packing uses per-locale generated pages');
+  }
+  const builtByLocale: Record<DocumentationLocale, BuiltLocale> = {
+    en: await buildOneLocale({
+      language: 'en',
+      contentRoot: manualContentRoots.en,
+      generatedPages: renderGeneratedPages('en'),
+    }),
+    zh: await buildOneLocale({
+      language: 'zh',
+      contentRoot: manualContentRoots.zh,
+      generatedPages: renderGeneratedPages('zh'),
+    }),
+  };
+  // Both trees are validated before the old bundle is removed.
   await removeStaleDocuments(outDir);
   const byLocale: Partial<Record<DocumentationLocale, readonly string[]>> = {};
   const documents: string[] = [];
   for (const language of ['en', 'zh'] as const) {
-    const localeDocuments = await packOneLocale({
-      outDir: join(outDir, language),
-      language,
-      contentRoot: manualContentRoots[language],
-      generatedPages: options.generatedPages ?? renderGeneratedPages(language),
-      clean: false,
-    });
-    byLocale[language] = localeDocuments;
-    documents.push(...localeDocuments.map((path) => `${language}/${path}`));
+    const built = builtByLocale[language];
+    await writeLocale(join(outDir, language), built);
+    byLocale[language] = built.documents;
+    documents.push(...built.documents.map((path) => `${language}/${path}`));
   }
   return {
     outDir,
@@ -115,16 +130,20 @@ export async function packManual(options: {
   };
 }
 
-interface PackOneOptions {
-  readonly outDir: string;
+interface BuildOneOptions {
   readonly language: DocumentationLocale;
   readonly contentRoot: string;
   readonly generatedPages: ReadonlyMap<string, string>;
-  readonly clean?: boolean;
 }
 
-async function packOneLocale(options: PackOneOptions): Promise<readonly string[]> {
-  const { outDir, language, contentRoot, generatedPages } = options;
+interface BuiltLocale {
+  readonly pages: readonly PackedPage[];
+  readonly index: string;
+  readonly documents: readonly string[];
+}
+
+async function buildOneLocale(options: BuildOneOptions): Promise<BuiltLocale> {
+  const { language, contentRoot, generatedPages } = options;
   const text = MANUAL_TEXT[language];
   const packed = new Set<string>();
   const rootPages: PackedPage[] = [];
@@ -171,17 +190,20 @@ async function packOneLocale(options: PackOneOptions): Promise<readonly string[]
     ...(unlisted.size === 0 ? [] : [{ label: text.otherPagesLabel, blocks: [...unlisted.values()].map(pageBlock) }]),
   ];
   const documents = [...packedSections.flatMap((section) => flattenBlocks(section.blocks)), ...rootPages];
+  return {
+    pages: documents,
+    index: renderIndex({ text, sections: packedSections, rootPages }),
+    documents: documents.map((page) => page.path),
+  };
+}
 
-  if (options.clean !== false) {
-    await removeStaleDocuments(outDir);
-  }
-  for (const page of documents) {
+async function writeLocale(outDir: string, built: BuiltLocale): Promise<void> {
+  for (const page of built.pages) {
     const target = join(outDir, page.path);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, page.content);
   }
-  await writeFile(join(outDir, DOC_INDEX_PATH), renderIndex({ language, text, sections: packedSections, rootPages }));
-  return documents.map((page) => page.path);
+  await writeFile(join(outDir, DOC_INDEX_PATH), built.index);
 }
 
 /** One navigation directory, as blocks that keep nested directories in place. */
@@ -353,7 +375,6 @@ function flattenBlocks(blocks: readonly PackedBlock[]): PackedPage[] {
 
 /** The compact Markdown index the document tools return; navigation order is reading order. */
 function renderIndex(options: {
-  readonly language: DocumentationLocale;
   readonly text: ManualText;
   readonly sections: readonly PackedSection[];
   readonly rootPages: readonly PackedPage[];

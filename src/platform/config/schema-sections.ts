@@ -1,4 +1,5 @@
-import Type from 'typebox';
+import Type, { type TLiteral } from 'typebox';
+import { CHAT_LANGUAGES, type ChatLanguage } from '../chat-language.ts';
 import {
   MCP_SERVER_ALIAS_PATTERN,
   PositiveInteger,
@@ -375,20 +376,13 @@ export const ChatMcpBindingSchema = Type.Object(
 export const DISCORD_ID_PATTERN = '^[1-9][0-9]{16,19}$';
 export const DiscordIdSchema = Type.String({ pattern: DISCORD_ID_PATTERN });
 
+function chatLanguageLiterals(): [TLiteral<ChatLanguage>, ...TLiteral<ChatLanguage>[]] {
+  const [first] = CHAT_LANGUAGES;
+  return [Type.Literal(first), ...CHAT_LANGUAGES.slice(1).map((language) => Type.Literal(language))];
+}
+
 /** The Chat's language for bot command replies, manual selection and product knowledge. */
-export const ChatLanguageSchema = Type.Union([
-  Type.Literal('ar'),
-  Type.Literal('en-US'),
-  Type.Literal('de'),
-  Type.Literal('fr'),
-  Type.Literal('es'),
-  Type.Literal('ru'),
-  Type.Literal('ko'),
-  Type.Literal('ja'),
-  Type.Literal('zh-CN'),
-  Type.Literal('zh-HK'),
-  Type.Literal('zh-TW'),
-]);
+export const ChatLanguageSchema = Type.Union(chatLanguageLiterals());
 
 /**
  * One configured Discord channel. The Telegram-only fields (`topic_ids`,
