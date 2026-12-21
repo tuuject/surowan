@@ -116,6 +116,33 @@ describe('Telegram ingestion', () => {
     store.close();
   });
 
+  test('notifies the migration listener only when the mapping actually changes', async () => {
+    const { store, ingestion } = await setup();
+    let notifications = 0;
+    ingestion.setMigrationListener(() => {
+      notifications += 1;
+    });
+    const notice = (updateId: number, messageId: number, newChatId: number): Update =>
+      ({
+        update_id: updateId,
+        message: {
+          message_id: messageId,
+          date: 1_700_000_000 + messageId,
+          chat: { id: 123456789, type: 'group', title: 'Old group' },
+          from: { id: 7, is_bot: false, first_name: 'User 7' },
+          text: 'migration notice',
+          migrate_to_chat_id: newChatId,
+        },
+      }) as Update;
+    ingestion.ingest(notice(1, 10, -1001234567890));
+    expect(notifications).toBe(1);
+    ingestion.ingest(notice(2, 11, -1001234567890));
+    expect(notifications).toBe(1);
+    ingestion.ingest(notice(3, 12, -1009876543210));
+    expect(notifications).toBe(2);
+    store.close();
+  });
+
   test('a migrate_from notice cannot hand on an allowlist entry the old chat never had', async () => {
     const { store, ingestion } = await setup();
     const notice: Update = {

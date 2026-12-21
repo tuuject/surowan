@@ -52,8 +52,10 @@ export class TelegramIngestion {
     syncAllowedChats(this.#chatDeps);
   }
 
-  /** Registers a callback run when a migration notice is recorded. */
-  setMigrationListener(listener: () => void): void {
+  /** Registers a callback run when a migration mapping is inserted or changed. */
+  setMigrationListener(
+    listener: (migration: { readonly oldChatId: bigint; readonly newChatId: bigint }) => void,
+  ): void {
     this.#chatDeps.onMigrationRecorded = listener;
   }
 

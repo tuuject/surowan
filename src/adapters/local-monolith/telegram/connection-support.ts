@@ -51,9 +51,10 @@ export interface TelegramConnectionHooks {
 
 /** What is known about one Telegram chat-scoped command menu. */
 export type TelegramCommandScopeState =
-  | { readonly status: 'set'; readonly language: ChatLanguage }
+  | { readonly status: 'set'; readonly language: ChatLanguage; readonly fingerprint: string }
   | { readonly status: 'unknown' }
-  | { readonly status: 'delete-pending' };
+  | { readonly status: 'delete-pending' }
+  | { readonly status: 'parked' };
 
 /** One live Bot: everything a running connection owns. */
 export interface RunningTelegram {
@@ -64,7 +65,6 @@ export interface RunningTelegram {
   readonly ingestion: TelegramIngestion;
   readonly poller: TelegramPoller;
   readonly commandAbort: AbortController;
-  readonly commandScopes: Map<number, TelegramCommandScopeState>;
   stopped: boolean;
   networkError: boolean;
 }

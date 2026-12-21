@@ -73,7 +73,7 @@ export class RuntimeConfigurationStore {
    * applied configuration.
    */
   publish(next: RuntimeConfigurationInput): RuntimeConfiguration {
-    this.#current = { generation: this.#current.generation + 1, ...next };
+    this.#current = { ...next, generation: this.#current.generation + 1 };
     return this.#current;
   }
 }

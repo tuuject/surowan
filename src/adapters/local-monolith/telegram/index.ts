@@ -146,6 +146,7 @@ export class TelegramConnectionManager {
       now: this.#now,
       initialRetryMs: this.#initialRetryMs,
       maxRetryMs: this.#maxRetryMs,
+      sleep: this.#sleep,
       stopTimeoutMs: this.#stopTimeoutMs,
       hooks: () => this.#hooks,
       publish: (state) => this.#publish(state),

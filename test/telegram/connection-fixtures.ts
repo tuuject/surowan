@@ -73,6 +73,8 @@ export class FakeTelegramBot {
   readonly commandCalls: FakeCommandCall[] = [];
   /** When it returns true for a call, that call rejects without being recorded. */
   failCommand: ((call: FakeCommandCall) => boolean) | undefined;
+  /** Injectable gate for command API calls; receives the call and its abort signal. */
+  beforeCommand: ((call: FakeCommandCall, signal: AbortSignal | undefined) => Promise<void> | void) | undefined;
   startError: unknown;
   getUpdatesError: unknown;
   /** Set by the factory before the manager starts polling. */
@@ -96,6 +98,7 @@ export class FakeTelegramBot {
       ) => {
         signal?.throwIfAborted();
         const call: FakeCommandCall = { kind: 'set', commands, scope: other?.scope };
+        await this.beforeCommand?.(call, signal);
         if (this.failCommand?.(call) === true) {
           throw new Error('setMyCommands failed for test');
         }
@@ -109,6 +112,7 @@ export class FakeTelegramBot {
       ) => {
         signal?.throwIfAborted();
         const call: FakeCommandCall = { kind: 'delete', commands: null, scope: other?.scope };
+        await this.beforeCommand?.(call, signal);
         if (this.failCommand?.(call) === true) {
           throw new Error('deleteMyCommands failed for test');
         }

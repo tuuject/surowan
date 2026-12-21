@@ -6,6 +6,7 @@
  */
 import { afterEach, expect, test } from 'vitest';
 import {
+  commandMenuFingerprint,
   loadTelegramCommandScopes,
   syncTelegramCommandScopes,
 } from '../../src/adapters/local-monolith/telegram/command-scopes.ts';
@@ -53,6 +54,7 @@ test('connecting registers the default menu and scopes every non-default Chat', 
     },
   });
   await fixture.manager.start(fixture.hooks);
+  await fixture.manager.syncCommands();
   expect(fixture.status().status).toBe('connected');
   const bot = fixture.bots[0];
   if (bot === undefined) {
@@ -88,6 +90,7 @@ test('hot configuration updates resynchronize changed, defaulted and removed Cha
     },
   });
   await fixture.manager.start(fixture.hooks);
+  await fixture.manager.syncCommands();
   const bot = fixture.bots[0];
   if (bot === undefined) {
     throw new Error('Expected a connected bot');
@@ -145,6 +148,7 @@ test('a scope update that Telegram refuses is logged and never blocks the connec
     },
   });
   await fixture.manager.start(fixture.hooks);
+  await fixture.manager.syncCommands();
   expect(fixture.status().status).toBe('connected');
   expect(fixture.events.some((entry) => entry.event === 'telegram_command_scope_failed')).toBe(true);
   const bot = fixture.bots[0];
@@ -173,6 +177,7 @@ test('a global menu registration failure does not prevent scoped menus from sync
     },
   });
   await fixture.manager.start(fixture.hooks);
+  await fixture.manager.syncCommands();
   expect(fixture.status().status).toBe('connected');
   expect(fixture.events.some((entry) => entry.event === 'command_registration_failed')).toBe(true);
   const bot = fixture.bots[0];
@@ -216,7 +221,11 @@ test('managed scope ids persist and a removed chat is deleted even without the o
   });
   await fixture.manager.start(fixture.hooks);
   await fixture.manager.syncCommands();
-  expect(loadTelegramCommandScopes(fixture.store, 42).get(EN_CHAT)).toEqual({ status: 'set', language: 'en-US' });
+  expect(loadTelegramCommandScopes(fixture.store, 42).get(EN_CHAT)).toEqual({
+    status: 'set',
+    language: 'en-US',
+    fingerprint: commandMenuFingerprint('en-US'),
+  });
 
   editConfig(fixture, (config) => {
     config.telegram.chats = [];
@@ -238,13 +247,14 @@ test('managed scope ids persist and a removed chat is deleted even without the o
     },
     me: { id: 42 },
     commandAbort: new AbortController(),
-    commandScopes: new Map(),
   } as unknown as RunningTelegram;
   await syncTelegramCommandScopes({
     store: fixture.store,
     configStore: fixture.configStore,
     instance,
     initial: false,
+    migration: false,
+    cleanupCandidates: new Set(),
     isCurrent: () => true,
     now: () => new Date('2026-01-01T00:00:00.000Z'),
     redact: () => 'redacted',
@@ -338,5 +348,45 @@ test('recording a migration through ingestion triggers a live menu sync', async 
     kind: 'delete',
     commands: null,
     scope: { type: 'chat', chat_id: EN_CHAT },
+  });
+});
+
+test('a newly recorded migration cleans up the newly discovered live ID', async () => {
+  const liveId = 666666666;
+  let fixture: ConnectionFixture;
+  let ingestion: TelegramIngestion | undefined;
+  fixture = await openConnectionFixture({
+    transform: (config) => {
+      config.telegram.chats = [{ id: DEFAULT_CHAT }];
+    },
+    createIngestion: (me) => {
+      ingestion = new TelegramIngestion(fixture.store, fixture.configStore, me);
+      return ingestion;
+    },
+  });
+  await fixture.manager.start(fixture.hooks);
+  await fixture.manager.syncCommands();
+  const bot = fixture.bots[0];
+  if (bot === undefined || ingestion === undefined) {
+    throw new Error('Expected a connected bot and ingestion');
+  }
+  bot.commandCalls.length = 0;
+  ingestion.ingest(
+    {
+      update_id: 1,
+      message: {
+        message_id: 1,
+        date: 1_700_000_000,
+        chat: { id: DEFAULT_CHAT, type: 'group', title: 'Old group' },
+        migrate_to_chat_id: liveId,
+      },
+    } as unknown as Parameters<typeof ingestion.ingest>[0],
+    new Date('2026-01-01T00:00:00.000Z'),
+  );
+  await waitUntil(() => bot.commandCalls.some((call) => call.kind === 'delete' && call.scope?.chat_id === liveId));
+  expect(bot.commandCalls).toContainEqual({
+    kind: 'delete',
+    commands: null,
+    scope: { type: 'chat', chat_id: liveId },
   });
 });

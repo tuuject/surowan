@@ -21,7 +21,7 @@ export interface TelegramChatDeps {
   readonly store: BusinessStore;
   readonly configStore: RuntimeConfigurationStore;
   readonly state: AllowedChatsState;
-  onMigrationRecorded?: () => void;
+  onMigrationRecorded?: (migration: { readonly oldChatId: bigint; readonly newChatId: bigint }) => void;
 }
 
 // Chat additions are hot-applied configuration changes: rebuild the
@@ -74,6 +74,11 @@ export function recordMigration(deps: TelegramChatDeps, message: Message | undef
   if (oldChatId === undefined || newChatId === undefined || topicsFor(deps, oldChatId) === null) {
     return;
   }
+  const existing = deps.store.orm
+    .select({ newChatId: chatMigrations.newChatId })
+    .from(chatMigrations)
+    .where(eq(chatMigrations.oldChatId, oldChatId))
+    .get();
   deps.store.orm
     .insert(chatMigrations)
     .values({
@@ -86,7 +91,9 @@ export function recordMigration(deps: TelegramChatDeps, message: Message | undef
       set: { newChatId, receivedAt: receivedAt.toISOString() },
     })
     .run();
-  deps.onMigrationRecorded?.();
+  if (existing?.newChatId !== newChatId) {
+    deps.onMigrationRecorded?.({ oldChatId, newChatId });
+  }
 }
 
 export function upsertChat(deps: TelegramChatDeps, chat: Message['chat'], chatId: bigint, receivedAt: Date): bigint {
