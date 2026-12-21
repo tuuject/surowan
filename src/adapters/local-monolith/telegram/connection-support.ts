@@ -6,6 +6,7 @@
  */
 
 import type { Api, Bot, Context } from 'grammy';
+import type { ChatLanguage } from '../../../platform/chat-language.ts';
 import type { TelegramIngestion } from '../../../ingress/telegram-ingestion/index.ts';
 import {
   type ImConnectionBot,
@@ -48,6 +49,12 @@ export interface TelegramConnectionHooks {
   readonly runtimeCatchUp?: TelegramCatchUpHook;
 }
 
+/** What is known about one Telegram chat-scoped command menu. */
+export type TelegramCommandScopeState =
+  | { readonly status: 'set'; readonly language: ChatLanguage }
+  | { readonly status: 'unknown' }
+  | { readonly status: 'delete-pending' };
+
 /** One live Bot: everything a running connection owns. */
 export interface RunningTelegram {
   readonly api: Api;
@@ -56,6 +63,8 @@ export interface RunningTelegram {
   readonly me: TelegramIdentity;
   readonly ingestion: TelegramIngestion;
   readonly poller: TelegramPoller;
+  readonly commandAbort: AbortController;
+  readonly commandScopes: Map<number, TelegramCommandScopeState>;
   stopped: boolean;
   networkError: boolean;
 }

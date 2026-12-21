@@ -6,6 +6,7 @@
  * `BotCommandService` ever sees.
  */
 
+import type { Api } from 'grammy';
 import type { Message } from 'grammy/types';
 import {
   type ControlCommandName,
@@ -66,12 +67,16 @@ export interface CommandScopeChat {
   readonly chat_id: number;
 }
 
+type CommandRegistrationSignal = Parameters<Api['setMyCommands']>[2];
+type CommandDeletionSignal = Parameters<Api['deleteMyCommands']>[1];
+
 export interface CommandRegistrationApi {
   setMyCommands(
     commands: readonly BotCommandRegistration[],
     other?: { readonly scope?: CommandScopeChat },
+    signal?: CommandRegistrationSignal,
   ): Promise<unknown>;
-  deleteMyCommands(other?: { readonly scope?: CommandScopeChat }): Promise<unknown>;
+  deleteMyCommands(other?: { readonly scope?: CommandScopeChat }, signal?: CommandDeletionSignal): Promise<unknown>;
 }
 
 /** The Telegram command menu for one language; the neutral catalog's entries with the admin marker. */
@@ -108,15 +113,24 @@ export async function setChatBotCommands(
   api: CommandRegistrationApi,
   chatId: number,
   language: ChatLanguage,
+  signal?: AbortSignal,
 ): Promise<void> {
   const commands = botCommandsFor(language);
   assertHandled(commands);
-  await api.setMyCommands(commands, { scope: { type: 'chat', chat_id: chatId } });
+  await api.setMyCommands(
+    commands,
+    { scope: { type: 'chat', chat_id: chatId } },
+    signal as unknown as CommandRegistrationSignal,
+  );
 }
 
 /** Removes a Chat's own menu so it falls back to the global default menu. */
-export async function clearChatBotCommands(api: CommandRegistrationApi, chatId: number): Promise<void> {
-  await api.deleteMyCommands({ scope: { type: 'chat', chat_id: chatId } });
+export async function clearChatBotCommands(
+  api: CommandRegistrationApi,
+  chatId: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  await api.deleteMyCommands({ scope: { type: 'chat', chat_id: chatId } }, signal as unknown as CommandDeletionSignal);
 }
 
 // Telegram command tokens are case-insensitive and may carry an explicit

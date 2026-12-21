@@ -12,22 +12,15 @@ import { eq } from 'drizzle-orm';
 import type { Api, Bot } from 'grammy';
 import type { StickerService } from '../../../capabilities/stickers/index.ts';
 import type { TelegramIngestion } from '../../../ingress/telegram-ingestion/index.ts';
-import {
-  BOT_COMMANDS,
-  clearChatBotCommands,
-  registerBotCommands,
-  setChatBotCommands,
-} from '../../../ingress/telegram-ingestion/commands.ts';
+import { BOT_COMMANDS, registerBotCommands } from '../../../ingress/telegram-ingestion/commands.ts';
 import { STARTUP_CATCH_UP_STATE_KEY } from '../../../orchestration/invocation-queue/index.ts';
-import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE, resolveChatLanguage } from '../../../platform/chat-language.ts';
-import type { RawConfig } from '../../../platform/config/index.ts';
-import { configuredChats } from '../../../platform/config/index.ts';
 import type { ImConnectionState } from '../../../platform/im-connection.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import { appState } from '../../../store/schema/index.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import { logEvent } from '../runtime/support.ts';
+import { syncTelegramCommandScopes } from './command-scopes.ts';
 import { TelegramPoller } from './connection-polling.ts';
 import { identityOf, messageOf, type RunningTelegram, type TelegramConnectionHooks } from './connection-support.ts';
 import type { TelegramIdentity, TelegramInstanceHolder } from './instance.ts';
@@ -81,10 +74,7 @@ export class TelegramConnector {
   #stickers: StickerService | undefined;
   /** The instance whose API the sticker worker uses. */
   #stickersOwner: RunningTelegram | undefined;
-  /** Chat-scoped menus this connection set, by Telegram chat id. */
-  #appliedCommandScopes = new Map<number, ChatLanguage>();
-  #commandSync: Promise<void> = Promise.resolve();
-  #commandEpoch = 0;
+  #commandSync = new WeakMap<RunningTelegram, Promise<void>>();
 
   constructor(options: TelegramConnectorOptions) {
     this.#options = options;
@@ -95,89 +85,52 @@ export class TelegramConnector {
     return this.#stickers;
   }
 
-  /** Re-syncs per-chat command menus after a configuration update. No-op without a live instance. */
+  /** Queues a per-chat menu sync after a configuration update; no-op without a live instance. */
   syncCommands(): Promise<void> {
     const instance = this.#instance;
-    if (instance === undefined || instance.stopped) {
+    if (instance === undefined || instance.stopped || instance.commandAbort.signal.aborted) {
       return Promise.resolve();
     }
-    const epoch = this.#commandEpoch;
-    return this.#enqueueCommandSync(epoch, instance.api, undefined, false, () => {
-      return this.#instance === instance && !instance.stopped;
-    });
+    return this.#enqueueCommandSync(instance, false);
   }
 
-  #enqueueCommandSync(
-    epoch: number,
-    api: Bot['api'],
-    signal: AbortSignal | undefined,
-    initial: boolean,
-    isLive: () => boolean,
-  ): Promise<void> {
-    const run = this.#commandSync.then(async () => {
-      if (epoch !== this.#commandEpoch) {
+  #isCommandInstanceCurrent(instance: RunningTelegram): boolean {
+    return this.#instance === instance && !instance.stopped && !instance.commandAbort.signal.aborted;
+  }
+
+  #enqueueCommandSync(instance: RunningTelegram, initial: boolean): Promise<void> {
+    const previous = this.#commandSync.get(instance) ?? Promise.resolve();
+    const run = previous.then(async () => {
+      if (!this.#isCommandInstanceCurrent(instance)) {
         return;
       }
-      await this.#syncCommandMenus(api, signal, initial, isLive, epoch);
+      await syncTelegramCommandScopes({
+        store: this.#options.store,
+        configStore: this.#options.configStore,
+        instance,
+        initial,
+        isCurrent: () => this.#isCommandInstanceCurrent(instance),
+        now: this.#options.now,
+        redact: (error) => this.#options.secrets.redact(messageOf(error)),
+      });
     });
-    this.#commandSync = run.catch(() => undefined);
+    this.#commandSync.set(
+      instance,
+      run.catch(() => undefined),
+    );
     return run;
   }
 
-  async #syncCommandMenus(
-    api: Bot['api'],
-    signal: AbortSignal | undefined,
-    initial: boolean,
-    isLive: () => boolean,
-    epoch: number,
-  ): Promise<void> {
-    if (signal?.aborted === true || epoch !== this.#commandEpoch || !isLive()) {
+  #requestCommandSync(): void {
+    const instance = this.#instance;
+    if (instance === undefined || instance.stopped || instance.commandAbort.signal.aborted) {
       return;
     }
-    const config: RawConfig = this.#options.configStore.current().config;
-    const desired = new Map<number, ChatLanguage>();
-    const defaultChatIds = new Set<number>();
-    for (const chat of configuredChats(config, 'telegram')) {
-      const language = resolveChatLanguage(chat.language);
-      if (language === DEFAULT_CHAT_LANGUAGE) {
-        defaultChatIds.add(chat.id);
-      } else {
-        desired.set(chat.id, language);
-      }
-    }
-    const affected = new Set<number>([...this.#appliedCommandScopes.keys(), ...desired.keys()]);
-    if (initial) {
-      for (const chatId of defaultChatIds) {
-        affected.add(chatId);
-      }
-    }
-    const isAborted = (): boolean => signal?.aborted === true;
-    for (const chatId of affected) {
-      if (isAborted() || epoch !== this.#commandEpoch || !isLive()) {
-        return;
-      }
-      const next = desired.get(chatId);
-      const previous = this.#appliedCommandScopes.get(chatId);
-      try {
-        if (next === undefined) {
-          if (previous !== undefined || initial) {
-            await clearChatBotCommands(api, chatId);
-            this.#appliedCommandScopes.delete(chatId);
-          }
-        } else if (previous !== next) {
-          await setChatBotCommands(api, chatId, next);
-          this.#appliedCommandScopes.set(chatId, next);
-        }
-      } catch (error) {
-        if (isAborted()) {
-          return;
-        }
-        logEvent('telegram_command_scope_failed', {
-          chat_id: String(chatId),
-          error: this.#options.secrets.redact(messageOf(error)),
-        });
-      }
-    }
+    void this.#enqueueCommandSync(instance, false).catch((error: unknown) => {
+      logEvent('telegram_command_sync_failed', {
+        error: this.#options.secrets.redact(messageOf(error)),
+      });
+    });
   }
 
   /** One full connect attempt, including the cold-start backlog pass. */
@@ -221,19 +174,28 @@ export class TelegramConnector {
       return { kind: 'aborted' };
     }
     const poller = this.#createPoller(bot);
+    const ingestion = this.#options.createIngestion(me);
+    ingestion.setMigrationListener?.(() => this.#requestCommandSync());
     const instance: RunningTelegram = {
       api: bot.api,
       bot,
       token,
       me,
-      ingestion: this.#options.createIngestion(me),
+      ingestion,
       poller,
+      commandAbort: new AbortController(),
+      commandScopes: new Map(),
       stopped: false,
       networkError: false,
     };
     this.#adopt(instance);
     this.#options.holder.set({ api: bot.api, bot, token, me });
     poller.observe(bot.api);
+    void this.#enqueueCommandSync(instance, true).catch((error: unknown) => {
+      logEvent('telegram_command_sync_failed', {
+        error: this.#options.secrets.redact(messageOf(error)),
+      });
+    });
     await this.#startStickers(instance);
     if (signal.aborted) {
       await this.abandon(instance);
@@ -258,6 +220,7 @@ export class TelegramConnector {
    * reach here after the replacement is live, and must not tear it down.
    */
   async stop(instance: RunningTelegram): Promise<void> {
+    instance.commandAbort.abort();
     if (this.#instance === instance) {
       this.#adopt(undefined);
     }
@@ -282,6 +245,7 @@ export class TelegramConnector {
     this.#instance = undefined;
     if (instance !== undefined) {
       instance.stopped = true;
+      instance.commandAbort.abort();
       await instance.poller.stop(this.#options.stopTimeoutMs);
     }
     await this.#stopStickers();
@@ -369,9 +333,6 @@ export class TelegramConnector {
   }
 
   async #registerCommands(bot: Bot, signal: AbortSignal): Promise<void> {
-    this.#commandEpoch += 1;
-    const epoch = this.#commandEpoch;
-    this.#appliedCommandScopes.clear();
     try {
       await registerBotCommands(bot.api);
       logEvent('commands_registered', { commands: BOT_COMMANDS.map((entry) => entry.command).join(',') });
@@ -383,9 +344,6 @@ export class TelegramConnector {
       // Telegram menu, so a failed setMyCommands must not block the connection.
       this.#log('command_registration_failed', error);
     }
-    // Per-chat localized menus are convenience too: a failed scope update is
-    // logged and the connection still goes live with the default menu.
-    await this.#enqueueCommandSync(epoch, bot.api, signal, true, () => true);
   }
 
   #initialized(): boolean {

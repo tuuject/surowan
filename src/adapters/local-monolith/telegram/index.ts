@@ -164,9 +164,17 @@ export class TelegramConnectionManager {
     return this.#connector.stickers;
   }
 
-  /** Re-syncs per-chat command menus after configuration changed; no-op without a live instance. */
+  /**
+   * Queues per-chat command menu reconciliation after configuration changed or
+   * a migration was recorded; no-op without a live instance. The returned
+   * promise resolves after queued work and reports unexpected failures.
+   */
   syncCommands(): Promise<void> {
-    return this.#connector.syncCommands();
+    return this.#connector.syncCommands().catch((error: unknown) => {
+      logEvent('telegram_command_sync_failed', {
+        error: this.#secrets.redact(messageOf(error)),
+      });
+    });
   }
 
   isReady(): boolean {

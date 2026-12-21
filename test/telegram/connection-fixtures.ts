@@ -71,7 +71,6 @@ export class FakeTelegramBot {
   webhookOptions: { readonly drop_pending_updates?: boolean } | undefined;
   commandsRegistered = false;
   readonly commandCalls: FakeCommandCall[] = [];
-  readonly commandFailures: unknown[] = [];
   /** When it returns true for a call, that call rejects without being recorded. */
   failCommand: ((call: FakeCommandCall) => boolean) | undefined;
   startError: unknown;
@@ -93,21 +92,25 @@ export class FakeTelegramBot {
       setMyCommands: async (
         commands: readonly { readonly command: string; readonly description: string }[],
         other?: { readonly scope?: { readonly type: 'chat'; readonly chat_id: number } },
+        signal?: AbortSignal,
       ) => {
+        signal?.throwIfAborted();
         const call: FakeCommandCall = { kind: 'set', commands, scope: other?.scope };
-        const failure = this.commandFailures.shift();
-        if (failure !== undefined || this.failCommand?.(call) === true) {
-          throw failure ?? new Error('setMyCommands failed for test');
+        if (this.failCommand?.(call) === true) {
+          throw new Error('setMyCommands failed for test');
         }
         this.commandCalls.push(call);
         this.commandsRegistered = true;
         return true;
       },
-      deleteMyCommands: async (other?: { readonly scope?: { readonly type: 'chat'; readonly chat_id: number } }) => {
+      deleteMyCommands: async (
+        other?: { readonly scope?: { readonly type: 'chat'; readonly chat_id: number } },
+        signal?: AbortSignal,
+      ) => {
+        signal?.throwIfAborted();
         const call: FakeCommandCall = { kind: 'delete', commands: null, scope: other?.scope };
-        const failure = this.commandFailures.shift();
-        if (failure !== undefined || this.failCommand?.(call) === true) {
-          throw failure ?? new Error('deleteMyCommands failed for test');
+        if (this.failCommand?.(call) === true) {
+          throw new Error('deleteMyCommands failed for test');
         }
         this.commandCalls.push(call);
         return true;
