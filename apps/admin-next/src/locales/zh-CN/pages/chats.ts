@@ -31,7 +31,8 @@ export const chats: typeof chatsEn = {
   topicIdsLabel: '话题 ID',
   topicIdsHint: '留空表示允许所有话题；否则仅允许列出的话题 ID。',
   chatLanguageLabel: 'Bot 命令语言',
-  chatLanguageHint: '本群 Bot 命令回复、Telegram 命令菜单、内置手册与产品知识使用的语言。默认使用简体中文。',
+  chatLanguageHint:
+    '本群 Bot 命令回复与 Telegram 命令菜单使用的语言。简体中文（zh-CN、zh-HK、zh-TW）使用中文手册与产品知识，其他语言使用英文手册与产品知识。默认使用简体中文。',
   chatLanguageDefault: '默认（简体中文）',
   agentModelLabel: '主模型',
   globalDefaultModel: '全局默认（{{model}}）',

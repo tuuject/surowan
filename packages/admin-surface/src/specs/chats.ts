@@ -33,7 +33,7 @@ export const CHAT_SPECS: readonly EndpointSpec[] = [
     body: true,
     revision: 'config',
     summary:
-      'Replace the topics, language, model override and thinking level of one Chat; language null restores the default; a model change refused with model_in_use needs abort_running: true to stop the runs still on the old model',
+      'Update the topics, language, model override and thinking level of one Chat; omitting language preserves the current language override and language null restores the default; a model change refused with model_in_use needs abort_running: true to stop the runs still on the old model',
   },
   {
     command: 'chat delete',

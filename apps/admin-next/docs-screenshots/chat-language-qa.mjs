@@ -6,9 +6,12 @@
  *
  *   node docs-screenshots/chat-language-qa.mjs before http://127.0.0.1:5273 http://127.0.0.1:<fixture> [out]
  *   node docs-screenshots/chat-language-qa.mjs after  http://127.0.0.1:5273 http://127.0.0.1:<fixture> [out]
- *   node docs-screenshots/nav-qa.mjs compare [out]
+ *   node docs-screenshots/nav-qa.mjs compare ~/.cache/surowan-qa/bot-command-locales
  *
- * The default output is `~/.cache/surowan-qa/bot-command-locales`.
+ * The mock must be started with `E2E_SEED_LOCALE=zh-CN`, which seeds the
+ * target chat `-100555000111` (its title is `版本发布组`); the script selects
+ * that chat by its stable Telegram ID through `/api/chats`. The default output
+ * is `~/.cache/surowan-qa/bot-command-locales`.
  */
 import { strict as assert } from 'node:assert';
 import { mkdir } from 'node:fs/promises';
@@ -19,6 +22,7 @@ import { chromium, expect } from '@playwright/test';
 const LANGUAGES = ['zh-CN', 'en'];
 const EDIT_LABELS = { 'zh-CN': '编辑', en: 'Edit' };
 const DEFAULT_OUTPUT = join(homedir(), '.cache', 'surowan-qa', 'bot-command-locales');
+const TARGET_CHAT_ID = '-100555000111';
 
 function loopbackOrigin(value) {
   const url = new URL(value);
@@ -80,7 +84,19 @@ async function capture(phase, frontend, backend, output, languages) {
       await page.screenshot({ path: pagePath, fullPage: true, animations: 'disabled', caret: 'hide' });
       console.log(pagePath);
 
-      const row = page.locator('table tbody tr').filter({ hasText: '版本发布组' }).first();
+      const view = await page.evaluate(async () => {
+        const response = await fetch('/api/chats?host=telegram');
+        if (!response.ok) {
+          throw new Error(`GET /api/chats failed: ${response.status}`);
+        }
+        return response.json();
+      });
+      const target = view.items.find((item) => item.id === TARGET_CHAT_ID);
+      assert(target !== undefined, `Start the mock with E2E_SEED_LOCALE=zh-CN so Chat ${TARGET_CHAT_ID} is seeded`);
+      const row = page
+        .locator('table tbody tr')
+        .filter({ hasText: target.title ?? TARGET_CHAT_ID })
+        .first();
       await expect(row).toBeVisible();
       await row.getByRole('button', { name: EDIT_LABELS[language], exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
@@ -88,13 +104,19 @@ async function capture(phase, frontend, backend, output, languages) {
       await page.evaluate(async () => {
         await document.fonts.ready;
       });
+      const languageControl = page.locator('#chat-language');
+      if (phase === 'before') {
+        await expect(languageControl).toHaveCount(0);
+      } else {
+        await expect(languageControl).toBeVisible();
+      }
       const dialogPath = join(root, `chats-edit.${language}.png`);
       await page.screenshot({ path: dialogPath, fullPage: true, animations: 'disabled', caret: 'hide' });
       console.log(dialogPath);
 
       // On the feature build, also photograph the selected non-default value.
-      if (await page.locator('#chat-language').count()) {
-        await page.locator('#chat-language').selectOption('ja');
+      if (phase === 'after') {
+        await languageControl.selectOption('ja');
         const selectedPath = join(root, `chats-edit-selected.${language}.png`);
         await page.screenshot({ path: selectedPath, fullPage: true, animations: 'disabled', caret: 'hide' });
         console.log(selectedPath);

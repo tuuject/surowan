@@ -253,7 +253,7 @@ function ChatForm({
             <option value="">{t('pages.chats.chatLanguageDefault')}</option>
             {CHAT_LANGUAGES.map((code) => (
               <option key={code} value={code} dir="auto">
-                <bdi dir="auto">{CHAT_LANGUAGE_LABELS[code]}</bdi>
+                {CHAT_LANGUAGE_LABELS[code]}
               </option>
             ))}
           </Select>
