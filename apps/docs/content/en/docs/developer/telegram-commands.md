@@ -7,7 +7,7 @@ description: How the bot recognises commands, who may use them, their arguments,
 
 The bot ships a set of control commands. Their replies are **deterministic**: they bypass the `send` tool, never reach the model and are not stored as chat messages. Each reply is a direct reply to the command message in the same forum topic, and a failure only writes a log line.
 
-The reply strings in the source are Chinese-only — this page quotes them verbatim and explains them in English.
+The reply strings quoted on this page are the default Simplified Chinese copy. A chat's `language` setting switches its replies, `/help` and permission/error messages to that language; see [Bot command language](../guides/chats.md#bot-command-language). The Telegram menu's global default stays Simplified Chinese, while a chat with another language gets a chat-scoped localized menu that is removed when the language returns to the default or the chat is removed.
 
 ## How a command is recognised
 
@@ -17,7 +17,7 @@ The reply strings in the source are Chinese-only — this page quotes them verba
 - Trailing text is parsed as an argument only by `/model` and `/effort`; every other command ignores it.
 - Commands only run in a chat the allowlist already accepts — `/allowlist` is the single exception.
 
-The commands are also registered as the Telegram command menu, in the same order `/help` uses.
+The commands are also registered as the Telegram command menu, in the same order `/help` uses. The global menu is registered in Simplified Chinese; a configured chat whose `language` is not the default gets a `BotCommandScopeChat` menu in its language, and returning it to the default or removing the chat deletes that scope. A menu failure is logged and never blocks the connection; a hot configuration apply resynchronizes the scopes.
 
 ## Who may use them
 

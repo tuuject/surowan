@@ -71,7 +71,7 @@ System Skills 是随 runtime 发布的只读文档包，由两处来源合并：
 4. `list_documents` / `read_document`（镜像内置用户手册，单页同样 32 KiB）。
 5. 各插件按 `BUILTIN_PLUGINS` 顺序贡献的能力。
 
-Skill 与能力的文案都只有英文源码，没有本地化版本，模型读到什么就按什么说。
+Skill 与能力的文案都只有英文源码，没有本地化版本，模型读到什么就按什么说。内置用户手册是例外：`manual` 空间对 `zh-*` 的 Chat 提供中文页面，其余语言提供英文页面，两边路径一致，见 [Bot 命令语言](../guides/chats.md#bot-命令语言)。
 
 ## 渐进式 mcp 网关
 

@@ -7,12 +7,12 @@ description: Discord 上 slash 命令的注册与识别、管理员与成员权�
 
 Bot 的控制命令在 Discord 上是 **slash 命令**。和 Telegram 一样，它们是**确定性回复**：不经过 `send` 工具、不进入模型，也不作为聊天消息入库；失败只写日志。Telegram 上的同名命令见 [Telegram 命令](telegram-commands.md)，Discord 的设置见 [Discord 配置](../configuration/discord.md)。
 
-本页引用的回复文字都来自源码，只有中文，下文逐字引用并解释。
+本页引用的回复文字是默认的简体中文文案。回复、`/help`、拒绝提示与失败通知跟随频道的 `language` 设置（见 [Bot 命令语言](../guides/chats.md#bot-命令语言)）；斜杠命令描述是全局注册的，Discord 没有按频道的命令列表，所以描述保持默认的简体中文。
 
 ## 识别与注册
 
 - 命令只通过 Discord 的 interaction 到达：在输入框里敲 `/` 选择的 slash 命令才算，手打的 `/pause` 文字只是一条普通消息。
-- 每次连上 Discord，Bot 都把命令清单整体注册一次，成员在输入框里看到的就是这份清单；清单只含 Discord 提供的命令，没有 `/ask` 与 `/allowlist`。
+- 每次连上 Discord，Bot 都把命令清单整体注册一次，成员在输入框里看到的就是这份清单。注册使用默认的简体中文，清单只含 Discord 提供的命令，没有 `/ask` 与 `/allowlist`；回复与 `/help` 跟随频道自己的语言。
 - 命令只能在服务器频道里用，私信里不可用。
 - 只有 `/model` 与 `/effort` 带一个可选的文字参数（选项名 `value`），其余命令没有参数。
 - 命令只在该频道已列入 `discord.chats` 时执行；子区与论坛帖子不支持。

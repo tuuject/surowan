@@ -7,12 +7,12 @@ description: How slash commands are registered and recognised on Discord, who ma
 
 On Discord the bot's control commands are **slash commands**. As on Telegram, their replies are **deterministic**: they bypass the `send` tool, never reach the model and are not stored as chat messages; a failure only writes a log line. The Telegram counterparts are in [Telegram commands](telegram-commands.md); setting Discord up is in [Discord configuration](../configuration/discord.md).
 
-The reply strings in the source are Chinese-only — this page quotes them verbatim and explains them in English.
+The reply strings quoted on this page are the default Simplified Chinese copy. Replies, `/help`, refusals and failure notices follow the channel's `language` setting (see [Bot command language](../guides/chats.md#bot-command-language)); the slash-command descriptions themselves are registered globally, so they stay in the default Simplified Chinese because Discord has no per-channel command list.
 
 ## Registration and recognition
 
 - A command arrives only as a Discord interaction: a slash command chosen after typing `/` in the message box. A hand-typed `/pause` is just an ordinary message.
-- Every time the bot connects to Discord it registers the whole command list again, and that list is what members see in the message box. It holds only the commands Discord offers; there is no `/ask` and no `/allowlist`.
+- Every time the bot connects to Discord it registers the whole command list again, and that list is what members see in the message box. It is registered in the default Simplified Chinese language and holds only the commands Discord offers; there is no `/ask` and no `/allowlist`. Replies and help follow the channel's own language.
 - Commands work in server channels only, never in direct messages.
 - Only `/model` and `/effort` take an argument, one optional text option named `value`; the other commands take none.
 - A command runs only in a channel already listed in `discord.chats`; threads and forum posts are not supported.

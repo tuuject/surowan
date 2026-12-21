@@ -57,6 +57,7 @@ All three are hot, but only for batches opened afterwards: a batch already colle
 - Without `topic_ids` the chat's ordinary messages and all its Topics are allowed; with it, only the listed positive Topic IDs are. A Forum Topic keeps its own Conversation and Context, while the Memo Pad and Chat-level settings are shared by all Topics.
 - `timezone` overrides the default timezone and is what participation windows are resolved in. It is a restart field.
 - `instructions_file` points at the chat's extra prompt, layered on top of the global persona; the path resolves against the configuration's directory. Editing the path or the content is hot, and rebuilds that Conversation's Context on its next run.
+- `language` (optional) picks the language for this chat's bot command replies and menu, bundled manual and product knowledge; it defaults to `zh-CN`, accepts only `ar`, `en-US`, `de`, `fr`, `es`, `ru`, `ko`, `ja`, `zh-CN`, `zh-HK` and `zh-TW`, and is hot. See [Bot command language](../guides/chats.md#bot-command-language).
 - `provider` / `model` / `thinking_level` are the per-Chat model override; `provider` and `model` must be written together, and a Topic follows its chat.
 - `ignored_user_ids` is this chat's ignore list: those members' new messages and edits only keep their update audit rows and never reach messages or Context. In live messages, `/ask`, `/help`, `/ignoreme` and `/unignoreme` still get through. The list is hot and does not rewrite existing data.
 
@@ -189,4 +190,4 @@ Which model consolidates is decided by `tool_model` (which inherits the global a
 
 ## How changes take effect
 
-`token`, the three batch timing fields, `admins`, `sticker_sets`, `process_bot_messages`, adding or removing a chat, per-Chat model overrides, `instructions_file`, `ignored_user_ids`, `participation`, `proactive_reply`, `decision_gate`, `group_memory`, `mcp` and `dictionary_injection_mode` are hot; `topic_ids`, `timezone`, `sticker_trigger_enabled` and `mention_typing_enabled` need a restart. The full matrix and failure handling are in [configuration lifecycle](lifecycle.md).
+`token`, the three batch timing fields, `admins`, `sticker_sets`, `process_bot_messages`, adding or removing a chat, per-Chat model overrides, `language`, `instructions_file`, `ignored_user_ids`, `participation`, `proactive_reply`, `decision_gate`, `group_memory`, `mcp` and `dictionary_injection_mode` are hot; `topic_ids`, `timezone`, `sticker_trigger_enabled` and `mention_typing_enabled` need a restart. The full matrix and failure handling are in [configuration lifecycle](lifecycle.md).

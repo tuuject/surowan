@@ -86,6 +86,7 @@ The table lists representative changes. `hot` means the next explicit apply is e
 | `telegram.chats[].topic_ids` | restart | Topic ranges need a restart; until then new Topics are still judged by the old range. |
 | `telegram.chats[].timezone`, `discord.chats[].timezone` | restart | Participation windows are resolved in the Chat's timezone, so the timezone itself needs a restart. |
 | `provider` / `model` / `thinking_level` of `telegram.chats[]` and `discord.chats[]` | hot | Per-Chat model override; the next invocation uses it. |
+| `language` of `telegram.chats[]` and `discord.chats[]` | hot | The next command reply and `/help` use it; the Telegram per-chat menu is resynchronized; the stable system prompt hash changes, so the Conversation Context is rebuilt on the next invocation. |
 | `instructions_file` of `telegram.chats[]` and `discord.chats[]` (path or content) | hot | A content change moves the stable system prompt hash, so that Conversation's Context is rebuilt on its next run. |
 | `ignored_user_ids` of `telegram.chats[]` and `discord.chats[]` | hot | The next live or catch-up update uses the new list; existing messages and Context are not rewritten. |
 | `telegram.chats[].participation` / `proactive_reply` / `decision_gate`, and `discord.chats[].participation` (including `at_only`) | hot | Each judgement, sample and decision re-reads the published configuration. |

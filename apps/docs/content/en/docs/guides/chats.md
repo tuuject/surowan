@@ -1,6 +1,6 @@
 ---
 title: Set boundaries per chat and topic
-description: Give each chat its own scope, model, extra instructions, timezone, ignore list, active hours, `/ask`-only mode, proactive replies, entry gate and MCP bindings — and know the difference between removing a chat and deleting its data.
+description: Give each chat its own scope, language, model, extra instructions, timezone, ignore list, active hours, `/ask`-only mode, proactive replies, entry gate and MCP bindings — and know the difference between removing a chat and deleting its data.
 ---
 
 # Set boundaries per chat and topic
@@ -33,6 +33,18 @@ Each row shows the chat, its agent model and its *Chat policy*. The policy lists
 - **Remove**: remove the chat and delete its data, see below.
 
 The *Status* column tells you whether a change is live. *Active* means the saved values are what is running; *Changes pending* means the file was written but a restart is still needed (typically for something like the topic scope); *Addition pending* and *Removal pending* mean the file and the running configuration disagree.
+
+## Bot command language
+
+Open a chat's edit dialog and choose **Bot command language**. The list also has *Default (Simplified Chinese)* for an unset value; the other choices are `ar`, `en-US`, `de`, `fr`, `es`, `ru`, `ko`, `ja`, `zh-CN`, `zh-HK` and `zh-TW`, each shown in its own name. The setting is the chat's optional `language` field; leaving it out keeps today's Simplified Chinese behaviour.
+
+The language controls:
+
+- Every bot command reply, permission/error message and `/help` entry; the Telegram command menu too (the global menu stays Simplified Chinese, and a chat with another language gets its own chat-scoped menu that is cleaned up when the language returns to the default or the chat is removed).
+- The bundled User Manual the model reads: `zh-CN`, `zh-HK` and `zh-TW` read the Chinese manual; every other language reads the English one. Both manuals use the same paths.
+- The baked product knowledge in the system prompt: `zh-*` languages read the Chinese partition; every other language reads the English partition.
+
+Changing the language is hot. The next command reply uses it, the Telegram menu is resynchronized on apply (a menu failure is logged and does not block the connection), and the next invocation rebuilds the Conversation Context because the stable system prompt hash changed. Discord slash command descriptions are registered globally and stay Simplified Chinese; replies, `/help` and refusals follow the channel's language. Playground rooms have no per-chat configuration and use the default language.
 
 ## Model and thinking effort per chat
 

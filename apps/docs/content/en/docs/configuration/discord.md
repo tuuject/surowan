@@ -102,7 +102,7 @@ The rules are those of [Telegram's message batches](telegram.md#batch-timing): a
 
 - Only text channels and announcement channels in a server are served. **Threads, forum posts and direct messages are not**, and neither is any channel not listed in `chats`; writing a thread's ID into `chats` does not make it work. A channel has no topics, so there is no `topic_ids`.
 - A Chat ID must be a unique 17–20 digit string no larger than the signed 64-bit maximum.
-- A channel may set `timezone`, `instructions_file`, `ignored_user_ids`, `group_memory`, `participation`, `dictionary_injection_mode`, `mcp`, and the per-chat model override `provider` / `model` / `thinking_level`, all meaning what they mean on Telegram (see [Telegram configuration](telegram.md#chat-and-topic-ranges)). A member in `ignored_user_ids` still gets through when they @ the bot, and can still use `/help`, `/ignoreme` and `/unignoreme`.
+- A channel may set `timezone`, `language`, `instructions_file`, `ignored_user_ids`, `group_memory`, `participation`, `dictionary_injection_mode`, `mcp`, and the per-chat model override `provider` / `model` / `thinking_level`, all meaning what they mean on Telegram (see [Telegram configuration](telegram.md#chat-and-topic-ranges)). `language` defaults to `zh-CN` and selects the language for command replies and built-in manual/product knowledge; the slash command list itself stays in the global default language. A member in `ignored_user_ids` still gets through when they @ the bot, and can still use `/help`, `/ignoreme` and `/unignoreme`.
 - `proactive_reply` and `decision_gate` do not exist on Discord; writing them is rejected.
 
 Adding or removing a channel is a hot apply. Removal stops receiving that channel's messages at once and stops its running Invocations and long tasks, but **does not delete** stored data (deleting in the panel/API does). A channel's `timezone` needs a restart.
@@ -174,4 +174,4 @@ Telegram's long polling does not let two processes share a token; the second get
 
 ## When changes take effect
 
-`token`, the three batch fields, `admins`, `process_bot_messages`, adding or removing a channel, a channel's model override, `instructions_file`, `ignored_user_ids`, `participation`, `group_memory`, `mcp` and `dictionary_injection_mode` are hot. A channel's `timezone` and `mention_typing_enabled` need a restart. The full matrix and failure handling are in [Configuration lifecycle](lifecycle.md).
+`token`, the three batch fields, `admins`, `process_bot_messages`, adding or removing a channel, a channel's model override, `language`, `instructions_file`, `ignored_user_ids`, `participation`, `group_memory`, `mcp` and `dictionary_injection_mode` are hot. A channel's `timezone` and `mention_typing_enabled` need a restart. The full matrix and failure handling are in [Configuration lifecycle](lifecycle.md).

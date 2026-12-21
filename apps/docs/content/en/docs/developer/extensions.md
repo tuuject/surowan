@@ -71,7 +71,7 @@ Visibility is the same rule as the server's tools: the host supports MCP, the ch
 4. `list_documents` / `read_document` for the bundled user manual (also 32 KiB per page).
 5. Whatever the plugins contribute, in `BUILTIN_PLUGINS` order.
 
-Skill and capability text exists only in English source; there is no localised variant.
+Skill and capability text exists only in English source; there is no localised variant. The bundled user manual is different: the `manual` space serves Chinese pages for `zh-*` Chats and English pages otherwise under the same paths, as described in [Bot command language](../guides/chats.md#bot-command-language).
 
 ## The progressive mcp gateway
 

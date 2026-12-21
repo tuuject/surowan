@@ -57,6 +57,7 @@ Bot 不逐条回复。一条能开批次的消息到达后先收集一小段时�
 - 不写 `topic_ids`：允许该 Chat 的普通消息和全部 Topic，写了就只允许列出的正整数 Topic ID。Forum Topic 的对话与 Context 按 Chat + Topic 隔离，Memo Pad 与 Chat 级设置由全部 Topic 共用。
 - `timezone` 覆盖默认时区，参与时段按它解析，它是重启字段。
 - `instructions_file` 指向该 Chat 的附加 Prompt，与全局人格叠加，路径相对配置文件目录。改内容或改路径都热应用，并让该 Conversation 的 Context 在下次运行时重建。
+- `language`（可选）选择该 Chat 的 Bot 命令回复与菜单、内置手册和产品知识使用的语言，默认 `zh-CN`，仅接受 `ar`、`en-US`、`de`、`fr`、`es`、`ru`、`ko`、`ja`、`zh-CN`、`zh-HK`、`zh-TW`，热应用。见 [Bot 命令语言](../guides/chats.md#bot-命令语言)。
 - `provider` / `model` / `thinking_level` 是每群模型覆盖，`provider` 与 `model` 必须成对出现，Topic 跟随所属 Chat。
 - `ignored_user_ids` 是本群的忽略名单：这些成员的新消息与编辑只保留 Update 审计，不写入消息、不进 Context，实时新消息里的 `/ask`、`/help`、`/ignoreme`、`/unignoreme` 仍放行。名单可热应用，不追溯删除已有数据。
 
@@ -189,4 +190,4 @@ Bot 不逐条回复。一条能开批次的消息到达后先收集一小段时�
 
 ## 生效方式
 
-`token`、三个批次时间字段、`admins`、`sticker_sets`、`process_bot_messages`、新增/删除 Chat、每群的模型覆盖、`instructions_file`、`ignored_user_ids`、`participation`、`proactive_reply`、`decision_gate`、`group_memory`、`mcp` 与 `dictionary_injection_mode` 是热字段。`topic_ids`、`timezone`、`sticker_trigger_enabled`、`mention_typing_enabled` 需要重启。完整矩阵与失败处理见[配置生命周期](lifecycle.md)。
+`token`、三个批次时间字段、`admins`、`sticker_sets`、`process_bot_messages`、新增/删除 Chat、每群的模型覆盖、`language`、`instructions_file`、`ignored_user_ids`、`participation`、`proactive_reply`、`decision_gate`、`group_memory`、`mcp` 与 `dictionary_injection_mode` 是热字段。`topic_ids`、`timezone`、`sticker_trigger_enabled`、`mention_typing_enabled` 需要重启。完整矩阵与失败处理见[配置生命周期](lifecycle.md)。

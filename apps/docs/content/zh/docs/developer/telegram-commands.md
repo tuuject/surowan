@@ -15,7 +15,7 @@ Bot 自带一组控制命令。它们是**确定性回复**，不经过 `send` �
 - 命令后面跟的文字，只有 `/model` 与 `/effort` 当参数解析，其余命令忽略。
 - 命令只在该 Chat 已被 allowlist 接受时才会执行（`/allowlist` 是唯一例外，见下）。
 
-服务会把这些命令注册成 Telegram 的命令菜单，顺序与 `/help` 一致。
+服务会把这些命令注册成 Telegram 的命令菜单，顺序与 `/help` 一致。全局菜单使用简体中文；已配置且 `language` 不是默认值的 Chat 使用 `BotCommandScopeChat` 注册该语言的菜单，改回默认语言或移除 Chat 时用 `deleteMyCommands` 清理对应 scope。菜单同步失败只写日志，不会阻塞连接；配置热应用后会重新同步。
 
 ## 权限
 

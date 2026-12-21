@@ -102,7 +102,7 @@ Bot 用 Gateway 长连接收消息、用 REST 发消息，由 Bot 主动外连�
 
 - 只处理服务器里的文字频道和公告频道。**子区（Thread）、论坛帖子和私信都不处理**，没写进 `chats` 的频道也不处理；把子区 ID 写进 `chats` 不会让它生效。一个频道没有 Topic，也就没有 `topic_ids`。
 - Chat ID 必须是不重复的 17–20 位字符串，并且不超过 64 位有符号整数的上限。
-- 每个频道可以写 `timezone`、`instructions_file`、`ignored_user_ids`、`group_memory`、`participation`、`dictionary_injection_mode`、`mcp`，以及按群的模型覆盖 `provider` / `model` / `thinking_level`，含义与 Telegram 的同名字段相同，见 [Telegram 配置](telegram.md#chat-与-topic-范围)。`ignored_user_ids` 里被忽略的成员 @ Bot 时仍会放行，他们仍可使用 `/help`、`/ignoreme`、`/unignoreme`。
+- 每个频道可以写 `timezone`、`language`、`instructions_file`、`ignored_user_ids`、`group_memory`、`participation`、`dictionary_injection_mode`、`mcp`，以及按群的模型覆盖 `provider` / `model` / `thinking_level`，含义与 Telegram 的同名字段相同，见 [Telegram 配置](telegram.md#chat-与-topic-范围)。`language` 默认 `zh-CN`，控制命令回复以及内置手册/产品知识的语言；斜杠命令清单本身仍使用全局默认语言。`ignored_user_ids` 里被忽略的成员 @ Bot 时仍会放行，他们仍可使用 `/help`、`/ignoreme`、`/unignoreme`。
 - `proactive_reply` 与 `decision_gate` 在 Discord 上没有，写了会被拒绝。
 
 新增或删除频道是热应用。删除会立刻停止接收该频道的消息并停掉它正在运行的 Invocation 与长任务，但**不删除**已存数据（面板/API 的删除才删）。频道的 `timezone` 需要重启。
@@ -174,4 +174,4 @@ Telegram 的 long polling 不允许同一个 Token 同时被两个进程使用�
 
 ## 生效方式
 
-`token`、三个批次时间字段、`admins`、`process_bot_messages`、新增/删除频道、每个频道的模型覆盖、`instructions_file`、`ignored_user_ids`、`participation`、`group_memory`、`mcp` 与 `dictionary_injection_mode` 是热字段。频道的 `timezone` 与 `mention_typing_enabled` 需要重启。完整矩阵与失败处理见[配置生命周期](lifecycle.md)。
+`token`、三个批次时间字段、`admins`、`process_bot_messages`、新增/删除频道、每个频道的模型覆盖、`language`、`instructions_file`、`ignored_user_ids`、`participation`、`group_memory`、`mcp` 与 `dictionary_injection_mode` 是热字段。频道的 `timezone` 与 `mention_typing_enabled` 需要重启。完整矩阵与失败处理见[配置生命周期](lifecycle.md)。
