@@ -22,7 +22,7 @@ import { fauxAssistantMessage } from '@earendil-works/pi-ai';
 import { expect, test } from 'vitest';
 import { CAPABILITIES_PROMPT, CORE_AGENT_PROTOCOL, PERSONA_PROMPT } from '../../src/platform/agent-protocol.ts';
 import { MOUTHPIECE_PROMPT } from '../../src/platform/mouthpiece.ts';
-import { PRODUCT_KNOWLEDGE_INDEX } from '../../src/platform/product-knowledge.ts';
+import { PRODUCT_KNOWLEDGE_EN, PRODUCT_KNOWLEDGE_ZH } from '../../src/platform/product-knowledge.ts';
 import { conversationContexts, modelCalls } from '../../src/store/schema/index.ts';
 import { seedAdminFixture } from '../fixtures/admin-seed.ts';
 import { blocks, FIXTURE_SECRET, mouthpieceFixture, readJson, tableCounts, userText } from './fixtures.ts';
@@ -82,7 +82,13 @@ test('drafts with the global agent model: persona and framing only, both blocks,
   expect(seen.systemPrompt).not.toContain('operator note');
   expect(seen.systemPrompt).not.toContain('<!--');
   expect(seen.systemPrompt).not.toContain('{{');
-  for (const layer of [CORE_AGENT_PROTOCOL, CAPABILITIES_PROMPT, PRODUCT_KNOWLEDGE_INDEX, PERSONA_PROMPT]) {
+  for (const layer of [
+    CORE_AGENT_PROTOCOL,
+    CAPABILITIES_PROMPT,
+    PRODUCT_KNOWLEDGE_EN,
+    PRODUCT_KNOWLEDGE_ZH,
+    PERSONA_PROMPT,
+  ]) {
     expect(seen.systemPrompt).not.toContain(layer);
   }
   for (const marker of ['# Core agent protocol', '# Capabilities', 'search_memory', 'send_reply', 'sticker_catalog']) {

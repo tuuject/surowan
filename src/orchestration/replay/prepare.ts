@@ -71,9 +71,10 @@ export function prepareReplay(deps: ReplayPrepareDeps, id: bigint, selection: Re
     new ContextRefStore(deps.store, { ttlHours: () => config.agent.context.ref_ttl_hours }),
     deps.systemResources.skills,
   );
+  const identity = builder.identity(config, id);
   const stable = builder.buildSystemPrompt(
     config,
-    builder.identity(config, id),
+    identity,
     runtime.model.input.includes('image'),
     { provider: runtime.model.provider, model: runtime.model.id },
     {

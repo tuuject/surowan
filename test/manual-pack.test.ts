@@ -1,99 +1,100 @@
-import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterAll, expect, test } from 'vitest';
-import { renderConfigFieldPages } from '../scripts/docs/config-fields/index.ts';
 import { renderGeneratedPages } from '../scripts/docs/generated-pages.ts';
 import { exampleNames, exampleSource } from '../scripts/docs/prepare.ts';
-import { isChildSegment, manualContentRoot, packManual } from '../scripts/manual-prepare.ts';
+import { manualContentRoots, packManual } from '../scripts/manual-prepare.ts';
 import { bundledManualSpace, FileSystemDocSpaces } from '../src/adapters/local-monolith/doc-spaces.ts';
-import { DOC_INDEX_PATH, DOC_READ_MAX_BYTES } from '../src/platform/doc-spaces.ts';
-import { PRODUCT_KNOWLEDGE_INDEX } from '../src/platform/product-knowledge.ts';
+import { DOC_INDEX_PATH } from '../src/platform/doc-spaces.ts';
+import { PRODUCT_KNOWLEDGE_EN, PRODUCT_KNOWLEDGE_ZH } from '../src/platform/product-knowledge.ts';
+import { createManualPackFixture, MANUAL_EXAMPLE_PAGES as examplePages } from './docs/manual-pack-helpers.ts';
 
-const directories: string[] = [];
-const examplePages = exampleNames.map((name) => `examples/${name.endsWith('.md') ? name : `${name}.md`}`);
+const fixture = createManualPackFixture();
+const tempRoot = fixture.tempRoot;
+const markdownFiles = fixture.markdownFiles;
+afterAll(fixture.cleanup);
 
-afterAll(async () => {
-  await Promise.all(
-    directories.map((directory) => rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })),
-  );
-});
-
-async function tempRoot(prefix = 'surowan-manual-'): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), prefix));
-  directories.push(root);
-  return root;
-}
-
-async function markdownFiles(root: string): Promise<readonly string[]> {
-  return (await readdir(root, { recursive: true, withFileTypes: true }))
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
-    .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))
-    .sort();
-}
-
-test('packs only the English manual into the runtime resource layout', async () => {
+test('packs both manuals into the runtime resource layout', async () => {
   const outDir = await tempRoot();
   const result = await packManual({ outDir });
-  const generated = renderGeneratedPages('en');
-  const sources = (await markdownFiles(manualContentRoot)).filter((path) => path !== 'index.md');
-  const pages = [...new Set([...sources, ...generated.keys()])].sort();
-  const expected = [...pages, ...examplePages].sort();
-  expect([...result.documents].sort()).toEqual(expected);
+  const allDocuments: string[] = [];
+  for (const language of ['en', 'zh'] as const) {
+    const contentRoot = manualContentRoots[language];
+    const generated = renderGeneratedPages(language);
+    const sources = (await markdownFiles(contentRoot)).filter((path) => path !== 'index.md');
+    const pages = [...new Set([...sources, ...generated.keys()])].sort();
+    const expected = [...pages, ...examplePages].sort();
+    expect([...(result.locales[language] ?? [])].sort()).toEqual(expected);
+    allDocuments.push(...expected.map((path) => `${language}/${path}`));
 
-  const packed = await markdownFiles(outDir);
-  expect(packed).toEqual([...expected, DOC_INDEX_PATH].sort());
-  for (const path of expected) {
-    const text = await readFile(join(outDir, path), 'utf8');
-    expect(text.length, path).toBeGreaterThan(0);
-    // `__DOCS_BASE__/` only resolves on the published site; nothing in the pack may keep it.
-    expect(text, path).not.toContain('__DOCS_BASE__');
-  }
-  for (const path of pages) {
-    const text = await readFile(join(outDir, path), 'utf8');
-    const source = generated.get(path) ?? (await readFile(join(manualContentRoot, path), 'utf8'));
-    if (!source.includes('__DOCS_BASE__')) {
-      expect(text, path).toBe(source);
-      continue;
+    const localeOut = join(outDir, language);
+    const packed = await markdownFiles(localeOut);
+    expect(packed).toEqual([...expected, DOC_INDEX_PATH].sort());
+    for (const path of expected) {
+      const text = await readFile(join(localeOut, path), 'utf8');
+      expect(text.length, path).toBeGreaterThan(0);
+      // `__DOCS_BASE__/` only resolves on the published site; nothing in the pack may keep it.
+      expect(text, path).not.toContain('__DOCS_BASE__');
     }
-    // Only the public links change: every other line is the source verbatim.
-    const sourceLines = source.split('\n');
-    const packedLines = text.split('\n');
-    expect(packedLines, path).toHaveLength(sourceLines.length);
-    packedLines.forEach((line, index) => {
-      if (!sourceLines[index]?.includes('__DOCS_BASE__')) {
-        expect(line, `${path}:${index + 1}`).toBe(sourceLines[index]);
+    for (const path of pages) {
+      const text = await readFile(join(localeOut, path), 'utf8');
+      const source = generated.get(path) ?? (await readFile(join(contentRoot, path), 'utf8'));
+      if (!source.includes('__DOCS_BASE__')) {
+        expect(text, path).toBe(source);
+        continue;
       }
-    });
-  }
-  for (const name of exampleNames) {
-    const text = await readFile(join(outDir, 'examples', name.endsWith('.md') ? name : `${name}.md`), 'utf8');
-    expect(text.startsWith(`# ${name}\n`)).toBe(true);
-    expect(text, name).toContain((await readFile(exampleSource(name), 'utf8')).trimEnd());
-  }
-  // Navigation metadata is build input; only documents reach the runtime tree.
-  expect(packed.some((path) => path.endsWith('_meta.json'))).toBe(false);
+      // Only the public links and image captions change: every other line is the source verbatim.
+      const sourceLines = source.split('\n');
+      const packedLines = text.split('\n');
+      expect(packedLines, path).toHaveLength(sourceLines.length);
+      packedLines.forEach((line, index) => {
+        if (!sourceLines[index]?.includes('__DOCS_BASE__') && !sourceLines[index]?.includes('![')) {
+          expect(line, `${path}:${index + 1}`).toBe(sourceLines[index]);
+        }
+      });
+    }
+    for (const name of exampleNames) {
+      const text = await readFile(join(localeOut, 'examples', name.endsWith('.md') ? name : `${name}.md`), 'utf8');
+      expect(text.startsWith(`# ${name}\n`)).toBe(true);
+      expect(text, name).toContain((await readFile(exampleSource(name), 'utf8')).trimEnd());
+    }
+    // Navigation metadata is build input; only documents reach the runtime tree.
+    expect(packed.some((path) => path.endsWith('_meta.json'))).toBe(false);
 
-  const index = await readFile(join(outDir, DOC_INDEX_PATH), 'utf8');
-  expect(index.startsWith('# Surowan User Manual\n')).toBe(true);
-  expect(index).toContain(`ships with the running version: ${expected.length} pages`);
-  for (const path of expected) {
-    expect(index.split(`](${path})`), path).toHaveLength(2);
+    const index = await readFile(join(localeOut, DOC_INDEX_PATH), 'utf8');
+    if (language === 'en') {
+      expect(index.startsWith('# Surowan User Manual\n')).toBe(true);
+      expect(index).toContain(`ships with the running version: ${expected.length} pages`);
+      // Nested navigation (`developer/http/`) is a sub-section emitted where its parent
+      // `_meta.json` lists it, not after the last direct page.
+      expect(index.indexOf('### HTTP API')).toBeGreaterThan(index.indexOf('(developer/index.md)'));
+      expect(index.indexOf('### HTTP API')).toBeLessThan(index.indexOf('(developer/mcp-server.md)'));
+      // Guide section headers title the pages after them, in sidebar order.
+      const headings = ['### Get started', '### Features', '### Operations'].map((heading) => index.indexOf(heading));
+      expect(headings.every((position) => position > index.indexOf('## User manual'))).toBe(true);
+      expect(headings).toEqual([...headings].sort((a, b) => a - b));
+      expect(index.indexOf('(guides/installation.md)')).toBeGreaterThan(headings[0] ?? -1);
+      expect(index.indexOf('(guides/installation.md)')).toBeLessThan(headings[1] ?? -1);
+      expect(index.indexOf('(guides/models.md)')).toBeGreaterThan(headings[1] ?? -1);
+      expect(index.indexOf('(guides/troubleshooting.md)')).toBeGreaterThan(headings[2] ?? -1);
+      expect(index).toContain('## Example files');
+    } else {
+      expect(index.startsWith('# Surowan 用户手册\n')).toBe(true);
+      expect(index).toContain(`共 ${expected.length} 页`);
+      const headings = ['### 起步', '### 功能与特性', '### 运营与维护'].map((heading) => index.indexOf(heading));
+      expect(headings.every((position) => position > index.indexOf('## 用户手册'))).toBe(true);
+      expect(headings).toEqual([...headings].sort((a, b) => a - b));
+      expect(index).toContain('## 示例文件');
+      expect(index).toContain('最小配置示例');
+      expect(index).toContain('(examples/config.minimal.example.jsonc.md)');
+      const example = await readFile(join(localeOut, 'examples', 'config.minimal.example.jsonc.md'), 'utf8');
+      expect(example).toContain('文档站提供');
+    }
+    for (const path of expected) {
+      expect(index.split(`](${path})`), path).toHaveLength(2);
+    }
   }
-  // Nested navigation (`developer/http/`) is a sub-section emitted where its parent
-  // `_meta.json` lists it, not after the last direct page.
-  expect(index.indexOf('### HTTP API')).toBeGreaterThan(index.indexOf('(developer/index.md)'));
-  expect(index.indexOf('### HTTP API')).toBeLessThan(index.indexOf('(developer/mcp-server.md)'));
-  // Guide section headers title the pages after them, in sidebar order.
-  const headings = ['### Get started', '### Features', '### Operations'].map((heading) => index.indexOf(heading));
-  expect(headings.every((position) => position > index.indexOf('## User manual'))).toBe(true);
-  expect(headings).toEqual([...headings].sort((a, b) => a - b));
-  expect(index.indexOf('(guides/installation.md)')).toBeGreaterThan(headings[0] ?? -1);
-  expect(index.indexOf('(guides/installation.md)')).toBeLessThan(headings[1] ?? -1);
-  expect(index.indexOf('(guides/models.md)')).toBeGreaterThan(headings[1] ?? -1);
-  expect(index.indexOf('(guides/troubleshooting.md)')).toBeGreaterThan(headings[2] ?? -1);
-  expect(index).toContain('## Example files');
-  expect(index).toContain('(examples/config.minimal.example.jsonc.md)');
+  expect([...result.documents].sort()).toEqual(allDocuments.sort());
 });
 
 test('generated pages are packed from the registry, not only from the sidebar', async () => {
@@ -237,26 +238,40 @@ test('image syntax inside code samples stays verbatim', async () => {
   expect(packed).not.toContain('__DOCS_BASE__');
 });
 
-test('the packed manual is readable through the document spaces contract', async () => {
+test('the packed manual is readable through the document spaces contract in both languages', async () => {
   const outDir = await tempRoot();
   const result = await packManual({ outDir });
   const spaces = await FileSystemDocSpaces.load([bundledManualSpace(outDir)]);
-  const access = { conversationId: 1n, internalChatId: 2n };
+  const access = { conversationId: 1n, internalChatId: 2n, language: 'en-US' } as const;
+  const chineseAccess = { ...access, language: 'zh-CN' } as const;
+  const traditionalAccess = { ...access, language: 'zh-HK' } as const;
   expect(spaces.missing).toEqual([]);
 
   const [manual] = await spaces.spaces(access);
   expect(manual?.id).toBe('manual');
   expect(manual?.title).toBe('Surowan User Manual');
-  expect(manual?.documents).toBe(result.documents.length);
+  expect(manual?.documents).toBe(result.locales.en?.length);
 
   const index = await spaces.index(access, 'manual');
   expect(index.path).toBe(DOC_INDEX_PATH);
   expect(index.text.startsWith('# Surowan User Manual\n')).toBe(true);
 
   const installation = await spaces.read(access, 'manual', 'guides/installation.md');
-  expect(installation.text).toBe(await readFile(join(outDir, 'guides/installation.md'), 'utf8'));
+  expect(installation.text).toBe(await readFile(join(outDir, 'en', 'guides/installation.md'), 'utf8'));
   expect(installation.truncated).toBe(false);
   expect(installation.text).toContain('# Install and sign in');
+
+  // zh-* reads the Chinese pack; zh-HK and zh-TW also map to it.
+  for (const zhAccess of [chineseAccess, traditionalAccess, { ...access, language: 'zh-TW' } as const]) {
+    const zhInstallation = await spaces.read(zhAccess, 'manual', 'guides/installation.md');
+    expect(zhInstallation.text).toBe(await readFile(join(outDir, 'zh', 'guides/installation.md'), 'utf8'));
+    expect(zhInstallation.text).toContain('# 安装与首次登录');
+    expect((await spaces.index(zhAccess, 'manual')).text.startsWith('# Surowan 用户手册\n')).toBe(true);
+  }
+  // A non-Chinese language other than en-US still reads the English pack.
+  expect((await spaces.read({ ...access, language: 'de' }, 'manual', 'guides/installation.md')).text).toContain(
+    '# Install and sign in',
+  );
 
   // A relative link in the manual resolves against the page that contains it.
   const express = await spaces.read(access, 'manual', './http/index.md', 'developer/index.md');
@@ -271,134 +286,28 @@ test('the packed manual is readable through the document spaces contract', async
   const example = await spaces.read(access, 'manual', '../examples/config.example.jsonc.md', 'guides/installation.md');
   expect(example.truncated).toBe(false);
   expect(example.text).toContain('```jsonc');
+  const zhExample = await spaces.read(chineseAccess, 'manual', 'examples/config.example.jsonc.md');
+  expect(zhExample.text).toContain('文档站提供');
 });
 
-test('baked product routes resolve to readable manual pages', async () => {
+test('baked product routes resolve to readable manual pages in both languages', async () => {
   const outDir = await tempRoot();
   const packed = await packManual({ outDir });
   const spaces = await FileSystemDocSpaces.load([bundledManualSpace(outDir)]);
-  const access = { conversationId: 1n, internalChatId: 2n };
-  const paths = new Set([...PRODUCT_KNOWLEDGE_INDEX.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => match[1] ?? ''));
-  expect(paths.size).toBeGreaterThan(0);
-  for (const path of paths) {
-    const document = await spaces.read(access, 'manual', path);
-    expect(packed.documents, path).toContain(document.path);
-    expect(document.truncated, path).toBe(false);
-  }
-  // Discord is a platform of its own: its setup and commands are lookup targets, not a Telegram footnote.
-  expect(paths).toContain('configuration/discord.md');
-  expect(paths).toContain('developer/discord-commands.md');
-});
-
-test('the field reference is split so every page fits one document read', async () => {
-  const outDir = await tempRoot();
-  const packed = await packManual({ outDir });
-  const pages = renderConfigFieldPages('en');
-  expect(pages.size).toBeGreaterThan(1);
-  const index = pages.get('configuration/fields.md') ?? '';
-  for (const [path, content] of pages) {
-    expect(packed.documents, path).toContain(path);
-    expect(Buffer.byteLength(content), path).toBeLessThanOrEqual(DOC_READ_MAX_BYTES);
-    if (path !== 'configuration/fields.md') {
-      // Reachable from the index the sidebar and the product knowledge point at.
-      expect(index, path).toContain(`](${path.slice('configuration/'.length)})`);
+  for (const [language, access, productKnowledge] of [
+    ['en', { conversationId: 1n, internalChatId: 2n, language: 'en-US' }, PRODUCT_KNOWLEDGE_EN],
+    ['zh', { conversationId: 1n, internalChatId: 2n, language: 'zh-CN' }, PRODUCT_KNOWLEDGE_ZH],
+  ] as const) {
+    const paths = new Set([...productKnowledge.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => match[1] ?? ''));
+    expect(paths.size).toBeGreaterThan(0);
+    for (const path of paths) {
+      const document = await spaces.read(access, 'manual', path);
+      expect(packed.documents, path).toContain(`${language}/${document.path}`);
+      expect(document.truncated, path).toBe(false);
     }
+    // Discord is a platform of its own: its setup and commands are lookup targets, not a Telegram footnote.
+    expect(paths).toContain('configuration/discord.md');
+    expect(paths).toContain('developer/discord-commands.md');
+    expect(paths).toContain('guides/chats.md');
   }
-});
-
-test('every relative markdown link stays inside the packed manual', async () => {
-  const outDir = await tempRoot();
-  await packManual({ outDir });
-  const root = resolve(outDir);
-  for (const path of await markdownFiles(outDir)) {
-    const text = await readFile(join(outDir, path), 'utf8');
-    for (const match of text.matchAll(/\]\(([^)\s]+)\)/g)) {
-      const target = match[1] ?? '';
-      if (
-        target.startsWith('http://') ||
-        target.startsWith('https://') ||
-        target.startsWith('mailto:') ||
-        target.startsWith('#') ||
-        !target.split('#')[0]?.endsWith('.md')
-      ) {
-        continue;
-      }
-      const resolved = resolve(root, dirname(path), target.split('#')[0] ?? '');
-      expect(resolved.startsWith(`${root}${sep}`), `${path} -> ${target}`).toBe(true);
-      await expect(access(resolved), `${path} -> ${target}`).resolves.toBeUndefined();
-    }
-  }
-});
-
-test('re-packing removes documents that are no longer published', async () => {
-  const outDir = await tempRoot();
-  await packManual({ outDir });
-  const stale = join(outDir, 'guides', 'removed.md');
-  await mkdir(dirname(stale), { recursive: true });
-  await writeFile(stale, '# Removed\n');
-  await packManual({ outDir });
-  await expect(access(stale)).rejects.toThrow();
-  expect(await markdownFiles(outDir)).not.toContain('guides/removed.md');
-});
-
-test('navigation directory names must be single child segments', async () => {
-  expect(isChildSegment('http')).toBe(true);
-  for (const name of ['', '.', '..', 'a/b', 'a\\b']) {
-    expect(isChildSegment(name), name).toBe(false);
-  }
-  const contentRoot = await tempRoot('surowan-manual-content-');
-  await writeFile(join(contentRoot, '_meta.json'), JSON.stringify([{ type: 'dir', name: 'a/b', label: 'Broken' }]));
-  await expect(packManual({ outDir: await tempRoot(), contentRoot })).rejects.toThrow(
-    'must name a single child segment',
-  );
-});
-
-test('frontmatter values are decoded as the YAML writer wrote them', async () => {
-  const contentRoot = await tempRoot('surowan-manual-content-');
-  await writeFile(join(contentRoot, '_meta.json'), JSON.stringify(['quoted', 'plain']));
-  await writeFile(
-    join(contentRoot, 'quoted.md'),
-    '---\ntitle: "Quoted: title"\ndescription: "Path C:\\\\data and \\"quotes\\""\n---\n\n# Quoted\n',
-  );
-  await writeFile(
-    join(contentRoot, 'plain.md'),
-    '---\ntitle: Back\\slash\ndescription: Plain description\n---\n\n# Plain\n',
-  );
-  const outDir = await tempRoot();
-  await packManual({ outDir, contentRoot });
-  const index = await readFile(join(outDir, DOC_INDEX_PATH), 'utf8');
-  expect(index).toContain('- [Quoted: title](quoted.md): Path C:\\data and "quotes"');
-  // A plain scalar is already the value; only a JSON-quoted one is decoded.
-  expect(index).toContain('- [Back\\slash](plain.md): Plain description');
-});
-
-test('unsupported navigation fails the pack instead of dropping pages', async () => {
-  const contentRoot = await tempRoot('surowan-manual-content-');
-  await writeFile(
-    join(contentRoot, '_meta.json'),
-    JSON.stringify(['index', { type: 'dir', name: 'developer', label: 'Developer' }]),
-  );
-  await writeFile(join(contentRoot, 'index.md'), '---\ntitle: Docs\ndescription: Docs\n---\n\n# Docs\n');
-  await mkdir(join(contentRoot, 'developer', 'http'), { recursive: true });
-  await writeFile(
-    join(contentRoot, 'developer', '_meta.json'),
-    JSON.stringify(['index', { type: 'dir', name: 'http', label: 'HTTP API' }]),
-  );
-  await writeFile(join(contentRoot, 'developer', 'index.md'), '---\ntitle: Dev\ndescription: Dev\n---\n\n# Dev\n');
-  await writeFile(join(contentRoot, 'developer', 'http', '_meta.json'), JSON.stringify(['missing']));
-  await expect(packManual({ outDir: await tempRoot(), contentRoot })).rejects.toThrow(
-    'Manual page listed in navigation does not exist: developer/http/missing.md',
-  );
-
-  const noFrontmatter = await tempRoot('surowan-manual-content-');
-  await writeFile(join(noFrontmatter, '_meta.json'), JSON.stringify(['guide']));
-  await writeFile(join(noFrontmatter, 'guide.md'), '# Guide\n');
-  await expect(packManual({ outDir: await tempRoot(), contentRoot: noFrontmatter })).rejects.toThrow(
-    'missing frontmatter',
-  );
-
-  const noNavigation = await tempRoot('surowan-manual-content-');
-  await expect(packManual({ outDir: await tempRoot(), contentRoot: noNavigation })).rejects.toThrow(
-    'Documentation navigation is missing or invalid',
-  );
 });

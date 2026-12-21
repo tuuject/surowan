@@ -8,6 +8,8 @@
  * exist, and reads are bounded.
  */
 
+import type { ChatLanguage } from './chat-language.ts';
+
 export const DOC_PATH_MAX_LENGTH = 512;
 export const DOC_READ_MAX_BYTES = 32_768;
 export const DOC_SPACE_ID_PATTERN = '^[a-z][a-z0-9-]{0,31}$';
@@ -37,6 +39,8 @@ export interface DocAccessContext {
   readonly conversationId: bigint;
   /** Internal `chats.id`; never a host-native id. */
   readonly internalChatId: bigint;
+  /** The Chat's language, which selects the localized bundled manual partition. */
+  readonly language: ChatLanguage;
 }
 
 export interface DocSpaceSummary {
