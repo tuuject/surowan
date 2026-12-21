@@ -1,12 +1,11 @@
 import { getSupportedThinkingLevels, type ModelThinkingLevel } from '@earendil-works/pi-ai';
 import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE, resolveChatLanguage } from '../../platform/chat-language.ts';
-import type { AgentSettings, ChatConfigEntry, ChatConfigRef, RawConfig } from '../../platform/config/index.ts';
+import type { ChatConfigEntry, ChatConfigRef, RawConfig } from '../../platform/config/index.ts';
 import { configuredChatPath, resolveChatConfig } from '../../platform/config/index.ts';
 import { completeAgentSettings, resolveAgentSettings } from '../../platform/config/resolve.ts';
 import type { BotCommandConfigWriter, ConfiguredChatTarget } from '../../platform/config/write.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
-import { modelDisplayLabel } from '../../platform/models/label.ts';
-import type { AgentModelOption, AgentModelSwitcher } from '../../platform/models/switch.ts';
+import type { AgentModelSwitcher } from '../../platform/models/switch.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import { isThinkingLevel } from '../../platform/thinking-levels.ts';
 import type { BusinessStore } from '../../store/store.ts';
@@ -15,7 +14,15 @@ import type { BucketScheduler } from '../scheduler/index.ts';
 import { botCommandEntry, hostOffers } from './catalog.ts';
 import type { CommandSender } from './index.ts';
 import { commandMessages } from './messages/index.ts';
-import { commandReplyLimit } from './format.ts';
+import { boundedModelLabel, commandReplyLimit, fitReplyText } from './format.ts';
+import {
+  applyReport,
+  fitReplyWithDetails,
+  MODEL_PAGE_SIZE,
+  modelMenu,
+  otherChangesLine,
+  switchPaths,
+} from './config-reply.ts';
 
 export interface BotCommandConfigDeps {
   readonly store: BusinessStore;
@@ -25,8 +32,6 @@ export interface BotCommandConfigDeps {
   /** `/model` stops the runs of the Chat still on the model it replaces. */
   readonly scheduler: Pick<BucketScheduler, 'abortInvocations' | 'wake' | 'invocationSnapshot' | 'invocationStopping'>;
 }
-
-const MODEL_PAGE_SIZE = 20;
 
 /** What a member is told when a configuration command could not be applied and the detail is for the operator alone. */
 export const CONFIG_FAILED_REPLY = commandMessages(DEFAULT_CHAT_LANGUAGE).configFailed;
@@ -69,17 +74,12 @@ function writeTarget(ref: ChatConfigRef, chat: ChatConfigEntry): ConfiguredChatT
   return { hostKind: ref.hostKind, configuredChatId: chat.id };
 }
 
-/** What chat-scoped `/model` itself writes; any other applied path came from the file. */
-function switchPaths(chat: ConfiguredChatTarget): ReadonlySet<string> {
-  const entry = configuredChatPath(chat.hostKind, chat.configuredChatId);
-  return new Set([`${entry}.provider`, `${entry}.model`, `${entry}.thinking_level`]);
-}
-
 // The one command that may run in a chat the allowlist does not yet name:
 // ingestion passes it through for admins precisely so it can extend the
 // allowlist itself. The entry is appended to `telegram.chats` as `{ id }` and
 // hot-applied, so the chat joins the normal ingestion path without a restart.
 export async function allowlistChat(deps: BotCommandConfigDeps, ref: ChatConfigRef): Promise<string> {
+  const replyLimit = commandReplyLimit(ref.hostKind);
   const chatConfig = resolveChatConfig(deps.configStore.current().config, deps.store.orm, ref);
   const language = resolveChatLanguage(chatConfig?.language);
   const messages = commandMessages(language);
@@ -102,15 +102,16 @@ export async function allowlistChat(deps: BotCommandConfigDeps, ref: ChatConfigR
   }
   const result = await reloader.addChat(chatId);
   if (!result.ok) {
-    return result.fileWritten
+    const failure = result.fileWritten
       ? messages.configWrittenApplyFailed(result.message)
       : messages.allowlistFailed(result.message);
+    return failedWrite(ref, fitReplyText(failure, replyLimit), result.message);
   }
   const lines = [messages.allowlistAdded];
   if (result.restartRequired.length > 0) {
     lines.push(messages.restartRequired(result.restartRequired.length));
   }
-  return lines.join('\n');
+  return fitReplyText(lines.join('\n'), replyLimit);
 }
 
 export async function setSelfIgnored(
@@ -123,6 +124,7 @@ export async function setSelfIgnored(
   const chat = resolveChatConfig(config, deps.store.orm, ref);
   const language = resolveChatLanguage(chat?.language);
   const messages = commandMessages(language);
+  const replyLimit = commandReplyLimit(ref.hostKind);
   if (sender === null) {
     return messages.ignoreUnknownSender;
   }
@@ -136,13 +138,10 @@ export async function setSelfIgnored(
   const target = writeTarget(ref, chat);
   const result = await reloader.setChatUserIgnored(target, sender.id, ignored);
   if (!result.ok) {
-    return failedWrite(
-      ref,
-      result.fileWritten
-        ? messages.configWrittenApplyFailed(result.message)
-        : messages.updateIgnoredFailed(result.message),
-      result.message,
-    );
+    const failure = result.fileWritten
+      ? messages.configWrittenApplyFailed(result.message)
+      : messages.updateIgnoredFailed(result.message);
+    return failedWrite(ref, fitReplyText(failure, replyLimit), result.message);
   }
   const lines = [ignored ? messages.ignoredDone : messages.unignoredDone];
   const written = `${configuredChatPath(target.hostKind, target.configuredChatId)}.ignored_user_ids`;
@@ -153,19 +152,7 @@ export async function setSelfIgnored(
   if (result.restartRequired.length > 0) {
     lines.push(messages.restartRequired(result.restartRequired.length));
   }
-  return lines.join('\n');
-}
-
-/**
- * The line that says the same apply carried other changes in from the file.
- * The paths name other chats, sections and prompt files, so a host whose replies
- * the whole channel reads gets the number alone.
- */
-function otherChangesLine(host: ChatConfigRef['hostKind'], other: readonly string[], language: ChatLanguage): string {
-  const messages = commandMessages(language);
-  return detailedReplies(host)
-    ? messages.otherChangesDetailed(other.join(', '))
-    : messages.otherChangesCounted(other.length);
+  return fitReplyText(lines.join('\n'), replyLimit);
 }
 
 /**
@@ -207,7 +194,7 @@ export async function switchChatModel(
     const page = Number.parseInt(pageMatch[1] ?? '', 10);
     const pageCount = Math.max(1, Math.ceil(options.length / MODEL_PAGE_SIZE));
     if (!Number.isSafeInteger(page) || page < 1 || page > pageCount) {
-      return `${messages.invalidPage}${modelMenu(
+      const menu = modelMenu(
         config,
         1,
         options,
@@ -215,7 +202,8 @@ export async function switchChatModel(
         chatConfig,
         language,
         replyLimit - messages.invalidPage.length,
-      )}`;
+      );
+      return fitReplyText(`${messages.invalidPage}${menu}`, replyLimit);
     }
     return modelMenu(config, page, options, effective, chatConfig, language, replyLimit);
   }
@@ -223,7 +211,7 @@ export async function switchChatModel(
   const index = /^\d+$/.test(argument) ? Number.parseInt(argument, 10) : NaN;
   const option = options[index - 1];
   if (!reset && option === undefined) {
-    return `${messages.invalidIndex}${modelMenu(
+    const menu = modelMenu(
       config,
       1,
       options,
@@ -231,7 +219,8 @@ export async function switchChatModel(
       chatConfig,
       language,
       replyLimit - messages.invalidIndex.length,
-    )}`;
+    );
+    return fitReplyText(`${messages.invalidIndex}${menu}`, replyLimit);
   }
   const result =
     option === undefined
@@ -251,22 +240,23 @@ export async function switchChatModel(
     const failure = result.fileWritten
       ? messages.configWrittenApplyFailed(result.message)
       : modelFailure(result.message);
-    return failedWrite(ref, stopped === null ? failure : `${failure}\n${stopped}`, result.message);
+    const detailed = fitReplyWithDetails(replyLimit, [failure], stopped === null ? [] : [stopped]);
+    return failedWrite(ref, detailed, result.message);
   }
   const current = deps.configStore.current().config;
   const settings = resolveAgentSettings(current, resolveChatConfig(current, deps.store.orm, ref));
   const active = completeAgentSettings(settings);
   const target =
-    active === undefined ? messages.notConfigured : modelDisplayLabel(current, active.provider, active.model);
+    active === undefined ? messages.notConfigured : boundedModelLabel(current, active.provider, active.model);
   const paths = switchPaths(chatTarget);
-  const lines = reset
+  const primary = reset
     ? [messages.modelResetDone(target)]
     : [messages.modelSwitched(target), messages.thinkingReset(settings.thinking_level ?? messages.notConfigured)];
   if (stopped !== null) {
-    lines.push(stopped);
+    primary.push(stopped);
   }
-  lines.push(...applyReport(ref.hostKind, result.applied, paths, result.restartRequired, language));
-  return lines.join('\n');
+  const details = applyReport(ref.hostKind, result.applied, paths, result.restartRequired, language);
+  return fitReplyWithDetails(replyLimit, primary, details);
 }
 
 /**
@@ -285,6 +275,7 @@ export async function switchChatEffort(
   const chatConfig = resolveChatConfig(config, deps.store.orm, ref);
   const language = resolveChatLanguage(chatConfig?.language);
   const messages = commandMessages(language);
+  const replyLimit = commandReplyLimit(ref.hostKind);
   if (reloader === undefined) {
     return messages.configApplyUnavailable;
   }
@@ -308,39 +299,42 @@ export async function switchChatEffort(
   // actually runs with.
   const model = deps.configStore.current().models.getModel(provider, modelId);
   if (model === undefined) {
-    return messages.modelNotRegistered(modelDisplayLabel(config, provider, modelId));
+    return fitReplyText(messages.modelNotRegistered(boundedModelLabel(config, provider, modelId)), replyLimit);
   }
   const supported = getSupportedThinkingLevels(model);
 
   if (requested === undefined) {
-    return effortMenu(config, provider, modelId, level, chatConfig, supported, language);
+    return fitReplyText(effortMenu(config, provider, modelId, level, chatConfig, supported, language), replyLimit);
   }
 
   if (!isThinkingLevel(requested)) {
-    return `${messages.invalidEffort(argument ?? requested)}\n${effortMenu(config, provider, modelId, level, chatConfig, supported, language)}`;
+    return fitReplyWithDetails(
+      replyLimit,
+      [messages.invalidEffort(argument ?? requested)],
+      [effortMenu(config, provider, modelId, level, chatConfig, supported, language)],
+    );
   }
   if (!supported.includes(requested)) {
-    return messages.effortUnsupported(modelDisplayLabel(config, provider, modelId), requested, supported.join(', '));
+    return fitReplyText(
+      messages.effortUnsupported(boundedModelLabel(config, provider, modelId), requested, supported.join(', ')),
+      replyLimit,
+    );
   }
   const result = await reloader.setChatThinkingLevel(target, requested);
   if (!result.ok) {
-    return failedWrite(
-      ref,
-      result.fileWritten ? messages.configWrittenApplyFailed(result.message) : messages.effortSetFailed(result.message),
-      result.message,
-    );
+    const failure = result.fileWritten
+      ? messages.configWrittenApplyFailed(result.message)
+      : messages.effortSetFailed(result.message);
+    return failedWrite(ref, fitReplyText(failure, replyLimit), result.message);
   }
-  const lines = [messages.effortSet(requested)];
-  lines.push(
-    ...applyReport(
-      ref.hostKind,
-      result.applied,
-      new Set([`${configuredChatPath(target.hostKind, target.configuredChatId)}.thinking_level`]),
-      result.restartRequired,
-      language,
-    ),
+  const details = applyReport(
+    ref.hostKind,
+    result.applied,
+    new Set([`${configuredChatPath(target.hostKind, target.configuredChatId)}.thinking_level`]),
+    result.restartRequired,
+    language,
   );
-  return lines.join('\n');
+  return fitReplyWithDetails(replyLimit, [messages.effortSet(requested)], details);
 }
 
 /** `/effort default`: removes the Chat's thinking-level override. */
@@ -351,33 +345,32 @@ async function resetChatEffort(
   language: ChatLanguage,
 ): Promise<string> {
   const messages = commandMessages(language);
+  const replyLimit = commandReplyLimit(ref.hostKind);
   const reloader = deps.configReloader;
   if (reloader === undefined) {
     return messages.configApplyUnavailable;
   }
   const result = await reloader.resetChatThinkingLevel(target);
   if (!result.ok) {
-    return failedWrite(
-      ref,
-      result.fileWritten
-        ? messages.configWrittenApplyFailed(result.message)
-        : messages.effortResetFailed(result.message),
-      result.message,
-    );
+    const failure = result.fileWritten
+      ? messages.configWrittenApplyFailed(result.message)
+      : messages.effortResetFailed(result.message);
+    return failedWrite(ref, fitReplyText(failure, replyLimit), result.message);
   }
   const current = deps.configStore.current().config;
   const inherited = resolveAgentSettings(current, resolveChatConfig(current, deps.store.orm, ref));
-  const lines = [messages.effortResetDone(inherited.thinking_level ?? messages.notConfigured)];
-  lines.push(
-    ...applyReport(
-      ref.hostKind,
-      result.applied,
-      new Set([`${configuredChatPath(target.hostKind, target.configuredChatId)}.thinking_level`]),
-      result.restartRequired,
-      language,
-    ),
+  const details = applyReport(
+    ref.hostKind,
+    result.applied,
+    new Set([`${configuredChatPath(target.hostKind, target.configuredChatId)}.thinking_level`]),
+    result.restartRequired,
+    language,
   );
-  return lines.join('\n');
+  return fitReplyWithDetails(
+    replyLimit,
+    [messages.effortResetDone(inherited.thinking_level ?? messages.notConfigured)],
+    details,
+  );
 }
 
 /** The current level, what the model accepts, and how to change either. */
@@ -395,87 +388,9 @@ function effortMenu(
   // `off`-only list means the model cannot think.
   const thinks = supported.some((entry) => entry !== 'off');
   return [
-    messages.menuModelLine(modelDisplayLabel(config, provider, modelId)),
+    messages.menuModelLine(boundedModelLabel(config, provider, modelId)),
     messages.menuEffortLine(level ?? messages.notConfigured, chatConfig.thinking_level === undefined),
     messages.menuAvailableLine(supported.join(', '), thinks),
     messages.effortMenuHowTo(thinks),
   ].join('\n');
-}
-
-/** Changes the same apply carried in from the configuration file, and pending restarts. */
-function applyReport(
-  host: ChatConfigRef['hostKind'],
-  applied: readonly string[],
-  written: ReadonlySet<string>,
-  restartRequired: readonly string[],
-  language: ChatLanguage,
-): string[] {
-  const lines: string[] = [];
-  const other = applied.filter((path) => !written.has(path));
-  if (other.length > 0) {
-    lines.push(otherChangesLine(host, other, language));
-  }
-  if (restartRequired.length > 0) {
-    lines.push(commandMessages(language).restartRequired(restartRequired.length));
-  }
-  return lines;
-}
-
-function modelMenu(
-  config: RawConfig,
-  page: number,
-  options: readonly AgentModelOption[],
-  effective: AgentSettings,
-  chatConfig: ChatConfigEntry,
-  language: ChatLanguage,
-  maxCharacters: number,
-): string {
-  const messages = commandMessages(language);
-  const hasProviderOverride = chatConfig.provider !== undefined;
-  const hasModelOverride = chatConfig.model !== undefined;
-  const hasThinkingOverride = chatConfig.thinking_level !== undefined;
-  const pageCount = Math.max(1, Math.ceil(options.length / MODEL_PAGE_SIZE));
-  const start = (page - 1) * MODEL_PAGE_SIZE;
-  const end = Math.min(start + MODEL_PAGE_SIZE, options.length);
-  const modelLabel =
-    effective.provider === undefined || effective.model === undefined
-      ? messages.notConfigured
-      : `${modelDisplayLabel(config, effective.provider, effective.model)}${hasProviderOverride || hasModelOverride ? '' : messages.inheritedGlobalSuffix}`;
-  const prefixLines = [
-    messages.menuModelLine(modelLabel),
-    messages.menuEffortLine(effective.thinking_level ?? messages.notConfigured, !hasThinkingOverride),
-    messages.modelListHeading(page, pageCount, options.length),
-  ];
-  const entryLines: string[] = [];
-  for (let index = start; index < end; index += 1) {
-    const option = options[index];
-    if (option === undefined) {
-      break;
-    }
-    entryLines.push(
-      option.nickname === undefined
-        ? messages.modelListOption(index + 1, option.provider, option.model, option.name)
-        : messages.modelListNickname(index + 1, option.nickname),
-    );
-  }
-  const render = (kept: number): string => {
-    const lines = [...prefixLines, ...entryLines.slice(0, kept)];
-    const omitted = entryLines.length - kept;
-    if (omitted > 0) {
-      lines.push(messages.modelListOmitted(omitted));
-    }
-    lines.push(messages.modelMenuHowTo);
-    return lines.join('\n');
-  };
-  const full = render(entryLines.length);
-  if (full.length <= maxCharacters) {
-    return full;
-  }
-  for (let kept = entryLines.length - 1; kept >= 0; kept -= 1) {
-    const candidate = render(kept);
-    if (candidate.length <= maxCharacters) {
-      return candidate;
-    }
-  }
-  return render(0);
 }

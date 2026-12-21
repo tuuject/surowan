@@ -312,7 +312,7 @@ export const PLAYGROUND_PROFILE: HostExecutionProfile = {
   // A room runs no bot commands; the wording is Telegram's, like its send tools'.
   commandWording: { accountId: 'telegram-numeric-id', cutPoint: 'message', configReplies: 'detailed' },
   commandReplyLimit: TELEGRAM_MAX_TEXT_LENGTH,
-  askCommand: true,
+  askCommand: false,
 };
 
 export const DISCORD_PROFILE: HostExecutionProfile = {

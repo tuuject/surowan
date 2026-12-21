@@ -17,16 +17,13 @@ interface ConversationContextSummaryRow {
   readonly active_invocation_id: bigint | null;
 }
 
-/** Read-only projection used by `/status` and the Admin Panel. */
-export function listConversationContexts(
-  store: BusinessStore,
-  filter: {
-    readonly conversationId?: bigint;
-    /** One host's chat by its native id: both halves, since the same native id may exist once per host. */
-    readonly chat?: { readonly hostKind: HostKind; readonly hostChatId: bigint };
-    readonly limit?: number;
-  } = {},
-): ConversationContextSummary[] {
+interface ConversationContextFilter {
+  readonly conversationId?: bigint;
+  /** One host's chat by its native id: both halves, since the same native id may exist once per host. */
+  readonly chat?: { readonly hostKind: HostKind; readonly hostChatId: bigint };
+}
+
+function contextFilterSql(filter: ConversationContextFilter): SQL {
   const conditions: SQL[] = [];
   if (filter.conversationId !== undefined) {
     conditions.push(sql`cc.conversation_id = ${filter.conversationId}`);
@@ -37,7 +34,27 @@ export function listConversationContexts(
       sql`c.host_chat_id = ${filter.chat.hostChatId}`,
     );
   }
-  const where = conditions.length === 0 ? sql`1 = 1` : sql.join(conditions, sql` AND `);
+  return conditions.length === 0 ? sql`1 = 1` : sql.join(conditions, sql` AND `);
+}
+
+/** Counts every Conversation Context matching the same filter as the list query. */
+export function countConversationContexts(store: BusinessStore, filter: ConversationContextFilter = {}): number {
+  const row = store.orm.get<{ count: bigint }>(
+    sql`SELECT COUNT(*) AS count
+        FROM conversation_contexts cc
+        JOIN conversations v ON v.id = cc.conversation_id
+        JOIN chats c ON c.id = v.chat_id
+        WHERE ${contextFilterSql(filter)}`,
+  );
+  return Number(row?.count ?? 0n);
+}
+
+/** Read-only projection used by `/status` and the Admin Panel. */
+export function listConversationContexts(
+  store: BusinessStore,
+  filter: ConversationContextFilter & { readonly limit?: number } = {},
+): ConversationContextSummary[] {
+  const where = contextFilterSql(filter);
   return store.orm
     .all<ConversationContextSummaryRow>(
       sql`SELECT cc.conversation_id, c.host_chat_id, v.message_thread_id, cc.head_seq, cc.next_seq,

@@ -1,11 +1,10 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { ConversationContextStore } from '../../context/store/index.ts';
-import { listConversationContexts } from '../../context/store/queries.ts';
+import { countConversationContexts, listConversationContexts } from '../../context/store/queries.ts';
 import { type ChatLanguage, resolveChatLanguage } from '../../platform/chat-language.ts';
 import type { ChatConfigEntry, ChatConfigRef } from '../../platform/config/index.ts';
 import { resolveAgentSettings } from '../../platform/config/resolve.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
-import { modelDisplayLabel } from '../../platform/models/label.ts';
 import { type ExplicitTrigger, isWithinActiveWindows } from '../../platform/participation.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import { chatAttentionUntil, type ParticipationRegistry } from '../../store/participation.ts';
@@ -14,7 +13,14 @@ import { readDailyTokenBudget } from '../../store/sleep.ts';
 import { type BusinessStore, isChatPaused } from '../../store/store.ts';
 import { commandMessages } from './messages/index.ts';
 import type { BotCommandMessages } from './messages/index.ts';
-import { commandReplyLimit, formatContextCount, formatCount, formatPercent } from './format.ts';
+import {
+  boundedModelLabel,
+  commandReplyLimit,
+  fitReplyText,
+  formatContextCount,
+  formatCount,
+  formatPercent,
+} from './format.ts';
 
 export interface BotCommandStatusDeps {
   readonly store: BusinessStore;
@@ -86,7 +92,12 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
   const modelLabel =
     effective.provider === undefined || effective.model === undefined
       ? messages.notConfigured
-      : `${modelDisplayLabel(config, effective.provider, effective.model)}${hasProviderOverride || hasModelOverride ? '' : messages.inheritedGlobalSuffix}`;
+      : boundedModelLabel(
+          config,
+          effective.provider,
+          effective.model,
+          hasProviderOverride || hasModelOverride ? '' : messages.inheritedGlobalSuffix,
+        );
   const lines = [
     messages.menuModelLine(modelLabel),
     messages.menuEffortLine(effective.thinking_level ?? messages.notConfigured, !hasThinkingOverride),
@@ -102,42 +113,50 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
     messages.statusCacheWrite(formatCount(language, tokenBreakdown?.cacheWriteTokens ?? 0n)),
   ];
   const maxCharacters = commandReplyLimit(ref.hostKind);
+  const contexts = contextBlocks(deps, ref, chat, language);
   if (paused) {
     lines.push(messages.statusPaused);
-    return renderStatus(lines, contextBlocks(deps, ref, chat, language), messages, maxCharacters);
+    return renderStatus(lines, contexts, messages, maxCharacters);
   }
   const participation = participationLine(deps, ref, chatId, now, language);
   if (participation !== null) {
     lines.push(participation);
   }
-  return renderStatus(lines, contextBlocks(deps, ref, chat, language), messages, maxCharacters);
+  return renderStatus(lines, contexts, messages, maxCharacters);
+}
+
+interface ContextBlocks {
+  readonly blocks: readonly (readonly string[])[];
+  readonly total: number;
 }
 
 /** Joins the report, dropping trailing topic blocks that would exceed the host's text limit. */
 function renderStatus(
   baseLines: readonly string[],
-  blocks: readonly (readonly string[])[],
+  contexts: ContextBlocks,
   messages: BotCommandMessages,
   maxCharacters: number,
 ): string {
-  const render = (kept: number, omitted: number): string => {
+  const { blocks, total } = contexts;
+  const render = (kept: number): string => {
     const lines = [...baseLines, ...blocks.slice(0, kept).flat()];
+    const omitted = total - kept;
     if (omitted > 0) {
       lines.push(messages.contextsOmitted(omitted));
     }
     return lines.join('\n');
   };
-  const full = render(blocks.length, 0);
+  const full = render(blocks.length);
   if (full.length <= maxCharacters) {
     return full;
   }
   for (let kept = blocks.length - 1; kept >= 0; kept -= 1) {
-    const candidate = render(kept, blocks.length - kept);
+    const candidate = render(kept);
     if (candidate.length <= maxCharacters) {
       return candidate;
     }
   }
-  return render(0, blocks.length);
+  return fitReplyText(render(0), maxCharacters);
 }
 
 /**
@@ -150,17 +169,16 @@ function contextBlocks(
   ref: ChatConfigRef,
   chat: ChatConfigEntry,
   language: ChatLanguage,
-): readonly (readonly string[])[] {
+): ContextBlocks {
   const messages = commandMessages(language);
-  const rows =
-    ref.hostChatId === null
-      ? []
-      : listConversationContexts(deps.store, { chat: { hostKind: ref.hostKind, hostChatId: ref.hostChatId } });
+  const filter = ref.hostChatId === null ? undefined : { chat: { hostKind: ref.hostKind, hostChatId: ref.hostChatId } };
+  const rows = filter === undefined ? [] : listConversationContexts(deps.store, filter);
   if (rows.length === 0) {
-    return [[messages.contextNotEstablished]];
+    return { blocks: [[messages.contextNotEstablished]], total: 0 };
   }
+  const total = countConversationContexts(deps.store, filter);
   const timezone = chat.timezone ?? deps.configStore.current().config.timezone;
-  return rows.map((row) => {
+  const blocks = rows.map((row) => {
     const topicId = row.messageThreadId === 0n ? null : row.messageThreadId.toString();
     const header = deps.contexts.header(row.conversationId);
     const stats = header === undefined ? null : deps.contexts.stats(header);
@@ -171,6 +189,7 @@ function contextBlocks(
       lastGcAt === null ? messages.lastCleanupNotYet : messages.lastCleanupAt(localMinute(lastGcAt, timezone));
     return [messages.contextLine(topicId, messagesCount, sends), collected];
   });
+  return { blocks, total };
 }
 
 /** A stored instant as the chat's wall clock, to the minute. */
