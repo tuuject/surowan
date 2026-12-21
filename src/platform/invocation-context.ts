@@ -1,10 +1,11 @@
 /**
  * Shared invocation-context value types. This is a leaf module: it must not
- * import any other src module — the one exception is the `HostKind` type
- * below, type-only and erased at build — because context-builder, memory, and
- * every tool boundary depend on these types.
+ * import any other src module — the exceptions are the type-only `HostKind`
+ * and `ChatLanguage` imports below, erased at build — because context-builder,
+ * memory, and every tool boundary depend on these types.
  */
 
+import type { ChatLanguage } from './chat-language.ts';
 import type { HostKind } from './im-host/identity.ts';
 
 // ── JSON value types (leaf, shared by store and plugins) ───────────
@@ -116,6 +117,8 @@ export interface InvocationContext {
    * it before reading `hostChatId` as a Telegram chat id.
    */
   readonly hostKind: HostKind;
+  /** The Chat's language resolved once with the invocation policy. */
+  readonly language: ChatLanguage;
   /**
    * The host's own chat id (`chats.host_chat_id`): the Telegram chat id for
    * Telegram, `null` for a host that addresses its chats internally.
@@ -146,6 +149,7 @@ export class InvocationContextState implements InvocationContext {
   readonly invocationId: bigint;
   readonly conversationId: bigint;
   readonly hostKind: HostKind;
+  readonly language: ChatLanguage;
   readonly hostChatId: bigint | null;
   readonly internalChatId: bigint;
   readonly threadId: bigint;
@@ -162,6 +166,7 @@ export class InvocationContextState implements InvocationContext {
     readonly invocationId: bigint;
     readonly conversationId: bigint;
     readonly hostKind: HostKind;
+    readonly language?: ChatLanguage;
     readonly hostChatId: bigint | null;
     readonly internalChatId: bigint;
     readonly threadId: bigint;
@@ -170,6 +175,7 @@ export class InvocationContextState implements InvocationContext {
     this.invocationId = identity.invocationId;
     this.conversationId = identity.conversationId;
     this.hostKind = identity.hostKind;
+    this.language = identity.language ?? 'zh-CN';
     this.hostChatId = identity.hostChatId;
     this.internalChatId = identity.internalChatId;
     this.threadId = identity.threadId;
@@ -256,6 +262,7 @@ export function previewContext(hostKind: HostKind): InvocationContext {
     invocationId: 0n,
     conversationId: 0n,
     hostKind,
+    language: 'zh-CN',
     hostChatId: null,
     internalChatId: 0n,
     threadId: 0n,

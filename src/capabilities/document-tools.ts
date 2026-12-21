@@ -1,6 +1,5 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import Type from 'typebox';
-import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE } from '../platform/chat-language.ts';
 import {
   DOC_PATH_MAX_LENGTH,
   DOC_SPACE_ID_PATTERN,
@@ -34,8 +33,6 @@ export interface DocumentToolOptions {
   readonly store: BusinessStore;
   readonly spaces: DocSpaces;
   readonly context: InvocationContext;
-  /** The current Chat's language; defaults to the service default when omitted. */
-  readonly language?: ChatLanguage | ((context: InvocationContext) => ChatLanguage);
 }
 
 export interface ListDocumentsDetails {
@@ -65,13 +62,11 @@ export function createDocumentTools(
   return [createListDocumentsTool(options), createReadDocumentTool(options)];
 }
 
-function accessContext(context: InvocationContext, options: DocumentToolOptions): DocAccessContext {
-  const language =
-    typeof options.language === 'function' ? options.language(context) : (options.language ?? DEFAULT_CHAT_LANGUAGE);
+function accessContext(context: InvocationContext): DocAccessContext {
   return {
     conversationId: context.conversationId,
     internalChatId: context.internalChatId,
-    language,
+    language: context.language,
   };
 }
 
@@ -95,7 +90,7 @@ function createListDocumentsTool(
         false,
       );
       try {
-        const access = accessContext(options.context, options);
+        const access = accessContext(options.context);
         const spaces = await options.spaces.spaces(access);
         if (input.space === undefined) {
           const text = renderDocSpaceList(spaces);
@@ -142,12 +137,7 @@ function createReadDocumentTool(
         false,
       );
       try {
-        const document = await options.spaces.read(
-          accessContext(options.context, options),
-          input.space,
-          input.path,
-          input.base,
-        );
+        const document = await options.spaces.read(accessContext(options.context), input.space, input.path, input.base);
         finishToolCall(options.store.orm, auditId, 'success', document.text, null, { startedAt, pendingOnly: true });
         return {
           content: [{ type: 'text', text: document.text }],

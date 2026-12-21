@@ -314,6 +314,7 @@ function roomToolContext(f: Fixture, invocationId: bigint): InvocationContext {
     invocationId,
     conversationId: f.room.conversationId,
     hostKind: 'playground',
+    language: 'zh-CN',
     hostChatId: null,
     internalChatId: f.room.chatId,
     threadId: 0n,

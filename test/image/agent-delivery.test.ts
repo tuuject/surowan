@@ -63,6 +63,7 @@ test('send kind:image delivers finished outputs of a generation owned by this co
     invocationId: 7n,
     conversationId: 42n,
     hostKind: 'telegram' as const,
+    language: 'zh-CN',
     hostChatId: 100n,
     internalChatId: 100n,
     threadId: 0n,

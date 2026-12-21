@@ -72,8 +72,10 @@ test('document tools resolve the manual partition from the Chat language', async
       await writeFile(join(root, language, 'page.md'), `${text.trim()} page\n`);
     }
     const spaces = await FileSystemDocSpaces.load([bundledManualSpace(root)]);
-    const [listEn, readEn] = createDocumentTools({ store, spaces, context, language: 'en-US' });
-    const [listZh, readZh] = createDocumentTools({ store, spaces, context, language: 'zh-TW' });
+    const contextEn = { ...context, language: 'en-US' as const };
+    const contextZh = { ...context, language: 'zh-TW' as const };
+    const [listEn, readEn] = createDocumentTools({ store, spaces, context: contextEn });
+    const [listZh, readZh] = createDocumentTools({ store, spaces, context: contextZh });
     expect(resultText(await listEn.execute('en-index', { space: 'manual' }))).toContain('# English manual');
     expect(resultText(await listZh.execute('zh-index', { space: 'manual' }))).toContain('# 中文手册');
     expect(resultText(await readEn.execute('en-page', { space: 'manual', path: 'page.md' }))).toContain(

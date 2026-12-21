@@ -32,8 +32,6 @@ import type {
   ToolImageStore,
 } from '../../orchestration/agent-runtime/types.ts';
 
-import { resolveChatLanguage } from '../../platform/chat-language.ts';
-import { resolveChatConfig } from '../../platform/config/index.ts';
 import type { DocSpaces } from '../../platform/doc-spaces.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
@@ -155,10 +153,6 @@ export function createHostTooling(options: HostToolingOptions): HostTooling {
           store,
           spaces: docSpaces,
           context,
-          language: (invocationContext) =>
-            resolveChatLanguage(
-              resolveChatConfig(configStore.current().config, store.orm, invocationContext)?.language,
-            ),
         }).map((tool) => capability(tool, false)),
       );
     }

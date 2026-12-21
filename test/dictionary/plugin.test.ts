@@ -24,6 +24,7 @@ test('the plugin contributes its capabilities with the pre-migration side-effect
       invocationId: 0n,
       conversationId: 0n,
       hostKind: 'telegram',
+      language: 'zh-CN',
       hostChatId: 123456789n,
       internalChatId: 0n,
       threadId: 0n,

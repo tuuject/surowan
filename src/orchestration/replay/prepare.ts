@@ -93,6 +93,7 @@ export function prepareReplay(deps: ReplayPrepareDeps, id: bigint, selection: Re
   const context: InvocationContext = {
     invocationId: id,
     ...check.source,
+    language: identity.language,
     systemPrompt: stable.systemPrompt,
     userPrompt: '',
     directImages: [],
