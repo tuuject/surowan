@@ -6,7 +6,7 @@ Bot 命令的文案（`/help`、`/status`、`/model` 等的回复、Telegram 命
 
 这次让管理员在 Admin Panel 的会话设置里给每个会话选语言，只支持 `ar`、`en-US`、`de`、`fr`、`es`、`ru`、`ko`、`ja`、`zh-CN`、`zh-HK`、`zh-TW` 这 11 个。与用户确认的约束：
 
-- 未设置时保持 `zh-CN`，已有部署的输出逐字不变；不加全局默认设置。
+- 未设置时保持 `zh-CN`，已有部署的输出除冒号外逐字不变（见第 5 节）；不加全局默认设置。
 - zh-* 的会话读中文手册和中文产品知识，其他语言读英文。zh-HK / zh-TW 也读简体手册，因为文档站还没有繁体版。
 - Telegram 全局菜单仍是 zh-CN，语言不同的会话用 `BotCommandScopeChat` 设置本地化菜单。Discord 的斜杠命令描述没法按频道区分，保持默认语言。
 - 烘焙产品知识的 skill 拆成英文版和中文版。
@@ -30,7 +30,7 @@ export function documentationLocale(language: ChatLanguage): DocumentationLocale
 }
 ```
 
-命令文案搬进 `src/orchestration/bot-commands/messages/`，每个 locale 导出一个 `BotCommandMessages` 对象，少一个 key 或参数列表变了都会让 `tsc` 失败。命令代码不按语言分支，只读当前会话的消息对象。`zhCN.ts` 保留原文；zh-HK、zh-TW 按各自地区用词写，不是简繁转换。`HostCommandWording` 改成与语言无关的语义键，由消息目录本地化。阿拉伯语的命令示例用 U+2066…U+2069 包成 LTR isolate。
+命令文案搬进 `src/orchestration/bot-commands/messages/`，每个 locale 导出一个 `BotCommandMessages` 对象，少一个 key 或参数列表变了都会让 `tsc` 失败。命令代码不按语言分支，只读当前会话的消息对象。`zhCN.ts` 保留原文（只把冒号统一成全角，见第 5 节）；zh-HK、zh-TW 按各自地区用词写，不是简繁转换。`HostCommandWording` 改成与语言无关的语义键，由消息目录本地化。阿拉伯语的命令示例用 U+2066…U+2069 包成 LTR isolate。
 
 `src/orchestration/bot-commands/format.ts` 按会话语言格式化数字和百分比。zh-CN（含未设置）沿用 develop 的 bigint 拼接，超预算时显示 `1000.00%`，不会变成 `1,000.00%`。`/status` 和 `/model` 的回复按 Telegram 4096、Discord 2000 字符的预算截断：`/model` 每页固定 20 项、单条 label 截短，不丢行；Telegram 发送层再做一次 UTF-16 安全的兜底截断。
 
@@ -63,6 +63,17 @@ Dockerfile、`.dockerignore`、`.github/workflows/docs.yml` 的 image smoke 和 
 
 中英两套用户手册（`guides/chats.md`、Telegram / Discord 命令页、配置页、`guides/installation.md` 等）都补了这个设置的说明。新增 `apps/admin-next/e2e/03-chats-language.e2e.ts` 和 QA 截图脚本 `apps/admin-next/docs-screenshots/chat-language-qa.mjs`。
 
+### 5. 中文文案冒号统一为全角
+
+PR 开出后用户要求中文文案的冒号统一用全角 `：`。`zhCN.ts`、`zhHK.ts`、`zhTW.ts` 各改 28 处：作为中文标点的 `: ` 换成 `：` 并去掉后面的空格，行尾的 `）:` 换成 `）：`。时间、URL、`provider:model` 这类技术写法里的冒号不动。所以 zh-CN 的回复会和 develop 有差别，但只差在冒号上。
+
+```ts
+// src/orchestration/bot-commands/messages/zhCN.ts
+  menuModelLine: (label) => `本群模型：${label}`,
+```
+
+断言这些输出的测试和中英手册里引用的回复（`developer/telegram-commands.md`、`developer/discord-commands.md`）同步更新。新增守卫测试 `test/bot-commands/chinese-colons.test.ts`：扫描三份中文目录，中文字符或 `）】」》` 后面出现半角冒号就失败。
+
 ## 验证
 
 pi 在 HEAD `38114fcd` 上实际运行：
@@ -81,6 +92,8 @@ pnpm run docs:build && pnpm run docs:verify
 pnpm --filter surowan-admin-next run build && pnpm run admin:test:e2e
 # 通过：54 passed
 ```
+
+冒号提交 `03db6a06` 之后又跑了一遍：lint、check 通过；完整 `pnpm test` 669 files，3676 passed / 2 skipped；manual:prepare、docs:build + docs:verify 通过。
 
 两份产品知识分区的实测体积（`estimateTextTokens` 是 GC 式估算，不是模型 tokenizer）：
 
@@ -110,4 +123,5 @@ f92a6685 Run Telegram scope reconciliation as a per-bot single flight
 6250a8e7 Fit command reply budgets and fix status totals
 fee2103f Correct localized copy and Admin chat language guidance
 38114fcd Harden documentation locales and smoke verification
+03db6a06 Use full-width colons in Chinese command copy
 ```
