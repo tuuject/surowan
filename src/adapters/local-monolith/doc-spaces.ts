@@ -207,44 +207,50 @@ export class FileSystemDocSpaces implements DocSpaces {
   }
 
   async index(context: DocAccessContext, space: string): Promise<DocText> {
-    const loaded = this.#requireSpace(space, context.language);
-    return this.#readDocument(loaded, context.language, resolveDocPath(loaded.definition.index ?? DOC_INDEX_PATH));
+    const selected = this.#requireSpace(space, context.language);
+    return this.#readDocument(selected, resolveDocPath(selected.space.definition.index ?? DOC_INDEX_PATH));
   }
 
   async read(context: DocAccessContext, space: string, path: string, base?: string): Promise<DocText> {
-    const loaded = this.#requireSpace(space, context.language);
-    return this.#readDocument(loaded, context.language, resolveDocPath(path, base));
+    const selected = this.#requireSpace(space, context.language);
+    return this.#readDocument(selected, resolveDocPath(path, base));
   }
 
-  #requireSpace(space: string, language: ChatLanguage): LoadedSpace {
+  #requireSpace(
+    space: string,
+    language: ChatLanguage,
+  ): { readonly space: LoadedSpace; readonly root: LoadedSpaceRoot } {
     const locale = documentationLocale(language);
-    const loaded = this.#loaded.find(
-      (candidate) => candidate.definition.id === space && candidate.roots[locale] !== undefined,
-    );
-    if (loaded === undefined) {
-      const available =
-        this.#summariesFor(language)
-          .map((summary) => summary.id)
-          .join(', ') || 'none installed';
-      throw new DocSpaceError('unknown_space', `No such document space: ${space} (available: ${available})`);
+    for (const candidate of this.#loaded) {
+      if (candidate.definition.id !== space) {
+        continue;
+      }
+      const root = candidate.roots[locale];
+      if (root !== undefined) {
+        return { space: candidate, root };
+      }
     }
-    return loaded;
+    const available =
+      this.#summariesFor(language)
+        .map((summary) => summary.id)
+        .join(', ') || 'none installed';
+    throw new DocSpaceError('unknown_space', `No such document space: ${space} (available: ${available})`);
   }
 
-  async #readDocument(loaded: LoadedSpace, language: ChatLanguage, segments: readonly string[]): Promise<DocText> {
-    const root = loaded.roots[documentationLocale(language)]?.root;
-    if (root === undefined) {
-      throw new DocSpaceError('unknown_space', `No such document space: ${loaded.definition.id}`);
-    }
+  async #readDocument(
+    selected: { readonly space: LoadedSpace; readonly root: LoadedSpaceRoot },
+    segments: readonly string[],
+  ): Promise<DocText> {
+    const { space, root } = selected;
     try {
-      const file = await realpath(join(root, ...segments));
+      const file = await realpath(join(root.root, ...segments));
       // Symlinks that leave the space root resolve outside of it and are not readable.
-      if (!isInsideRoot(root, file) || !(await stat(file)).isFile()) {
+      if (!isInsideRoot(root.root, file) || !(await stat(file)).isFile()) {
         throw new DocSpaceError('document_not_found', 'Document does not exist');
       }
       const raw = await readFile(file, 'utf8');
       const text = truncateUtf8(raw, DOC_READ_MAX_BYTES);
-      return { space: loaded.definition.id, path: segments.join('/'), text, truncated: text !== raw };
+      return { space: space.definition.id, path: segments.join('/'), text, truncated: text !== raw };
     } catch (error) {
       if (error instanceof DocSpaceError) {
         throw error;

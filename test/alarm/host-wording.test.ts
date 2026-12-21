@@ -20,6 +20,7 @@ async function alarmTool(hostKind: HostKind) {
     invocationId: 0n,
     conversationId: 0n,
     hostKind,
+    language: 'zh-CN',
     hostChatId: 123456789n,
     internalChatId: 0n,
     threadId: 0n,

@@ -87,6 +87,7 @@ export async function openMemoryChain(
       invocationId,
       conversationId: conversation.id,
       hostKind: 'discord',
+      language: 'zh-CN',
       hostChatId: BigInt(CHANNEL_ID),
       internalChatId: chat.id,
       threadId: 0n,

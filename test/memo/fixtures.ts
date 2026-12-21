@@ -123,6 +123,7 @@ export function seedInvocationContext(seeded: SeededChat, invocationId: bigint):
     invocationId,
     conversationId: seeded.conversationId,
     hostKind: 'telegram',
+    language: 'zh-CN',
     hostChatId: seeded.telegramChatId,
     internalChatId: seeded.chatId,
     threadId: 0n,

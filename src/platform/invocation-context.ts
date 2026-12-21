@@ -166,7 +166,7 @@ export class InvocationContextState implements InvocationContext {
     readonly invocationId: bigint;
     readonly conversationId: bigint;
     readonly hostKind: HostKind;
-    readonly language?: ChatLanguage;
+    readonly language: ChatLanguage;
     readonly hostChatId: bigint | null;
     readonly internalChatId: bigint;
     readonly threadId: bigint;
@@ -175,7 +175,7 @@ export class InvocationContextState implements InvocationContext {
     this.invocationId = identity.invocationId;
     this.conversationId = identity.conversationId;
     this.hostKind = identity.hostKind;
-    this.language = identity.language ?? 'zh-CN';
+    this.language = identity.language;
     this.hostChatId = identity.hostChatId;
     this.internalChatId = identity.internalChatId;
     this.threadId = identity.threadId;

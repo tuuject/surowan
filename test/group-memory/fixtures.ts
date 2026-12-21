@@ -282,6 +282,7 @@ export function groupMemoryContext(f: GroupMemoryFixture, invocationId: bigint):
     invocationId,
     conversationId: f.conversationId,
     hostKind: 'telegram',
+    language: 'zh-CN',
     hostChatId: f.telegramChatId,
     internalChatId: f.chatId,
     threadId: 0n,

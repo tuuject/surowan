@@ -84,6 +84,15 @@ test('document tools resolve the manual partition from the Chat language', async
     expect(resultText(await readZh.execute('zh-page', { space: 'manual', path: 'page.md' }))).toContain(
       '中文手册 page',
     );
+
+    const zhOnlyRoot = await tempRoot();
+    await mkdir(join(zhOnlyRoot, 'zh'), { recursive: true });
+    await writeFile(join(zhOnlyRoot, 'zh', 'index.md'), '# 中文手册\n');
+    const zhOnly = await FileSystemDocSpaces.load([bundledManualSpace(zhOnlyRoot)]);
+    const [listMissing] = createDocumentTools({ store, spaces: zhOnly, context: contextEn });
+    const missingText = resultText(await listMissing.execute('en-list', {}));
+    expect(missingText).toContain("available for this chat's language");
+    expect(missingText).not.toContain('installed in this runtime');
   } finally {
     store.close();
   }
