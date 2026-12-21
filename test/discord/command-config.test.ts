@@ -94,7 +94,7 @@ test('/model and /effort write provider, model and thinking level under the Disc
     expect(fixture.configStore.current().config.discord.chats[0]?.model).toBe(SECOND_MODEL);
 
     const effort = await fixture.commands.run({ name: 'effort', argument: 'high' }, CHANNEL, DISCORD_ADMIN);
-    expect(effort).toContain('已为本群设置思考强度: high');
+    expect(effort).toContain('已为本群设置思考强度：high');
     expect((await loadConfig(fixture.configPath)).fileConfig.discord?.chats[0]?.thinking_level).toBe('high');
     expect(fixture.configStore.current().config.discord.chats[0]?.thinking_level).toBe('high');
     expect(logEvents('config_reloaded').at(-1)).toMatchObject({
@@ -126,7 +126,7 @@ test('a Telegram write does not touch the Discord section, and keeps its numbers
       { hostKind: 'telegram', hostChatId: BigInt(CHAT_ID) },
       { id: 42n, name: 'Alice', username: 'alice' },
     );
-    expect(reply).toContain('已为本群设置思考强度: high');
+    expect(reply).toContain('已为本群设置思考强度：high');
     const file = (await loadConfig(fixture.configPath)).fileConfig;
     expect(file.telegram?.chats[0]).toMatchObject({ id: CHAT_ID, thinking_level: 'high' });
     expect(typeof file.telegram?.chats[0]?.id).toBe('number');

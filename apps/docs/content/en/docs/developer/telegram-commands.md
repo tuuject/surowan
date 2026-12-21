@@ -64,7 +64,7 @@ The full participation semantics are in [Set boundaries per chat and topic](../g
 
 ### /status
 
-Lists the chat's model (its nickname when it has one), the thinking level and whether either is inherited, the chat's token usage for the day, global usage against the daily budget as a percentage, and the read/write/cache-read/cache-write split. It then adds whatever applies: `互动: 已暂停`, `参与模式：仅 /ask 唤起`, `互动: 活跃时段内` or `互动: 注意力窗口至 …`. Finally it prints one context block per topic: `上下文：保留 N 条消息（其中回复 M 条）` followed by `上次清理：YYYY-MM-DD HH:mm` in the chat's own time zone (`上次清理：尚未清理` before the first collection).
+Lists the chat's model (its nickname when it has one), the thinking level and whether either is inherited, the chat's token usage for the day, global usage against the daily budget as a percentage, and the read/write/cache-read/cache-write split. It then adds whatever applies: `互动：已暂停`, `参与模式：仅 /ask 唤起`, `互动：活跃时段内` or `互动：注意力窗口至 …`. Finally it prints one context block per topic: `上下文：保留 N 条消息（其中回复 M 条）` followed by `上次清理：YYYY-MM-DD HH:mm` in the chat's own time zone (`上次清理：尚未清理` before the first collection).
 
 With no context at all it says `上下文：尚未建立`. While paused it still lists contexts but stops computing participation.
 
@@ -100,7 +100,7 @@ Appends the current chat to `telegram.chats` and hot-applies it:
 
 - Already allowed: `本群已在白名单中。`
 - Success: `已将本群加入白名单，配置已立即生效。`, plus a line with the number of items that still need a restart if the same apply carried any.
-- File written but apply failed: `已写入 config.jsonc，但应用失败: …`, and the running process keeps the old configuration.
+- File written but apply failed: `已写入 config.jsonc，但应用失败：…`, and the running process keeps the old configuration.
 
 This is the **only** command usable in a chat the allowlist does not name, and it is admin-only: a non-admin `/allowlist` is dropped silently with no reply at all. If runtime configuration apply is not wired, the reply is `运行时配置应用不可用。`
 
@@ -166,7 +166,7 @@ On startup the service first drains the Telegram updates that accumulated while 
 | No reaction to any command | The chat is not on the allowlist (`/allowlist` excepted), or the topic is not in `topic_ids` |
 | `该命令仅对本 Bot 的管理员可用。` | The sender ID is not in `telegram.admins`, or an anonymous/channel identity was used |
 | `无法识别发送者。` | Anonymous administrator or channel identity; use a personal account |
-| `已写入 config.jsonc，但应用失败: …` | The running process kept the old configuration; fix the file and resend, or apply it in the panel |
+| `已写入 config.jsonc，但应用失败：…` | The running process kept the old configuration; fix the file and resend, or apply it in the panel |
 | Nothing at all after `/ignoreme`, not even `/help` | Only `/ask`, `/help`, `/ignoreme` and `/unignoreme` pass, and only from live new messages |
 
 For the full "the bot is online but silent" triage, see [Troubleshoot startup failures and silence](../guides/troubleshooting.md).

@@ -84,7 +84,7 @@ describe('/cut_topic and /status on a numbered channel', () => {
     expect(status).not.toContain('尚未建立');
     expect(status.match(/^上下文/gm)).toHaveLength(1);
     // The ledger it reports is Discord's own.
-    expect(status).toContain('本群今日 token 用量: 0');
+    expect(status).toContain('本群今日 token 用量：0');
   });
 
   test('/status names the explicit-only mode of the channel', async () => {

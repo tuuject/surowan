@@ -88,7 +88,7 @@ describe('bot command service', () => {
       const firstPage = (
         await commands.run({ name: 'model' }, { hostKind: 'telegram', hostChatId: 123456789n }, ALICE, FIXED_NOW)
       ).split('\n');
-      expect(firstPage).toContain('可用模型（第 1/3 页，共 42 条）:');
+      expect(firstPage).toContain('可用模型（第 1/3 页，共 42 条）：');
       expect(firstPage).toContain('1. agent / agent-model（Agent Model）');
       expect(firstPage).toContain('20. agent / agent-extra-19（Agent Extra 19）');
       expect(firstPage.some((line: string) => line.startsWith('21. '))).toBe(false);
@@ -101,7 +101,7 @@ describe('bot command service', () => {
           FIXED_NOW,
         )
       ).split('\n');
-      expect(secondPage).toContain('可用模型（第 2/3 页，共 42 条）:');
+      expect(secondPage).toContain('可用模型（第 2/3 页，共 42 条）：');
       expect(secondPage).toContain('21. agent / agent-extra-20（Agent Extra 20）');
       expect(secondPage).toContain('40. agent / agent-extra-39（Agent Extra 39）');
       expect(secondPage.filter((line: string) => /^\d+\. /.test(line))).toHaveLength(20);
@@ -114,7 +114,7 @@ describe('bot command service', () => {
           FIXED_NOW,
         )
       ).split('\n');
-      expect(thirdPage).toContain('可用模型（第 3/3 页，共 42 条）:');
+      expect(thirdPage).toContain('可用模型（第 3/3 页，共 42 条）：');
       expect(thirdPage).toContain('41. agent / agent-extra-40（Agent Extra 40）');
       expect(thirdPage).toContain('42. vision / vision-model（Vision Model）');
       expect(thirdPage.filter((line: string) => /^\d+\. /.test(line))).toHaveLength(2);
@@ -133,7 +133,7 @@ describe('bot command service', () => {
         const menu = (
           await commands.run({ name: 'model' }, { hostKind: 'telegram', hostChatId: 123456789n }, ALICE, FIXED_NOW)
         ).split('\n');
-        expect(menu).toContain('本群模型: 常用聊天模型 A（继承全局）');
+        expect(menu).toContain('本群模型：常用聊天模型 A（继承全局）');
         expect(menu).toContain('1. 常用聊天模型 A');
         // A model without a nickname keeps the original row format.
         expect(menu).toContain('2. vision / vision-model（Vision Model）');
@@ -147,7 +147,7 @@ describe('bot command service', () => {
           ALICE,
           FIXED_NOW,
         );
-        expect(switched).toContain('已为本群切换: 常用聊天模型 A');
+        expect(switched).toContain('已为本群切换：常用聊天模型 A');
         expect(switched).not.toContain('agent / agent-model');
         const loaded = await loadConfig(reloader.configPath);
         expect(loaded.fileConfig.telegram?.chats[0]).toMatchObject({ provider: 'agent', model: 'agent-model' });
@@ -158,7 +158,7 @@ describe('bot command service', () => {
           ALICE,
           FIXED_NOW,
         );
-        expect(overridden).toContain('本群模型: 常用聊天模型 A\n');
+        expect(overridden).toContain('本群模型：常用聊天模型 A\n');
         expect(overridden).not.toContain('（继承全局）');
 
         const reset = await commands.run(
@@ -186,8 +186,8 @@ describe('bot command service', () => {
           ALICE,
           FIXED_NOW,
         );
-        expect(reply).toContain('已为本群切换: agent / agent-extra-20');
-        expect(reply).toContain('思考强度已重置为该模型最弱的一档: off');
+        expect(reply).toContain('已为本群切换：agent / agent-extra-20');
+        expect(reply).toContain('思考强度已重置为该模型最弱的一档：off');
         expect(switcher.current()?.model).toBe('agent-model');
         const loaded = await loadConfig(reloader.configPath);
         expect(loaded.fileConfig.telegram?.chats[0]).toMatchObject({
@@ -204,7 +204,7 @@ describe('bot command service', () => {
             ALICE,
             FIXED_NOW,
           ),
-        ).toContain('本群模型: agent / agent-model（继承全局）');
+        ).toContain('本群模型：agent / agent-model（继承全局）');
       } finally {
         store.close();
       }
@@ -221,8 +221,8 @@ describe('bot command service', () => {
           FIXED_NOW,
         );
         expect(reply.startsWith('无效页码。')).toBe(true);
-        expect(reply).toContain('本群模型: agent / agent-model（继承全局）');
-        expect(reply).toContain('可用模型（第 1/3 页，共 42 条）:');
+        expect(reply).toContain('本群模型：agent / agent-model（继承全局）');
+        expect(reply).toContain('可用模型（第 1/3 页，共 42 条）：');
         expect(configStore.current()).toBe(before);
       }
       store.close();
@@ -260,7 +260,7 @@ describe('bot command service', () => {
         expect(configStore.current().generation).toBe(generation);
         expect(
           await commands.run({ name: 'status' }, { hostKind: 'telegram', hostChatId: 123456789n }, ALICE, FIXED_NOW),
-        ).toContain('思考强度: low（继承全局）');
+        ).toContain('思考强度：low（继承全局）');
       } finally {
         store.close();
       }
@@ -280,14 +280,14 @@ describe('bot command service', () => {
           .run();
         expect(
           await commands.run({ name: 'model' }, { hostKind: 'telegram', hostChatId: BigInt(newId) }, ALICE, FIXED_NOW),
-        ).toContain('思考强度: high\n');
+        ).toContain('思考强度：high\n');
         const switched = await commands.run(
           { name: 'model', argument: '2', threadId: 7n },
           { hostKind: 'telegram', hostChatId: BigInt(newId) },
           ALICE,
           FIXED_NOW,
         );
-        expect(switched).toContain('已为本群切换: vision / vision-model');
+        expect(switched).toContain('已为本群切换：vision / vision-model');
         expect(
           await commands.run(
             { name: 'model', threadId: 8n },
@@ -295,7 +295,7 @@ describe('bot command service', () => {
             ALICE,
             FIXED_NOW,
           ),
-        ).toContain('本群模型: vision / vision-model\n');
+        ).toContain('本群模型：vision / vision-model\n');
         const loaded = await loadConfig(reloader.configPath);
         expect(loaded.fileConfig.telegram?.chats).toEqual([
           { id: oldId, provider: 'vision', model: 'vision-model', thinking_level: 'off' },
@@ -385,7 +385,7 @@ describe('bot command service', () => {
           ALICE,
           FIXED_NOW,
         );
-        expect(reply).toContain('已为本群切换: vision / vision-model，已写入 config.jsonc 并立即生效。');
+        expect(reply).toContain('已为本群切换：vision / vision-model，已写入 config.jsonc 并立即生效。');
         expect(reply).toContain('已终止 1 个仍在使用旧模型的会话，它们正在处理的消息不会再得到回复。');
         expect(aborted).toEqual([mine]);
         expect(configStore.current().config.agent.model).toBe('vision-model');
