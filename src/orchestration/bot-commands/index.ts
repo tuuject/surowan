@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { ConversationContextStore } from '../../context/store/index.ts';
+import { resolveChatLanguage, type ChatLanguage, DEFAULT_CHAT_LANGUAGE } from '../../platform/chat-language.ts';
 import type { ChatConfigEntry, ChatConfigRef } from '../../platform/config/index.ts';
 import { hostIntakeSettings, resolveChatConfig } from '../../platform/config/index.ts';
 import type { BotCommandConfigWriter } from '../../platform/config/write.ts';
@@ -15,13 +16,13 @@ import { botCommandEntry, type ControlCommandName, hostOffers } from './catalog.
 import {
   allowlistChat,
   type BotCommandConfigDeps,
-  CONFIG_FAILED_REPLY,
   CommandConfigFailure,
   setSelfIgnored,
   switchChatEffort,
   switchChatModel,
 } from './config.ts';
 import { renderHelp } from './help.ts';
+import { commandMessages } from './messages/index.ts';
 import { type BotCommandSessionDeps, cutTopic, pauseChat, rebuildContext, resumeChat } from './session.ts';
 import { type BotCommandStatusDeps, chatStatus } from './status.ts';
 
@@ -58,9 +59,6 @@ export type CommandOutcome =
   | { readonly kind: 'done'; readonly text: string }
   | { readonly kind: 'refused'; readonly text: string }
   | { readonly kind: 'failed'; readonly text: string };
-
-const DENIED_REPLY = '该命令仅对本 Bot 的管理员可用。';
-const UNAVAILABLE_REPLY = '该命令在当前平台不可用。';
 
 // Chat-scoped control commands. State changes and replies are deterministic
 // bot responses, not model output, so they bypass the agent send tool.
@@ -113,14 +111,15 @@ export class BotCommandService {
     sender: CommandSender | null,
     now = new Date(),
   ): Promise<CommandOutcome> {
+    const language = resolveChatLanguage(this.#chatConfig(chat)?.language);
     // The catalog is the gate: a command's host, its tier and its advertised
     // place in `/help` cannot drift apart.
-    const refused = this.refusal(command.name, chat.hostKind, sender);
+    const refused = this.refusal(command.name, chat.hostKind, sender, language);
     if (refused !== null) {
       return { kind: 'refused', text: refused };
     }
     try {
-      return { kind: 'done', text: await this.#dispatch(command, chat, sender, now) };
+      return { kind: 'done', text: await this.#dispatch(command, chat, sender, now, language) };
     } catch (error) {
       if (error instanceof CommandConfigFailure) {
         // The reason belongs to the operator's log, not to the channel that ran the command.
@@ -133,7 +132,7 @@ export class BotCommandService {
             at: now.toISOString(),
           }),
         );
-        return { kind: 'failed', text: CONFIG_FAILED_REPLY };
+        return { kind: 'failed', text: commandMessages(language).configFailed };
       }
       throw error;
     }
@@ -144,12 +143,13 @@ export class BotCommandService {
     chat: ChatConfigRef,
     sender: CommandSender | null,
     now: Date,
+    language: ChatLanguage,
   ): Promise<string> {
     switch (command.name) {
       case 'pause':
-        return this.#pause(chat, now);
+        return this.#pause(chat, now, language);
       case 'resume':
-        return this.#resume(chat);
+        return this.#resume(chat, language);
       case 'status':
         return this.#status(chat, now);
       case 'model':
@@ -157,18 +157,18 @@ export class BotCommandService {
       case 'effort':
         return await this.#effortSwitch(command.argument, chat);
       case 'cut_topic':
-        return this.#cutTopic(chat, command.messageId, command.threadId, now);
+        return this.#cutTopic(chat, command.messageId, command.threadId, now, language);
       case 'rebuild_context':
-        return rebuildContext(this.#sessionDeps(), chat, command.threadId, now);
+        return rebuildContext(this.#sessionDeps(), chat, command.threadId, now, language);
       case 'whoami':
-        return sender === null ? '无法识别发送者。' : sender.id.toString();
+        return sender === null ? commandMessages(language).unknownSender : sender.id.toString();
       case 'allowlist':
         return await this.#allowlist(chat);
       case 'ignoreme':
       case 'unignoreme':
         return await this.#setSelfIgnored(chat, sender, command.name === 'ignoreme');
       case 'help':
-        return this.#help(chat, sender);
+        return this.#help(chat, sender, language);
     }
   }
 
@@ -179,13 +179,19 @@ export class BotCommandService {
    * answer starts) asks the same question through here instead of keeping a
    * copy of the permission rules.
    */
-  refusal(name: ControlCommandName, hostKind: HostKind, sender: CommandSender | null): string | null {
+  refusal(
+    name: ControlCommandName,
+    hostKind: HostKind,
+    sender: CommandSender | null,
+    language: ChatLanguage = DEFAULT_CHAT_LANGUAGE,
+  ): string | null {
+    const messages = commandMessages(language);
     const entry = botCommandEntry(name);
     if (!hostOffers(entry, hostKind)) {
-      return UNAVAILABLE_REPLY;
+      return messages.unavailable;
     }
     if (entry.tier === 'admin' && !this.#isAdmin(sender, hostKind)) {
-      return DENIED_REPLY;
+      return messages.denied;
     }
     return null;
   }
@@ -200,9 +206,10 @@ export class BotCommandService {
     return admins.includes(sender.id);
   }
 
-  #help(chat: ChatConfigRef, sender: CommandSender | null): string {
+  #help(chat: ChatConfigRef, sender: CommandSender | null, language: ChatLanguage): string {
     return renderHelp({
       hostKind: chat.hostKind,
+      language,
       isAdmin: this.#isAdmin(sender, chat.hostKind),
       isIgnored: this.#isIgnored(chat, sender),
       identified: sender !== null,
@@ -218,16 +225,22 @@ export class BotCommandService {
     return ignored.some((id) => BigInt(id) === sender.id);
   }
 
-  #pause(chat: ChatConfigRef, now: Date): string {
-    return pauseChat(this.#sessionDeps(), chat, now);
+  #pause(chat: ChatConfigRef, now: Date, language: ChatLanguage): string {
+    return pauseChat(this.#sessionDeps(), chat, now, language);
   }
 
-  #resume(chat: ChatConfigRef): string {
-    return resumeChat(this.#sessionDeps(), chat);
+  #resume(chat: ChatConfigRef, language: ChatLanguage): string {
+    return resumeChat(this.#sessionDeps(), chat, language);
   }
 
-  #cutTopic(chat: ChatConfigRef, messageId: bigint | undefined, threadId: bigint | undefined, now: Date): string {
-    return cutTopic(this.#sessionDeps(), chat, messageId, threadId, now);
+  #cutTopic(
+    chat: ChatConfigRef,
+    messageId: bigint | undefined,
+    threadId: bigint | undefined,
+    now: Date,
+    language: ChatLanguage,
+  ): string {
+    return cutTopic(this.#sessionDeps(), chat, messageId, threadId, now, language);
   }
 
   async #allowlist(chat: ChatConfigRef): Promise<string> {

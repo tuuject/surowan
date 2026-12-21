@@ -375,6 +375,21 @@ export const ChatMcpBindingSchema = Type.Object(
 export const DISCORD_ID_PATTERN = '^[1-9][0-9]{16,19}$';
 export const DiscordIdSchema = Type.String({ pattern: DISCORD_ID_PATTERN });
 
+/** The Chat's language for bot command replies, manual selection and product knowledge. */
+export const ChatLanguageSchema = Type.Union([
+  Type.Literal('ar'),
+  Type.Literal('en-US'),
+  Type.Literal('de'),
+  Type.Literal('fr'),
+  Type.Literal('es'),
+  Type.Literal('ru'),
+  Type.Literal('ko'),
+  Type.Literal('ja'),
+  Type.Literal('zh-CN'),
+  Type.Literal('zh-HK'),
+  Type.Literal('zh-TW'),
+]);
+
 /**
  * One configured Discord channel. The Telegram-only fields (`topic_ids`,
  * `proactive_reply`, `decision_gate`) do not exist here: Phase 1 has no
@@ -383,6 +398,7 @@ export const DiscordIdSchema = Type.String({ pattern: DISCORD_ID_PATTERN });
 export const DiscordChatSchema = Type.Object(
   {
     id: DiscordIdSchema,
+    language: Type.Optional(ChatLanguageSchema),
     ignored_user_ids: Type.Optional(Type.Array(DiscordIdSchema, { uniqueItems: true })),
     timezone: Type.Optional(Type.String({ minLength: 1 })),
     instructions_file: Type.Optional(Type.String({ minLength: 1 })),
@@ -400,6 +416,7 @@ export const DiscordChatSchema = Type.Object(
 export const ChatSchema = Type.Object(
   {
     id: Type.Integer(),
+    language: Type.Optional(ChatLanguageSchema),
     topic_ids: Type.Optional(Type.Array(PositiveInteger, { minItems: 1, uniqueItems: true })),
     ignored_user_ids: Type.Optional(Type.Array(PositiveInteger, { uniqueItems: true })),
     timezone: Type.Optional(Type.String({ minLength: 1 })),

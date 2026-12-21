@@ -48,15 +48,22 @@ export interface HostWording {
   readonly messageIdRange: string;
 }
 
+/** Which member identifier `/whoami` reports; the localized text lives in the command catalog. */
+export type HostCommandAccountId = 'telegram-numeric-id' | 'discord-user-id';
+
+/** Where `/cut_topic` cuts; the localized wording lives in the command catalog. */
+export type HostCommandCutPoint = 'message' | 'now';
+
 /**
- * User-visible wording of the bot commands that names a host's own concepts.
- * Everything else a command says reads the same on every host.
+ * Host-specific concepts the bot commands name. The semantic keys are shared;
+ * each locale renders the user-visible wording, so no localized string lives
+ * here.
  */
 export interface HostCommandWording {
   /** What `/whoami` reports, as its description names it. */
-  readonly accountId: string;
+  readonly accountId: HostCommandAccountId;
   /** Where `/cut_topic` cuts: a host with a command message cuts at it, one without cuts at the present. */
-  readonly cutPoint: string;
+  readonly cutPoint: HostCommandCutPoint;
   /**
    * How much a configuration command's reply says about the configuration it
    * applied. `detailed` lists every other change the same apply carried in from
@@ -244,7 +251,7 @@ export const TELEGRAM_PROFILE: HostExecutionProfile = {
     messageIds: 'Telegram message ids',
     messageIdRange: 'Telegram message-id range',
   },
-  commandWording: { accountId: 'Telegram 数字 ID', cutPoint: '此消息', configReplies: 'detailed' },
+  commandWording: { accountId: 'telegram-numeric-id', cutPoint: 'message', configReplies: 'detailed' },
 };
 
 export const PLAYGROUND_PROFILE: HostExecutionProfile = {
@@ -296,7 +303,7 @@ export const PLAYGROUND_PROFILE: HostExecutionProfile = {
     messageIdRange: 'Telegram message-id range',
   },
   // A room runs no bot commands; the wording is Telegram's, like its send tools'.
-  commandWording: { accountId: 'Telegram 数字 ID', cutPoint: '此消息', configReplies: 'detailed' },
+  commandWording: { accountId: 'telegram-numeric-id', cutPoint: 'message', configReplies: 'detailed' },
 };
 
 export const DISCORD_PROFILE: HostExecutionProfile = {
@@ -354,7 +361,7 @@ export const DISCORD_PROFILE: HostExecutionProfile = {
     messageIdRange: 'channel message-number range (the leading numbers of the message headers, never the uid)',
   },
   // A slash command is not a message: it cuts at the latest number the channel has handed out.
-  commandWording: { accountId: 'Discord 用户 ID', cutPoint: '此刻', configReplies: 'counted' },
+  commandWording: { accountId: 'discord-user-id', cutPoint: 'now', configReplies: 'counted' },
 };
 
 const PROFILES: Record<HostKind, HostExecutionProfile> = {

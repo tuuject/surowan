@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { ConversationContextStore } from '../../context/store/index.ts';
 import { listConversationContexts } from '../../context/store/queries.ts';
+import { type ChatLanguage, resolveChatLanguage } from '../../platform/chat-language.ts';
 import type { ChatConfigEntry, ChatConfigRef } from '../../platform/config/index.ts';
 import { resolveAgentSettings } from '../../platform/config/resolve.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
@@ -11,6 +12,7 @@ import { chatAttentionUntil, type ParticipationRegistry } from '../../store/part
 import { chats, dailyUsage } from '../../store/schema/index.ts';
 import { readDailyTokenBudget } from '../../store/sleep.ts';
 import { type BusinessStore, isChatPaused } from '../../store/store.ts';
+import { commandMessages } from './messages/index.ts';
 
 export interface BotCommandStatusDeps {
   readonly store: BusinessStore;
@@ -26,6 +28,8 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
   if (chat === undefined) {
     throw new Error(`Chat ${ref.hostChatId} is not configured`);
   }
+  const language = resolveChatLanguage(chat.language);
+  const messages = commandMessages(language);
   const date = now.toISOString().slice(0, 10);
   const chatId = deps.internalChatId(ref);
   // The host's own ledger: its spend is accounted under the scope its profile names.
@@ -79,28 +83,32 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
   const hasThinkingOverride = chat.thinking_level !== undefined;
   const modelLabel =
     effective.provider === undefined || effective.model === undefined
-      ? '未配置'
-      : `${modelDisplayLabel(config, effective.provider, effective.model)}${hasProviderOverride || hasModelOverride ? '' : '（继承全局）'}`;
+      ? messages.notConfigured
+      : `${modelDisplayLabel(config, effective.provider, effective.model)}${hasProviderOverride || hasModelOverride ? '' : messages.inheritedGlobalSuffix}`;
   const lines = [
-    `本群模型: ${modelLabel}`,
-    `思考强度: ${effective.thinking_level ?? '未配置'}${hasThinkingOverride ? '' : '（继承全局）'}`,
-    `本群今日 token 用量: ${tokens.toLocaleString('en-US')}`,
-    `全局今日 token 用量: ${dailyBudget.usedTokens.toLocaleString('en-US')} / ${dailyBudget.maxTokens.toLocaleString('en-US')} (${dailyBudgetPercentage})`,
-    `读取: ${(tokenBreakdown?.readTokens ?? 0n).toLocaleString('en-US')}`,
-    `写入: ${(tokenBreakdown?.writeTokens ?? 0n).toLocaleString('en-US')}`,
-    `缓存读取: ${(tokenBreakdown?.cacheReadTokens ?? 0n).toLocaleString('en-US')}`,
-    `缓存写入: ${(tokenBreakdown?.cacheWriteTokens ?? 0n).toLocaleString('en-US')}`,
+    messages.menuModelLine(modelLabel),
+    messages.menuEffortLine(effective.thinking_level ?? messages.notConfigured, !hasThinkingOverride),
+    messages.statusChatTokens(tokens.toLocaleString('en-US')),
+    messages.statusGlobalTokens(
+      dailyBudget.usedTokens.toLocaleString('en-US'),
+      dailyBudget.maxTokens.toLocaleString('en-US'),
+      dailyBudgetPercentage,
+    ),
+    messages.statusRead((tokenBreakdown?.readTokens ?? 0n).toLocaleString('en-US')),
+    messages.statusWrite((tokenBreakdown?.writeTokens ?? 0n).toLocaleString('en-US')),
+    messages.statusCacheRead((tokenBreakdown?.cacheReadTokens ?? 0n).toLocaleString('en-US')),
+    messages.statusCacheWrite((tokenBreakdown?.cacheWriteTokens ?? 0n).toLocaleString('en-US')),
   ];
   if (paused) {
-    lines.push('互动: 已暂停');
-    lines.push(...contextLines(deps, ref, chat));
+    lines.push(messages.statusPaused);
+    lines.push(...contextLines(deps, ref, chat, language));
     return lines.join('\n');
   }
-  const participation = participationLine(deps, ref, chatId, now);
+  const participation = participationLine(deps, ref, chatId, now, language);
   if (participation !== null) {
     lines.push(participation);
   }
-  lines.push(...contextLines(deps, ref, chat));
+  lines.push(...contextLines(deps, ref, chat, language));
   return lines.join('\n');
 }
 
@@ -109,24 +117,32 @@ export function chatStatus(deps: BotCommandStatusDeps, ref: ChatConfigRef, now: 
  * history the agent sees, how many of those rows are successful sends, and when
  * the last collection ran, shown in the chat's own clock.
  */
-function contextLines(deps: BotCommandStatusDeps, ref: ChatConfigRef, chat: ChatConfigEntry): string[] {
+function contextLines(
+  deps: BotCommandStatusDeps,
+  ref: ChatConfigRef,
+  chat: ChatConfigEntry,
+  language: ChatLanguage,
+): string[] {
+  const messages = commandMessages(language);
   const rows =
     ref.hostChatId === null
       ? []
       : listConversationContexts(deps.store, { chat: { hostKind: ref.hostKind, hostChatId: ref.hostChatId } });
   if (rows.length === 0) {
-    return ['上下文：尚未建立'];
+    return [messages.contextNotEstablished];
   }
   const timezone = chat.timezone ?? deps.configStore.current().config.timezone;
   return rows.flatMap((row) => {
-    const topic = row.messageThreadId === 0n ? '' : ` #${row.messageThreadId.toString()}`;
+    const topicId = row.messageThreadId === 0n ? null : row.messageThreadId.toString();
     const header = deps.contexts.header(row.conversationId);
     const stats = header === undefined ? null : deps.contexts.stats(header);
-    const messages = stats?.messageCount ?? Number(row.messageCount);
+    const messagesCount = stats?.messageCount ?? Number(row.messageCount);
     const sends = stats?.retainedSends ?? 0;
     const collected =
-      stats?.lastGcAt == null ? '上次清理：尚未清理' : `上次清理：${localMinute(stats.lastGcAt, timezone)}`;
-    return [`上下文${topic}：保留 ${messages} 条消息（其中回复 ${sends} 条）`, collected];
+      stats?.lastGcAt == null
+        ? messages.lastCleanupNotYet
+        : messages.lastCleanupAt(localMinute(stats.lastGcAt, timezone));
+    return [messages.contextLine(topicId, messagesCount, sends), collected];
   });
 }
 
@@ -155,10 +171,12 @@ function participationLine(
   ref: ChatConfigRef,
   chatId: bigint | null,
   now: Date,
+  language: ChatLanguage,
 ): string | null {
   if (ref.hostChatId === null) {
     return null;
   }
+  const messages = commandMessages(language);
   const chat = deps.store.orm
     .select({ type: chats.type })
     .from(chats)
@@ -172,25 +190,25 @@ function participationLine(
     return null;
   }
   if (rule.explicitTrigger !== null) {
-    return explicitTriggerLine(rule.explicitTrigger);
+    return explicitTriggerLine(rule.explicitTrigger, messages);
   }
   // A keywords-only rule does not gate; reporting it as silent would be wrong.
   if (!rule.gated) {
     return null;
   }
   if (isWithinActiveWindows(rule, now)) {
-    return '互动: 活跃时段内';
+    return messages.participationActive;
   }
   const until = chatId === null ? null : chatAttentionUntil(deps.store.orm, chatId, now);
-  return until === null ? '互动: 静默（仅 @、Reply 或关键词触发）' : `互动: 注意力窗口至 ${until}`;
+  return until === null ? messages.participationSilent : messages.participationAttentionUntil(until);
 }
 
 /** What the explicit-only mode accepts, worded by the trigger kind and never by the host. */
-function explicitTriggerLine(trigger: ExplicitTrigger): string {
+function explicitTriggerLine(trigger: ExplicitTrigger, messages: ReturnType<typeof commandMessages>): string {
   switch (trigger) {
     case 'ask':
-      return '参与模式：仅 /ask 唤起';
+      return messages.participationAskOnly;
     case 'mention':
-      return '参与模式：仅 @Bot 唤起';
+      return messages.participationMentionOnly;
   }
 }

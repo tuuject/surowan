@@ -111,3 +111,27 @@ test('a supergroup Chat decision_gate override is hot, including on a negative i
   ]);
   expect(paths(diff.changes, 'restart')).toEqual([]);
 });
+
+test('a Chat language change is hot for Telegram chats and Discord channels', async () => {
+  const { active, file } = await loadBoth(
+    (config) => {
+      const chat = config.telegram.chats[0]!;
+      chat.language = 'zh-CN';
+      const discord = (config as { discord?: Record<string, unknown> }).discord;
+      if (discord !== undefined) {
+        discord.chats = [{ id: '1122334455667788990', language: 'zh-CN' }];
+      }
+    },
+    (config) => {
+      config.telegram.chats[0]!.language = 'en-US';
+      const discord = (config as { discord?: Record<string, unknown> }).discord;
+      if (discord !== undefined) {
+        discord.chats = [{ id: '1122334455667788990', language: 'ja' }];
+      }
+    },
+  );
+  const diff = diffConfig({ file: active.fileConfig, raw: active.config }, { file: file.fileConfig, raw: file.config });
+  expect(paths(diff.changes, 'hot')).toEqual(['telegram.chats[123456789].language']);
+  expect(paths(diff.changes, 'restart')).toEqual([]);
+  expect(diff.candidate.file.telegram?.chats[0]?.language).toBe('en-US');
+});

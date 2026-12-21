@@ -68,7 +68,17 @@ test('GET /chats lists one host at a time: Discord channels by string id, Telegr
   // A channel has no topics, proactive replies or entry gate: those fields are absent, not null.
   const [channel] = discord.items;
   expect(Object.keys(channel.saved).sort()).toEqual(
-    ['effective', 'group_memory', 'mcp', 'model', 'participation', 'provider', 'thinking_level', 'timezone'].sort(),
+    [
+      'effective',
+      'group_memory',
+      'language',
+      'mcp',
+      'model',
+      'participation',
+      'provider',
+      'thinking_level',
+      'timezone',
+    ].sort(),
   );
   expect(Object.keys(channel.active)).toEqual(Object.keys(channel.saved));
 

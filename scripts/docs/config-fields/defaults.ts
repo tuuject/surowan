@@ -1,4 +1,5 @@
 import { GROUP_MEMORY_DEFAULT_IDLE_MINUTES } from '../../../src/context/group-memory/index.ts';
+import { DEFAULT_CHAT_LANGUAGE } from '../../../src/platform/chat-language.ts';
 import {
   AGENT_DEFAULTS,
   BUCKET_TIMING_DEFAULTS,
@@ -90,6 +91,7 @@ export function runtimeDefaults(text: FieldsText): ReadonlyMap<string, RuntimeDe
     ['telegram.decision_gate.model', value(DECISION_GATE_DEFAULTS.model)],
     ['telegram.decision_gate.base_url', value(DECISION_GATE_DEFAULTS.base_url)],
     ['telegram.decision_gate.timeout_ms', value(DECISION_GATE_DEFAULTS.timeout_ms)],
+    ['telegram.chats[].language', value(DEFAULT_CHAT_LANGUAGE)],
     ['telegram.chats[].group_memory.idle_minutes', value(GROUP_MEMORY_DEFAULT_IDLE_MINUTES)],
     // Discord's section has its own constants and defaults only what it has: no gate, no proactive replies.
     ['discord.process_bot_messages', valueWithoutSection('discord', DISCORD_DEFAULTS.process_bot_messages)],
@@ -97,6 +99,7 @@ export function runtimeDefaults(text: FieldsText): ReadonlyMap<string, RuntimeDe
     ['discord.bucket_max_seconds', rule(text.bucketMaxDefault('discord'))],
     ['discord.bucket_bump_seconds', value(BUCKET_TIMING_DEFAULTS.bucket_bump_seconds)],
     ['discord.participation.attention_window_seconds', value(DEFAULT_ATTENTION_WINDOW_SECONDS)],
+    ['discord.chats[].language', value(DEFAULT_CHAT_LANGUAGE)],
     ['discord.chats[].group_memory.idle_minutes', value(GROUP_MEMORY_DEFAULT_IDLE_MINUTES)],
     ['retention.warning_read_days', value(WARNING_READ_RETENTION_DAYS)],
     ['models_dev.api_url', value(MODELS_DEV_URL)],

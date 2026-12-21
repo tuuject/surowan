@@ -14,6 +14,7 @@
  * debounce window itself is resolved in `config/resolve.ts`, because config
  * validation checks it per host before any policy exists.
  */
+import { type ChatLanguage, resolveChatLanguage } from './chat-language.ts';
 import { resolveChatConfig } from './config/index.ts';
 import type { RawConfig } from './config/index.ts';
 import { hostExecutionProfile, policyScopeChatId } from './host-profile.ts';
@@ -47,6 +48,8 @@ export interface InvocationPolicy {
   readonly timezone: string;
   /** Instructions the chat entry contributes, empty when it has none. */
   readonly instructions: string;
+  /** The Chat's language for replies, documentation and product knowledge. */
+  readonly language: ChatLanguage;
   /** The model gate key: host first, so equal ids never share a gate. */
   readonly gateKey: string;
 }
@@ -83,6 +86,7 @@ export function resolveInvocationPolicy(config: RawConfig, orm: Orm, scope: Invo
     agent: resolveAgentSettings(config, chat),
     timezone: chat?.timezone ?? config.timezone,
     instructions: chat?.instructions ?? '',
+    language: resolveChatLanguage(chat?.language),
     gateKey: invocationGateKey(
       scope.hostKind,
       policyScopeChatId(scope.hostKind, { hostChatId: scope.hostChatId, chatId: scope.chatId }),
