@@ -277,6 +277,25 @@ viewport in light and dark, to
 pass a comma-separated list after the output directory for others. `compare`
 puts each before/after pair side by side under `<output>/compare/`.
 
+## Local language comparisons
+
+A change to the language list or to the stored-language fallback is checked the
+same way, with `language-qa.mjs` taking the shots and `nav-qa.mjs compare`
+pairing them:
+
+```sh
+E2E_SEED_LOCALE=zh-CN pnpm run admin:dev:mock
+node apps/admin-next/docs-screenshots/language-qa.mjs before http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-language-qa
+# Restart the mock on the edited revision and use its newly printed backend port:
+node apps/admin-next/docs-screenshots/language-qa.mjs after http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-language-qa
+node apps/admin-next/docs-screenshots/nav-qa.mjs compare /tmp/surowan-language-qa
+```
+
+Each run photographs a light 1440 × 900 viewport: the header language menu open
+in every panel language (`language-menu.<locale>.png`) and the landing page of a
+browser whose stored `admin-language` is a retired language
+(`stored.de-DE.png`, `stored.ar.png`).
+
 ## Local trigger keyword comparisons and QA recordings
 
 The per-Chat keyword editor (the participation dialog) and the global
