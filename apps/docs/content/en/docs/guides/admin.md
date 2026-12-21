@@ -147,9 +147,7 @@ The details are kept for good: `retention.online_days` never removes them. The t
 
 ## 12. Panel languages and preferences
 
-The panel speaks English, 中文, Deutsch and العربية. The header's language menu lists each in its own name with a check on the current one; **Panel preferences** offers the same choice. Switching is immediate and needs no refresh; the choice is stored in this browser. Until you pick one, the browser language decides: `zh`, `de` and `ar` prefixes map to Chinese, German and Arabic, everything else to English.
-
-Arabic is a real right-to-left layout: navigation moves to the right and the page flips, while technical strings — model IDs, API keys, URLs, timestamps — stay left-to-right so what you copy equals what is stored.
+The panel speaks English and 中文. The header's language menu lists each in its own name with a check on the current one; **Panel preferences** offers the same choice. Switching is immediate and needs no refresh; the choice is stored in this browser. Until you pick one, the browser language decides: a `zh` prefix maps to Chinese, everything else to English. A browser that had German or Arabic selected before those two were retired now shows English.
 
 **Panel preferences** only affect this browser: theme and language, never the configuration file, and never another browser or administrator. Errors returned by the server are always shown as the server wrote them.
 

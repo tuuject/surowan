@@ -107,8 +107,8 @@ export function FactValue({
   return (
     <div className={cx(css({ minWidth: '0', overflowWrap: 'anywhere' }), own ? undefined : quiet)}>
       {keyed.map((line, index) => (
-        // Lines follow the table's direction; only their content is isolated, so an id in
-        // an Arabic page or Arabic free text in an English one keeps the column's alignment.
+        // Lines follow the table's direction; only their content is isolated, so right-to-left
+        // free text keeps the column's alignment.
         <p key={line.key} className={css({ margin: '0' }, fact.prose === true ? { whiteSpace: 'pre-wrap' } : {})}>
           {fact.tokens === true ? (
             <Tokens text={line.text} />

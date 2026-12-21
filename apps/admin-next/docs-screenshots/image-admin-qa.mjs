@@ -22,7 +22,7 @@ function loopbackOrigin(value) {
 }
 
 assert(phase === 'before' || phase === 'after', 'Choose before or after');
-assert(Object.hasOwn(resources, language), 'Choose zh-CN, en, de-DE or ar');
+assert(Object.hasOwn(resources, language), 'Choose zh-CN or en');
 const baseURL = loopbackOrigin(frontend);
 const fixtureURL = loopbackOrigin(backend);
 const { image, invocations } = resources[language].translation;

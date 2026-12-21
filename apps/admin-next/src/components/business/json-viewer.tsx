@@ -38,7 +38,7 @@ function isTree(value: unknown): value is object {
 }
 
 const BOX = css({
-  // Payloads are code: keys, ids and punctuation keep their LTR order in Arabic.
+  // Payloads are code: keys, ids and punctuation keep their LTR order around right-to-left values.
   direction: 'ltr',
   textAlign: 'start',
   maxHeight: '384px',

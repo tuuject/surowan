@@ -50,14 +50,8 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 // Business icons from Font Awesome Free Solid, rendered by Koi's Icon in currentColor like Koi's own. Koi's
 // built-ins (close, check, chevrons, search, plus, trash, upload, external, info / warning / error) are imported
 // from `@tuuject/koi-react/icons` directly; only what Koi doesn't ship lives here.
-/**
- * `mirrored` marks a glyph that points along the reading direction; Koi flips it
- * under `:dir(rtl)` (`.koi-mirror`), which is a `transform`. A control that also
- * turns the glyph (a disclosure chevron opening downward) therefore rotates with
- * the independent `rotate` property, which composes with that transform.
- */
-function icon(data: IconData, mirrored = false) {
-  return (props: BuiltinIconProps) => <Icon icon={data} mirrored={mirrored} {...props} />;
+function icon(data: IconData) {
+  return (props: BuiltinIconProps) => <Icon icon={data} {...props} />;
 }
 
 // Navigation groups.
@@ -70,21 +64,16 @@ export const TelegramIcon = icon(paperPlane);
 export const DiscordIcon = icon(headset);
 export const SettingsIcon = icon(gear);
 
-/**
- * A disclosure chevron: closed it points along the reading direction (right, mirrored to left under RTL),
- * open it points down in both. `rotate` (not `transform`) composes with the RTL mirror, which is a
- * transform; its sign flips too, because a mirrored chevron rotated +90° would point up.
- */
+/** A disclosure chevron: closed it points right, open it points down. */
 export const disclosureChevronClass = css({
   flexShrink: '0',
   transitionProperty: 'rotate',
   transitionDuration: 'token(durations.check)',
   transitionTimingFunction: 'token(easings.spring)',
   '[open] > summary > &': { rotate: '90deg' },
-  '[dir="rtl"] [open] > summary > &': { rotate: '-90deg' },
 });
 
-// Directional glyphs: Koi's own icons are already marked `mirrored`.
+// Directional glyphs.
 export const NextIcon = ChevronRightIcon;
 export const ForwardIcon = ArrowRightIcon;
 
@@ -99,8 +88,7 @@ export const GridViewIcon = icon(tableCellsLarge);
 export const SunIcon = icon(sun);
 export const MoonIcon = icon(moon);
 export const LanguageIcon = icon(language);
-// The bracket opens toward the door: it points the other way in RTL.
-export const LogoutIcon = icon(rightFromBracket, true);
+export const LogoutIcon = icon(rightFromBracket);
 
 // Actions.
 export const EditIcon = icon(pen);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { directionFor, LANGUAGE_KEY, resolveInitialLanguage } from './i18n.ts';
+import { LANGUAGE_KEY, resolveInitialLanguage } from './i18n.ts';
 
 /**
  * Initial language detection. The Playwright suite pins `en-US`, so a Chinese
@@ -37,36 +37,24 @@ describe('resolveInitialLanguage', () => {
     expect(resolveInitialLanguage()).toBe('en');
   });
 
-  test('a stored German or Arabic preference wins and keeps its own tag', () => {
+  test('a stored German or Arabic preference, no longer offered, falls back to English', () => {
+    setBrowserLanguage('zh-CN');
+
     stubStorage({ [LANGUAGE_KEY]: 'de-DE' });
-    expect(resolveInitialLanguage()).toBe('de-DE');
+    expect(resolveInitialLanguage()).toBe('en');
 
     stubStorage({ [LANGUAGE_KEY]: 'ar' });
-    expect(resolveInitialLanguage()).toBe('ar');
-
-    setBrowserLanguage('en-US');
-    expect(resolveInitialLanguage()).toBe('ar');
+    expect(resolveInitialLanguage()).toBe('en');
   });
 
-  test('a German or Arabic browser language selects that language', () => {
+  test('a German or Arabic browser language falls back to English', () => {
     stubStorage();
 
     setBrowserLanguage('de-DE');
-    expect(resolveInitialLanguage()).toBe('de-DE');
-    setBrowserLanguage('de-AT');
-    expect(resolveInitialLanguage()).toBe('de-DE');
+    expect(resolveInitialLanguage()).toBe('en');
 
     setBrowserLanguage('ar-EG');
-    expect(resolveInitialLanguage()).toBe('ar');
-    setBrowserLanguage('ar');
-    expect(resolveInitialLanguage()).toBe('ar');
-  });
-
-  test('only Arabic reads right to left', () => {
-    expect(directionFor('ar')).toBe('rtl');
-    expect(directionFor('en')).toBe('ltr');
-    expect(directionFor('zh-CN')).toBe('ltr');
-    expect(directionFor('de-DE')).toBe('ltr');
+    expect(resolveInitialLanguage()).toBe('en');
   });
 
   test('a Chinese browser language selects zh-CN', () => {

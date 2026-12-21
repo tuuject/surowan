@@ -19,7 +19,7 @@ import { chromium, expect } from '@playwright/test';
 
 const [phase, frontend, backend, output = join(tmpdir(), 'surowan-costs-qa'), language = 'zh-CN'] =
   process.argv.slice(2);
-const LANGUAGES = ['zh-CN', 'en', 'de-DE', 'ar'];
+const LANGUAGES = ['zh-CN', 'en'];
 
 function loopbackOrigin(value) {
   const url = new URL(value);

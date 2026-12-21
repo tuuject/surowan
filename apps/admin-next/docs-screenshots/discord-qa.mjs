@@ -225,6 +225,6 @@ if (phase === 'compare') {
 } else {
   assert(phase === 'before' || phase === 'after', 'Choose before, after or compare');
   const [frontend, backend, output = join(tmpdir(), 'surowan-discord-qa'), language = 'zh-CN'] = rest;
-  assert(Object.hasOwn(resources, language), 'Choose zh-CN, en, de-DE or ar');
+  assert(Object.hasOwn(resources, language), 'Choose zh-CN or en');
   await capture(phase, frontend, backend, resolve(output), language);
 }

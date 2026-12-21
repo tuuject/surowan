@@ -30,7 +30,7 @@
  *   dictionary-scope  the scope dropdown, including the Telegram chat with a Discord channel's digits
  *   pages-tour        the Discord pages one after another (run it per size / theme / language)
  *
- * `FLOW_LOCALE=en|de-DE|ar`, `FLOW_VIEWPORT=phone` (390x844) and `FLOW_THEME=dark` run the same flows
+ * `FLOW_LOCALE=en`, `FLOW_VIEWPORT=phone` (390x844) and `FLOW_THEME=dark` run the same flows
  * in another language, size or theme; their files carry the choice as a suffix (`pages-tour.en.phone.dark.webm`).
  *
  * Files go to `<output>/flows/<flow>.webm` and `<output>/flows/<flow>.<step>.png`. The script only

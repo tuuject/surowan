@@ -2,18 +2,17 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import i18next from '../lib/i18n.ts';
-import { ar, deDE, en, zhCN } from './resources.ts';
+import { en, zhCN } from './resources.ts';
 
 /**
- * Catalog integrity. English is the source; `tsc` already rejects a missing or
- * extra key (the `Catalog`/`CompleteCatalog` annotations), so what remains is
- * what types cannot see:
+ * Catalog integrity. English is the source; `tsc` already rejects a missing
+ * key (`typeof en` and the `Catalog` annotation), so what remains is what types
+ * cannot see:
  *
+ * - an extra key the translation carries but English dropped,
  * - an interpolated `{{variable}}` that a translation dropped or renamed
  *   (the sentence would render with a literal placeholder, or silently lose
  *   the value),
- * - a plural base that a language needs but doesn't provide — Arabic uses all
- *   six CLDR categories, so `_other` alone renders "3 records" as "1 record",
  * - and i18next actually picking a translated form instead of falling back to
  *   the raw key when a `count` is passed.
  */
@@ -74,11 +73,7 @@ function families(catalog: Catalog): Map<string, Family> {
 
 const LOCALES: ReadonlyArray<{ readonly language: string; readonly catalog: Catalog }> = [
   { language: 'zh-CN', catalog: zhCN },
-  { language: 'de-DE', catalog: deDE },
-  { language: 'ar', catalog: ar },
 ];
-
-const ARABIC_CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'] as const;
 
 const enFamilies = families(en as Catalog);
 const enPluralBases = [...enFamilies].filter(([, family]) =>
@@ -87,31 +82,14 @@ const enPluralBases = [...enFamilies].filter(([, family]) =>
 
 /**
  * Keys English leaves unsuffixed but passes a numeric `count` (`'{{count}} model
- * call(s)'`). English renders the one string for every count; Arabic needs the
- * six CLDR forms, so these bases are checked exactly like the `_one`/`_other`
- * families.
+ * call(s)'`). They render one string for every count, so the render test below
+ * checks them alongside the `_one`/`_other` families.
  */
 const enCountBases = [...enFamilies].filter(
   ([, family]) =>
     ![...family.variants.keys()].some((path) => PLURAL_SUFFIX.test(path)) &&
     [...family.variants.values()].some((text) => /\{\{\s*count\s*\}\}/.test(text)),
 );
-
-/**
- * Bases whose caller picks between two keys by hand instead of passing a count
- * to i18next (`count === 1 ? oneModel : manyModels`). Arabic phrases these as a
- * label plus the number ("النماذج: {{count}}"), which is correct for 0, 1, 2, 3,
- * 11 and 100 alike, so they need no CLDR variants; the render test below still
- * checks that the neutral string is what comes out for every count.
- */
-const MANUAL_PAIR_KEYS = new Set([
-  'models.models.page.oneModel',
-  'models.models.page.manyModels',
-  'models.models.restart.onePending',
-  'models.models.restart.manyPending',
-  'models.models.picker.addOne',
-  'models.models.picker.addMany',
-]);
 
 /**
  * Source scans. Both catch mistakes the catalogs cannot: a key that uses markup
@@ -142,7 +120,7 @@ const SOURCES = sourceFiles().map((path) => ({ path: path.slice(SRC.length + 1),
 /** Tagged keys are rendered through `Trans`; `t()` would print the tag literally. */
 test('a key with markup is never rendered through t()', () => {
   const tagged = new Set<string>();
-  for (const catalog of [en, zhCN, deDE, ar] as Catalog[]) {
+  for (const catalog of [en, zhCN] as Catalog[]) {
     for (const [base, family] of families(catalog)) {
       if ([...family.variants.values()].some((text) => TAGGED.test(text))) {
         tagged.add(base);
@@ -255,24 +233,6 @@ describe('catalog integrity', () => {
       for (const tag of targetTags) {
         if (!sourceTags.has(tag)) {
           problems.push(`${base}: unexpected <${tag}>`);
-        }
-      }
-    }
-    expect(problems).toEqual([]);
-  });
-
-  test('Arabic provides all six CLDR categories for every plural and count base', () => {
-    const arabic = families(ar as Catalog);
-    const problems: string[] = [];
-    for (const [base] of [...enPluralBases, ...enCountBases]) {
-      if (MANUAL_PAIR_KEYS.has(base)) {
-        continue;
-      }
-      const variants = arabic.get(base)?.variants.keys() ?? [];
-      const categories = new Set([...variants].map((path) => path.slice(base.length + 1)));
-      for (const category of ARABIC_CATEGORIES) {
-        if (!categories.has(category)) {
-          problems.push(`${base}: missing _${category}`);
         }
       }
     }

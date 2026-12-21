@@ -7,7 +7,6 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import { Textarea } from '@tuuject/koi-react/textarea';
 import { type KeyboardEvent, type ReactElement, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useTextDirection } from '@/components/app-direction';
 import { SendIcon } from '@/components/icons';
 import { playgroundAssetUrl, type PlaygroundParticipant } from '@/lib/api/playground.ts';
 import { SUPPORTED_IMAGE_TYPES } from './shared.tsx';
@@ -69,7 +68,6 @@ export function Composer({
   onDiscardUnresolved,
 }: ComposerProps): ReactElement {
   const { t } = useTranslation();
-  const direction = useTextDirection();
   const fileInputId = useId();
   const sender = members.find((member) => member.id === senderId) ?? members[0];
   const canSend = !submitting && !uploading && !sendBlocked && sender !== undefined;
@@ -259,7 +257,7 @@ export function Composer({
         readOnly={locked}
         aria-label={t('playground.composer.message')}
         placeholder={t('playground.composer.placeholder', { name: sender.name })}
-        dir={draft.length === 0 ? direction : 'auto'}
+        dir={draft.length === 0 ? 'ltr' : 'auto'}
         className={css({
           minHeight: 'control-md',
           maxHeight: '136px',

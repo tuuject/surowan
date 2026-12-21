@@ -261,8 +261,7 @@ test.describe('Costs breakdown at phone width', () => {
 });
 
 test.describe('Costs breakdown at the 480px container boundary', () => {
-  test('German headers and seven-digit totals keep the cost column visible without scrolling', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('admin-language', 'de-DE'));
+  test('seven-digit totals keep the cost column visible without scrolling', async ({ page }) => {
     await page.route(
       (url) => url.pathname === '/api/costs/summary',
       async (route) => {

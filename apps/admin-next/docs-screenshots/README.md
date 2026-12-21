@@ -164,7 +164,7 @@ asset tabs, generation history and task details at 1440 × 1000 and 390 × 844 i
 light and dark. The after run also captures both grids and prompt editing.
 Files go to `<output>/before/` or `<output>/after/` (default output is
 `surowan-image-qa` in the system temp directory). Optionally pass a UI locale
-(e.g. `ar`) and a Koi palette (e.g. `rose`) after the output directory.
+(e.g. `en`) and a Koi palette (e.g. `rose`) after the output directory.
 Set `IMAGE_QA_FORCE_PREVIEW_FAILURE=1` on an after run to fail one fixture
 thumbnail and capture the original-image fallback. Use a separate output
 directory if keeping both runs.
@@ -192,7 +192,7 @@ drawers, at 1440 × 1000 and 390 × 844 in light and dark. Files go to
 temp directory). `record` creates a fresh room, then drives adding a member,
 sending two messages, releasing, waiting for the reply, opening its run, jumping
 to the message and replying to it; it writes `playground-flow.webm` under
-`<output>/record/`. Optionally pass a UI locale (e.g. `ar`) and a Koi palette
+`<output>/record/`. Optionally pass a UI locale (e.g. `en`) and a Koi palette
 (e.g. `rose`) after the output directory; the script only talks to the two
 loopback origins and never touches the checkout.
 
@@ -276,6 +276,25 @@ viewport in light and dark, to
 `surowan-nav-qa` in the system temp directory). Locales default to `zh-CN,en`;
 pass a comma-separated list after the output directory for others. `compare`
 puts each before/after pair side by side under `<output>/compare/`.
+
+## Local language comparisons
+
+A change to the language list or to the stored-language fallback is checked the
+same way, with `language-qa.mjs` taking the shots and `nav-qa.mjs compare`
+pairing them:
+
+```sh
+E2E_SEED_LOCALE=zh-CN pnpm run admin:dev:mock
+node apps/admin-next/docs-screenshots/language-qa.mjs before http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-language-qa
+# Restart the mock on the edited revision and use its newly printed backend port:
+node apps/admin-next/docs-screenshots/language-qa.mjs after http://127.0.0.1:5273 http://127.0.0.1:PORT /tmp/surowan-language-qa
+node apps/admin-next/docs-screenshots/nav-qa.mjs compare /tmp/surowan-language-qa
+```
+
+Each run photographs a light 1440 × 900 viewport: the header language menu open
+in every panel language (`language-menu.<locale>.png`) and the landing page of a
+browser whose stored `admin-language` is a retired language
+(`stored.de-DE.png`, `stored.ar.png`).
 
 ## Local trigger keyword comparisons and QA recordings
 
