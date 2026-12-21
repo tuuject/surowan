@@ -1,3 +1,4 @@
+import type { ChatLanguage } from '../chat-language.ts';
 import type { ChatHost } from '../host.ts';
 import { call, writeHeaders } from './core.ts';
 import type { AbortRunningOption, ModelApplySummary, ThinkingLevel } from './models.ts';
@@ -96,6 +97,8 @@ export type ProactiveReplyWrite =
 /** What a Chat create or update writes. A Discord channel has no Topics, so it sends no `topic_ids`. */
 export interface ChatSettings {
   readonly topic_ids?: readonly string[] | null;
+  /** `null` removes the override and returns the Chat to the default language. */
+  readonly language?: ChatLanguage | null;
   readonly provider: string | null;
   readonly model: string | null;
   readonly thinking_level: ThinkingLevel | null;
@@ -108,6 +111,7 @@ export interface ChatSettings {
  */
 export interface ChatSettingsView {
   readonly topic_ids?: readonly string[] | null;
+  readonly language: ChatLanguage | null;
   readonly provider: string | null;
   readonly model: string | null;
   readonly thinking_level: ThinkingLevel | null;

@@ -191,7 +191,7 @@ export function ChatIdentity({
       ? t('pages.chats.allTopics')
       : t('pages.chats.topicsLimited', { ids: value.topic_ids.join(facts.separator) });
   return (
-    <div className={css({ minWidth: '0' })}>
+    <div data-chat-id={row.id} className={css({ minWidth: '0' })}>
       <p className={cx(css({ margin: '0', overflowWrap: 'anywhere' }), row.title === null ? quiet : undefined)}>
         <ChatLabel chat={{ host_kind: row.host_kind, title: row.title }} fallback={t('pages.chats.unknownChat')} />
       </p>
@@ -386,6 +386,7 @@ export function ChatActions({
         onClick={() => handlers.onEdit(row)}
         label={t('common.edit')}
         icon={<EditIcon />}
+        data-testid="chat-edit"
       />
       <ChatRowMenu
         row={row}
