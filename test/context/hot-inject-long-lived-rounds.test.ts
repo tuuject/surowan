@@ -68,8 +68,13 @@ describe('long-lived invocation', () => {
       fixtureSetup.ingestion.ingest(update(1, 10, 'hello'), new Date());
       scheduler.wake();
       await finishedSignal;
-      // Let the scheduler's terminal-state transaction land before asserting.
-      await sleep(50);
+      // The scheduler's terminal-state transaction lands after `run` returns, so
+      // wait for the buckets to reach it instead of sleeping a fixed 50 ms that
+      // a busy worker could stretch past the assertions below.
+      await until(() => {
+        const rows = fixtureSetup.store.db.prepare<[], { state: string }>('SELECT state FROM buckets').all();
+        return rows.length === 2 && rows.every((row) => row.state === 'completed');
+      }, 'the scheduler terminal state');
 
       // The batch stayed out of the run for the whole round, then joined it once
       // the agent was free again: exactly one invocation, one batch per round.
@@ -179,7 +184,9 @@ describe('long-lived invocation', () => {
       fixtureSetup.ingestion.ingest(update(1, 10, 'hello'), new Date());
       scheduler.wake();
       await finishedSignal;
-      await sleep(50);
+      // The 25 ms poll inside the scheduler callback records the injection
+      // timestamp; wait for it instead of a fixed 50 ms.
+      await until(() => injectedAt > 0, 'the injection timestamp');
 
       // The window restarted at the round end, so the batch waited out a full
       // window from there: without the round-end anchor it would have been
@@ -279,7 +286,7 @@ describe('long-lived invocation', () => {
       fixtureSetup.ingestion.ingest(update(1, 10, 'hello'), new Date());
       scheduler.wake();
       await finishedSignal;
-      await sleep(50);
+      await until(() => injectedAt > 0, 'the injection timestamp');
 
       expect(openedWith).toBe(3n);
       expect(roundEnd).toBeGreaterThan(0);
