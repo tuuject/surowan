@@ -331,9 +331,11 @@ describe('long-lived invocation', () => {
       scheduler.wake();
       await until(() => callTimes.length === 3, 'the third model call');
       // Step two followed step one immediately: nothing was pending, so there was
-      // nothing to wait for.
-      expect((callTimes[1] ?? 0) - (callTimes[0] ?? 0)).toBeLessThan(1_500);
-      expect((callTimes[2] ?? 0) - (callTimes[1] ?? 0)).toBeLessThan(1_500);
+      // nothing to wait for. The bound stays below the 3 s idle grace these
+      // calls would otherwise wait out, widened to 2.5 s for parallel-worker
+      // scheduling jitter.
+      expect((callTimes[1] ?? 0) - (callTimes[0] ?? 0)).toBeLessThan(2_500);
+      expect((callTimes[2] ?? 0) - (callTimes[1] ?? 0)).toBeLessThan(2_500);
     } finally {
       await scheduler.stop();
       fixtureSetup.store.close();

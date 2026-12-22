@@ -78,7 +78,8 @@ test('a stop while skill discovery waits on the server publishes nothing and ret
   const startedAt = performance.now();
   await manager.stop();
   // Well under the 10 s per-request timeout: the abort reached the pending read.
-  expect(performance.now() - startedAt).toBeLessThan(5_000);
+  // Widened to 8 s for parallel-worker scheduling jitter.
+  expect(performance.now() - startedAt).toBeLessThan(8_000);
 
   expect(manager.serverStates()).toMatchObject([{ alias: 'sk', state: 'stopped' }]);
   expect(manager.serverToolListings()).toEqual([

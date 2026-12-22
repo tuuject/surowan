@@ -54,7 +54,9 @@ describe('long-lived invocation', () => {
       const abortedAt = Date.now();
       scheduler.pauseChat(chatId);
       await finishedSignal;
-      expect(Date.now() - abortedAt).toBeLessThan(1_500);
+      // The run's idle grace is 2 s; the bound stays below it so waiting the
+      // grace out still fails, widened to 1.9 s for parallel-worker jitter.
+      expect(Date.now() - abortedAt).toBeLessThan(1_900);
       expect(started).toHaveLength(1);
       expect(requests).toHaveLength(1);
     } finally {

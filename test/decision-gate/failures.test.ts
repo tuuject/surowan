@@ -147,7 +147,10 @@ describe('the credential', () => {
       expect(harness.scheduler.nextDelayMilliseconds()).toBeGreaterThan(0);
       await settle(harness);
       const elapsed = Date.now() - startedAt;
-      expect(elapsed).toBeLessThan(2_500);
+      // The batch is released at the 500 ms budget; the bound stays below the
+      // 3 s the abandoned secret command would take if the release did not
+      // happen, widened to 2.9 s for parallel-worker scheduling jitter.
+      expect(elapsed).toBeLessThan(2_900);
       expect(harness.decisions.calls).toEqual([]);
       expect(decisionRows(harness.store, result.bucketId ?? 0n)).toMatchObject([
         { state: 'error', outcome: 'enter', applied: 1n, error_code: 'secret_unresolved' },

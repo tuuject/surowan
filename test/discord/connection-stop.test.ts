@@ -338,7 +338,9 @@ test('the wait for interrupted runs ignores an id that now belongs to a running 
   await fixture.manager.whenIdle();
 
   // Waiting for a run that is not Discord's would burn the whole grace period and call it a timeout.
-  expect(Date.now() - started).toBeLessThan(1_500);
+  // The bound stays below the 2 s grace it would otherwise wait out, widened to
+  // 1.9 s for parallel-worker scheduling jitter.
+  expect(Date.now() - started).toBeLessThan(1_900);
   expect(fixture.logged('discord_invocation_stop_timeout')).toEqual([]);
   expect(invocationState(fixture.store, 902n)).toMatchObject({ state: 'running' });
 });

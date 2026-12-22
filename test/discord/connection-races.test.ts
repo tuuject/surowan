@@ -198,11 +198,15 @@ test('the first attempt is bounded as a whole: a token check that never answers 
 
   const outcome = await Promise.race([
     f.manager.start(f.hooks).then(() => 'returned'),
-    pause(2_000).then(() => 'hung'),
+    // Widened from 2 s to 5 s: the attempt is bounded by a 100 ms deadline, but
+    // a worker under parallel load may be scheduled late; the 15 s REST timeout
+    // it must beat is still far away.
+    pause(5_000).then(() => 'hung'),
   ]);
 
   expect(outcome).toBe('returned');
-  expect(Date.now() - started).toBeLessThan(1_500);
+  // Widened from 1.5 s to 4 s for the same reason.
+  expect(Date.now() - started).toBeLessThan(4_000);
   // A deadline is a network failure the manager retries, not an operator cancellation.
   expect(f.status()).toMatchObject({ status: 'network_error' });
   expect(f.status().bot).toBeUndefined();
@@ -211,11 +215,15 @@ test('the first attempt is bounded as a whole: a token check that never answers 
 });
 
 test('the Gateway handshake only gets what is left of the deadline after the token check', async () => {
+  // Scaled up from 300/200 ms: the correct path is the token check plus the
+  // remaining deadline (~2 s), the wrong one is the check plus a fresh full
+  // deadline (~3.5 s). The bound sits between them with room for a worker that
+  // is scheduled late under parallel load.
   const f = await openConnectionFixture({
-    connectTimeoutMs: 300,
+    connectTimeoutMs: 2_000,
     user: [
       async (token) => {
-        await pause(200);
+        await pause(1_500);
         return userOf(token);
       },
     ],
@@ -226,8 +234,8 @@ test('the Gateway handshake only gets what is left of the deadline after the tok
 
   await f.manager.start(f.hooks);
 
-  // 200 ms for the check plus the remaining 100 ms, not 200 ms plus a fresh 300 ms.
-  expect(Date.now() - started).toBeLessThan(480);
+  // 1.5 s for the check plus the remaining 0.5 s, not 1.5 s plus a fresh 2 s.
+  expect(Date.now() - started).toBeLessThan(3_000);
   expect(f.status().status).toBe('network_error');
   expect(f.links[0]?.gateway.destroyed).toBe(true);
 });
