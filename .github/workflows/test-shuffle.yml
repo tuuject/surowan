@@ -62,4 +62,7 @@ jobs:
 
       - name: Record the seed
         if: always()
-        run: echo "shuffle seed: ${{ github.run_number }}" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          SHUFFLE_SEED: ${{ github.run_number }}
+        run: |
+          echo "shuffle seed: $SHUFFLE_SEED" >> "$GITHUB_STEP_SUMMARY"
