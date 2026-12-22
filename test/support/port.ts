@@ -31,22 +31,43 @@ export async function reservePort(): Promise<number> {
   return port;
 }
 
-/** True when `error` is the bind failure another process taking the port causes. */
-export function isPortTaken(error: unknown): boolean {
+/** True when `error` is the failure to bind `port`.
+ *
+ * A structured `EADDRINUSE` on the error or its causes wins: in-process `serve`
+ * rethrows the bind error as `cause`, so the code and the port it names are
+ * available. A child process only hands us its output text, so there Node's own
+ * `listen EADDRINUSE` diagnostic is accepted only when it names this attempt's
+ * port — a log line that merely mentions the word is not a collision.
+ */
+export function isPortTaken(error: unknown, port: number): boolean {
+  for (let current = error; current instanceof Error; current = (current as Error).cause) {
+    const candidate = current as NodeJS.ErrnoException & { readonly port?: unknown };
+    if (candidate.code !== 'EADDRINUSE') {
+      continue;
+    }
+    if (candidate.port === undefined || Number(candidate.port) === port) {
+      return true;
+    }
+  }
   const message = error instanceof Error ? error.message : String(error);
-  return /EADDRINUSE|address already in use/i.test(message);
+  return /\blisten EADDRINUSE\b/.test(message) && new RegExp(`:${port}\\b`).test(message);
 }
 
 /**
  * Runs `attempt` with a reserved port, retrying once with a fresh port if the
- * port was taken between reserving it and the server binding. Any other error
- * propagates, so a genuine startup failure is never hidden by the retry.
+ * port was taken between reserving it and the server binding. Only that bind
+ * failure is retried: any other error propagates, so a genuine startup failure
+ * is never hidden by the retry.
  */
 export async function withPortRetry<T>(attempt: (port: number) => Promise<T>): Promise<T> {
+  // The first reservation is not retried: `listen(0)` itself reports EADDRINUSE
+  // when the ephemeral range is exhausted, and the server under test has not
+  // bound anything yet, so retrying it would only mask that.
+  const first = await reservePort();
   try {
-    return await attempt(await reservePort());
+    return await attempt(first);
   } catch (error) {
-    if (!isPortTaken(error)) {
+    if (!isPortTaken(error, first)) {
       throw error;
     }
     return await attempt(await reservePort());

@@ -7,9 +7,9 @@
  * the one pattern that races another worker for the same number: bind an
  * ephemeral port, release it, then hand the number to a server that binds it
  * later. `test/support/port.ts` is the single place that does this, and its
- * `withPortRetry` retries the one failure that collision causes. A second
- * `freePort`-style helper duplicates the window without the retry, so it fails
- * here.
+ * `withPortRetry` retries the one failure that collision causes (its behaviour
+ * is covered by `test/support/port.test.ts`). A second `freePort`-style helper
+ * duplicates the window without the retry, so it fails here.
  */
 import { expect, test } from 'vitest';
 import { findLines, formatHits, listFiles, readRepoFile } from './shared.ts';
@@ -42,11 +42,4 @@ test('a port-probing helper lives only in test/support/port.ts', () => {
     );
   });
   expect(reserving, 'bind, release and return a port only through test/support/port.ts').toEqual([]);
-});
-
-test('the shared helper reserves with listen(0) and retries only the bind collision', () => {
-  const source = readRepoFile('test/support/port.ts');
-  expect(source, 'the port comes from the OS, not from a guess').toContain('listen(0');
-  expect(source, 'only EADDRINUSE is retried').toMatch(/isPortTaken/);
-  expect(source, 'the retry lives in one place').toMatch(/withPortRetry/);
 });
