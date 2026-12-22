@@ -2,8 +2,19 @@ name: Test shuffle
 
 # File-level parallelism makes the order files run in non-deterministic, so a
 # state leak between two files can hide for weeks. This weekly run shuffles the
-# file order with a fresh seed (the run number) and records the seed, so a
-# failure can be replayed with the same order.
+# file order with a fresh seed (the run number) and records the seed.
+#
+# It runs with a single worker on purpose. `shared` keeps `isolate: false`, so
+# two files share a module registry only when they land in the same worker; with
+# several workers that depends on which worker frees up first, and the same seed
+# would not reproduce a leak. With one worker every shared file runs in the
+# shuffled order in one registry, so a failure replays locally with:
+#
+#   pnpm test --sequence.shuffle --sequence.seed=<run_number> --maxWorkers=1
+#
+# CPU contention under real parallelism is covered by every PR's verify job, so
+# this job does not measure it. It therefore takes the serial wall time (15-17.5
+# minutes on CI).
 on:
   schedule:
     # Mondays 06:00 UTC.
@@ -23,7 +34,8 @@ jobs:
   shuffle:
     if: github.repository == 'tuuject/surowan'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # One worker: the serial wall time plus install.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -46,7 +58,7 @@ jobs:
           SHUFFLE_SEED: ${{ github.run_number }}
         run: |
           echo "shuffle seed: $SHUFFLE_SEED"
-          pnpm test --sequence.shuffle --sequence.seed="$SHUFFLE_SEED"
+          pnpm test --sequence.shuffle --sequence.seed="$SHUFFLE_SEED" --maxWorkers=1
 
       - name: Record the seed
         if: always()
