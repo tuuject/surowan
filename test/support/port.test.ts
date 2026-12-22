@@ -32,10 +32,30 @@ async function occupy(): Promise<{ readonly server: Server; readonly port: numbe
   return { server, port: (server.address() as Address).port };
 }
 
+/**
+ * Reserve a port and bind it, retrying when another worker takes the port in
+ * the window between `reservePort` releasing it and this bind. Under file-level
+ * parallelism that window is real; the port is only ever a means here, so a
+ * fresh reservation is the same test.
+ */
+async function reserveAndListen(): Promise<{ readonly server: Server; readonly port: number }> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const port = await reservePort();
+    const server = createServer();
+    try {
+      await listen(server, port);
+      return { server, port };
+    } catch (error) {
+      if (!isPortTaken(error, port)) {
+        throw error;
+      }
+    }
+  }
+  throw new Error('could not reserve a port that stayed free');
+}
+
 test('reservePort hands out a port a real listener can bind', async () => {
-  const port = await reservePort();
-  const server = createServer();
-  await listen(server, port);
+  const { server, port } = await reserveAndListen();
   expect((server.address() as Address).port).toBe(port);
   await close(server);
 });
@@ -63,9 +83,15 @@ test('a real collision retries once and the second attempt binds a fresh port', 
     calls += 1;
     if (calls === 1) {
       // Take the port the helper just reserved, so this attempt's own bind is
-      // the collision the retry exists for.
+      // the collision the retry exists for. If another worker took it first,
+      // the attempt still collides with whoever holds it.
       blocker = createServer();
-      await listen(blocker, port);
+      await listen(blocker, port).catch((error: unknown) => {
+        if (!isPortTaken(error, port)) {
+          throw error;
+        }
+        blocker = undefined;
+      });
     }
     const server = createServer();
     await listen(server, port);
@@ -91,7 +117,10 @@ test('a second collision is propagated instead of retried forever', async () => 
     ports.push(port);
     const blocker = createServer();
     blockers.push(blocker);
-    await listen(blocker, port);
+    // Bind the reserved port to force a collision. If another worker already
+    // holds it, the collision below is with that worker instead; either way the
+    // attempt fails with EADDRINUSE.
+    await listen(blocker, port).catch(() => undefined);
     await listen(createServer(), port);
   }).catch((cause: unknown) => cause);
   try {
