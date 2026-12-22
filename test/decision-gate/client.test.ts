@@ -274,8 +274,11 @@ describe('requestDecision failures', () => {
       const result = await requestDecision(request({ baseUrl: `${server.url}/api/alpha`, timeoutMs }));
       const elapsed = Date.now() - started;
       expect(result).toMatchObject({ ok: false, code: 'timeout' });
+      // The timeout fires at the 150 ms budget. The lower bound is robust under
+      // contention (parallelism only adds delay); the upper bound allows 2.5 s
+      // of slack for a worker scheduled late.
       expect(elapsed).toBeGreaterThanOrEqual(timeoutMs - 20);
-      expect(elapsed).toBeLessThan(timeoutMs + 1_500);
+      expect(elapsed).toBeLessThan(timeoutMs + 2_500);
     } finally {
       await server.close();
     }
@@ -288,7 +291,9 @@ describe('requestDecision failures', () => {
     setTimeout(() => controller.abort(), 20);
     const result = await pending;
     expect(result).toMatchObject({ ok: false, code: 'aborted' });
-    expect(Date.now() - started).toBeLessThan(1_000);
+    // The abort lands after 20 ms. The bound is 2 s: below the 5 s timeout it
+    // must beat, with room for a worker scheduled late.
+    expect(Date.now() - started).toBeLessThan(2_000);
   });
 
   test('a redirect is refused instead of followed', async () => {

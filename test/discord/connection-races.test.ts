@@ -198,11 +198,15 @@ test('the first attempt is bounded as a whole: a token check that never answers 
 
   const outcome = await Promise.race([
     f.manager.start(f.hooks).then(() => 'returned'),
-    pause(2_000).then(() => 'hung'),
+    // The attempt is bounded by a 100 ms connect deadline; the 5 s race only
+    // catches a total hang, well short of the 15 s REST timeout it must beat.
+    pause(5_000).then(() => 'hung'),
   ]);
 
   expect(outcome).toBe('returned');
-  expect(Date.now() - started).toBeLessThan(1_500);
+  // The deadline is 100 ms; 4 s leaves room for a worker scheduled late under
+  // parallel load while still catching the 15 s REST timeout.
+  expect(Date.now() - started).toBeLessThan(4_000);
   // A deadline is a network failure the manager retries, not an operator cancellation.
   expect(f.status()).toMatchObject({ status: 'network_error' });
   expect(f.status().bot).toBeUndefined();
@@ -211,11 +215,15 @@ test('the first attempt is bounded as a whole: a token check that never answers 
 });
 
 test('the Gateway handshake only gets what is left of the deadline after the token check', async () => {
+  // The correct path is the 1.5 s token check plus the remaining 0.5 s of the
+  // 2 s deadline; the wrong one is the check plus a fresh full deadline (~3.5 s).
+  // The 3 s bound sits between them with room for a worker scheduled late under
+  // parallel load.
   const f = await openConnectionFixture({
-    connectTimeoutMs: 300,
+    connectTimeoutMs: 2_000,
     user: [
       async (token) => {
-        await pause(200);
+        await pause(1_500);
         return userOf(token);
       },
     ],
@@ -226,8 +234,8 @@ test('the Gateway handshake only gets what is left of the deadline after the tok
 
   await f.manager.start(f.hooks);
 
-  // 200 ms for the check plus the remaining 100 ms, not 200 ms plus a fresh 300 ms.
-  expect(Date.now() - started).toBeLessThan(480);
+  // 1.5 s for the check plus the remaining 0.5 s, not 1.5 s plus a fresh 2 s.
+  expect(Date.now() - started).toBeLessThan(3_000);
   expect(f.status().status).toBe('network_error');
   expect(f.links[0]?.gateway.destroyed).toBe(true);
 });

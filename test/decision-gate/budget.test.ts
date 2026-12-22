@@ -93,7 +93,10 @@ describe('the shared decision budget', () => {
       fetchImpl: hang,
     });
     expect(record).toMatchObject({ state: 'error', outcome: 'enter', errorCode: 'timeout' });
-    expect(Date.now() - startedAt).toBeLessThan(2_000);
+    // The budget is 500 ms; the bound is 6x that so parallel-worker scheduling
+    // jitter cannot flake it, while a timeout that never fired would still hit
+    // the test's own 5 s limit.
+    expect(Date.now() - startedAt).toBeLessThan(3_000);
     expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
   });
 

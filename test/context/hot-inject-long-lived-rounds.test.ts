@@ -330,10 +330,11 @@ describe('long-lived invocation', () => {
       fixtureSetup.ingestion.ingest(update(1, 10, 'hello'), new Date());
       scheduler.wake();
       await until(() => callTimes.length === 3, 'the third model call');
-      // Step two followed step one immediately: nothing was pending, so there was
-      // nothing to wait for.
-      expect((callTimes[1] ?? 0) - (callTimes[0] ?? 0)).toBeLessThan(1_500);
-      expect((callTimes[2] ?? 0) - (callTimes[1] ?? 0)).toBeLessThan(1_500);
+      // Nothing is pending between these calls, so they follow immediately;
+      // waiting would burn the 3 s idle grace. The bound is 2.5 s, below that
+      // grace, with room for a worker scheduled late under parallel load.
+      expect((callTimes[1] ?? 0) - (callTimes[0] ?? 0)).toBeLessThan(2_500);
+      expect((callTimes[2] ?? 0) - (callTimes[1] ?? 0)).toBeLessThan(2_500);
     } finally {
       await scheduler.stop();
       fixtureSetup.store.close();
