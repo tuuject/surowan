@@ -208,7 +208,7 @@ importers:
         version: 1.1.0(@aws-sdk/credential-provider-node@3.972.83)(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.7.3)(undici@6.29.1)(ws@8.21.3)(zod@4.6.7)
       '@hono/node-server':
         specifier: ^2.1.11
-        version: 2.1.13(hono@4.13.23)
+        version: 2.1.13(hono@4.13.27)
       '@inquirer/prompts':
         specifier: ^8.7.3
         version: 8.7.3(@types/node@26.6.12)
@@ -250,7 +250,7 @@ importers:
         version: 1.46.0
       hono:
         specifier: ^4.13.23
-        version: 4.13.23
+        version: 4.13.27
       jsonc-parser:
         specifier: ^3.3.1
         version: 3.3.1
@@ -369,7 +369,7 @@ importers:
     devDependencies:
       '@hono/node-server':
         specifier: ^2.1.11
-        version: 2.1.13(hono@4.13.23)
+        version: 2.1.13(hono@4.13.27)
       '@pandacss/dev':
         specifier: ~2.1.2
         version: 2.1.2(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(postcss@8.5.32)
@@ -477,7 +477,7 @@ importers:
         version: 1.1.0(@aws-sdk/credential-provider-node@3.972.83)(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(@smithy/signature-v4@5.7.3)(undici@6.29.1)(ws@8.21.3)(zod@4.6.7)
       '@hono/node-server':
         specifier: ^2.1.11
-        version: 2.1.13(hono@4.13.23)
+        version: 2.1.13(hono@4.13.27)
       '@inquirer/prompts':
         specifier: ^8.7.3
         version: 8.7.3(@types/node@26.6.12)
@@ -513,7 +513,7 @@ importers:
         version: 1.46.0
       hono:
         specifier: ^4.13.23
-        version: 4.13.23
+        version: 4.13.27
       jsonc-parser:
         specifier: ^3.3.1
         version: 3.3.1
@@ -3575,8 +3575,8 @@ packages:
   hastscript@9.0.1:
     resolution: {integrity: sha512-g7df9rMFX/SPi34tyGCyUBREQoKkapwdY/T04Qn9TDWfHhAYt4/I0gMVirzK5wEzeUqIjEB+LXC/ypb7Aqno5w==}
 
-  hono@4.13.23:
-    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+  hono@4.13.27:
+    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.1.2:
@@ -5674,9 +5674,9 @@ snapshots:
 
   '@hexagon/base64@1.1.28': {}
 
-  '@hono/node-server@2.1.13(hono@4.13.23)':
+  '@hono/node-server@2.1.13(hono@4.13.27)':
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.27
 
   '@iconify-icons/fa7-solid@2.0.0':
     dependencies:
@@ -6006,7 +6006,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.32.3(zod@4.6.7)':
     dependencies:
-      '@hono/node-server': 2.1.13(hono@4.13.23)
+      '@hono/node-server': 2.1.13(hono@4.13.27)
       ajv: 8.20.0
       ajv-formats: 3.0.1
       content-type: 1.0.5
@@ -6016,7 +6016,7 @@ snapshots:
       eventsource-parser: 3.1.1
       express: 5.2.1
       express-rate-limit: 8.7.0(express@5.2.1)
-      hono: 4.13.23
+      hono: 4.13.27
       jose: 6.2.12
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.1
@@ -7978,7 +7978,7 @@ snapshots:
       property-information: 7.2.0
       space-separated-tokens: 2.0.2
 
-  hono@4.13.23: {}
+  hono@4.13.27: {}
 
   hookable@6.1.2: {}
 
