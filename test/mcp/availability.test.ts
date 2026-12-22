@@ -76,8 +76,9 @@ test('start() returns promptly even with a black-holed server, and the failures 
   try {
     const started = Date.now();
     await f.manager.start();
-    // The blackhole connect is abandoned at once instead of waiting out the 30 s
-    // attempt timeout; the bound is widened to 8 s for parallel-worker jitter.
+    // The blackhole connect is abandoned at once. The bound is 8 s: far above
+    // the abandon's own cost, and still below the 30 s attempt timeout it must
+    // not wait out.
     expect(Date.now() - started).toBeLessThan(8_000);
 
     // Nothing is ready, so the Chat sees no MCP tools.

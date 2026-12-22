@@ -98,9 +98,9 @@ test("a rate limit surfaces at once with Discord's delay instead of being waited
   expect(discordRetryDelayMs(failure)).toBeGreaterThanOrEqual(3_000);
   expect(discordRetryDelayMs(failure)).toBeLessThan(3_500);
   expect(discordConfigFailure(failure)).toBeUndefined();
-  // The call returns at once instead of waiting out Discord's 3 s Retry-After;
-  // the bound is widened to 2.5 s for parallel-worker scheduling jitter while
-  // staying below the delay it must not wait for.
+  // The rate limit returns at once; waiting would burn Discord's 3 s Retry-After.
+  // The bound is 2.5 s: below that delay, with room for a worker scheduled late
+  // under parallel load.
   expect(Date.now() - started).toBeLessThan(2_500);
   // No hidden retry: the caller owns the policy.
   expect(requests).toHaveLength(1);

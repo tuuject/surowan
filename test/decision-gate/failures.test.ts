@@ -147,9 +147,9 @@ describe('the credential', () => {
       expect(harness.scheduler.nextDelayMilliseconds()).toBeGreaterThan(0);
       await settle(harness);
       const elapsed = Date.now() - startedAt;
-      // The batch is released at the 500 ms budget; the bound stays below the
-      // 3 s the abandoned secret command would take if the release did not
-      // happen, widened to 2.9 s for parallel-worker scheduling jitter.
+      // The batch releases at the 500 ms budget. The bound is 2.9 s: below the
+      // 3 s the abandoned command would take if the release did not happen, and
+      // well above the release itself even on a busy worker.
       expect(elapsed).toBeLessThan(2_900);
       expect(harness.decisions.calls).toEqual([]);
       expect(decisionRows(harness.store, result.bucketId ?? 0n)).toMatchObject([

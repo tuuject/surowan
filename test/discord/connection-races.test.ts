@@ -198,14 +198,14 @@ test('the first attempt is bounded as a whole: a token check that never answers 
 
   const outcome = await Promise.race([
     f.manager.start(f.hooks).then(() => 'returned'),
-    // Widened from 2 s to 5 s: the attempt is bounded by a 100 ms deadline, but
-    // a worker under parallel load may be scheduled late; the 15 s REST timeout
-    // it must beat is still far away.
+    // The attempt is bounded by a 100 ms connect deadline; the 5 s race only
+    // catches a total hang, well short of the 15 s REST timeout it must beat.
     pause(5_000).then(() => 'hung'),
   ]);
 
   expect(outcome).toBe('returned');
-  // Widened from 1.5 s to 4 s for the same reason.
+  // The deadline is 100 ms; 4 s leaves room for a worker scheduled late under
+  // parallel load while still catching the 15 s REST timeout.
   expect(Date.now() - started).toBeLessThan(4_000);
   // A deadline is a network failure the manager retries, not an operator cancellation.
   expect(f.status()).toMatchObject({ status: 'network_error' });
@@ -215,10 +215,10 @@ test('the first attempt is bounded as a whole: a token check that never answers 
 });
 
 test('the Gateway handshake only gets what is left of the deadline after the token check', async () => {
-  // Scaled up from 300/200 ms: the correct path is the token check plus the
-  // remaining deadline (~2 s), the wrong one is the check plus a fresh full
-  // deadline (~3.5 s). The bound sits between them with room for a worker that
-  // is scheduled late under parallel load.
+  // The correct path is the 1.5 s token check plus the remaining 0.5 s of the
+  // 2 s deadline; the wrong one is the check plus a fresh full deadline (~3.5 s).
+  // The 3 s bound sits between them with room for a worker scheduled late under
+  // parallel load.
   const f = await openConnectionFixture({
     connectTimeoutMs: 2_000,
     user: [

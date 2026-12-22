@@ -274,9 +274,9 @@ describe('requestDecision failures', () => {
       const result = await requestDecision(request({ baseUrl: `${server.url}/api/alpha`, timeoutMs }));
       const elapsed = Date.now() - started;
       expect(result).toMatchObject({ ok: false, code: 'timeout' });
-      // The lower bound is robust under contention (parallelism only adds
-      // delay); the upper bound is widened from 1.5 s to 2.5 s of slack over the
-      // 150 ms budget so worker scheduling jitter cannot flake it.
+      // The timeout fires at the 150 ms budget. The lower bound is robust under
+      // contention (parallelism only adds delay); the upper bound allows 2.5 s
+      // of slack for a worker scheduled late.
       expect(elapsed).toBeGreaterThanOrEqual(timeoutMs - 20);
       expect(elapsed).toBeLessThan(timeoutMs + 2_500);
     } finally {
@@ -291,8 +291,8 @@ describe('requestDecision failures', () => {
     setTimeout(() => controller.abort(), 20);
     const result = await pending;
     expect(result).toMatchObject({ ok: false, code: 'aborted' });
-    // The abort lands after 20 ms; the bound is widened to 2 s (still below the
-    // 5 s timeout it must beat) for parallel-worker scheduling jitter.
+    // The abort lands after 20 ms. The bound is 2 s: below the 5 s timeout it
+    // must beat, with room for a worker scheduled late.
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 

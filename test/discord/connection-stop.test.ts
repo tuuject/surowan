@@ -337,9 +337,9 @@ test('the wait for interrupted runs ignores an id that now belongs to a running 
   await fixture.waitForStatus((state) => state.status === 'disabled', 4_000);
   await fixture.manager.whenIdle();
 
-  // Waiting for a run that is not Discord's would burn the whole grace period and call it a timeout.
-  // The bound stays below the 2 s grace it would otherwise wait out, widened to
-  // 1.9 s for parallel-worker scheduling jitter.
+  // The ignored run returns at once; waiting for it would burn the 2 s abort
+  // grace. The bound is 1.9 s, just under that grace, so the wrong behaviour
+  // still fails while a worker scheduled late under parallel load does not.
   expect(Date.now() - started).toBeLessThan(1_900);
   expect(fixture.logged('discord_invocation_stop_timeout')).toEqual([]);
   expect(invocationState(fixture.store, 902n)).toMatchObject({ state: 'running' });
