@@ -24,22 +24,26 @@ const ISOLATED_FILES = [
 ];
 
 const SERIAL_PATHS = SERIAL_FILES.map((file) => file.path);
+// A file that is both isolated and serial would otherwise run twice: once in
+// the parallel `isolated` project and again in `serial`. Serial wins, so drop
+// it from `isolated` as well.
+const ISOLATED_PATHS = ISOLATED_FILES.filter((file) => !SERIAL_PATHS.includes(file));
 
 export default defineConfig({
   test: {
     setupFiles: ['test/setup/pin-browser-language.ts', 'test/setup/no-real-network.ts'],
     // Workers are separate processes (`pool: 'forks'`), so process.env, chdir,
     // console/stdin spies, fake timers and module state stay inside one worker.
-    // What is genuinely shared is ports, the filesystem and CPU time. OPT-7b
-    // removed the port hazard; `test/support/serial-files.ts` lists any file
-    // that still needs to run alone (currently none).
+    // What is genuinely shared is ports, the filesystem and CPU time. Ports are
+    // handled in `test/support/port.ts`; `test/support/serial-files.ts` lists
+    // any file that still needs to run alone (currently none).
     pool: 'forks',
     maxWorkers: '50%',
     projects: [
       {
         test: {
           name: 'isolated',
-          include: ISOLATED_FILES,
+          include: ISOLATED_PATHS,
           isolate: true,
         },
       },
