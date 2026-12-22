@@ -22,7 +22,8 @@ import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ServeLock, SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { serve } from '../../src/adapters/local-monolith/runtime/index.ts';
 import { startFixtureServer, stopFixtureServer } from '../helpers.ts';
-import { freePort, jsonBody, sendTurn, signInWithCliCode, textTurn } from './only-fixtures.ts';
+import { reservePort, withPortRetry } from '../support/port.ts';
+import { jsonBody, sendTurn, signInWithCliCode, textTurn } from './only-fixtures.ts';
 
 const { botConstructed } = vi.hoisted(() => ({ botConstructed: vi.fn() }));
 vi.mock('grammy', () => ({
@@ -65,7 +66,7 @@ test('a process with Telegram disabled runs the room round and only recovers wha
   process.env.PG_ONLY_AGENT_KEY = 'fixture-agent-key';
   process.env.PG_ONLY_VISION_KEY = 'fixture-vision-key';
   try {
-    const port = await freePort();
+    let port = await reservePort();
     const config = {
       version: 1,
       data_dir: dataDir.replaceAll('\\', '/'),
@@ -203,10 +204,29 @@ test('a process with Telegram disabled runs the room round and only recovers wha
         // Not a structured event line.
       }
     });
-    const serving = serve(configPath);
-    running.push(serving);
-    await expect.poll(() => events.some((entry) => entry.event === 'admin_started'), { timeout: 30_000 }).toBe(true);
-
+    let serving: Promise<void> | undefined;
+    await withPortRetry(async (candidate) => {
+      port = candidate;
+      config.admin.port = candidate;
+      await writeFile(configPath, JSON.stringify(config, null, 2), { mode: 0o600 });
+      const mark = events.length;
+      let failure: unknown;
+      const started = serve(configPath).catch((error: unknown) => {
+        failure = error;
+        throw error;
+      });
+      serving = started;
+      running.push(started);
+      await expect
+        .poll(() => failure !== undefined || events.some((entry) => entry.event === 'admin_started'), {
+          timeout: 30_000,
+        })
+        .toBe(true);
+      if (failure !== undefined) {
+        events.length = mark;
+        throw failure;
+      }
+    });
     // The process never built a Bot, never registered commands and never ran
     // the Telegram startup pass; the connection state is the disabled one.
     expect(botConstructed).not.toHaveBeenCalled();

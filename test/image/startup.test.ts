@@ -4,13 +4,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { serve } from '../../src/adapters/local-monolith/runtime/index.ts';
 import * as imageService from '../../src/image/service.ts';
-import {
-  startFixtureServer,
-  stopFixtureServer,
-  testConfigJsonc,
-  writeTestConfig,
-  writeTestKeychain,
-} from '../helpers.ts';
+import { testConfigJsonc, writeTestConfig, writeTestKeychain } from '../helpers.ts';
+import { withPortRetry } from '../support/port.ts';
 
 const { getMe } = vi.hoisted(() => ({ getMe: vi.fn() }));
 vi.mock('grammy', () => ({
@@ -94,21 +89,12 @@ const imageConfig = {
   ],
 };
 
-/** A port the OS just had free; several workers run these tests at once. */
-async function freePort(): Promise<number> {
-  const probe = await startFixtureServer(() => new Response('ok'));
-  const address = probe.server.address();
-  const port = typeof address === 'object' && address !== null ? address.port : 0;
-  await stopFixtureServer(probe.server);
-  return port;
-}
+const configPath = (): string => join(directory, 'config.jsonc');
 
-async function writeConfig(image: unknown): Promise<string> {
-  const configPath = join(directory, 'config.jsonc');
-  const port = await freePort();
+async function writeConfig(image: unknown, port: number): Promise<void> {
   await writeTestConfig(
     directory,
-    configPath,
+    configPath(),
     testConfigJsonc(directory, (config) => {
       (config as Record<string, unknown>).image = image;
       (config as unknown as Record<string, unknown>).admin = {
@@ -119,20 +105,44 @@ async function writeConfig(image: unknown): Promise<string> {
       };
     }),
   );
-  return configPath;
+}
+
+/**
+ * Starts serve on a freshly reserved port, retrying once if another worker took
+ * it first. The image service is built before the panel binds, so a failed
+ * attempt's events are dropped before the retry reads the log.
+ */
+async function serveOnce(
+  image: unknown,
+  events: Record<string, unknown>[],
+  keychain?: Readonly<Record<string, string>>,
+): Promise<void> {
+  await withPortRetry(async (port) => {
+    const mark = events.length;
+    await writeConfig(image, port);
+    if (keychain !== undefined) {
+      // `writeTestConfig` rewrites the keychain with the shared entries, so the
+      // test's own entries go in after it.
+      await writeTestKeychain(directory, keychain);
+    }
+    try {
+      await serveUntilStarted(configPath(), events);
+    } catch (error) {
+      events.length = mark;
+      throw error;
+    }
+  });
 }
 
 test('serve loads persisted image configuration before the Telegram attempt and restores it on the next start', {
   timeout: 30_000,
 }, async () => {
-  const configPath = await writeConfig(imageConfig);
-  await writeTestKeychain(directory, { 'image-startup': 'fixture-image-secret' });
   const create = vi.spyOn(imageService, 'createImageService');
   const events = recordEvents();
 
   for (let start = 0; start < 2; start += 1) {
-    await serveUntilStarted(configPath, events);
-    const created = create.mock.results[start];
+    await serveOnce(imageConfig, events, { 'image-startup': 'fixture-image-secret' });
+    const created = create.mock.results.at(-1);
     if (created?.type !== 'return') {
       throw new Error('Image service was not created');
     }
@@ -161,11 +171,10 @@ test.each([
 ])(
   '$name image configuration leaves the optional capability disabled without blocking bot startup',
   async ({ image }) => {
-    const configPath = await writeConfig(image);
     const create = vi.spyOn(imageService, 'createImageService');
     const events = recordEvents();
-    await serveUntilStarted(configPath, events);
-    const created = create.mock.results[0];
+    await serveOnce(image, events);
+    const created = create.mock.results.at(-1);
     if (created?.type !== 'return') {
       throw new Error('Image service was not created');
     }
