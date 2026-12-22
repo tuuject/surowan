@@ -24,9 +24,9 @@ concurrency:
 jobs:
   # Develop verifies every commit, and `main` only ever receives a fast-forward
   # of develop, so a commit that already passed `verify` on develop need not run
-  # it again. The lookup is the one step that runs on every event: it exercises
-  # the token permission and the API call before a release, and only a push to
-  # main lets the result skip the rest.
+  # it again. The lookup runs on every event: it exercises the token permission
+  # and the API call before a release, and only a push to main lets the result
+  # skip the rest.
   verify:
     runs-on: ubuntu-latest
     # Job-level permissions replace the workflow's, so contents: read stays.
@@ -36,37 +36,70 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Check whether develop already verified this commit
-        id: lookup
-        # Any lookup failure resolves to "run": the skip must never block a
-        # release that the API merely could not answer for.
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/ci/skip-verify.ts
-
+      # setup-node pins the Node that runs the lookup script. Without it the
+      # runner image's default Node would run a `.ts` file, and a future image
+      # that cannot would crash the lookup and silently disable the skip.
       - name: Setup pnpm
         # Version comes from packageManager in package.json.
-        if: steps.lookup.outputs.skip != 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node
-        if: steps.lookup.outputs.skip != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
 
+      - name: Check whether develop already verified this commit
+        id: lookup
+        # continue-on-error keeps a broken lookup from blocking the release;
+        # the next step decides what a crash means for this event.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/ci/skip-verify.ts
+
+      # A crash is the script exiting non-zero, not "no run found": the script
+      # already turns API errors into skip=false and exits 0. On a pull request
+      # a broken lookup must fail before merge; elsewhere it warns and the full
+      # verify runs, so a release is never held by a lookup the API could not
+      # answer for.
+      - name: Surface a broken lookup
+        if: steps.lookup.outcome != 'success'
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "::error::the verify-skip lookup crashed; fix it before merging"
+            exit 1
+          fi
+          echo "::warning::the verify-skip lookup crashed; running the full verify"
+
+      # Only a lookup that succeeded may skip: the runner still processes
+      # $GITHUB_OUTPUT written before a crash, and continue-on-error would let
+      # the job continue past it.
+      - name: Decide whether to skip verify
+        id: decision
+        env:
+          LOOKUP_OUTCOME: ${{ steps.lookup.outcome }}
+          LOOKUP_SKIP: ${{ steps.lookup.outputs.skip }}
+        run: |
+          skip=false
+          if [ "$LOOKUP_OUTCOME" = "success" ] && [ "$LOOKUP_SKIP" = "true" ]; then
+            skip=true
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
       - name: Install dependencies
-        if: steps.lookup.outputs.skip != 'true'
+        if: steps.decision.outputs.skip != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Lint
-        if: steps.lookup.outputs.skip != 'true'
+        if: steps.decision.outputs.skip != 'true'
         run: pnpm run lint
 
       - name: TypeScript check
-        if: steps.lookup.outputs.skip != 'true'
+        if: steps.decision.outputs.skip != 'true'
         run: pnpm run check
 
       # `pnpm test` is `vitest run`; extra args are appended to it. vitest adds the
@@ -74,7 +107,7 @@ jobs:
       # naming --reporter replaces that whole set, so github-actions is listed
       # explicitly to keep the CI annotations. The JSON report feeds the artifact.
       - name: Tests
-        if: steps.lookup.outputs.skip != 'true'
+        if: steps.decision.outputs.skip != 'true'
         run: >-
           pnpm test
           --reporter=default
@@ -83,10 +116,12 @@ jobs:
           --outputFile.json=.vitest/timing.json
 
       # always(): a failed run's timings are as useful as a passing one's.
+      # A skipped run has no timings, so it stays out of the way instead of
+      # leaving a "file not found" warning on every release.
       # continue-on-error: verify gates the main build and deploy, and an
       # artifact-service hiccup must not fail the release.
       - name: Upload test timings
-        if: always()
+        if: always() && steps.decision.outputs.skip != 'true'
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -101,7 +136,7 @@ jobs:
       # The admin panel's Playwright E2E is not run in CI: agents run
       # `pnpm run admin:test:e2e` locally before committing frontend changes.
       - name: Build admin panel
-        if: steps.lookup.outputs.skip != 'true'
+        if: steps.decision.outputs.skip != 'true'
         run: pnpm run admin:build
 
   # Pull requests build the image here: a build-context or lockfile break must

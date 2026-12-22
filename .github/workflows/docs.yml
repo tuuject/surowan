@@ -2,13 +2,20 @@ name: Documentation
 
 on:
   pull_request:
+    # PR runs are filtered to save the reviewer's wait. GitHub only considers
+    # the first 300 changed files of a `paths` filter, so a very large PR can
+    # hide a docs input past 300 and skip both base-path builds with no signal.
+    # `push` below is deliberately unfiltered: every commit that reaches
+    # develop builds the docs once, and nobody is waiting on that run, so a PR
+    # that slipped past the filter is caught the moment it merges.
     paths:
+      - '.gitignore'
       - 'apps/admin-next/docs-screenshots/**'
       - 'apps/docs/**'
       - 'docker-compose.yml'
       - 'package.json'
+      - 'packages/**'
       - 'patches/**'
-      - 'packages/admin-surface/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'scripts/docs/**'
@@ -16,18 +23,6 @@ on:
       - '.github/workflows/docs.yml'
   push:
     branches: [main, develop]
-    paths:
-      - 'apps/admin-next/docs-screenshots/**'
-      - 'apps/docs/**'
-      - 'docker-compose.yml'
-      - 'package.json'
-      - 'patches/**'
-      - 'packages/admin-surface/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'scripts/docs/**'
-      - 'src/**'
-      - '.github/workflows/docs.yml'
   workflow_dispatch:
 
 permissions:
@@ -37,9 +32,9 @@ permissions:
 #
 # `lint`, `check` (including `docs:check`) and the whole test suite already run
 # in docker.yml's `verify` on every push and pull request, so this workflow only
-# builds and verifies the site itself, once per base path. `paths` keeps it from
-# running for commits that cannot change the site; `workflow_dispatch` ignores
-# `paths` and always runs.
+# builds and verifies the site itself, once per base path. `paths` applies to
+# pull requests only; a push always runs, and `workflow_dispatch` ignores
+# `paths` too.
 jobs:
   verify:
     runs-on: ubuntu-latest
