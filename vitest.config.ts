@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { SERIAL_FILES } from './test/support/serial-files.ts';
 
 const TEST_GLOBS = [
   'test/**/*.test.ts',
@@ -22,14 +23,18 @@ const ISOLATED_FILES = [
   'test/tui-secret-ref.test.ts',
 ];
 
+const SERIAL_PATHS = SERIAL_FILES.map((file) => file.path);
+
 export default defineConfig({
   test: {
     setupFiles: ['test/setup/pin-browser-language.ts', 'test/setup/no-real-network.ts'],
-    // One worker, sequential files: fixtures still assume a deterministic
-    // single-process run order (module-level fixture state, process.env edits,
-    // console/stdin spies, child processes probing ephemeral ports). Parallel
-    // files would also hide the next cross-file state leak behind timing.
-    fileParallelism: false,
+    // Workers are separate processes (`pool: 'forks'`), so process.env, chdir,
+    // console/stdin spies, fake timers and module state stay inside one worker.
+    // What is genuinely shared is ports, the filesystem and CPU time. OPT-7b
+    // removed the port hazard; `test/support/serial-files.ts` lists any file
+    // that still needs to run alone (currently none).
+    pool: 'forks',
+    maxWorkers: '50%',
     projects: [
       {
         test: {
@@ -42,13 +47,24 @@ export default defineConfig({
         test: {
           name: 'shared',
           include: TEST_GLOBS,
-          exclude: ISOLATED_FILES,
-          // One module registry for the suite: re-evaluating every module per
+          exclude: [...ISOLATED_FILES, ...SERIAL_PATHS],
+          // One module registry per worker: re-evaluating every module per
           // file cost ~500s, nearly half the wall time. Suite fixtures
           // register teardown through onTestFinished so cleanup binds to the
           // test that opened the resource, not to whichever file evaluated
           // the fixture module first.
           isolate: false,
+        },
+      },
+      {
+        test: {
+          name: 'serial',
+          include: SERIAL_PATHS,
+          // One worker, one file at a time. `groupOrder: 1` runs this group
+          // after the two `groupOrder: 0` projects above have finished, so a
+          // serial file never overlaps a parallel one.
+          fileParallelism: false,
+          sequence: { groupOrder: 1 },
         },
       },
     ],
