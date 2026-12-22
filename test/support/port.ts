@@ -33,25 +33,25 @@ export async function reservePort(): Promise<number> {
 
 /** True when `error` is the failure to bind `port`.
  *
- * A structured `EADDRINUSE` on the error or its causes wins: a caller that
- * hands over the original bind error names the port it failed on there.
- * `serve` redacts its message and throws a fresh error, so the in-process path
- * only has text — Node's own `listen EADDRINUSE` diagnostic, accepted only when
- * it names this attempt's port. A log line that merely mentions the word is not
- * a collision.
+ * Only the text form is recognised: `serve` redacts its message and throws a
+ * fresh error, and a child process hands us its output, so both paths carry
+ * Node's own `listen EADDRINUSE` diagnostic (a child wraps it in JSON). The
+ * port is read from that same diagnostic — up to its line or closing quote —
+ * not from elsewhere in the output: an unrelated line that happens to mention
+ * `port` must not turn a different startup failure into a port collision.
  */
 export function isPortTaken(error: unknown, port: number): boolean {
-  for (let current = error; current instanceof Error; current = (current as Error).cause) {
-    const candidate = current as NodeJS.ErrnoException & { readonly port?: unknown };
-    if (candidate.code !== 'EADDRINUSE') {
-      continue;
-    }
-    if (candidate.port === undefined || Number(candidate.port) === port) {
+  const message = error instanceof Error ? error.message : String(error);
+  for (const match of message.matchAll(/listen EADDRINUSE/g)) {
+    const rest = message.slice((match.index ?? 0) + match[0].length);
+    const end = rest.search(/["\r\n]/);
+    const diagnostic = end === -1 ? rest : rest.slice(0, end);
+    const reported = [...diagnostic.matchAll(/:(\d+)\b/g)].at(-1)?.[1];
+    if (reported !== undefined && Number(reported) === port) {
       return true;
     }
   }
-  const message = error instanceof Error ? error.message : String(error);
-  return /\blisten EADDRINUSE\b/.test(message) && new RegExp(`:${port}\\b`).test(message);
+  return false;
 }
 
 /**

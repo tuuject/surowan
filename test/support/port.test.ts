@@ -116,15 +116,21 @@ test('a non-port error is not retried and propagates unchanged', async () => {
   expect(calls).toBe(1);
 });
 
-test('a structured EADDRINUSE on a cause is recognised', () => {
-  const cause = Object.assign(new Error('bind failed'), { code: 'EADDRINUSE', port: 8080 });
-  expect(isPortTaken(new Error('wrapped', { cause }), 8080)).toBe(true);
-  expect(isPortTaken(new Error('wrapped', { cause: Object.assign(new Error('x'), { code: 'EACCES' }) }), 8080)).toBe(
-    false,
-  );
-});
-
-test('text that merely mentions EADDRINUSE is not a collision', () => {
+test('only the diagnostic that names this port counts as a collision', () => {
   expect(isPortTaken(new Error('an unrelated log line said EADDRINUSE once'), 8080)).toBe(false);
   expect(isPortTaken(new Error('listen EADDRINUSE: address already in use 127.0.0.1:9999'), 8080)).toBe(false);
+  // A diagnostic for another port, then an unrelated line that mentions this
+  // one: the two must not be combined into a match.
+  expect(
+    isPortTaken(
+      new Error('listen EADDRINUSE: address already in use :::9999\nrequest to http://127.0.0.1:8080 failed'),
+      8080,
+    ),
+  ).toBe(false);
+});
+
+test('a diagnostic wrapped in a child process JSON line is recognised', () => {
+  const line = '{"status":"error","error":"listen EADDRINUSE: address already in use :::46421"}\n';
+  expect(isPortTaken(new Error(line), 46421)).toBe(true);
+  expect(isPortTaken(new Error(line), 8080)).toBe(false);
 });
