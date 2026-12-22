@@ -23,6 +23,7 @@ function iso(offsetMs: number): string {
 function aRun(overrides: Partial<WorkflowRun> = {}): WorkflowRun {
   return {
     id: 1,
+    run_attempt: 1,
     status: 'completed',
     conclusion: 'success',
     event: 'push',
@@ -110,6 +111,10 @@ describe('decideSkip', () => {
     expect(decide({ jobs: new Map() }).skip).toBe(false);
   });
 
+  it('does not skip when the run has no attempt number to pin its jobs to', () => {
+    expect(decide({ runs: [aRun({ run_attempt: 0 })] }).skip).toBe(false);
+  });
+
   it('does not skip on a develop push (only main may skip)', () => {
     expect(decide({ isMainPush: false }).skip).toBe(false);
   });
@@ -180,7 +185,7 @@ describe('run', () => {
 
   it('writes skip=true and the run for a main push that was verified on develop', () => {
     const path = outputFile();
-    const decision = run(env({ GITHUB_OUTPUT: path }), lookup);
+    const decision = run(env({ GITHUB_OUTPUT: path }), lookup, NOW);
     expect(decision.skip).toBe(true);
     expect(readFileSync(path, 'utf8')).toContain(`skip=true\n`);
     expect(readFileSync(path, 'utf8')).toContain('run_id=1\n');
@@ -191,6 +196,7 @@ describe('run', () => {
     const decision = run(
       env({ GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/1/merge', GITHUB_OUTPUT: path }),
       lookup,
+      NOW,
     );
     expect(decision.skip).toBe(false);
     const written = readFileSync(path, 'utf8');
@@ -200,15 +206,19 @@ describe('run', () => {
 
   it('resolves a failed lookup to skip=false without throwing', () => {
     const path = outputFile();
-    const decision = run(env({ GITHUB_OUTPUT: path }), () => {
-      throw new Error('gh: not logged in');
-    });
+    const decision = run(
+      env({ GITHUB_OUTPUT: path }),
+      () => {
+        throw new Error('gh: not logged in');
+      },
+      NOW,
+    );
     expect(decision.skip).toBe(false);
     expect(readFileSync(path, 'utf8')).toContain('skip=false\n');
   });
 
   it('resolves a missing GITHUB_REPOSITORY to skip=false', () => {
-    const decision = run(env({ GITHUB_REPOSITORY: '' }), lookup);
+    const decision = run(env({ GITHUB_REPOSITORY: '' }), lookup, NOW);
     expect(decision.skip).toBe(false);
     expect(decision.reason).toContain('GITHUB_REPOSITORY');
   });

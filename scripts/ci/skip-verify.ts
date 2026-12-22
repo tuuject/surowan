@@ -10,9 +10,9 @@
  * This module is the pure decision; `lookupVerifiedRun` below is the only part
  * that talks to GitHub, and `run` is the CLI. Every uncertainty resolves to
  * "run": a failed or missing lookup, no matching run, a cancelled or failed
- * run, a run outside the age window, a `verify` job that was skipped, a tag
- * push, or any event that is not a push to `main`. The skip is a time saver,
- * never a gate.
+ * run, a run outside the age window, a run whose attempt cannot be pinned, a
+ * `verify` job that was skipped, a tag push, or any event that is not a push to
+ * `main`. The skip is a time saver, never a gate.
  *
  * Usage (the workflow step provides the environment):
  *   GH_TOKEN=... GITHUB_SHA=<full sha> GITHUB_REPOSITORY=tuuject/surowan \
@@ -29,11 +29,18 @@ export const VERIFIED_JOB = 'verify';
 /** How long a `develop` verification stays usable before `verify` runs again. */
 export const MAX_VERIFICATION_AGE_DAYS = 7;
 
+/** One `gh api` call must not hang the release gate until the runner times out. */
+const API_TIMEOUT_MS = 15_000;
+/** The whole lookup, every call included, stays inside this budget. */
+const LOOKUP_BUDGET_MS = 45_000;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FULL_SHA = /^[a-f0-9]{40}$/;
 
 export interface WorkflowRun {
   readonly id: number;
+  /** The attempt whose jobs the decision may read; the run id alone is not enough. */
+  readonly run_attempt: number;
   readonly status: string;
   readonly conclusion: string | null;
   readonly event: string;
@@ -71,13 +78,15 @@ export interface SkipInput {
 
 /**
  * The single source of truth for the skip. `runs` is every `docker.yml` run the
- * API returned for `sha`; `jobs` maps a run id to its jobs. A run qualifies
- * only when it is a successful `push` of this exact commit to `develop`,
- * finished inside the window, and its `verify` job concluded `success`.
+ * API returned for `sha`; `jobs` maps a run id to the jobs of that run's
+ * `run_attempt`. A run qualifies only when it is a successful `push` of this
+ * exact commit to `develop`, finished inside the window, and its `verify` job
+ * concluded `success`.
  *
- * The event, branch, SHA and job-name checks are repeated here even though the
- * API query already filters on them: the API is not the only caller, and a
- * changed query must not silently widen what counts as "already verified".
+ * The event, branch, SHA, attempt and job-name checks are repeated here even
+ * though the API query already filters on some of them: the API is not the only
+ * caller, and a changed query must not silently widen what counts as "already
+ * verified".
  */
 export function decideSkip(input: SkipInput): SkipDecision {
   const { sha, isMainPush, now } = input;
@@ -100,6 +109,11 @@ export function decideSkip(input: SkipInput): SkipDecision {
     if (run.status !== 'completed' || run.conclusion !== 'success') {
       continue;
     }
+    // Without an attempt number the jobs cannot be pinned to one attempt, so
+    // the run cannot be trusted.
+    if (!Number.isInteger(run.run_attempt) || run.run_attempt < 1) {
+      continue;
+    }
     const created = Date.parse(run.created_at);
     if (!Number.isFinite(created) || created < cutoff) {
       continue;
@@ -110,7 +124,7 @@ export function decideSkip(input: SkipInput): SkipDecision {
     }
     return {
       skip: true,
-      reason: `docker.yml run ${String(run.id)} verified ${sha} on develop at ${run.created_at}`,
+      reason: `docker.yml run ${String(run.id)} attempt ${String(run.run_attempt)} verified ${sha} on develop at ${run.created_at}`,
       run: { id: run.id, url: run.html_url, createdAt: run.created_at },
     };
   }
@@ -128,8 +142,19 @@ interface JobPage {
   readonly jobs?: readonly WorkflowJob[];
 }
 
-function ghApi<T>(path: string): T {
-  const stdout = execFileSync('gh', ['api', path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+function ghApi<T>(path: string, deadline: number): T {
+  const remaining = deadline - Date.now();
+  // A budget overrun is a lookup failure, not a crash: run() turns it into
+  // skip=false and the workflow runs the full verify.
+  if (remaining <= 0) {
+    throw new Error(`lookup time budget of ${String(LOOKUP_BUDGET_MS / 1000)}s exceeded`);
+  }
+  const stdout = execFileSync('gh', ['api', path], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+    // execFileSync throws ETIMEDOUT after this; run() catches it.
+    timeout: Math.min(API_TIMEOUT_MS, remaining),
+  });
   return JSON.parse(stdout) as T;
 }
 
@@ -142,16 +167,25 @@ export interface LookupResult {
  * The runs and jobs the decision needs. The query is scoped to `docker.yml`,
  * `develop`, `push` and `status=success`, and `head_sha` must be the full SHA
  * (a short one returns nothing). Jobs are fetched per returned run because the
- * list endpoint does not include them.
+ * list endpoint does not include them, and pinned to the run's own attempt so a
+ * rerun between the two calls cannot substitute another attempt's `verify`.
  */
 export function lookupVerifiedRun(input: { readonly repository: string; readonly sha: string }): LookupResult {
+  const deadline = Date.now() + LOOKUP_BUDGET_MS;
   const page = ghApi<RunPage>(
     `repos/${input.repository}/actions/workflows/docker.yml/runs?head_sha=${input.sha}&branch=develop&event=push&status=success&per_page=100`,
+    deadline,
   );
   const runs = page.workflow_runs ?? [];
   const jobs = new Map<number, readonly WorkflowJob[]>();
   for (const run of runs) {
-    const jobPage = ghApi<JobPage>(`repos/${input.repository}/actions/runs/${String(run.id)}/jobs?per_page=100`);
+    if (!Number.isInteger(run.run_attempt) || run.run_attempt < 1) {
+      continue;
+    }
+    const jobPage = ghApi<JobPage>(
+      `repos/${input.repository}/actions/runs/${String(run.id)}/attempts/${String(run.run_attempt)}/jobs?per_page=100`,
+      deadline,
+    );
     jobs.set(run.id, jobPage.jobs ?? []);
   }
   return { runs, jobs };
@@ -166,11 +200,11 @@ function describe(error: unknown): string {
 export function run(
   env: NodeJS.ProcessEnv = process.env,
   lookup: (input: { readonly repository: string; readonly sha: string }) => LookupResult = lookupVerifiedRun,
+  now: Date = new Date(),
 ): SkipDecision {
   const sha = env.GITHUB_SHA ?? '';
   const repository = env.GITHUB_REPOSITORY ?? '';
   const isMainPush = env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF === 'refs/heads/main';
-  const now = new Date();
   let result: LookupResult | undefined;
   let error: unknown;
   try {
