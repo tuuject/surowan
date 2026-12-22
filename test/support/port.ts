@@ -33,11 +33,12 @@ export async function reservePort(): Promise<number> {
 
 /** True when `error` is the failure to bind `port`.
  *
- * A structured `EADDRINUSE` on the error or its causes wins: in-process `serve`
- * rethrows the bind error as `cause`, so the code and the port it names are
- * available. A child process only hands us its output text, so there Node's own
- * `listen EADDRINUSE` diagnostic is accepted only when it names this attempt's
- * port — a log line that merely mentions the word is not a collision.
+ * A structured `EADDRINUSE` on the error or its causes wins: a caller that
+ * hands over the original bind error names the port it failed on there.
+ * `serve` redacts its message and throws a fresh error, so the in-process path
+ * only has text — Node's own `listen EADDRINUSE` diagnostic, accepted only when
+ * it names this attempt's port. A log line that merely mentions the word is not
+ * a collision.
  */
 export function isPortTaken(error: unknown, port: number): boolean {
   for (let current = error; current instanceof Error; current = (current as Error).cause) {

@@ -118,10 +118,7 @@ export async function serve(configPath: string, options: ServeOptions = {}): Pro
     await runServeLoop(context, assembly);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    // Keep the original as `cause`: a caller that classifies a startup failure
-    // can read the structured `code` (a bind collision's `EADDRINUSE`) instead
-    // of parsing the redacted message.
-    throw new Error(secrets.redact(message), { cause: error });
+    throw new Error(secrets.redact(message));
   } finally {
     // The signal handlers outlive the drain below: that wait is what a second
     // signal exists to cut short. Without a handler Node falls back to the
