@@ -1,6 +1,6 @@
 ---
 name: surowan-dev-deploy-production
-description: 把 tuuject/surowan 的 develop 发布到线上：确认 develop 的 CI 全绿后把同一个提交快进推到 main，盯 main 上的 Docker（verify（可跳过）→ build → deploy）、npm，以及按路径触发的 Documentation，直到部署结束；失败时读日志归类，代码问题开 worktree 修复并向 develop 提 PR，配置或服务器问题交还用户。用户说「发布」「上线」「部署到生产」「把 develop 合到 main」「release」「重新部署」时使用。仅供有 main 推送权限的维护者在本仓库 checkout 里使用。
+description: 把 tuuject/surowan 的 develop 发布到线上：确认 develop 的 CI 全绿后把同一个提交快进推到 main，盯 main 上的 Docker（verify（可跳过）→ build → deploy）、npm，以及每次都跑的 Documentation，直到部署结束；失败时读日志归类，代码问题开 worktree 修复并向 develop 提 PR，配置或服务器问题交还用户。用户说「发布」「上线」「部署到生产」「把 develop 合到 main」「release」「重新部署」时使用。仅供有 main 推送权限的维护者在本仓库 checkout 里使用。
 ---
 
 # 发布到线上
@@ -58,7 +58,7 @@ git push origin $DEV:refs/heads/main
 skills/surowan-dev-deploy-production/scripts/wait-runs.sh main $DEV
 ```
 
-一次 main 推送总是触发 Docker 和 npm；Documentation 只在改动了文档相关路径时触发（`workflow_dispatch` 总是跑）。
+一次 main 推送触发三个 workflow：Docker 和 npm 总是跑，Documentation 也每次 push 都跑（PR 上才按路径过滤，push 不过滤）。
 
 | Workflow | Job | 失败影响线上吗 |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ skills/surowan-dev-deploy-production/scripts/wait-runs.sh main $DEV
 | Documentation | `verify`（两种 base path） | 不影响 |
 | npm | `publish`（暂存 `@tuuject/surowan-utils`）、`build-server` → `publish-server`（暂存 `@tuuject/surowan`），两者互不阻塞 | 不影响 |
 
-`image-smoke` 已从 Documentation 移到 Docker 的 `pull_request`，main 上不再跑；它现在随 PR 的 Docker run 一起被新的推送取消。
+`image-smoke` 在 Docker workflow 里，只在 `pull_request` 上跑；它随 PR 的 Docker run 一起被新的推送取消，main 上没有这个 job。
 
 `verify` 的跳过在 job 日志里写明依据：`[skip-verify] skip=true: docker.yml run <id> verified <sha> on develop at <时间>`。跳过的 job 结论是 success，`build` 照常开始；要看这次部署依据哪次验证，读那行日志里的 run 链接。
 
@@ -88,7 +88,7 @@ gh run view <run id> --repo tuuject/surowan --log-failed | tail -n 200
 
 | 失败位置 | 常见原因 | 处理 |
 | --- | --- | --- |
-| `verify`、Documentation | 测试、lint、构建失败。同一个 SHA 在 develop 上通过过，多半是不稳定测试或「时间炸弹」（见 AGENTS.md 测试规范） | 在修复 worktree 里本地复现。复现不了、且日志显示是网络下载失败、runner 中断这类瞬时故障时，重跑一次 `gh run rerun <run id> --repo tuuject/surowan --failed`，再回到第 4 步。能复现或重跑后仍失败就走[修复流程](#修复流程)。`verify` 显示 skipped 不是失败：它表示 develop 上同一提交已有成功的 `verify`，依据见 `[skip-verify]` 那行日志 |
+| `verify`、Documentation | 测试、lint、构建失败。同一个 SHA 在 develop 上通过过，多半是不稳定测试或「时间炸弹」（见 AGENTS.md 测试规范） | 在修复 worktree 里本地复现。复现不了、且日志显示是网络下载失败、runner 中断这类瞬时故障时，重跑一次 `gh run rerun <run id> --repo tuuject/surowan --failed`，再回到第 4 步。能复现或重跑后仍失败就走[修复流程](#修复流程)。`verify` 里的步骤显示 skipped 不是失败：job 结论是 success，它表示 develop 上同一提交已有成功的 `verify`，依据见 `[skip-verify]` 那行日志 |
 | `build` | Dockerfile 或依赖问题；GHCR 推送 5xx；package 权限 | 代码问题走修复流程；GHCR 5xx 可重跑一次；权限问题交还用户 |
 | `deploy / production` 报 `Production deploy is not configured` 或 `Invalid deploy target` | `production` environment 缺 secret（建成同名 variable 也算缺，workflow 只读 secret），或值不合法；也可能是 `docker.yml` 没把这个 secret 传给 `deploy.yml` | 先查 environment 里的 secret 名单（`gh api repos/tuuject/surowan/environments/production/secrets --jq '.secrets[].name'`）。名单齐全却在 main 推送时报缺，对照 `docker.yml` 的 `deploy` job 的 `secrets` 列表，漏传就走修复流程；名单不全或值不合法时交还用户，附上报错里列出的名字，配置表在 `agent-doc/operations.md` 的「生产部署」 |
 | `deploy / production` 报 `Host key verification failed`、`Permission denied (publickey)`、连接超时 | 服务器换了主机密钥、部署公钥未授权、网络不通 | 交还用户。不要建议关闭主机密钥校验或改用首次信任 |
