@@ -6,6 +6,7 @@
       "**",
       "!!**/node_modules",
       "!!**/dist",
+      "!!**/.vitest",
       "!!**/*.tsbuildinfo",
       "!!**/routeTree.gen.ts",
       "!!apps/admin-next/styled-system",

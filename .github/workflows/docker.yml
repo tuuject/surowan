@@ -46,8 +46,21 @@ jobs:
       - name: TypeScript check
         run: pnpm run check
 
+      # vitest adds the github-actions reporter to its defaults when GITHUB_ACTIONS
+      # is true; naming --reporter replaces that whole set, so it is listed here to
+      # keep the CI annotations. The JSON report feeds the timing artifact below.
       - name: Tests
-        run: pnpm test
+        run: pnpm exec vitest run --reporter=default --reporter=github-actions --reporter=json --outputFile.json=.vitest/timing.json
+
+      # always(): a failed run's timings are as useful as a passing one's.
+      - name: Upload test timings
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vitest-timing-${{ github.sha }}
+          path: .vitest/timing.json
+          if-no-files-found: warn
+          retention-days: 30
 
       # The admin panel's Playwright E2E is not run in CI: agents run
       # `pnpm run admin:test:e2e` locally before committing frontend changes.

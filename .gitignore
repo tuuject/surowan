@@ -2,6 +2,8 @@
 node_modules/
 coverage/
 dist/
+# vitest JSON timing reports written by the CI Tests step and local baseline runs.
+.vitest/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
