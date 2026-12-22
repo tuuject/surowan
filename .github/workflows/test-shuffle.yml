@@ -1,0 +1,53 @@
+name: Test shuffle
+
+# File-level parallelism makes the order files run in non-deterministic, so a
+# state leak between two files can hide for weeks. This weekly run shuffles the
+# file order with a fresh seed (the run number) and records the seed, so a
+# failure can be replayed with the same order.
+on:
+  schedule:
+    # Mondays 06:00 UTC.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A manual dispatch must not kill an in-flight scheduled run; both are long and
+# independent.
+concurrency:
+  group: test-shuffle-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  shuffle:
+    if: github.repository == 'tuuject/surowan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The seed is the run number, so it is already in the run URL; echoing it
+      # puts it in the step log next to the failure.
+      - name: Run the suite in a random file order
+        env:
+          SHUFFLE_SEED: ${{ github.run_number }}
+        run: |
+          echo "shuffle seed: $SHUFFLE_SEED"
+          pnpm test --sequence.shuffle --sequence.seed="$SHUFFLE_SEED"
+
+      - name: Record the seed
+        if: always()
+        run: echo "shuffle seed: ${{ github.run_number }}" >> "$GITHUB_STEP_SUMMARY"
