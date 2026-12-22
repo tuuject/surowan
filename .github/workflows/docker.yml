@@ -46,18 +46,30 @@ jobs:
       - name: TypeScript check
         run: pnpm run check
 
-      # vitest adds the github-actions reporter to its defaults when GITHUB_ACTIONS
-      # is true; naming --reporter replaces that whole set, so it is listed here to
-      # keep the CI annotations. The JSON report feeds the timing artifact below.
+      # `pnpm test` is `vitest run`; extra args are appended to it. vitest adds the
+      # github-actions reporter to its defaults when GITHUB_ACTIONS is true, and
+      # naming --reporter replaces that whole set, so github-actions is listed
+      # explicitly to keep the CI annotations. The JSON report feeds the artifact.
       - name: Tests
-        run: pnpm exec vitest run --reporter=default --reporter=github-actions --reporter=json --outputFile.json=.vitest/timing.json
+        run: >-
+          pnpm test
+          --reporter=default
+          --reporter=github-actions
+          --reporter=json
+          --outputFile.json=.vitest/timing.json
 
       # always(): a failed run's timings are as useful as a passing one's.
+      # continue-on-error: verify gates the main build and deploy, and an
+      # artifact-service hiccup must not fail the release.
       - name: Upload test timings
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: vitest-timing-${{ github.sha }}
+          # `.vitest` starts with a dot, which the action ignores unless told otherwise.
+          include-hidden-files: true
+          # run_attempt distinguishes retries of the same run.
+          name: vitest-timing-${{ github.run_attempt }}-${{ github.sha }}
           path: .vitest/timing.json
           if-no-files-found: warn
           retention-days: 30

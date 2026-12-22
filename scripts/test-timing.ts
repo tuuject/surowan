@@ -8,15 +8,25 @@
  * Usage:
  *   node scripts/test-timing.ts .vitest/local-1.json
  *   node scripts/test-timing.ts --top 30 .vitest/local-1.json .vitest/local-2.json .vitest/local-3.json
+ *   node scripts/test-timing.ts --root /runner/_work/surowan/surowan timing.json
  *
  * The per-file cost is `testResults[].endTime - startTime`, the span the file's
  * tests occupied. It excludes transform/import, which vitest reports only in
  * the default reporter's `Duration` summary, so this script is not a substitute
  * for reading that summary.
+ *
+ * vitest's JSON has no `root` field, so a report's file names are made relative
+ * to the checkout root derived from the common directory prefix of all of them.
+ * That is what lets a local run and a CI runner's run of the same suite merge
+ * into one median. The prefix is only as shallow as the files allow: a report
+ * whose files all sit under one subtree (a single file, or a filtered run of
+ * only `test/**`) derives a root below the real checkout root. Pass `--root`
+ * for those rather than silently grouping them under a wrong directory.
  */
 import { readFile } from 'node:fs/promises';
-import { relative } from 'node:path';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
+import { pathToFileURL } from 'node:url';
 
 export interface VitestAssertionResult {
   readonly status: string;
@@ -76,15 +86,57 @@ export function median(values: readonly number[]): number {
   return ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
 }
 
+function isWithin(root: string, target: string): boolean {
+  const rel = relative(root, target);
+  return rel === '' || (!rel.startsWith(`..${sep}`) && rel !== '..' && !isAbsolute(rel));
+}
+
 /**
- * Collapses a file path to its directory at `depth` path segments, relative to
- * the working directory: `test/context/store.test.ts` at depth 2 is `test/context`.
- * A file at the root is `.`.
+ * Deepest directory containing every absolute file name, or null when it cannot
+ * be derived (a single file, or names that are already relative).
+ */
+export function deriveRoot(files: readonly string[]): string | null {
+  const first = files[0];
+  if (files.length < 2 || first === undefined || !files.every((file) => isAbsolute(file))) {
+    return null;
+  }
+  let root = dirname(first);
+  for (const file of files.slice(1)) {
+    const directory = dirname(file);
+    while (!isWithin(root, directory)) {
+      const parent = dirname(root);
+      if (parent === root) {
+        return root;
+      }
+      root = parent;
+    }
+  }
+  return root;
+}
+
+function relativeTo(root: string, file: string): string {
+  const rel = relative(root, file);
+  if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new Error(`file ${file} is not inside the checkout root ${root}`);
+  }
+  return rel.split(sep).join('/');
+}
+
+/** Rewrites a report's file names as paths relative to `root`. */
+export function relativizeReport(report: VitestJsonReport, root: string): VitestJsonReport {
+  return {
+    ...report,
+    testResults: report.testResults.map((result) => ({ ...result, name: relativeTo(root, result.name) })),
+  };
+}
+
+/**
+ * Collapses a repo-relative file path to its directory at `depth` segments:
+ * `test/context/store.test.ts` at depth 2 is `test/context`. A file at the
+ * repository root is `.`. Never consults the working directory.
  */
 export function directoryKey(file: string, depth: number): string {
-  const parts = relative(process.cwd(), file)
-    .split(/[\\/]+/)
-    .filter((part) => part !== '');
+  const parts = file.split(/[\\/]+/).filter((part) => part !== '');
   const directories = parts.slice(0, -1);
   if (directories.length === 0) {
     return '.';
@@ -92,8 +144,8 @@ export function directoryKey(file: string, depth: number): string {
   return (depth >= directories.length ? directories : directories.slice(0, depth)).join('/');
 }
 
-/** Slowest files by median duration across the given runs. */
-export function topFiles(reports: readonly VitestJsonReport[], limit: number): FileTiming[] {
+/** Every file's median duration across the given runs, slowest first. */
+export function fileTimings(reports: readonly VitestJsonReport[]): FileTiming[] {
   const byFile = new Map<string, number[]>();
   for (const report of reports) {
     for (const result of report.testResults) {
@@ -104,8 +156,32 @@ export function topFiles(reports: readonly VitestJsonReport[], limit: number): F
   }
   return [...byFile]
     .map(([file, durations]) => ({ file, durationMs: median(durations) }))
-    .sort((a, b) => b.durationMs - a.durationMs)
-    .slice(0, limit);
+    .sort((a, b) => b.durationMs - a.durationMs);
+}
+
+/** Slowest files by median duration across the given runs. */
+export function topFiles(reports: readonly VitestJsonReport[], limit: number): FileTiming[] {
+  return fileTimings(reports).slice(0, limit);
+}
+
+export interface TopFilesBreakdown {
+  /** The `limit` slowest files. */
+  readonly slowest: readonly FileTiming[];
+  /** Median duration summed over every file, the denominator for shares. */
+  readonly totalMs: number;
+  /** Median duration summed over `slowest`. */
+  readonly slowestTotalMs: number;
+}
+
+/** The slowest `limit` files plus the whole-suite total they are shares of. */
+export function topFilesBreakdown(reports: readonly VitestJsonReport[], limit: number): TopFilesBreakdown {
+  const all = fileTimings(reports);
+  const slowest = all.slice(0, limit);
+  return {
+    slowest,
+    totalMs: all.reduce((sum, entry) => sum + entry.durationMs, 0),
+    slowestTotalMs: slowest.reduce((sum, entry) => sum + entry.durationMs, 0),
+  };
 }
 
 /** Per-directory cost, as the median of each run's directory total. */
@@ -197,11 +273,14 @@ async function main(): Promise<void> {
     options: {
       top: { type: 'string', default: '30' },
       depth: { type: 'string', default: '2' },
+      root: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
   if (values.help === true) {
-    console.log('usage: node scripts/test-timing.ts [--top N] [--depth N] <vitest-json> [<vitest-json> ...]');
+    console.log(
+      'usage: node scripts/test-timing.ts [--top N] [--depth N] [--root <path>] <vitest-json> [<vitest-json> ...]',
+    );
     return;
   }
   if (positionals.length === 0) {
@@ -213,7 +292,13 @@ async function main(): Promise<void> {
   const reports: VitestJsonReport[] = [];
   const summaries: RunSummary[] = [];
   for (const path of positionals) {
-    const report = await readReport(path);
+    const raw = await readReport(path);
+    const override = values.root !== undefined && values.root !== '' ? values.root : undefined;
+    const root = override ?? deriveRoot(raw.testResults.map((result) => result.name));
+    if (root === null) {
+      throw new Error(`${path}: cannot derive the checkout root from its file names; pass --root <path>`);
+    }
+    const report = relativizeReport(raw, root);
     reports.push(report);
     summaries.push(summarize(path, report));
   }
@@ -229,15 +314,19 @@ async function main(): Promise<void> {
     console.log(`Median file-time: ${formatDuration(median(summaries.map((s) => s.fileTimeMs)))}`);
   }
 
-  const slowest = topFiles(reports, top);
-  const slowestTotal = slowest.reduce((sum, entry) => sum + entry.durationMs, 0);
-  console.log(`\nTop ${slowest.length} slowest files (median endTime - startTime):`);
-  for (const [index, entry] of slowest.entries()) {
+  // Every file's median, so percentages below are shares of the whole suite.
+  const breakdown = topFilesBreakdown(reports, top);
+  console.log(`\nTop ${breakdown.slowest.length} slowest files (median endTime - startTime):`);
+  for (const [index, entry] of breakdown.slowest.entries()) {
     console.log(
       `  ${String(index + 1).padStart(3)}  ${formatDuration(entry.durationMs).padStart(9)}` +
-        `  ${formatPercent(entry.durationMs, slowestTotal).padStart(6)}  ${relative(process.cwd(), entry.file)}`,
+        `  ${formatPercent(entry.durationMs, breakdown.totalMs).padStart(6)}  ${entry.file}`,
     );
   }
+  console.log(
+    `  Top ${breakdown.slowest.length} total: ${formatDuration(breakdown.slowestTotalMs)}` +
+      ` (${formatPercent(breakdown.slowestTotalMs, breakdown.totalMs)} of all files)`,
+  );
 
   const byDirectory = directorySummary(reports, depth);
   const directoryTotal = byDirectory.reduce((sum, entry) => sum + entry.durationMs, 0);
@@ -250,6 +339,6 @@ async function main(): Promise<void> {
   }
 }
 
-if (import.meta.main) {
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   await main();
 }
