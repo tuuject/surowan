@@ -8,7 +8,7 @@ import { Switch } from '@tuuject/koi-react/switch';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog, ListPageHeader, SettingRow } from '@/components/business';
-import { Panel } from '@/components/layout/panel';
+import { PageSection, SectionedPage } from '@/components/sectioned-page';
 import { clearModelPayloads, type DeveloperSettings, updateDeveloperSettings } from '@/lib/api/config.ts';
 import { errorMessage } from '@/lib/errors';
 import { developerQuery, sessionQuery } from '@/lib/queries';
@@ -55,87 +55,110 @@ export default function DeveloperPage(): ReactElement {
   );
 
   return (
-    <div className={css({ maxWidth: '768px', marginInline: 'auto', '& > * + *': { marginBlockStart: '6' } })}>
+    <div className={css({ maxWidth: '960px', marginInline: 'auto', '& > * + *': { marginBlockStart: '6' } })}>
       <ListPageHeader title={t('layout.nav.developer')} />
-      <Panel title={t('models.developer.debugTitle')} description={t('models.developer.debugDescription')}>
-        {settings.isPending ? (
-          <p className={css({ margin: '0', color: 'text-muted' })}>{t('common.loading')}</p>
-        ) : settings.isError || current === undefined ? (
-          <Alert tone="error">{errorMessage(settings.error)}</Alert>
-        ) : (
-          <div className={css({ display: 'flex', flexDirection: 'column', gap: '5' })}>
-            <SettingRow
-              label={t('models.developer.recordLabel')}
-              description={t('models.developer.recordDescription')}
-              hint={t('models.developer.recordHint')}
-            >
-              {({ id, describedBy }) => (
-                <Switch
-                  id={id}
-                  aria-describedby={describedBy}
-                  checked={current.record_model_payloads}
-                  disabled={update.isPending}
-                  onCheckedChange={(enabled) =>
-                    update.mutate({ field: 'record_model_payloads', enabled, revision: current.revision })
-                  }
-                />
-              )}
-            </SettingRow>
-            {current.record_model_payloads !== current.active_record_model_payloads
-              ? mismatch(current.active_record_model_payloads)
-              : null}
-            <SettingRow
-              label={t('models.developer.thinkingLabel')}
-              description={t('models.developer.thinkingDescription')}
-              hint={t('models.developer.thinkingHint')}
-            >
-              {({ id, describedBy }) => (
-                <Switch
-                  id={id}
-                  aria-describedby={describedBy}
-                  checked={current.record_agent_thinking}
-                  disabled={update.isPending}
-                  onCheckedChange={(enabled) =>
-                    update.mutate({ field: 'record_agent_thinking', enabled, revision: current.revision })
-                  }
-                />
-              )}
-            </SettingRow>
-            {current.record_agent_thinking !== current.active_record_agent_thinking
-              ? mismatch(current.active_record_agent_thinking)
-              : null}
-            {update.isError ? <Alert tone="error">{errorMessage(update.error)}</Alert> : null}
-          </div>
-        )}
-      </Panel>
-      {current === undefined ? null : <ModelsDevSource settings={current} />}
-      {current === undefined ? null : <AgentationReview settings={current} />}
-      <Panel
-        title={t('models.developer.historyTitle')}
-        description={t('models.developer.historyDescription')}
-        action={
-          <Button
-            variant="outline"
-            color="error"
-            disabled={clear.isPending}
-            onClick={() => {
-              clear.reset();
-              setConfirmClear(true);
-            }}
+      <SectionedPage>
+        <PageSection
+          id="debug"
+          title={t('models.developer.debugTitle')}
+          description={t('models.developer.debugDescription')}
+        >
+          {settings.isPending ? (
+            <p className={css({ margin: '0', color: 'text-muted' })}>{t('common.loading')}</p>
+          ) : settings.isError || current === undefined ? (
+            <Alert tone="error">{errorMessage(settings.error)}</Alert>
+          ) : (
+            <div className={css({ display: 'flex', flexDirection: 'column', gap: '5' })}>
+              <SettingRow
+                label={t('models.developer.recordLabel')}
+                description={t('models.developer.recordDescription')}
+                hint={t('models.developer.recordHint')}
+              >
+                {({ id, describedBy }) => (
+                  <Switch
+                    id={id}
+                    aria-describedby={describedBy}
+                    checked={current.record_model_payloads}
+                    disabled={update.isPending}
+                    onCheckedChange={(enabled) =>
+                      update.mutate({ field: 'record_model_payloads', enabled, revision: current.revision })
+                    }
+                  />
+                )}
+              </SettingRow>
+              {current.record_model_payloads !== current.active_record_model_payloads
+                ? mismatch(current.active_record_model_payloads)
+                : null}
+              <SettingRow
+                label={t('models.developer.thinkingLabel')}
+                description={t('models.developer.thinkingDescription')}
+                hint={t('models.developer.thinkingHint')}
+              >
+                {({ id, describedBy }) => (
+                  <Switch
+                    id={id}
+                    aria-describedby={describedBy}
+                    checked={current.record_agent_thinking}
+                    disabled={update.isPending}
+                    onCheckedChange={(enabled) =>
+                      update.mutate({ field: 'record_agent_thinking', enabled, revision: current.revision })
+                    }
+                  />
+                )}
+              </SettingRow>
+              {current.record_agent_thinking !== current.active_record_agent_thinking
+                ? mismatch(current.active_record_agent_thinking)
+                : null}
+              {update.isError ? <Alert tone="error">{errorMessage(update.error)}</Alert> : null}
+            </div>
+          )}
+        </PageSection>
+        {current === undefined ? null : (
+          <PageSection
+            id="modelsDev"
+            title={t('models.developer.modelsDevTitle')}
+            description={t('models.developer.modelsDevDescription')}
           >
-            {t('models.developer.clearButton')}
-          </Button>
-        }
-      >
-        {clear.isSuccess ? (
-          <div role="status" className={css({ color: 'text-brand', '& > p': { margin: '0' } })}>
-            <p>{t('models.developer.cleared', { count: clear.data.cleared_model_calls })}</p>
-            {clear.data.cleared_image_attempts > 0 ? (
-              <p>{t('models.developer.clearedImages', { count: clear.data.cleared_image_attempts })}</p>
-            ) : null}
-          </div>
-        ) : null}
-      </Panel>
+            <ModelsDevSource settings={current} />
+          </PageSection>
+        )}
+        {current === undefined ? null : (
+          <PageSection
+            id="agentation"
+            title={t('models.developer.agentationTitle')}
+            description={t('models.developer.agentationDescription')}
+          >
+            <AgentationReview settings={current} />
+          </PageSection>
+        )}
+        <PageSection
+          id="history"
+          title={t('models.developer.historyTitle')}
+          description={t('models.developer.historyDescription')}
+          action={
+            <Button
+              variant="outline"
+              color="error"
+              disabled={clear.isPending}
+              onClick={() => {
+                clear.reset();
+                setConfirmClear(true);
+              }}
+            >
+              {t('models.developer.clearButton')}
+            </Button>
+          }
+        >
+          {clear.isSuccess ? (
+            <div role="status" className={css({ color: 'text-brand', '& > p': { margin: '0' } })}>
+              <p>{t('models.developer.cleared', { count: clear.data.cleared_model_calls })}</p>
+              {clear.data.cleared_image_attempts > 0 ? (
+                <p>{t('models.developer.clearedImages', { count: clear.data.cleared_image_attempts })}</p>
+              ) : null}
+            </div>
+          ) : null}
+        </PageSection>
+      </SectionedPage>
       <ConfirmDialog
         open={confirmClear}
         onOpenChange={(open) => {
@@ -179,59 +202,57 @@ function ModelsDevSource({ settings }: { readonly settings: DeveloperSettings })
   const trimmed = value.trim();
   const target = trimmed.length === 0 ? null : trimmed;
   return (
-    <Panel title={t('models.developer.modelsDevTitle')} description={t('models.developer.modelsDevDescription')}>
-      <form
-        noValidate
-        className={css({ display: 'flex', flexDirection: 'column', gap: '4' })}
-        onSubmit={(event) => {
-          event.preventDefault();
-          save.mutate(target);
-        }}
+    <form
+      noValidate
+      className={css({ display: 'flex', flexDirection: 'column', gap: '4' })}
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate(target);
+      }}
+    >
+      <Field
+        id="models-dev-url"
+        label={t('models.developer.modelsDevLabel')}
+        help={t('models.developer.modelsDevHint', { url: settings.default_models_dev_url })}
       >
-        <Field
-          id="models-dev-url"
-          label={t('models.developer.modelsDevLabel')}
-          help={t('models.developer.modelsDevHint', { url: settings.default_models_dev_url })}
+        <Input
+          type="url"
+          inputMode="url"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={settings.default_models_dev_url}
+          value={value}
+          disabled={save.isPending}
+          onChange={(event) => setValue(event.target.value)}
+          dir="ltr"
+        />
+      </Field>
+      {settings.models_dev_url !== settings.active_models_dev_url ? (
+        <Alert tone="warning">
+          {t('models.developer.modelsDevMismatch', {
+            url: settings.active_models_dev_url ?? settings.default_models_dev_url,
+          })}
+        </Alert>
+      ) : null}
+      {save.isError ? <Alert tone="error">{errorMessage(save.error)}</Alert> : null}
+      <div className={css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '2' })}>
+        <Button
+          type="button"
+          variant="ghost"
+          color="secondary"
+          disabled={save.isPending || settings.models_dev_url === null}
+          onClick={() => {
+            setValue('');
+            save.mutate(null);
+          }}
         >
-          <Input
-            type="url"
-            inputMode="url"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={settings.default_models_dev_url}
-            value={value}
-            disabled={save.isPending}
-            onChange={(event) => setValue(event.target.value)}
-            dir="ltr"
-          />
-        </Field>
-        {settings.models_dev_url !== settings.active_models_dev_url ? (
-          <Alert tone="warning">
-            {t('models.developer.modelsDevMismatch', {
-              url: settings.active_models_dev_url ?? settings.default_models_dev_url,
-            })}
-          </Alert>
-        ) : null}
-        {save.isError ? <Alert tone="error">{errorMessage(save.error)}</Alert> : null}
-        <div className={css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '2' })}>
-          <Button
-            type="button"
-            variant="ghost"
-            color="secondary"
-            disabled={save.isPending || settings.models_dev_url === null}
-            onClick={() => {
-              setValue('');
-              save.mutate(null);
-            }}
-          >
-            {t('models.developer.modelsDevReset')}
-          </Button>
-          <Button type="submit" disabled={save.isPending || target === settings.models_dev_url}>
-            {save.isPending ? t('common.saving') : t('common.save')}
-          </Button>
-        </div>
-      </form>
-    </Panel>
+          {t('models.developer.modelsDevReset')}
+        </Button>
+        <Button type="submit" disabled={save.isPending || target === settings.models_dev_url}>
+          {save.isPending ? t('common.saving') : t('common.save')}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -257,28 +278,26 @@ function AgentationReview({ settings }: { readonly settings: DeveloperSettings }
     },
   });
   return (
-    <Panel title={t('models.developer.agentationTitle')} description={t('models.developer.agentationDescription')}>
-      <div className={css({ display: 'flex', flexDirection: 'column', gap: '5' })}>
-        <SettingRow label={t('models.developer.agentationLabel')} hint={t('models.developer.agentationHint')}>
-          {({ id, describedBy }) => (
-            <Switch
-              id={id}
-              aria-describedby={describedBy}
-              checked={settings.agentation}
-              disabled={save.isPending}
-              onCheckedChange={(enabled) => save.mutate(enabled)}
-            />
-          )}
-        </SettingRow>
-        {settings.agentation !== settings.active_agentation ? (
-          <Alert tone="warning">
-            {t('models.developer.stateMismatch', {
-              status: settings.active_agentation ? t('common.on') : t('common.off'),
-            })}
-          </Alert>
-        ) : null}
-        {save.isError ? <Alert tone="error">{errorMessage(save.error)}</Alert> : null}
-      </div>
-    </Panel>
+    <div className={css({ display: 'flex', flexDirection: 'column', gap: '5' })}>
+      <SettingRow label={t('models.developer.agentationLabel')} hint={t('models.developer.agentationHint')}>
+        {({ id, describedBy }) => (
+          <Switch
+            id={id}
+            aria-describedby={describedBy}
+            checked={settings.agentation}
+            disabled={save.isPending}
+            onCheckedChange={(enabled) => save.mutate(enabled)}
+          />
+        )}
+      </SettingRow>
+      {settings.agentation !== settings.active_agentation ? (
+        <Alert tone="warning">
+          {t('models.developer.stateMismatch', {
+            status: settings.active_agentation ? t('common.on') : t('common.off'),
+          })}
+        </Alert>
+      ) : null}
+      {save.isError ? <Alert tone="error">{errorMessage(save.error)}</Alert> : null}
+    </div>
   );
 }

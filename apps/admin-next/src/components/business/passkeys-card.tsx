@@ -17,7 +17,6 @@ import {
   ToneBadge,
   useClientPagination,
 } from '@/components/business';
-import { Panel } from '@/components/layout/panel';
 import type { PasskeyItem } from '@/lib/api/auth.ts';
 import { deletePasskey, deletePassword, passkeyRegisterOptions, passkeyRegisterVerify } from '@/lib/api/auth.ts';
 import { errorMessage } from '@/lib/errors';
@@ -31,7 +30,7 @@ const fieldLabel = field().label;
 const REGISTER_FORM_ID = 'passkeys-card-form';
 
 /**
- * Passkey management card for the Settings page. Rendered only when the
+ * Passkey management body for the Settings page's passkey section. Rendered only when the
  * session reports `passkeys_enabled`; the WebAuthn ceremony runs in the
  * browser via @simplewebauthn/browser and never exposes credentials to the
  * panel's own storage.
@@ -131,7 +130,7 @@ export function PasskeysCard(): ReactElement {
   ];
 
   return (
-    <Panel title={t('pages.passkeys.title')} description={t('pages.passkeys.description')}>
+    <>
       <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '4' } })}>
         {!webAuthnAvailable ? (
           <p className={css({ textStyle: 'body', color: 'warning-text' })}>{t('pages.passkeys.unsupported')}</p>
@@ -256,7 +255,7 @@ export function PasskeysCard(): ReactElement {
           }
         }}
       />
-    </Panel>
+    </>
   );
 }
 

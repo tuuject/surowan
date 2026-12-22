@@ -11,12 +11,6 @@ export const connection: typeof connectionEn = {
   conflict: '保存前，配置已在别处被修改。点「放弃修改」载入最新设置后再编辑。',
   reloadFailed: '无法读取最新设置：{{message}}',
   recoveryNeeded: '设置已保存，但无法读回最新配置。请点「重新加载」载入已保存的设置后再保存。',
-  sections: {
-    navigation: '表单分区',
-    jump: '跳转到分区',
-    invalid: '，有待修正项',
-    changed: '，有未保存修改',
-  },
   token: {
     removePlanned: '保存后会将 Token 移除。',
     undoRemove: '撤销移除',

@@ -7,7 +7,7 @@ import { Select } from '@tuuject/koi-react/select';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { Switch } from '@tuuject/koi-react/switch';
 import { Textarea } from '@tuuject/koi-react/textarea';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormActionBar, SettingRow } from '@/components/business';
 import {
@@ -19,7 +19,7 @@ import {
   fieldSpec,
   parseDraft,
 } from '@/components/decision-gate/fields.ts';
-import { Panel } from '@/components/layout/panel';
+import { PageSection, SectionedPage } from '@/components/sectioned-page';
 import { SecretField } from '@/components/secret-input/secret-field.tsx';
 import type { DecisionGatePatch, DecisionGateValues, DecisionGateView } from '@/lib/api/decision-gate.ts';
 import type { SecretInput, SecretSource } from '@/lib/api/keychain.ts';
@@ -120,216 +120,231 @@ export function DecisionGateForm({
       ? t('decisionGate.unchanged')
       : t('decisionGate.pending', { count: dirty });
   const question = typeof draft.instructions === 'string' ? draft.instructions : '';
+  const formId = useId();
 
   return (
-    <form
-      noValidate
-      className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!patchable || invalid || save.isPending) {
-          return;
-        }
-        if (secretValue !== null) {
-          save.holdSecret(secretValue);
-        }
-        save.mutate({
-          patch: parsed.changes,
-          revision: initial.revision,
-          withSecret: secretValue !== null,
-        });
-      }}
+    <SectionedPage
+      actionBar={
+        <FormActionBar
+          form={formId}
+          status={status}
+          submitting={save.isPending}
+          submitLabel={t('decisionGate.save')}
+          submittingLabel={t('decisionGate.saving')}
+          submitDisabled={!patchable || invalid || conflict}
+          discardLabel={t('decisionGate.discard')}
+          discardDisabled={dirty === 0}
+          onDiscard={() => {
+            save.reset();
+            setDraft(baseline);
+            setSecret(initialSecretDraft(initial.key_source ?? null, SUGGESTED_KEY_NAME));
+          }}
+        />
+      }
     >
-      <fieldset disabled={save.isPending} className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
-        <Panel title={t('decisionGate.behaviourTitle')}>
-          <div className={css({ display: 'flex', flexDirection: 'column', gap: '5' })}>
-            <div className={css({ display: 'flex', flexDirection: 'column', gap: '1' })}>
-              <SettingRow label={t('decisionGate.enabled')}>
-                {({ id }) => (
-                  <Switch
-                    id={id}
-                    checked={draft.enabled === true}
-                    onCheckedChange={(checked) => setValue('enabled', checked)}
-                  />
-                )}
-              </SettingRow>
-              <RunningNote
-                active={initial.active.enabled}
-                saved={initial.saved.enabled}
-                display={(value) => (value === true ? t('decisionGate.on') : t('decisionGate.off'))}
-              />
-            </div>
-            <div
-              className={css({
-                display: 'grid',
-                gap: '5',
-                md: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
-              })}
-            >
-              <SelectField
-                label={t('decisionGate.mode')}
-                spec={fieldSpec('mode')}
-                value={typeof draft.mode === 'string' ? draft.mode : 'shadow'}
-                error={parsed.errors.mode}
-                active={initial.active.mode}
-                saved={initial.saved.mode}
-                onChange={(value) => setValue('mode', value)}
-              />
-              <NumberField
-                label={t('decisionGate.threshold')}
-                spec={fieldSpec('threshold')}
-                value={typeof draft.threshold === 'string' ? draft.threshold : ''}
-                error={parsed.errors.threshold}
-                active={initial.active.threshold}
-                saved={initial.saved.threshold}
-                onChange={(value) => setValue('threshold', value)}
-              />
-              <NumberField
-                label={t('decisionGate.historyMessages')}
-                spec={fieldSpec('history_messages')}
-                value={typeof draft.history_messages === 'string' ? draft.history_messages : ''}
-                error={parsed.errors.history_messages}
-                active={initial.active.history_messages}
-                saved={initial.saved.history_messages}
-                onChange={(value) => setValue('history_messages', value)}
-              />
-              <NumberField
-                label={t('decisionGate.pendingMessages')}
-                spec={fieldSpec('pending_messages')}
-                value={typeof draft.pending_messages === 'string' ? draft.pending_messages : ''}
-                error={parsed.errors.pending_messages}
-                active={initial.active.pending_messages}
-                saved={initial.saved.pending_messages}
-                onChange={(value) => setValue('pending_messages', value)}
-              />
-            </div>
-            <Field label={t('decisionGate.instructions')}>
-              <Textarea
-                rows={6}
-                value={question}
-                onChange={(event) => setValue('instructions', event.target.value)}
-                dir="auto"
-              />
-            </Field>
-            <div className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3' })}>
-              <Button
-                type="button"
-                variant="outline"
-                color="secondary"
-                disabled={question.trim().length === 0}
-                onClick={() => setValue('instructions', '')}
-              >
-                {t('decisionGate.useDefaultQuestion')}
-              </Button>
-              {question.trim().length === 0 ? (
-                <p className={css({ margin: '0', textStyle: 'small', color: 'text-muted' })}>
-                  {t('decisionGate.questionResetHint')}
-                </p>
-              ) : null}
-            </div>
-            <RunningNote
-              active={initial.active.instructions}
-              saved={initial.saved.instructions}
-              display={(value) => String(value)}
-            />
-          </div>
-        </Panel>
-
-        <Panel title={t('decisionGate.connectionTitle')}>
-          <div className={css({ display: 'flex', flexDirection: 'column', gap: '5' })}>
-            <div
-              className={css({
-                display: 'grid',
-                gap: '5',
-                md: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
-              })}
-            >
-              <TextField
-                label={t('decisionGate.model')}
-                spec={fieldSpec('model')}
-                value={typeof draft.model === 'string' ? draft.model : ''}
-                error={parsed.errors.model}
-                active={initial.active.model}
-                saved={initial.saved.model}
-                onChange={(value) => setValue('model', value)}
-              />
-              <TextField
-                label={t('decisionGate.baseUrl')}
-                spec={fieldSpec('base_url')}
-                value={typeof draft.base_url === 'string' ? draft.base_url : ''}
-                error={parsed.errors.base_url}
-                active={initial.active.base_url}
-                saved={initial.saved.base_url}
-                onChange={(value) => setValue('base_url', value)}
-              />
-              <NumberField
-                label={t('decisionGate.timeout')}
-                spec={fieldSpec('timeout_ms')}
-                value={typeof draft.timeout_ms === 'string' ? draft.timeout_ms : ''}
-                error={parsed.errors.timeout_ms}
-                active={initial.active.timeout_ms}
-                saved={initial.saved.timeout_ms}
-                onChange={(value) => setValue('timeout_ms', value)}
-              />
-            </div>
-            <SecretField
-              label={t('decisionGate.apiKey')}
-              draft={secret}
-              source={initial.key_source ?? null}
-              entries={entries}
-              suggestedName={SUGGESTED_KEY_NAME}
-              disabled={save.isPending}
-              onChange={setSecret}
-              idPrefix="decision-gate-key"
-            />
-            <KeySourceLine source={initial.key_source ?? null} />
-          </div>
-        </Panel>
-      </fieldset>
-
-      {conflict ? (
-        <Alert
-          tone="error"
-          title={t('decisionGate.conflictTitle')}
-          role="alert"
-          action={
-            <Button
-              size="sm"
-              variant="ghost"
-              color="secondary"
-              onClick={() => {
-                // The mutation lives above the form, so a new revision remounts
-                // the form but does not clear the old error by itself.
-                save.reset();
-                void queryClient.invalidateQueries({ queryKey: decisionGateQuery.queryKey });
-              }}
-            >
-              {t('common.reload')}
-            </Button>
+      <form
+        id={formId}
+        noValidate
+        className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!patchable || invalid || save.isPending) {
+            return;
           }
-        >
-          {t('decisionGate.conflictBody')}
-        </Alert>
-      ) : save.isError ? (
-        <Alert tone="error" role="alert">
-          {errorMessage(save.error)}
-        </Alert>
-      ) : null}
-      <FormActionBar
-        status={status}
-        submitting={save.isPending}
-        submitLabel={t('decisionGate.save')}
-        submittingLabel={t('decisionGate.saving')}
-        submitDisabled={!patchable || invalid || conflict}
-        discardLabel={t('decisionGate.discard')}
-        discardDisabled={dirty === 0}
-        onDiscard={() => {
-          save.reset();
-          setDraft(baseline);
-          setSecret(initialSecretDraft(initial.key_source ?? null, SUGGESTED_KEY_NAME));
+          if (secretValue !== null) {
+            save.holdSecret(secretValue);
+          }
+          save.mutate({
+            patch: parsed.changes,
+            revision: initial.revision,
+            withSecret: secretValue !== null,
+          });
         }}
-      />
-    </form>
+      >
+        <fieldset
+          disabled={save.isPending}
+          className={css({ minWidth: '0', '& > :not(:last-child)': { marginBlockEnd: '5' } })}
+        >
+          <PageSection id="behaviour" title={t('decisionGate.behaviourTitle')}>
+            <div className={css({ display: 'flex', flexDirection: 'column', gap: '5' })}>
+              <div className={css({ display: 'flex', flexDirection: 'column', gap: '1' })}>
+                <SettingRow label={t('decisionGate.enabled')}>
+                  {({ id }) => (
+                    <Switch
+                      id={id}
+                      checked={draft.enabled === true}
+                      onCheckedChange={(checked) => setValue('enabled', checked)}
+                    />
+                  )}
+                </SettingRow>
+                <RunningNote
+                  active={initial.active.enabled}
+                  saved={initial.saved.enabled}
+                  display={(value) => (value === true ? t('decisionGate.on') : t('decisionGate.off'))}
+                />
+              </div>
+              <div
+                className={css({
+                  display: 'grid',
+                  gap: '5',
+                  // Narrow: one shrinkable column. Without `minmax(0, 1fr)` the grid takes its items'
+                  // min-content, which is wider than the card on a phone and pushes the page sideways.
+                  gridTemplateColumns: 'minmax(0, 1fr)',
+                  md: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+                })}
+              >
+                <SelectField
+                  label={t('decisionGate.mode')}
+                  spec={fieldSpec('mode')}
+                  value={typeof draft.mode === 'string' ? draft.mode : 'shadow'}
+                  error={parsed.errors.mode}
+                  active={initial.active.mode}
+                  saved={initial.saved.mode}
+                  onChange={(value) => setValue('mode', value)}
+                />
+                <NumberField
+                  label={t('decisionGate.threshold')}
+                  spec={fieldSpec('threshold')}
+                  value={typeof draft.threshold === 'string' ? draft.threshold : ''}
+                  error={parsed.errors.threshold}
+                  active={initial.active.threshold}
+                  saved={initial.saved.threshold}
+                  onChange={(value) => setValue('threshold', value)}
+                />
+                <NumberField
+                  label={t('decisionGate.historyMessages')}
+                  spec={fieldSpec('history_messages')}
+                  value={typeof draft.history_messages === 'string' ? draft.history_messages : ''}
+                  error={parsed.errors.history_messages}
+                  active={initial.active.history_messages}
+                  saved={initial.saved.history_messages}
+                  onChange={(value) => setValue('history_messages', value)}
+                />
+                <NumberField
+                  label={t('decisionGate.pendingMessages')}
+                  spec={fieldSpec('pending_messages')}
+                  value={typeof draft.pending_messages === 'string' ? draft.pending_messages : ''}
+                  error={parsed.errors.pending_messages}
+                  active={initial.active.pending_messages}
+                  saved={initial.saved.pending_messages}
+                  onChange={(value) => setValue('pending_messages', value)}
+                />
+              </div>
+              <Field label={t('decisionGate.instructions')}>
+                <Textarea
+                  rows={6}
+                  value={question}
+                  onChange={(event) => setValue('instructions', event.target.value)}
+                  dir="auto"
+                />
+              </Field>
+              <div className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3' })}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  color="secondary"
+                  disabled={question.trim().length === 0}
+                  onClick={() => setValue('instructions', '')}
+                >
+                  {t('decisionGate.useDefaultQuestion')}
+                </Button>
+                {question.trim().length === 0 ? (
+                  <p className={css({ margin: '0', textStyle: 'small', color: 'text-muted' })}>
+                    {t('decisionGate.questionResetHint')}
+                  </p>
+                ) : null}
+              </div>
+              <RunningNote
+                active={initial.active.instructions}
+                saved={initial.saved.instructions}
+                display={(value) => String(value)}
+              />
+            </div>
+          </PageSection>
+
+          <PageSection id="connection" title={t('decisionGate.connectionTitle')}>
+            <div className={css({ display: 'flex', flexDirection: 'column', gap: '5' })}>
+              <div
+                className={css({
+                  display: 'grid',
+                  gap: '5',
+                  gridTemplateColumns: 'minmax(0, 1fr)',
+                  md: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+                })}
+              >
+                <TextField
+                  label={t('decisionGate.model')}
+                  spec={fieldSpec('model')}
+                  value={typeof draft.model === 'string' ? draft.model : ''}
+                  error={parsed.errors.model}
+                  active={initial.active.model}
+                  saved={initial.saved.model}
+                  onChange={(value) => setValue('model', value)}
+                />
+                <TextField
+                  label={t('decisionGate.baseUrl')}
+                  spec={fieldSpec('base_url')}
+                  value={typeof draft.base_url === 'string' ? draft.base_url : ''}
+                  error={parsed.errors.base_url}
+                  active={initial.active.base_url}
+                  saved={initial.saved.base_url}
+                  onChange={(value) => setValue('base_url', value)}
+                />
+                <NumberField
+                  label={t('decisionGate.timeout')}
+                  spec={fieldSpec('timeout_ms')}
+                  value={typeof draft.timeout_ms === 'string' ? draft.timeout_ms : ''}
+                  error={parsed.errors.timeout_ms}
+                  active={initial.active.timeout_ms}
+                  saved={initial.saved.timeout_ms}
+                  onChange={(value) => setValue('timeout_ms', value)}
+                />
+              </div>
+              <SecretField
+                label={t('decisionGate.apiKey')}
+                draft={secret}
+                source={initial.key_source ?? null}
+                entries={entries}
+                suggestedName={SUGGESTED_KEY_NAME}
+                disabled={save.isPending}
+                onChange={setSecret}
+                idPrefix="decision-gate-key"
+              />
+              <KeySourceLine source={initial.key_source ?? null} />
+            </div>
+          </PageSection>
+        </fieldset>
+
+        {conflict ? (
+          <Alert
+            tone="error"
+            title={t('decisionGate.conflictTitle')}
+            role="alert"
+            action={
+              <Button
+                size="sm"
+                variant="ghost"
+                color="secondary"
+                onClick={() => {
+                  // The mutation lives above the form, so a new revision remounts
+                  // the form but does not clear the old error by itself.
+                  save.reset();
+                  void queryClient.invalidateQueries({ queryKey: decisionGateQuery.queryKey });
+                }}
+              >
+                {t('common.reload')}
+              </Button>
+            }
+          >
+            {t('decisionGate.conflictBody')}
+          </Alert>
+        ) : save.isError ? (
+          <Alert tone="error" role="alert">
+            {errorMessage(save.error)}
+          </Alert>
+        ) : null}
+      </form>
+    </SectionedPage>
   );
 }
 

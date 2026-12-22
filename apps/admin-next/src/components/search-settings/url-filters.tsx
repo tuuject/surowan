@@ -4,7 +4,6 @@ import { Textarea } from '@tuuject/koi-react/textarea';
 import { RE2JS } from 're2js';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Panel } from '@/components/layout/panel';
 import { splitLines } from './draft.ts';
 
 /**
@@ -37,70 +36,62 @@ export function UrlFilterEditor({
     matchedBy: compiled.filter((entry) => entry.pattern?.test(url) === true).map((entry) => entry.rule),
   }));
   return (
-    <Panel title={t('search.filtersTitle')}>
-      <div className={css({ display: 'flex', flexDirection: 'column', gap: '4' })}>
-        <Field
-          label={t('search.filtersLabel')}
-          help={t('search.filtersHint')}
-          error={
-            compiled.some((entry) => entry.pattern === null)
-              ? t('search.filtersInvalid', {
-                  rules: compiled
-                    .filter((entry) => entry.pattern === null)
-                    .map((entry) => entry.rule)
-                    .join(', '),
-                })
-              : undefined
-          }
-        >
-          <Textarea
-            rows={4}
-            value={rules}
-            onChange={(event) => onRulesChange(event.target.value)}
-            placeholder={'csdn\nspam\\.example'}
-            disabled={disabled}
-            className={css({ fontFamily: 'mono' })}
-            dir="ltr"
-          />
-        </Field>
-        <Field label={t('search.filterTestLabel')} help={t('search.filterTestHint')}>
-          <Textarea
-            rows={3}
-            value={testText}
-            onChange={(event) => setTestText(event.target.value)}
-            placeholder={'https://blog.csdn.net/article/1\nhttps://example.com/page'}
-            dir="ltr"
-          />
-        </Field>
-        {results.length > 0 ? (
-          <ul
-            className={css({ textStyle: 'body', '& > :not(:last-child)': { marginBlockEnd: '1' } })}
-            aria-live="polite"
-          >
-            {results.map((result) => (
-              <li
-                key={result.url}
-                className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2' })}
+    <div className={css({ display: 'flex', flexDirection: 'column', gap: '4' })}>
+      <Field
+        label={t('search.filtersLabel')}
+        help={t('search.filtersHint')}
+        error={
+          compiled.some((entry) => entry.pattern === null)
+            ? t('search.filtersInvalid', {
+                rules: compiled
+                  .filter((entry) => entry.pattern === null)
+                  .map((entry) => entry.rule)
+                  .join(', '),
+              })
+            : undefined
+        }
+      >
+        <Textarea
+          rows={4}
+          value={rules}
+          onChange={(event) => onRulesChange(event.target.value)}
+          placeholder={'csdn\nspam\\.example'}
+          disabled={disabled}
+          className={css({ fontFamily: 'mono' })}
+          dir="ltr"
+        />
+      </Field>
+      <Field label={t('search.filterTestLabel')} help={t('search.filterTestHint')}>
+        <Textarea
+          rows={3}
+          value={testText}
+          onChange={(event) => setTestText(event.target.value)}
+          placeholder={'https://blog.csdn.net/article/1\nhttps://example.com/page'}
+          dir="ltr"
+        />
+      </Field>
+      {results.length > 0 ? (
+        <ul className={css({ textStyle: 'body', '& > :not(:last-child)': { marginBlockEnd: '1' } })} aria-live="polite">
+          {results.map((result) => (
+            <li key={result.url} className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2' })}>
+              <span
+                className={cx(
+                  css({ wordBreak: 'break-all' }),
+                  result.matchedBy.length > 0 &&
+                    css({ bg: 'error-surface', color: 'error-text', textDecorationLine: 'line-through' }),
+                )}
               >
-                <span
-                  className={cx(
-                    css({ wordBreak: 'break-all' }),
-                    result.matchedBy.length > 0 &&
-                      css({ bg: 'error-surface', color: 'error-text', textDecorationLine: 'line-through' }),
-                  )}
-                >
-                  {result.url}
-                </span>
-                <span className={css({ textStyle: 'small', color: 'text-muted' })}>
-                  {result.matchedBy.length > 0
-                    ? t('search.filterMatched', { rules: result.matchedBy.join(', ') })
-                    : t('search.filterKept')}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-    </Panel>
+                {result.url}
+              </span>
+              <span className={css({ textStyle: 'small', color: 'text-muted' })}>
+                {result.matchedBy.length > 0
+                  ? t('search.filterMatched', { rules: result.matchedBy.join(', ') })
+                  : t('search.filterKept')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }

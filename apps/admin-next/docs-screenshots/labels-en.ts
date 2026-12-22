@@ -182,7 +182,7 @@ export const EN: DocsLabels = {
       unchanged: 'No unsaved changes',
     },
     harness: {
-      sections: 'Form sections',
+      sectionNav: 'Page sections',
       budget: 'Budget and concurrency',
       send: 'Send behavior',
       dailyBudget: 'Daily token budget',

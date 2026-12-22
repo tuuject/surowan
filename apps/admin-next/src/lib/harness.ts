@@ -115,6 +115,15 @@ export function sameHarnessValue(left: HarnessValue | undefined, right: HarnessV
     : left === right;
 }
 
+/**
+ * Whether the raw draft differs from the saved file, including a value that does not parse. The discard action
+ * uses this: an illegal edit is still an edit the user must be able to throw away.
+ */
+export function draftDiffers(draft: Readonly<Record<string, DraftValue>>, saved: HarnessValues): boolean {
+  const baseline = draftOf(saved);
+  return FIELDS.some((field) => draft[field.key] !== baseline[field.key]);
+}
+
 /** One entry per non-blank line, trimmed; the list may not end up empty. */
 function parseLines(text: string): readonly string[] | DraftError {
   const lines = text

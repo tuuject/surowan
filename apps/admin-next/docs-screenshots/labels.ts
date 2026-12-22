@@ -189,7 +189,7 @@ export interface DocsLabels {
       readonly unchanged: string;
     };
     readonly harness: {
-      readonly sections: string;
+      readonly sectionNav: string;
       readonly budget: string;
       readonly send: string;
       readonly dailyBudget: string;

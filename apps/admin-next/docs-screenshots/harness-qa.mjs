@@ -91,17 +91,20 @@ try {
       }
 
       for (const group of GROUPS) {
-        const section = page.locator(`[data-form-section="${group}"]`);
+        // The baseline revision marks sections with `data-form-section`, the migrated one with
+        // `data-page-section`; the same script photographs both.
+        const section = page.locator(`[data-form-section="${group}"], [data-page-section="${group}"]`);
         await expect(section.getByRole('heading', { name: harness.groups[group].title, exact: true })).toBeVisible();
         await shot(group, section);
       }
       if (toggleLabel !== undefined) {
         const control = page.getByRole('switch', { name: toggleLabel, exact: true });
-        const section = page.locator('[data-form-section]').filter({ has: control });
+        const section = page.locator('[data-form-section], [data-page-section]').filter({ has: control });
         await expect(control).not.toBeChecked();
         await control.click();
         await expect(control).toBeChecked();
-        const group = await section.getAttribute('data-form-section');
+        const group =
+          (await section.getAttribute('data-form-section')) ?? (await section.getAttribute('data-page-section'));
         await shot(`${group}-toggled`, section);
       }
       await context.close();
