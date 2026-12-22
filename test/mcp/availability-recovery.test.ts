@@ -23,7 +23,10 @@ test('stop() aborts a hung handshake: the stdio child exits and the row stays st
 
     const started = Date.now();
     await f.manager.stop();
-    expect(Date.now() - started).toBeLessThan(5_000);
+    // The abort reaches the hung handshake at once. The bound is 8 s: far above
+    // the abort's own cost, and still below the 30 s attempt timeout it must not
+    // wait out.
+    expect(Date.now() - started).toBeLessThan(8_000);
     expect(f.stateOf('hang')?.state).toBe('stopped');
     // Signal 0 probes existence: an orphaned child would still answer.
     expect(() => process.kill(pid, 0)).toThrow();

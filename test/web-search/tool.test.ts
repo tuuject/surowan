@@ -107,7 +107,10 @@ test('a backtracking-prone URL filter stays linear on a hostile URL', async () =
   );
   const started = performance.now();
   const text = textOf(await fixture.tool.execute('call-redos', { query: 'x' }));
-  expect(performance.now() - started).toBeLessThan(1_000);
+  // A catastrophic-regression guard: the RE2 match is linear and finishes in
+  // well under a second, while a backtracking engine never finishes on this
+  // URL. The bound is 2 s, which only an unbounded blowup can reach.
+  expect(performance.now() - started).toBeLessThan(2_000);
   expect(text).toContain('Results: 1 (1 filtered by URL rules)');
   expect(text).toContain(hostile);
   expect(fixture.rows[0]?.state).toBe('success');

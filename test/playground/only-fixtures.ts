@@ -1,12 +1,11 @@
 /**
  * Shared pieces of the Telegram-disabled `serve` acceptance test: the local
- * Responses-API model fixture, a free port, JSON request bodies and the first
- * panel sign-in through the real server CLI.
+ * Responses-API model fixture, JSON request bodies and the first panel sign-in
+ * through the real server CLI.
  */
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { startFixtureServer, stopFixtureServer } from '../helpers.ts';
 
 export function sse(events: readonly unknown[]): Response {
   const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
@@ -72,15 +71,6 @@ export function textTurn(text: string): Response {
       },
     },
   ]);
-}
-
-/** A port the OS just had free; the configuration requires a real one. */
-export async function freePort(): Promise<number> {
-  const probe = await startFixtureServer(() => new Response('ok'));
-  const address = probe.server.address();
-  const port = typeof address === 'object' && address !== null ? address.port : 0;
-  await stopFixtureServer(probe.server);
-  return port;
 }
 
 export function jsonBody(value: unknown): RequestInit {

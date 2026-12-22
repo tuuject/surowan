@@ -13,7 +13,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { startFixtureServer, stopFixtureServer } from '../helpers.ts';
+import { reservePort, withPortRetry } from '../support/port.ts';
 
 const directories: string[] = [];
 const children: ReturnType<typeof spawn>[] = [];
@@ -27,15 +27,6 @@ afterEach(async () => {
   }
 });
 
-/** A port the OS just had free; the configuration requires a real one. */
-async function freePort(): Promise<number> {
-  const probe = await startFixtureServer(() => new Response('ok'));
-  const address = probe.server.address();
-  const port = typeof address === 'object' && address !== null ? address.port : 0;
-  await stopFixtureServer(probe.server);
-  return port;
-}
-
 interface FixtureOptions {
   /** `false` leaves the panel off, which only an IM can make useful. */
   readonly panel: boolean;
@@ -43,11 +34,10 @@ interface FixtureOptions {
   readonly telegram?: { readonly token: { readonly jar: string } | { readonly env: string } };
 }
 
-async function writeConfig(options: FixtureOptions): Promise<{ configPath: string; dataDir: string }> {
+async function writeConfig(options: FixtureOptions, port: number): Promise<{ configPath: string; dataDir: string }> {
   const directory = await mkdtemp(join(tmpdir(), 'surowan-tg-disabled-serve-'));
   directories.push(directory);
   const dataDir = join(directory, 'data');
-  const port = await freePort();
   const provider = (modelId: string) => ({
     kind: 'custom',
     base_url: 'http://127.0.0.1:9/v1',
@@ -160,10 +150,15 @@ function startServe(configPath: string, env: Readonly<Record<string, string>> = 
   const exited = new Promise<number>((resolve) => {
     child.on('close', (code) => resolve(code ?? -1));
   });
+  let closed = false;
+  child.on('close', () => {
+    closed = true;
+  });
   return {
     child,
     events,
     exited,
+    closed: () => closed,
     stdout: () => stdout,
     stderr: () => stderr,
   };
@@ -174,16 +169,45 @@ async function requestStop(dataDir: string): Promise<void> {
   await writeFile(join(dataDir, 'serve.stop'), `${process.pid}\n`, { mode: 0o600 });
 }
 
-test('serve with Telegram disabled starts the panel and stops cleanly on a stop request', async () => {
-  const { configPath, dataDir } = await writeConfig({ panel: true });
-  const serving = startServe(configPath);
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-  await expect
-    .poll(() => serving.events.some((entry) => entry.event === 'admin_started'), { timeout: 30_000 })
-    .toBe(true);
-  await expect
-    .poll(() => serving.events.some((entry) => entry.event === 'serve_started'), { timeout: 30_000 })
-    .toBe(true);
+/** Resolves once `event` is logged; rejects with the process output if it exits first. */
+async function waitFor(serving: ReturnType<typeof startServe>, event: string, timeoutMs = 30_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!serving.events.some((entry) => entry.event === event)) {
+    if (serving.closed()) {
+      throw new Error(`serve exited before ${event}\n${serving.stderr()}${serving.stdout()}`);
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`serve did not log ${event} within ${timeoutMs}ms\n${serving.stderr()}`);
+    }
+    await pause(10);
+  }
+}
+
+/**
+ * Starts serve on a freshly reserved port, retrying once if another worker took
+ * it first. A failed child is killed before the retry.
+ */
+async function startServing(
+  options: FixtureOptions,
+  ready: (serving: ReturnType<typeof startServe>) => Promise<void>,
+): Promise<{ serving: ReturnType<typeof startServe>; dataDir: string }> {
+  return withPortRetry(async (port) => {
+    const { configPath, dataDir } = await writeConfig(options, port);
+    const serving = startServe(configPath);
+    try {
+      await ready(serving);
+    } catch (error) {
+      serving.child.kill('SIGKILL');
+      throw error;
+    }
+    return { serving, dataDir };
+  });
+}
+
+test('serve with Telegram disabled starts the panel and stops cleanly on a stop request', async () => {
+  const { serving, dataDir } = await startServing({ panel: true }, (started) => waitFor(started, 'serve_started'));
   const names = serving.events.map((entry) => entry.event);
   expect(names).toContain('image_service_started');
   expect(names).toContain('system_skills_loaded');
@@ -202,17 +226,20 @@ test('serve with Telegram disabled starts the panel and stops cleanly on a stop 
 });
 
 test('serve refuses a process with neither the panel nor Telegram', async () => {
-  const { configPath } = await writeConfig({ panel: false });
+  const { configPath } = await writeConfig({ panel: false }, await reservePort());
   const serving = startServe(configPath);
   expect(await serving.exited).toBe(1);
   expect(serving.stderr()).toContain('Surowan is useless if neither admin panel is enabled nor telegram is configured');
 });
 
 test('a token that resolves to an empty value is a disabled Telegram, so the refusal applies', async () => {
-  const { configPath } = await writeConfig({
-    panel: false,
-    telegram: { token: { env: 'TG_DISABLED_EMPTY_TOKEN' } },
-  });
+  const { configPath } = await writeConfig(
+    {
+      panel: false,
+      telegram: { token: { env: 'TG_DISABLED_EMPTY_TOKEN' } },
+    },
+    await reservePort(),
+  );
   const serving = startServe(configPath, { TG_DISABLED_EMPTY_TOKEN: '' });
   expect(await serving.exited).toBe(1);
   expect(serving.stderr()).toContain('Surowan is useless if neither admin panel is enabled nor telegram is configured');
@@ -221,14 +248,13 @@ test('a token that resolves to an empty value is a disabled Telegram, so the ref
 test('an unreadable token is a connection state, not a reason to refuse starting', async () => {
   // Panel off and Telegram configured but unreadable: the configuration error
   // is shown by the connection state, and the useless rule must not fire.
-  const { configPath, dataDir } = await writeConfig({
-    panel: false,
-    telegram: { token: { jar: 'missing-telegram-entry' } },
-  });
-  const serving = startServe(configPath);
-  await expect
-    .poll(() => serving.events.some((entry) => entry.event === 'serve_started'), { timeout: 30_000 })
-    .toBe(true);
+  const { serving, dataDir } = await startServing(
+    {
+      panel: false,
+      telegram: { token: { jar: 'missing-telegram-entry' } },
+    },
+    (started) => waitFor(started, 'serve_started'),
+  );
   const names = serving.events.map((entry) => entry.event);
   expect(names).not.toContain('admin_started');
   expect(names).not.toContain('commands_registered');
