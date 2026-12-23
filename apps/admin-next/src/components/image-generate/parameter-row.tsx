@@ -1,8 +1,8 @@
 import { Field } from '@tuuject/koi-react/field';
-import { Input } from '@tuuject/koi-react/input';
 import { Select } from '@tuuject/koi-react/select';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { useTranslation } from 'react-i18next';
+import { AppLink } from '@/components/router-links';
 import type { ImageModelInfo } from '@/lib/api/images.ts';
 import { pixelSizeFor } from '@/lib/image-size.ts';
 import type { EffectiveSettings } from './effective-settings.ts';
@@ -94,17 +94,31 @@ export function ParameterRow({
             </Field>
           )}
           <Field label={t('image.generate.count')}>
-            <Input
-              type="number"
-              min={1}
-              max={maxOutputs}
-              value={effectiveCount}
-              onChange={(event) => onCountChange(Math.min(maxOutputs, Math.max(1, Number(event.target.value) || 1)))}
-              dir="ltr"
+            {/* A list, not a typed number: every image is billed, and typing 5 after the 1 already there reads as 15. */}
+            <Select
+              value={String(effectiveCount)}
+              onChange={(event) => onCountChange(Number(event.target.value))}
+              options={Array.from({ length: maxOutputs }, (_, index) => String(index + 1)).map((value) => ({
+                value,
+                label: value,
+              }))}
             />
           </Field>
         </div>
       </div>
+      {/*
+       * Models saved before the limit stopped following the vendor's per-call
+       * maximum still carry a 1. The link opens a new tab because leaving would
+       * drop the prompt; the limit is re-read when this tab is back in view.
+       */}
+      {model !== undefined && maxOutputs === 1 ? (
+        <p className={css({ margin: '0', textStyle: 'small', color: 'text-muted' })}>
+          {t('image.generate.countLimitedToOne')}
+          <AppLink to="/image-settings" target="_blank" rel="noreferrer">
+            {t('image.generate.countLimitedLink')}
+          </AppLink>
+        </p>
+      ) : null}
     </>
   );
 }

@@ -59,6 +59,7 @@ export {
   imageUpdateSchema,
   KEYWORDS_LINE_MAX,
   listSchema,
+  MAX_OUTPUT_COUNT,
   MAX_PROMPT_LENGTH,
   maxUploadImageBytes,
   modelCapabilitySchema,

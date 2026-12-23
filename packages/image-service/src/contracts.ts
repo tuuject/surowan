@@ -172,11 +172,19 @@ const pixelOutputSizes: ReadonlySet<string> = new Set(['1K', '2K', '4K']);
  */
 export const extendedDataSchema = z.record(z.string(), z.unknown());
 
+/**
+ * The most images one generation may ask for. The worker sends one upstream call
+ * per image (`imagesPerCall: 1`), so this is the core's own bound and has nothing
+ * to do with how many images a vendor returns for a single call.
+ */
+export const MAX_OUTPUT_COUNT = 10;
+
 export const modelCapabilitySchema = z
   .object({
     imageInput: z.boolean(),
     maxInputImages: z.number().int().min(0).max(16),
-    maxOutputs: z.number().int().min(1).max(10),
+    /** The operator's cap on one generation's images, up to `MAX_OUTPUT_COUNT`. */
+    maxOutputs: z.number().int().min(1).max(MAX_OUTPUT_COUNT),
     aspectRatios: z.array(z.enum(aspectRatios)).min(1),
     resolutionClasses: z.array(z.enum(resolutionClasses)).min(1),
     /** Absent means `none`: the endpoint takes no size parameter at all. */
@@ -242,7 +250,7 @@ export const generationCreateSchema = z
     aspectRatio: z.enum(aspectRatios).default('auto'),
     resolution: z.enum(resolutionClasses).default('auto'),
     outputSize: z.enum(outputSizes).default('auto'),
-    outputCount: z.number().int().min(1).max(10).default(1),
+    outputCount: z.number().int().min(1).max(MAX_OUTPUT_COUNT).default(1),
     /**
      * Explicit input images as asset ids. This is the intent-level form of
      * "optional input images"; the `{{image:UUID}}` prompt syntax remains the

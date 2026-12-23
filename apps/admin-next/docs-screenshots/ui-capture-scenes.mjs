@@ -3,6 +3,7 @@
  * Each scene receives a signed-in Playwright page plus helpers for the live
  * fixture origin (`http://localhost:<port>` when the server set `public_url`).
  */
+import { IMAGE_GENERATE_FLOWS, IMAGE_GENERATE_SCENES } from './ui-capture-image-generate.mjs';
 
 /**
  * @typedef {object} CaptureContext
@@ -81,6 +82,7 @@ export const SCENES = [
       await page.getByRole('button', { name: /重试|Retry/ }).waitFor();
     },
   },
+  ...IMAGE_GENERATE_SCENES,
 ];
 
 async function pause(page) {
@@ -139,4 +141,5 @@ export const RECORD_FLOWS = [
       await pause(page);
     },
   },
+  ...IMAGE_GENERATE_FLOWS,
 ];

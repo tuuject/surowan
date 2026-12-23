@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   aspectRatios,
+  MAX_OUTPUT_COUNT,
   type ModelCapability,
   outputSizes,
   resolutionClasses,
@@ -115,7 +116,9 @@ function capabilities(parameters: Static<typeof Parameters>): ModelCapability {
   return {
     imageInput: maxInputImages > 0,
     maxInputImages,
-    maxOutputs: Math.max(1, Math.min(10, parameters.n?.max ?? 1)),
+    // The endpoint's `n` bounds one call, and every image is its own `n: 1` call,
+    // so an endpoint that returns one image per call still takes a full batch.
+    maxOutputs: MAX_OUTPUT_COUNT,
     // Auto omits the upstream parameter; only advertise explicit values the endpoint lists.
     aspectRatios: aspectRatios.filter((ratio) => ratio === 'auto' || parameters.aspect_ratio?.values.includes(ratio)),
     resolutionClasses: resolutionClasses.filter(

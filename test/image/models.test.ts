@@ -47,7 +47,7 @@ test('uses endpoint routing tags and supported capabilities to produce a valid c
   expect(endpoint.capabilities).toEqual({
     imageInput: true,
     maxInputImages: 14,
-    maxOutputs: 1,
+    maxOutputs: 10,
     aspectRatios: ['auto', '1:1', '16:9'],
     resolutionClasses: ['auto', 'low', 'high'],
     sizeControl: 'none',
@@ -107,7 +107,7 @@ test('missing capabilities stay conservative and required inputs or vector-only 
   expect(endpoints[0]?.capabilities).toEqual({
     imageInput: false,
     maxInputImages: 0,
-    maxOutputs: 1,
+    maxOutputs: 10,
     aspectRatios: ['auto'],
     resolutionClasses: ['auto'],
     sizeControl: 'none',

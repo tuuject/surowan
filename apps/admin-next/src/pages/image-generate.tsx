@@ -11,7 +11,6 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListPageHeader } from '@/components/business';
 import { effectiveSettings } from '@/components/image-generate/effective-settings.ts';
-import { OutputGrid } from '@/components/image-generate/output-grid.tsx';
 import { ParameterRow } from '@/components/image-generate/parameter-row.tsx';
 import { referencedIds, refToken, removeRefTokens } from '@/components/image-generate/prompt-refs.ts';
 import { refChips } from '@/components/image-generate/ref-chips.tsx';
@@ -20,6 +19,7 @@ import { type PromptRefEntry, ReferencedPrompts } from '@/components/image-gener
 import { type ImageRefEntry, ReferencedStrip } from '@/components/image-generate/referenced-strip.tsx';
 import { ReuseNotices, type ReuseSourceError } from '@/components/image-generate/reuse-notices.tsx';
 import { adjustedFields, BLANK_SEED, type FormSeed, seedFrom } from '@/components/image-generate/reuse-seed.ts';
+import { RunOutputs } from '@/components/image-generate/run-outputs.tsx';
 import { MarkdownInput, type MarkdownInsertHandle } from '@/components/prompts/markdown-input';
 import { AppLink } from '@/components/router-links';
 import type { ImageGenerationRecord } from '@/lib/api/images.ts';
@@ -33,6 +33,7 @@ import {
   submitImageGeneration,
 } from '@/lib/api/images.ts';
 import { errorMessage } from '@/lib/errors';
+import { createSubmitGate } from '@/lib/submit-gate.ts';
 import { toast } from '@/lib/toast.ts';
 
 /**
@@ -115,7 +116,13 @@ function ImageGenerateForm({
   const [resolved, setResolved] = useState<string | null>(null);
   const [pending, setPending] = useState<ImageGenerationRecord | null>(null);
 
-  const status = useQuery({ queryKey: ['image-status'], queryFn: getImageStatus, staleTime: 10_000 });
+  const status = useQuery({
+    queryKey: ['image-status'],
+    queryFn: getImageStatus,
+    staleTime: 10_000,
+    // The count hint sends the user to the settings in another tab; what they saved there applies on return.
+    refetchOnWindowFocus: 'always',
+  });
   const prompts = useQuery({
     queryKey: ['image-prompts-picker'],
     queryFn: () => listImagePrompts({ limit: 50 }),
@@ -164,6 +171,8 @@ function ImageGenerateForm({
     },
   });
 
+  // Every submission is billed, so one gesture may only ever start one.
+  const [submitGate] = useState(createSubmitGate);
   const submit = useMutation({
     mutationFn: () =>
       submitImageGeneration({
@@ -183,6 +192,7 @@ function ImageGenerateForm({
     onError: (error) => {
       toast.error(errorMessage(error));
     },
+    onSettled: (_data, error) => submitGate.settle(error === null),
   });
 
   if (status.data !== undefined && !status.data.enabled) {
@@ -362,7 +372,11 @@ function ImageGenerateForm({
                 loading={submit.isPending}
                 loadingLabel={t('common.submitting')}
                 disabled={blank}
-                onClick={() => submit.mutate()}
+                onClick={(event) => {
+                  if (submitGate.enter(event.timeStamp)) {
+                    submit.mutate();
+                  }
+                }}
               >
                 {t('image.generate.generate')}
               </Button>
@@ -384,7 +398,7 @@ function ImageGenerateForm({
           {pending === null ? (
             <p className={css({ margin: '0', color: 'text-muted' })}>{t('image.generate.outputsPlaceholder')}</p>
           ) : (
-            <OutputGrid generation={pending} />
+            <RunOutputs key={pending.id} submitted={pending} />
           )}
         </Card>
       </div>

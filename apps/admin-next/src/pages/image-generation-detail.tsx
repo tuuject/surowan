@@ -221,44 +221,48 @@ function GenerationDetail({ id }: { readonly id: string }) {
             ]}
           />
         </Panel>
-        {record.error !== null ? (
-          <Alert tone="error" title={t('image.detail.errorPrefix', { code: record.error.code })}>
-            {record.error.message}
-          </Alert>
-        ) : (
-          <div
-            className={css({
-              display: 'grid',
-              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-              gap: '3',
-              md: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
-            })}
-          >
-            {record.outputs.map((output) => (
-              <a
-                key={output.id}
-                href={imageUrl(output.id)}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={t('image.detail.viewOriginal', { name: output.name })}
-              >
-                <ImageThumbnail
-                  assetId={output.id}
-                  failure={<GalleryPlaceholder>{t('image.detail.imageLoadFailed')}</GalleryPlaceholder>}
-                  alt={output.name}
-                  className={css({
-                    display: 'block',
-                    bg: 'surface-muted',
-                    aspectRatio: '1',
-                    width: '100%',
-                    borderRadius: 'xl',
-                    objectFit: 'cover',
-                  })}
-                />
-              </a>
-            ))}
-          </div>
-        )}
+        {/* A batch that failed in part has both: the reason and the images that were made. */}
+        <div className={css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' })}>
+          {record.error === null ? null : (
+            <Alert tone="error" title={t('image.detail.errorPrefix', { code: record.error.code })}>
+              {record.error.message}
+            </Alert>
+          )}
+          {record.outputs.length === 0 ? null : (
+            <div
+              className={css({
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gap: '3',
+                md: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
+              })}
+            >
+              {record.outputs.map((output) => (
+                <a
+                  key={output.id}
+                  href={imageUrl(output.id)}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={t('image.detail.viewOriginal', { name: output.name })}
+                >
+                  <ImageThumbnail
+                    assetId={output.id}
+                    failure={<GalleryPlaceholder>{t('image.detail.imageLoadFailed')}</GalleryPlaceholder>}
+                    alt={output.name}
+                    className={css({
+                      display: 'block',
+                      bg: 'surface-muted',
+                      aspectRatio: '1',
+                      width: '100%',
+                      borderRadius: 'xl',
+                      objectFit: 'cover',
+                    })}
+                  />
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
       <section
         aria-labelledby="reference-images-title"
