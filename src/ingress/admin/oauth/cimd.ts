@@ -5,6 +5,7 @@ import {
   resolveAllowedAddress,
 } from '../../../plugins/web-fetch/address.ts';
 import { defaultRequestResolved, readBody, type RequestResolved } from '../../../plugins/web-fetch/transport.ts';
+import { readClientName } from './client-name.ts';
 import { CIMD_MAX_BYTES, CIMD_TIMEOUT_MS } from './constants.ts';
 
 /**
@@ -94,10 +95,7 @@ export function parseCimdDocument(clientId: string, value: unknown): CimdClient 
   ) {
     throw new Error('Client ID metadata document must list redirect_uris');
   }
-  const clientName =
-    typeof record.client_name === 'string' && record.client_name.trim().length > 0
-      ? record.client_name.trim().slice(0, 200)
-      : new URL(clientId).hostname;
+  const clientName = readClientName(record.client_name, new URL(clientId).hostname);
   return { clientId, clientName, redirectUris: redirectUris as string[] };
 }
 

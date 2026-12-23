@@ -122,12 +122,12 @@ export async function pending(
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 }
 
-export async function register({ server }: OauthFixture, uri: string): Promise<string> {
+export async function register({ server }: OauthFixture, uri: string, client_name = 'Registered'): Promise<string> {
   const response = await server.handle(
     new Request(`${base}/oauth/register`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ client_name: 'Registered', redirect_uris: [uri] }),
+      body: JSON.stringify({ client_name, redirect_uris: [uri] }),
     }),
   );
   expect(response.status).toBe(201);
@@ -152,6 +152,21 @@ export async function approve(
   return { grant_type: 'authorization_code', code, code_verifier: verifier, ...client };
 }
 
+/** Sends a request to a public OAuth path the way an app does, without a session. */
+export async function send({ server }: OauthFixture, method: string, path: string, form?: Record<string, string>) {
+  return await server.handle(
+    new Request(`${base}${path}`, {
+      method,
+      ...(form === undefined
+        ? {}
+        : {
+            headers: { 'content-type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams(form),
+          }),
+    }),
+  );
+}
+
 export interface TokenAnswer {
   readonly status: number;
   readonly error: string | undefined;
@@ -159,14 +174,8 @@ export interface TokenAnswer {
   readonly refresh: string;
 }
 
-export async function token({ server }: OauthFixture, form: Record<string, string>): Promise<TokenAnswer> {
-  const response = await server.handle(
-    new Request(`${base}/oauth/token`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams(form),
-    }),
-  );
+export async function token(oauth: OauthFixture, form: Record<string, string>): Promise<TokenAnswer> {
+  const response = await send(oauth, 'POST', '/oauth/token', form);
   const body = (await response.json()) as { error?: string; access_token?: string; refresh_token?: string };
   return {
     status: response.status,

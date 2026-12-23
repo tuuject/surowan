@@ -4,6 +4,7 @@ import { mcpOauthClients } from '../../../store/schema/index.ts';
 import { AdminQueryError } from '../audit/shared.ts';
 import { readJsonObject } from '../http.ts';
 import { fetchCimdClient, isCimdClientId } from './cimd.ts';
+import { readClientName } from './client-name.ts';
 import { CIMD_CACHE_MS, MAX_UNUSED_DCR_CLIENTS } from './constants.ts';
 import { oauthError, oauthJson } from './http.ts';
 import { isAllowedRedirectUri } from './redirect.ts';
@@ -31,10 +32,7 @@ export async function registerOauthClient(store: OauthStore, request: Request): 
       'Only public clients with token_endpoint_auth_method none are supported',
     );
   }
-  const clientName =
-    typeof body.client_name === 'string' && body.client_name.trim().length > 0
-      ? body.client_name.trim().slice(0, 200)
-      : 'MCP client';
+  const clientName = readClientName(body.client_name, 'MCP client');
   const now = new Date().toISOString();
   const clientId = `mcp_${randomBytes(16).toString('base64url')}`;
   store.orm.transaction(
@@ -101,31 +99,18 @@ export async function resolveOauthClient(store: OauthStore, clientId: string): P
       }
     }
     const now = new Date().toISOString();
-    if (existing === undefined) {
-      store.orm
-        .insert(mcpOauthClients)
-        .values({
-          clientId,
-          clientName: fetched.clientName,
-          redirectUrisJson: JSON.stringify(fetched.redirectUris),
-          tokenEndpointAuthMethod: 'none',
-          registration: 'cimd',
-          createdAt: now,
-          updatedAt: now,
-        })
-        .run();
-    } else {
-      store.orm
-        .update(mcpOauthClients)
-        .set({
-          clientName: fetched.clientName,
-          redirectUrisJson: JSON.stringify(fetched.redirectUris),
-          registration: 'cimd',
-          updatedAt: now,
-        })
-        .where(eq(mcpOauthClients.clientId, clientId))
-        .run();
-    }
+    const document = {
+      clientName: fetched.clientName,
+      redirectUrisJson: JSON.stringify(fetched.redirectUris),
+      registration: 'cimd',
+      updatedAt: now,
+    } as const;
+    // An upsert: another request may have stored this client during the fetch.
+    store.orm
+      .insert(mcpOauthClients)
+      .values({ clientId, tokenEndpointAuthMethod: 'none', createdAt: now, ...document })
+      .onConflictDoUpdate({ target: mcpOauthClients.clientId, set: document })
+      .run();
     return fetched;
   }
   if (existing === undefined || existing.registration !== 'dcr') {

@@ -417,6 +417,6 @@ export class AdminServer {
     if (this.#oauth === undefined) {
       return oauthDisabled();
     }
-    return (await this.#oauth.handlePublic(request, url)) ?? oauthDisabled();
+    return await this.#oauth.handlePublic(request, url);
   }
 }

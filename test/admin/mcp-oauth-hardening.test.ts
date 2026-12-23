@@ -14,6 +14,7 @@ import {
   pending,
   redirectUri,
   register,
+  send,
   token,
 } from './mcp-oauth-fixtures.ts';
 
@@ -199,4 +200,92 @@ test('an IP literal is refused as a metadata host before any lookup', async () =
       body: { message: 'Client ID metadata URL must use a domain name' },
     });
   }
+});
+
+test('revoking a token that is no longer live leaves the grant alone', async () => {
+  const oauth = await fixture();
+  const revoke = async (value: string) => (await send(oauth, 'POST', '/oauth/revoke', { token: value })).status;
+  const first = await token(oauth, await approve(oauth, chatGpt));
+  const second = await token(oauth, {
+    grant_type: 'refresh_token',
+    refresh_token: first.refresh,
+    client_id: clientMetadataUrl,
+  });
+  expect(await revoke(first.access)).toBe(200);
+  expect(await revoke(first.refresh)).toBe(200);
+  expect(await accessStatus(oauth, second.access)).toBe(200);
+
+  const expired = await token(oauth, await approve(oauth, chatGpt));
+  oauth.store.db
+    .prepare("UPDATE mcp_oauth_tokens SET expires_at = '2000-01-01T00:00:00.000Z' WHERE kind = 'access'")
+    .run();
+  expect(await revoke(expired.access)).toBe(200);
+  expect(count(oauth, 'SELECT COUNT(*) AS n FROM mcp_oauth_grants WHERE revoked_at IS NULL')).toBe(2);
+
+  expect(await revoke(expired.refresh)).toBe(200);
+  expect(count(oauth, 'SELECT COUNT(*) AS n FROM mcp_oauth_grants WHERE revoked_at IS NULL')).toBe(1);
+});
+
+test('a grant for another panel address cannot be refreshed, and keeps its token for a move back', async () => {
+  const oauth = await fixture();
+  const issued = await token(oauth, await approve(oauth, chatGpt));
+  const refresh = () =>
+    token(oauth, { grant_type: 'refresh_token', refresh_token: issued.refresh, client_id: clientMetadataUrl });
+  const moveTo = (resource: string) =>
+    oauth.store.db.prepare<[string]>('UPDATE mcp_oauth_grants SET resource = ?').run(resource);
+
+  moveTo('https://old.example.com/mcp');
+  expect(await refresh()).toMatchObject({ status: 400, error: 'invalid_grant' });
+  moveTo('https://example.com/mcp');
+  expect(await refresh()).toMatchObject({ status: 200 });
+});
+
+test('two first requests for one metadata client both succeed', async () => {
+  let waiting = 0;
+  const both = Promise.withResolvers<void>();
+  const oauth = await fixture({
+    transport: {
+      requestResolved: async () => {
+        waiting += 1;
+        if (waiting === 2) {
+          both.resolve();
+        }
+        await both.promise;
+        return Response.json({ client_id: clientMetadataUrl, client_name: 'ChatGPT', redirect_uris: [redirectUri] });
+      },
+    },
+  });
+  const answers = await Promise.all([pending(oauth), pending(oauth)]);
+  expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+  expect(count(oauth, 'SELECT COUNT(*) AS n FROM mcp_oauth_clients')).toBe(1);
+});
+
+test('a wrong method or an unknown path is not reported as OAuth being off', async () => {
+  const oauth = await fixture();
+  for (const [method, path, status, error, allow] of [
+    ['GET', '/oauth/token', 405, 'method_not_allowed', 'POST, OPTIONS'],
+    ['GET', '/oauth/revoke', 405, 'method_not_allowed', 'POST, OPTIONS'],
+    ['GET', '/oauth/register', 405, 'method_not_allowed', 'POST, OPTIONS'],
+    ['POST', '/.well-known/oauth-authorization-server', 405, 'method_not_allowed', 'GET, OPTIONS'],
+    ['GET', '/.well-known/oauth-unknown', 404, 'not_found', null],
+  ] as const) {
+    const response = await send(oauth, method, path);
+    expect(response.status, path).toBe(status);
+    expect(response.headers.get('allow'), path).toBe(allow);
+    expect(await response.json(), path).toMatchObject({ error });
+  }
+  const off = await send(await fixture({ enabled: false }), 'GET', '/oauth/token');
+  expect(off.status).toBe(404);
+  expect(await off.json()).toMatchObject({ error: 'mcp_oauth_disabled' });
+});
+
+test('an app name cannot carry characters that reorder the sentence around it', async () => {
+  const uri = 'https://app.example.com/cb';
+  const oauth = await fixture();
+  const client_id = await register(oauth, uri, '\u202eTPGtahC\u2066');
+  expect(await pending(oauth, { client_id, redirect_uri: uri })).toMatchObject({ body: { client_name: 'TPGtahC' } });
+  const unnamed = await register(oauth, uri, '\u202e \u2069');
+  expect(await pending(oauth, { client_id: unnamed, redirect_uri: uri })).toMatchObject({
+    body: { client_name: 'MCP client' },
+  });
 });

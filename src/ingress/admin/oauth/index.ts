@@ -6,7 +6,7 @@ import { type CimdTransport, DEFAULT_CIMD_TRANSPORT } from './cimd.ts';
 import { registerOauthClient } from './clients.ts';
 import { OAUTH_SCOPE_MCP, OAUTH_SCOPES_SUPPORTED } from './constants.ts';
 import { authenticateOauthAccessToken, listOauthGrants, revokeOauthGrant } from './grants.ts';
-import { oauthCorsPreflight, oauthJson } from './http.ts';
+import { oauthCorsPreflight, oauthError, oauthJson, oauthMethodNotAllowed } from './http.ts';
 import { canonicalResource, resourceMetadataUrl } from './resource.ts';
 import { handleOauthRevoke, handleOauthToken } from './tokens.ts';
 import type { AuthenticatedOauthGrant, OauthGrantItem, OauthPendingRequest, OauthStore } from './types.ts';
@@ -36,8 +36,12 @@ export class McpOAuth implements OauthStore {
     return `Bearer realm="surowan", resource_metadata="${resourceMetadataUrl(this.origin)}", scope="${OAUTH_SCOPE_MCP}"`;
   }
 
-  async handlePublic(request: Request, url: URL): Promise<Response | undefined> {
-    if (request.method === 'OPTIONS' && isOauthPublicPath(url.pathname)) {
+  /** Answers discovery, registration, token and revocation, the requests an app sends without a session. */
+  async handlePublic(request: Request, url: URL): Promise<Response> {
+    if (!isOauthPublicPath(url.pathname)) {
+      return oauthError('not_found', 'Unknown OAuth path', 404);
+    }
+    if (request.method === 'OPTIONS') {
       return oauthCorsPreflight();
     }
     if (request.method === 'GET' && isProtectedResourcePath(url.pathname)) {
@@ -65,7 +69,7 @@ export class McpOAuth implements OauthStore {
     if (url.pathname === '/oauth/revoke' && request.method === 'POST') {
       return await handleOauthRevoke(this, request);
     }
-    return undefined;
+    return oauthMethodNotAllowed(url.pathname.startsWith('/.well-known/') ? 'GET, OPTIONS' : 'POST, OPTIONS');
   }
 
   authenticateAccessToken(token: string, now = new Date()): AuthenticatedOauthGrant | null {

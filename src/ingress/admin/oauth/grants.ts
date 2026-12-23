@@ -5,7 +5,7 @@ import { permissionsFromMode } from '../api-keys.ts';
 import { AdminQueryError } from '../audit/shared.ts';
 import { hashToken } from '../auth.ts';
 import { OAUTH_ACCESS_PREFIX } from './constants.ts';
-import { canonicalResource } from './resource.ts';
+import { isCurrentResource } from './resource.ts';
 import type { AuthenticatedOauthGrant, OauthGrantItem, OauthStore } from './types.ts';
 
 export function authenticateOauthAccessToken(
@@ -39,7 +39,7 @@ export function authenticateOauthAccessToken(
   ) {
     return null;
   }
-  if (row.resource !== canonicalResource(store.origin) && row.resource !== store.origin) {
+  if (!isCurrentResource(store.origin, row.resource)) {
     return null;
   }
   const mode = row.mode;

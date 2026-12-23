@@ -22,6 +22,12 @@ export function oauthError(error: string, description: string, status = 400): Re
   return oauthJson({ error, error_description: description }, status);
 }
 
+export function oauthMethodNotAllowed(allow: string): Response {
+  const response = oauthError('method_not_allowed', 'Unsupported method', 405);
+  response.headers.set('allow', allow);
+  return response;
+}
+
 export function oauthCorsPreflight(): Response {
   return new Response(null, {
     status: 204,

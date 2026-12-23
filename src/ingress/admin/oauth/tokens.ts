@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { and, eq, isNull, lte } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte } from 'drizzle-orm';
 import { mcpOauthClients, mcpOauthCodes, mcpOauthGrants, mcpOauthTokens } from '../../../store/schema/index.ts';
 import { AdminQueryError } from '../audit/shared.ts';
 import { hashToken } from '../auth.ts';
@@ -15,7 +15,7 @@ import {
 import { endOauthGrant, revokeOauthGrant } from './grants.ts';
 import { oauthError, oauthJson } from './http.ts';
 import { isCodeVerifier, pkceMatches } from './pkce.ts';
-import { normalizeResource } from './resource.ts';
+import { isCurrentResource, normalizeResource } from './resource.ts';
 import type { OauthStore } from './types.ts';
 
 export async function handleOauthToken(store: OauthStore, request: Request): Promise<Response> {
@@ -46,15 +46,23 @@ export async function handleOauthRevoke(store: OauthStore, request: Request): Pr
   if (token.length === 0) {
     return oauthJson({}, 200);
   }
-  const now = new Date().toISOString();
+  const now = new Date();
+  // Only a live token speaks for the grant. One that was rotated out or expired
+  // is already invalid, which RFC 7009 section 2.2 answers with a plain 200.
   const row = store.orm
     .select({ grantId: mcpOauthTokens.grantId })
     .from(mcpOauthTokens)
-    .where(eq(mcpOauthTokens.tokenHash, hashToken(token)))
+    .where(
+      and(
+        eq(mcpOauthTokens.tokenHash, hashToken(token)),
+        isNull(mcpOauthTokens.revokedAt),
+        gt(mcpOauthTokens.expiresAt, now.toISOString()),
+      ),
+    )
     .get();
   if (row !== undefined) {
     try {
-      revokeOauthGrant(store, row.grantId, new Date(now));
+      revokeOauthGrant(store, row.grantId, now);
     } catch (error) {
       if (!(error instanceof AdminQueryError) || error.code !== 'not_found') {
         throw error;
@@ -157,6 +165,7 @@ function refreshOauthToken(store: OauthStore, form: URLSearchParams): Response {
       grantId: mcpOauthGrants.id,
       clientId: mcpOauthGrants.clientId,
       scope: mcpOauthGrants.scope,
+      resource: mcpOauthGrants.resource,
       expiresAt: mcpOauthTokens.expiresAt,
       tokenRevokedAt: mcpOauthTokens.revokedAt,
       grantRevokedAt: mcpOauthGrants.revokedAt,
@@ -176,6 +185,10 @@ function refreshOauthToken(store: OauthStore, form: URLSearchParams): Response {
   if (row.tokenRevokedAt !== null) {
     endOauthGrant(store, row.grantId, now);
     return oauthError('invalid_grant', 'Refresh token is invalid');
+  }
+  // Access tokens of this grant are refused here, so a new pair would be useless.
+  if (!isCurrentResource(store.origin, row.resource)) {
+    return oauthError('invalid_grant', 'Refresh token was issued for another address of this panel');
   }
   const stamp = now.toISOString();
   store.orm

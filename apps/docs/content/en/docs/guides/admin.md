@@ -55,7 +55,7 @@ The panel speaks plain HTTP only; the security boundary is yours to draw:
 
 - Local use: keep `admin.host` at `127.0.0.1` and reach it through an SSH tunnel (`ssh -L 8787:127.0.0.1:8787 …`) or a browser on that machine.
 - Remote use: put it behind a TLS reverse proxy you manage, and set `admin.public_url` to the exact origin the browser uses, for example `https://panel.example.com`.
-- `public_url` must be a canonical HTTPS origin: no username, password, path, query or `#` fragment, and no IP address (`http://localhost` is allowed for local work). It is the WebAuthn relying party, so a new domain means new passkeys.
+- `public_url` must be a canonical HTTPS origin: no username, password, path, query or `#` fragment, and no IP address (`http://localhost` is allowed for local work). It is the WebAuthn relying party, so a new domain means new passkeys, and MCP OAuth apps have to be authorized again.
 
 With `public_url` set, every write request must carry exactly that `Origin`, or it is refused with `bad_origin`. Without it, the request's host must match the address you opened. In practice: **use the address you opened, and do not alternate between loopback and the domain.**
 

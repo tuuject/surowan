@@ -55,7 +55,7 @@ description: 认识面板的 7 组导航，安全地远程访问，用一次性�
 
 - 本机访问：保持 `admin.host` 为 `127.0.0.1`，只通过 SSH 隧道（`ssh -L 8787:127.0.0.1:8787 …`）或本机浏览器打开。
 - 远程访问：放在你自己管理的 TLS 反向代理后面，并把 `admin.public_url` 写成浏览器实际访问的那个 origin，例如 `https://panel.example.com`。
-- `public_url` 必须是规范的 HTTPS origin，不带用户名、密码、路径、查询参数或 `#` 片段，也不能是 IP 地址（本机开发允许 `http://localhost`）。它是 WebAuthn 的 RP，换了域名就要重新注册通行密钥。
+- `public_url` 必须是规范的 HTTPS origin，不带用户名、密码、路径、查询参数或 `#` 片段，也不能是 IP 地址（本机开发允许 `http://localhost`）。它是 WebAuthn 的 RP，换了域名就要重新注册通行密钥，MCP OAuth 应用也要重新授权。
 
 配了 `public_url` 之后，所有写操作的 `Origin` 必须正好等于它，否则返回 `bad_origin`。没配时则要求请求来源的主机与访问地址一致。这意味着**从哪个地址打开，就用那个地址操作**，不要一会儿回环一会儿域名。
 
