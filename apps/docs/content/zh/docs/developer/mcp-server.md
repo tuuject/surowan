@@ -70,7 +70,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 - JSON 请求体放在 `body` 对象里，`body` 为必填的工具有它自己的必填标记。
 - `if_match`：配置类写入可以省略，服务器会先读当前 `config.jsonc` revision，条目类与 Prompt 写入必须来自你刚读到的 `revision`/`content_hash`。
 - `confirm: true`：破坏性（`destructive`）与计费（`paid`）工具把它列为必填字段。在用户明确同意目标与后果之前不要传 `true`，只传 `dry_run` 时不需要它。
-- `dry_run: true`：所有工具都接受，只返回将要发送的 `method`、`path`、`if_match`、`if_match_source`、`body`，不发请求。
+- `dry_run: true`：所有工具都接受。业务工具只返回将要发送的 `method`、`path`、`if_match`、`if_match_source`、`body`，不发请求；文档工具没有请求可预览，只检查参数并原样返回。
 - 用 `null` 绕过确认不行，某些字段（例如 `surowan_telegram_token` 的 `token`）拒绝 `null`，并提示改用带 `confirm` 的专用清除工具。
 
 工具的 MCP annotations 由权限与方法推导：`readOnlyHint` 只对只读工具有值，`destructiveHint` 标记破坏性操作，`idempotentHint` 对应 `GET`，`openWorldHint` 标记计费操作。
@@ -92,9 +92,9 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 
 | 工具 | 用途 |
 | --- | --- |
-| `surowan_docs_index` | 返回文档目录：稳定 ID、标题、简述、分类与父级。不含正文 |
+| `surowan_docs_index` | 浏览文档目录：不带参数时列出全部分类，传 `parent`（分类 ID）时列出该分类直属的文档与子分类。返回稳定 ID、标题与简述，不含正文 |
 | `surowan_docs_search` | 按关键词搜索标题、章节标题与正文，按相关性返回有限条结果 |
-| `surowan_docs_read` | 按文档 ID 读取 Markdown 正文；可用 `section` 读一节，用 `offset` / `limit` 分页 |
+| `surowan_docs_read` | 按文档 ID 读取 Markdown 正文；可用 `section` 读一节（含它的子章节），用 `limit` 限制字节数，把返回的 `next_offset` 作为 `offset` 继续读，直到 `complete` 为 `true` |
 
 目录包含随版本打包的中英文用户手册，以及 `surowan-mcp` Skill（`mcp/skill`、`mcp/tools`）。只能读取这些预先登记的文档 ID，不能当任意文件接口用。
 

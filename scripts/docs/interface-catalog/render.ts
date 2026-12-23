@@ -6,7 +6,7 @@ import {
   specIsMcpExposed,
 } from '@surowan/admin-surface';
 
-import { DOCS_TOOLS } from '../../../src/ingress/admin/mcp/docs-tools.ts';
+import { DOCS_TOOLS } from '../../../src/ingress/admin/mcp/docs/tools.ts';
 import { TOOL_CATALOG } from '../../../src/ingress/admin/mcp/tools.ts';
 import type { DocsLocale } from '../locales.ts';
 import {

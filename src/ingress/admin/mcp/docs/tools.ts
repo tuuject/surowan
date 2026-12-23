@@ -1,0 +1,205 @@
+import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
+import { type DocsCatalog, DocsError, docsIndex } from './index.ts';
+import { DOCS_READ_MAX_BYTES, DOCS_READ_MIN_BYTES, docsRead } from './read.ts';
+import { DOCS_SEARCH_MAX_QUERY_CHARS, type DocsLocaleFilter, docsSearch } from './search.ts';
+
+export const DOCS_TOOL_NAMES = ['surowan_docs_index', 'surowan_docs_search', 'surowan_docs_read'] as const;
+
+export const DOCS_TOOLS: readonly Tool[] = [
+  {
+    name: 'surowan_docs_index',
+    description:
+      'Browse the public Surowan documents packed with this runtime. Without parent it lists the categories; with parent it lists the documents and subcategories directly under that category: stable ids, titles and short descriptions, never bodies. Read permission; no model call.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        parent: {
+          type: 'string',
+          description: 'Category id to open, for example manual/en/guides. Omit to list categories.',
+        },
+        dry_run: { type: 'boolean', description: 'Check the arguments and echo them without running the lookup.' },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'surowan_docs_search',
+    description:
+      'Search packed Surowan documents by keyword across titles, headings and bodies. Returns ranked hits with document id, title, matching section and a short snippet. Read permission; no model call.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          maxLength: DOCS_SEARCH_MAX_QUERY_CHARS,
+          description: 'Keywords, a phrase or a short question.',
+        },
+        locale: {
+          type: 'string',
+          enum: ['zh', 'en', 'all'],
+          description: 'Restrict manual pages to one language. Skill documents are always included. Default all.',
+        },
+        limit: { type: 'integer', minimum: 1, description: 'Maximum hits to return, 1–20. Default 8.' },
+        dry_run: { type: 'boolean', description: 'Check the arguments and echo them without running the lookup.' },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'surowan_docs_read',
+    description:
+      'Read one packed Surowan document by id, optionally one section, with UTF-8 pagination for long pages. Markdown structure is preserved. Unknown ids or sections return an error. Read permission; no model call.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Document id from surowan_docs_index or surowan_docs_search.' },
+        section: {
+          type: 'string',
+          description: 'Section slug or heading title; its subsections are included. Omit to read the whole document.',
+        },
+        offset: {
+          type: 'integer',
+          minimum: 0,
+          description: 'UTF-8 byte offset: the next_offset of the previous page. Default 0.',
+        },
+        limit: {
+          type: 'integer',
+          minimum: DOCS_READ_MIN_BYTES,
+          maximum: DOCS_READ_MAX_BYTES,
+          description: 'Maximum UTF-8 bytes to return, 4–262144. Default 32768.',
+        },
+        full: {
+          type: 'boolean',
+          description: 'When true, raise the default page size so a whole document can be returned if it fits.',
+        },
+        dry_run: { type: 'boolean', description: 'Check the arguments and echo them without running the lookup.' },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+];
+
+export function isDocsTool(name: string): boolean {
+  return (DOCS_TOOL_NAMES as readonly string[]).includes(name);
+}
+
+/** `loadCatalog` runs only for a real lookup: a bad call or a dry run needs no documents. */
+export async function callDocsTool(
+  name: string,
+  args: Readonly<Record<string, unknown>>,
+  loadCatalog: () => Promise<DocsCatalog>,
+): Promise<CallToolResult> {
+  try {
+    const lookup = parseLookup(name, args);
+    if (booleanArg(args, 'dry_run') === true) {
+      return jsonResult({ tool: name, arguments: args, dry_run: true });
+    }
+    return jsonResult(lookup(await loadCatalog()));
+  } catch (error) {
+    if (error instanceof DocsError) {
+      return toolError(error.message);
+    }
+    throw error;
+  }
+}
+
+/** Checks the arguments against the tool's schema and returns the lookup they describe. */
+function parseLookup(name: string, args: Readonly<Record<string, unknown>>): (catalog: DocsCatalog) => object {
+  if (name === 'surowan_docs_index') {
+    rejectUnknown(args, ['parent', 'dry_run']);
+    const parent = stringArg(args, 'parent');
+    return (catalog) => docsIndex(catalog, parent);
+  }
+  if (name === 'surowan_docs_search') {
+    rejectUnknown(args, ['query', 'locale', 'limit', 'dry_run']);
+    const query = stringArg(args, 'query');
+    if (query === undefined) {
+      throw new DocsError('surowan_docs_search requires query.');
+    }
+    const options = { locale: localeArg(args.locale), limit: integerArg(args.limit, 'limit') };
+    return (catalog) => docsSearch(catalog, query, options);
+  }
+  if (name === 'surowan_docs_read') {
+    rejectUnknown(args, ['id', 'section', 'offset', 'limit', 'full', 'dry_run']);
+    const id = stringArg(args, 'id');
+    if (id === undefined) {
+      throw new DocsError('surowan_docs_read requires id.');
+    }
+    const input = {
+      id,
+      section: stringArg(args, 'section'),
+      offset: integerArg(args.offset, 'offset'),
+      limit: integerArg(args.limit, 'limit'),
+      full: booleanArg(args, 'full'),
+    };
+    return (catalog) => docsRead(catalog, input);
+  }
+  throw new DocsError(`Unknown tool: ${name}`);
+}
+
+function jsonResult(value: object): CallToolResult {
+  const structured = value as Record<string, unknown>;
+  return {
+    content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
+    structuredContent: structured,
+  };
+}
+
+function toolError(message: string): CallToolResult {
+  return { isError: true, content: [{ type: 'text', text: message }] };
+}
+
+function rejectUnknown(args: Readonly<Record<string, unknown>>, allowed: readonly string[]): void {
+  for (const key of Object.keys(args)) {
+    if (!allowed.includes(key)) {
+      throw new DocsError(`Unknown argument: ${key}`);
+    }
+  }
+}
+
+function stringArg(args: Readonly<Record<string, unknown>>, name: string): string | undefined {
+  const value = args[name];
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value !== 'string') {
+    throw new DocsError(`${name} must be a string.`);
+  }
+  return value;
+}
+
+function booleanArg(args: Readonly<Record<string, unknown>>, name: string): boolean | undefined {
+  const value = args[name];
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value !== 'boolean') {
+    throw new DocsError(`${name} must be a boolean.`);
+  }
+  return value;
+}
+
+function integerArg(value: unknown, name: string): number | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    throw new DocsError(`${name} must be an integer.`);
+  }
+  return value;
+}
+
+function localeArg(value: unknown): DocsLocaleFilter | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (value === 'zh' || value === 'en' || value === 'all') {
+    return value;
+  }
+  throw new DocsError('locale must be zh, en, or all.');
+}

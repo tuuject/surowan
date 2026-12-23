@@ -70,7 +70,7 @@ The catalog is generated from the endpoint table in `packages/admin-surface`, wh
 - A JSON request body goes into a `body` object. Tools whose route requires a body mark it required.
 - `if_match`: configuration writes may omit it, because the server reads the current `config.jsonc` revision first. Entry and prompt writes must carry the `revision` or `content_hash` you just read.
 - `confirm: true` is a required field on destructive (`destructive`) and billed (`paid`) tools. Do not send `true` before the user has approved the target and the effect; `dry_run` needs no confirmation.
-- `dry_run: true` is accepted everywhere and returns only the `method`, `path`, `if_match`, `if_match_source` and `body` that would be sent, without sending anything.
+- `dry_run: true` is accepted everywhere. A business tool returns only the `method`, `path`, `if_match`, `if_match_source` and `body` that would be sent, without sending anything; a documentation tool has no request to preview, so it only checks the arguments and echoes them.
 - A `null` cannot be used to bypass a confirmation: fields the panel clears only behind an explicit confirmation (for example `token` on `surowan_telegram_token`) reject `null` and point at the dedicated clearing tool.
 
 Tool annotations are derived from the route: `readOnlyHint` only on reads, `destructiveHint` on destructive operations, `idempotentHint` for `GET`, and `openWorldHint` for anything billed.
@@ -92,9 +92,9 @@ When an agent is new to Surowan, or the client cannot read Skills or MCP Resourc
 
 | Tool | Purpose |
 | --- | --- |
-| `surowan_docs_index` | Document catalog: stable ids, titles, short descriptions, categories and parents. No bodies |
+| `surowan_docs_index` | Browse the catalog: all categories without arguments, or the documents and subcategories directly under `parent` (a category id). Returns stable ids, titles and short descriptions, no bodies |
 | `surowan_docs_search` | Keyword search over titles, headings and bodies, ranked and capped |
-| `surowan_docs_read` | Markdown body for one document id; `section` reads one heading, `offset` / `limit` paginate |
+| `surowan_docs_read` | Markdown body for one document id; `section` reads one heading with its subsections, `limit` caps the bytes, and passing the returned `next_offset` as `offset` continues until `complete` is `true` |
 
 The catalog includes the packed Chinese and English manuals and the `surowan-mcp` skill (`mcp/skill`, `mcp/tools`). Only those registered ids are readable; this is not a general file interface.
 

@@ -16,7 +16,7 @@ import { AdminAuthError } from '../auth.ts';
 import { json, readBoundedText } from '../http.ts';
 import type { McpOAuth } from '../oauth/index.ts';
 import { TOOL_CATALOG, type ToolContext } from './tools.ts';
-import { loadDocsCatalog, type DocsCatalog } from './docs.ts';
+import { loadDocsCatalog, type DocsCatalog } from './docs/index.ts';
 import {
   SKILL_ROOT,
   type SkillCatalog,
@@ -188,6 +188,7 @@ export class McpEndpoint {
         token,
         signal: request.signal,
         callAdmin: this.#deps.callAdmin,
+        docs: () => this.#docsCatalog(),
       },
     };
   }
@@ -204,7 +205,13 @@ export class McpEndpoint {
         ...(this.#deps.manualRoot === undefined ? {} : { manualRoot: this.#deps.manualRoot }),
       }),
     );
-    return await this.#docs;
+    try {
+      return await this.#docs;
+    } catch (error) {
+      // A repaired manual directory must be readable without a restart.
+      this.#docs = undefined;
+      throw error;
+    }
   }
 
   async #handleLegacy(request: Request, payload: object, caller: Caller): Promise<Response> {
@@ -245,7 +252,6 @@ export class McpEndpoint {
       return await TOOL_CATALOG.call(request.params.name, args, {
         ...caller.context,
         signal: AbortSignal.any([caller.context.signal, extra.signal]),
-        docs: await this.#docsCatalog(),
       });
     });
     server.setRequestHandler(ListResourcesRequestSchema, () => ({
@@ -314,7 +320,7 @@ export class McpEndpoint {
           const result = await TOOL_CATALOG.call(
             name,
             typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {},
-            { ...caller.context, docs: await this.#docsCatalog() },
+            caller.context,
           );
           return jsonRpcResult(id, { resultType: 'complete', ...result });
         }
@@ -432,7 +438,7 @@ function instructions(): string {
   return [
     'Surowan Admin API over MCP. Tools are prefixed surowan_ and mirror Admin Panel endpoints.',
     "Call surowan_key_show first to learn this key's mode. read routes are always available; write and paid routes require write_all and execute_paid_operations respectively, and write+paid routes need both.",
-    'If you need usage or product documentation, call surowan_docs_index to list documents, surowan_docs_search to find a topic, or surowan_docs_read to read one document or section. These tools work without skill:// URIs or MCP resources.',
+    'If you need usage or product documentation, call surowan_docs_search to find a topic, surowan_docs_index to browse categories, or surowan_docs_read to read one document or section. These tools work without skill:// URIs or MCP resources.',
     'When a tool returns a permission error, stop and ask the user to enable the permission in Admin Panel → API keys. Never look for a bypass.',
     'Destructive and billed tools require confirm:true after explicit user approval. Use dry_run:true to inspect a request first.',
   ].join('\n');

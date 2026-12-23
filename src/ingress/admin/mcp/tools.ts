@@ -4,9 +4,8 @@ import type { EndpointSpec } from '@surowan/admin-surface';
 import { ADMIN_SURFACE_SPECS, specAccess, specIsMcpExposed } from '@surowan/admin-surface';
 import type { ApiKeyPermissions } from '../api-keys.ts';
 import { accessAllowed } from '../api-keys.ts';
-import { loadDocsCatalog, type DocsCatalog } from './docs.ts';
-import { DOCS_TOOLS, callDocsTool, isDocsTool } from './docs-tools.ts';
-import { loadSkillCatalog, SKILL_ROOT } from './skills.ts';
+import type { DocsCatalog } from './docs/index.ts';
+import { DOCS_TOOLS, callDocsTool, isDocsTool } from './docs/tools.ts';
 
 const MAX_BINARY_BYTES = 16 * 1024 * 1024;
 const TOOL_NAME_MAX = 64;
@@ -19,8 +18,8 @@ export interface ToolContext {
   readonly token: string;
   /** The MCP caller's cancellation; billed routes stop when the client goes away. */
   readonly signal: AbortSignal;
-  /** Packed public documents for the MCP-native docs tools; omitted callers load the runtime defaults. */
-  readonly docs?: DocsCatalog;
+  /** Loads the packed public documents; only the docs tools call it, so business tools never depend on them. */
+  readonly docs: () => Promise<DocsCatalog>;
 }
 
 /** One tool and the route it dispatches to; the association the server actually uses. */
@@ -160,8 +159,7 @@ function buildCatalog(): ToolCatalog {
     entries: [...entries.values()],
     async call(name, args, context) {
       if (isDocsTool(name)) {
-        const catalog = context.docs ?? (await defaultDocsCatalog());
-        return await callDocsTool(name, args, catalog);
+        return await callDocsTool(name, args, context.docs);
       }
       const entry = entries.get(name);
       if (entry === undefined) {
@@ -170,17 +168,6 @@ function buildCatalog(): ToolCatalog {
       return await callTool(entry.spec, args, context);
     },
   };
-}
-
-let defaultCatalog: Promise<DocsCatalog> | undefined;
-
-async function defaultDocsCatalog(): Promise<DocsCatalog> {
-  defaultCatalog ??= loadDefaultDocsCatalog();
-  return await defaultCatalog;
-}
-
-async function loadDefaultDocsCatalog(): Promise<DocsCatalog> {
-  return await loadDocsCatalog({ skillCatalog: await loadSkillCatalog(SKILL_ROOT) });
 }
 
 export const TOOL_CATALOG = buildCatalog();

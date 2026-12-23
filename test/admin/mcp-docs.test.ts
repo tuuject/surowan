@@ -1,10 +1,12 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, test } from 'vitest';
 import { packManual } from '../../scripts/manual-prepare.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
-import { loadDocsCatalog, docsIndex, docsRead, docsSearch } from '../../src/ingress/admin/mcp/docs.ts';
+import { docsIndex, loadDocsCatalog } from '../../src/ingress/admin/mcp/docs/index.ts';
+import { docsRead } from '../../src/ingress/admin/mcp/docs/read.ts';
+import { docsSearch } from '../../src/ingress/admin/mcp/docs/search.ts';
 import { loadSkillCatalog, SKILL_ROOT } from '../../src/ingress/admin/mcp/skills.ts';
 import { TOOL_CATALOG, type ToolContext } from '../../src/ingress/admin/mcp/tools.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
@@ -98,11 +100,18 @@ test('docs index lists skill and packed manuals without bodies', async () => {
   const catalog = await catalogWithManuals();
   const index = docsIndex(catalog);
   expect(index.manuals_packed).toBe(true);
-  const ids = index.documents.map((entry) => entry.id);
-  for (const id of REQUIRED_IDS) {
+  expect(index.documents.every((entry) => entry.kind === 'category')).toBe(true);
+  // Opening every listed category reaches every document, one small result at a time.
+  const levels = index.documents.map((entry) => docsIndex(catalog, entry.id));
+  const ids = levels.flatMap((level) => level.documents.map((entry) => entry.id));
+  for (const id of [...REQUIRED_IDS, ...catalog.documents.keys()]) {
     expect(ids, id).toContain(id);
   }
-  expect(index.documents.find((entry) => entry.id === 'mcp/skill')).toMatchObject({
+  for (const level of [index, ...levels]) {
+    expect(Buffer.byteLength(JSON.stringify(level)), String(level.parent)).toBeLessThan(32_768);
+  }
+  expect(() => docsIndex(catalog, 'manual/zh/nope')).toThrow(/Unknown category id/);
+  expect(docsIndex(catalog, 'mcp').documents.find((entry) => entry.id === 'mcp/skill')).toMatchObject({
     kind: 'document',
     parent: 'mcp',
     category: 'mcp',
@@ -111,8 +120,8 @@ test('docs index lists skill and packed manuals without bodies', async () => {
     kind: 'category',
     parent: 'manual/zh',
   });
-  expect(JSON.stringify(index)).not.toContain('每次任务先读权限');
-  for (const entry of index.documents) {
+  expect(JSON.stringify([index, ...levels])).not.toContain('每次任务先读权限');
+  for (const entry of catalog.entries) {
     expect(entry.title.length).toBeGreaterThan(0);
     expect(entry.description.length).toBeGreaterThan(0);
   }
@@ -128,6 +137,48 @@ test('docs search ranks title matches and returns sections with snippets', async
   const memory = docsSearch(catalog, '群聊记忆', { locale: 'zh', limit: 5 });
   expect(memory.hits.some((hit) => hit.id === 'manual/zh/guides/knowledge.md')).toBe(true);
   expect(memory.hits.every((hit) => hit.locale === 'zh' || hit.locale === null)).toBe(true);
+});
+
+test('docs search splits unspaced Chinese queries and bounds the query', async () => {
+  const catalog = await catalogWithManuals();
+  const ids = (query: string) => docsSearch(catalog, query, { locale: 'zh' }).hits.map((hit) => hit.id);
+  expect(ids('如何配置群聊记忆')).toContain('manual/zh/guides/knowledge.md');
+  expect(ids('怎么限制模型花费').length).toBeGreaterThan(0);
+  expect(() => docsSearch(catalog, 'x'.repeat(201))).toThrow(/at most 200 characters/);
+});
+
+test('docs read keeps the subsections of a section', async () => {
+  const catalog = await catalogWithManuals();
+  const id = 'manual/zh/developer/mcp-server.md';
+  const section = docsRead(catalog, { id, section: '工具' });
+  expect(section.complete).toBe(true);
+  expect(section.text).toContain('### 参数约定');
+  expect(section.text).toContain('### 不覆盖的部分');
+  expect(section.text).not.toContain('## 资源与 Skills');
+  // Search still names the innermost section around a match.
+  const hit = docsSearch(catalog, 'if_match_source', { locale: 'zh' }).hits.find((item) => item.id === id);
+  expect(hit?.section).toBe('参数约定');
+});
+
+test('docs pagination rebuilds the text exactly and always advances', async () => {
+  const catalog = await catalogWithManuals();
+  const id = 'manual/zh/developer/mcp-server.md';
+  const whole = docsRead(catalog, { id, full: true });
+  for (const limit of [4, 401]) {
+    let text = '';
+    let offset: number | null = 0;
+    while (offset !== null) {
+      const page = docsRead(catalog, { id, offset, limit });
+      expect(page.next_offset === null || page.next_offset > offset).toBe(true);
+      expect(page.complete).toBe(page.next_offset === null);
+      text += page.text;
+      offset = page.next_offset;
+    }
+    expect(text === whole.text, `limit ${limit}`).toBe(true);
+  }
+  expect(() => docsRead(catalog, { id, limit: 3 })).toThrow(/limit must be an integer between 4/);
+  const firstWide = Buffer.from(whole.text).findIndex((byte) => byte >= 0x80);
+  expect(() => docsRead(catalog, { id, offset: firstWide + 1 })).toThrow(/inside a character/);
 });
 
 test('docs read returns markdown, sections and pagination, and rejects unknown ids', async () => {
@@ -193,7 +244,7 @@ test('missing manuals still expose the MCP skill documents', async () => {
   });
   expect(catalog.manualsPacked).toBe(false);
   expect(docsRead(catalog, { id: 'mcp/skill' }).text).toContain('surowan_key_show');
-  expect(docsIndex(catalog).documents.some((entry) => entry.id.startsWith('manual/'))).toBe(false);
+  expect(catalog.entries.some((entry) => entry.id.startsWith('manual/'))).toBe(false);
 });
 
 test('MCP docs tools are read-only, need no Admin API, and work over tools/call', async () => {
@@ -208,7 +259,7 @@ test('MCP docs tools are read-only, need no Admin API, and work over tools/call'
     mode: 'read',
     token: 'unused',
     signal: new AbortController().signal,
-    docs: catalog,
+    docs: async () => catalog,
     callAdmin: async () => {
       adminCalls += 1;
       throw new Error('docs tools must not call the Admin API');
@@ -225,6 +276,11 @@ test('MCP docs tools are read-only, need no Admin API, and work over tools/call'
   expect(String(read.structuredContent?.text ?? '')).toContain('surowan_docs_read');
   const denied = await TOOL_CATALOG.call('surowan_docs_read', { id: '../secret.md' }, context);
   expect(denied.isError).toBe(true);
+  const preview = await TOOL_CATALOG.call('surowan_docs_search', { query: 'x', dry_run: true }, context);
+  expect(preview.structuredContent).toMatchObject({ tool: 'surowan_docs_search', dry_run: true });
+  for (const args of [{ dry_run: true }, { query: 'x', bogus: 1, dry_run: true }, { query: 'x', dry_run: 'yes' }]) {
+    expect((await TOOL_CATALOG.call('surowan_docs_search', args, context)).isError, JSON.stringify(args)).toBe(true);
+  }
   expect(adminCalls).toBe(0);
 
   const { store, server } = await docsServer(manualRoot);
@@ -246,6 +302,26 @@ test('MCP docs tools are read-only, need no Admin API, and work over tools/call'
     );
     expect(missing.result.isError).toBe(true);
     expect(missing.result.content[0].text).toContain('Unknown document id');
+  } finally {
+    store.close();
+  }
+});
+
+test('an unreadable manual fails only the docs tools, and only until it is repaired', async () => {
+  const manualRoot = join(await mkdtemp(join(tmpdir(), 'surowan-mcp-docs-broken-')), 'manual');
+  directories.push(join(manualRoot, '..'));
+  await writeFile(manualRoot, 'not a directory');
+  const { store, server } = await docsServer(manualRoot);
+  try {
+    const cookie = await setupAdmin(store, server);
+    const auth = bearer((await createModeKey(server, cookie, 'read')).key);
+    const call = async (name: string, args: Record<string, unknown>) =>
+      await readJson(await server.handle(modern('tools/call', { name, arguments: args }, 1, auth)));
+    expect((await call('surowan_docs_read', { id: 'mcp/skill' })).error).toBeDefined();
+    expect((await call('surowan_key_show', {})).result.structuredContent.mode).toBe('read');
+    await rm(manualRoot);
+    await mkdir(manualRoot);
+    expect((await call('surowan_docs_read', { id: 'mcp/skill' })).result.structuredContent.id).toBe('mcp/skill');
   } finally {
     store.close();
   }

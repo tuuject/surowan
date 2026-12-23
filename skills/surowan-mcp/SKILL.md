@@ -9,9 +9,9 @@ description: 通过 Surowan MCP Server 操作塑料碗 Admin Panel：先读取�
 
 不熟悉塑料碗时，用普通 MCP 工具读文档，不必访问 `skill://` URI，也不必阅读源码：
 
-- `surowan_docs_index`：列出当前版本的文档目录（含本 Skill）。
-- `surowan_docs_search`：按关键词搜索标题、章节与正文。
-- `surowan_docs_read`：按文档 ID 读取正文，长文可按章节或分页读取。本 Skill 的 ID 是 `mcp/skill`，工具索引是 `mcp/tools`。
+- `surowan_docs_search`：按关键词或短句（最多 200 字符）搜索标题、章节与正文。
+- `surowan_docs_index`：不带参数列出文档分类，传 `parent` 列出该分类下的文档。
+- `surowan_docs_read`：按文档 ID 读取正文，长文可按章节（含子章节）或分页读取。本 Skill 的 ID 是 `mcp/skill`，工具索引是 `mcp/tools`。
 
 已经明确操作方式时，直接调用对应业务工具即可，不必每次先读完全部文档。
 
@@ -62,7 +62,7 @@ description: 通过 Surowan MCP Server 操作塑料碗 Admin Panel：先读取�
   {"id":"12345","body":{"global_prompt":"..."}}
   ```
 - 所有 ID 都是十进制字符串，不要经过 JavaScript `Number`。
-- `dry_run: true` 只返回将发送的 method/path/body/if_match，不执行。
+- `dry_run: true` 只返回将发送的 method/path/body/if_match，不执行；文档工具只检查并返回参数。
 - 工具失败时保留 `isError` 与错误文本；`forbidden` 是权限问题，`config_conflict`/`prompt_conflict` 是并发冲突，`invalid_body` 是参数问题。不要对计费请求自动重试。
 
 ## 信任边界
