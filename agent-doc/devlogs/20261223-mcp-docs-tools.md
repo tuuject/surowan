@@ -10,15 +10,20 @@
 
 ### 1. 只读文档目录
 
-`src/ingress/admin/mcp/docs.ts` 加载两类公开文档：`skills/surowan-mcp` 的 Markdown，以及与 Bot 相同的打包手册目录。手册路径写成 `join(import.meta.dirname, '../../../manual')`（`src/ingress/admin/mcp/docs.ts:7`），避免 `src/ingress` 引用 `src/adapters`。
+`src/ingress/admin/mcp/docs/index.ts` 加载两类公开文档：`skills/surowan-mcp` 的 Markdown，以及与 Bot 相同的打包手册目录。手册路径写成 `join(import.meta.dirname, '../../../../manual')`（`src/ingress/admin/mcp/docs/index.ts:7`），避免 `src/ingress` 引用 `src/adapters`。
 
-目录 ID 稳定，例如 `mcp/skill`、`mcp/tools`、`manual/zh/docs/developer/mcp-server.md`。`docsIndex`（`src/ingress/admin/mcp/docs.ts:116`）只返回 ID、标题、简述、分类和父级。`docsSearch`（`src/ingress/admin/mcp/docs.ts:123`）按标题、章节标题和正文做本地关键词打分，默认 8 条、最多 20 条。`docsRead`（`src/ingress/admin/mcp/docs.ts:152`）支持 `section` 和 UTF-8 字节分页，默认 32768 字节、最多 262144 字节。`normalizeDocId`（`src/ingress/admin/mcp/docs.ts:575`）拒绝路径穿越、未登记 ID；未知章节返回错误。手册目录缺失时仍可读取 Skill。
+目录 ID 稳定，例如 `mcp/skill`、`mcp/tools`、`manual/zh/developer/mcp-server.md`。
+
+- `docsIndex`（`src/ingress/admin/mcp/docs/index.ts:71`）不带参数时只列分类，传 `parent` 时列该分类直属的文档与子分类。不含正文。
+- `docsSearch`（`src/ingress/admin/mcp/docs/search.ts:21`）按标题、章节标题和正文做本地关键词打分，默认 8 条、最多 20 条。
+- `docsRead`（`src/ingress/admin/mcp/docs/read.ts:30`）支持 `section` 和 UTF-8 字节分页，默认 32768 字节、最多 262144 字节。
+- `normalizeDocId`（`src/ingress/admin/mcp/docs/read.ts:85`）拒绝路径穿越和格式不对的 ID；未登记的 ID 与未知章节返回错误。手册目录缺失时仍可读取 Skill。
 
 ### 2. 三个 MCP Tool
 
-`src/ingress/admin/mcp/docs-tools.ts:6` 登记 `surowan_docs_index`、`surowan_docs_search`、`surowan_docs_read`，都标成只读。`TOOL_CATALOG` 把它们接到 `tools/list`（`src/ingress/admin/mcp/tools.ts:159`）；调用在进入 Admin 命令分发前返回（`src/ingress/admin/mcp/tools.ts:162`），不走 `/api`，也不调用模型。
+`src/ingress/admin/mcp/docs/tools.ts:6` 登记 `surowan_docs_index`、`surowan_docs_search`、`surowan_docs_read`，都标成只读。`TOOL_CATALOG` 把它们接到 `tools/list`（`src/ingress/admin/mcp/tools.ts:158`）；调用在进入 Admin 命令分发前返回（`src/ingress/admin/mcp/tools.ts:161`），不走 `/api`，也不调用模型。
 
-Server Instructions 仍要求先 `surowan_key_show`，需要文档时再调这三个工具，不再要求客户端读取 `skill://`（`src/ingress/admin/mcp/index.ts:435`）。启动时缓存文档目录（`src/ingress/admin/mcp/index.ts:200`）。`mcpManualRoot` 可覆盖打包手册路径，供测试注入临时目录。
+Server Instructions 仍要求先 `surowan_key_show`，需要文档时再调这三个工具，不再要求客户端读取 `skill://`（`src/ingress/admin/mcp/index.ts:441`）。文档目录在首次调用文档工具时加载并缓存（`src/ingress/admin/mcp/index.ts:201`）。`mcpManualRoot` 可覆盖打包手册路径，供测试注入临时目录。
 
 ### 3. Skill、手册与接口目录
 
@@ -27,6 +32,15 @@ Server Instructions 仍要求先 `surowan_key_show`，需要文档时再调这�
 ### 4. 测试
 
 `test/admin/mcp-docs.test.ts` 覆盖目录、搜索、读取、分页、非法 ID、路径穿越、手册缺失、打包完整性，以及 HTTP 上的 `tools/list` 与 `tools/call`。测试把用户手册打到临时目录，不依赖 gitignore 的 `src/manual`。
+
+### 5. Review 后的修正
+
+- 章节原先在下一个标题处截断，不管层级，手册里 46 个章节只能读到标题。现在读到下一个同级或更高级标题为止；搜索结果仍指向最内层的章节。
+- 原先每次工具调用都先加载文档目录，手册读取失败会让业务工具一起报错，失败结果还会一直缓存。现在只有文档工具触发加载，失败后下次调用重试。
+- 完整目录一次约 118 KB，改为按分类逐级浏览。
+- 搜索改用 `src/platform/text-search.ts` 的 `searchTokens`，没有空格的中文短句也能命中；查询限制在 200 字符内，因为扫描是同步的。
+- `limit` 至少 4 字节，保证每页都能前进；落在字符中间的 `offset` 报错。`complete` 表示后面没有内容，末页也为 `true`。
+- `dry_run` 先校验参数再返回预览，并拒绝非布尔的 `dry_run` 与 `full`。
 
 ## 验证
 
@@ -48,7 +62,9 @@ pnpm exec vitest run test/conventions/repo-wiring.test.ts
 # Tests  7 passed (7)
 ```
 
-完整测试跑在功能提交之前的同一份代码上。`skills-lock.json` 更新后重跑了 `test/conventions/repo-wiring.test.ts`。
+首次提交时，完整测试跑在功能提交之前的同一份代码上。`skills-lock.json` 更新后重跑了 `test/conventions/repo-wiring.test.ts`。
+
+Review 修正（`102e6ec9`）之后重跑：`lint`、`check`、`docs:build`、`docs:verify`、`server:build` 通过，构建产物的默认路径能加载 162 篇文档。完整测试分两片与文档构建并行跑，677 个文件里只有 `test/docs/manual-pack-structure.test.ts` 的一条用例超过 5 秒超时；该文件单独连跑三次都通过，用例耗时约 2.3 秒。
 
 未执行：真实 ChatGPT / Grok / Claude MCP 客户端联调；生产环境打包手册后的手工验收。
 
@@ -57,4 +73,5 @@ pnpm exec vitest run test/conventions/repo-wiring.test.ts
 ```txt
 7030718a Expose packed product docs through MCP tools
 e77227c7 Update skills-lock.json for the MCP docs skill changes
+102e6ec9 Fix MCP docs section reads, paging, search and load isolation
 ```
