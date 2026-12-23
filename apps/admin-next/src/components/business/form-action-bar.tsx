@@ -1,14 +1,12 @@
 import { Button } from '@tuuject/koi-react/button';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import type { ReactElement, ReactNode } from 'react';
-import { SAFE_BOTTOM, STICKY_BAR_Z_INDEX } from '@/components/app-shell/shared';
+import { ActionBar } from '@/components/sectioned-page';
 
 /**
- * The save bar at the bottom of a long settings form, drawn like the Koi admin
- * template's FormActionBar: sticky rather than fixed, so it floats over the
- * sections while they scroll and settles into its own space after the last
- * one; floating chrome (glass tint, `float` shadow, 24px corners concentric
- * with its 16px padding around md buttons).
+ * The save bar at the bottom of a long settings form, drawn on the sectioned page skeleton's
+ * ActionBar: sticky rather than fixed, so it floats over the sections while they scroll and
+ * settles into its own space after the last one.
  */
 export function FormActionBar({
   status,
@@ -19,6 +17,7 @@ export function FormActionBar({
   submitting,
   submitDisabled = false,
   submitType = 'submit',
+  form,
   onSubmit,
   discardLabel,
   onDiscard,
@@ -35,29 +34,15 @@ export function FormActionBar({
   readonly submitting: boolean;
   readonly submitDisabled?: boolean;
   readonly submitType?: 'submit' | 'button';
+  /** The form the submit button submits; the bar sits outside it, on the page skeleton. */
+  readonly form?: string;
   readonly onSubmit?: () => void;
   readonly discardLabel?: string;
   readonly onDiscard?: () => void;
   readonly discardDisabled?: boolean;
 }): ReactElement {
   return (
-    <div
-      className={css({
-        position: 'sticky',
-        bottom: `calc(token(spacing.4) + ${SAFE_BOTTOM})`,
-        zIndex: STICKY_BAR_Z_INDEX,
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: '2',
-        marginBlockStart: '6',
-        padding: '4',
-        borderRadius: 'panel',
-        bg: 'surface-glass-tint',
-        backdropFilter: 'blur(var(--blurs-float))',
-        boxShadow: 'float',
-      })}
-    >
+    <ActionBar>
       <div className={css({ flex: '1 1 auto', minWidth: '0', paddingInline: '4' })}>
         {/* Always mounted, so screen readers hear the status change. */}
         <span role="status" id={statusId} className={css({ color: 'text-muted' })}>
@@ -77,6 +62,7 @@ export function FormActionBar({
         )}
         <Button
           type={submitType}
+          form={form}
           loading={submitting}
           {...(submittingLabel === undefined ? {} : { loadingLabel: submittingLabel })}
           disabled={submitDisabled}
@@ -86,6 +72,6 @@ export function FormActionBar({
           {submitLabel}
         </Button>
       </div>
-    </div>
+    </ActionBar>
   );
 }

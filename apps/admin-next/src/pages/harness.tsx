@@ -6,17 +6,17 @@ import { Select } from '@tuuject/koi-react/select';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { Switch } from '@tuuject/koi-react/switch';
 import { Textarea } from '@tuuject/koi-react/textarea';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormActionBar, ListPageHeader, SettingRow } from '@/components/business';
-import { Panel } from '@/components/layout/panel';
-import { SectionNavigation } from '@/components/section-navigation';
+import { PageSection, SectionedPage, SectionMarks } from '@/components/sectioned-page';
 import type { HarnessValue, HarnessValues } from '@/lib/api/config.ts';
 import { updateHarnessSettings } from '@/lib/api/config.ts';
 import { errorMessage } from '@/lib/errors';
 import {
   type DraftError,
   type DraftValue,
+  draftDiffers,
   draftOf,
   HARNESS_GROUPS,
   type HarnessField,
@@ -88,9 +88,12 @@ function HarnessForm({
 }): ReactElement {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<Record<string, DraftValue>>(() => draftOf(saved));
+  const formId = useId();
   const parsed = parseDraft(draft, saved);
   const changed = Object.keys(parsed.changes).length;
   const invalid = Object.keys(parsed.errors).length > 0;
+  // Discard must be possible for an illegal edit too, not only for the valid changes the save sends.
+  const discardable = draftDiffers(draft, saved);
   const harnessStatus = (): string => {
     if (invalid) {
       return t('harness.invalid');
@@ -98,21 +101,37 @@ function HarnessForm({
     return changed === 0 ? t('harness.unchanged') : t('harness.pending', { count: changed });
   };
   return (
-    <SectionNavigation
-      sections={HARNESS_GROUPS.map((group) => ({
-        id: group.id,
-        title: t(`harness.groups.${group.id}.title`),
-        invalid: group.fields.some((field) => parsed.errors[field.key] !== undefined),
-        changed: group.fields.some((field) => Object.hasOwn(parsed.changes, field.key)),
-      }))}
-      labels={{
-        navigation: t('harness.sections.navigation'),
-        jump: t('harness.sections.jump'),
-        invalid: t('harness.sections.invalid'),
-        changed: t('harness.sections.changed'),
+    <SectionedPage
+      renderNavEnd={(id) => {
+        const group = HARNESS_GROUPS.find((entry) => entry.id === id);
+        return (
+          <SectionMarks
+            invalid={group?.fields.some((field) => parsed.errors[field.key] !== undefined) ?? false}
+            changed={group?.fields.some((field) => Object.hasOwn(parsed.changes, field.key)) ?? false}
+            labels={{ invalid: t('sectionedPage.marks.invalid'), changed: t('sectionedPage.marks.changed') }}
+          />
+        );
       }}
+      actionBar={
+        <FormActionBar
+          form={formId}
+          status={harnessStatus()}
+          error={save.isError ? errorMessage(save.error) : null}
+          submitLabel={t('harness.save')}
+          submittingLabel={t('harness.saving')}
+          submitting={save.isPending}
+          submitDisabled={changed === 0 || invalid}
+          discardLabel={t('harness.discard')}
+          discardDisabled={!discardable}
+          onDiscard={() => {
+            save.reset();
+            setDraft(draftOf(saved));
+          }}
+        />
+      }
     >
       <form
+        id={formId}
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -123,41 +142,25 @@ function HarnessForm({
       >
         <fieldset disabled={save.isPending} className={css({ '& > * + *': { marginBlockStart: '6' } })}>
           {HARNESS_GROUPS.map((group) => (
-            <div key={group.id} data-form-section={group.id}>
-              <Panel title={t(`harness.groups.${group.id}.title`)} headingTabIndex={-1}>
-                <div className={css({ display: 'flex', flexDirection: 'column', gap: '5' })}>
-                  {group.fields.map((field) => (
-                    <HarnessFieldRow
-                      key={field.key}
-                      field={field}
-                      value={draft[field.key] ?? ''}
-                      error={parsed.errors[field.key]}
-                      active={active[field.key] ?? null}
-                      saved={saved[field.key] ?? null}
-                      onChange={(value) => setDraft((previous) => ({ ...previous, [field.key]: value }))}
-                    />
-                  ))}
-                </div>
-              </Panel>
-            </div>
+            <PageSection key={group.id} id={group.id} title={t(`harness.groups.${group.id}.title`)}>
+              <div className={css({ display: 'flex', flexDirection: 'column', gap: '5' })}>
+                {group.fields.map((field) => (
+                  <HarnessFieldRow
+                    key={field.key}
+                    field={field}
+                    value={draft[field.key] ?? ''}
+                    error={parsed.errors[field.key]}
+                    active={active[field.key] ?? null}
+                    saved={saved[field.key] ?? null}
+                    onChange={(value) => setDraft((previous) => ({ ...previous, [field.key]: value }))}
+                  />
+                ))}
+              </div>
+            </PageSection>
           ))}
         </fieldset>
-        <FormActionBar
-          status={harnessStatus()}
-          error={save.isError ? errorMessage(save.error) : null}
-          submitLabel={t('harness.save')}
-          submittingLabel={t('harness.saving')}
-          submitting={save.isPending}
-          submitDisabled={changed === 0 || invalid}
-          discardLabel={t('harness.discard')}
-          discardDisabled={changed === 0}
-          onDiscard={() => {
-            save.reset();
-            setDraft(draftOf(saved));
-          }}
-        />
       </form>
-    </SectionNavigation>
+    </SectionedPage>
   );
 }
 

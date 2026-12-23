@@ -180,7 +180,7 @@ export const ZH: DocsLabels = {
       unchanged: '没有未保存的修改',
     },
     harness: {
-      sections: '表单分区',
+      sectionNav: '页面分区',
       budget: '预算与并发',
       send: '发送行为',
       dailyBudget: '每日 Token 预算',

@@ -107,9 +107,9 @@ test('tuning/entry-gate', async ({ page, docLocale }) => {
 test('tuning/harness-budget', async ({ page, docLocale }) => {
   const labels = docsLabels(docLocale);
   await page.goto(await adminUrl('/harness'));
-  const budget = page.locator('[data-form-section="budget"]');
+  const budget = page.locator('[data-page-section="budget"]');
   await expect(budget.getByRole('heading', { name: labels.tuning.harness.budget, exact: true })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: labels.tuning.harness.sections, exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: labels.tuning.harness.sectionNav, exact: true })).toBeVisible();
   // The fixture's saved budget values are what the shot documents.
   await expect(page.getByLabel(labels.tuning.harness.dailyBudget, { exact: true })).toHaveValue('300000');
   await expect(page.getByLabel(labels.tuning.harness.maxConcurrency, { exact: true })).toHaveValue('4');
@@ -118,7 +118,7 @@ test('tuning/harness-budget', async ({ page, docLocale }) => {
   // The frame starts at the budget card; the send card must begin inside it, or
   // the image would show budgets only.
   await scrollToForCapture(page, { scrollTo: budget, align: 'start' });
-  const send = page.locator('[data-form-section="send"]');
+  const send = page.locator('[data-page-section="send"]');
   await expect(send.getByRole('heading', { name: labels.tuning.harness.send, exact: true })).toBeInViewport();
   await expect(page.getByLabel(labels.tuning.harness.dailyBudget, { exact: true })).toBeInViewport();
 

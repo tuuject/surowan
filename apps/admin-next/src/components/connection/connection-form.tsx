@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { css } from '@tuuject/koi-react/styled-system/css';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog, FormActionBar } from '@/components/business';
-import { Panel } from '@/components/layout/panel';
-import { SectionNavigation } from '@/components/section-navigation';
+import { PageSection, SectionedPage, SectionMarks } from '@/components/sectioned-page';
 import type { DiscordView } from '@/lib/api/discord.ts';
 import type { TelegramView } from '@/lib/api/telegram.ts';
 import {
@@ -39,6 +38,7 @@ export function ConnectionForm({
   readonly save: ConnectionSave;
 }): ReactElement {
   const { t } = useTranslation();
+  const formId = useId();
   const keychain = useQuery(keychainQuery);
   const entries = (keychain.data?.entries ?? []).map((entry) => entry.name);
   const [state, setState] = useState<{ readonly baseline: ConnectionBaseline; readonly draft: ConnectionDraft }>(() => {
@@ -173,49 +173,45 @@ export function ConnectionForm({
       ? t('connection.unchanged')
       : t('connection.pending', { count: parsed.changeCount });
 
+  // Only the marks: the titles are registered by each PageSection, so they are defined in one place.
+  const sectionMarks = (id: string): { readonly invalid: boolean; readonly changed: boolean } =>
+    id === 'connection'
+      ? { invalid: false, changed: false }
+      : (parsed.sections[id as keyof typeof parsed.sections] ?? { invalid: false, changed: false });
+
   return (
     <>
-      <SectionNavigation
-        sections={[
-          {
-            id: 'connection',
-            title: t(`pages.${host}.connectionTitle`),
-            invalid: false,
-            changed: false,
-          },
-          {
-            id: 'token',
-            title: t(`pages.${host}.tokenTitle`),
-            invalid: parsed.sections.token.invalid,
-            changed: parsed.sections.token.changed,
-          },
-          {
-            id: 'bucketTiming',
-            title: t('pages.telegram.bucketTitle'),
-            invalid: parsed.sections.bucketTiming.invalid,
-            changed: parsed.sections.bucketTiming.changed,
-          },
-          {
-            id: 'triggerKeywords',
-            title: t('pages.telegram.triggerKeywordsTitle'),
-            invalid: parsed.sections.triggerKeywords.invalid,
-            changed: parsed.sections.triggerKeywords.changed,
-          },
-          {
-            id: 'botMessages',
-            title: t('pages.telegram.botMessagesTitle'),
-            invalid: parsed.sections.botMessages.invalid,
-            changed: parsed.sections.botMessages.changed,
-          },
-        ]}
-        labels={{
-          navigation: t('connection.sections.navigation'),
-          jump: t('connection.sections.jump'),
-          invalid: t('connection.sections.invalid'),
-          changed: t('connection.sections.changed'),
+      <SectionedPage
+        renderNavEnd={(id) => {
+          const { invalid, changed } = sectionMarks(id);
+          return (
+            <SectionMarks
+              invalid={invalid}
+              changed={changed}
+              labels={{ invalid: t('sectionedPage.marks.invalid'), changed: t('sectionedPage.marks.changed') }}
+            />
+          );
         }}
+        actionBar={
+          <FormActionBar
+            form={formId}
+            status={status}
+            statusId="connection-form-status"
+            error={actionError()}
+            submitLabel={t('connection.save')}
+            submittingLabel={t('connection.saving')}
+            submitting={save.isPending}
+            submitDisabled={parsed.changeCount === 0 || parsed.invalid || save.isPending || reloading || recoveryNeeded}
+            discardLabel={recoveryNeeded ? t('common.reload') : t('connection.discard')}
+            discardDisabled={
+              save.isPending || reloading || (!recoveryNeeded && !conflict && !parsed.discardable && !save.isError)
+            }
+            onDiscard={handleDiscard}
+          />
+        }
       >
         <form
+          id={formId}
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -239,15 +235,13 @@ export function ConnectionForm({
               '& > * + *': { marginBlockStart: '6' },
             })}
           >
-            <div data-form-section="connection">
-              <Panel title={t(`pages.${host}.connectionTitle`)} headingTabIndex={-1}>
-                {host === 'telegram' ? (
-                  <TelegramConnectionStatus view={view as TelegramView} />
-                ) : (
-                  <DiscordConnectionStatus view={view as DiscordView} />
-                )}
-              </Panel>
-            </div>
+            <PageSection id="connection" title={t(`pages.${host}.connectionTitle`)}>
+              {host === 'telegram' ? (
+                <TelegramConnectionStatus view={view as TelegramView} />
+              ) : (
+                <DiscordConnectionStatus view={view as DiscordView} />
+              )}
+            </PageSection>
 
             <ConnectionTokenSection
               host={host}
@@ -295,23 +289,8 @@ export function ConnectionForm({
               onChange={(processBotMessages) => updateDraft({ processBotMessages })}
             />
           </fieldset>
-
-          <FormActionBar
-            status={status}
-            statusId="connection-form-status"
-            error={actionError()}
-            submitLabel={t('connection.save')}
-            submittingLabel={t('connection.saving')}
-            submitting={save.isPending}
-            submitDisabled={parsed.changeCount === 0 || parsed.invalid || save.isPending || reloading || recoveryNeeded}
-            discardLabel={recoveryNeeded ? t('common.reload') : t('connection.discard')}
-            discardDisabled={
-              save.isPending || reloading || (!recoveryNeeded && !conflict && !parsed.discardable && !save.isError)
-            }
-            onDiscard={handleDiscard}
-          />
         </form>
-      </SectionNavigation>
+      </SectionedPage>
 
       <ConfirmDialog
         open={confirmClear}

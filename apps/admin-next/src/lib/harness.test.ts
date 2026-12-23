@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { HarnessValues } from './api/config.ts';
-import { type DraftValue, draftOf, parseDraft } from './harness.ts';
+import { type DraftValue, draftDiffers, draftOf, parseDraft } from './harness.ts';
 
 /**
  * The form-side bounds. Rate limits, the reference TTL, the agent cache and the
@@ -63,5 +63,19 @@ describe('harness draft bounds', () => {
       key: 'max',
       limit: 86_400,
     });
+  });
+});
+
+describe('harness draft discard', () => {
+  test('an untouched draft has nothing to discard', () => {
+    expect(draftDiffers(draftOf(saved), saved)).toBe(false);
+  });
+
+  test('a value that does not parse is still an edit to discard', () => {
+    const draft: Record<string, DraftValue> = { ...draftOf(saved), 'rate_limits.window_seconds': 'abc' };
+    const { changes, errors } = parseDraft(draft, saved);
+    expect(errors['rate_limits.window_seconds']).toBeDefined();
+    expect(changes).not.toHaveProperty(['rate_limits.window_seconds']);
+    expect(draftDiffers(draft, saved)).toBe(true);
   });
 });

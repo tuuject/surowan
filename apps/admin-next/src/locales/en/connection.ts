@@ -15,12 +15,6 @@ export const connection = {
   reloadFailed: 'Could not read the latest settings: {{message}}',
   recoveryNeeded:
     'The settings were saved, but the form could not read them back. Select “Reload” to load the saved settings before saving again.',
-  sections: {
-    navigation: 'Form sections',
-    jump: 'Jump to section',
-    invalid: ', needs correction',
-    changed: ', unsaved changes',
-  },
   token: {
     removePlanned: 'The token will be removed when you save.',
     undoRemove: 'Undo removal',

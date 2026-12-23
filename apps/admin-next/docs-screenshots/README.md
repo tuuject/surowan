@@ -218,6 +218,52 @@ output directory are a UI locale and a boolean field key: the script then flips
 that switch, without saving, and adds a `<group>-toggled` shot. It only reads
 the page and talks to the two loopback origins.
 
+## Local SectionedPage comparisons
+
+The settings pages that share the `components/sectioned-page` skeleton (Harness, the
+Telegram and Discord connection forms, the entry gate, image settings, Settings, Developer,
+web search and the single-section Preferences control) are checked with
+`sectioned-page-qa.mjs`:
+
+```sh
+E2E_SEED_LOCALE=zh-CN pnpm run admin:dev:mock
+# In a separate terminal, with the two loopback URLs printed by the mock:
+node apps/admin-next/docs-screenshots/sectioned-page-qa.mjs before http://127.0.0.1:5273 http://127.0.0.1:PORT ~/.cache/surowan-qa/admin-sectioned-page
+# Restart the mock on the edited revision and use its newly printed backend port:
+node apps/admin-next/docs-screenshots/sectioned-page-qa.mjs after http://127.0.0.1:5273 http://127.0.0.1:PORT ~/.cache/surowan-qa/admin-sectioned-page
+node apps/admin-next/docs-screenshots/sectioned-page-qa.mjs compare ~/.cache/surowan-qa/admin-sectioned-page
+```
+
+Each run photographs every page as a full page at 1440 × 1000 and 390 × 844 in light and
+dark (`<output>/<phase>/page-<page>.<device>.<theme>.zh-CN.png`, default output
+`~/.cache/surowan-qa/admin-sectioned-page`), then four interaction scenes on Harness: an
+unsaved change (the section mark and the floating bar), an invalid value (the error mark), a
+wide jump to the last section, and the phone's open section dropdown. `compare` puts each
+before/after pair side by side in `<output>/compare/`. It only reads the pages and talks to
+the two loopback origins; the same stdin note as above applies to the background mock.
+
+The same skeleton's interactions are recorded with `sectioned-page-flows.mjs`, one video per
+flow plus a still of every state and `note` lines for what each step saw:
+
+```sh
+E2E_SEED_LOCALE=zh-CN pnpm run admin:dev:mock
+# In a separate terminal, with the two loopback URLs printed by the mock:
+node apps/admin-next/docs-screenshots/sectioned-page-flows.mjs http://127.0.0.1:5273 http://127.0.0.1:PORT ~/.cache/surowan-qa/admin-sectioned-page [flow ...]
+```
+
+Flows live in `sectioned-page-flows/` (`harness.mjs`, `layout.mjs`, `pages.mjs`; the shared
+helpers are in `kit.mjs`): `harness-edit` (dirty, invalid, discard, save, restore),
+`harness-nav` (jump, focus, lock release, the bottom, Tab into a section), `tab-clearance`
+(Tab through a short Telegram page, logging any control the sticky dropdown or the bar
+covers), `phone-menu` (the stacked dropdown on a phone), `image-settings-unmount` (a section
+that disappears under a jump), `search-settings` (add an engine, a 500, a 409),
+`independent-pages` (Settings and Developer), `edge-cases` (repeated clicks, a long value,
+double save, Back/Forward) and `dark-tour` (every page once). Files go to
+`<output>/flows/<flow>.webm` and `<output>/flows/<flow>.<step>.png`. `FLOW_LOCALE=en`,
+`FLOW_VIEWPORT=phone` and `FLOW_THEME=dark` rerun them in another language, size or theme,
+under a suffixed name. The flows that write put the fixture back; the search flow adds an
+engine and removes it again.
+
 ## Local Discord page comparisons and flow recordings
 
 The Discord host has two acceptance scripts. Both talk to the mock started with

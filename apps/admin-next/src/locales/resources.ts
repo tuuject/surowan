@@ -12,6 +12,7 @@ import { models } from './en/models/index.ts';
 import { pages } from './en/pages.ts';
 import { playground } from './en/playground.ts';
 import { search } from './en/search.ts';
+import { sectionedPage } from './en/sectioned-page.ts';
 import { brand as brandZh } from './zh-CN/brand.ts';
 import { common as commonZh } from './zh-CN/common.ts';
 import { connection as connectionZh } from './zh-CN/connection.ts';
@@ -26,6 +27,7 @@ import { models as modelsZh } from './zh-CN/models/index.ts';
 import { pages as pagesZh } from './zh-CN/pages.ts';
 import { playgroundZh } from './zh-CN/playground.ts';
 import { search as searchZh } from './zh-CN/search.ts';
+import { sectionedPage as sectionedPageZh } from './zh-CN/sectioned-page.ts';
 
 /**
  * English is the source catalog: Chinese must mirror its key structure
@@ -47,6 +49,7 @@ const en = {
   decisionGate,
   playground,
   search,
+  sectionedPage,
   mcp,
 };
 
@@ -64,6 +67,7 @@ const zhCN: typeof en = {
   decisionGate: decisionGateZh,
   playground: playgroundZh,
   search: searchZh,
+  sectionedPage: sectionedPageZh,
   mcp: mcpZh,
 };
 

@@ -12,7 +12,7 @@ import { ModelPicker } from '@/components/image-settings/model-picker.tsx';
 import { type EditableCredential, type EditableModel, toModelPayload } from '@/components/image-settings/shared.ts';
 import type { SyncResult } from '@/components/image-settings/sync.ts';
 import { SyncCapabilitiesButton } from '@/components/image-settings/sync-button.tsx';
-import { Panel } from '@/components/layout/panel';
+import { PageSection, SectionedPage } from '@/components/sectioned-page';
 import type { ImageConfigView } from '@/lib/api/images.ts';
 import {
   getImageConfig,
@@ -32,7 +32,7 @@ export default function ImageSettingsPage() {
   const status = useQuery({ queryKey: ['image-status'], queryFn: getImageStatus });
   return (
     // The settings column: one width-limited form, as on Settings and Harness.
-    <div className={css({ maxWidth: '768px', marginInline: 'auto', '& > * + *': { marginBlockStart: '6' } })}>
+    <div className={css({ maxWidth: '960px', marginInline: 'auto', '& > * + *': { marginBlockStart: '6' } })}>
       <ListPageHeader
         title={t('image.settings.title')}
         description={t('image.settings.statusLine', {
@@ -234,8 +234,28 @@ function ImageSettingsForm({ initial }: { initial: ImageConfigView }) {
   }
 
   return (
-    <div className={css({ '& > * + *': { marginBlockStart: '6' } })}>
-      <Panel title={t('image.settings.enablePanelTitle')}>
+    <SectionedPage
+      actionBar={
+        <FormActionBar
+          status={validationError ?? t('image.settings.readyToSave')}
+          statusId="image-save-requirements"
+          error={save.isError && validationError === null ? errorMessage(save.error) : null}
+          submitType="button"
+          submitLabel={t('image.settings.saveAndApply')}
+          submittingLabel={t('common.saving')}
+          submitting={save.isPending}
+          submitDisabled={syncing}
+          onSubmit={() => {
+            if (validationError !== null) {
+              toast.error(validationError);
+              return;
+            }
+            save.mutate();
+          }}
+        />
+      }
+    >
+      <PageSection id="enable" title={t('image.settings.enablePanelTitle')}>
         <fieldset
           disabled={save.isPending}
           className={css({ minWidth: '0', display: 'flex', flexDirection: 'column', gap: '5' })}
@@ -250,9 +270,10 @@ function ImageSettingsForm({ initial }: { initial: ImageConfigView }) {
             keySources={initial.credential_key_sources ?? {}}
           />
         </fieldset>
-      </Panel>
+      </PageSection>
       {enabled && (
-        <Panel
+        <PageSection
+          id="models"
           title={t('image.settings.modelsPanelTitle')}
           action={
             <>
@@ -318,25 +339,8 @@ function ImageSettingsForm({ initial }: { initial: ImageConfigView }) {
               syncNotes={syncNotes}
             />
           </fieldset>
-        </Panel>
+        </PageSection>
       )}
-      <FormActionBar
-        status={validationError ?? t('image.settings.readyToSave')}
-        statusId="image-save-requirements"
-        error={save.isError && validationError === null ? errorMessage(save.error) : null}
-        submitType="button"
-        submitLabel={t('image.settings.saveAndApply')}
-        submittingLabel={t('common.saving')}
-        submitting={save.isPending}
-        submitDisabled={syncing}
-        onSubmit={() => {
-          if (validationError !== null) {
-            toast.error(validationError);
-            return;
-          }
-          save.mutate();
-        }}
-      />
-    </div>
+    </SectionedPage>
   );
 }

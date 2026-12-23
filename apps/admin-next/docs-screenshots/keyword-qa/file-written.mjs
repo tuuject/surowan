@@ -46,7 +46,7 @@ export const flows = {
       await expect(panel).toBeVisible();
       await pause(page, 350);
       const input = panel.getByPlaceholder(tg.triggerKeywordsPlaceholder);
-      const botSection = page.locator('[data-form-section="botMessages"]');
+      const botSection = page.locator('[data-page-section="botMessages"]');
       const botSwitch = botSection.getByRole('switch');
       const save = page.getByRole('button', { name: form.save, exact: true });
       assert.deepStrictEqual(await chipTexts(panel), baseline.keywords);
@@ -86,7 +86,7 @@ export const flows = {
       assert.ok(failedBody.message.includes('Connection settings were saved but not applied:'));
       await expect.poll(() => heldGets).toBeGreaterThan(0);
       await pause(page, 200);
-      const pendingSave = page.locator('form button[type="submit"]');
+      const pendingSave = page.locator('button[type="submit"][aria-describedby="connection-form-status"]');
       const locked = {
         inputDisabled: await input.isDisabled(),
         botDisabled: await botSwitch.isDisabled(),

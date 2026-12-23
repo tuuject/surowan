@@ -9,6 +9,7 @@ import { type ReactElement, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type ColumnSpec,
+  FormActionBar,
   ListFooter,
   ListSearchForm,
   ListToolbar,
@@ -20,7 +21,7 @@ import {
   useClientPagination,
 } from '@/components/business';
 import { EditIcon } from '@/components/icons';
-import { Panel } from '@/components/layout/panel';
+import { PageSection, SectionedPage } from '@/components/sectioned-page';
 import { putSearchConfig, type SearchConfigView } from '@/lib/api/search.ts';
 import { errorMessage } from '@/lib/errors';
 import { useListQuery } from '@/lib/list-query';
@@ -174,9 +175,40 @@ export function SearchSettingsForm({ initial }: { initial: SearchConfigView }): 
     },
   ];
 
+  const conflict = save.isError && isConfigConflict(save.error);
+
   return (
-    <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
-      <Panel title={t('search.switchTitle')} description={t('search.switchDescription')}>
+    <SectionedPage
+      actionBar={
+        <FormActionBar
+          status={t('search.saveHint')}
+          error={
+            conflict ? (
+              <span className={css({ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '2' })}>
+                {t('search.conflictBody')}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  color="secondary"
+                  onClick={() => void queryClient.invalidateQueries({ queryKey: ['search-config'] })}
+                >
+                  {t('common.reload')}
+                </Button>
+              </span>
+            ) : save.isError ? (
+              errorMessage(save.error)
+            ) : null
+          }
+          submitType="button"
+          submitLabel={t('search.save')}
+          submittingLabel={t('search.saving')}
+          submitting={save.isPending}
+          submitDisabled={errors.length > 0 || conflict}
+          onSubmit={() => save.mutate()}
+        />
+      }
+    >
+      <PageSection id="switch" title={t('search.switchTitle')} description={t('search.switchDescription')}>
         <SettingRow
           label={t('search.switchLabel')}
           description={enabled && activeEngines > 0 ? t('search.switchActive') : t('search.switchInactive')}
@@ -191,47 +223,50 @@ export function SearchSettingsForm({ initial }: { initial: SearchConfigView }): 
             />
           )}
         </SettingRow>
-      </Panel>
+      </PageSection>
 
-      <section className={css({ paddingBlockStart: '6', '& > * + *': { marginBlockStart: '5' } })}>
-        <h2 className={css({ margin: '0', textStyle: 'heading-2' })}>{t('search.enginesTitle')}</h2>
-        <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply}>
-          {({ draft, change }) => (
-            <QueryTextField
-              label={t('search.enginesTitle')}
-              value={draft.search}
-              onChange={(search) => change({ search })}
+      <PageSection id="engines" title={t('search.enginesTitle')} variant="plain">
+        <div className={css({ display: 'flex', flexDirection: 'column', gap: '5' })}>
+          <ListSearchForm value={query.value} emptyValue={EMPTY_FILTERS} onSearch={query.apply}>
+            {({ draft, change }) => (
+              <QueryTextField
+                label={t('search.enginesTitle')}
+                value={draft.search}
+                onChange={(search) => change({ search })}
+              />
+            )}
+          </ListSearchForm>
+          <ListToolbar>
+            <Button
+              variant="outline"
+              onClick={addEngine}
+              disabled={providers.length === 0 || save.isPending}
+              iconStart={<PlusIcon />}
+            >
+              {t('search.addEngine')}
+            </Button>
+          </ListToolbar>
+          <div>
+            <TableShell
+              columns={columns}
+              data={pagination.items}
+              rowKey={(engine) => engine.key}
+              minWidth={880}
+              emptyText={t('search.noEngines')}
             />
-          )}
-        </ListSearchForm>
-        <ListToolbar>
-          <Button
-            variant="outline"
-            onClick={addEngine}
-            disabled={providers.length === 0 || save.isPending}
-            iconStart={<PlusIcon />}
-          >
-            {t('search.addEngine')}
-          </Button>
-        </ListToolbar>
-        <div>
-          <TableShell
-            columns={columns}
-            data={pagination.items}
-            rowKey={(engine) => engine.key}
-            minWidth={880}
-            emptyText={t('search.noEngines')}
-          />
-          <ListFooter
-            count={pagination.total}
-            page={pagination.page}
-            pageCount={pagination.pageCount}
-            onPageChange={pagination.onPageChange}
-          />
+            <ListFooter
+              count={pagination.total}
+              page={pagination.page}
+              pageCount={pagination.pageCount}
+              onPageChange={pagination.onPageChange}
+            />
+          </div>
         </div>
-      </section>
+      </PageSection>
 
-      <UrlFilterEditor rules={filters} onRulesChange={setFilters} disabled={save.isPending} />
+      <PageSection id="filters" title={t('search.filtersTitle')}>
+        <UrlFilterEditor rules={filters} onRulesChange={setFilters} disabled={save.isPending} />
+      </PageSection>
 
       {errors.length > 0 ? (
         <Alert tone="error" title={t('search.invalidTitle')} role="alert">
@@ -242,39 +277,6 @@ export function SearchSettingsForm({ initial }: { initial: SearchConfigView }): 
           </ul>
         </Alert>
       ) : null}
-
-      {save.isError && isConfigConflict(save.error) ? (
-        <Alert
-          tone="error"
-          title={t('search.conflictTitle')}
-          role="alert"
-          action={
-            <Button
-              size="sm"
-              variant="ghost"
-              color="secondary"
-              onClick={() => void queryClient.invalidateQueries({ queryKey: ['search-config'] })}
-            >
-              {t('common.reload')}
-            </Button>
-          }
-        >
-          {t('search.conflictBody')}
-        </Alert>
-      ) : save.isError ? (
-        <Alert tone="error">{errorMessage(save.error)}</Alert>
-      ) : null}
-      <div className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3' })}>
-        <Button
-          disabled={errors.length > 0 || (save.isError && isConfigConflict(save.error))}
-          loading={save.isPending}
-          loadingLabel={t('search.saving')}
-          onClick={() => save.mutate()}
-        >
-          {t('search.save')}
-        </Button>
-        <p className={css({ margin: '0', textStyle: 'small', color: 'text-muted' })}>{t('search.saveHint')}</p>
-      </div>
 
       <Dialog
         open={editorOpen}
@@ -319,6 +321,6 @@ export function SearchSettingsForm({ initial }: { initial: SearchConfigView }): 
           </Alert>
         )}
       </Dialog>
-    </div>
+    </SectionedPage>
   );
 }
