@@ -15,6 +15,9 @@
  *   node docs-screenshots/ui-capture.mjs after  http://localhost:<port> [out]
  *   node docs-screenshots/ui-capture.mjs compare [out]
  *   node docs-screenshots/ui-capture.mjs record http://localhost:<port> [out]
+ *
+ * `UI_CAPTURE_ONLY=<prefix>` limits any of these to the scenes and flows whose
+ * id starts with the prefix.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { strict as assert } from 'node:assert';
@@ -32,6 +35,14 @@ const VIEWPORTS = [
 ];
 const THEMES = ['light', 'dark'];
 const LANGUAGE = 'zh-CN';
+const ONLY = process.env.UI_CAPTURE_ONLY ?? '';
+
+/** The selected scenes or flows; a prefix that matches none is a typo, not an empty run. */
+function selected(entries) {
+  const chosen = entries.filter((entry) => entry.id.startsWith(ONLY));
+  assert(chosen.length > 0, `UI_CAPTURE_ONLY matches nothing: ${ONLY}`);
+  return chosen;
+}
 
 function panelOrigin(value) {
   const url = new URL(value);
@@ -146,7 +157,7 @@ async function capture(phase, origin, output) {
       authorizeRequest: () => authorizeRequest(origin),
       exchangeCode: (request, redirected) => exchangeCode(origin, request, redirected),
     };
-    for (const scene of SCENES) {
+    for (const scene of selected(SCENES)) {
       for (const viewport of VIEWPORTS) {
         for (const colorScheme of THEMES) {
           const context = await preparePage(browser, origin, viewport, colorScheme, storageState);
@@ -185,7 +196,7 @@ async function record(origin, output) {
       authorizeRequest: () => authorizeRequest(origin),
       exchangeCode: (request, redirected) => exchangeCode(origin, request, redirected),
     };
-    for (const flow of RECORD_FLOWS) {
+    for (const flow of selected(RECORD_FLOWS)) {
       const videoDir = join(root, flow.id);
       await mkdir(videoDir, { recursive: true });
       const context = await preparePage(browser, origin, VIEWPORTS[0], 'light', storageState, videoDir);
@@ -216,7 +227,9 @@ async function compare(output) {
   const compareDir = join(output, 'compare');
   await mkdir(compareDir, { recursive: true });
   const before = new Set(await readdir(beforeDir));
-  const names = (await readdir(afterDir)).filter((name) => name.endsWith('.png') && before.has(name)).sort();
+  const names = (await readdir(afterDir))
+    .filter((name) => name.endsWith('.png') && name.startsWith(ONLY) && before.has(name))
+    .sort();
   const browser = await chromium.launch();
   try {
     for (const name of names) {
