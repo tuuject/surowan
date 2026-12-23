@@ -18,6 +18,7 @@ import type { LongTaskService } from '../../store/long-tasks/index.ts';
 import type { RecurringAlarmService } from '../../store/recurring-alarms/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import type { WarningService } from '../../store/warnings.ts';
+import type { CimdTransport } from './oauth/cimd.ts';
 import type { PlaygroundAdminDeps } from './playground/index.ts';
 import type { LiveStreamOptions } from './routes/live.ts';
 
@@ -87,4 +88,6 @@ export interface AdminServerOptions {
   readonly liveStreams?: LiveStreamOptions;
   /** Override for the MCP skill directory; tests and packaged hosts may relocate it. */
   readonly mcpSkillRoot?: string;
+  /** Lookup and request used for CIMD client metadata; tests inject a stub. */
+  readonly oauthCimdTransport?: CimdTransport;
 }

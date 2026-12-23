@@ -181,6 +181,7 @@ test('the Agentation switch defaults off, hot-applies and reaches only signed-in
     username: null,
     expires_at: null,
     passkeys_enabled: false,
+    mcp_oauth_enabled: false,
     has_password: null,
     official_docker_image: false,
     agentation: false,

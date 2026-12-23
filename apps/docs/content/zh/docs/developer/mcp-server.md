@@ -1,28 +1,45 @@
 ---
 title: MCP Server
-description: 外部 Agent 通过 /mcp 端点用 Bearer API key 读取和修改塑料碗，工具、资源、权限与错误都在这里说明。
+description: 外部 Agent 通过 /mcp 端点用 Bearer API key 或 MCP OAuth 读取和修改塑料碗，工具、资源、权限与错误都在这里说明。
 ---
 
 # MCP Server
 
-塑料碗把 Admin API 同时发布成一个 MCP Server，路径 `/mcp`，监听在 Admin Panel 的同一个地址与端口上。支持 MCP 的外部 Agent 因此不需要 CLI 就能读配置、查审计、改设置，代价是只能持有 `pwk_` 开头的 API key。
+塑料碗把 Admin API 同时发布成一个 MCP Server，路径 `/mcp`，监听在 Admin Panel 的同一个地址与端口上。支持 MCP 的外部 Agent 因此不需要 CLI 就能读配置、查审计、改设置。调用方需要持有 `pwk_` 开头的 API key，或在配置了 `admin.public_url` 之后走 MCP OAuth 拿到的访问令牌。
 
 `/mcp` 属于 Admin Panel 进程，`admin.enabled` 为 `false` 时不监听，MCP 也就不存在（见 [Admin Panel 服务配置](../configuration/admin.md)）。协议层面的兼容范围只覆盖本页写明的行为，见[选择接口](index.md)中的公开承诺说明。
 
 ## 鉴权
 
-请求头必须是 Bearer API key：
+请求头必须是 Bearer 凭据：API key，或 MCP OAuth 访问令牌。
 
 ```http
-Authorization: Bearer <api-key>
+Authorization: Bearer <api-key-or-oauth-access-token>
 ```
 
 - 密钥在 Admin Panel 的 **API keys** 页创建，模式决定权限（见[管理面板、密钥与访问安全](../guides/admin.md)）。
-- 只接受 API key。已配对客户端的 `Surowan-Signature` 签名、面板 Session Cookie 都不行，两者在 `/api` 上可用但对 `/mcp` 无效。
-- 缺少、格式不对或已撤销的 key 得到 `401`，响应头带 `WWW-Authenticate: Bearer realm="surowan"`，正文是 JSON-RPC 错误 `A valid API key is required`。
+- 已配对客户端的 `Surowan-Signature` 签名、面板 Session Cookie 都不行，两者在 `/api` 上可用但对 `/mcp` 无效。
+- 缺少、格式不对或已撤销的凭据得到 `401`，正文是 JSON-RPC 错误 `A valid API key is required`。未配置 `admin.public_url` 时，响应头是 `WWW-Authenticate: Bearer realm="surowan"`。配置了域名之后，同一响应还会带上 `resource_metadata`，指向本机的 OAuth 发现文档。
 - 请求体上限 32 MiB（一张 30 MB 的图片上传加上 JSON 包装），超过时返回 `413`。正文不是 JSON 时返回 `400`。这两类错误都发生在 JSON-RPC 层之前。
 
-工具调用内部会带着同一个 key 回到 `/api`，所以 MCP 的权限、确认与冲突规则与服务端路由完全一致，MCP 不额外扩大授权。
+工具调用内部会带着同一个凭据回到 `/api`，所以 MCP 的权限、确认与冲突规则与服务端路由完全一致，MCP 不额外扩大授权。
+
+### MCP OAuth
+
+MCP OAuth 与 Passkey 共用同一道门槛：只有配置了 `admin.public_url` 才开放。没配域名时，发现文档、注册、令牌和授权页都返回 `404 mcp_oauth_disabled`，`/mcp` 仍只接受 API key。
+
+配好域名并重启后，塑料碗在同一个 origin 上同时充当资源服务器和授权服务器：
+
+- 受保护资源元数据：`GET /.well-known/oauth-protected-resource` 与 `GET /.well-known/oauth-protected-resource/mcp`
+- 授权服务器元数据：`GET /.well-known/oauth-authorization-server`
+- 授权页：`GET /oauth/authorize`（管理员先登录面板，再选择与 API key 相同的四种模式之一）
+- 令牌：`POST /oauth/token`（授权码 + PKCE S256，以及刷新令牌轮换）
+- 动态注册：`POST /oauth/register`（给还不会 CIMD 的客户端；从未获批的登记只保留最新 200 条）
+- 撤销：`POST /oauth/revoke`
+
+ChatGPT 等第三方应用用 CIMD（客户端 ID 是 HTTPS 元数据地址）或动态注册接入，回调必须是 HTTPS，或本机的 `http://localhost`、`http://127.0.0.1`、`http://[::1]`。本机回调的端口可以任意，其余部分必须与客户端登记的一致。授权成功后访问令牌以 `pwa_` 开头，刷新令牌以 `pwr_` 开头。刷新令牌只能用一次；同一个刷新令牌被再次使用，或同一个授权码被兑换两次时，整个授权会被撤销，应用需要重新授权。已授权的应用出现在 **API keys** 页，可以随时撤销。OAuth 凭据同样不能管理账号、Passkey、API key 或 OAuth 授权本身。
+
+授权页会标明应用来源：CIMD 应用显示元数据所在的域名；动态注册的应用名称由对方自行填写，页面会提醒管理员核对回调地址。`admin.public_url` 换到别的域名后，之前授权的应用会失效，需要重新授权。
 
 ## 传输与协议
 
@@ -154,6 +171,8 @@ Skill 目录缺失（例如镜像没有带上 `skills/`）时清单为空，`ski
 ```
 
 字段名随客户端不同（有的用 `transport`、`serverUrl` 或 `--transport http`），URL 与请求头这两点不变。回环地址上的明文 `http` 只在本机可用，公网必须 `https`。不要把 API key 写进 Skill 文件、聊天记录或仓库，放在 Agent 的 secret 配置里注入请求头。
+
+ChatGPT 这类不能粘贴 API key 的应用，在配置了 `admin.public_url` 之后，把 MCP 地址填成 `https://<你的域名>/mcp`，按客户端自己的 OAuth 流程登录并授权即可。
 
 ## 安全边界
 

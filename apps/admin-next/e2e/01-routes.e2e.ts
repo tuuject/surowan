@@ -16,21 +16,24 @@ import { adminUrl, test, watchPageIssues } from './helpers.ts';
  * A last test keeps the table complete by walking `src/routes/`, so a new page
  * cannot ship without its smoke test.
  */
-test.use({ signedIn: true });
+// `passkeys` sets `admin.public_url`, which is also what opens `/oauth/authorize`.
+test.use({ signedIn: true, passkeys: true });
 
 interface RouteCase {
   readonly path: string;
+  /** What has to have content; a page outside the panel shell has no `<main>`. */
+  readonly landmark?: string;
   /** Answers the route's read probes in-process, before it navigates. */
   readonly stub?: (page: Page) => Promise<void>;
 }
 
 /**
- * Answers one `/api/image*` read: the shared fixture runs no image service, so
- * the image routes answer 503 there (and the browser logs the failure as a
- * console error). That is a fixture gap, not a page defect, so the smoke stubs
- * the exact read instead of loosening an assertion for every route.
+ * Answers one read the shared fixture cannot. Mostly `/api/image*`: it runs no
+ * image service, so the image routes answer 503 there (and the browser logs the
+ * failure as a console error). That is a fixture gap, not a page defect, so the
+ * smoke stubs the exact read instead of loosening an assertion for every route.
  */
-async function stubImageRead(page: Page, path: string | RegExp, body: unknown): Promise<void> {
+async function stubRead(page: Page, path: string | RegExp, body: unknown): Promise<void> {
   await page.route(path, (route) => route.fulfill({ json: body }));
 }
 
@@ -68,38 +71,38 @@ const ROUTES: readonly RouteCase[] = [
   {
     path: '/image-assets',
     stub: async (page) => {
-      await stubImageRead(page, '**/api/image/status', { enabled: true, models: [] });
-      await stubImageRead(page, /\/api\/image\/prompts\?/, { items: [], total: 0, limit: 20, offset: 0 });
-      await stubImageRead(page, /\/api\/image\/images\?/, { items: [], total: 0, limit: 20, offset: 0 });
+      await stubRead(page, '**/api/image/status', { enabled: true, models: [] });
+      await stubRead(page, /\/api\/image\/prompts\?/, { items: [], total: 0, limit: 20, offset: 0 });
+      await stubRead(page, /\/api\/image\/images\?/, { items: [], total: 0, limit: 20, offset: 0 });
     },
   },
   // Same fixture gap: the settings form reads the capability status. The config
   // itself (`/api/image/config`) is served for real from the fixture's file.
   {
     path: '/image-settings',
-    stub: (page) => stubImageRead(page, '**/api/image/status', { enabled: false, models: [] }),
+    stub: (page) => stubRead(page, '**/api/image/status', { enabled: false, models: [] }),
   },
   // Same gap: the page reads the capability status, the prompt picker and the
   // reference-image picker's recent assets.
   {
     path: '/image-generate',
     stub: async (page) => {
-      await stubImageRead(page, '**/api/image/status', { enabled: false, models: [] });
-      await stubImageRead(page, /\/api\/image\/prompts\?/, { items: [], total: 0, limit: 50, offset: 0 });
-      await stubImageRead(page, /\/api\/image\/images\?/, { items: [], total: 0, limit: 20, offset: 0 });
+      await stubRead(page, '**/api/image/status', { enabled: false, models: [] });
+      await stubRead(page, /\/api\/image\/prompts\?/, { items: [], total: 0, limit: 50, offset: 0 });
+      await stubRead(page, /\/api\/image\/images\?/, { items: [], total: 0, limit: 20, offset: 0 });
     },
   },
   // Same gap: the generation list (the fixture seeds no generations).
   {
     path: '/image-generations',
-    stub: (page) => stubImageRead(page, /\/api\/image\/generations\?/, { items: [], total: 0, limit: 20, offset: 0 }),
+    stub: (page) => stubRead(page, /\/api\/image\/generations\?/, { items: [], total: 0, limit: 20, offset: 0 }),
   },
   // Same gap: the fixture seeds no generation, so the detail read is answered
   // with the smallest record the page renders (no outputs, attempts or images).
   {
     path: '/image-generations/e2e-generation',
     stub: (page) =>
-      stubImageRead(page, '**/api/image/generations/e2e-generation', {
+      stubRead(page, '**/api/image/generations/e2e-generation', {
         id: 'e2e-generation',
         status: 'succeeded',
         source: 'panel',
@@ -127,6 +130,20 @@ const ROUTES: readonly RouteCase[] = [
   { path: '/preferences' },
   { path: '/playground' },
   { path: '/api-keys' },
+  // The consent page asks about one client's request; answer it instead of registering a client first.
+  {
+    path: '/oauth/authorize',
+    landmark: 'form',
+    stub: (page) =>
+      stubRead(page, '**/api/oauth/pending', {
+        client_id: 'mcp_e2e',
+        client_name: 'E2E client',
+        redirect_uri: 'http://localhost:54321/callback',
+        scope: 'mcp',
+        resource: 'http://localhost/mcp',
+        state: null,
+      }),
+  },
 ];
 
 interface ApiTraffic {
@@ -203,11 +220,12 @@ for (const route of ROUTES) {
     await page.goto(await adminUrl(route.path));
     await waitForFirstLoad(route.path, traffic);
 
-    const main = page.locator('main');
-    await expect(main).toBeVisible();
+    const landmark = route.landmark ?? 'main';
+    const content = page.locator(landmark);
+    await expect(content).toBeVisible();
     expect(
-      await main.evaluate((element) => element.children.length),
-      `${route.path} rendered an empty main`,
+      await content.evaluate((element) => element.children.length),
+      `${route.path} rendered an empty ${landmark}`,
     ).toBeGreaterThan(0);
     await expect(page.locator('[data-route-error]')).toHaveCount(0);
 
@@ -344,8 +362,8 @@ const ROUTES_DIR = join(import.meta.dirname, '..', 'src', 'routes');
 
 /**
  * The path pattern one route file answers, in this app's flat-file convention:
- * `index.tsx` is `/`, `foo.tsx` is `/foo`, and the non-nested `foo_.$param.tsx`
- * is `/foo/<one segment>`. `__root.tsx` is the shell and has no path of its own.
+ * `index.tsx` is `/`, `foo.tsx` is `/foo`, `foo.bar.tsx` is `/foo/bar`, and the
+ * non-nested `foo_.$param.tsx` is `/foo/<one segment>`. `__root.tsx` is the shell and has no path of its own.
  */
 function routePattern(file: string): RegExp {
   const base = file.slice(0, -'.tsx'.length);
@@ -353,7 +371,7 @@ function routePattern(file: string): RegExp {
   if (own === 'index') {
     return /^\/$/;
   }
-  const prefix = `/${escapeRegExp(own ?? '')}`;
+  const prefix = `/${(own ?? '').split('.').map(escapeRegExp).join('/')}`;
   return child === undefined ? new RegExp(`^${prefix}$`) : new RegExp(`^${prefix}/[^/]+$`);
 }
 

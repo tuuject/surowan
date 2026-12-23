@@ -2,7 +2,6 @@ import { startAuthentication } from '@simplewebauthn/browser';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert } from '@tuuject/koi-react/alert';
 import { Button, IconButton } from '@tuuject/koi-react/button';
-import { Card } from '@tuuject/koi-react/card';
 import { Divider } from '@tuuject/koi-react/divider';
 import { Field } from '@tuuject/koi-react/field';
 import { Input } from '@tuuject/koi-react/input';
@@ -10,16 +9,7 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Trans, useTranslation } from 'react-i18next';
-import { LanguageToggle } from '@/components/app-shell/LanguageToggle';
-import {
-  SAFE_BOTTOM,
-  SAFE_LEFT,
-  SAFE_RIGHT,
-  SAFE_TOP,
-  TITLEBAR_HEIGHT,
-  TOP_ROW_CLEAR_RIGHT,
-} from '@/components/app-shell/shared';
-import { ThemeToggle } from '@/components/app-shell/ThemeToggle';
+import { AuthLayout } from '@/components/app-shell/AuthLayout';
 import { TechText } from '@/components/business/bidi-text';
 import { CopyIcon } from '@/components/icons';
 import { login, loginWithPairingCode, passkeyLoginOptions, passkeyLoginVerify } from '@/lib/api/auth.ts';
@@ -28,86 +18,6 @@ import { ApiError } from '@/lib/api/core.ts';
 import { isWebAuthnAvailable, passkeyErrorMessage } from '@/lib/passkeys';
 import { sessionQuery } from '@/lib/queries';
 import { toast } from '@/lib/toast.ts';
-
-const pageClass = css({
-  minHeight: '100%',
-  display: 'grid',
-  placeItems: 'center',
-  paddingBlockStart: `max(token(spacing.4), ${SAFE_TOP})`,
-  paddingInlineEnd: `max(token(spacing.4), ${SAFE_RIGHT})`,
-  paddingBlockEnd: `max(token(spacing.4), ${SAFE_BOTTOM})`,
-  paddingInlineStart: `max(token(spacing.4), ${SAFE_LEFT})`,
-});
-
-const cardClass = css({ width: 'min(400px, 100%)', boxSizing: 'border-box' });
-
-const brandRow = css({ display: 'flex', alignItems: 'center', gap: '3', marginBlockEnd: '6' });
-const logoClass = css({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: 'control-lg',
-  height: 'control-lg',
-  borderRadius: 'xl',
-  bg: 'secondary-solid',
-  color: 'on-secondary-solid',
-  textStyle: 'heading-3',
-  fontWeight: 'bold',
-  flexShrink: '0',
-});
-
-/**
- * The sign-in frame: the same safe-area and desktop-title-bar reservations
- * as the shell, with the language and theme switches available before sign-in.
- */
-function AuthLayout({
-  title,
-  description,
-  children,
-}: {
-  readonly title: string;
-  readonly description: string;
-  children: React.ReactNode;
-}) {
-  const { t } = useTranslation();
-  return (
-    <div className={pageClass}>
-      <div
-        aria-hidden="true"
-        data-app-region="drag"
-        className={css({ position: 'fixed', top: 0, insetInline: 0, height: TITLEBAR_HEIGHT })}
-      />
-      <div
-        className={css({
-          position: 'fixed',
-          top: `max(token(spacing.4), ${SAFE_TOP})`,
-          // physical: the clearance below is `TOP_ROW_CLEAR_RIGHT`, a physical window-controls/safe-area inset,
-          // so the control sits on the same physical side it clears (and a macOS-style title bar keeps it visible).
-          right: `max(token(spacing.4), ${TOP_ROW_CLEAR_RIGHT})`,
-          display: 'flex',
-          gap: '1',
-        })}
-      >
-        <LanguageToggle />
-        <ThemeToggle />
-      </div>
-      {/* The template's sign-in card: one Card, the product mark, then the form. */}
-      <Card className={cardClass}>
-        <div className={brandRow}>
-          <span className={logoClass} aria-hidden="true">
-            S
-          </span>
-          <div>
-            <h1 className={css({ margin: '0', textStyle: 'heading-2', color: 'text' })}>{title}</h1>
-            <p className={css({ margin: '0', textStyle: 'small', color: 'text-muted' })}>{t('brand.name')}</p>
-          </div>
-        </div>
-        <p className={css({ margin: '0', marginBlockEnd: '5', color: 'text-muted' })}>{description}</p>
-        {children}
-      </Card>
-    </div>
-  );
-}
 
 const formClass = css({ display: 'flex', flexDirection: 'column', gap: '4' });
 const alternativesClass = css({ marginBlockStart: '4', display: 'flex', flexDirection: 'column', gap: '3' });
@@ -120,27 +30,40 @@ const alternativesClass = css({ marginBlockStart: '4', display: 'flex', flexDire
 export function LoginForm({
   passkeysEnabled,
   officialDockerImage,
+  oauthAuthorize = false,
 }: {
   readonly passkeysEnabled: boolean;
   readonly officialDockerImage: boolean;
+  readonly oauthAuthorize?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const [method, setMethod] = useState<'password' | 'code'>('password');
   if (method === 'code') {
     return (
-      <AuthLayout title={t('brand.loginTitle')} description={t('pages.auth.codeDescription')}>
+      <AuthLayout
+        title={t('brand.loginTitle')}
+        description={oauthAuthorize ? t('pages.oauthConsent.signInHint') : t('pages.auth.codeDescription')}
+      >
         <PairingCodeForm officialDockerImage={officialDockerImage} onBack={() => setMethod('password')} />
       </AuthLayout>
     );
   }
-  return <PasswordLoginForm passkeysEnabled={passkeysEnabled} onUseCode={() => setMethod('code')} />;
+  return (
+    <PasswordLoginForm
+      passkeysEnabled={passkeysEnabled}
+      oauthAuthorize={oauthAuthorize}
+      onUseCode={() => setMethod('code')}
+    />
+  );
 }
 
 function PasswordLoginForm({
   passkeysEnabled,
+  oauthAuthorize,
   onUseCode,
 }: {
   readonly passkeysEnabled: boolean;
+  readonly oauthAuthorize: boolean;
   readonly onUseCode: () => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -186,7 +109,10 @@ function PasswordLoginForm({
   };
 
   return (
-    <AuthLayout title={t('brand.loginTitle')} description={t('pages.auth.loginDescription')}>
+    <AuthLayout
+      title={t('brand.loginTitle')}
+      description={oauthAuthorize ? t('pages.oauthConsent.signInHint') : t('pages.auth.loginDescription')}
+    >
       <form onSubmit={handleSubmit(onSubmit)} className={formClass}>
         <Field id="username" label={t('pages.auth.username')} error={errors.username?.message}>
           <Input

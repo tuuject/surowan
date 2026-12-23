@@ -31,7 +31,7 @@ description: web_fetch 的三个开关：Markdown 协商、代理 fake-IP 放行
 
 默认策略解析每个主机名，只要有一个地址属于非公网就拒绝，包括回环、私有网段、运营商级 NAT、链路本地（含 `169.254.0.0/16` 云元数据）、保留段、组播与 IPv6 的 ULA、链路本地、转换前缀等。
 
-- `allow_proxy_synthetic_addresses` 只放开 `198.18.0.0/15`，而且**只对主机名解析结果生效**，直接写 `http://198.18.x.x/` 这种字面 IP 依然被拒。所以它只修「代理把域名答成 fake-IP」这一种情况。
+- `allow_proxy_synthetic_addresses` 只放开 `198.18.0.0/15`，而且**只对主机名解析结果生效**，直接写 `http://198.18.x.x/` 这种字面 IP 依然被拒。所以它只修「代理把域名答成 fake-IP」这一种情况。[MCP OAuth](../developer/mcp-server.md) 读取应用的客户端元数据地址时也遵循这个开关。
 - `dangerously_allow_all_ip_addresses` 关掉整张拒绝表，重定向之后的每一跳也不再检查地址。它不放开别的，非标准端口、URL 里的凭据与 `#` 片段仍然照旧拒绝。名字里的 `dangerously` 是认真的，在这台机器和它所在网络里能访问的服务，模型就能通过网页内容把它们当成可读资源。
 
 ## 始终生效的边界

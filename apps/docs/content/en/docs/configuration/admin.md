@@ -1,6 +1,6 @@
 ---
 title: Admin Panel service settings
-description: Listen address, port, session lifetime, static directory and public_url of the admin section, plus the enable switch, Passkey dependency and restart requirement.
+description: Listen address, port, session lifetime, static directory and public_url of the admin section, plus the enable switch, Passkey and MCP OAuth dependency, and restart requirement.
 ---
 
 # Admin Panel service settings
@@ -40,13 +40,14 @@ It is not a free-form link but a **validated origin**:
 - no IP literal (neither IPv4 nor IPv6); `localhost` is the exception;
 - no user name, password, path, query or `#` fragment; with or without a trailing slash, both are accepted.
 
-Once set, it fixes three things:
+Once set, it fixes these things:
 
 1. **The Passkey relying-party ID**: the origin's host name. Passkeys registered under another domain show as unusable and have to be registered again.
 2. **The origin of browser writes**: a panel write must carry exactly this `Origin`, so the configuration can only be changed from that address (without `public_url`, "same host" is enough).
 3. **The panel address printed by pairing**: `pairing create --web` on the server prints it in the sign-in link (without it, `http://127.0.0.1:<port>/`).
+4. **The MCP OAuth issuer and consent origin**: apps such as ChatGPT can discover the authorization server, open the consent page and exchange tokens only on this origin.
 
-Without `public_url` there are no Passkeys: the endpoints answer `passkeys_disabled` and password sign-in is the only way in.
+Without `public_url` there are no Passkeys and no MCP OAuth: passkey endpoints answer `passkeys_disabled`, OAuth discovery and consent answer `mcp_oauth_disabled`, password sign-in is the only way into the panel, and `/mcp` accepts API keys only.
 
 ## How it takes effect
 

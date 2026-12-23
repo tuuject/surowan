@@ -72,6 +72,86 @@ export const adminApiKeys = sqliteTable('admin_api_keys', {
   executePaidOperations: integer('execute_paid_operations', { mode: 'boolean' }).notNull().default(true),
 });
 
+/** MCP OAuth clients registered by CIMD fetch or Dynamic Client Registration. */
+export const mcpOauthClients = sqliteTable(
+  'mcp_oauth_clients',
+  {
+    id: sqliteBigIntId('id').primaryKey(),
+    clientId: text('client_id').notNull().unique(),
+    clientName: text('client_name').notNull(),
+    redirectUrisJson: text('redirect_uris_json').notNull(),
+    tokenEndpointAuthMethod: text('token_endpoint_auth_method', { enum: ['none'] }).notNull(),
+    registration: text('registration', { enum: ['cimd', 'dcr'] }).notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  () => [
+    check('mcp_oauth_clients_name_check', sql`length(client_name) BETWEEN 1 AND 200`),
+    check('mcp_oauth_clients_redirect_uris_json_check', sql`json_valid(redirect_uris_json)`),
+  ],
+);
+
+/** Single-use authorization codes. Plaintext is never stored. */
+export const mcpOauthCodes = sqliteTable(
+  'mcp_oauth_codes',
+  {
+    id: sqliteBigIntId('id').primaryKey(),
+    codeHash: text('code_hash').notNull().unique(),
+    clientId: text('client_id').notNull(),
+    userId: sqliteBigInt('user_id')
+      .notNull()
+      .references(() => adminUsers.id, { onDelete: 'cascade' }),
+    redirectUri: text('redirect_uri').notNull(),
+    codeChallenge: text('code_challenge').notNull(),
+    resource: text('resource').notNull(),
+    scope: text('scope').notNull(),
+    mode: text('mode', { enum: ['read', 'read_write', 'read_paid', 'all'] }).notNull(),
+    createdAt: text('created_at').notNull(),
+    expiresAt: text('expires_at').notNull(),
+    consumedAt: text('consumed_at'),
+    /** The grant this code was exchanged for, so a replayed code can revoke it. */
+    grantId: sqliteBigInt('grant_id').references(() => mcpOauthGrants.id, { onDelete: 'cascade' }),
+  },
+  (t) => [index('mcp_oauth_codes_expiry_idx').on(t.expiresAt)],
+);
+
+/** One administrator approval of an MCP OAuth client at a chosen API-key mode. */
+export const mcpOauthGrants = sqliteTable(
+  'mcp_oauth_grants',
+  {
+    id: sqliteBigIntId('id').primaryKey(),
+    clientId: text('client_id').notNull(),
+    clientName: text('client_name').notNull(),
+    userId: sqliteBigInt('user_id')
+      .notNull()
+      .references(() => adminUsers.id, { onDelete: 'cascade' }),
+    mode: text('mode', { enum: ['read', 'read_write', 'read_paid', 'all'] }).notNull(),
+    scope: text('scope').notNull(),
+    resource: text('resource').notNull(),
+    createdAt: text('created_at').notNull(),
+    lastUsedAt: text('last_used_at'),
+    revokedAt: text('revoked_at'),
+  },
+  (t) => [index('mcp_oauth_grants_client_idx').on(t.clientId)],
+);
+
+/** Access and refresh tokens. Only the SHA-256 digest is stored. */
+export const mcpOauthTokens = sqliteTable(
+  'mcp_oauth_tokens',
+  {
+    id: sqliteBigIntId('id').primaryKey(),
+    grantId: sqliteBigInt('grant_id')
+      .notNull()
+      .references(() => mcpOauthGrants.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['access', 'refresh'] }).notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    createdAt: text('created_at').notNull(),
+    expiresAt: text('expires_at').notNull(),
+    revokedAt: text('revoked_at'),
+  },
+  (t) => [index('mcp_oauth_tokens_grant_idx').on(t.grantId), index('mcp_oauth_tokens_expiry_idx').on(t.expiresAt)],
+);
+
 /**
  * Paired Admin clients. A client authenticates by signing each request with an
  * Ed25519 key whose private half never leaves the client machine, so no

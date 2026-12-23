@@ -14,6 +14,8 @@ import {
 import { type AdminAuth, AdminAuthError, type AdminCredentials, type AdminSession } from '../auth.ts';
 import { parseId } from '../audit/shared.ts';
 import { claimWebPairing } from '../clients/web-login.ts';
+import type { McpOAuth } from '../oauth/index.ts';
+import { oauthDisabled } from '../oauth/index.ts';
 import type { AdminPasskeys } from '../passkeys.ts';
 
 export const SESSION_COOKIE = 'plasticwan_admin';
@@ -43,6 +45,7 @@ async function readCredentials(request: Request): Promise<AdminCredentials> {
 export interface AdminAuthHandlerDeps {
   readonly auth: AdminAuth;
   readonly passkeys: AdminPasskeys | undefined;
+  readonly oauth: McpOAuth | undefined;
   readonly orm: Orm;
   readonly secrets: SecretStore | undefined;
   /** The active configuration: the session reports the live developer UI switches. */
@@ -63,7 +66,7 @@ export type AdminAuthOutcome =
  * authorizes the rest, and API key management is session-only.
  */
 export function createAdminAuthHandler(deps: AdminAuthHandlerDeps) {
-  const { auth, passkeys, orm, secrets, configStore } = deps;
+  const { auth, passkeys, oauth, orm, secrets, configStore } = deps;
 
   const sessionCookie = (request: Request, url: URL, token: string): string => {
     const maxAge = Math.floor(auth.sessionTtlMs / 1000);
@@ -141,6 +144,7 @@ export function createAdminAuthHandler(deps: AdminAuthHandlerDeps) {
           username: session?.username ?? null,
           expires_at: session?.expiresAt ?? null,
           passkeys_enabled: passkeys !== undefined,
+          mcp_oauth_enabled: oauth !== undefined,
           has_password: session === null ? null : auth.hasPassword(session.userId),
           // Set only by the official Dockerfile. The login page then shows the
           // exact `docker compose exec` command for a sign-in code; any other
@@ -208,8 +212,37 @@ export function createAdminAuthHandler(deps: AdminAuthHandlerDeps) {
       revokeApiKey(orm, parseId(segments[1] ?? '', 'id'));
       return { kind: 'response', response: json({ status: 'ok' }) };
     }
+    if (segments[0] === 'oauth') {
+      return { kind: 'response', response: await oauthSessionRequest(oauth, session.userId, request, url, segments) };
+    }
     return { kind: 'session', session };
   };
 
   return { handle };
+}
+
+async function oauthSessionRequest(
+  oauth: McpOAuth | undefined,
+  userId: bigint,
+  request: Request,
+  url: URL,
+  segments: readonly string[],
+): Promise<Response> {
+  if (oauth === undefined) {
+    return oauthDisabled();
+  }
+  if (segments.length === 2 && segments[1] === 'pending' && request.method === 'GET') {
+    return json(await oauth.pending(url));
+  }
+  if (segments.length === 2 && segments[1] === 'consent' && request.method === 'POST') {
+    return json(await oauth.consent(userId, await readJsonObject(request)));
+  }
+  if (segments.length === 2 && segments[1] === 'grants' && request.method === 'GET') {
+    return json({ items: oauth.listGrants() });
+  }
+  if (segments.length === 3 && segments[1] === 'grants' && request.method === 'DELETE') {
+    oauth.revokeGrant(parseId(segments[2] ?? '', 'id'));
+    return json({ status: 'ok' });
+  }
+  return json({ error: 'not_found', message: 'Unknown OAuth route' }, 404);
 }

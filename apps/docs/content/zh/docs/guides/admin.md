@@ -55,7 +55,7 @@ description: 认识面板的 7 组导航，安全地远程访问，用一次性�
 
 - 本机访问：保持 `admin.host` 为 `127.0.0.1`，只通过 SSH 隧道（`ssh -L 8787:127.0.0.1:8787 …`）或本机浏览器打开。
 - 远程访问：放在你自己管理的 TLS 反向代理后面，并把 `admin.public_url` 写成浏览器实际访问的那个 origin，例如 `https://panel.example.com`。
-- `public_url` 必须是规范的 HTTPS origin，不带用户名、密码、路径、查询参数或 `#` 片段，也不能是 IP 地址（本机开发允许 `http://localhost`）。它是 WebAuthn 的 RP，换了域名就要重新注册通行密钥。
+- `public_url` 必须是规范的 HTTPS origin，不带用户名、密码、路径、查询参数或 `#` 片段，也不能是 IP 地址（本机开发允许 `http://localhost`）。它是 WebAuthn 的 RP，换了域名就要重新注册通行密钥，MCP OAuth 应用也要重新授权。
 
 配了 `public_url` 之后，所有写操作的 `Origin` 必须正好等于它，否则返回 `bad_origin`。没配时则要求请求来源的主机与访问地址一致。这意味着**从哪个地址打开，就用那个地址操作**，不要一会儿回环一会儿域名。
 
@@ -91,6 +91,7 @@ docker compose exec -u surowan plasticwan node /app/src/cli.ts pairing create --
 - 用户名 3–32 个字符，可用字母、数字、点、下划线、连字符，密码 12–200 个字符。
 - 密码失败按**TCP 对端地址**计数：同一地址连续 10 次失败后，该地址的密码登录锁定 15 分钟（返回 `too_many_attempts`）。这里刻意不看 `X-Forwarded-For`，因为请求方可以伪造它换一个计数桶。代价是放在反向代理后面时所有访客共享代理地址，任何人失败 10 次都会同时锁住管理员的密码登录。所以代理部署建议配 `public_url` 并注册通行密钥。
 - 通行密钥只在配置了 `admin.public_url` 后可用，并且必须在安全上下文里（HTTPS，或 `localhost` 的 HTTP）。可以注册多个，例如办公电脑与手机各一个。
+- MCP OAuth 也只在配置了 `admin.public_url` 后可用。ChatGPT 等第三方应用通过这个域名发现授权服务器，管理员在授权页选择权限模式后，应用才能调用 `/mcp`。
 - 账号没有密码时，**删除最后一个通行密钥**的按钮会被禁用，界面提示先在 **管理员凭据** 里设置密码，避免把自己锁在门外。
 - 反过来，**删除密码**（转为仅通行密钥登录）要求当前网站已注册至少一个通行密钥，删除后会注销全部旧 Session，并给当前浏览器签发一个新的。
 - 更换域名后旧通行密钥仍在列表中，但会标记为无法在此登录，删除 `public_url` 只是关闭通行密钥功能，不会删除已注册的凭据。
@@ -129,7 +130,7 @@ docker compose run --rm plasticwan admin-account --config /config/config.jsonc -
 
 ## 9. API 密钥
 
-**API 密钥** 页为脚本、评估工具与 MCP Server 签发密钥：新建时四选一模式（只读、读 + 改、读 + 耗、全部），可以改模式、轮换或撤销，明文只在创建弹窗出现一次。账号与凭据整类排除在这些密钥之外，无论什么模式都不能改管理员密码、管理通行密钥或管理 API 密钥本身。想吃透权限差异与用法，见[与 Agent 配合使用](agent-assisted.md)与[HTTP 公共约定](../developer/http/index.md)。
+**API 密钥** 页为脚本、评估工具与 MCP Server 签发密钥：新建时四选一模式（只读、读 + 改、读 + 耗、全部），可以改模式、轮换或撤销，明文只在创建弹窗出现一次。账号与凭据整类排除在这些密钥之外，无论什么模式都不能改管理员密码、管理通行密钥或管理 API 密钥本身。配置了 `admin.public_url` 之后，这一页还会列出已授权的 MCP OAuth 应用，可以撤销。想吃透权限差异与用法，见[与 Agent 配合使用](agent-assisted.md)与[HTTP 公共约定](../developer/http/index.md)。
 
 ![API 密钥页：权限模式与操作](__DOCS_BASE__/screenshots/admin/api-keys.zh-CN.light.png)
 

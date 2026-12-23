@@ -36,7 +36,7 @@ The sections below explain each connection method and the manual commands behind
 | --- | --- | --- | --- |
 | SSH one-time pairing | The agent can log into your server, or you can run commands there | Its own Ed25519 private key per client; the server stores only the public key | The same four permission modes as an API key |
 | API key | The agent can only reach the panel URL, and you accept handing out a long-lived key | A long-lived `pwk_` key | Four permission modes |
-| MCP server | The agent speaks MCP and should use panel capability without a CLI | `Authorization: Bearer <API key>` only | Whatever that key's mode allows |
+| MCP server | The agent speaks MCP and should use panel capability without a CLI | `Authorization: Bearer` API key, or an MCP OAuth access token after a domain is set | Whatever that credential's mode allows |
 
 All three pass the same authorization gate. Account, password, passkey and API-key management are never available through the first two, and the MCP tool surface does not contain them either. Those actions exist only in the browser panel and in the server-side `surowan` CLI.
 
@@ -142,9 +142,9 @@ All the agent needs is one header, with a `pwk_...` key created on the page abov
 Authorization: Bearer pwk_<your API key>
 ```
 
-- **Bearer API keys only.** A paired client's signature is not accepted on this entry.
-- Tool names are `surowan_<panel command>` and map one-to-one onto `/api` endpoints; permissions come from the key's mode, and an insufficient mode returns an error the agent must report rather than work around.
-- Calling `surowan_key_show` reads back the current key's `mode` and its three permissions, which is a good first step for every task.
+- **Bearer API keys, and MCP OAuth access tokens after `admin.public_url` is set.** A paired client's signature is not accepted on this entry.
+- Tool names are `surowan_<panel command>` and map one-to-one onto `/api` endpoints; permissions come from the credential's mode, and an insufficient mode returns an error the agent must report rather than work around.
+- Calling `surowan_key_show` reads back the current credential's `mode` and its three permissions, which is a good first step for every task.
 - The server publishes a `surowan-mcp` skill under `skill://surowan-mcp/`, so clients supporting MCP with Skills can read it without installing anything.
 
 The full tool surface, protocol versions and error conventions are in [MCP server](../developer/mcp-server.md).

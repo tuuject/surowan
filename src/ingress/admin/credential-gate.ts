@@ -14,7 +14,7 @@ import { json } from './http.ts';
  * authenticated dispatch — stays in `index.ts`.
  */
 export interface ProgrammaticCredential {
-  readonly kind: 'api_key' | 'client';
+  readonly kind: 'api_key' | 'client' | 'oauth';
   readonly id: bigint;
   readonly name: string;
   readonly mode: ApiKeyMode;
@@ -27,7 +27,13 @@ export interface ProgrammaticCredential {
 
 /** A label for messages and 403 fallbacks; the two credential kinds read differently. */
 export function credentialLabel(credential: ProgrammaticCredential): string {
-  return credential.kind === 'client' ? 'Paired clients' : 'API keys';
+  if (credential.kind === 'client') {
+    return 'Paired clients';
+  }
+  if (credential.kind === 'oauth') {
+    return 'OAuth grants';
+  }
+  return 'API keys';
 }
 
 /** `Authorization` schemes are case-insensitive; only `Surowan-Signature` may sign. */
@@ -58,7 +64,7 @@ export function gateProgrammaticCredential(
       ...(credential.fingerprint === null ? {} : { fingerprint: credential.fingerprint }),
     });
   }
-  if (segments[0] === 'auth' || segments[0] === 'api-keys') {
+  if (segments[0] === 'auth' || segments[0] === 'api-keys' || segments[0] === 'oauth') {
     return json({ error: 'forbidden', message: `${label} cannot manage accounts, credentials or API keys` }, 403);
   }
   const found = findSurfaceSpec(request.method, segments);
@@ -73,7 +79,9 @@ export function gateProgrammaticCredential(
         message:
           credential.kind === 'client'
             ? `This client lacks ${access} permission; revoke it with surowan clients revoke ${credential.id.toString()}, then pair again with a wider --mode`
-            : `This API key lacks ${access} permission; enable it in Admin Panel → API keys`,
+            : credential.kind === 'oauth'
+              ? `This OAuth grant lacks ${access} permission; revoke it in Admin Panel → API keys and authorize the app again with a wider mode`
+              : `This API key lacks ${access} permission; enable it in Admin Panel → API keys`,
       },
       403,
     );

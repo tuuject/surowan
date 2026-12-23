@@ -97,6 +97,7 @@ export const textZh: CatalogText = {
     public: '无需凭据',
     auth: '账号与 Passkey',
     'api-keys': 'API key',
+    oauth: 'MCP OAuth',
     keychain: 'Keychain',
     live: '实时流',
   },

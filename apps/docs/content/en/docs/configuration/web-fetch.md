@@ -31,7 +31,7 @@ Every field is optional, and the values above are what you get by omitting them.
 
 By default every hostname is resolved, and one non-public address is enough to refuse it: loopback, private ranges, carrier-grade NAT, link-local (including `169.254.0.0/16` cloud metadata), reserved blocks, multicast, and IPv6 ULA, link-local and transition prefixes are all rejected.
 
-- `allow_proxy_synthetic_addresses` opens only `198.18.0.0/15`, and **only for a resolved hostname**: a literal `http://198.18.x.x/` stays refused. It fixes exactly one situation — a proxy that answers every DNS lookup with a fake IP.
+- `allow_proxy_synthetic_addresses` opens only `198.18.0.0/15`, and **only for a resolved hostname**: a literal `http://198.18.x.x/` stays refused. It fixes exactly one situation — a proxy that answers every DNS lookup with a fake IP. [MCP OAuth](../developer/mcp-server.md) follows this switch too when it reads an app's client metadata URL.
 - `dangerously_allow_all_ip_addresses` turns the deny table off, including the address check on every redirect hop. It does not open anything else: non-standard ports, credentials in the URL and `#` fragments are still refused. The `dangerously` in the name is literal — anything this machine and its network can reach becomes a resource the model can read through page content.
 
 ## Boundaries that always apply

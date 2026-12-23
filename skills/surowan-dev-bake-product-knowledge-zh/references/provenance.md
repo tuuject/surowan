@@ -15,8 +15,8 @@
 | `guides/first-persona.md` | 全文 | 全局与群组两层 Prompt、模板变量、版本历史、虚拟群聊试运行、人格不授予权限。 |
 | `guides/models.md` | 全文 | 供应商与模型分工、模型元数据来源、昵称、三种角色、换模型终止运行、健康检查、`/status` 与 `/effort`。 |
 | `guides/playground.md` | 全文 | 房间、成员、待放行与放行、运行检查器、重试与续跑、房间图片开关、房间不适用项。 |
-| `guides/admin.md` | 全文 | 面板导航、远程访问与 `public_url`、无网页建号、一次性码、锁定、Passkey、`admin-account`、钥匙链、API 密钥模式、运行自动刷新、界面语言与安全清单。 |
-| `guides/agent-assisted.md` | 全文 | 三种接入凭据、配对与签名、API 密钥模式、MCP、客户端 Skill 安装、文档读法。 |
+| `guides/admin.md` | 全文 | 面板导航、远程访问与 `public_url`、无网页建号、一次性码、锁定、Passkey、MCP OAuth、`admin-account`、钥匙链、API 密钥模式、已授权应用、运行自动刷新、界面语言与安全清单。 |
+| `guides/agent-assisted.md` | 全文 | 三种接入凭据、配对与签名、API 密钥模式、MCP（API key 或 OAuth）、客户端 Skill 安装、文档读法。 |
 | `guides/chats.md` | 全文 | 白名单范围、Topic、每群模型与思考强度、**`language` 设置及其影响**、附加指令、时区、忽略名单与自助命令、活跃时段、注意力窗口、`ask_only`、主动回复、入场闸门覆盖、MCP 绑定、移除与删除的区别。 |
 | `guides/tuning.md` | 全文 | 证据面、入场闸门、批次时间与跨字段规则、Harness 运行参数、主动回复公式、批改导出、续跑条件。 |
 | `guides/knowledge.md` | 全文 | Context / Memo Pad / 群聊记忆 / 辞典四层区别、Memo 短期与长期、群聊记忆整理通道与 30 小时制、成员消息检索、辞典作用域/匹配/注入/导入/融合。 |
@@ -30,7 +30,7 @@
 | `configuration/storage.md`、`configuration/secrets.md`、`configuration/admin.md`、`configuration/developer.md`、`configuration/dictionary.md`、`configuration/web-search.md`、`configuration/web-fetch.md` | 全文 | 数据路径与保留/备份、SecretRef 与 Keychain、admin 重启字段、developer 记录开关与 Agentation、辞典注入模式、搜索与 URL 过滤、网页读取安全开关。 |
 | `developer/index.md`、`developer/telegram-commands.md`、`developer/discord-commands.md` | 全文 | 命令识别、权限层级、`/help`、错误回复、**按 Chat 语言本地化与 Telegram chat 级菜单**、Discord 描述保持默认语言。 |
 | `developer/http/index.md`、`developer/http/configuration.md`、`developer/http/audit.md`、`developer/http/data.md`、`developer/http/playground-images.md` | 全文 | 凭据与权限模式、面板配置写接口（含 Chat `language`）、审计/续跑/导出、知识数据与虚拟群聊/图片接口。 |
-| `developer/mcp-server.md`、`developer/service-cli.md`、`developer/client-cli.md`、`developer/replay.md`、`developer/extensions.md` | 全文 | 入站 MCP 工具与权限、服务端 CLI、客户端 CLI、重放保真度、System Skills 与本地化 `manual` 空间边界。 |
+| `developer/mcp-server.md`、`developer/service-cli.md`、`developer/client-cli.md`、`developer/replay.md`、`developer/extensions.md` | 全文 | 入站 MCP 工具与权限、API key 与 OAuth 鉴权、服务端 CLI、客户端 CLI、重放保真度、System Skills 与本地化 `manual` 空间边界。 |
 
 导航读取：`_nav.json`、`docs/_meta.json`、`guides/_meta.json`、`configuration/_meta.json`、`developer/_meta.json`、`developer/http/_meta.json`。
 

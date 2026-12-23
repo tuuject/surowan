@@ -1,13 +1,13 @@
 ---
 title: HTTP API conventions
-description: Base path, the three ways to authenticate, the four permission modes, Origin checks, ID encoding, snapshot pagination, concurrency revisions, errors and paid calls.
+description: Base path, authentication, the four permission modes, Origin checks, ID encoding, snapshot pagination, concurrency revisions, errors and paid calls.
 ---
 
 # HTTP API conventions
 
 Every panel action is a route below `/api` on the Admin Panel's own address. This page is the part that is the same for all of them; the four group pages in this directory document what each route takes and returns, and the generated [endpoint catalogs](endpoints-audit.md) list them exhaustively.
 
-The reverse MCP server at `/mcp` is a separate entry point: it accepts only a Bearer API key and speaks JSON-RPC, see [MCP server](../mcp-server.md).
+The reverse MCP server at `/mcp` is a separate entry point: it accepts a Bearer API key, or an MCP OAuth access token after `admin.public_url` is set, and speaks JSON-RPC, see [MCP server](../mcp-server.md).
 
 ## Base address
 
@@ -40,7 +40,7 @@ set-cookie: plasticwan_admin=<token>; HttpOnly; SameSite=Strict; Path=/; Max-Age
 
 `Secure` is added when the request arrived over HTTPS or the browser sent an `https://` `Origin`, so a TLS-terminating proxy keeps the cookie safe while a plain-HTTP loopback panel still works. The cookie is `HttpOnly` by design: JavaScript cannot read it, and the Server-Sent Events routes under `/api/live/*` exist precisely because `EventSource` cannot send an `Authorization` header.
 
-A session is required for `/api/api-keys*`, `/api/keychain*` and `/api/live/*`, and for every `/api/auth/*` route except the ones the auth handler answers before the session gate: the sign-in routes, the session probe (`GET /api/auth/session`, which reports `authenticated: false`) and logout. API keys and paired clients are refused on all of them. See [the session-only boundary](#the-session-only-boundary).
+A session is required for `/api/api-keys*`, `/api/oauth*`, `/api/keychain*` and `/api/live/*`, and for every `/api/auth/*` route except the ones the auth handler answers before the session gate: the sign-in routes, the session probe (`GET /api/auth/session`, which reports `authenticated: false`) and logout. API keys, OAuth access tokens and paired clients are refused on all of them. See [the session-only boundary](#the-session-only-boundary).
 
 ### Bearer API key
 
@@ -61,6 +61,8 @@ The database stores only the SHA-256 digest, so the plaintext exists exactly onc
 ```
 
 A key that is unknown, revoked or holds an illegal permission combination answers `401 unauthenticated`. A key that authenticated but lacks the route's grant answers `403 forbidden` with the missing grant named, and an unknown path answers `403` rather than `404` so a key cannot enumerate the panel. `last_used_at` moves on every successful authentication, including a request the permission gate refuses afterwards; a `401` does not move it.
+
+After `admin.public_url` is set, an MCP OAuth access token (`pwa_…`) can also authenticate `/api` as a Bearer credential, because MCP tool calls re-enter here with the same token. `GET /api/key` then reports `kind` as `oauth`. Those tokens share the API-key permission gate and are likewise refused on session-only routes.
 
 ### Paired-client signature
 
@@ -113,10 +115,11 @@ Both credential kinds are handled by the same gate, so a paired client and an AP
 
 ## The session-only boundary
 
-These routes are unreachable for any API key or paired client, whatever its mode:
+These routes are unreachable for any API key, OAuth access token or paired client, whatever its mode:
 
 - `/api/auth/*` — sign-in, passkey registration and login, account credentials, logout;
 - `/api/api-keys*` — list, create, change mode, rotate, revoke;
+- `/api/oauth*` — read a pending MCP OAuth request, approve or deny it, list and revoke authorized apps;
 - `/api/keychain*` — list, create, rotate, delete and purge named secrets;
 - `/api/live/*` — the Server-Sent Events streams.
 
