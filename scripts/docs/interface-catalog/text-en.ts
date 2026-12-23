@@ -115,7 +115,7 @@ export const textEn: CatalogText = {
     description:
       'Every tool the reverse MCP server exposes, with its name, route, permission and confirmation requirements.',
     intro: [
-      'This page is generated from the reverse MCP server tool catalog of the same commit. The server derives each tool name from the same Admin surface, truncating a name longer than 64 characters and adding a numeric suffix to resolve a collision.',
+      'This page is generated from the reverse MCP server tool catalog of the same commit. The server derives each business tool name from the same Admin surface, truncating a name longer than 64 characters and adding a numeric suffix to resolve a collision. Three extra read-only documentation tools have no `/api` route; they are listed at the end.',
       "Account, credential, API-key and Keychain routes are excluded as a class: neither `/api` nor `/mcp` offers a tool for them. Every tool accepts `dry_run`, and a tool adds only the arguments its own route needs: `body` for a route with a request body, `if_match` for a revisioned route, `confirm` for a destructive or billed one, plus that route's path and query parameters. A tool's schema sets `additionalProperties: false`, so an argument it does not declare is rejected rather than ignored. Protocol, authentication and resources are documented in [MCP server](mcp-server.md).",
     ],
   },

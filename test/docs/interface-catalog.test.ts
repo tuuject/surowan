@@ -139,7 +139,10 @@ test('every MCP tool renders with the route the server pairs it with', () => {
   // clear`, both `PUT /api/telegram` with `write`), so a positional pairing could
   // swap them and still pass a description check. The association must come from
   // the server's own catalog entries.
-  expect(TOOL_CATALOG.entries).toHaveLength(TOOL_CATALOG.tools.length);
+  expect(TOOL_CATALOG.tools.length).toBeGreaterThan(TOOL_CATALOG.entries.length);
+  expect(TOOL_CATALOG.tools.map((tool) => tool.name)).toEqual(
+    expect.arrayContaining(['surowan_docs_index', 'surowan_docs_search', 'surowan_docs_read']),
+  );
   const byPath = new Map(mcpCatalogRows().map((row) => [row.tool, row.spec.command]));
   expect(byPath.get('surowan_telegram_token')).toBe('telegram token');
   expect(byPath.get('surowan_telegram_token_clear')).toBe('telegram token clear');
@@ -163,6 +166,9 @@ test('the MCP catalog is the real tool catalog, with the account routes excluded
   for (const lang of docsLocales) {
     const page = pagesByLocale.get(lang)?.get(MCP_CATALOG_PAGE) ?? '';
     for (const { tool } of rows) {
+      expect(page.includes(`| \`${tool}\``), `${lang}: ${tool}`).toBe(true);
+    }
+    for (const tool of ['surowan_docs_index', 'surowan_docs_search', 'surowan_docs_read']) {
       expect(page.includes(`| \`${tool}\``), `${lang}: ${tool}`).toBe(true);
     }
   }

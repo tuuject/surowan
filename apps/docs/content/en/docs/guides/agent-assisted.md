@@ -145,7 +145,8 @@ Authorization: Bearer pwk_<your API key>
 - **Bearer API keys, and MCP OAuth access tokens after `admin.public_url` is set.** A paired client's signature is not accepted on this entry.
 - Tool names are `surowan_<panel command>` and map one-to-one onto `/api` endpoints; permissions come from the credential's mode, and an insufficient mode returns an error the agent must report rather than work around.
 - Calling `surowan_key_show` reads back the current credential's `mode` and its three permissions, which is a good first step for every task.
-- The server publishes a `surowan-mcp` skill under `skill://surowan-mcp/`, so clients supporting MCP with Skills can read it without installing anything.
+- When the product or MCP workflow is unfamiliar, use `surowan_docs_index`, `surowan_docs_search` and `surowan_docs_read` to read the documents packed with this version; clients that cannot read skill URIs can use the same tools.
+- The server still publishes a `surowan-mcp` skill under `skill://surowan-mcp/`, so clients supporting MCP with Skills can read it without installing anything.
 
 The full tool surface, protocol versions and error conventions are in [MCP server](../developer/mcp-server.md).
 

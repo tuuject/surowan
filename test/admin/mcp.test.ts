@@ -76,6 +76,16 @@ test('modern MCP advertises tools, permissions and skills', async () => {
       ]),
     );
     expect(listed.result.tools.map((tool: { name: string }) => tool.name)).not.toContain('surowan_setup');
+    expect(listed.result.tools).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'surowan_docs_index' }),
+        expect.objectContaining({ name: 'surowan_docs_search' }),
+        expect.objectContaining({ name: 'surowan_docs_read' }),
+      ]),
+    );
+    expect(discovered.result.instructions).toContain('surowan_key_show');
+    expect(discovered.result.instructions).toContain('surowan_docs_index');
+    expect(discovered.result.instructions).not.toContain('skill://surowan-mcp/SKILL.md');
 
     const skillList = await server.handle(modern('skills/list', {}, 3, auth));
     const skills = await readJson(skillList);
@@ -346,6 +356,9 @@ test('binary downloads keep their exact bytes and stay bounded', async () => {
     mode: 'read',
     token: 'pwk_test',
     signal: new AbortController().signal,
+    docs: async () => {
+      throw new Error('business tools must not load the docs');
+    },
     callAdmin: async (outgoing) => {
       requests.push(outgoing);
       return new Response(body, { headers: { 'content-type': 'video/webm' } });
@@ -378,6 +391,9 @@ test('an identifier sent as a JSON number past 2^53 is refused instead of rounde
     mode: 'read_write',
     token: 'pwk_test',
     signal: new AbortController().signal,
+    docs: async () => {
+      throw new Error('business tools must not load the docs');
+    },
     callAdmin: async (outgoing) => {
       requests.push(outgoing);
       return Response.json({ items: [] });

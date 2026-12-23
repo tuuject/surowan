@@ -88,6 +88,8 @@ export interface AdminServerOptions {
   readonly liveStreams?: LiveStreamOptions;
   /** Override for the MCP skill directory; tests and packaged hosts may relocate it. */
   readonly mcpSkillRoot?: string;
+  /** Override for the packed user-manual directory served by the MCP docs tools. */
+  readonly mcpManualRoot?: string;
   /** Lookup and request used for CIMD client metadata; tests inject a stub. */
   readonly oauthCimdTransport?: CimdTransport;
 }

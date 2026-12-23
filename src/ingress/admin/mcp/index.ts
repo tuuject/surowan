@@ -1,4 +1,3 @@
-import { join } from 'node:path';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import {
@@ -17,7 +16,15 @@ import { AdminAuthError } from '../auth.ts';
 import { json, readBoundedText } from '../http.ts';
 import type { McpOAuth } from '../oauth/index.ts';
 import { TOOL_CATALOG, type ToolContext } from './tools.ts';
-import { type SkillCatalog, directoryResources, loadSkillCatalog, skillEntry, skillFile } from './skills.ts';
+import { loadDocsCatalog, type DocsCatalog } from './docs/index.ts';
+import {
+  SKILL_ROOT,
+  type SkillCatalog,
+  directoryResources,
+  loadSkillCatalog,
+  skillEntry,
+  skillFile,
+} from './skills.ts';
 
 const SERVER_NAME = 'surowan';
 const SERVER_VERSION = '0.1.0';
@@ -25,7 +32,7 @@ const MODERN_PROTOCOL_VERSION = '2026-07-28';
 const LEGACY_PROTOCOL_VERSION = '2025-11-25';
 const SKILL_EXTENSION = 'io.modelcontextprotocol/skills';
 const CACHE_TTL_MS = 300_000;
-export const SKILL_ROOT = join(import.meta.dirname, '../../../../skills/surowan-mcp');
+export { SKILL_ROOT };
 /**
  * The envelope wraps one Admin API body, and the largest of those is the 30 MB
  * image upload; the inner route still applies its own, tighter limit.
@@ -71,6 +78,8 @@ export interface McpEndpointDeps {
   readonly callAdmin: (request: Request) => Promise<Response>;
   /** Override for tests; defaults to the repository's `skills/surowan-mcp`. */
   readonly skillRoot?: string;
+  /** Override for tests; defaults to the packed bilingual manual under `src/manual`. */
+  readonly manualRoot?: string;
   /** Present only when `admin.public_url` enabled MCP OAuth. */
   readonly oauth?: McpOAuth;
 }
@@ -89,6 +98,7 @@ interface Caller {
 export class McpEndpoint {
   readonly #deps: McpEndpointDeps;
   #catalog: Promise<SkillCatalog> | undefined;
+  #docs: Promise<DocsCatalog> | undefined;
 
   constructor(deps: McpEndpointDeps) {
     this.#deps = deps;
@@ -178,6 +188,7 @@ export class McpEndpoint {
         token,
         signal: request.signal,
         callAdmin: this.#deps.callAdmin,
+        docs: () => this.#docsCatalog(),
       },
     };
   }
@@ -185,6 +196,22 @@ export class McpEndpoint {
   #skills(): Promise<SkillCatalog> {
     this.#catalog ??= loadSkillCatalog(this.#deps.skillRoot ?? SKILL_ROOT);
     return this.#catalog;
+  }
+
+  async #docsCatalog(): Promise<DocsCatalog> {
+    this.#docs ??= this.#skills().then((skillCatalog) =>
+      loadDocsCatalog({
+        skillCatalog,
+        ...(this.#deps.manualRoot === undefined ? {} : { manualRoot: this.#deps.manualRoot }),
+      }),
+    );
+    try {
+      return await this.#docs;
+    } catch (error) {
+      // A repaired manual directory must be readable without a restart.
+      this.#docs = undefined;
+      throw error;
+    }
   }
 
   async #handleLegacy(request: Request, payload: object, caller: Caller): Promise<Response> {
@@ -409,8 +436,9 @@ function discoverResult(catalog: SkillCatalog): Record<string, unknown> {
 
 function instructions(): string {
   return [
-    'Surowan Admin API over MCP. Tools are prefixed surowan_ and mirror Admin Panel endpoints; read the surowan-mcp skill at skill://surowan-mcp/SKILL.md before using them.',
+    'Surowan Admin API over MCP. Tools are prefixed surowan_ and mirror Admin Panel endpoints.',
     "Call surowan_key_show first to learn this key's mode. read routes are always available; write and paid routes require write_all and execute_paid_operations respectively, and write+paid routes need both.",
+    'If you need usage or product documentation, call surowan_docs_search to find a topic, surowan_docs_index to browse categories, or surowan_docs_read to read one document or section. These tools work without skill:// URIs or MCP resources.',
     'When a tool returns a permission error, stop and ask the user to enable the permission in Admin Panel → API keys. Never look for a bypass.',
     'Destructive and billed tools require confirm:true after explicit user approval. Use dry_run:true to inspect a request first.',
   ].join('\n');

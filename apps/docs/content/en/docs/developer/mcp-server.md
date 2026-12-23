@@ -56,7 +56,7 @@ An unknown method returns JSON-RPC `-32601`, a `tools/call` without a tool name 
 
 ## Tools
 
-One tool per Admin Panel operation, named `surowan_<panel command>`: anything that is not a letter or digit becomes an underscore, the result is lowercased, truncated at 64 characters, and a name clash gets a `_2` suffix. Each description carries the real `method /api/path` and the permission it needs:
+Each business tool maps to one Admin Panel operation, named `surowan_<panel command>`: anything that is not a letter or digit becomes an underscore, the result is lowercased, truncated at 64 characters, and a name clash gets a `_2` suffix. Each description carries the real `method /api/path` and the permission it needs:
 
 ```text
 surowan_harness_update — Save changed tuning fields; null removes an optional field (PUT /api/harness; write permission)
@@ -70,7 +70,7 @@ The catalog is generated from the endpoint table in `packages/admin-surface`, wh
 - A JSON request body goes into a `body` object. Tools whose route requires a body mark it required.
 - `if_match`: configuration writes may omit it, because the server reads the current `config.jsonc` revision first. Entry and prompt writes must carry the `revision` or `content_hash` you just read.
 - `confirm: true` is a required field on destructive (`destructive`) and billed (`paid`) tools. Do not send `true` before the user has approved the target and the effect; `dry_run` needs no confirmation.
-- `dry_run: true` is accepted everywhere and returns only the `method`, `path`, `if_match`, `if_match_source` and `body` that would be sent, without sending anything.
+- `dry_run: true` is accepted everywhere. A business tool returns only the `method`, `path`, `if_match`, `if_match_source` and `body` that would be sent, without sending anything; a documentation tool has no request to preview, so it only checks the arguments and echoes them.
 - A `null` cannot be used to bypass a confirmation: fields the panel clears only behind an explicit confirmation (for example `token` on `surowan_telegram_token`) reject `null` and point at the dedicated clearing tool.
 
 Tool annotations are derived from the route: `readOnlyHint` only on reads, `destructiveHint` on destructive operations, `idempotentHint` for `GET`, and `openWorldHint` for anything billed.
@@ -85,6 +85,18 @@ Tool annotations are derived from the route: `readOnlyHint` only on reads, `dest
 | `all` | yes | yes | yes | Everything, including `write+paid` tools that also change state |
 
 `read_all` is the authentication baseline, so every valid key has it. A denied call returns `isError` with a `Permission denied` message naming the current mode and the missing grant; it never falls back to another path. Call `surowan_key_show` (`GET /api/key`) first to learn the current `mode` and its three grants.
+
+### Documentation lookup
+
+When an agent is new to Surowan, or the client cannot read Skills or MCP Resources, these three read-only tools return the public documents packed with the running version. They make no model calls and do not change runtime state. Server instructions only point at the entry; they do not require reading every document at the start of each task.
+
+| Tool | Purpose |
+| --- | --- |
+| `surowan_docs_index` | Browse the catalog: all categories without arguments, or the documents and subcategories directly under `parent` (a category id). Returns stable ids, titles and short descriptions, no bodies |
+| `surowan_docs_search` | Keyword search over titles, headings and bodies, ranked and capped |
+| `surowan_docs_read` | Markdown body for one document id; `section` reads one heading with its subsections, `limit` caps the bytes, and passing the returned `next_offset` as `offset` continues until `complete` is `true` |
+
+The catalog includes the packed Chinese and English manuals and the `surowan-mcp` skill (`mcp/skill`, `mcp/tools`). Only those registered ids are readable; this is not a general file interface.
 
 ### Recently added tools
 
@@ -137,7 +149,7 @@ The server publishes `skills/surowan-mcp` from the repository (and from the imag
 
 The manifest is a complete enumeration with SHA-256 digests and byte sizes, so a client can verify every `resources/read` body without a second catalog call. Fields carrying `ttlMs` (300000) and `cacheScope` may be cached according to the client's policy.
 
-If the skill directory is missing (an image built without `skills/`), the manifest is simply empty: `skills/list` returns an empty array, `discover` omits `skills`, and every other method still works. A harness that supports the extension needs no separate installation; one that does not can install [`skills/surowan-mcp`](https://github.com/tuuject/surowan/tree/main/skills/surowan-mcp) on its own, and the tools still come from this same server.
+If the skill directory is missing (an image built without `skills/`), the manifest is simply empty: `skills/list` returns an empty array, `discover` omits `skills`, and every other method still works. A harness that supports the extension needs no separate installation. A client that cannot read skill URIs or MCP Resources can call `surowan_docs_read` with `mcp/skill` to get the same instructions, or install [`skills/surowan-mcp`](https://github.com/tuuject/surowan/tree/main/skills/surowan-mcp) on its own. The tools still come from this same server.
 
 ## Results and errors
 

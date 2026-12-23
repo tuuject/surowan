@@ -56,7 +56,7 @@ ChatGPT 等第三方应用用 CIMD（客户端 ID 是 HTTPS 元数据地址）�
 
 ## 工具
 
-每个工具对应 Admin Panel 的一个操作，名称是 `surowan_<面板命令>`：命令里的非字母数字变成下划线，全小写，超过 64 字符截断，重名时加 `_2`。工具描述里带着真实的 `方法 /api/路径` 与所需权限，例如：
+每个业务工具对应 Admin Panel 的一个操作，名称是 `surowan_<面板命令>`：命令里的非字母数字变成下划线，全小写，超过 64 字符截断，重名时加 `_2`。工具描述里带着真实的 `方法 /api/路径` 与所需权限，例如：
 
 ```text
 surowan_harness_update — Save changed tuning fields; null removes an optional field (PUT /api/harness; write permission)
@@ -70,7 +70,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 - JSON 请求体放在 `body` 对象里，`body` 为必填的工具有它自己的必填标记。
 - `if_match`：配置类写入可以省略，服务器会先读当前 `config.jsonc` revision，条目类与 Prompt 写入必须来自你刚读到的 `revision`/`content_hash`。
 - `confirm: true`：破坏性（`destructive`）与计费（`paid`）工具把它列为必填字段。在用户明确同意目标与后果之前不要传 `true`，只传 `dry_run` 时不需要它。
-- `dry_run: true`：所有工具都接受，只返回将要发送的 `method`、`path`、`if_match`、`if_match_source`、`body`，不发请求。
+- `dry_run: true`：所有工具都接受。业务工具只返回将要发送的 `method`、`path`、`if_match`、`if_match_source`、`body`，不发请求；文档工具没有请求可预览，只检查参数并原样返回。
 - 用 `null` 绕过确认不行，某些字段（例如 `surowan_telegram_token` 的 `token`）拒绝 `null`，并提示改用带 `confirm` 的专用清除工具。
 
 工具的 MCP annotations 由权限与方法推导：`readOnlyHint` 只对只读工具有值，`destructiveHint` 标记破坏性操作，`idempotentHint` 对应 `GET`，`openWorldHint` 标记计费操作。
@@ -85,6 +85,18 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 | `all` | ✓ | ✓ | ✓ | 全部，含同时改状态又计费的 `write+paid` 工具 |
 
 `read_all` 是鉴权前提，任何合法 key 都有。权限不足时工具返回 `isError` 与一句 `Permission denied`（带当前模式与缺少的权限），不会降级成别的路径。先调用 `surowan_key_show`（`GET /api/key`）读取当前 `mode` 与三项权限，再决定能做什么。
+
+### 文档查询
+
+不熟悉塑料碗、或客户端读不到 Skill / MCP Resource 时，用下面三个只读工具获取与当前运行版本一起打包的公开文档。它们不调用模型，也不改运行时状态。服务器 instructions 只提示入口，不要求每次任务先读完全部文档。
+
+| 工具 | 用途 |
+| --- | --- |
+| `surowan_docs_index` | 浏览文档目录：不带参数时列出全部分类，传 `parent`（分类 ID）时列出该分类直属的文档与子分类。返回稳定 ID、标题与简述，不含正文 |
+| `surowan_docs_search` | 按关键词搜索标题、章节标题与正文，按相关性返回有限条结果 |
+| `surowan_docs_read` | 按文档 ID 读取 Markdown 正文；可用 `section` 读一节（含它的子章节），用 `limit` 限制字节数，把返回的 `next_offset` 作为 `offset` 继续读，直到 `complete` 为 `true` |
+
+目录包含随版本打包的中英文用户手册，以及 `surowan-mcp` Skill（`mcp/skill`、`mcp/tools`）。只能读取这些预先登记的文档 ID，不能当任意文件接口用。
 
 ### 已覆盖的近期能力
 
@@ -137,7 +149,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 
 清单是完整枚举，带 SHA-256 摘要与字节数，客户端读完 `skills/list` 就能逐个校验 `resources/read` 的正文，不需要第二次目录调用。带 `ttlMs`（300000）与 `cacheScope` 的字段可以按客户端策略缓存。
 
-Skill 目录缺失（例如镜像没有带上 `skills/`）时清单为空，`skills/list` 返回空数组、`discover` 不含 `skills` 字段，其余方法照常。支持该扩展的 Harness 不需要单独安装 Skill，不支持时可以从[仓库的 `skills/surowan-mcp`](https://github.com/tuuject/surowan/tree/main/skills/surowan-mcp) 单独安装，工具仍由同一个服务器提供。
+Skill 目录缺失（例如镜像没有带上 `skills/`）时清单为空，`skills/list` 返回空数组、`discover` 不含 `skills` 字段，其余方法照常。支持该扩展的 Harness 不需要单独安装 Skill。不支持 Skill URI 或 MCP Resources 的客户端，用 `surowan_docs_read` 读取 `mcp/skill` 即可得到同一份说明；也可以从[仓库的 `skills/surowan-mcp`](https://github.com/tuuject/surowan/tree/main/skills/surowan-mcp) 单独安装。工具仍由同一个服务器提供。
 
 ## 结果与错误
 
