@@ -33,6 +33,7 @@ import {
   submitImageGeneration,
 } from '@/lib/api/images.ts';
 import { errorMessage } from '@/lib/errors';
+import { createSubmitGate } from '@/lib/submit-gate.ts';
 import { toast } from '@/lib/toast.ts';
 
 /**
@@ -170,6 +171,8 @@ function ImageGenerateForm({
     },
   });
 
+  // Every submission is billed, so one gesture may only ever start one.
+  const [submitGate] = useState(createSubmitGate);
   const submit = useMutation({
     mutationFn: () =>
       submitImageGeneration({
@@ -189,6 +192,7 @@ function ImageGenerateForm({
     onError: (error) => {
       toast.error(errorMessage(error));
     },
+    onSettled: (_data, error) => submitGate.settle(error === null),
   });
 
   if (status.data !== undefined && !status.data.enabled) {
@@ -368,7 +372,11 @@ function ImageGenerateForm({
                 loading={submit.isPending}
                 loadingLabel={t('common.submitting')}
                 disabled={blank}
-                onClick={() => submit.mutate()}
+                onClick={(event) => {
+                  if (submitGate.enter(event.timeStamp)) {
+                    submit.mutate();
+                  }
+                }}
               >
                 {t('image.generate.generate')}
               </Button>
