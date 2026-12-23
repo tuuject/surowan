@@ -58,4 +58,22 @@ export const apiKeys = {
     'Revoke “{{name}}”? It will stop working immediately and cannot be restored. Its metadata will remain in the list.',
   revokeConfirm: 'Revoke key',
   revokedMessage: 'API key revoked',
+  oauthTitle: 'Authorized apps',
+  oauthEmpty: 'No apps have been authorized yet.',
+  oauthClient: 'App',
+  oauthRevoke: 'Revoke',
+  oauthRevokeTitle: 'Revoke app access?',
+  oauthRevokeDescription: 'Revoke “{{name}}”? It will stop working immediately and must be authorized again.',
+  oauthRevokeConfirm: 'Revoke access',
+  oauthRevokedMessage: 'App access revoked',
+};
+
+export const oauthConsent = {
+  title: 'Authorize app',
+  allow: 'Allow',
+  deny: 'Deny',
+  redirect: 'Returns to',
+  mode: 'Permission',
+  invalidRequest: 'This authorization request is invalid. Return to the app and connect again.',
+  signInHint: 'Sign in to authorize an app to access this panel.',
 };

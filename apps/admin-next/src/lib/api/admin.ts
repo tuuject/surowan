@@ -1,5 +1,5 @@
 import type { ChatHost } from '../host.ts';
-import { call, writeHeaders } from './core.ts';
+import { call, postJson, writeHeaders } from './core.ts';
 
 /**
  * One whitelisted user as the API names it: Telegram keeps the field it had
@@ -82,6 +82,42 @@ export function rotateApiKey(id: string): Promise<CreatedAdminApiKey> {
 
 export function revokeApiKey(id: string): Promise<{ status: string }> {
   return call<{ status: string }>(`/api-keys/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export interface OauthGrantItem {
+  readonly id: string;
+  readonly client_id: string;
+  readonly client_name: string;
+  readonly mode: ApiKeyMode;
+  readonly scope: string;
+  readonly created_at: string;
+  readonly last_used_at: string | null;
+  readonly revoked_at: string | null;
+}
+
+export interface OauthPendingRequest {
+  readonly client_id: string;
+  readonly client_name: string;
+  readonly redirect_uri: string;
+  readonly scope: string;
+  readonly resource: string;
+  readonly state: string | null;
+}
+
+export function listOauthGrants(): Promise<{ readonly items: readonly OauthGrantItem[] }> {
+  return call('/oauth/grants');
+}
+
+export function revokeOauthGrant(id: string): Promise<{ status: string }> {
+  return call(`/oauth/grants/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export function getOauthPending(search: string): Promise<OauthPendingRequest> {
+  return call(`/oauth/pending${search}`);
+}
+
+export function submitOauthConsent(body: Record<string, unknown>): Promise<{ readonly redirect: string }> {
+  return postJson('/oauth/consent', body);
 }
 
 export async function listBotAdmins(host: ChatHost): Promise<BotAdminList> {

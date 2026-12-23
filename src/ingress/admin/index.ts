@@ -17,6 +17,7 @@ import type { PayloadClearResult } from './developer.ts';
 import { closeServer, json, parseOriginHost, redact } from './http.ts';
 import { McpEndpoint } from './mcp/index.ts';
 import type { AdminConfig, AdminServerOptions } from './options.ts';
+import { McpOAuth, oauthDisabled } from './oauth/index.ts';
 import { AdminPasskeys } from './passkeys.ts';
 import { type AdminRoutes, createAdminRoutes } from './routes/index.ts';
 
@@ -25,6 +26,7 @@ export class AdminServer {
   readonly #options: AdminServerOptions;
   readonly #auth: AdminAuth;
   readonly #passkeys: AdminPasskeys | undefined;
+  readonly #oauth: McpOAuth | undefined;
   readonly #secrets: SecretStore | undefined;
   readonly #healthAbort = new AbortController();
   readonly #healthChecks = new Set<Promise<unknown>>();
@@ -43,12 +45,17 @@ export class AdminServer {
     this.#auth = new AdminAuth(options.store.orm, admin.session_ttl_hours, warnings);
     this.#passkeys =
       admin.public_url === undefined ? undefined : new AdminPasskeys(options.store.orm, this.#auth, admin.public_url);
+    this.#oauth =
+      admin.public_url === undefined
+        ? undefined
+        : new McpOAuth(options.store.orm, admin.public_url, options.oauthFetch ?? fetch);
     this.#secrets = options.secrets;
     this.#routes = createAdminRoutes({
       options,
       staticDir: resolve(admin.static_dir ?? join(import.meta.dirname, '..', '..', '..', 'apps', 'admin-next', 'dist')),
       auth: this.#auth,
       passkeys: this.#passkeys,
+      oauth: this.#oauth,
       healthSignal: AbortSignal.any([
         this.#healthAbort.signal,
         ...(options.shutdownSignal === undefined ? [] : [options.shutdownSignal]),
@@ -68,6 +75,7 @@ export class AdminServer {
       secrets: options.secrets,
       callAdmin: (request) => this.handle(request, 'mcp'),
       ...(options.mcpSkillRoot === undefined ? {} : { skillRoot: options.mcpSkillRoot }),
+      ...(this.#oauth === undefined ? {} : { oauth: this.#oauth }),
     });
   }
 
@@ -140,6 +148,10 @@ export class AdminServer {
     const url = new URL(request.url);
     const segments = url.pathname.split('/').filter((segment) => segment.length > 0);
     try {
+      const oauthPublic = await this.#handleOauthPublic(request, url);
+      if (oauthPublic !== undefined) {
+        return oauthPublic;
+      }
       if (segments[0] === 'mcp') {
         return await this.#mcp.handle(request);
       }
@@ -317,15 +329,27 @@ export class AdminServer {
         ? authorization.slice(scheme.length).trim()
         : '';
     const key = token.length === 0 ? null : authenticateApiKey(this.#options.store.orm, token);
-    if (key === null) {
+    if (key !== null) {
+      return await this.#authorizedRequest(request, url, segments, {
+        kind: 'api_key',
+        id: key.id,
+        name: key.name,
+        mode: key.mode,
+        permissions: key.permissions,
+        fingerprint: null,
+        secret: token,
+      });
+    }
+    const grant = token.length === 0 ? null : (this.#oauth?.authenticateAccessToken(token) ?? null);
+    if (grant === null) {
       return json({ error: 'unauthenticated', message: 'A valid API key is required' }, 401);
     }
     return await this.#authorizedRequest(request, url, segments, {
-      kind: 'api_key',
-      id: key.id,
-      name: key.name,
-      mode: key.mode,
-      permissions: key.permissions,
+      kind: 'oauth',
+      id: grant.id,
+      name: grant.name,
+      mode: grant.mode,
+      permissions: grant.permissions,
       fingerprint: null,
       secret: token,
     });
@@ -360,7 +384,7 @@ export class AdminServer {
     ) {
       return await this.#routes.inspection.replay(request, parseId(segments[1] ?? '', 'id'));
     }
-    const actor = credential.kind === 'client' ? 'client' : 'api-key';
+    const actor = credential.kind === 'client' ? 'client' : credential.kind === 'oauth' ? 'oauth' : 'api-key';
     return (
       (await this.#dispatchAuthenticated(
         request,
@@ -371,5 +395,25 @@ export class AdminServer {
         credential.secret ?? undefined,
       )) ?? json({ error: 'forbidden', message: `${credentialLabel(credential)} cannot access this route` }, 403)
     );
+  }
+
+  async #handleOauthPublic(request: Request, url: URL): Promise<Response | undefined> {
+    const oauthPath =
+      url.pathname.startsWith('/.well-known/oauth-') ||
+      url.pathname === '/.well-known/openid-configuration' ||
+      url.pathname === '/oauth/register' ||
+      url.pathname === '/oauth/token' ||
+      url.pathname === '/oauth/revoke' ||
+      url.pathname === '/oauth/authorize';
+    if (!oauthPath) {
+      return undefined;
+    }
+    if (url.pathname === '/oauth/authorize') {
+      return this.#oauth === undefined ? oauthDisabled() : undefined;
+    }
+    if (this.#oauth === undefined) {
+      return oauthDisabled();
+    }
+    return (await this.#oauth.handlePublic(request, url)) ?? oauthDisabled();
   }
 }

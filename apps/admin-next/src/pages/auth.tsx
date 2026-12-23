@@ -120,27 +120,40 @@ const alternativesClass = css({ marginBlockStart: '4', display: 'flex', flexDire
 export function LoginForm({
   passkeysEnabled,
   officialDockerImage,
+  oauthAuthorize = false,
 }: {
   readonly passkeysEnabled: boolean;
   readonly officialDockerImage: boolean;
+  readonly oauthAuthorize?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const [method, setMethod] = useState<'password' | 'code'>('password');
   if (method === 'code') {
     return (
-      <AuthLayout title={t('brand.loginTitle')} description={t('pages.auth.codeDescription')}>
+      <AuthLayout
+        title={t('brand.loginTitle')}
+        description={oauthAuthorize ? t('pages.oauthConsent.signInHint') : t('pages.auth.codeDescription')}
+      >
         <PairingCodeForm officialDockerImage={officialDockerImage} onBack={() => setMethod('password')} />
       </AuthLayout>
     );
   }
-  return <PasswordLoginForm passkeysEnabled={passkeysEnabled} onUseCode={() => setMethod('code')} />;
+  return (
+    <PasswordLoginForm
+      passkeysEnabled={passkeysEnabled}
+      oauthAuthorize={oauthAuthorize}
+      onUseCode={() => setMethod('code')}
+    />
+  );
 }
 
 function PasswordLoginForm({
   passkeysEnabled,
+  oauthAuthorize,
   onUseCode,
 }: {
   readonly passkeysEnabled: boolean;
+  readonly oauthAuthorize: boolean;
   readonly onUseCode: () => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -186,7 +199,10 @@ function PasswordLoginForm({
   };
 
   return (
-    <AuthLayout title={t('brand.loginTitle')} description={t('pages.auth.loginDescription')}>
+    <AuthLayout
+      title={t('brand.loginTitle')}
+      description={oauthAuthorize ? t('pages.oauthConsent.signInHint') : t('pages.auth.loginDescription')}
+    >
       <form onSubmit={handleSubmit(onSubmit)} className={formClass}>
         <Field id="username" label={t('pages.auth.username')} error={errors.username?.message}>
           <Input

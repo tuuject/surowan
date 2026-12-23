@@ -1,7 +1,7 @@
 import type { pages as pagesEn } from '../en/pages.ts';
 import { admins } from './pages/admins.ts';
 import { alarms } from './pages/alarms.ts';
-import { apiKeys } from './pages/api-keys.ts';
+import { apiKeys, oauthConsent } from './pages/api-keys.ts';
 import { auth } from './pages/auth.ts';
 import { chats } from './pages/chats.ts';
 import { costs } from './pages/costs.ts';
@@ -30,6 +30,7 @@ export const pages: typeof pagesEn = {
   mouthpiece,
   groupMemories,
   apiKeys,
+  oauthConsent,
   admins,
   alarms,
   recurringAlarms,

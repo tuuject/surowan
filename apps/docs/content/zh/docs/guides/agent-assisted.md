@@ -36,7 +36,7 @@ Claude Code、Codex、OpenCode 这类本地 Coding Agent 很适合干调优的�
 | --- | --- | --- | --- |
 | SSH 一次性配对 | Agent 能登录你的服务器（或你能在服务器上执行命令） | 每台客户端自己的 Ed25519 私钥；服务端只存公钥 | 与 API key 相同的四种权限模式 |
 | API 密钥 | Agent 只能访问面板地址，你愿意给一把长期 key | `pwk_` 开头的长期 key | 四种权限模式 |
-| MCP Server | Agent 会 MCP，希望不装 CLI 就能用面板能力 | 只能 `Authorization: Bearer <API key>` | 由该 key 的模式决定 |
+| MCP Server | Agent 会 MCP，希望不装 CLI 就能用面板能力 | `Authorization: Bearer` API key，或配置域名后的 MCP OAuth 访问令牌 | 由该凭据的模式决定 |
 
 三条路走的是同一个权限闸门。账号、密码、Passkey 与 API key 管理对前两条永远不可用，MCP 的工具面里也不包含它们。这三种操作只能由浏览器面板或服务端 `surowan` 命令行完成。
 
@@ -142,9 +142,9 @@ surowan-utils login --endpoint https://panel.example.com/ --api-key-stdin
 Authorization: Bearer pwk_<你的 API key>
 ```
 
-- **只接受 Bearer API key**。已配对客户端的签名在这个入口不被接受。
-- 工具名是 `surowan_<面板命令>`，和面板的 `/api` 端点一一对应。权限由 key 的模式决定，权限不足时工具直接返回错误文本，没有绕行。
-- 调用 `surowan_key_show` 可以读回当前 key 的 `mode` 与三项权限，建议每次任务先读。
+- **接受 Bearer API key，以及配置了 `admin.public_url` 之后的 MCP OAuth 访问令牌**。已配对客户端的签名在这个入口不被接受。
+- 工具名是 `surowan_<面板命令>`，和面板的 `/api` 端点一一对应。权限由凭据的模式决定，权限不足时工具直接返回错误文本，没有绕行。
+- 调用 `surowan_key_show` 可以读回当前凭据的 `mode` 与三项权限，建议每次任务先读。
 - 服务器会在 `skill://surowan-mcp/` 下发布 `surowan-mcp` Skill，支持 MCP with Skills 扩展的客户端可以直接读，不必单独安装。
 
 完整工具面、协议版本与错误约定见 [MCP Server](../developer/mcp-server.md)。

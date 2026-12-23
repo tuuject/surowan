@@ -1,5 +1,10 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createRootRouteWithContext, type ErrorComponentProps, useNavigate } from '@tanstack/react-router';
+import {
+  createRootRouteWithContext,
+  type ErrorComponentProps,
+  useNavigate,
+  useRouterState,
+} from '@tanstack/react-router';
 import { Button } from '@tuuject/koi-react/button';
 import { Spinner } from '@tuuject/koi-react/spinner';
 import { css } from '@tuuject/koi-react/styled-system/css';
@@ -11,12 +16,14 @@ import type { SessionState } from '@/lib/api/core.ts';
 import { ApiError } from '@/lib/api/core.ts';
 import { sessionQuery } from '@/lib/queries';
 import { LoginForm } from '@/pages/auth';
+import OauthConsentPage from '@/pages/oauth-consent';
 
 const UNAUTHENTICATED_SESSION: SessionState = {
   authenticated: false,
   username: null,
   expires_at: null,
   passkeys_enabled: false,
+  mcp_oauth_enabled: false,
   has_password: null,
   official_docker_image: false,
   agentation: false,
@@ -49,6 +56,7 @@ function Centered({ children }: { readonly children: React.ReactNode }) {
 function AuthGate(): React.ReactNode {
   const { data, isPending, error } = useQuery(sessionQuery);
   const { t } = useTranslation();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   if (isPending) {
     return (
@@ -83,7 +91,21 @@ function AuthGate(): React.ReactNode {
     // a server built without `admin.public_url` never shows the passkey entry.
     // There is no setup state: a fresh instance shows the same page as one in
     // use, and its first sign-in is a one-time code from the server shell.
-    return <LoginForm passkeysEnabled={data.passkeys_enabled} officialDockerImage={data.official_docker_image} />;
+    return (
+      <LoginForm
+        passkeysEnabled={data.passkeys_enabled}
+        officialDockerImage={data.official_docker_image}
+        oauthAuthorize={pathname === '/oauth/authorize'}
+      />
+    );
+  }
+
+  if (pathname === '/oauth/authorize') {
+    return (
+      <Centered>
+        <OauthConsentPage />
+      </Centered>
+    );
   }
 
   return <AdminShell username={data.username ?? 'admin'} agentation={data.agentation} />;

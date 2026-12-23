@@ -1,13 +1,13 @@
 ---
 title: HTTP 公共约定
-description: 基路径、三种鉴权方式、四种权限模式、Origin 检查、ID 编码、快照分页、并发版本、错误与计费调用。
+description: 基路径、鉴权方式、四种权限模式、Origin 检查、ID 编码、快照分页、并发版本、错误与计费调用。
 ---
 
 # HTTP 公共约定
 
 面板上的每个动作都是管理面板地址下 `/api` 的一条路由。本页写的对所有路由都成立，本目录另外四页分别说明各组接口收什么、返回什么，生成的[接口目录](endpoints-audit.md)则把它们逐条列全。
 
-`/mcp` 的反向 MCP Server 是另一个入口，它只接受 Bearer API 密钥，说的是 JSON-RPC，见 [MCP Server](../mcp-server.md)。
+`/mcp` 的反向 MCP Server 是另一个入口，它接受 Bearer API 密钥，以及配置了 `admin.public_url` 之后的 MCP OAuth 访问令牌，说的是 JSON-RPC，见 [MCP Server](../mcp-server.md)。
 
 ## 基地址
 
@@ -41,7 +41,7 @@ set-cookie: plasticwan_admin=<token>; HttpOnly; SameSite=Strict; Path=/; Max-Age
 
 请求走 HTTPS、或浏览器发来的 `Origin` 是 `https://` 时追加 `Secure`，所以 TLS 终止的反代下 Cookie 依然安全，而明文 HTTP 的 loopback 面板照样能用。Cookie 是 `HttpOnly` 的，JavaScript 读不到，`/api/live/*` 上的 Server-Sent Events 路由也正是因为 `EventSource` 无法携带 `Authorization` 头才存在。
 
-`/api/api-keys*`、`/api/keychain*` 与 `/api/live/*` 需要 Session。`/api/auth/*` 里除了在 Session 闸门之前就被应答的那几条（登录、未登录时返回 `authenticated: false` 的会话探测 `GET /api/auth/session` 与登出），其余也都需要 Session。API key 与已配对客户端在所有这些路由上都会被拒绝。见[仅面板 Session 的边界](#仅面板-session-的边界)。
+`/api/api-keys*`、`/api/oauth*`、`/api/keychain*` 与 `/api/live/*` 需要 Session。`/api/auth/*` 里除了在 Session 闸门之前就被应答的那几条（登录、未登录时返回 `authenticated: false` 的会话探测 `GET /api/auth/session` 与登出），其余也都需要 Session。API key、OAuth 访问令牌与已配对客户端在所有这些路由上都会被拒绝。见[仅面板 Session 的边界](#仅面板-session-的边界)。
 
 ### Bearer API 密钥
 
@@ -62,6 +62,8 @@ Authorization: Bearer pwk_<32 字节随机数的 base64url>
 ```
 
 未知、已撤销或权限组合非法的密钥统一返回 `401 unauthenticated`。通过鉴权但缺少该路由所需授权的返回 `403 forbidden`，消息会说明缺哪项授权。未知路径对密钥返回 `403` 而不是 `404`，避免枚举面板。`last_used_at` 在每次鉴权成功时更新，包括随后被权限闸门拒绝的请求，`401` 不更新。
+
+配置了 `admin.public_url` 之后，MCP OAuth 访问令牌（`pwa_` 开头）也可以作为 `/api` 的 Bearer 凭据，因为 MCP 工具调用会带着同一令牌回到这里。`GET /api/key` 此时 `kind` 为 `oauth`。这类令牌与 API key 走同一权限闸门，同样不能访问仅面板 Session 的路由。
 
 ### 配对客户端签名
 
@@ -114,10 +116,11 @@ SUROWAN-SIGNATURE-V1
 
 ## 仅面板 Session 的边界
 
-以下路由对任何 API 密钥或配对客户端都不可达，无论什么模式：
+以下路由对任何 API 密钥、OAuth 访问令牌或配对客户端都不可达，无论什么模式：
 
 - `/api/auth/*`：登录、Passkey 注册与登录、账号凭据、登出。
 - `/api/api-keys*`：列出、创建、改模式、轮换、撤销。
+- `/api/oauth*`：读取待批准的 MCP OAuth 请求、批准或拒绝、列出与撤销已授权应用。
 - `/api/keychain*`：列出、新建、轮换、删除与清理命名密钥。
 - `/api/live/*`：Server-Sent Events 流。
 

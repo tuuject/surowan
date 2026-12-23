@@ -87,4 +87,6 @@ export interface AdminServerOptions {
   readonly liveStreams?: LiveStreamOptions;
   /** Override for the MCP skill directory; tests and packaged hosts may relocate it. */
   readonly mcpSkillRoot?: string;
+  /** Fetch used for CIMD client metadata; tests inject a stub. */
+  readonly oauthFetch?: (input: string, init?: RequestInit) => Promise<Response>;
 }

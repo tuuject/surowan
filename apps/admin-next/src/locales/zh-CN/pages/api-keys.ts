@@ -1,4 +1,4 @@
-import type { apiKeys as apiKeysEn } from '../../en/pages/api-keys.ts';
+import type { apiKeys as apiKeysEn, oauthConsent as oauthConsentEn } from '../../en/pages/api-keys.ts';
 
 /** Mirrors `en/pages/api-keys.ts` key for key; the annotation fails the build on drift. */
 export const apiKeys: typeof apiKeysEn = {
@@ -52,4 +52,22 @@ export const apiKeys: typeof apiKeysEn = {
   revokeDescription: '要撤销「{{name}}」吗？密钥会立即失效且无法恢复，这一行仍会保留在列表中。',
   revokeConfirm: '撤销密钥',
   revokedMessage: 'API 密钥已撤销',
+  oauthTitle: '已授权的应用',
+  oauthEmpty: '还没有应用获得授权。',
+  oauthClient: '应用',
+  oauthRevoke: '撤销',
+  oauthRevokeTitle: '撤销应用授权？',
+  oauthRevokeDescription: '要撤销「{{name}}」吗？它会立即失效，之后需要重新授权。',
+  oauthRevokeConfirm: '撤销授权',
+  oauthRevokedMessage: '已撤销应用授权',
+};
+
+export const oauthConsent: typeof oauthConsentEn = {
+  title: '授权应用',
+  allow: '允许',
+  deny: '拒绝',
+  redirect: '完成后返回',
+  mode: '权限',
+  invalidRequest: '这个授权请求无效，请回到应用重新连接。',
+  signInHint: '登录后即可授权应用访问这个面板。',
 };

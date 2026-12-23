@@ -320,6 +320,15 @@ const PAGE_TABLE = [
         routes: ['PUT /api/api-keys/:id', 'POST /api/api-keys/:id/rotate'],
       },
       {
+        id: 'oauth',
+        routes: [
+          'GET /api/oauth/pending',
+          'POST /api/oauth/consent',
+          'GET /api/oauth/grants',
+          'DELETE /api/oauth/grants/:id',
+        ],
+      },
+      {
         id: 'keychain',
         routes: [
           'GET /api/keychain',

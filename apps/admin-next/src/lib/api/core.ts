@@ -24,6 +24,8 @@ export interface SessionState {
   readonly expires_at: string | null;
   /** Whether passkeys are enabled at all; gated by the `admin.public_url` config. */
   readonly passkeys_enabled: boolean;
+  /** Whether MCP OAuth is enabled; gated by the same `admin.public_url` as passkeys. */
+  readonly mcp_oauth_enabled: boolean;
   /** Only a real boolean when authenticated; null before setup / while signed out. */
   readonly has_password: boolean | null;
   /** Running the official Docker image, whose sign-in code command the login page can show verbatim. */

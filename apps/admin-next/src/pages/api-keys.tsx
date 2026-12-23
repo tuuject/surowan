@@ -20,11 +20,11 @@ import {
   ToneBadge,
   useClientPagination,
 } from '@/components/business';
-import type { AdminApiKeyItem } from '@/lib/api/admin.ts';
-import { revokeApiKey } from '@/lib/api/admin.ts';
+import type { AdminApiKeyItem, OauthGrantItem } from '@/lib/api/admin.ts';
+import { revokeApiKey, revokeOauthGrant } from '@/lib/api/admin.ts';
 import { errorMessage } from '@/lib/errors';
 import { useListQuery } from '@/lib/list-query';
-import { apiKeysQuery } from '@/lib/queries';
+import { apiKeysQuery, oauthGrantsQuery, sessionQuery } from '@/lib/queries';
 import { toast } from '@/lib/toast.ts';
 import { CreateKeyDialog, EditModeDialog, MODES, RotateKeyDialog } from './api-keys-dialogs.tsx';
 
@@ -43,6 +43,8 @@ export default function ApiKeysPage(): ReactElement {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const keys = useQuery(apiKeysQuery);
+  const session = useQuery(sessionQuery);
+  const grants = useQuery({ ...oauthGrantsQuery, enabled: session.data?.mcp_oauth_enabled === true });
   const query = useListQuery(EMPTY_FILTERS);
   const search = query.value.search;
   // `open` stays apart from the values a dialog shows: closing flips only the boolean,
@@ -58,6 +60,8 @@ export default function ApiKeysPage(): ReactElement {
   const [rotateNonce, setRotateNonce] = useState(0);
   const [revoking, setRevoking] = useState<AdminApiKeyItem | null>(null);
   const [revokeOpen, setRevokeOpen] = useState(false);
+  const [revokingGrant, setRevokingGrant] = useState<OauthGrantItem | null>(null);
+  const [revokeGrantOpen, setRevokeGrantOpen] = useState(false);
   const revoke = useMutation({
     mutationFn: revokeApiKey,
     retry: false,
@@ -67,6 +71,17 @@ export default function ApiKeysPage(): ReactElement {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: apiKeysQuery.queryKey });
+    },
+  });
+  const revokeGrant = useMutation({
+    mutationFn: revokeOauthGrant,
+    retry: false,
+    onSuccess: () => {
+      setRevokeGrantOpen(false);
+      toast.success(t('pages.apiKeys.oauthRevokedMessage'));
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: oauthGrantsQuery.queryKey });
     },
   });
   const filteredKeys = (keys.data?.items ?? []).filter((item) => {
@@ -238,6 +253,18 @@ export default function ApiKeysPage(): ReactElement {
       <CreateKeyDialog open={createOpen} formKey={createNonce} onOpenChange={setCreateOpen} />
       <EditModeDialog open={editOpen} item={editing} formKey={editNonce} onOpenChange={setEditOpen} />
       <RotateKeyDialog open={rotateOpen} item={rotating} formKey={rotateNonce} onOpenChange={setRotateOpen} />
+      {session.data?.mcp_oauth_enabled === true ? (
+        <OauthGrantsSection
+          grants={grants.data?.items ?? []}
+          loading={grants.isPending}
+          error={grants.isError ? grants.error : null}
+          onRetry={() => void grants.refetch()}
+          onRevoke={(item) => {
+            setRevokingGrant(item);
+            setRevokeGrantOpen(true);
+          }}
+        />
+      ) : null}
       <ConfirmDialog
         open={revokeOpen}
         onOpenChange={(open) => {
@@ -261,6 +288,118 @@ export default function ApiKeysPage(): ReactElement {
             revoke.mutate(revoking.id);
           }
         }}
+      />
+      <ConfirmDialog
+        open={revokeGrantOpen}
+        onOpenChange={(open) => {
+          if (!open && !revokeGrant.isPending) {
+            setRevokeGrantOpen(false);
+          }
+        }}
+        title={t('pages.apiKeys.oauthRevokeTitle')}
+        description={
+          <span className={css({ overflowWrap: 'anywhere' })}>
+            {t('pages.apiKeys.oauthRevokeDescription', { name: revokingGrant?.client_name ?? '' })}
+          </span>
+        }
+        confirmText={t('pages.apiKeys.oauthRevokeConfirm')}
+        cancelText={t('common.cancel')}
+        destructive
+        pending={revokeGrant.isPending}
+        error={revokeGrant.isError ? errorMessage(revokeGrant.error) : null}
+        onConfirm={() => {
+          if (revokingGrant !== null && !revokeGrant.isPending) {
+            revokeGrant.mutate(revokingGrant.id);
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+function OauthGrantsSection({
+  grants,
+  loading,
+  error,
+  onRetry,
+  onRevoke,
+}: {
+  readonly grants: readonly OauthGrantItem[];
+  readonly loading: boolean;
+  readonly error: unknown;
+  readonly onRetry: () => void;
+  readonly onRevoke: (item: OauthGrantItem) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const columns: readonly ColumnSpec<OauthGrantItem>[] = [
+    { key: 'client', title: t('pages.apiKeys.oauthClient'), render: (item) => item.client_name },
+    {
+      key: 'mode',
+      title: t('pages.apiKeys.mode'),
+      width: 132,
+      render: (item) => (
+        <ToneBadge tone={item.mode === 'read' ? 'neutral' : 'success'}>
+          {t(`pages.apiKeys.modes.${item.mode}`)}
+        </ToneBadge>
+      ),
+    },
+    {
+      key: 'created',
+      title: t('pages.apiKeys.created'),
+      width: 184,
+      render: (item) => <TimeText value={item.created_at} />,
+    },
+    {
+      key: 'status',
+      title: t('pages.apiKeys.status'),
+      width: 112,
+      render: (item) => (
+        <ToneBadge tone={item.revoked_at === null ? 'success' : 'neutral'}>
+          {item.revoked_at === null ? t('pages.apiKeys.active') : t('pages.apiKeys.revoked')}
+        </ToneBadge>
+      ),
+    },
+    {
+      key: 'actions',
+      title: t('pages.apiKeys.actions'),
+      align: 'right',
+      width: 184,
+      render: (item) =>
+        item.revoked_at === null ? (
+          <RowActions>
+            <Button size="sm" variant="ghost" color="error" onClick={() => onRevoke(item)}>
+              {t('pages.apiKeys.oauthRevoke')}
+            </Button>
+          </RowActions>
+        ) : (
+          <span className={css({ color: 'text-muted' })}>
+            <TimeText value={item.revoked_at} />
+          </span>
+        ),
+    },
+  ];
+  return (
+    <div>
+      <ListPageHeader title={t('pages.apiKeys.oauthTitle')} />
+      {error === null ? null : (
+        <Alert
+          tone="error"
+          action={
+            <Button size="sm" variant="ghost" color="secondary" onClick={onRetry}>
+              {t('common.retry')}
+            </Button>
+          }
+        >
+          {errorMessage(error)}
+        </Alert>
+      )}
+      <TableShell
+        columns={columns}
+        data={[...grants]}
+        rowKey={(item) => item.id}
+        loading={loading}
+        minWidth={784}
+        emptyText={t('pages.apiKeys.oauthEmpty')}
       />
     </div>
   );

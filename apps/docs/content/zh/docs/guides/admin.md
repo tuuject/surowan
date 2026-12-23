@@ -91,6 +91,7 @@ docker compose exec -u surowan plasticwan node /app/src/cli.ts pairing create --
 - 用户名 3–32 个字符，可用字母、数字、点、下划线、连字符，密码 12–200 个字符。
 - 密码失败按**TCP 对端地址**计数：同一地址连续 10 次失败后，该地址的密码登录锁定 15 分钟（返回 `too_many_attempts`）。这里刻意不看 `X-Forwarded-For`，因为请求方可以伪造它换一个计数桶。代价是放在反向代理后面时所有访客共享代理地址，任何人失败 10 次都会同时锁住管理员的密码登录。所以代理部署建议配 `public_url` 并注册通行密钥。
 - 通行密钥只在配置了 `admin.public_url` 后可用，并且必须在安全上下文里（HTTPS，或 `localhost` 的 HTTP）。可以注册多个，例如办公电脑与手机各一个。
+- MCP OAuth 也只在配置了 `admin.public_url` 后可用。ChatGPT 等第三方应用通过这个域名发现授权服务器，管理员在授权页选择权限模式后，应用才能调用 `/mcp`。
 - 账号没有密码时，**删除最后一个通行密钥**的按钮会被禁用，界面提示先在 **管理员凭据** 里设置密码，避免把自己锁在门外。
 - 反过来，**删除密码**（转为仅通行密钥登录）要求当前网站已注册至少一个通行密钥，删除后会注销全部旧 Session，并给当前浏览器签发一个新的。
 - 更换域名后旧通行密钥仍在列表中，但会标记为无法在此登录，删除 `public_url` 只是关闭通行密钥功能，不会删除已注册的凭据。
@@ -129,7 +130,7 @@ docker compose run --rm plasticwan admin-account --config /config/config.jsonc -
 
 ## 9. API 密钥
 
-**API 密钥** 页为脚本、评估工具与 MCP Server 签发密钥：新建时四选一模式（只读、读 + 改、读 + 耗、全部），可以改模式、轮换或撤销，明文只在创建弹窗出现一次。账号与凭据整类排除在这些密钥之外，无论什么模式都不能改管理员密码、管理通行密钥或管理 API 密钥本身。想吃透权限差异与用法，见[与 Agent 配合使用](agent-assisted.md)与[HTTP 公共约定](../developer/http/index.md)。
+**API 密钥** 页为脚本、评估工具与 MCP Server 签发密钥：新建时四选一模式（只读、读 + 改、读 + 耗、全部），可以改模式、轮换或撤销，明文只在创建弹窗出现一次。账号与凭据整类排除在这些密钥之外，无论什么模式都不能改管理员密码、管理通行密钥或管理 API 密钥本身。配置了 `admin.public_url` 之后，这一页还会列出已授权的 MCP OAuth 应用，可以撤销。想吃透权限差异与用法，见[与 Agent 配合使用](agent-assisted.md)与[HTTP 公共约定](../developer/http/index.md)。
 
 ![API 密钥页：权限模式与操作](__DOCS_BASE__/screenshots/admin/api-keys.zh-CN.light.png)
 

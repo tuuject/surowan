@@ -1,0 +1,127 @@
+import { adminPublicOrigin } from '../../../platform/config/semantics.ts';
+import type { Orm } from '../../../store/store.ts';
+import { json } from '../http.ts';
+import { consentOauthRequest, pendingOauthRequest } from './authorize.ts';
+import { registerOauthClient } from './clients.ts';
+import { OAUTH_SCOPE_MCP, OAUTH_SCOPES_SUPPORTED, type OauthFetch } from './constants.ts';
+import { authenticateOauthAccessToken, listOauthGrants, revokeOauthGrant } from './grants.ts';
+import { oauthCorsPreflight, oauthJson } from './http.ts';
+import { canonicalResource, resourceMetadataUrl } from './resource.ts';
+import { handleOauthRevoke, handleOauthToken } from './tokens.ts';
+import type { AuthenticatedOauthGrant, OauthGrantItem, OauthPendingRequest, OauthStore } from './types.ts';
+
+/**
+ * MCP OAuth authorization server and resource-server helpers. Constructed only
+ * when `admin.public_url` is set, the same gate Passkeys use.
+ */
+export class McpOAuth implements OauthStore {
+  readonly origin: string;
+  readonly orm: Orm;
+  readonly fetchClient: OauthFetch;
+  readonly resolveCimdHost: boolean;
+
+  constructor(orm: Orm, publicUrl: string, fetchImpl: OauthFetch = fetch, resolveCimdHost = fetchImpl === fetch) {
+    this.orm = orm;
+    this.origin = adminPublicOrigin(publicUrl);
+    this.fetchClient = fetchImpl;
+    this.resolveCimdHost = resolveCimdHost;
+  }
+
+  wwwAuthenticate(): string {
+    return `Bearer realm="surowan", resource_metadata="${resourceMetadataUrl(this.origin)}", scope="${OAUTH_SCOPE_MCP}"`;
+  }
+
+  async handlePublic(request: Request, url: URL): Promise<Response | undefined> {
+    if (request.method === 'OPTIONS' && isOauthPublicPath(url.pathname)) {
+      return oauthCorsPreflight();
+    }
+    if (request.method === 'GET' && isProtectedResourcePath(url.pathname)) {
+      return oauthJson({
+        resource: canonicalResource(this.origin),
+        authorization_servers: [this.origin],
+        scopes_supported: [OAUTH_SCOPE_MCP],
+        bearer_methods_supported: ['header'],
+        resource_documentation: `${this.origin}/`,
+      });
+    }
+    if (
+      request.method === 'GET' &&
+      (url.pathname === '/.well-known/oauth-authorization-server' ||
+        url.pathname === '/.well-known/openid-configuration')
+    ) {
+      return oauthJson(authorizationServerMetadata(this.origin));
+    }
+    if (url.pathname === '/oauth/register' && request.method === 'POST') {
+      return await registerOauthClient(this, request);
+    }
+    if (url.pathname === '/oauth/token' && request.method === 'POST') {
+      return await handleOauthToken(this, request);
+    }
+    if (url.pathname === '/oauth/revoke' && request.method === 'POST') {
+      return await handleOauthRevoke(this, request);
+    }
+    return undefined;
+  }
+
+  authenticateAccessToken(token: string, now = new Date()): AuthenticatedOauthGrant | null {
+    return authenticateOauthAccessToken(this, token, now);
+  }
+
+  async pending(url: URL): Promise<OauthPendingRequest> {
+    return await pendingOauthRequest(this, url);
+  }
+
+  async consent(
+    userId: bigint,
+    body: Record<string, unknown>,
+    now = new Date(),
+  ): Promise<{ readonly redirect: string }> {
+    return await consentOauthRequest(this, userId, body, now);
+  }
+
+  listGrants(): readonly OauthGrantItem[] {
+    return listOauthGrants(this);
+  }
+
+  revokeGrant(id: bigint, now = new Date()): void {
+    revokeOauthGrant(this, id, now);
+  }
+}
+
+export function oauthDisabled(): Response {
+  return json({ error: 'mcp_oauth_disabled', message: 'Configure admin.public_url to enable MCP OAuth' }, 404);
+}
+
+function authorizationServerMetadata(origin: string): Record<string, unknown> {
+  return {
+    issuer: origin,
+    authorization_endpoint: `${origin}/oauth/authorize`,
+    token_endpoint: `${origin}/oauth/token`,
+    registration_endpoint: `${origin}/oauth/register`,
+    revocation_endpoint: `${origin}/oauth/revoke`,
+    response_types_supported: ['code'],
+    grant_types_supported: ['authorization_code', 'refresh_token'],
+    code_challenge_methods_supported: ['S256'],
+    token_endpoint_auth_methods_supported: ['none'],
+    client_id_metadata_document_supported: true,
+    authorization_response_iss_parameter_supported: true,
+    scopes_supported: [...OAUTH_SCOPES_SUPPORTED],
+  };
+}
+
+function isProtectedResourcePath(pathname: string): boolean {
+  return (
+    pathname === '/.well-known/oauth-protected-resource' || pathname === '/.well-known/oauth-protected-resource/mcp'
+  );
+}
+
+function isOauthPublicPath(pathname: string): boolean {
+  return (
+    isProtectedResourcePath(pathname) ||
+    pathname === '/.well-known/oauth-authorization-server' ||
+    pathname === '/.well-known/openid-configuration' ||
+    pathname === '/oauth/register' ||
+    pathname === '/oauth/token' ||
+    pathname === '/oauth/revoke'
+  );
+}

@@ -1,5 +1,5 @@
 import { infiniteQueryOptions, type Query, queryOptions } from '@tanstack/react-query';
-import { listApiKeys, listBotAdmins } from './api/admin.ts';
+import { listApiKeys, listBotAdmins, listOauthGrants } from './api/admin.ts';
 import { listAlarms } from './api/alarms.ts';
 import { getSession, listPasskeys } from './api/auth.ts';
 import { getChats } from './api/chats.ts';
@@ -262,6 +262,12 @@ export function memoryChatsQuery(host: ChatHost = 'telegram') {
 export const apiKeysQuery = queryOptions({
   queryKey: ['api-keys'],
   queryFn: listApiKeys,
+  staleTime: 0,
+});
+
+export const oauthGrantsQuery = queryOptions({
+  queryKey: ['oauth-grants'],
+  queryFn: listOauthGrants,
   staleTime: 0,
 });
 

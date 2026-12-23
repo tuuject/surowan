@@ -52,9 +52,10 @@ test('every other write route rejects a caller without credentials', async () =>
       request(concrete, { method, headers: { 'content-type': 'application/json' }, body: '{}' }),
     );
     // Without admin.public_url the whole passkey group answers 404 passkeys_disabled before any write.
-    const passkeysDisabled =
-      response.status === 404 && ((await response.clone().json()) as { error?: string }).error === 'passkeys_disabled';
-    if (response.status !== 401 && !passkeysDisabled) {
+    const body = (await response.clone().json()) as { error?: string };
+    const gatedOff =
+      response.status === 404 && (body.error === 'passkeys_disabled' || body.error === 'mcp_oauth_disabled');
+    if (response.status !== 401 && !gatedOff) {
       reached.push(`${method} ${path} -> ${response.status}`);
     }
   }

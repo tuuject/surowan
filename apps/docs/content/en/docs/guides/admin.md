@@ -91,6 +91,7 @@ The JSON output carries `code` (starting with `pwp_`) and `pairing.expires_at` (
 - Usernames are 3–32 characters of letters, digits, dots, underscores or hyphens; passwords are 12–200 characters.
 - Failed password attempts are counted per **TCP peer address**: ten failures from one address lock password sign-in there for 15 minutes (`too_many_attempts`). The forwarded header is deliberately ignored — a caller can forge it to get a fresh bucket. The trade-off is that behind a reverse proxy every visitor shares the proxy's address, so ten failures from anyone lock the administrator's password sign-in too. That is why a proxied deployment should set `public_url` and register a passkey.
 - Passkeys need `admin.public_url` and a secure context (HTTPS, or `http://localhost`). You can register several, for example a laptop and a phone.
+- MCP OAuth also needs `admin.public_url`. Apps such as ChatGPT discover the authorization server on that domain, and the administrator picks a permission mode on the consent page before the app can call `/mcp`.
 - While the account has no password, deleting the **last passkey** is disabled, and the page tells you to set a password under **Admin credentials** first, so you cannot lock yourself out.
 - Deleting the **password** (passkey-only sign-in) requires at least one passkey registered for this site. It revokes every session and issues a new one to the current browser.
 - After a domain change, old passkeys stay in the list but are marked as unusable here. Removing `public_url` only disables passkeys; it does not delete them.
@@ -129,7 +130,7 @@ No token or API key is written into the configuration: it holds `{ "jar": "name"
 
 ## 9. API keys
 
-The **API keys** page issues keys for scripts, evaluation tools and the MCP server: pick one of four modes (read only, read + write, read + paid, all) when creating, then change the mode, rotate or revoke. The plaintext appears once, in the creation dialog. Accounts and credentials are excluded from every mode — no key can change the administrator password, manage passkeys or manage API keys themselves. For the permission details and usage, read [Working with coding agents](agent-assisted.md) and [HTTP API conventions](../developer/http/index.md).
+The **API keys** page issues keys for scripts, evaluation tools and the MCP server: pick one of four modes (read only, read + write, read + paid, all) when creating, then change the mode, rotate or revoke. The plaintext appears once, in the creation dialog. Accounts and credentials are excluded from every mode — no key can change the administrator password, manage passkeys or manage API keys themselves. After `admin.public_url` is set, the same page also lists authorized MCP OAuth apps and can revoke them. For the permission details and usage, read [Working with coding agents](agent-assisted.md) and [HTTP API conventions](../developer/http/index.md).
 
 ![The API keys page with permission modes and actions](__DOCS_BASE__/screenshots/admin/api-keys.en.light.png)
 

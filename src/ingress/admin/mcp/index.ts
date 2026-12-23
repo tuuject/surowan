@@ -15,6 +15,7 @@ import type { SecretStore } from '../../../platform/secrets.ts';
 import { authenticateApiKey } from '../api-keys.ts';
 import { AdminAuthError } from '../auth.ts';
 import { json, readBoundedText } from '../http.ts';
+import type { McpOAuth } from '../oauth/index.ts';
 import { TOOL_CATALOG, type ToolContext } from './tools.ts';
 import { type SkillCatalog, directoryResources, loadSkillCatalog, skillEntry, skillFile } from './skills.ts';
 
@@ -70,6 +71,8 @@ export interface McpEndpointDeps {
   readonly callAdmin: (request: Request) => Promise<Response>;
   /** Override for tests; defaults to the repository's `skills/surowan-mcp`. */
   readonly skillRoot?: string;
+  /** Present only when `admin.public_url` enabled MCP OAuth. */
+  readonly oauth?: McpOAuth;
 }
 
 interface Caller {
@@ -110,7 +113,7 @@ export class McpEndpoint {
           status: 401,
           headers: {
             'content-type': 'application/json; charset=utf-8',
-            'www-authenticate': 'Bearer realm="surowan"',
+            'www-authenticate': this.#deps.oauth?.wwwAuthenticate() ?? 'Bearer realm="surowan"',
             'cache-control': 'no-store',
           },
         },
@@ -157,16 +160,21 @@ export class McpEndpoint {
       return null;
     }
     const token = authorization.slice(scheme.length).trim();
-    const key = token.length === 0 ? null : authenticateApiKey(this.#deps.orm, token);
-    if (key === null) {
+    if (token.length === 0) {
+      return null;
+    }
+    const key = authenticateApiKey(this.#deps.orm, token);
+    const grant = key === null ? (this.#deps.oauth?.authenticateAccessToken(token) ?? null) : null;
+    const caller = key ?? grant;
+    if (caller === null) {
       return null;
     }
     this.#deps.secrets?.remember(token);
     return {
       token,
       context: {
-        permissions: key.permissions,
-        mode: key.mode,
+        permissions: caller.permissions,
+        mode: caller.mode,
         token,
         signal: request.signal,
         callAdmin: this.#deps.callAdmin,

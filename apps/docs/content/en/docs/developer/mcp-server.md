@@ -1,28 +1,43 @@
 ---
 title: MCP server
-description: Let an external agent read and change Surowan through the /mcp endpoint with a Bearer API key, and know the tools, resources, permissions and errors.
+description: Let an external agent read and change Surowan through the /mcp endpoint with a Bearer API key or MCP OAuth, and know the tools, resources, permissions and errors.
 ---
 
 # MCP server
 
-Surowan also publishes its Admin API as an MCP server at `/mcp`, on the same address and port as the Admin Panel. An MCP-capable agent can therefore read configuration, query the audit trail and change settings without a CLI — provided it holds an API key (`pwk_…`).
+Surowan also publishes its Admin API as an MCP server at `/mcp`, on the same address and port as the Admin Panel. An MCP-capable agent can therefore read configuration, query the audit trail and change settings without a CLI. The caller needs an API key (`pwk_…`), or an access token from MCP OAuth after `admin.public_url` is set.
 
 `/mcp` is part of the Admin Panel process: with `admin.enabled` set to `false` nothing listens, so there is no MCP endpoint either (see [Admin Panel service settings](../configuration/admin.md)). What counts as a supported interface is described once in [Choosing an interface](index.md); this page documents the behaviour that exists at this commit.
 
 ## Authentication
 
-Every request needs a Bearer API key:
+Every request needs a Bearer credential: an API key, or an MCP OAuth access token.
 
 ```http
-Authorization: Bearer <api-key>
+Authorization: Bearer <api-key-or-oauth-access-token>
 ```
 
 - Create keys on the **API keys** page of the Admin Panel; the key's mode decides what it may do (see [Admin Panel, secrets and access](../guides/admin.md)).
-- API keys only. The paired-client `Surowan-Signature` scheme and the panel session cookie both work on `/api` but neither works here.
-- A missing, malformed or revoked key returns `401` with `WWW-Authenticate: Bearer realm="surowan"` and a JSON-RPC error body, `A valid API key is required`.
+- The paired-client `Surowan-Signature` scheme and the panel session cookie both work on `/api` but neither works here.
+- A missing, malformed or revoked credential returns `401` with a JSON-RPC error body, `A valid API key is required`. Without `admin.public_url`, the header is `WWW-Authenticate: Bearer realm="surowan"`. After a domain is configured, the same response also carries `resource_metadata` pointing at this origin's OAuth discovery document.
 - The request body is capped at 32 MiB (a 30 MB image upload plus the JSON envelope); larger bodies fail with `413`, and a body that is not JSON fails with `400`. Both happen before any JSON-RPC handling.
 
-Tool calls re-enter `/api` with the caller's own key, so permissions, confirmation and conflict rules are exactly the server-side ones. MCP never grants more than the key already has.
+Tool calls re-enter `/api` with the caller's own credential, so permissions, confirmation and conflict rules are exactly the server-side ones. MCP never grants more than that credential already has.
+
+### MCP OAuth
+
+MCP OAuth uses the same gate as Passkeys: it opens only after `admin.public_url` is set. Without a domain, discovery, registration, tokens and the consent page answer `404 mcp_oauth_disabled`, and `/mcp` still accepts API keys only.
+
+After the domain is set and the process restarts, Surowan is both the resource server and the authorization server on that origin:
+
+- Protected-resource metadata: `GET /.well-known/oauth-protected-resource` and `GET /.well-known/oauth-protected-resource/mcp`
+- Authorization-server metadata: `GET /.well-known/oauth-authorization-server`
+- Consent page: `GET /oauth/authorize` (the administrator signs in to the panel, then picks one of the same four modes as an API key)
+- Tokens: `POST /oauth/token` (authorization code + PKCE S256, plus refresh-token rotation)
+- Dynamic registration: `POST /oauth/register` (for clients that cannot use CIMD)
+- Revocation: `POST /oauth/revoke`
+
+Apps such as ChatGPT connect with CIMD (the client ID is an HTTPS metadata URL) or dynamic registration. Redirect URIs must be HTTPS, or `http://localhost` for local clients. Access tokens start with `pwa_`; refresh tokens start with `pwr_`. Authorized apps appear on the **API keys** page and can be revoked at any time. An OAuth grant still cannot manage accounts, passkeys, API keys or OAuth grants.
 
 ## Transport and protocol
 
@@ -154,6 +169,8 @@ Any MCP client that speaks Streamable HTTP can connect:
 ```
 
 The field names vary between clients (`transport`, `serverUrl` or a `--transport http` flag); the URL and the header do not. Plaintext `http` is usable only on loopback; a remote endpoint must be `https`. Keep the API key out of skill files, chat logs and the repository, and inject it into the header from the agent's secret configuration.
+
+Apps such as ChatGPT that cannot paste an API key can use `https://<your-domain>/mcp` after `admin.public_url` is set, then complete that client's own OAuth sign-in and consent.
 
 ## Security boundaries
 

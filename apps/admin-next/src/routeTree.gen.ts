@@ -48,6 +48,7 @@ import { Route as ContextsConversationIdRouteImport } from './routes/contexts_.$
 import { Route as ImageGenerationsGenerationIdRouteImport } from './routes/image-generations_.$generationId'
 import { Route as InvocationsInvocationIdRouteImport } from './routes/invocations_.$invocationId'
 import { Route as MessagesMessageIdRouteImport } from './routes/messages_.$messageId'
+import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -245,6 +246,11 @@ const MessagesMessageIdRoute = MessagesMessageIdRouteImport.update({
   path: '/messages/$messageId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
+  id: '/oauth/authorize',
+  path: '/oauth/authorize',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -286,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/image-generations/$generationId': typeof ImageGenerationsGenerationIdRoute
   '/invocations/$invocationId': typeof InvocationsInvocationIdRoute
   '/messages/$messageId': typeof MessagesMessageIdRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -327,6 +334,7 @@ export interface FileRoutesByTo {
   '/image-generations/$generationId': typeof ImageGenerationsGenerationIdRoute
   '/invocations/$invocationId': typeof InvocationsInvocationIdRoute
   '/messages/$messageId': typeof MessagesMessageIdRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -369,6 +377,7 @@ export interface FileRoutesById {
   '/image-generations_/$generationId': typeof ImageGenerationsGenerationIdRoute
   '/invocations_/$invocationId': typeof InvocationsInvocationIdRoute
   '/messages_/$messageId': typeof MessagesMessageIdRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -412,6 +421,7 @@ export interface FileRouteTypes {
     | '/image-generations/$generationId'
     | '/invocations/$invocationId'
     | '/messages/$messageId'
+    | '/oauth/authorize'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -453,6 +463,7 @@ export interface FileRouteTypes {
     | '/image-generations/$generationId'
     | '/invocations/$invocationId'
     | '/messages/$messageId'
+    | '/oauth/authorize'
   id:
     | '__root__'
     | '/'
@@ -494,6 +505,7 @@ export interface FileRouteTypes {
     | '/image-generations_/$generationId'
     | '/invocations_/$invocationId'
     | '/messages_/$messageId'
+    | '/oauth/authorize'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -536,6 +548,7 @@ export interface RootRouteChildren {
   ImageGenerationsGenerationIdRoute: typeof ImageGenerationsGenerationIdRoute
   InvocationsInvocationIdRoute: typeof InvocationsInvocationIdRoute
   MessagesMessageIdRoute: typeof MessagesMessageIdRoute
+  OauthAuthorizeRoute: typeof OauthAuthorizeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -813,6 +826,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MessagesMessageIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/oauth/authorize': {
+      id: '/oauth/authorize'
+      path: '/oauth/authorize'
+      fullPath: '/oauth/authorize'
+      preLoaderRoute: typeof OauthAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -856,6 +876,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImageGenerationsGenerationIdRoute: ImageGenerationsGenerationIdRoute,
   InvocationsInvocationIdRoute: InvocationsInvocationIdRoute,
   MessagesMessageIdRoute: MessagesMessageIdRoute,
+  OauthAuthorizeRoute: OauthAuthorizeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

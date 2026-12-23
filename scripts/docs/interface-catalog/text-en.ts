@@ -106,6 +106,7 @@ export const textEn: CatalogText = {
     public: 'Without a credential',
     auth: 'Account and passkeys',
     'api-keys': 'API keys',
+    oauth: 'MCP OAuth',
     keychain: 'Keychain',
     live: 'Live streams',
   },

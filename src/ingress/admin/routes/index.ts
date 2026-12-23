@@ -49,6 +49,7 @@ export interface AdminRoutesDeps {
   readonly staticDir: string;
   readonly auth: AdminAuth;
   readonly passkeys: AdminPasskeys | undefined;
+  readonly oauth: import('../oauth/index.ts').McpOAuth | undefined;
   /** Aborted when admin stops; joined with the host's shutdown signal. */
   readonly healthSignal: AbortSignal;
   readonly healthChecks: Set<Promise<unknown>>;
@@ -69,8 +70,18 @@ export interface AdminRoutesDeps {
  * back into `AdminServer`.
  */
 export function createAdminRoutes(deps: AdminRoutesDeps) {
-  const { options, auth, passkeys, healthSignal, healthChecks, mouthpieceDrafts, payloadClear, staticDir, warnings } =
-    deps;
+  const {
+    options,
+    auth,
+    passkeys,
+    oauth,
+    healthSignal,
+    healthChecks,
+    mouthpieceDrafts,
+    payloadClear,
+    staticDir,
+    warnings,
+  } = deps;
   const reloader = options.configReloader;
   const secrets = options.secrets;
   const scheduler: BucketScheduler | undefined = options.scheduler;
@@ -105,7 +116,14 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
         });
 
   return {
-    auth: createAdminAuthHandler({ auth, passkeys, orm: options.store.orm, secrets, configStore: options.configStore }),
+    auth: createAdminAuthHandler({
+      auth,
+      passkeys,
+      oauth,
+      orm: options.store.orm,
+      secrets,
+      configStore: options.configStore,
+    }),
     control: createControlAdminHandler({
       store: options.store,
       configStore: options.configStore,

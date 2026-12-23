@@ -1,6 +1,6 @@
 ---
 title: Admin Panel 服务配置
-description: admin 段的监听地址、端口、会话有效期、静态目录与 public_url，以及启用开关、Passkey 依赖与重启要求。
+description: admin 段的监听地址、端口、会话有效期、静态目录与 public_url，以及启用开关、Passkey 与 MCP OAuth 依赖与重启要求。
 ---
 
 # Admin Panel 服务配置
@@ -40,13 +40,14 @@ description: admin 段的监听地址、端口、会话有效期、静态目录�
 - 不能是 IP 字面量（IPv4、IPv6 都不行），`localhost` 例外。
 - 不能带用户名、密码、路径、查询参数或 `#` 片段，`https://panel.example.com` 与带尾斜杠的写法都接受。
 
-它一旦写上，就同时决定三件事：
+它一旦写上，就同时决定这些事：
 
 1. **Passkey 的依赖方 ID**：取这个 origin 的主机名。之前用别的域名注册的 Passkey 会显示为不可用，需要重新注册。
 2. **浏览器写请求的来源**：面板的写操作要求 `Origin` 与它完全一致，所以只能从这一个地址打开面板来改配置（没写 `public_url` 时退化为「同主机即可」）。
 3. **配对输出的面板地址**：服务器上用 `pairing create --web` 生成一次性登录码时，给出的链接就是它（没写时是 `http://127.0.0.1:<port>/`）。
+4. **MCP OAuth 的 issuer 与回调来源**：ChatGPT 等第三方应用只能在这个 origin 上发现授权服务器、打开授权页并换取令牌。
 
-没写 `public_url` 就没有 Passkey，Passkey 相关接口直接返回 `passkeys_disabled`，只能用密码登录。
+没写 `public_url` 就没有 Passkey，也没有 MCP OAuth：Passkey 相关接口返回 `passkeys_disabled`，OAuth 发现与授权接口返回 `mcp_oauth_disabled`，面板只能用密码登录，`/mcp` 只接受 API key。
 
 ## 生效方式
 
