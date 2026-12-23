@@ -12,6 +12,17 @@
  * @property {(request: { url: string, verifier: string, clientId: string, redirectUri: string }, redirected: string) => Promise<void>} exchangeCode
  */
 
+/** The heading is there while the request still loads, so this waits for the button that decides it. */
+async function openConsent(page, url) {
+  await page.goto(url);
+  await page.getByRole('button', { name: /允许|Allow/ }).waitFor();
+}
+
+/** Answers the consent page's read in-process: the fixture cannot fetch a real app's metadata, nor fail on demand. */
+async function stubPending(page, response) {
+  await page.route('**/api/oauth/pending?*', (route) => route.fulfill(response));
+}
+
 /** @type {readonly { id: string, run: (page: import('@playwright/test').Page, ctx: CaptureContext) => Promise<void> }[]} */
 export const SCENES = [
   {
@@ -32,8 +43,42 @@ export const SCENES = [
   {
     id: 'oauth-consent',
     async run(page, ctx) {
+      await openConsent(page, await ctx.authorizeUrl());
+    },
+  },
+  {
+    id: 'oauth-consent-domain',
+    async run(page, ctx) {
+      await stubPending(page, {
+        json: {
+          client_id: 'https://claude.ai/oauth/claude-code-client-metadata',
+          client_name: 'Claude Code',
+          redirect_uri: 'http://localhost:54321/callback',
+          scope: 'mcp',
+          resource: `${ctx.origin}/mcp`,
+          state: null,
+        },
+      });
+      await openConsent(page, await ctx.authorizeUrl());
+    },
+  },
+  {
+    id: 'oauth-consent-invalid',
+    async run(page, ctx) {
+      await stubPending(page, {
+        status: 400,
+        json: { error: 'invalid_request', message: 'redirect_uri is not registered for this client' },
+      });
       await page.goto(await ctx.authorizeUrl());
-      await page.getByRole('heading', { name: /授权应用|Authorize/ }).waitFor();
+      await page.getByRole('alert').waitFor();
+    },
+  },
+  {
+    id: 'oauth-consent-retry',
+    async run(page, ctx) {
+      await stubPending(page, { status: 503, json: { error: 'unavailable', message: 'The panel is restarting' } });
+      await page.goto(await ctx.authorizeUrl());
+      await page.getByRole('button', { name: /重试|Retry/ }).waitFor();
     },
   },
 ];
@@ -46,10 +91,9 @@ export const RECORD_FLOWS = [
   {
     id: 'oauth-consent-allow',
     async run(page, ctx) {
-      await page.goto(await ctx.authorizeUrl());
-      await page.getByRole('heading', { name: /授权应用|Authorize/ }).waitFor();
+      await openConsent(page, await ctx.authorizeUrl());
       await pause(page);
-      await page.getByRole('radio', { name: /读写|Read and write/ }).click();
+      await page.getByRole('radio', { name: /读写|Read \+ write/ }).click();
       await pause(page);
       await page.getByRole('button', { name: /允许|Allow/ }).click();
       await page.waitForURL(/chatgpt\.com\/connector_platform_oauth_redirect/);
@@ -60,8 +104,7 @@ export const RECORD_FLOWS = [
   {
     id: 'oauth-consent-deny',
     async run(page, ctx) {
-      await page.goto(await ctx.authorizeUrl());
-      await page.getByRole('heading', { name: /授权应用|Authorize/ }).waitFor();
+      await openConsent(page, await ctx.authorizeUrl());
       await pause(page);
       await page.getByRole('button', { name: /拒绝|Deny/ }).click();
       await page.waitForURL(/chatgpt\.com\/connector_platform_oauth_redirect/);
@@ -73,8 +116,7 @@ export const RECORD_FLOWS = [
     id: 'oauth-grant-revoke',
     async run(page, ctx) {
       const request = await ctx.authorizeRequest();
-      await page.goto(request.url);
-      await page.getByRole('heading', { name: /授权应用|Authorize/ }).waitFor();
+      await openConsent(page, request.url);
       await pause(page);
       await page.getByRole('button', { name: /允许|Allow/ }).click();
       await page.waitForURL(/chatgpt\.com\/connector_platform_oauth_redirect/);

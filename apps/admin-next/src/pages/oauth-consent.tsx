@@ -11,25 +11,38 @@ import { useTranslation } from 'react-i18next';
 import { AuthLayout } from '@/components/app-shell/AuthLayout';
 import type { ApiKeyMode } from '@/lib/api/admin.ts';
 import { getOauthPending, submitOauthConsent } from '@/lib/api/admin.ts';
+import { ApiError } from '@/lib/api/core.ts';
 import { errorMessage } from '@/lib/errors';
 import { MODES } from './api-keys-dialogs.tsx';
 
 const formClass = css({ display: 'flex', flexDirection: 'column', gap: '4' });
-const redirectClass = css({ display: 'flex', flexDirection: 'column', gap: '1' });
+const detailClass = css({ display: 'flex', flexDirection: 'column', gap: '1' });
 const actionsClass = css({ display: 'flex', flexDirection: 'column', gap: '3' });
 
-function RedirectUri({ value }: { readonly value: string }): ReactElement {
+/** An address the administrator has to recognize, breaking only after its separators. */
+function AddressDetail({ label, value }: { readonly label: string; readonly value: string }): ReactElement {
   const chunks = value.split(/(?<=[/_.?:&=-])/);
   return (
-    <span className={css({ fontFamily: 'mono', overflowWrap: 'anywhere' })}>
-      {chunks.map((chunk, index) => (
-        <span key={`${String(index)}:${chunk}`}>
-          {chunk}
-          {index < chunks.length - 1 ? <wbr /> : null}
-        </span>
-      ))}
-    </span>
+    <div className={detailClass}>
+      <span className={css({ textStyle: 'small', color: 'text-muted' })}>{label}</span>
+      <span className={css({ fontFamily: 'mono', overflowWrap: 'anywhere' })}>
+        {chunks.map((chunk, index) => (
+          <span key={`${String(index)}:${chunk}`}>
+            {chunk}
+            {index < chunks.length - 1 ? <wbr /> : null}
+          </span>
+        ))}
+      </span>
+    </div>
   );
+}
+
+/**
+ * The host whose metadata document names the app. `null` for an app that
+ * registered itself: its ID is not a URL, and nothing backs the name it gave.
+ */
+function appDomain(clientId: string): string | null {
+  return URL.canParse(clientId) ? new URL(clientId).host : null;
 }
 
 function searchString(search: Record<string, unknown>): string {
@@ -83,9 +96,24 @@ export default function OauthConsentPage(): ReactElement {
 
   const title = t('pages.oauthConsent.title');
   if (pending.isError) {
+    // Only a 400 means the request itself is wrong; anything else may work on another try.
+    const invalid = pending.error instanceof ApiError && pending.error.status === 400;
     return (
       <AuthLayout title={title}>
-        <Alert tone="error">{t('pages.oauthConsent.invalidRequest')}</Alert>
+        {invalid ? (
+          <Alert tone="error">{t('pages.oauthConsent.invalidRequest')}</Alert>
+        ) : (
+          <Alert
+            tone="error"
+            action={
+              <Button size="sm" variant="ghost" color="secondary" onClick={() => void pending.refetch()}>
+                {t('common.retry')}
+              </Button>
+            }
+          >
+            {errorMessage(pending.error)}
+          </Alert>
+        )}
       </AuthLayout>
     );
   }
@@ -97,13 +125,16 @@ export default function OauthConsentPage(): ReactElement {
     );
   }
 
+  const domain = appDomain(pending.data.client_id);
   return (
     <AuthLayout title={title} description={t('pages.oauthConsent.description', { name: pending.data.client_name })}>
       <form className={formClass} onSubmit={onAllow}>
-        <div className={redirectClass}>
-          <span className={css({ textStyle: 'small', color: 'text-muted' })}>{t('pages.oauthConsent.redirect')}</span>
-          <RedirectUri value={pending.data.redirect_uri} />
-        </div>
+        {domain === null ? (
+          <Alert tone="warning">{t('pages.oauthConsent.unverified')}</Alert>
+        ) : (
+          <AddressDetail label={t('pages.oauthConsent.domain')} value={domain} />
+        )}
+        <AddressDetail label={t('pages.oauthConsent.redirect')} value={pending.data.redirect_uri} />
         <Field label={t('pages.oauthConsent.mode')} help={t(`pages.apiKeys.modeHints.${mode}`)}>
           <RadioGroup
             name="mode"

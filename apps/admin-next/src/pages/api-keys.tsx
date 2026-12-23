@@ -260,6 +260,7 @@ export default function ApiKeysPage(): ReactElement {
           error={grants.isError ? grants.error : null}
           onRetry={() => void grants.refetch()}
           onRevoke={(item) => {
+            revokeGrant.reset();
             setRevokingGrant(item);
             setRevokeGrantOpen(true);
           }}

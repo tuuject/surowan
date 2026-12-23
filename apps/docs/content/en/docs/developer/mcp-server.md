@@ -39,6 +39,8 @@ After the domain is set and the process restarts, Surowan is both the resource s
 
 Apps such as ChatGPT connect with CIMD (the client ID is an HTTPS metadata URL) or dynamic registration. Redirect URIs must be HTTPS, or `http://localhost`, `http://127.0.0.1` or `http://[::1]` for local clients. A local redirect may use any port; everything else has to match what the client registered. Access tokens start with `pwa_`; refresh tokens start with `pwr_`. A refresh token works once: if one is used again, or an authorization code is exchanged twice, the whole authorization is revoked and the app has to be authorized again. Authorized apps appear on the **API keys** page and can be revoked at any time. An OAuth grant still cannot manage accounts, passkeys, API keys or OAuth grants.
 
+The consent page shows where the app comes from. For a CIMD app that is the domain serving its metadata. A dynamically registered app chooses its own name, so the page asks the administrator to check the redirect address instead. When `admin.public_url` moves to another domain, apps authorized before the move stop working and have to be authorized again.
+
 ## Transport and protocol
 
 The transport is Streamable HTTP and only `POST` is accepted; other methods return `405`. Two protocol eras are served from one tool catalog and one skill manifest:

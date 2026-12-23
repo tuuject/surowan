@@ -67,6 +67,8 @@ export const oauthConsent: typeof oauthConsentEn = {
   description: '{{name}} 请求访问这个面板。',
   allow: '允许',
   deny: '拒绝',
+  unverified: '应用名称由对方自行填写，请确认下面的地址属于你要连接的应用。',
+  domain: '应用域名',
   redirect: '完成后返回',
   mode: '权限',
   invalidRequest: '这个授权请求无效，请回到应用重新连接。',

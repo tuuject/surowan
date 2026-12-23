@@ -73,6 +73,8 @@ export const oauthConsent = {
   description: '{{name}} wants to access this panel.',
   allow: 'Allow',
   deny: 'Deny',
+  unverified: 'The app chose this name itself. Check that the address below belongs to the app you are connecting.',
+  domain: 'App domain',
   redirect: 'Returns to',
   mode: 'Permission',
   invalidRequest: 'This authorization request is invalid. Return to the app and connect again.',
