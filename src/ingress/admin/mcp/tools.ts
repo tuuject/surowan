@@ -4,6 +4,9 @@ import type { EndpointSpec } from '@surowan/admin-surface';
 import { ADMIN_SURFACE_SPECS, specAccess, specIsMcpExposed } from '@surowan/admin-surface';
 import type { ApiKeyPermissions } from '../api-keys.ts';
 import { accessAllowed } from '../api-keys.ts';
+import { loadDocsCatalog, type DocsCatalog } from './docs.ts';
+import { DOCS_TOOLS, callDocsTool, isDocsTool } from './docs-tools.ts';
+import { loadSkillCatalog, SKILL_ROOT } from './skills.ts';
 
 const MAX_BINARY_BYTES = 16 * 1024 * 1024;
 const TOOL_NAME_MAX = 64;
@@ -16,6 +19,8 @@ export interface ToolContext {
   readonly token: string;
   /** The MCP caller's cancellation; billed routes stop when the client goes away. */
   readonly signal: AbortSignal;
+  /** Packed public documents for the MCP-native docs tools; omitted callers load the runtime defaults. */
+  readonly docs?: DocsCatalog;
 }
 
 /** One tool and the route it dispatches to; the association the server actually uses. */
@@ -27,10 +32,10 @@ export interface ToolCatalogEntry {
 export interface ToolCatalog {
   readonly tools: readonly Tool[];
   /**
-   * The same tools with their routes. `tools` is only the `Tool` half; docs and
-   * audits that need to know which route a name maps to must read this, because
-   * two routes can share a method, a path and a grant and only the name tells
-   * them apart.
+   * Admin-surface tools with their routes. `tools` also includes MCP-native
+   * documentation tools that have no Admin route. Audits that need to know
+   * which route a name maps to must read this, because two routes can share a
+   * method, a path and a grant and only the name tells them apart.
    */
   readonly entries: readonly ToolCatalogEntry[];
   readonly call: (
@@ -151,9 +156,13 @@ function buildCatalog(): ToolCatalog {
     });
   }
   return {
-    tools: [...entries.values()].map((entry) => entry.tool),
+    tools: [...[...entries.values()].map((entry) => entry.tool), ...DOCS_TOOLS],
     entries: [...entries.values()],
     async call(name, args, context) {
+      if (isDocsTool(name)) {
+        const catalog = context.docs ?? (await defaultDocsCatalog());
+        return await callDocsTool(name, args, catalog);
+      }
       const entry = entries.get(name);
       if (entry === undefined) {
         return toolError(`Unknown tool: ${name}`);
@@ -161,6 +170,17 @@ function buildCatalog(): ToolCatalog {
       return await callTool(entry.spec, args, context);
     },
   };
+}
+
+let defaultCatalog: Promise<DocsCatalog> | undefined;
+
+async function defaultDocsCatalog(): Promise<DocsCatalog> {
+  defaultCatalog ??= loadDefaultDocsCatalog();
+  return await defaultCatalog;
+}
+
+async function loadDefaultDocsCatalog(): Promise<DocsCatalog> {
+  return await loadDocsCatalog({ skillCatalog: await loadSkillCatalog(SKILL_ROOT) });
 }
 
 export const TOOL_CATALOG = buildCatalog();

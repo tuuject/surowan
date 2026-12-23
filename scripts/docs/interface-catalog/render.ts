@@ -6,6 +6,7 @@ import {
   specIsMcpExposed,
 } from '@surowan/admin-surface';
 
+import { DOCS_TOOLS } from '../../../src/ingress/admin/mcp/docs-tools.ts';
 import { TOOL_CATALOG } from '../../../src/ingress/admin/mcp/tools.ts';
 import type { DocsLocale } from '../locales.ts';
 import {
@@ -322,6 +323,16 @@ function renderMcpPage(lang: DocsLocale): string {
     ...rows.map((row) => `| ${row} |`),
     '',
     text.excludedRoutes(excluded),
+    '',
+    lang === 'zh' ? '## 文档查询工具' : '## Documentation tools',
+    '',
+    lang === 'zh'
+      ? '这些只读工具不对应 Admin `/api` 路由，只读取随当前版本打包的公开文档与 MCP Skill，不调用模型。'
+      : 'These read-only tools have no Admin `/api` route. They only read the public documents and MCP skill packed with this version, and they make no model calls.',
+    '',
+    lang === 'zh' ? '| 工具 | 权限 | 说明 |' : '| Tool | Permission | Summary |',
+    '| --- | --- | --- |',
+    ...DOCS_TOOLS.map((tool) => `| \`${tool.name}\` | \`read\` | ${tool.description ?? ''} |`),
     '',
   ].join('\n')}\n`;
 }

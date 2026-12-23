@@ -56,7 +56,7 @@ ChatGPT 等第三方应用用 CIMD（客户端 ID 是 HTTPS 元数据地址）�
 
 ## 工具
 
-每个工具对应 Admin Panel 的一个操作，名称是 `surowan_<面板命令>`：命令里的非字母数字变成下划线，全小写，超过 64 字符截断，重名时加 `_2`。工具描述里带着真实的 `方法 /api/路径` 与所需权限，例如：
+每个业务工具对应 Admin Panel 的一个操作，名称是 `surowan_<面板命令>`：命令里的非字母数字变成下划线，全小写，超过 64 字符截断，重名时加 `_2`。工具描述里带着真实的 `方法 /api/路径` 与所需权限，例如：
 
 ```text
 surowan_harness_update — Save changed tuning fields; null removes an optional field (PUT /api/harness; write permission)
@@ -85,6 +85,18 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 | `all` | ✓ | ✓ | ✓ | 全部，含同时改状态又计费的 `write+paid` 工具 |
 
 `read_all` 是鉴权前提，任何合法 key 都有。权限不足时工具返回 `isError` 与一句 `Permission denied`（带当前模式与缺少的权限），不会降级成别的路径。先调用 `surowan_key_show`（`GET /api/key`）读取当前 `mode` 与三项权限，再决定能做什么。
+
+### 文档查询
+
+不熟悉塑料碗、或客户端读不到 Skill / MCP Resource 时，用下面三个只读工具获取与当前运行版本一起打包的公开文档。它们不调用模型，也不改运行时状态。服务器 instructions 只提示入口，不要求每次任务先读完全部文档。
+
+| 工具 | 用途 |
+| --- | --- |
+| `surowan_docs_index` | 返回文档目录：稳定 ID、标题、简述、分类与父级。不含正文 |
+| `surowan_docs_search` | 按关键词搜索标题、章节标题与正文，按相关性返回有限条结果 |
+| `surowan_docs_read` | 按文档 ID 读取 Markdown 正文；可用 `section` 读一节，用 `offset` / `limit` 分页 |
+
+目录包含随版本打包的中英文用户手册，以及 `surowan-mcp` Skill（`mcp/skill`、`mcp/tools`）。只能读取这些预先登记的文档 ID，不能当任意文件接口用。
 
 ### 已覆盖的近期能力
 
@@ -137,7 +149,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 
 清单是完整枚举，带 SHA-256 摘要与字节数，客户端读完 `skills/list` 就能逐个校验 `resources/read` 的正文，不需要第二次目录调用。带 `ttlMs`（300000）与 `cacheScope` 的字段可以按客户端策略缓存。
 
-Skill 目录缺失（例如镜像没有带上 `skills/`）时清单为空，`skills/list` 返回空数组、`discover` 不含 `skills` 字段，其余方法照常。支持该扩展的 Harness 不需要单独安装 Skill，不支持时可以从[仓库的 `skills/surowan-mcp`](https://github.com/tuuject/surowan/tree/main/skills/surowan-mcp) 单独安装，工具仍由同一个服务器提供。
+Skill 目录缺失（例如镜像没有带上 `skills/`）时清单为空，`skills/list` 返回空数组、`discover` 不含 `skills` 字段，其余方法照常。支持该扩展的 Harness 不需要单独安装 Skill。不支持 Skill URI 或 MCP Resources 的客户端，用 `surowan_docs_read` 读取 `mcp/skill` 即可得到同一份说明；也可以从[仓库的 `skills/surowan-mcp`](https://github.com/tuuject/surowan/tree/main/skills/surowan-mcp) 单独安装。工具仍由同一个服务器提供。
 
 ## 结果与错误
 

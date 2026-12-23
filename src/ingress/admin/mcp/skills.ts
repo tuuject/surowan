@@ -5,6 +5,8 @@ import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 
 /** The one skill the MCP server publishes; the standalone fallback has the same source. */
 export const MCP_SKILL_NAME = 'surowan-mcp';
+/** Repository and packaged location of `skills/surowan-mcp`. */
+export const SKILL_ROOT = join(import.meta.dirname, '../../../../skills/surowan-mcp');
 const SKILL_ROOT_URI = `skill://${MCP_SKILL_NAME}`;
 const MAX_SKILL_FILES = 512;
 const MAX_SKILL_BYTES = 16 * 1024 * 1024;

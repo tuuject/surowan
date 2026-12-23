@@ -145,7 +145,8 @@ Authorization: Bearer pwk_<你的 API key>
 - **接受 Bearer API key，以及配置了 `admin.public_url` 之后的 MCP OAuth 访问令牌**。已配对客户端的签名在这个入口不被接受。
 - 工具名是 `surowan_<面板命令>`，和面板的 `/api` 端点一一对应。权限由凭据的模式决定，权限不足时工具直接返回错误文本，没有绕行。
 - 调用 `surowan_key_show` 可以读回当前凭据的 `mode` 与三项权限，建议每次任务先读。
-- 服务器会在 `skill://surowan-mcp/` 下发布 `surowan-mcp` Skill，支持 MCP with Skills 扩展的客户端可以直接读，不必单独安装。
+- 不熟悉产品或 MCP 用法时，用 `surowan_docs_index`、`surowan_docs_search`、`surowan_docs_read` 读取随版本打包的文档；不支持 Skill URI 的客户端也能用。
+- 服务器仍会在 `skill://surowan-mcp/` 下发布 `surowan-mcp` Skill，支持 MCP with Skills 扩展的客户端可以直接读，不必单独安装。
 
 完整工具面、协议版本与错误约定见 [MCP Server](../developer/mcp-server.md)。
 

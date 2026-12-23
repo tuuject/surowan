@@ -78,6 +78,7 @@ export class AdminServer {
       secrets: options.secrets,
       callAdmin: (request) => this.handle(request, 'mcp'),
       ...(options.mcpSkillRoot === undefined ? {} : { skillRoot: options.mcpSkillRoot }),
+      ...(options.mcpManualRoot === undefined ? {} : { manualRoot: options.mcpManualRoot }),
       ...(this.#oauth === undefined ? {} : { oauth: this.#oauth }),
     });
   }
