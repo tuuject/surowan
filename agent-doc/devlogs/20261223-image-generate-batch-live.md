@@ -42,7 +42,27 @@
 
 `apps/admin-next/src/pages/image-generation-detail.tsx` 原来在有错误时只显示错误框，成功的图片不出现。多张生成让部分失败更常见，所以改为错误与图片都显示。
 
-### 5. 文档与截图
+### 5. 一次手势只提交一次
+
+QA 发现双击「生成」会提交两次。按钮只在请求进行中禁用，本地服务器的响应比双击还快，第二下点到的是已经恢复的按钮；每次提交都带新的随机幂等键，服务端无法识别为重复。用真实鼠标和键盘输入复现时，间隔 0–400ms 的双击都会发出 2 个请求，按住回车 2 秒发出 45 个。
+
+`apps/admin-next/src/lib/submit-gate.ts` 把连续触发算作一次，停顿满 1 秒才接受下一次。被挡下的触发也会刷新计时，所以按住回车多久都只算一次：
+
+```ts
+    enter: (at) => {
+      const repeated = submitting || at - last < REPEAT_WINDOW_MS;
+      last = at;
+      if (repeated) {
+        return false;
+      }
+      submitting = true;
+      return true;
+    },
+```
+
+时间取 `event.timeStamp`，即输入发生的时刻，不受渲染卡顿影响。提交失败后立即放行，不妨碍重试。没有改成复用幂等键：用同样的内容再生成一批是正常用法，服务端不能据此去重。审计详情的「重试」不需要改，任务排队或执行时服务端会拒绝。
+
+### 6. 文档与截图
 
 更新中英文 `configuration/image.md` 与 `guides/image-generation.md`。文档夹具的模型上限改为 10，重拍 `images/generate-workbench` 与 `images/image-settings`（中英各一张），其余截图没有重拍。
 
@@ -65,13 +85,14 @@ pnpm run docs:build && DOCS_BASE_PATH=/ pnpm run docs:verify
 - 全量测试跑在 QA 修复之前。修复只涉及面板前端、文档与截图脚本，之后重跑了 `apps/admin-next/src`、`test/image`、`test/docs`、`packages/image-service`。其中 3 项 `test/docs` 用例与 e2e、文档构建同时跑时触发 5 秒超时，单独重跑 `test/docs` 为 149 passed。
 - 独立 QA 由另一个 agent 完成：在真实图片服务（上游在进程内模拟）上从上限 1 走完「同步能力 → 保存 → 选 4 张 → 生成」，并覆盖逐张完成、中途失败、全部失败、进度读取失败后恢复、10 张、390px、暗色与英文界面。上限提示链接丢失提示词、进度提示推动格子、审计详情隐藏成功图片这三个问题由 QA 发现，已修复并重录。
 
+- 双击修复后，在真实图片服务上用真实鼠标和键盘输入重跑同一组检查：双击（间隔 0、40、90、130、200、400ms）、三连击、按住回车 2 秒都只发 1 个请求；间隔 1.5 秒的两次点击、失败 300ms 后再点都发 2 个。随后重跑 lint、check、e2e（55 passed）、文档构建与校验，以及全量测试：3770 passed、2 skipped、1 failed。失败的是 `test/playground/only.test.ts` 的 5 秒超时，与改动无关，单独重跑 3 次均通过。
+
 未执行：真实 OpenRouter 上游的付费生成。
 
 QA 指出但没有处理的已有问题：
 
 - 生成途中离开页面再回来，表单与「本次输出」清空，任务只能在「生图记录」里找到。
 - 第一批没跑完就再次提交，卡片换成第二批；第二批排在第一批后面，页面没有说明它在等什么。
-- 上游响应很快时，双击「生成」可能提交两次，分别计费。
 - 390px 宽时，「图片设置」的凭据字段右侧被截掉 29–41px。
 
 ## 提交
@@ -79,4 +100,5 @@ QA 指出但没有处理的已有问题：
 ```txt
 944cfef9 Add image generation scenes and flows to the UI capture script
 7ce0f978 Generate up to 10 images per run and show them as they finish
+bb22fca7 Count a double click or a held Enter on Generate as one run
 ```
