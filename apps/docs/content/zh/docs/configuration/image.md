@@ -42,7 +42,7 @@ description: image 段的凭据、模型目录与能力声明，域校验失败�
 | `models[].providerTag` | 上游路由过滤标签，`tag` 或 `tag/subtag` 形式。 |
 | `models[].capabilities.imageInput` | 是否接受参考图。`false` 时 `maxInputImages` 必须是 `0`。 |
 | `models[].capabilities.maxInputImages` | 每次生成的参考图上限，0–16。 |
-| `models[].capabilities.maxOutputs` | 每次生成的输出张数上限，1–10。模型调用 `image_generate` 时一次最多要 4 张。 |
+| `models[].capabilities.maxOutputs` | 每次生成的输出张数上限，1–10。每张图都是一次单独的上游请求，所以它与供应商单次请求能返回几张无关；从目录添加或同步的模型填 `10`。想限制花费可以手动改小，但再点一次「同步能力」会改回 `10`。模型调用 `image_generate` 时一次最多要 4 张。 |
 | `models[].capabilities.aspectRatios` | 允许的比例，非空，取值来自 `auto`、`1:1`、`2:3`、`3:2`、`4:3`、`3:4`、`16:9`、`9:16`。 |
 | `models[].capabilities.resolutionClasses` | 允许的**质量**档位，非空，取值来自 `auto`、`low`、`medium`、`high`。它映射到上游的 `quality`，不是分辨率。 |
 | `models[].capabilities.sizeControl` | 可选，说明这个端点怎么收分辨率：`resolution`（档位原样作为上游 `resolution` 枚举）、`pixels`（按档位与比例算出像素 `size`）、`none`（不发尺寸参数）。省略等于 `none`。 |

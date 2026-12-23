@@ -1,14 +1,16 @@
+import { Spinner } from '@tuuject/koi-react/spinner';
 import { css } from '@tuuject/koi-react/styled-system/css';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { GalleryPlaceholder } from '@/components/image-gallery/grid.tsx';
 import { ImageThumbnail } from '@/components/image-gallery/thumbnail.tsx';
-import type { ImageGenerationRecord } from '@/lib/api/images.ts';
 import { imageUrl } from '@/lib/api/images.ts';
+import type { OutputSlot } from './output-slots.ts';
 
-export function OutputGrid({ generation }: { readonly generation: ImageGenerationRecord }) {
-  if (generation.outputs.length === 0) {
-    return null;
-  }
+/** One tile per requested image; each keeps its place and size from waiting to finished. */
+export function OutputGrid({ slots }: { readonly slots: readonly OutputSlot[] }) {
   return (
-    <div
+    <ul
       className={css({
         display: 'grid',
         gap: '2',
@@ -16,17 +18,48 @@ export function OutputGrid({ generation }: { readonly generation: ImageGeneratio
         md: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
       })}
     >
-      {generation.outputs.map((output) => (
-        <a
-          key={output.id}
-          href={imageUrl(output.id)}
-          target="_blank"
-          rel="noreferrer"
-          className={css({ display: 'block' })}
-        >
+      {slots.map((slot, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its position in the request and never moves
+        <li key={index} className={css({ minWidth: '0' })}>
+          <Slot slot={slot} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Slot({ slot }: { readonly slot: OutputSlot }) {
+  const { t } = useTranslation();
+  switch (slot.state) {
+    case 'waiting':
+      return (
+        <>
+          <GalleryPlaceholder>{null}</GalleryPlaceholder>
+          <Caption>{t('image.generate.slotWaiting')}</Caption>
+        </>
+      );
+    case 'running':
+      return (
+        <>
+          <GalleryPlaceholder>
+            <Spinner />
+          </GalleryPlaceholder>
+          <Caption>{t('image.generate.slotRunning')}</Caption>
+        </>
+      );
+    case 'failed':
+      return (
+        <>
+          <GalleryPlaceholder>{slot.reason ?? t('image.generate.slotFailedUnknown')}</GalleryPlaceholder>
+          <Caption>{t('image.generate.slotFailed')}</Caption>
+        </>
+      );
+    case 'done':
+      return (
+        <a href={imageUrl(slot.output.id)} target="_blank" rel="noreferrer" className={css({ display: 'block' })}>
           <ImageThumbnail
-            assetId={output.id}
-            alt={output.name}
+            assetId={slot.output.id}
+            alt={slot.output.name}
             className={css({
               bg: 'surface-muted',
               aspectRatio: '1',
@@ -35,11 +68,16 @@ export function OutputGrid({ generation }: { readonly generation: ImageGeneratio
               objectFit: 'cover',
             })}
           />
-          <div className={css({ textStyle: 'small', color: 'text-muted', marginBlockStart: '1', truncate: true })}>
-            {output.name}
-          </div>
+          <Caption>{slot.output.name}</Caption>
         </a>
-      ))}
+      );
+  }
+}
+
+function Caption({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className={css({ textStyle: 'small', color: 'text-muted', marginBlockStart: '1', truncate: true })}>
+      {children}
     </div>
   );
 }

@@ -42,7 +42,7 @@ The whole section is hot — enabling, disabling, swapping models and rotating c
 | `models[].providerTag` | Upstream routing tag, `tag` or `tag/subtag`. |
 | `models[].capabilities.imageInput` | Whether reference images are accepted. When `false`, `maxInputImages` must be `0`. |
 | `models[].capabilities.maxInputImages` | Reference images per generation, 0–16. |
-| `models[].capabilities.maxOutputs` | Images per generation, 1–10. One `image_generate` call asks for at most 4. |
+| `models[].capabilities.maxOutputs` | Images per generation, 1–10. Every image is its own upstream request, so this does not depend on how many images the provider returns per request. Models added or synced from the catalog get `10`. You can lower it by hand to limit spending, but **Sync capabilities** sets it back to `10`. One `image_generate` call asks for at most 4. |
 | `models[].capabilities.aspectRatios` | Allowed ratios, non-empty, from `auto`, `1:1`, `2:3`, `3:2`, `4:3`, `3:4`, `16:9`, `9:16`. |
 | `models[].capabilities.resolutionClasses` | Allowed **quality** classes, non-empty, from `auto`, `low`, `medium`, `high`. They map to the upstream `quality` parameter and are not a resolution. |
 | `models[].capabilities.sizeControl` | Optional. How the endpoint takes a resolution: `resolution` (the tier rides as the upstream `resolution` enum), `pixels` (the tier and ratio become an explicit pixel `size`) or `none` (no size parameter at all). Absent means `none`. |

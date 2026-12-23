@@ -284,7 +284,7 @@ export async function prepareConfig(options: {
               capabilities: {
                 imageInput: true,
                 maxInputImages: 14,
-                maxOutputs: 1,
+                maxOutputs: 10,
                 aspectRatios: ['auto', '1:1', '16:9'],
                 resolutionClasses: ['auto'],
                 // The docs screenshots need the 分辨率 field: a pixel model labels
