@@ -101,11 +101,7 @@ function AuthGate(): React.ReactNode {
   }
 
   if (pathname === '/oauth/authorize') {
-    return (
-      <Centered>
-        <OauthConsentPage />
-      </Centered>
-    );
+    return <OauthConsentPage />;
   }
 
   return <AdminShell username={data.username ?? 'admin'} agentation={data.agentation} />;

@@ -70,6 +70,7 @@ export const apiKeys = {
 
 export const oauthConsent = {
   title: 'Authorize app',
+  description: '{{name}} wants to access this panel.',
   allow: 'Allow',
   deny: 'Deny',
   redirect: 'Returns to',

@@ -64,6 +64,7 @@ export const apiKeys: typeof apiKeysEn = {
 
 export const oauthConsent: typeof oauthConsentEn = {
   title: '授权应用',
+  description: '{{name}} 请求访问这个面板。',
   allow: '允许',
   deny: '拒绝',
   redirect: '完成后返回',
