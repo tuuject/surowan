@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { mcpOauthClients } from '../../../store/schema/index.ts';
 import { AdminQueryError } from '../audit/shared.ts';
 import { readJsonObject } from '../http.ts';
 import { fetchCimdClient, isCimdClientId } from './cimd.ts';
-import { CIMD_CACHE_MS } from './constants.ts';
+import { CIMD_CACHE_MS, MAX_UNUSED_DCR_CLIENTS } from './constants.ts';
 import { oauthError, oauthJson } from './http.ts';
 import { isAllowedRedirectUri } from './redirect.ts';
 import type { OauthStore, ResolvedClient } from './types.ts';
@@ -37,18 +37,24 @@ export async function registerOauthClient(store: OauthStore, request: Request): 
       : 'MCP client';
   const now = new Date().toISOString();
   const clientId = `mcp_${randomBytes(16).toString('base64url')}`;
-  store.orm
-    .insert(mcpOauthClients)
-    .values({
-      clientId,
-      clientName,
-      redirectUrisJson: JSON.stringify(redirectUris),
-      tokenEndpointAuthMethod: 'none',
-      registration: 'dcr',
-      createdAt: now,
-      updatedAt: now,
-    })
-    .run();
+  store.orm.transaction(
+    () => {
+      store.orm
+        .insert(mcpOauthClients)
+        .values({
+          clientId,
+          clientName,
+          redirectUrisJson: JSON.stringify(redirectUris),
+          tokenEndpointAuthMethod: 'none',
+          registration: 'dcr',
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+      dropOldestUnusedClients(store);
+    },
+    { behavior: 'immediate' },
+  );
   return oauthJson(
     {
       client_id: clientId,
@@ -82,7 +88,7 @@ export async function resolveOauthClient(store: OauthStore, clientId: string): P
     }
     let fetched: Awaited<ReturnType<typeof fetchCimdClient>>;
     try {
-      fetched = await fetchCimdClient(clientId, store.fetchClient, store.resolveCimdHost);
+      fetched = await fetchCimdClient(clientId, store.cimdTransport, store.allowProxySynthetic);
     } catch (error) {
       throw new AdminQueryError(
         'invalid_client',
@@ -130,6 +136,25 @@ export async function resolveOauthClient(store: OauthStore, clientId: string): P
     clientName: existing.clientName,
     redirectUris: parseRedirectUris(existing.redirectUrisJson),
   };
+}
+
+/**
+ * Anyone can register, and the rows share the bot's database. The newest
+ * registrations stay and older unused ones go, rather than refusing new ones at
+ * the ceiling: a refusal would let a few hundred requests lock every real client
+ * out. A client with a code or a grant, even a revoked one, is never dropped,
+ * because it keeps using the ID it was given.
+ */
+function dropOldestUnusedClients(store: OauthStore): void {
+  store.orm.run(sql`
+    DELETE FROM mcp_oauth_clients WHERE id IN (
+      SELECT client.id FROM mcp_oauth_clients AS client
+      WHERE client.registration = 'dcr'
+        AND NOT EXISTS (SELECT 1 FROM mcp_oauth_grants WHERE client_id = client.client_id)
+        AND NOT EXISTS (SELECT 1 FROM mcp_oauth_codes WHERE client_id = client.client_id)
+      ORDER BY client.id DESC
+      LIMIT -1 OFFSET ${MAX_UNUSED_DCR_CLIENTS}
+    )`);
 }
 
 function parseRedirectUris(raw: string): readonly string[] {

@@ -79,6 +79,13 @@ export function listOauthGrants(store: OauthStore): readonly OauthGrantItem[] {
 }
 
 export function revokeOauthGrant(store: OauthStore, id: bigint, now = new Date()): void {
+  if (!store.orm.transaction(() => endOauthGrant(store, id, now), { behavior: 'immediate' })) {
+    throw new AdminQueryError('not_found', 'OAuth grant does not exist', 404);
+  }
+}
+
+/** Ends a grant and all its tokens inside the caller's transaction; `false` when it was not live. */
+export function endOauthGrant(store: OauthStore, id: bigint, now: Date): boolean {
   const stamp = now.toISOString();
   const result = asRunResult(
     store.orm
@@ -88,11 +95,12 @@ export function revokeOauthGrant(store: OauthStore, id: bigint, now = new Date()
       .run(),
   );
   if (result.changes === 0) {
-    throw new AdminQueryError('not_found', 'OAuth grant does not exist', 404);
+    return false;
   }
   store.orm
     .update(mcpOauthTokens)
     .set({ revokedAt: stamp })
     .where(and(eq(mcpOauthTokens.grantId, id), isNull(mcpOauthTokens.revokedAt)))
     .run();
+  return true;
 }

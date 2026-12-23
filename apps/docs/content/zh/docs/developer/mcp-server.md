@@ -34,10 +34,10 @@ MCP OAuth 与 Passkey 共用同一道门槛：只有配置了 `admin.public_url`
 - 授权服务器元数据：`GET /.well-known/oauth-authorization-server`
 - 授权页：`GET /oauth/authorize`（管理员先登录面板，再选择与 API key 相同的四种模式之一）
 - 令牌：`POST /oauth/token`（授权码 + PKCE S256，以及刷新令牌轮换）
-- 动态注册：`POST /oauth/register`（给还不会 CIMD 的客户端）
+- 动态注册：`POST /oauth/register`（给还不会 CIMD 的客户端；从未获批的登记只保留最新 200 条）
 - 撤销：`POST /oauth/revoke`
 
-ChatGPT 等第三方应用用 CIMD（客户端 ID 是 HTTPS 元数据地址）或动态注册接入，回调必须是 HTTPS，或本机的 `http://localhost`。授权成功后访问令牌以 `pwa_` 开头，刷新令牌以 `pwr_` 开头。已授权的应用出现在 **API keys** 页，可以随时撤销。OAuth 凭据同样不能管理账号、Passkey、API key 或 OAuth 授权本身。
+ChatGPT 等第三方应用用 CIMD（客户端 ID 是 HTTPS 元数据地址）或动态注册接入，回调必须是 HTTPS，或本机的 `http://localhost`、`http://127.0.0.1`、`http://[::1]`。本机回调的端口可以任意，其余部分必须与客户端登记的一致。授权成功后访问令牌以 `pwa_` 开头，刷新令牌以 `pwr_` 开头。刷新令牌只能用一次；同一个刷新令牌被再次使用，或同一个授权码被兑换两次时，整个授权会被撤销，应用需要重新授权。已授权的应用出现在 **API keys** 页，可以随时撤销。OAuth 凭据同样不能管理账号、Passkey、API key 或 OAuth 授权本身。
 
 ## 传输与协议
 

@@ -34,10 +34,10 @@ After the domain is set and the process restarts, Surowan is both the resource s
 - Authorization-server metadata: `GET /.well-known/oauth-authorization-server`
 - Consent page: `GET /oauth/authorize` (the administrator signs in to the panel, then picks one of the same four modes as an API key)
 - Tokens: `POST /oauth/token` (authorization code + PKCE S256, plus refresh-token rotation)
-- Dynamic registration: `POST /oauth/register` (for clients that cannot use CIMD)
+- Dynamic registration: `POST /oauth/register` (for clients that cannot use CIMD; the 200 newest registrations that were never approved are kept)
 - Revocation: `POST /oauth/revoke`
 
-Apps such as ChatGPT connect with CIMD (the client ID is an HTTPS metadata URL) or dynamic registration. Redirect URIs must be HTTPS, or `http://localhost` for local clients. Access tokens start with `pwa_`; refresh tokens start with `pwr_`. Authorized apps appear on the **API keys** page and can be revoked at any time. An OAuth grant still cannot manage accounts, passkeys, API keys or OAuth grants.
+Apps such as ChatGPT connect with CIMD (the client ID is an HTTPS metadata URL) or dynamic registration. Redirect URIs must be HTTPS, or `http://localhost`, `http://127.0.0.1` or `http://[::1]` for local clients. A local redirect may use any port; everything else has to match what the client registered. Access tokens start with `pwa_`; refresh tokens start with `pwr_`. A refresh token works once: if one is used again, or an authorization code is exchanged twice, the whole authorization is revoked and the app has to be authorized again. Authorized apps appear on the **API keys** page and can be revoked at any time. An OAuth grant still cannot manage accounts, passkeys, API keys or OAuth grants.
 
 ## Transport and protocol
 

@@ -21,7 +21,8 @@ CREATE TABLE mcp_oauth_codes (
   mode TEXT NOT NULL CHECK (mode IN ('read', 'read_write', 'read_paid', 'all')),
   created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL,
-  consumed_at TEXT
+  consumed_at TEXT,
+  grant_id INTEGER REFERENCES mcp_oauth_grants(id) ON DELETE CASCADE
 ) STRICT;
 CREATE INDEX mcp_oauth_codes_expiry_idx ON mcp_oauth_codes(expires_at);
 

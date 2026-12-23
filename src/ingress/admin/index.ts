@@ -48,7 +48,10 @@ export class AdminServer {
     this.#oauth =
       admin.public_url === undefined
         ? undefined
-        : new McpOAuth(options.store.orm, admin.public_url, options.oauthFetch ?? fetch);
+        : new McpOAuth(options.store.orm, admin.public_url, {
+            allowProxySynthetic: config.web_fetch?.allow_proxy_synthetic_addresses === true,
+            ...(options.oauthCimdTransport === undefined ? {} : { cimdTransport: options.oauthCimdTransport }),
+          });
     this.#secrets = options.secrets;
     this.#routes = createAdminRoutes({
       options,

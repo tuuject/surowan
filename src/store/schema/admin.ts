@@ -109,6 +109,8 @@ export const mcpOauthCodes = sqliteTable(
     createdAt: text('created_at').notNull(),
     expiresAt: text('expires_at').notNull(),
     consumedAt: text('consumed_at'),
+    /** The grant this code was exchanged for, so a replayed code can revoke it. */
+    grantId: sqliteBigInt('grant_id').references(() => mcpOauthGrants.id, { onDelete: 'cascade' }),
   },
   (t) => [index('mcp_oauth_codes_expiry_idx').on(t.expiresAt)],
 );

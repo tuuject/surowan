@@ -1,6 +1,25 @@
-import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { CIMD_MAX_BYTES, CIMD_TIMEOUT_MS, type OauthFetch } from './constants.ts';
+import {
+  defaultResolveHostname,
+  type ResolveHostname,
+  resolveAllowedAddress,
+} from '../../../plugins/web-fetch/address.ts';
+import { defaultRequestResolved, readBody, type RequestResolved } from '../../../plugins/web-fetch/transport.ts';
+import { CIMD_MAX_BYTES, CIMD_TIMEOUT_MS } from './constants.ts';
+
+/**
+ * How a metadata document is reached. The address policy sits outside these
+ * hooks, so replacing them in a test never switches it off.
+ */
+export interface CimdTransport {
+  readonly resolveHostname: ResolveHostname;
+  readonly requestResolved: RequestResolved;
+}
+
+export const DEFAULT_CIMD_TRANSPORT: CimdTransport = {
+  resolveHostname: defaultResolveHostname,
+  requestResolved: defaultRequestResolved,
+};
 
 export interface CimdClient {
   readonly clientId: string;
@@ -17,37 +36,42 @@ export function isCimdClientId(clientId: string): boolean {
   }
 }
 
+/**
+ * Fetches the metadata document a client names as its ID. The URL is chosen by
+ * whoever built the authorization link, so this shares `web_fetch`'s transport:
+ * the name is resolved once, every answer has to be public, and the connection
+ * goes to that address instead of resolving again. Redirects are not followed
+ * and one deadline covers the lookup, the request and the body.
+ */
 export async function fetchCimdClient(
   clientId: string,
-  fetchImpl: OauthFetch,
-  resolveHost: boolean,
+  transport: CimdTransport,
+  allowProxySynthetic: boolean,
 ): Promise<CimdClient> {
   const url = new URL(clientId);
   if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.hash !== '') {
     throw new Error('Client ID metadata URL must be an HTTPS URL without credentials or a fragment');
   }
-  if (isIP(url.hostname) !== 0) {
+  if (isIP(url.hostname.replace(/^\[|\]$/g, '')) !== 0) {
     throw new Error('Client ID metadata URL must use a domain name');
   }
-  if (resolveHost) {
-    await assertPublicHost(url.hostname);
-  }
-  const response = await fetchImpl(clientId, {
-    method: 'GET',
-    redirect: 'error',
-    headers: { accept: 'application/json' },
-    signal: AbortSignal.timeout(CIMD_TIMEOUT_MS),
-  });
+  const signal = AbortSignal.timeout(CIMD_TIMEOUT_MS);
+  const address = await beforeAbort(
+    resolveAllowedAddress(url.hostname, transport.resolveHostname, { allowAll: false, allowProxySynthetic }),
+    signal,
+  );
+  const response = await transport.requestResolved(url, address, { accept: 'application/json' }, signal);
   if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
     throw new Error('Client ID metadata document could not be fetched');
   }
-  const buffer = Buffer.from(await response.arrayBuffer());
-  if (buffer.byteLength > CIMD_MAX_BYTES) {
+  const { bytes, truncated } = await readBody(response, CIMD_MAX_BYTES);
+  if (truncated) {
     throw new Error('Client ID metadata document is too large');
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(buffer.toString('utf8'));
+    parsed = JSON.parse(bytes.toString('utf8'));
   } catch {
     throw new Error('Client ID metadata document is not JSON');
   }
@@ -77,53 +101,14 @@ export function parseCimdDocument(clientId: string, value: unknown): CimdClient 
   return { clientId, clientName, redirectUris: redirectUris as string[] };
 }
 
-async function assertPublicHost(hostname: string): Promise<void> {
-  const results = await lookup(hostname, { all: true });
-  if (results.length === 0) {
-    throw new Error('Client ID metadata host did not resolve');
+/** A DNS lookup cannot be canceled, so the deadline stops waiting for it instead. */
+async function beforeAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  const { promise, reject } = Promise.withResolvers<never>();
+  const onAbort = (): void => reject(new Error('Client ID metadata host did not resolve in time'));
+  signal.addEventListener('abort', onAbort, { once: true });
+  try {
+    return await Promise.race([work, promise]);
+  } finally {
+    signal.removeEventListener('abort', onAbort);
   }
-  for (const result of results) {
-    if (!isPublicAddress(result.address)) {
-      throw new Error('Client ID metadata host resolved to a non-public address');
-    }
-  }
-}
-
-export function isPublicAddress(address: string): boolean {
-  const version = isIP(address);
-  if (version === 4) {
-    const parts = address.split('.').map((part) => Number(part));
-    const [a, b] = parts;
-    if (a === undefined || b === undefined) {
-      return false;
-    }
-    if (a === 0 || a === 10 || a === 127 || a >= 224) {
-      return false;
-    }
-    if (a === 169 && b === 254) {
-      return false;
-    }
-    if (a === 172 && b >= 16 && b <= 31) {
-      return false;
-    }
-    if (a === 192 && b === 168) {
-      return false;
-    }
-    if (a === 100 && b >= 64 && b <= 127) {
-      return false;
-    }
-    return true;
-  }
-  if (version === 6) {
-    const normalized = address.toLowerCase();
-    return !(
-      normalized === '::1' ||
-      normalized === '::' ||
-      normalized.startsWith('fc') ||
-      normalized.startsWith('fd') ||
-      normalized.startsWith('fe80:') ||
-      normalized.startsWith('::ffff:')
-    );
-  }
-  return false;
 }

@@ -2,8 +2,9 @@ import { adminPublicOrigin } from '../../../platform/config/semantics.ts';
 import type { Orm } from '../../../store/store.ts';
 import { json } from '../http.ts';
 import { consentOauthRequest, pendingOauthRequest } from './authorize.ts';
+import { type CimdTransport, DEFAULT_CIMD_TRANSPORT } from './cimd.ts';
 import { registerOauthClient } from './clients.ts';
-import { OAUTH_SCOPE_MCP, OAUTH_SCOPES_SUPPORTED, type OauthFetch } from './constants.ts';
+import { OAUTH_SCOPE_MCP, OAUTH_SCOPES_SUPPORTED } from './constants.ts';
 import { authenticateOauthAccessToken, listOauthGrants, revokeOauthGrant } from './grants.ts';
 import { oauthCorsPreflight, oauthJson } from './http.ts';
 import { canonicalResource, resourceMetadataUrl } from './resource.ts';
@@ -17,14 +18,18 @@ import type { AuthenticatedOauthGrant, OauthGrantItem, OauthPendingRequest, Oaut
 export class McpOAuth implements OauthStore {
   readonly origin: string;
   readonly orm: Orm;
-  readonly fetchClient: OauthFetch;
-  readonly resolveCimdHost: boolean;
+  readonly cimdTransport: CimdTransport;
+  readonly allowProxySynthetic: boolean;
 
-  constructor(orm: Orm, publicUrl: string, fetchImpl: OauthFetch = fetch, resolveCimdHost = fetchImpl === fetch) {
+  constructor(
+    orm: Orm,
+    publicUrl: string,
+    options: { readonly allowProxySynthetic: boolean; readonly cimdTransport?: CimdTransport },
+  ) {
     this.orm = orm;
     this.origin = adminPublicOrigin(publicUrl);
-    this.fetchClient = fetchImpl;
-    this.resolveCimdHost = resolveCimdHost;
+    this.allowProxySynthetic = options.allowProxySynthetic;
+    this.cimdTransport = options.cimdTransport ?? DEFAULT_CIMD_TRANSPORT;
   }
 
   wwwAuthenticate(): string {

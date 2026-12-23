@@ -1,6 +1,6 @@
 import type { Orm } from '../../../store/store.ts';
 import type { ApiKeyMode, ApiKeyPermissions } from '../api-keys.ts';
-import type { OauthFetch } from './constants.ts';
+import type { CimdTransport } from './cimd.ts';
 
 export interface AuthenticatedOauthGrant {
   readonly id: bigint;
@@ -38,8 +38,9 @@ export interface ResolvedClient {
 export interface OauthStore {
   readonly origin: string;
   readonly orm: Orm;
-  readonly fetchClient: OauthFetch;
-  readonly resolveCimdHost: boolean;
+  readonly cimdTransport: CimdTransport;
+  /** `web_fetch.allow_proxy_synthetic_addresses`: this host's DNS answers with fake-IP addresses. */
+  readonly allowProxySynthetic: boolean;
 }
 
 export const OAUTH_MODES: readonly ApiKeyMode[] = ['read', 'read_write', 'read_paid', 'all'];

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, lte } from 'drizzle-orm';
 import { mcpOauthClients, mcpOauthCodes, mcpOauthGrants, mcpOauthTokens } from '../../../store/schema/index.ts';
 import { AdminQueryError } from '../audit/shared.ts';
 import { hashToken } from '../auth.ts';
@@ -12,7 +12,7 @@ import {
   OAUTH_TOKEN_BYTES,
   REFRESH_TOKEN_TTL_MS,
 } from './constants.ts';
-import { revokeOauthGrant } from './grants.ts';
+import { endOauthGrant, revokeOauthGrant } from './grants.ts';
 import { oauthError, oauthJson } from './http.ts';
 import { isCodeVerifier, pkceMatches } from './pkce.ts';
 import { normalizeResource } from './resource.ts';
@@ -27,10 +27,10 @@ export async function handleOauthToken(store: OauthStore, request: Request): Pro
   }
   const grantType = form.get('grant_type');
   if (grantType === 'authorization_code') {
-    return exchangeOauthCode(store, form);
+    return store.orm.transaction(() => exchangeOauthCode(store, form), { behavior: 'immediate' });
   }
   if (grantType === 'refresh_token') {
-    return refreshOauthToken(store, form);
+    return store.orm.transaction(() => refreshOauthToken(store, form), { behavior: 'immediate' });
   }
   return oauthError('unsupported_grant_type', 'grant_type must be authorization_code or refresh_token');
 }
@@ -64,6 +64,12 @@ export async function handleOauthRevoke(store: OauthStore, request: Request): Pr
   return oauthJson({}, 200);
 }
 
+/**
+ * Runs inside one transaction with the grant and token inserts. A replayed code
+ * means two parties held it and nothing tells them apart, so the grant it
+ * produced ends too (RFC 6749 section 4.1.2). The verifier is checked first: a
+ * code alone, say from a proxy log, must not be enough to disconnect an app.
+ */
 function exchangeOauthCode(store: OauthStore, form: URLSearchParams): Response {
   const code = form.get('code') ?? '';
   const verifier = form.get('code_verifier') ?? '';
@@ -86,8 +92,6 @@ function exchangeOauthCode(store: OauthStore, form: URLSearchParams): Response {
     .get();
   if (
     row === undefined ||
-    row.consumedAt !== null ||
-    row.expiresAt <= now.toISOString() ||
     row.clientId !== clientId ||
     row.redirectUri !== redirectUri ||
     row.resource !== resource ||
@@ -95,7 +99,15 @@ function exchangeOauthCode(store: OauthStore, form: URLSearchParams): Response {
   ) {
     return oauthError('invalid_grant', 'Authorization code is invalid');
   }
-  store.orm.update(mcpOauthCodes).set({ consumedAt: now.toISOString() }).where(eq(mcpOauthCodes.id, row.id)).run();
+  if (row.consumedAt !== null) {
+    if (row.grantId !== null) {
+      endOauthGrant(store, row.grantId, now);
+    }
+    return oauthError('invalid_grant', 'Authorization code is invalid');
+  }
+  if (row.expiresAt <= now.toISOString()) {
+    return oauthError('invalid_grant', 'Authorization code is invalid');
+  }
   const client = store.orm.select().from(mcpOauthClients).where(eq(mcpOauthClients.clientId, clientId)).get();
   const grant = store.orm
     .insert(mcpOauthGrants)
@@ -111,11 +123,22 @@ function exchangeOauthCode(store: OauthStore, form: URLSearchParams): Response {
     .returning({ id: mcpOauthGrants.id })
     .get();
   if (grant === undefined) {
-    return oauthError('server_error', 'Could not persist the grant', 500);
+    throw new Error('Could not persist the OAuth grant');
   }
+  store.orm
+    .update(mcpOauthCodes)
+    .set({ consumedAt: now.toISOString(), grantId: grant.id })
+    .where(eq(mcpOauthCodes.id, row.id))
+    .run();
   return oauthJson(issueOauthTokens(store, grant.id, row.scope, now));
 }
 
+/**
+ * Rotates the pair inside one transaction. A refresh token that was already
+ * rotated means a copy is in use, and the server cannot tell which holder is the
+ * app, so the whole grant ends and the administrator authorizes again (RFC 9700
+ * section 4.14.2).
+ */
 function refreshOauthToken(store: OauthStore, form: URLSearchParams): Response {
   const refresh = form.get('refresh_token') ?? '';
   const clientId = form.get('client_id') ?? '';
@@ -144,11 +167,14 @@ function refreshOauthToken(store: OauthStore, form: URLSearchParams): Response {
     .get();
   if (
     row === undefined ||
-    row.tokenRevokedAt !== null ||
     row.grantRevokedAt !== null ||
     row.expiresAt <= now.toISOString() ||
     row.clientId !== clientId
   ) {
+    return oauthError('invalid_grant', 'Refresh token is invalid');
+  }
+  if (row.tokenRevokedAt !== null) {
+    endOauthGrant(store, row.grantId, now);
     return oauthError('invalid_grant', 'Refresh token is invalid');
   }
   const stamp = now.toISOString();
@@ -161,6 +187,8 @@ function refreshOauthToken(store: OauthStore, form: URLSearchParams): Response {
 }
 
 function issueOauthTokens(store: OauthStore, grantId: bigint, scope: string, now: Date): Record<string, unknown> {
+  // Rotated refresh tokens stay until they expire: reuse detection needs them.
+  store.orm.delete(mcpOauthTokens).where(lte(mcpOauthTokens.expiresAt, now.toISOString())).run();
   const access = `${OAUTH_ACCESS_PREFIX}${randomBytes(OAUTH_TOKEN_BYTES).toString('base64url')}`;
   store.orm
     .insert(mcpOauthTokens)
