@@ -328,6 +328,25 @@ stays open, such as `sleep infinity | pnpm run admin:dev:mock`: the fixture
 shuts down on end of input and deletes its temporary directory, which then
 fails boot with `ENOENT … config.jsonc`.
 
+## Local Admin UI acceptance captures
+
+`ui-capture.mjs` photographs a running panel origin (built SPA and the E2E
+fixture on one port). Scenes live in `ui-capture-scenes.mjs`. Start the
+fixture with a domain origin so Passkeys and MCP OAuth are on:
+
+```sh
+pnpm --filter surowan-admin-next run build
+E2E_PASSKEYS=1 node apps/admin-next/e2e/server.ts
+# Then, from apps/admin-next, with the printed localhost origin:
+node docs-screenshots/ui-capture.mjs before http://localhost:PORT [out]
+node docs-screenshots/ui-capture.mjs after  http://localhost:PORT [out]
+node docs-screenshots/ui-capture.mjs compare [out]
+node docs-screenshots/ui-capture.mjs record http://localhost:PORT [out]
+```
+
+Default output is `surowan-ui-capture` in the system temp directory. Files are
+`<phase>/<scene>.<desktop|mobile>.<light|dark>.png`.
+
 ## Local Prompts page comparisons
 
 `prompts-qa.mjs` photographs `/prompts` against the mock server, light and
