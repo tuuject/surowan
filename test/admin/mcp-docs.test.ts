@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, test } from 'vitest';
@@ -7,7 +7,7 @@ import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { docsIndex, loadDocsCatalog } from '../../src/ingress/admin/mcp/docs/index.ts';
 import { docsRead } from '../../src/ingress/admin/mcp/docs/read.ts';
 import { docsSearch } from '../../src/ingress/admin/mcp/docs/search.ts';
-import { loadSkillCatalog, SKILL_ROOT } from '../../src/ingress/admin/mcp/skills.ts';
+import { EMPTY_SKILL_CATALOG, loadSkillCatalog, SKILL_ROOT } from '../../src/ingress/admin/mcp/skills.ts';
 import { TOOL_CATALOG, type ToolContext } from '../../src/ingress/admin/mcp/tools.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
@@ -249,10 +249,8 @@ test('missing manuals still expose the MCP skill documents', async () => {
 
 test('MCP docs tools are read-only, need no Admin API, and work over tools/call', async () => {
   const manualRoot = await packedManualRoot();
-  const catalog = await loadDocsCatalog({
-    skillCatalog: await loadSkillCatalog(SKILL_ROOT),
-    manualRoot,
-  });
+  const skillCatalog = await loadSkillCatalog(SKILL_ROOT);
+  const catalog = await loadDocsCatalog({ skillCatalog, manualRoot });
   let adminCalls = 0;
   const context: ToolContext = {
     permissions: { read_all: true, write_all: false, execute_paid_operations: false },
@@ -260,6 +258,7 @@ test('MCP docs tools are read-only, need no Admin API, and work over tools/call'
     token: 'unused',
     signal: new AbortController().signal,
     docs: async () => catalog,
+    skill: async () => skillCatalog,
     callAdmin: async () => {
       adminCalls += 1;
       throw new Error('docs tools must not call the Admin API');
@@ -274,6 +273,15 @@ test('MCP docs tools are read-only, need no Admin API, and work over tools/call'
   });
   const read = await TOOL_CATALOG.call('surowan_docs_read', { id: 'mcp/tools' }, context);
   expect(String(read.structuredContent?.text ?? '')).toContain('surowan_docs_read');
+  const skill = await TOOL_CATALOG.call('surowan_skill_read', {}, context);
+  expect(skill.isError).toBeUndefined();
+  expect(skill.content).toEqual([{ type: 'text', text: catalog.documents.get('mcp/skill')?.text }]);
+  const unavailable = await TOOL_CATALOG.call(
+    'surowan_skill_read',
+    {},
+    { ...context, skill: async () => EMPTY_SKILL_CATALOG },
+  );
+  expect(unavailable).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('unavailable') }] });
   const denied = await TOOL_CATALOG.call('surowan_docs_read', { id: '../secret.md' }, context);
   expect(denied.isError).toBe(true);
   const preview = await TOOL_CATALOG.call('surowan_docs_search', { query: 'x', dry_run: true }, context);
@@ -289,7 +297,7 @@ test('MCP docs tools are read-only, need no Admin API, and work over tools/call'
     const auth = bearer((await createModeKey(server, cookie, 'read')).key);
     const listed = await readJson(await server.handle(modern('tools/list', {}, 1, auth)));
     expect(listed.result.tools.map((tool: { name: string }) => tool.name)).toEqual(
-      expect.arrayContaining(['surowan_docs_index', 'surowan_docs_search', 'surowan_docs_read']),
+      expect.arrayContaining(['surowan_skill_read', 'surowan_docs_index', 'surowan_docs_search', 'surowan_docs_read']),
     );
     const discovered = await readJson(await server.handle(modern('server/discover', {}, 2, auth)));
     expect(discovered.result.instructions).toContain('surowan_docs_search');
@@ -302,6 +310,47 @@ test('MCP docs tools are read-only, need no Admin API, and work over tools/call'
     );
     expect(missing.result.isError).toBe(true);
     expect(missing.result.content[0].text).toContain('Unknown document id');
+  } finally {
+    store.close();
+  }
+});
+
+test('a read-only client gets the exact guide through tools alone, even with a broken manual', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'surowan-guide-'));
+  directories.push(root);
+  const manualRoot = join(root, 'manual');
+  await writeFile(manualRoot, 'not a directory');
+  const { store, server } = await docsServer(manualRoot);
+  try {
+    const name = 'surowan_skill_read';
+    const cookie = await setupAdmin(store, server);
+    const auth = bearer((await createModeKey(server, cookie, 'read')).key);
+    expect((await server.handle(modern('tools/call', { name }))).status).toBe(401);
+    const discovery = await readJson(await server.handle(modern('server/discover', {}, 1, auth)));
+    expect(discovery.result.instructions).toMatch(/call surowan_skill_read.*\nThen call surowan_key_show/);
+    expect(discovery.result.instructions).toContain(
+      "Do not use your client's built-in Skill reader or local filesystem tools",
+    );
+    const listed = await readJson(await server.handle(modern('tools/list', {}, 2, auth)));
+    expect(listed.result.tools.filter((tool: { name: string }) => tool.name === name)).toEqual([
+      expect.objectContaining({
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      }),
+    ]);
+    const expected = await readFile(join(SKILL_ROOT, 'SKILL.md'), 'utf8');
+    const guide = await readJson(await server.handle(modern('tools/call', { name, arguments: {} }, 3, auth)));
+    expect(guide.result.isError).toBeUndefined();
+    expect(guide.result.content).toEqual([{ type: 'text', text: expected }]);
+    for (const args of [{ path: '../config.jsonc' }, { uri: 'file:///tmp/other.md' }, { id: 'mcp/tools' }]) {
+      const invalid = await readJson(await server.handle(modern('tools/call', { name, arguments: args }, 4, auth)));
+      expect(invalid.result.isError).toBe(true);
+    }
+    // The optional Resource publishes the same file; the tool did not need a resource lookup first.
+    const resource = await readJson(
+      await server.handle(modern('resources/read', { uri: 'skill://surowan-mcp/SKILL.md' }, 5, auth)),
+    );
+    expect(resource.result.contents[0].text).toBe(expected);
   } finally {
     store.close();
   }

@@ -20,7 +20,7 @@ You do not have to look up package names or flags yourself. Paste this to your l
 ```text
 Please set up the Surowan CLI and agent skills on this machine:
 1. Check that Node.js is >= 24, then install @tuuject/surowan-utils globally (`npm install -g @tuuject/surowan-utils`).
-2. Install the CLI skill with `npx skills add tuuject/surowan --skill surowan-utils` (and add `--skill surowan-mcp` too if this agent uses MCP).
+2. Install the CLI skill with `npx skills add tuuject/surowan --skill surowan-utils`. MCP does not require a local skill.
 3. Run `surowan-utils auth init --json` to initialize the local client signing key.
 4. Connect to my panel at <https://panel.example.com> (if you can SSH into <user@vps>, use one-time SSH pairing to mint a `read_write` pairing code on the server and claim it; otherwise walk me through creating an API key in the panel and saving it via `--api-key-stdin` without pasting the plaintext key into chat).
 5. Verify with `surowan-utils doctor --json` and report the active permission mode.
@@ -143,16 +143,15 @@ Authorization: Bearer pwk_<your API key>
 ```
 
 - **Bearer API keys, and MCP OAuth access tokens after `admin.public_url` is set.** A paired client's signature is not accepted on this entry.
-- Tool names are `surowan_<panel command>` and map one-to-one onto `/api` endpoints; permissions come from the credential's mode, and an insufficient mode returns an error the agent must report rather than work around.
-- Calling `surowan_key_show` reads back the current credential's `mode` and its three permissions, which is a good first step for every task.
-- When the product or MCP workflow is unfamiliar, use `surowan_docs_index`, `surowan_docs_search` and `surowan_docs_read` to read the documents packed with this version; clients that cannot read skill URIs can use the same tools.
-- The server still publishes a `surowan-mcp` skill under `skill://surowan-mcp/`, so clients supporting MCP with Skills can read it without installing anything.
+- First call `surowan_skill_read` with no arguments to get the full operating guide. Use this server's tool, not the client's skill reader or a local file. MCP Resources are optional.
+- Then call `surowan_key_show` to check the current credential's `mode` and three permissions. Administration tools map to `/api` endpoints. If a grant is missing, the agent must report it rather than work around it.
+- When the product or MCP workflow is unfamiliar, use `surowan_docs_index`, `surowan_docs_search` and `surowan_docs_read` to read other documents packed with this version.
 
 The full tool surface, protocol versions and error conventions are in [MCP server](../developer/mcp-server.md).
 
 ## Install the agent skills
 
-The repository's `skills/` directory holds the skills for external coding agents. They are unrelated to the System Skills the bot reads itself, and they are not shipped in the npm package:
+The repository's `skills/` directory holds the skills for external coding agents, separate from the bot's System Skills. The server already bundles `surowan-mcp` in the npm package and Docker image. To install a local copy in an agent as well:
 
 ```bash
 npx skills add tuuject/surowan --skill surowan-utils
@@ -212,7 +211,7 @@ do not change any configuration.
 
 The Markdown exported from **Reviews** is written for exactly this hand-off: it carries full instructions, every comment, the event excerpts and a structured JSON block at the end. Given that file, an agent with the skill installed should:
 
-1. run a read-only connectivity check (`surowan-utils doctor --json`, or `surowan_key_show` over MCP) and report the key's mode;
+1. run a read-only connectivity check (`surowan-utils doctor --json`, or `surowan_skill_read` followed by `surowan_key_show` over MCP) and report the key's mode;
 2. fetch the audit record and the currently effective prompts for the listed invocations;
 3. return a cause, the evidence (invocation ID and event) and a change per comment, and wait for your approval before writing;
 4. for the *Developer feedback* purpose, explicitly not touch the running configuration and only produce a defect report.

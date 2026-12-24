@@ -141,7 +141,7 @@ test('every MCP tool renders with the route the server pairs it with', () => {
   // the server's own catalog entries.
   expect(TOOL_CATALOG.tools.length).toBeGreaterThan(TOOL_CATALOG.entries.length);
   expect(TOOL_CATALOG.tools.map((tool) => tool.name)).toEqual(
-    expect.arrayContaining(['surowan_docs_index', 'surowan_docs_search', 'surowan_docs_read']),
+    expect.arrayContaining(['surowan_skill_read', 'surowan_docs_index', 'surowan_docs_search', 'surowan_docs_read']),
   );
   const byPath = new Map(mcpCatalogRows().map((row) => [row.tool, row.spec.command]));
   expect(byPath.get('surowan_telegram_token')).toBe('telegram token');
@@ -168,7 +168,7 @@ test('the MCP catalog is the real tool catalog, with the account routes excluded
     for (const { tool } of rows) {
       expect(page.includes(`| \`${tool}\``), `${lang}: ${tool}`).toBe(true);
     }
-    for (const tool of ['surowan_docs_index', 'surowan_docs_search', 'surowan_docs_read']) {
+    for (const tool of ['surowan_skill_read', 'surowan_docs_index', 'surowan_docs_search', 'surowan_docs_read']) {
       expect(page.includes(`| \`${tool}\``), `${lang}: ${tool}`).toBe(true);
     }
   }

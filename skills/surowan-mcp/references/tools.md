@@ -1,6 +1,6 @@
 # 工具索引
 
-工具名由 Admin Panel 命令生成：`surowan_<command>`，空格与连字符变为下划线。每个工具的参数包含路径参数、查询参数、可选的 `body` 对象、需要时的 `if_match`，以及破坏性/计费操作的 `confirm`。`dry_run` 可预览请求。
+管理工具名由 Admin Panel 命令生成：`surowan_<command>`，空格与连字符变为下划线。管理工具的参数包含路径参数、查询参数、可选的 `body` 对象、需要时的 `if_match`，以及破坏性/计费操作的 `confirm`。`dry_run` 可预览请求。
 
 ## Invocation 与审计
 
@@ -30,6 +30,7 @@
 | `surowan_models_list` | read | active 文本模型 |
 | `surowan_key_show` | read | 当前 key 的权限 |
 | `surowan_version_show` | read | 运行中的版本号与 Channel |
+| `surowan_skill_read` | read | 不带参数，读取当前服务端的完整操作指南（Markdown） |
 | `surowan_docs_index` | read | 按分类浏览当前版本的公开文档目录（不含正文） |
 | `surowan_docs_search` | read | 按关键词搜索文档标题、章节与正文 |
 | `surowan_docs_read` | read | 按文档 ID 读取正文，支持章节与分页 |

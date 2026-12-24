@@ -105,8 +105,8 @@ export const textZh: CatalogText = {
     title: 'MCP 工具目录',
     description: '反向 MCP Server 当前暴露的全部工具，按工具名、接口、权限与确认要求列出。',
     intro: [
-      '本页由当前提交的反向 MCP Server 工具目录自动生成：业务工具名由服务端从同一张 Admin 接口表派生，超过 64 字符会截断，重名会加序号后缀。另有三个不对应 `/api` 路由的只读文档工具，见文末。',
-      '账号、凭据、API key 与 Keychain 整类排除，`/api` 与 `/mcp` 都不提供对应工具。每个工具都接受 `dry_run`，此外只加自己那条路由需要的参数：有请求体就有 `body`，要并发版本就有 `if_match`，破坏性或计费操作才有 `confirm`，再加上该路由的路径段与查询参数。工具的 Schema 设了 `additionalProperties: false`，没声明的参数会被拒绝而不是被忽略。协议、鉴权与资源见 [MCP Server](mcp-server.md)。',
+      '本页由当前提交的反向 MCP Server 工具目录自动生成：业务工具名由服务端从同一张 Admin 接口表派生，超过 64 字符会截断，重名会加序号后缀。不对应 `/api` 路由的只读文档工具见文末。',
+      '账号、凭据、API key 与 Keychain 整类排除，`/api` 与 `/mcp` 都不提供对应工具。每个业务工具都接受 `dry_run`，此外只加自己那条路由需要的参数：有请求体就有 `body`，要并发版本就有 `if_match`，破坏性或计费操作才有 `confirm`，再加上该路由的路径段与查询参数。工具的 Schema 设了 `additionalProperties: false`，没声明的参数会被拒绝而不是被忽略。协议、鉴权与资源见 [MCP Server](mcp-server.md)。',
     ],
   },
   cli: {

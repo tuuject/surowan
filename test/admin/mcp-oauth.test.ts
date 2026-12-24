@@ -105,28 +105,34 @@ test('CIMD authorization code with PKCE issues a token that can call MCP', async
   expect(tokens.access_token).toMatch(/^pwa_/);
   expect(tokens.refresh_token).toMatch(/^pwr_/);
 
-  const ping = await server.handle(
-    new Request('http://127.0.0.1:8899/mcp', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${tokens.access_token}`,
-        'content-type': 'application/json',
-        'mcp-protocol-version': '2026-07-28',
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: {
-          name: 'surowan_key_show',
-          arguments: {},
-          _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' },
+  const call = (name: string) =>
+    server.handle(
+      new Request('http://127.0.0.1:8899/mcp', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${tokens.access_token}`,
+          'content-type': 'application/json',
+          'mcp-protocol-version': '2026-07-28',
         },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: {
+            name,
+            arguments: {},
+            _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' },
+          },
+        }),
       }),
-    }),
-  );
-  expect(ping.status).toBe(200);
-  expect(await ping.json()).toMatchObject({
+    );
+  const guide = await call('surowan_skill_read');
+  expect(await guide.json()).toMatchObject({
+    result: { content: [{ type: 'text', text: expect.stringContaining('surowan_key_show') }] },
+  });
+  const key = await call('surowan_key_show');
+  expect(key.status).toBe(200);
+  expect(await key.json()).toMatchObject({
     result: { structuredContent: { mode: 'read', kind: 'oauth' } },
   });
 
