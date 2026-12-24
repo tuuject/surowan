@@ -17,6 +17,7 @@ import {
   allowlistChat,
   type BotCommandConfigDeps,
   CommandConfigFailure,
+  setMemberIgnored,
   setSelfIgnored,
   switchChatEffort,
   switchChatModel,
@@ -26,9 +27,20 @@ import { commandMessages } from './messages/index.ts';
 import { type BotCommandSessionDeps, cutTopic, pauseChat, rebuildContext, resumeChat } from './session.ts';
 import { type BotCommandStatusDeps, chatStatus } from './status.ts';
 
+/** The member an administrator's command acts on, as far as the host edge could tell. */
+export type CommandTarget =
+  /** `label` is how the host's reply shows the member; `null` when only the id is known. */
+  | { readonly kind: 'user'; readonly id: bigint; readonly label: string | null }
+  /** A username without its `@`, on a host that does not say whose it is. */
+  | { readonly kind: 'username'; readonly username: string }
+  /** The bot itself, which has no ignore state. */
+  | { readonly kind: 'self' };
+
 export interface ParsedCommand {
   readonly name: ControlCommandName;
   readonly argument?: string;
+  /** Set for `MEMBER_TARGET_COMMANDS`; absent when the command names no member the edge can read. */
+  readonly target?: CommandTarget;
   /**
    * The message number `cut_topic` cuts at. Telegram passes the command message
    * itself; a host whose commands are not messages passes the latest number it
@@ -167,6 +179,9 @@ export class BotCommandService {
       case 'ignoreme':
       case 'unignoreme':
         return await this.#setSelfIgnored(chat, sender, command.name === 'ignoreme');
+      case 'ignorethem':
+      case 'unignorethem':
+        return await setMemberIgnored(this.#configDeps(), chat, command.name, command.target);
       case 'help':
         return this.#help(chat, sender, language);
     }

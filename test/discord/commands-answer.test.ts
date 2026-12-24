@@ -66,6 +66,8 @@ describe('how a command is answered', () => {
       whoami: 'caller',
       ignoreme: 'caller',
       unignoreme: 'caller',
+      ignorethem: 'public',
+      unignorethem: 'public',
     });
     for (const entry of discordCommands) {
       const user = entry.tier === 'admin' ? ADMIN : BOB;

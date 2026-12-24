@@ -96,7 +96,7 @@ The index above was written around Telegram. This conversation runs on Discord, 
 
 - Each configured channel is one Chat. Threads, forum posts and direct messages are not served, and a Discord Chat has no Topics.
 - Settings live under \`discord.*\` (token, \`admins\` as user ID strings, \`chats\`, \`bucket_window_seconds\`, \`bucket_max_seconds\`, \`bucket_bump_seconds\`, \`participation\`), not \`telegram.*\`.
-- Bot commands are slash commands. \`discord.admins\` may run \`/pause\`, \`/resume\`, \`/model\`, \`/effort\`, \`/cut_topic\` and \`/rebuild_context\`; \`/whoami\`, \`/ignoreme\`, \`/unignoreme\`, \`/help\` and \`/status\` are for everyone. There is no \`/ask\` and no \`/allowlist\`. Answers that concern only the caller are visible only to them.
+- Bot commands are slash commands. \`discord.admins\` may run \`/pause\`, \`/resume\`, \`/model\`, \`/effort\`, \`/cut_topic\`, \`/rebuild_context\`, \`/ignorethem\` and \`/unignorethem\` (the last two take a required member); \`/whoami\`, \`/ignoreme\`, \`/unignoreme\`, \`/help\` and \`/status\` are for everyone. There is no \`/ask\` and no \`/allowlist\`. Answers that concern only the caller are visible only to them.
 - \`at_only\` takes the place of \`ask_only\`: only a message that mentions the bot (a reply that pings it counts) opens a batch, with a zero-second window and no attention window; other messages are still stored as history. \`@everyone\` and role mentions do not count.
 - Replies go out as written: there is no Markdown mode to choose, a message is at most 2000 characters, and a file is at most 20 MiB (a picture sent as \`kind:"image"\` is reduced to fit instead of refused). There are no stickers, and Discord has its own daily budget.
 - The entry gate (\`decision_gate\`) and proactive replies are not available on Discord.`,
@@ -106,7 +106,7 @@ The index above was written around Telegram. This conversation runs on Discord, 
 
 - 每个已配置频道就是一个 Chat。频道子区、论坛帖子和私信都不服务，Discord 的 Chat 也没有 Topic。
 - 设置位于 \`discord.*\`（token、以用户 ID 字符串表示的 \`admins\`、\`chats\`、\`bucket_window_seconds\`、\`bucket_max_seconds\`、\`bucket_bump_seconds\`、\`participation\`），不是 \`telegram.*\`。
-- Bot 命令是斜杠命令。\`discord.admins\` 可以执行 \`/pause\`、\`/resume\`、\`/model\`、\`/effort\`、\`/cut_topic\` 和 \`/rebuild_context\`；\`/whoami\`、\`/ignoreme\`、\`/unignoreme\`、\`/help\` 和 \`/status\` 所有人可用。没有 \`/ask\` 和 \`/allowlist\`。只与调用者有关的回复只有本人可见。
+- Bot 命令是斜杠命令。\`discord.admins\` 可以执行 \`/pause\`、\`/resume\`、\`/model\`、\`/effort\`、\`/cut_topic\`、\`/rebuild_context\`、\`/ignorethem\` 和 \`/unignorethem\`（后两条必须指定成员）；\`/whoami\`、\`/ignoreme\`、\`/unignoreme\`、\`/help\` 和 \`/status\` 所有人可用。没有 \`/ask\` 和 \`/allowlist\`。只与调用者有关的回复只有本人可见。
 - \`at_only\` 取代 \`ask_only\`：只有提及 Bot 的消息（会 ping 到它的回复也算）才会开启批次，窗口为零秒且没有注意力窗口；其余消息仍作为历史保存。\`@everyone\` 和身份组提及不算。
 - 回复按原文发送：没有可选的 Markdown 模式，单条消息最多 2000 字符，单个文件最多 20 MiB（以 \`kind:"image"\` 发送的图片会压缩到合适大小而不是被拒绝）。没有贴纸，Discord 有自己的每日预算。
 - 入场闸门（\`decision_gate\`）和主动回复在 Discord 上不可用。`,

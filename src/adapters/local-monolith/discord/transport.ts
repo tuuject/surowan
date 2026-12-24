@@ -67,13 +67,13 @@ export interface DiscordUploadFile {
   readonly contentType?: string;
 }
 
-/** One option of a slash command; every command option here is an optional string. */
+/** One option of a slash command: an optional string, or a member who must be named. */
 export interface DiscordCommandOption {
-  /** 3: a string. */
-  readonly type: 3;
+  /** 3: a string; 6: a user, picked from the channel or given by id. */
+  readonly type: 3 | 6;
   readonly name: string;
   readonly description: string;
-  readonly required: false;
+  readonly required: boolean;
 }
 
 /** One slash command as it is registered with Discord. */

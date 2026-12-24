@@ -56,7 +56,7 @@ description: 缺省与 null、全局到 Chat 的继承、文件与运行快照�
 
 1. 面板「设置」页的「应用配置文件」按钮（对应 `POST /api/config/apply`）。
 2. 面板里任何写配置的保存操作：Providers、Models、Prompts、Chats、Harness tuning、Telegram 设置等页面都是「先写文件，再应用」，只写数据库的设置（记忆、辞典、闹钟等）与配置无关。
-3. Bot 命令：`/model`、`/effort`、`/ignoreme`、`/unignoreme` 与 Telegram 的 `/allowlist` 写入文件后同样会应用一次（Discord 上是同名的 slash 命令，写进 `discord.chats[]`）。
+3. Bot 命令：`/model`、`/effort`、`/ignoreme`、`/unignoreme`、`/ignorethem`、`/unignorethem` 与 Telegram 的 `/allowlist` 写入文件后同样会应用一次（Discord 上是同名的 slash 命令，写进 `discord.chats[]`）。
 
 启动时读一次文件，`serve` 之后不会再看磁盘。所以「保存成功」与「已生效」是两件事，面板用生效哈希与文件哈希区分它们。
 

@@ -47,6 +47,12 @@ export interface StringOption {
   readonly value: string;
 }
 
+/** A member picked for a user option, by the name the command registered. */
+export interface UserOption {
+  readonly name: string;
+  readonly userId: string;
+}
+
 /** The channel an interaction came from and what Discord says it is. */
 export interface InteractionChannel {
   readonly id: string;
@@ -72,6 +78,8 @@ export interface ParsedCommandInteraction {
   readonly member: InteractionMember | null;
   /** Every string option that is shaped like one. */
   readonly stringOptions: readonly StringOption[];
+  /** Every user option that names an id the store can hold. */
+  readonly userOptions: readonly UserOption[];
 }
 
 export type ParsedInteraction =
@@ -80,6 +88,7 @@ export type ParsedInteraction =
 
 const CHAT_INPUT_COMMAND = 1;
 const STRING_OPTION = 3;
+const USER_OPTION = 6;
 
 function fitsStore(id: string): boolean {
   return BigInt(id) <= MAX_SQLITE_ROW_ID;
@@ -135,10 +144,18 @@ export function parseInteraction(raw: unknown): ParsedInteraction {
         }
       : null;
   const stringOptions: StringOption[] = [];
+  const userOptions: UserOption[] = [];
   const options = Array.isArray(rawOptions) ? (rawOptions as unknown[]) : [];
   for (const option of options) {
-    if (optionValidator.Check(option) && option.type === STRING_OPTION && typeof option.value === 'string') {
+    if (!optionValidator.Check(option)) {
+      continue;
+    }
+    if (option.type === STRING_OPTION && typeof option.value === 'string') {
       stringOptions.push({ name: option.name, value: option.value });
+    }
+    const userId = option.type === USER_OPTION ? storeId(option.value) : undefined;
+    if (userId !== undefined) {
+      userOptions.push({ name: option.name, userId });
     }
   }
   return {
@@ -150,6 +167,7 @@ export function parseInteraction(raw: unknown): ParsedInteraction {
       channel,
       member,
       stringOptions,
+      userOptions,
     },
   };
 }

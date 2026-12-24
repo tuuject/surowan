@@ -26,8 +26,14 @@ import {
   botCommandEntry,
   type ControlCommandName,
   isControlCommandName,
+  MEMBER_TARGET_COMMANDS,
 } from '../../orchestration/bot-commands/catalog.ts';
-import type { BotCommandService, CommandSender, ParsedCommand } from '../../orchestration/bot-commands/index.ts';
+import type {
+  BotCommandService,
+  CommandSender,
+  CommandTarget,
+  ParsedCommand,
+} from '../../orchestration/bot-commands/index.ts';
 import { commandMessages } from '../../orchestration/bot-commands/messages/index.ts';
 import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE, resolveChatLanguage } from '../../platform/chat-language.ts';
 import { resolveChatConfig } from '../../platform/config/index.ts';
@@ -36,15 +42,22 @@ import { latestDiscordMessageNo, recordDiscordChatGuild } from '../../store/disc
 import { chats } from '../../store/schema/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { DISCORD_INGESTION_HOST_KIND, isConversationChannelType, upsertDiscordChat } from './chat.ts';
-import { type InteractionMember, parseInteraction } from './interaction.ts';
+import { type InteractionMember, parseInteraction, type UserOption } from './interaction.ts';
 import { displayNameOf } from './messages.ts';
 
 /**
  * The commands whose trailing text is an argument, and the one optional string
- * option that carries it. Every other command takes none.
+ * option that carries it.
  */
 export const DISCORD_COMMAND_ARGUMENT_OPTION = 'value';
 export const DISCORD_ARGUMENT_COMMANDS: ReadonlySet<ControlCommandName> = new Set(['model', 'effort']);
+
+/**
+ * The user option of `MEMBER_TARGET_COMMANDS`. It is registered as required: a
+ * slash command is not a message and cannot reply to one, so the option is the
+ * only way to say whom the command is about.
+ */
+export const DISCORD_MEMBER_OPTION = 'member';
 
 /** A command that passed screening: what to acknowledge it with, and what `admit` has yet to confirm. */
 export interface RunnableCommand {
@@ -74,15 +87,18 @@ export class DiscordCommandEdge {
   readonly #store: BusinessStore;
   readonly #configStore: RuntimeConfigurationStore;
   readonly #commands: Pick<BotCommandService, 'refusal'>;
+  readonly #botId: string;
 
   constructor(
     store: BusinessStore,
     configStore: RuntimeConfigurationStore,
     commands: Pick<BotCommandService, 'refusal'>,
+    botId: string,
   ) {
     this.#store = store;
     this.#configStore = configStore;
     this.#commands = commands;
+    this.#botId = botId;
   }
 
   /**
@@ -123,9 +139,11 @@ export class DiscordCommandEdge {
     }
     const entry = botCommandEntry(name);
     const argument = argumentOf(interaction.stringOptions, name);
+    const target = targetOf(interaction.userOptions, name, this.#botId);
     const command: ParsedCommand = {
       name,
       ...(argument === undefined ? {} : { argument }),
+      ...(target === undefined ? {} : { target }),
       // A command is not a message and has no number of its own: `/cut_topic`
       // cuts at the latest one the channel has handed out (none yet when the
       // channel has never been written to).
@@ -254,4 +272,20 @@ function argumentOf(
   const option = options.find((candidate) => candidate.name === DISCORD_COMMAND_ARGUMENT_OPTION);
   const value = option?.value.trim();
   return value === undefined || value.length === 0 ? undefined : value;
+}
+
+/**
+ * The member `/ignorethem` and `/unignorethem` name. Discord renders `<@id>` as
+ * the member's current name, and the mention lock of a command answer keeps it
+ * from pinging them.
+ */
+function targetOf(options: readonly UserOption[], name: ControlCommandName, botId: string): CommandTarget | undefined {
+  if (!MEMBER_TARGET_COMMANDS.has(name)) {
+    return undefined;
+  }
+  const userId = options.find((candidate) => candidate.name === DISCORD_MEMBER_OPTION)?.userId;
+  if (userId === undefined) {
+    return undefined;
+  }
+  return userId === botId ? { kind: 'self' } : { kind: 'user', id: BigInt(userId), label: `<@${userId}>` };
 }

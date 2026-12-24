@@ -7,16 +7,19 @@
  */
 
 import type { Api } from 'grammy';
-import type { Message } from 'grammy/types';
+import type { Message, User } from 'grammy/types';
 import {
   type ControlCommandName,
   commandListing,
   commandsFor,
   isControlCommandName,
+  MEMBER_TARGET_COMMANDS,
 } from '../../orchestration/bot-commands/catalog.ts';
-import type { CommandSender, ParsedCommand } from '../../orchestration/bot-commands/index.ts';
+import type { CommandSender, CommandTarget, ParsedCommand } from '../../orchestration/bot-commands/index.ts';
 import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE } from '../../platform/chat-language.ts';
+import { MAX_TELEGRAM_USER_ID } from '../../platform/host-profile.ts';
 import { botCommandToken } from '../../platform/telegram-markdown/cues.ts';
+import { userName } from './messages.ts';
 
 /**
  * The Conversation a Telegram message belongs to, as a thread id.
@@ -133,9 +136,59 @@ export async function clearChatBotCommands(
   await api.deleteMyCommands({ scope: { type: 'chat', chat_id: chatId } }, signal as unknown as CommandDeletionSignal);
 }
 
-// Telegram command tokens are case-insensitive and may carry an explicit
-// bot mention (`/pause@SurowanBot`); the mention must match this bot.
-export function parseBotCommand(message: Message, botUsername: string | null): ParsedCommand | null {
+function userTarget(user: User): CommandTarget {
+  return { kind: 'user', id: BigInt(user.id), label: userName(user) };
+}
+
+/**
+ * The member the message being replied to came from. An anonymous administrator
+ * or a channel has no user id to act on. A message in a forum topic that replies
+ * to nothing still names the topic's creation notice as its reply, which must
+ * not be read as pointing at whoever opened the topic.
+ */
+function repliedMember(message: Message): CommandTarget | undefined {
+  const reply = message.reply_to_message;
+  return reply?.from === undefined || reply.sender_chat !== undefined || reply.forum_topic_created !== undefined
+    ? undefined
+    : userTarget(reply.from);
+}
+
+/**
+ * The member `/ignorethem` and `/unignorethem` name: a numeric id, an
+ * `@username`, or a mention of someone who has no username. The reply target
+ * counts only when nothing follows the command, so a mistyped argument is
+ * reported instead of acting on somebody else.
+ */
+function memberTarget(message: Message, text: string, tokenLength: number): CommandTarget | undefined {
+  const argument = text.slice(tokenLength).trim();
+  if (argument.length === 0) {
+    return repliedMember(message);
+  }
+  const offset = text.indexOf(argument, tokenLength);
+  for (const entity of message.entities ?? []) {
+    if (entity.type === 'text_mention' && entity.offset === offset && entity.length === argument.length) {
+      return userTarget(entity.user);
+    }
+  }
+  if (/^[1-9][0-9]*$/.test(argument)) {
+    const id = BigInt(argument);
+    return id > MAX_TELEGRAM_USER_ID ? undefined : { kind: 'user', id, label: null };
+  }
+  const username = /^@([A-Za-z0-9_]+)$/.exec(argument)?.[1];
+  return username === undefined ? undefined : { kind: 'username', username };
+}
+
+/**
+ * Telegram command tokens are case-insensitive and may carry an explicit
+ * bot mention (`/pause@SurowanBot`); the mention must match this bot. `botId`
+ * tells a command that names the bot itself; a caller that only asks whether the
+ * message is a command leaves it out.
+ */
+export function parseBotCommand(
+  message: Message,
+  botUsername: string | null,
+  botId: bigint | null = null,
+): ParsedCommand | null {
   if (message.text === undefined || message.from?.is_bot === true) {
     return null;
   }
@@ -148,11 +201,23 @@ export function parseBotCommand(message: Message, botUsername: string | null): P
     return null;
   }
   const commandName: ControlCommandName = name;
+  const text = message.text;
   const base: ParsedCommand = (() => {
+    if (MEMBER_TARGET_COMMANDS.has(commandName)) {
+      const target = memberTarget(message, text, token.length);
+      if (target === undefined) {
+        return { name: commandName };
+      }
+      const self =
+        target.kind === 'user'
+          ? target.id === botId
+          : target.kind === 'username' && target.username.toLowerCase() === botUsername?.toLowerCase();
+      return { name: commandName, target: self ? { kind: 'self' } : target };
+    }
     if (!ARGUMENT_COMMANDS.has(name)) {
       return { name: commandName };
     }
-    const argument = message.text.slice(token.length).trim();
+    const argument = text.slice(token.length).trim();
     return argument.length === 0 ? { name: commandName } : { name: commandName, argument };
   })();
   const threadId = conversationThreadId(message);

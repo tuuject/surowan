@@ -10,12 +10,12 @@
       "via": "."
     },
     "surowan-dev-bake-product-knowledge": {
-      "computedHash": "761a2d16a162cc03858938e1dadce55ee9506099b39b9d80867d10e9f03fec04",
+      "computedHash": "0d807eed6b9f155ab45db40ef8329852c2ed53c125f47a6f6b477a01c2408735",
       "source": "./skills",
       "sourceType": "local"
     },
     "surowan-dev-bake-product-knowledge-zh": {
-      "computedHash": "ecbe38cecb4441d580a50d2c144f5df05bb8305612e5d4bc3fdef3f8e36d4996",
+      "computedHash": "0da6727ef5600ac19739372e4f1311f51cf5598daa70fa6484443ae82a144a55",
       "source": "./skills",
       "sourceType": "local"
     },

@@ -26,9 +26,11 @@ export const ja: BotCommandMessages = {
     allowlist: 'このチャットをホワイトリストに追加し即時反映',
     ignoreme: 'この Chat であなたのメッセージを Bot に無視させる',
     unignoreme: 'この Chat であなたのメッセージを Bot に再び読ませる',
+    ignorethem: 'この Chat で指定メンバーのメッセージを Bot に無視させる',
+    unignorethem: 'この Chat で指定メンバーのメッセージを Bot に再び読ませる',
   },
   helpAdminHeading: '管理者コマンド：',
-  ignoredHelpHint: 'この Chat であなたのメッセージを Bot に無視させています。戻すには /unignoreme を送信してください。',
+  ignoredHelpHint: 'この Chat で Bot はあなたのメッセージを無視しています。戻すには /unignoreme を送信してください。',
   denied: 'このコマンドはこの Bot の管理者のみ利用できます。',
   unavailable: 'このコマンドは現在のプラットフォームでは利用できません。',
   unknownSender: '送信者を識別できません。',
@@ -46,6 +48,16 @@ export const ja: BotCommandMessages = {
   ignoredDone:
     'この Chat であなたのメッセージを無視するようになりました。設定は即時反映されました。戻すには /unignoreme を送信してください。',
   unignoredDone: 'この Chat であなたのメッセージを再び読むようになりました。設定は即時反映されました。',
+  memberTargetRequired: (command) =>
+    `対象のメンバーを指定してください。/${command} の後に数字 ID または @ユーザー名を書くか、相手が個人アカウントから送信したメッセージに /${command} で返信してください。`,
+  memberTargetUnknown: (username, command) =>
+    `${username} が見つかりません。Bot が把握しているのは、メッセージを保存したことのあるメンバーだけです。数字 ID を使うか、相手のメッセージに /${command} で返信してください。`,
+  memberTargetIsBot: 'これは Bot 自身です。無視リストへの追加や削除はできません。',
+  memberIgnoredDone: (member) =>
+    `この Chat で ${member} のメッセージを無視するようになりました。設定は即時反映されました。`,
+  memberUnignoredDone: (member) =>
+    `この Chat で ${member} のメッセージを再び読むようになりました。設定は即時反映されました。`,
+  selfIgnoreHint: 'メンバー自身も /ignoreme または /unignoreme を送信して、自分の無視状態を管理できます。',
   otherChangesDetailed: (paths) => `設定ファイルの他の変更も同時に適用しました: ${paths}`,
   otherChangesCounted: (count) => `設定ファイルの他の変更も同時に適用しました: ${count} 件。`,
   modelUnavailable: '実行中のモデル切り替えは利用できません。',

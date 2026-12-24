@@ -26,10 +26,12 @@ export const es: BotCommandMessages = {
     allowlist: 'Añadir este chat a la lista blanca y aplicarlo de inmediato',
     ignoreme: 'Pedir al bot que ignore tus mensajes en este Chat',
     unignoreme: 'Pedir al bot que vuelva a leer tus mensajes en este Chat',
+    ignorethem: 'Hacer que el bot ignore los mensajes de un miembro en este Chat',
+    unignorethem: 'Hacer que el bot vuelva a leer a un miembro en este Chat',
   },
   helpAdminHeading: 'Comandos de administración:',
   ignoredHelpHint:
-    'Has pedido al bot que ignore tus mensajes en este Chat; envía /unignoreme para reanudar el procesamiento normal de mensajes.',
+    'El bot está ignorando tus mensajes en este Chat; envía /unignoreme para reanudar el procesamiento normal de mensajes.',
   denied: 'Solo los administradores de este bot pueden usar este comando.',
   unavailable: 'Este comando no está disponible en esta plataforma.',
   unknownSender: 'No se ha podido identificar al remitente.',
@@ -47,6 +49,16 @@ export const es: BotCommandMessages = {
   ignoredDone:
     'El bot ignorará tus mensajes en este Chat; la configuración se aplicó de inmediato. Envía /unignoreme para reanudar el procesamiento normal de mensajes.',
   unignoredDone: 'El bot volverá a leer tus mensajes en este Chat; la configuración se aplicó de inmediato.',
+  memberTargetRequired: (command) =>
+    `Indica el miembro: escribe su ID numérico o su @usuario después de /${command}, o responde con /${command} a un mensaje enviado desde su cuenta personal.`,
+  memberTargetUnknown: (username, command) =>
+    `No se encontró ${username}: el bot solo conoce a los miembros cuyos mensajes ha guardado. Usa su ID numérico o responde con /${command} a uno de sus mensajes.`,
+  memberTargetIsBot: 'Ese es el propio bot; no se puede añadir a la lista de ignorados ni quitar de ella.',
+  memberIgnoredDone: (member) =>
+    `El bot ignorará los mensajes de ${member} en este Chat; la configuración se aplicó de inmediato.`,
+  memberUnignoredDone: (member) =>
+    `El bot volverá a leer los mensajes de ${member} en este Chat; la configuración se aplicó de inmediato.`,
+  selfIgnoreHint: 'Cada miembro también puede enviar /ignoreme o /unignoreme para gestionar si el bot lo ignora.',
   otherChangesDetailed: (paths) => `También se aplicaron otros cambios del archivo de configuración: ${paths}`,
   otherChangesCounted: (count) => `También se aplicaron otros cambios del archivo de configuración: ${count}.`,
   modelUnavailable: 'El cambio de modelo en tiempo de ejecución no está disponible.',

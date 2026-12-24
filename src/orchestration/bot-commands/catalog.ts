@@ -23,7 +23,9 @@ export type BotCommandName =
   | 'whoami'
   | 'allowlist'
   | 'ignoreme'
-  | 'unignoreme';
+  | 'unignoreme'
+  | 'ignorethem'
+  | 'unignorethem';
 
 /** Commands `BotCommandService` runs; `/ask` is model-facing and handled by intake. */
 export type ControlCommandName = Exclude<BotCommandName, 'ask'>;
@@ -184,7 +186,28 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
     visibility: 'caller',
     ignoredPassthrough: true,
   },
+  {
+    // Public on purpose: the answer also tells the member concerned that
+    // `/ignoreme` and `/unignoreme` are theirs to use.
+    name: 'ignorethem',
+    description: (language) => commandMessages(language).describe.ignorethem,
+    hosts: ['telegram', 'discord'],
+    tier: 'admin',
+    visibility: 'public',
+    ignoredPassthrough: false,
+  },
+  {
+    name: 'unignorethem',
+    description: (language) => commandMessages(language).describe.unignorethem,
+    hosts: ['telegram', 'discord'],
+    tier: 'admin',
+    visibility: 'public',
+    ignoredPassthrough: false,
+  },
 ];
+
+/** The commands that act on another member, whom the host edge reads into `ParsedCommand.target`. */
+export const MEMBER_TARGET_COMMANDS: ReadonlySet<ControlCommandName> = new Set(['ignorethem', 'unignorethem']);
 
 /** The catalog entries one host offers, in menu order. */
 export function commandsFor(host: HostKind): readonly BotCommandCatalogEntry[] {

@@ -103,7 +103,9 @@ Members can add and remove themselves without an administrator:
 | `/unignoreme` | Removes it again; works while ignored too. |
 | `/ask <question>` | Any member can call the bot explicitly, including ignored members. |
 
-These commands only change the sender, apply to every Topic of the chat, never touch other chats, and are written back to `config.jsonc`, so they survive a restart. Anonymous identities cannot use the self-service ones. Administrators can edit `ignored_user_ids` directly, and the change applies immediately.
+These commands only change the sender, apply to every Topic of the chat, never touch other chats, and are written back to `config.jsonc`, so they survive a restart. Anonymous identities cannot use the self-service ones.
+
+Administrators can change it for somebody else with `/ignorethem` and `/unignorethem`: follow the command with the member's ID or @ them, or on Telegram reply to one of their messages with no argument. See [Telegram commands](../developer/telegram-commands.md#ignorethem-and-unignorethem). Both pairs edit the same list, so a member an administrator ignored can still send `/unignoreme`. Administrators can also edit `ignored_user_ids` directly, and the change applies immediately.
 
 ## Active hours and the attention window
 

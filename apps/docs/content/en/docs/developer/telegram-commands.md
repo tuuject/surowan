@@ -14,7 +14,7 @@ The reply strings quoted on this page are the default Simplified Chinese copy. A
 - Only a Telegram command entity at the **start of the message text**: `/pause`, `/Pause` and `/pause@ThisBot` all work; the username after `@` must be this bot, and another bot's name makes the message irrelevant.
 - A command in a caption does not count, and an edited message never runs a command (`/ask` included: an `/ask` edited into a message later does not trigger).
 - Commands from other bot accounts do not count.
-- Trailing text is parsed as an argument only by `/model` and `/effort`; every other command ignores it.
+- Trailing text is parsed as an argument only by `/model`, `/effort`, `/ignorethem` and `/unignorethem`; every other command ignores it.
 - Commands only run in a chat the allowlist already accepts — `/allowlist` is the single exception.
 
 The commands are also registered as the Telegram command menu, in the same order `/help` uses. The global menu is registered in Simplified Chinese; a configured chat whose `language` is not the default gets a `BotCommandScopeChat` menu in its language, and returning it to the default or removing the chat deletes that scope. A menu failure is logged and never blocks the connection; a hot configuration apply resynchronizes the scopes.
@@ -23,7 +23,7 @@ The commands are also registered as the Telegram command menu, in the same order
 
 | Tier | Who | Commands |
 | --- | --- | --- |
-| Admin | Telegram user IDs in `telegram.admins`, read from the live configuration so a list change applies at once | `/pause`, `/resume`, `/model`, `/effort`, `/cut_topic`, `/rebuild_context`, `/allowlist` |
+| Admin | Telegram user IDs in `telegram.admins`, read from the live configuration so a list change applies at once | `/pause`, `/resume`, `/model`, `/effort`, `/cut_topic`, `/rebuild_context`, `/allowlist`, `/ignorethem`, `/unignorethem` |
 | Member | A sender the bot can identify as a personal account | `/whoami`, `/ignoreme`, `/unignoreme` |
 | Anyone | Any sender that can reach the bot | `/ask`, `/help`, `/status` |
 
@@ -42,9 +42,9 @@ Admin status is decided by sender ID, not by being a group owner or a Telegram a
 /unignoreme — 恢复 Bot 接收你在本 Chat 的消息
 ```
 
-- Only the commands the sender can actually use in this chat are listed, in menu order. An admin gets an extra block: a blank line, the `管理员命令：` heading, then all seven admin commands (no repeated "admin only" marker there).
+- Only the commands the sender can actually use in this chat are listed, in menu order. An admin gets an extra block: a blank line, the `管理员命令：` heading, then all nine admin commands (no repeated "admin only" marker there).
 - Without an identifiable personal account, `/whoami`, `/ignoreme` and `/unignoreme` are omitted.
-- A member listed in the chat's `ignored_user_ids` still gets `/help`, but it lists only `/ask`, `/help`, `/ignoreme` and `/unignoreme`, ending with `你已让 Bot 忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
+- A member listed in the chat's `ignored_user_ids` still gets `/help`, but it lists only `/ask`, `/help`, `/ignoreme` and `/unignoreme`, ending with `Bot 正在忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
 
 Both the permission and the ignore state are read live, so `/help` right after `/ignoreme` already reflects the change.
 
@@ -115,6 +115,25 @@ Adds or removes the sender's own Telegram user ID in the chat's `ignored_user_id
 
 Existing messages and contexts are not deleted retroactively, and the update audit is untouched.
 
+### /ignorethem and /unignorethem
+
+An admin changes somebody else's ignore state: the named member is added to (or removed from) the chat's `ignored_user_ids`. Where it is written, what it covers and how it applies are exactly as for `/ignoreme`.
+
+```text
+/ignorethem 123456789     → by numeric Telegram ID
+/ignorethem @username     → by username
+/ignorethem               → as a reply to one of their messages, with no argument
+/unignorethem …           → receive them again; the same three forms
+```
+
+- A member without a username can be picked by typing `@` in the message box.
+- Telegram does not let a bot look an account up by username, so `@username` is searched in the messages the bot has stored. When nobody matches, the reply is `找不到 @username：…`; use the numeric ID or reply to a message instead.
+- With an argument, only the argument counts. One the bot cannot read gets a usage hint and never falls back to the author of the message replied to. A command names one member.
+- Anonymous administrators and channel identities have no personal ID and cannot be ignored; neither can the bot itself.
+- The receipt shows the member's name and ID, followed by `成员也可以自己发送 /ignoreme 或 /unignoreme，管理自己的忽略状态。` (members can manage their own state with `/ignoreme` and `/unignoreme`).
+
+Both pairs edit the same list: a member an admin ignored can send `/unignoreme`, and an admin can use `/unignorethem` on a member who sent `/ignoreme`.
+
 ### /pause and /resume
 
 `/pause` stops interaction in the chat. It expires every batch of the chat that is still collecting or queued (including running invocations' batches not yet injected), cancels queued task receipts, marks queued invocations aborted, and aborts the one already running (the messages it was answering get no reply). The reply is `已暂停本群互动，发送 /resume 可恢复。`
@@ -156,7 +175,7 @@ Replies with the sender's numeric Telegram ID, ready to paste into `telegram.adm
 On startup the service first drains the Telegram updates that accumulated while it was down. Among them:
 
 - `/pause` and `/resume` are **replayed** in update order, still passing the same admin, chat/topic and sender checks. Their state is the only thing that has to survive downtime.
-- Every other recognised command (`/allowlist`, `/model`, `/effort`, `/cut_topic`, `/rebuild_context`, `/help`, `/ignoreme`, `/unignoreme`) is audited and then dropped: the effect is not replayed, and the message is not handed to the model as chat content. Send it again after startup.
+- Every other recognised command (`/allowlist`, `/model`, `/effort`, `/cut_topic`, `/rebuild_context`, `/help`, `/ignoreme`, `/unignoreme`, `/ignorethem`, `/unignorethem`) is audited and then dropped: the effect is not replayed, and the message is not handed to the model as chat content. Send it again after startup.
 - The backlog sends no command replies, so a replayed `/pause` looks silent.
 
 ## Troubleshooting

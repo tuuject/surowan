@@ -14,7 +14,7 @@ Bot 的控制命令在 Discord 上是 **slash 命令**。和 Telegram 一样，�
 - 命令只通过 Discord 的 interaction 到达：在输入框里敲 `/` 选择的 slash 命令才算，手打的 `/pause` 文字只是一条普通消息。
 - 每次连上 Discord，Bot 都把命令清单整体注册一次，成员在输入框里看到的就是这份清单。注册使用默认的简体中文，清单只含 Discord 提供的命令，没有 `/ask` 与 `/allowlist`；回复与 `/help` 跟随频道自己的语言。
 - 命令只能在服务器频道里用，私信里不可用。
-- 只有 `/model` 与 `/effort` 带一个可选的文字参数（选项名 `value`），其余命令没有参数。
+- `/model` 与 `/effort` 带一个可选的文字参数（选项名 `value`），`/ignorethem` 与 `/unignorethem` 带一个必填的成员参数（选项名 `member`），其余命令没有参数。
 - 命令只在该频道已列入 `discord.chats` 时执行；子区与论坛帖子不支持。
 
 应用的 **Interactions Endpoint URL** 必须留空，否则 Discord 不再通过 Gateway 派发命令，见 [Discord 配置](../configuration/discord.md#创建-bot-应用)。
@@ -23,7 +23,7 @@ Bot 的控制命令在 Discord 上是 **slash 命令**。和 Telegram 一样，�
 
 | 层级 | 谁能用 | 命令 |
 | --- | --- | --- |
-| 管理员 | `discord.admins` 里的 Discord 用户 ID（每次读取当前生效配置，改名单立即生效） | `/pause`、`/resume`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context` |
+| 管理员 | `discord.admins` 里的 Discord 用户 ID（每次读取当前生效配置，改名单立即生效） | `/pause`、`/resume`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`、`/ignorethem`、`/unignorethem` |
 | 成员 | 能识别出个人账号的发送者 | `/whoami`、`/ignoreme`、`/unignoreme` |
 | 任何人 | 能触达这只 Bot 的发送者 | `/help`、`/status` |
 
@@ -35,7 +35,7 @@ Discord 的回复可以限定可见范围。只与调用者自己有关的命令
 
 | 回复 | 命令 |
 | --- | --- |
-| 公开 | `/pause`、`/resume`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context` |
+| 公开 | `/pause`、`/resume`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`、`/ignorethem`、`/unignorethem` |
 | 仅调用者可见 | `/help`、`/status`、`/whoami`、`/ignoreme`、`/unignoreme` |
 
 命令被拒绝时（不是管理员、频道没有启用、调用者被忽略）提示**一律仅调用者可见**，并且不会执行命令。
@@ -54,7 +54,7 @@ Discord 的回复可以限定可见范围。只与调用者自己有关的命令
 /unignoreme — 恢复 Bot 接收你在本 Chat 的消息
 ```
 
-管理员会多出一段：一个空行、`管理员命令：` 标题，再加六条管理员命令。被列入本频道 `ignored_user_ids` 的成员仍能用 `/help`，但只列 `/help`、`/ignoreme`、`/unignoreme`，并附一句 `你已让 Bot 忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
+管理员会多出一段：一个空行、`管理员命令：` 标题，再加八条管理员命令。被列入本频道 `ignored_user_ids` 的成员仍能用 `/help`，但只列 `/help`、`/ignoreme`、`/unignoreme`，并附一句 `Bot 正在忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
 
 ## 命令细节
 
@@ -89,6 +89,16 @@ Discord 的命令回复整个频道都看得到，所以配置写入失败时只
 - 已有消息与 Context 不会追溯删除。
 
 写入的 ID 是字符串，不会经过数字转换。
+
+### /ignorethem 与 /unignorethem
+
+管理员替别人改忽略状态：把 `member` 选项指定的成员加进当前频道的 `ignored_user_ids`（或移除），效果与对方自己执行 `/ignoreme`、`/unignoreme` 相同。
+
+- `member` 必填，可以 @ 选中成员，也可以填 Discord 用户 ID。slash 命令不能回复消息，所以没有 Telegram 上「回复对方」的写法。
+- Bot 自己不能被忽略。
+- 回执公开，写明是哪位成员但不会 ping 到 TA，并附一句 `成员也可以自己发送 /ignoreme 或 /unignoreme，管理自己的忽略状态。`
+
+两组命令改的是同一份名单：被管理员忽略的成员可以自己 `/unignoreme`，管理员也可以用 `/unignorethem` 恢复自行 `/ignoreme` 的成员。
 
 ### /pause 与 /resume
 

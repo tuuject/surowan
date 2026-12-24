@@ -17,7 +17,7 @@
 | `guides/playground.md` | 全文 | 房间、成员、待放行与放行、运行检查器、重试与续跑、房间图片开关、房间不适用项。 |
 | `guides/admin.md` | 全文 | 面板导航、远程访问与 `public_url`、无网页建号、一次性码、锁定、Passkey、MCP OAuth、`admin-account`、钥匙链、API 密钥模式、已授权应用、运行自动刷新、界面语言与安全清单。 |
 | `guides/agent-assisted.md` | 全文 | 三种接入凭据、配对与签名、API 密钥模式、MCP（API key 或 OAuth）、客户端 Skill 安装、文档读法。 |
-| `guides/chats.md` | 全文 | 白名单范围、Topic、每群模型与思考强度、**`language` 设置及其影响**、附加指令、时区、忽略名单与自助命令、活跃时段、注意力窗口、`ask_only`、主动回复、入场闸门覆盖、MCP 绑定、移除与删除的区别。 |
+| `guides/chats.md` | 全文 | 白名单范围、Topic、每群模型与思考强度、**`language` 设置及其影响**、附加指令、时区、忽略名单、自助命令与管理员的 `/ignorethem` / `/unignorethem`、活跃时段、注意力窗口、`ask_only`、主动回复、入场闸门覆盖、MCP 绑定、移除与删除的区别。 |
 | `guides/tuning.md` | 全文 | 证据面、入场闸门、批次时间与跨字段规则、Harness 运行参数、主动回复公式、批改导出、续跑条件。 |
 | `guides/knowledge.md` | 全文 | Context / Memo Pad / 群聊记忆 / 辞典四层区别、Memo 短期与长期、群聊记忆整理通道与 30 小时制、成员消息检索、辞典作用域/匹配/注入/导入/融合。 |
 | `guides/recurring-alarms.md`、`guides/web-search.md`、`guides/mcp.md`、`guides/image-generation.md`、`guides/vision.md`、`guides/stickers.md` | 全文 | 提醒与循环闹钟、搜索与网页读取/看图、MCP 配置与渐进式暴露及 Skill、生图工作台/素材/预算、直接看图与 Vision、贴纸集与视觉索引。 |
@@ -53,4 +53,4 @@
 
 ## 交接证据
 
-烘焙时已运行 `pnpm run manual:prepare`（或等价的打包校验）并确认中英手册路径一致；`test/manual-pack.test.ts` 会同时校验中文产品知识里的每个链接都存在于 `zh` 手册包中。实测索引：7200 个字符、12270 UTF-8 字节，GC 风格估计 3702 tokens（`estimateTextTokens`：ASCII 每 4 字符 1 token，其余每个码点 1 token；不是模型 tokenizer 的测量）。技能目标为 2000 model tokens 或更少，本次未达到，与英文分区现状一致，后续如需压缩应优先删除重复解释与低价值细节。覆盖文档中的全部斜杠命令（含 Discord 没有 `/ask` 与 `/allowlist` 的限制）。
+烘焙时已运行 `pnpm run manual:prepare`（或等价的打包校验）并确认中英手册路径一致；`test/manual-pack.test.ts` 会同时校验中文产品知识里的每个链接都存在于 `zh` 手册包中。最近一次刷新只重读了管理员忽略命令改动的页面（`guides/chats.md`、`configuration/lifecycle.md`、`developer/telegram-commands.md`、`developer/discord-commands.md`）。实测索引：7441 个字符、12627 UTF-8 字节，GC 风格估计 3805 tokens（`estimateTextTokens`：ASCII 每 4 字符 1 token，其余每个码点 1 token；不是模型 tokenizer 的测量）。技能目标为 2000 model tokens 或更少，本次未达到，与英文分区现状一致，后续如需压缩应优先删除重复解释与低价值细节。覆盖文档中的全部斜杠命令（含 Discord 没有 `/ask` 与 `/allowlist` 的限制）。

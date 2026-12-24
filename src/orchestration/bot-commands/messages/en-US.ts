@@ -27,10 +27,12 @@ export const enUS: BotCommandMessages = {
     allowlist: 'Add this chat to the allowlist and apply it immediately',
     ignoreme: 'Ask the bot to ignore your messages in this Chat',
     unignoreme: 'Ask the bot to read your messages in this Chat again',
+    ignorethem: "Make the bot ignore a member's messages in this Chat",
+    unignorethem: "Make the bot read a member's messages in this Chat again",
   },
   helpAdminHeading: 'Admin commands:',
   ignoredHelpHint:
-    'You asked the bot to ignore your messages in this Chat; send /unignoreme to resume normal message handling.',
+    'The bot is ignoring your messages in this Chat; send /unignoreme to resume normal message handling.',
   denied: 'Only administrators of this bot can use this command.',
   unavailable: 'This command is unavailable on this platform.',
   unknownSender: 'Could not identify the sender.',
@@ -48,6 +50,16 @@ export const enUS: BotCommandMessages = {
   ignoredDone:
     'The bot will now ignore your messages in this Chat; the configuration applied immediately. Send /unignoreme to resume normal message handling.',
   unignoredDone: 'The bot will read your messages in this Chat again; the configuration applied immediately.',
+  memberTargetRequired: (command) =>
+    `Say which member you mean: put their numeric ID or @username after /${command}, or reply with /${command} to a message they sent from a personal account.`,
+  memberTargetUnknown: (username, command) =>
+    `Could not find ${username}: the bot only knows members whose messages it has stored. Use their numeric ID, or reply to one of their messages with /${command}.`,
+  memberTargetIsBot: 'That is the bot itself; it cannot be added to or removed from the ignore list.',
+  memberIgnoredDone: (member) =>
+    `The bot will now ignore messages from ${member} in this Chat; the configuration applied immediately.`,
+  memberUnignoredDone: (member) =>
+    `The bot will read messages from ${member} in this Chat again; the configuration applied immediately.`,
+  selfIgnoreHint: 'Members can also send /ignoreme or /unignoreme to manage their own ignore status.',
   otherChangesDetailed: (paths) => `Also applied other changes from the configuration file: ${paths}`,
   otherChangesCounted: (count) => `Also applied other configuration changes from the file: ${count}.`,
   modelUnavailable: 'Runtime model switching is unavailable.',
