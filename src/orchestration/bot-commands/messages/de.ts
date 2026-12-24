@@ -26,10 +26,12 @@ export const de: BotCommandMessages = {
     allowlist: 'Diesen Chat zur Allowlist hinzufügen; sofort wirksam',
     ignoreme: 'Den Bot deine Nachrichten in diesem Chat ignorieren lassen',
     unignoreme: 'Den Bot deine Nachrichten in diesem Chat wieder lesen lassen',
+    ignorethem: 'Den Bot Nachrichten eines Mitglieds in diesem Chat ignorieren lassen',
+    unignorethem: 'Den Bot Nachrichten eines Mitglieds in diesem Chat wieder lesen lassen',
   },
   helpAdminHeading: 'Admin-Befehle:',
   ignoredHelpHint:
-    'Du hast den Bot deine Nachrichten in diesem Chat ignorieren lassen; sende /unignoreme, um die normale Nachrichtenverarbeitung wieder aufzunehmen.',
+    'Der Bot ignoriert deine Nachrichten in diesem Chat; sende /unignoreme, um die normale Nachrichtenverarbeitung wieder aufzunehmen.',
   denied: 'Nur Administratoren dieses Bots können diesen Befehl verwenden.',
   unavailable: 'Dieser Befehl ist auf dieser Plattform nicht verfügbar.',
   unknownSender: 'Der Absender konnte nicht identifiziert werden.',
@@ -48,6 +50,17 @@ export const de: BotCommandMessages = {
   ignoredDone:
     'Der Bot ignoriert deine Nachrichten in diesem Chat jetzt; die Konfiguration gilt sofort. Sende /unignoreme, um die normale Nachrichtenverarbeitung wieder aufzunehmen.',
   unignoredDone: 'Der Bot liest deine Nachrichten in diesem Chat wieder; die Konfiguration gilt sofort.',
+  memberTargetRequired: (command) =>
+    `Gib das Mitglied an: Schreibe die numerische ID oder den @Benutzernamen hinter /${command} oder antworte mit /${command} auf eine Nachricht, die von einem persönlichen Konto gesendet wurde.`,
+  memberTargetUnknown: (username, command) =>
+    `${username} wurde nicht gefunden: Der Bot kennt nur Mitglieder, deren Nachrichten er gespeichert hat. Verwende die numerische ID oder antworte mit /${command} auf eine Nachricht des Mitglieds.`,
+  memberTargetIsBot:
+    'Das ist der Bot selbst; er kann nicht auf die Ignorierliste gesetzt oder von ihr entfernt werden.',
+  memberIgnoredDone: (member) =>
+    `Der Bot ignoriert Nachrichten von ${member} in diesem Chat jetzt; die Konfiguration gilt sofort.`,
+  memberUnignoredDone: (member) =>
+    `Der Bot liest Nachrichten von ${member} in diesem Chat wieder; die Konfiguration gilt sofort.`,
+  selfIgnoreHint: 'Mitglieder können ihren Ignorierstatus mit /ignoreme und /unignoreme auch selbst verwalten.',
   otherChangesDetailed: (paths) =>
     `Weitere Änderungen aus der Konfigurationsdatei wurden ebenfalls angewendet: ${paths}`,
   otherChangesCounted: (count) =>

@@ -42,6 +42,11 @@ describe('bot command message catalog', () => {
       expect(messages.restartRequired(3), language).toContain('3');
       expect(messages.contextLine('7', 4, 2), language).toContain('4');
       expect(messages.contextLine(null, 4, 2), language).toContain('2');
+      expect(messages.memberTargetRequired('ignorethem'), language).toContain('/ignorethem');
+      expect(messages.memberTargetUnknown('@bob', 'ignorethem'), language).toMatch(/@bob.*\/ignorethem/s);
+      expect(messages.memberIgnoredDone('Bob (99)'), language).toContain('Bob (99)');
+      expect(messages.memberUnignoredDone('Bob (99)'), language).toContain('Bob (99)');
+      expect(messages.selfIgnoreHint, language).toMatch(/\/ignoreme.*\/unignoreme/s);
     }
   });
 

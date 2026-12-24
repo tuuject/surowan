@@ -341,7 +341,7 @@ function userNames(users: readonly User[]): string {
 }
 
 /** A display name is Telegram's text, so it must stay on one line. */
-function userName(user: User): string {
+export function userName(user: User): string {
   const name = [user.first_name, user.last_name]
     .filter((part) => part !== undefined)
     .join(' ')

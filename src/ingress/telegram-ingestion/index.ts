@@ -90,7 +90,7 @@ export class TelegramIngestion {
     // two whose state must survive the downtime — while every other recognized
     // command is still intercepted below (never stored as a message) so a
     // stale update cannot replay administrative effects like /allowlist.
-    const command = !edited && message !== undefined ? parseBotCommand(message, this.#botUsername) : null;
+    const command = !edited && message !== undefined ? parseBotCommand(message, this.#botUsername, this.#botId) : null;
     const handledCommand = schedule || command?.name === 'pause' || command?.name === 'resume' ? command : null;
     // A chat the allowlist does not name still reaches the bot through exactly
     // one command: an admin allowlisting it. Every other command or message

@@ -283,6 +283,7 @@ export async function openChain(
         store: fixture.store,
         configStore: fixture.configStore,
         ingestion,
+        botId: me.id,
         host,
         wake: () => wakes.push(Date.now()),
         syncChannels: () => fixture.manager.syncChannels(),

@@ -12,7 +12,7 @@ Bot 自带一组控制命令。它们是**确定性回复**，不经过 `send` �
 - 只认**消息正文**开头的 Telegram 命令实体：`/pause`、`/Pause`、`/pause@本Bot用户名` 都可以，`@` 后的用户名必须匹配这只 Bot，写成别的 Bot 会被忽略。
 - caption 里的命令不算，编辑后的消息不会执行命令（`/ask` 也一样：编辑补上的 `/ask` 不触发）。
 - 其他 Bot 账号发来的命令不算。
-- 命令后面跟的文字，只有 `/model` 与 `/effort` 当参数解析，其余命令忽略。
+- 命令后面跟的文字，只有 `/model`、`/effort`、`/ignorethem` 与 `/unignorethem` 当参数解析，其余命令忽略。
 - 命令只在该 Chat 已被 allowlist 接受时才会执行（`/allowlist` 是唯一例外，见下）。
 
 服务会把这些命令注册成 Telegram 的命令菜单，顺序与 `/help` 一致。全局菜单使用简体中文；已配置且 `language` 不是默认值的 Chat 使用 `BotCommandScopeChat` 注册该语言的菜单，改回默认语言或移除 Chat 时用 `deleteMyCommands` 清理对应 scope。菜单同步失败只写日志，不会阻塞连接；配置热应用后会重新同步。
@@ -21,7 +21,7 @@ Bot 自带一组控制命令。它们是**确定性回复**，不经过 `send` �
 
 | 层级 | 谁能用 | 命令 |
 | --- | --- | --- |
-| 管理员 | `telegram.admins` 里的 Telegram 用户 ID（每次读取当前生效配置，改名单立即生效） | `/pause`、`/resume`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`、`/allowlist` |
+| 管理员 | `telegram.admins` 里的 Telegram 用户 ID（每次读取当前生效配置，改名单立即生效） | `/pause`、`/resume`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`、`/allowlist`、`/ignorethem`、`/unignorethem` |
 | 成员 | 能识别出**个人账号**的发送者 | `/whoami`、`/ignoreme`、`/unignoreme` |
 | 任何人 | 能触达这只 Bot 的发送者 | `/ask`、`/help`、`/status` |
 
@@ -40,9 +40,9 @@ Bot 自带一组控制命令。它们是**确定性回复**，不经过 `send` �
 /unignoreme — 恢复 Bot 接收你在本 Chat 的消息
 ```
 
-- 只列**发送者在当前 Chat 实际能用**的命令，按菜单顺序，管理员会多出一段：一个空行、`管理员命令：` 标题，再加七条管理员命令（这一段里不再重复标注「仅管理员」）。
+- 只列**发送者在当前 Chat 实际能用**的命令，按菜单顺序，管理员会多出一段：一个空行、`管理员命令：` 标题，再加九条管理员命令（这一段里不再重复标注「仅管理员」）。
 - 识别不出个人账号时，`/whoami`、`/ignoreme`、`/unignoreme` 不出现。
-- 被列入本 Chat `ignored_user_ids` 的成员仍能收到 `/help`，但只列 `/ask`、`/help`、`/ignoreme`、`/unignoreme`，并在末尾附一句 `你已让 Bot 忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
+- 被列入本 Chat `ignored_user_ids` 的成员仍能收到 `/help`，但只列 `/ask`、`/help`、`/ignoreme`、`/unignoreme`，并在末尾附一句 `Bot 正在忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
 
 `/help` 的权限与忽略状态都读当前生效配置，所以刚 `/ignoreme` 完再发 `/help` 就已经变了。
 
@@ -113,6 +113,25 @@ Bot 自带一组控制命令。它们是**确定性回复**，不经过 `send` �
 
 已有消息与 Context 不会追溯删除，Update 审计也照常保留。
 
+### /ignorethem 与 /unignorethem
+
+管理员替别人改忽略状态：把指定成员加进当前 Chat 的 `ignored_user_ids`（或移除）。写入位置、作用范围和生效方式与 `/ignoreme` 完全相同。
+
+```text
+/ignorethem 123456789     → 按 Telegram 数字 ID
+/ignorethem @username     → 按用户名
+/ignorethem               → 回复对方的一条消息，不带参数
+/unignorethem …           → 恢复接收，三种写法相同
+```
+
+- 没有用户名的成员，可以在输入框里 @ 出来选中 TA。
+- Telegram 不允许 Bot 凭用户名查询账号，所以 `@username` 只能在 Bot 保存过的消息里找。找不到时回 `找不到 @username：…`，改用数字 ID 或回复消息即可。
+- 带了参数就只看参数；参数看不懂时会提示用法，不会改成忽略被回复的人。一次只能指定一位成员。
+- 匿名管理员与频道身份没有个人 ID，不能被忽略；Bot 自己也不能。
+- 回执写明对方的名字与 ID，并附一句 `成员也可以自己发送 /ignoreme 或 /unignoreme，管理自己的忽略状态。`
+
+两组命令改的是同一份名单：被管理员忽略的成员可以自己 `/unignoreme`，管理员也可以用 `/unignorethem` 恢复自行 `/ignoreme` 的成员。
+
 ### /pause 与 /resume
 
 `/pause` 暂停本群互动：把本群所有仍在收集/排队、以及尚未注入的运行批次置为过期，取消尚未投递的任务回执，把排队中的 Invocation 标为中止，并中止本群正在运行的那一个（它们正在处理的消息不会再得到回复）。回执是 `已暂停本群互动，发送 /resume 可恢复。`
@@ -154,7 +173,7 @@ Bot 自带一组控制命令。它们是**确定性回复**，不经过 `send` �
 服务启动时会先把停机期间 Telegram 积压的 Update 拉下来。其中：
 
 - `/pause` 与 `/resume` 按 Update 顺序**重放**，仍需通过同样的管理员、Chat/Topic 与发送者校验，只有它们的状态必须熬过停机。
-- 其余已识别命令（含 `/allowlist`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`、`/help`、`/ignoreme`、`/unignoreme`）只留下审计记录，不重放操作，也不会当作聊天内容交给模型。启动后需要重新发送。
+- 其余已识别命令（含 `/allowlist`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`、`/help`、`/ignoreme`、`/unignoreme`、`/ignorethem`、`/unignorethem`）只留下审计记录，不重放操作，也不会当作聊天内容交给模型。启动后需要重新发送。
 - 积压处理不补发任何命令回复，所以 `/pause` 重放了你也看不到「已暂停」。
 
 ## 排错

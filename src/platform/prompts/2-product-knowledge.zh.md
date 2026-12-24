@@ -5,9 +5,9 @@
 ## 身份与命令
 
 - 塑料碗 / Surowan 是自托管、人格无关的 Harness 服务端。Telegram 与 Discord 是两种真实平台，各自可选且可同时接入；不填 Token 时管理面板与 Playground 虚拟房间仍可用，但只处理白名单里的 Telegram Chat/Topic 或 Discord 频道。[开始](guides/index.md)、[Telegram](guides/first-bot.md)、[Discord](configuration/discord.md)、[Playground](guides/playground.md)、[会话](guides/chats.md)
-- Telegram Bot 命令按层级：`telegram.admins`（`/pause`、`/resume`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`、`/allowlist`）；可识别的个人账号成员（`/whoami`、`/ignoreme`、`/unignoreme`）；任何人（`/ask`、`/help`、`/status`）。群主或 Telegram 管理员身份不额外授权；回复是确定性回复，不经过模型，也不入库。只有 `/allowlist` 能在白名单外的会话执行。[命令](developer/telegram-commands.md)
-- Discord 只支持服务器频道里的斜杠命令：`discord.admins`（用户 ID 字符串，角色不算）可用 `/pause`、`/resume`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`；可识别成员用 `/whoami`、`/ignoreme`、`/unignoreme`；任何人用 `/help`、`/status`。没有 `/ask` 与 `/allowlist`。改变频道状态的回复公开，其余回复与所有拒绝都仅调用者可见。[Discord 命令](developer/discord-commands.md)
-- 自助忽略意图“别理我 / 不要回复我 / 忽略我的消息 / ignore me” → `/ignoreme`；“恢复接收 / 重新理我 / 取消忽略 / unignore me” → `/unignoreme`（是发现用标签，不是别名）。它们只改发送者在当前 Chat 的 `ignored_user_ids`，跨该 Chat 全部 Topic，持久化到 `config.jsonc`，应用失败保留旧配置。
+- Telegram Bot 命令按层级：`telegram.admins`（`/pause`、`/resume`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`、`/allowlist`、`/ignorethem`、`/unignorethem`）；可识别的个人账号成员（`/whoami`、`/ignoreme`、`/unignoreme`）；任何人（`/ask`、`/help`、`/status`）。群主或 Telegram 管理员身份不额外授权；回复是确定性回复，不经过模型，也不入库。只有 `/allowlist` 能在白名单外的会话执行。[命令](developer/telegram-commands.md)
+- Discord 只支持服务器频道里的斜杠命令：`discord.admins`（用户 ID 字符串，角色不算）可用 `/pause`、`/resume`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`、`/ignorethem`、`/unignorethem`；可识别成员用 `/whoami`、`/ignoreme`、`/unignoreme`；任何人用 `/help`、`/status`。没有 `/ask` 与 `/allowlist`。改变频道状态的回复公开，其余回复与所有拒绝都仅调用者可见。[Discord 命令](developer/discord-commands.md)
+- 自助忽略意图“别理我 / 不要回复我 / 忽略我的消息 / ignore me” → `/ignoreme`；“恢复接收 / 重新理我 / 取消忽略 / unignore me” → `/unignoreme`（是发现用标签，不是别名）。它们只改发送者在当前 Chat 的 `ignored_user_ids`，跨该 Chat 全部 Topic，持久化到 `config.jsonc`，应用失败保留旧配置。管理员用 `/ignorethem`、`/unignorethem` 替别人改同一份名单：后接成员 ID 或 @ TA，Telegram 也可不带参数直接回复对方；被忽略的成员仍能自己 `/unignoreme`。
 - Telegram `/ask <问题>` 只为这一条消息唤起 Bot，被忽略成员与匿名管理员也可用，不保证回复。`/help` 列出发送者可用的命令；`/status` 显示模型、思考强度、Token 用量与上下文。
 - 每个 Chat 的可选 `language`（`telegram.chats[]` / `discord.chats[]`，默认 `zh-CN`，只接受 `ar`、`en-US`、`de`、`fr`、`es`、`ru`、`ko`、`ja`、`zh-CN`、`zh-HK`、`zh-TW`）决定命令回复、`/help`、权限与错误提示、内置手册及产品知识的语言。`zh-*` 使用中文手册与中文产品知识，其他语言使用英文；Telegram 全局菜单保持 `zh-CN`，其余语言使用该 Chat 自己的菜单 scope。Discord 斜杠命令描述保持全局默认 `zh-CN`。修改热生效，但稳定系统提示哈希变化，下次运行重建 Context。[Bot 命令语言](guides/chats.md)
 

@@ -40,6 +40,8 @@ export interface BotCommandMessages {
     readonly allowlist: string;
     readonly ignoreme: string;
     readonly unignoreme: string;
+    readonly ignorethem: string;
+    readonly unignorethem: string;
   };
   readonly helpAdminHeading: string;
   readonly ignoredHelpHint: string;
@@ -59,6 +61,14 @@ export interface BotCommandMessages {
   readonly updateIgnoredFailed: (message: string) => string;
   readonly ignoredDone: string;
   readonly unignoredDone: string;
+  readonly memberTargetRequired: (command: string) => string;
+  /** `username` carries its `@`. */
+  readonly memberTargetUnknown: (username: string, command: string) => string;
+  readonly memberTargetIsBot: string;
+  readonly memberIgnoredDone: (member: string) => string;
+  readonly memberUnignoredDone: (member: string) => string;
+  /** Tells members that their own ignore state is theirs to change; follows both replies above. */
+  readonly selfIgnoreHint: string;
   readonly otherChangesDetailed: (paths: string) => string;
   readonly otherChangesCounted: (count: number) => string;
   readonly modelUnavailable: string;

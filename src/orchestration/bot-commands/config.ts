@@ -8,11 +8,12 @@ import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import type { AgentModelSwitcher } from '../../platform/models/switch.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import { isThinkingLevel } from '../../platform/thinking-levels.ts';
+import { findUserByUsername } from '../../store/senders.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { abortInvocationsLeavingModel } from '../model-switch.ts';
 import type { BucketScheduler } from '../scheduler/index.ts';
 import { botCommandEntry, hostOffers } from './catalog.ts';
-import type { CommandSender } from './index.ts';
+import type { CommandSender, CommandTarget } from './index.ts';
 import { commandMessages } from './messages/index.ts';
 import { boundedModelLabel, commandReplyLimit, fitReplyText } from './format.ts';
 import {
@@ -120,14 +121,70 @@ export async function setSelfIgnored(
   sender: CommandSender | null,
   ignored: boolean,
 ): Promise<string> {
-  const config = deps.configStore.current().config;
-  const chat = resolveChatConfig(config, deps.store.orm, ref);
-  const language = resolveChatLanguage(chat?.language);
-  const messages = commandMessages(language);
-  const replyLimit = commandReplyLimit(ref.hostKind);
+  const messages = commandMessages(chatLanguage(deps, ref));
   if (sender === null) {
     return messages.ignoreUnknownSender;
   }
+  return await writeUserIgnored(deps, ref, sender.id, ignored, [
+    ignored ? messages.ignoredDone : messages.unignoredDone,
+  ]);
+}
+
+/**
+ * `/ignorethem` and `/unignorethem`: an administrator edits another member's
+ * entry in the list `/ignoreme` and `/unignoreme` edit, so either side can undo
+ * the other. The reply reminds members of their own pair.
+ */
+export async function setMemberIgnored(
+  deps: BotCommandConfigDeps,
+  ref: ChatConfigRef,
+  command: 'ignorethem' | 'unignorethem',
+  target: CommandTarget | undefined,
+): Promise<string> {
+  const messages = commandMessages(chatLanguage(deps, ref));
+  if (target === undefined) {
+    return messages.memberTargetRequired(command);
+  }
+  if (target.kind === 'self') {
+    return messages.memberTargetIsBot;
+  }
+  let id: bigint;
+  let label: string | null;
+  if (target.kind === 'user') {
+    ({ id, label } = target);
+  } else {
+    const known = findUserByUsername(deps.store.orm, ref.hostKind, target.username);
+    if (known === undefined) {
+      return messages.memberTargetUnknown(`@${target.username}`, command);
+    }
+    id = known.id;
+    label = known.displayName.replace(/\s+/g, ' ').trim();
+  }
+  // The id is always shown: a name alone does not tell the administrator who was meant.
+  const member = label === null || label === '' ? id.toString() : `${label} (${id})`;
+  const ignored = command === 'ignorethem';
+  return await writeUserIgnored(deps, ref, id, ignored, [
+    ignored ? messages.memberIgnoredDone(member) : messages.memberUnignoredDone(member),
+    messages.selfIgnoreHint,
+  ]);
+}
+
+function chatLanguage(deps: BotCommandConfigDeps, ref: ChatConfigRef): ChatLanguage {
+  return resolveChatLanguage(resolveChatConfig(deps.configStore.current().config, deps.store.orm, ref)?.language);
+}
+
+/** Writes one member's entry in the Chat's `ignored_user_ids`; `done` opens the reply when it was applied. */
+async function writeUserIgnored(
+  deps: BotCommandConfigDeps,
+  ref: ChatConfigRef,
+  userId: bigint,
+  ignored: boolean,
+  done: readonly string[],
+): Promise<string> {
+  const chat = resolveChatConfig(deps.configStore.current().config, deps.store.orm, ref);
+  const language = resolveChatLanguage(chat?.language);
+  const messages = commandMessages(language);
+  const replyLimit = commandReplyLimit(ref.hostKind);
   const reloader = deps.configReloader;
   if (reloader === undefined) {
     return messages.configApplyUnavailable;
@@ -136,14 +193,14 @@ export async function setSelfIgnored(
     return messages.chatNotFound;
   }
   const target = writeTarget(ref, chat);
-  const result = await reloader.setChatUserIgnored(target, sender.id, ignored);
+  const result = await reloader.setChatUserIgnored(target, userId, ignored);
   if (!result.ok) {
     const failure = result.fileWritten
       ? messages.configWrittenApplyFailed(result.message)
       : messages.updateIgnoredFailed(result.message);
     return failedWrite(ref, fitReplyText(failure, replyLimit), result.message);
   }
-  const lines = [ignored ? messages.ignoredDone : messages.unignoredDone];
+  const lines = [...done];
   const written = `${configuredChatPath(target.hostKind, target.configuredChatId)}.ignored_user_ids`;
   const other = result.applied.filter((path) => path !== written);
   if (other.length > 0) {

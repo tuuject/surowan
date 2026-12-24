@@ -14,7 +14,7 @@ The reply strings quoted on this page are the default Simplified Chinese copy. R
 - A command arrives only as a Discord interaction: a slash command chosen after typing `/` in the message box. A hand-typed `/pause` is just an ordinary message.
 - Every time the bot connects to Discord it registers the whole command list again, and that list is what members see in the message box. It is registered in the default Simplified Chinese language and holds only the commands Discord offers; there is no `/ask` and no `/allowlist`. Replies and help follow the channel's own language.
 - Commands work in server channels only, never in direct messages.
-- Only `/model` and `/effort` take an argument, one optional text option named `value`; the other commands take none.
+- `/model` and `/effort` take one optional text option named `value`; `/ignorethem` and `/unignorethem` take one required member option named `member`; the other commands take none.
 - A command runs only in a channel already listed in `discord.chats`; threads and forum posts are not supported.
 
 The application's **Interactions Endpoint URL** must stay empty; otherwise Discord stops delivering commands over the Gateway. See [Discord configuration](../configuration/discord.md#create-the-bot-application).
@@ -23,7 +23,7 @@ The application's **Interactions Endpoint URL** must stay empty; otherwise Disco
 
 | Tier | Who | Commands |
 | --- | --- | --- |
-| Admin | Discord user IDs in `discord.admins`, read from the live configuration so a list change applies at once | `/pause`, `/resume`, `/model`, `/effort`, `/cut_topic`, `/rebuild_context` |
+| Admin | Discord user IDs in `discord.admins`, read from the live configuration so a list change applies at once | `/pause`, `/resume`, `/model`, `/effort`, `/cut_topic`, `/rebuild_context`, `/ignorethem`, `/unignorethem` |
 | Member | A sender the bot can identify as a personal account | `/whoami`, `/ignoreme`, `/unignoreme` |
 | Anyone | Any sender that can reach the bot | `/help`, `/status` |
 
@@ -35,7 +35,7 @@ Discord can limit who sees a reply. A command that concerns only the caller answ
 
 | Reply | Commands |
 | --- | --- |
-| Public | `/pause`, `/resume`, `/model`, `/effort`, `/cut_topic`, `/rebuild_context` |
+| Public | `/pause`, `/resume`, `/model`, `/effort`, `/cut_topic`, `/rebuild_context`, `/ignorethem`, `/unignorethem` |
 | Only the caller | `/help`, `/status`, `/whoami`, `/ignoreme`, `/unignoreme` |
 
 When a command is refused (the caller is not an admin, the channel is not enabled, the caller is ignored), the notice is **always visible to the caller only**, and the command does not run.
@@ -54,7 +54,7 @@ Lists only the commands the sender can actually use in this channel, in menu ord
 /unignoreme — 恢复 Bot 接收你在本 Chat 的消息
 ```
 
-An admin gets an extra block: a blank line, the `管理员命令：` heading, then the six admin commands. A member listed in the channel's `ignored_user_ids` still gets `/help`, but it lists only `/help`, `/ignoreme` and `/unignoreme`, ending with `你已让 Bot 忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
+An admin gets an extra block: a blank line, the `管理员命令：` heading, then the eight admin commands. A member listed in the channel's `ignored_user_ids` still gets `/help`, but it lists only `/help`, `/ignoreme` and `/unignoreme`, ending with `Bot 正在忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
 
 ## Command details
 
@@ -89,6 +89,16 @@ Add your own Discord user ID to this channel's `ignored_user_ids` (or remove it)
 - Existing messages and Context are not deleted retroactively.
 
 The ID is written as a string and never passes through a number.
+
+### /ignorethem and /unignorethem
+
+An admin changes somebody else's ignore state: the member named in the `member` option is added to (or removed from) this channel's `ignored_user_ids`, exactly as if they had run `/ignoreme` or `/unignoreme` themselves.
+
+- `member` is required: pick the member with `@`, or enter a Discord user ID. A slash command cannot reply to a message, so Telegram's reply form does not exist here.
+- The bot itself cannot be ignored.
+- The receipt is public. It names the member without pinging them, followed by `成员也可以自己发送 /ignoreme 或 /unignoreme，管理自己的忽略状态。` (members can manage their own state with `/ignoreme` and `/unignoreme`).
+
+Both pairs edit the same list: a member an admin ignored can run `/unignoreme`, and an admin can use `/unignorethem` on a member who ran `/ignoreme`.
 
 ### /pause and /resume
 

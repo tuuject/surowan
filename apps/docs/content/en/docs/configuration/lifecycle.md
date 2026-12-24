@@ -56,7 +56,7 @@ Editing the file does nothing by itself. There are three ways to hand it to the 
 
 1. The **Apply config file** button on the panel's Settings page (`POST /api/config/apply`).
 2. Any panel save that writes the configuration: Providers, Models, Prompts, Chats, Harness tuning, Telegram and the others all "write the file, then apply". Settings that live only in the database (memories, dictionary, alarms) are not configuration writes.
-3. Bot commands: `/model`, `/effort`, `/ignoreme`, `/unignoreme` and, on Telegram, `/allowlist` also write the file and apply it (on Discord they are the slash commands of the same name, writing into `discord.chats[]`).
+3. Bot commands: `/model`, `/effort`, `/ignoreme`, `/unignoreme`, `/ignorethem`, `/unignorethem` and, on Telegram, `/allowlist` also write the file and apply it (on Discord they are the slash commands of the same name, writing into `discord.chats[]`).
 
 `serve` reads the file once at startup and never looks at the disk again, so "saved" and "active" are different states — the panel distinguishes them with the active and file hashes.
 

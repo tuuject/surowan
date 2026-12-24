@@ -24,7 +24,7 @@ afterAll(cleanupDirectories);
 
 const CHAT = { hostKind: 'telegram', hostChatId: 123456789n } as const;
 const DENIED = '该命令仅对本 Bot 的管理员可用。';
-const IGNORED_HINT = '你已让 Bot 忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。';
+const IGNORED_HINT = 'Bot 正在忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。';
 
 const MEMBER_COMMANDS = [
   '/ask — 显式唤起 Bot 回答这条消息',
@@ -43,6 +43,8 @@ const ADMIN_COMMANDS = [
   '/cut_topic — 切掉此消息及更早的历史，仅对新会话生效',
   '/rebuild_context — 丢弃并重建此话题的连续 Context，保留聊天记录',
   '/allowlist — 将本群加入白名单，立即生效',
+  '/ignorethem — 让 Bot 忽略某位成员在本 Chat 的消息',
+  '/unignorethem — 恢复 Bot 接收某位成员在本 Chat 的消息',
 ];
 
 /** The commands a `/help` reply advertises, in reply order. */
@@ -194,6 +196,8 @@ describe('/help catalog and menu', () => {
       { command: 'allowlist', description: '将本群加入白名单，立即生效（仅管理员）' },
       { command: 'ignoreme', description: '让 Bot 忽略你在本 Chat 的消息' },
       { command: 'unignoreme', description: '恢复 Bot 接收你在本 Chat 的消息' },
+      { command: 'ignorethem', description: '让 Bot 忽略某位成员在本 Chat 的消息（仅管理员）' },
+      { command: 'unignorethem', description: '恢复 Bot 接收某位成员在本 Chat 的消息（仅管理员）' },
     ]);
     expect(BOT_COMMANDS.map((entry) => entry.command)).toEqual(BOT_COMMAND_CATALOG.map((entry) => entry.name));
   });
@@ -396,6 +400,8 @@ describe('/help consistency with the command gate', () => {
         'cut_topic',
         'rebuild_context',
         'allowlist',
+        'ignorethem',
+        'unignorethem',
       ],
       member: ['ask', 'help', 'status', 'whoami', 'ignoreme', 'unignoreme'],
       'ignored member': ['ask', 'help', 'ignoreme', 'unignoreme'],

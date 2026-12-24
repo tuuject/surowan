@@ -103,7 +103,9 @@ Discord 频道的思路相同，但写在 `discord.chats[]` 里：频道 ID 是�
 | `/unignoreme` | 把自己从名单移除，立即恢复接收；被忽略时也能用。 |
 | `/ask 问题` | 所有成员都能显式唤起，包括被忽略的成员。 |
 
-这几条命令只改发送者自己，作用于该 Chat 的全部 Topic，不影响其他会话，结果写回 `config.jsonc`，重启后仍然保留。匿名身份不能使用自助忽略命令。管理员也可以直接编辑 `ignored_user_ids`，改完立即生效。
+这几条命令只改发送者自己，作用于该 Chat 的全部 Topic，不影响其他会话，结果写回 `config.jsonc`，重启后仍然保留。匿名身份不能使用自助忽略命令。
+
+管理员可以用 `/ignorethem` 与 `/unignorethem` 替别人改：后面写对方的 ID 或 @ TA，在 Telegram 上也可以不带参数、直接回复对方的消息，见 [Telegram 命令](../developer/telegram-commands.md#ignorethem-与-unignorethem)。它们和自助命令改的是同一份名单，所以被管理员忽略的成员仍能自己 `/unignoreme`。管理员也可以直接编辑 `ignored_user_ids`，改完立即生效。
 
 ## 活跃时段与注意力窗口
 

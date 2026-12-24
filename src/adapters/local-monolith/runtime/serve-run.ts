@@ -440,6 +440,7 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
           { id: me.id, username: me.username },
           (channelId) => channels.channel(channelId)?.type,
         ),
+        botId: me.id,
         host: discordHost,
         wake: () => startedScheduler.wake(),
         syncChannels: () => discordConnection.syncChannels(),

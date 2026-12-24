@@ -26,9 +26,11 @@ export const ko: BotCommandMessages = {
     allowlist: '이 채팅을 허용 목록에 추가하고 즉시 적용',
     ignoreme: '이 채팅에서 내 메시지를 무시하도록 봇에 요청',
     unignoreme: '이 채팅에서 내 메시지를 다시 읽도록 봇에 요청',
+    ignorethem: '이 채팅에서 특정 멤버의 메시지를 봇이 무시하도록 설정',
+    unignorethem: '이 채팅에서 특정 멤버의 메시지를 봇이 다시 읽도록 설정',
   },
   helpAdminHeading: '관리자 명령:',
-  ignoredHelpHint: '이 채팅에서 내 메시지를 무시하도록 요청했습니다. 되돌리려면 /unignoreme를 보내세요.',
+  ignoredHelpHint: '봇이 이 채팅에서 내 메시지를 무시하고 있습니다. 되돌리려면 /unignoreme를 보내세요.',
   denied: '이 명령은 이 봇의 관리자만 사용할 수 있습니다.',
   unavailable: '이 명령은 현재 플랫폼에서 사용할 수 없습니다.',
   unknownSender: '발신자를 식별할 수 없습니다.',
@@ -46,6 +48,15 @@ export const ko: BotCommandMessages = {
   ignoredDone:
     '이제 이 채팅에서 내 메시지를 무시합니다. 설정이 즉시 적용되었습니다. 되돌리려면 /unignoreme를 보내세요.',
   unignoredDone: '이제 이 채팅에서 내 메시지를 다시 읽습니다. 설정이 즉시 적용되었습니다.',
+  memberTargetRequired: (command) =>
+    `대상 멤버를 지정하세요. /${command} 뒤에 숫자 ID나 @사용자명을 적거나, 상대가 개인 계정으로 보낸 메시지에 /${command} 명령으로 답장하세요.`,
+  memberTargetUnknown: (username, command) =>
+    `${username} 멤버를 찾을 수 없습니다. 봇은 메시지를 저장한 적이 있는 멤버만 알 수 있습니다. 숫자 ID를 사용하거나 상대의 메시지에 /${command} 명령으로 답장하세요.`,
+  memberTargetIsBot: '봇 자신입니다. 무시 목록에 추가하거나 제거할 수 없습니다.',
+  memberIgnoredDone: (member) => `이제 이 채팅에서 ${member} 님의 메시지를 무시합니다. 설정이 즉시 적용되었습니다.`,
+  memberUnignoredDone: (member) =>
+    `이제 이 채팅에서 ${member} 님의 메시지를 다시 읽습니다. 설정이 즉시 적용되었습니다.`,
+  selfIgnoreHint: '멤버도 직접 /ignoreme 또는 /unignoreme를 보내 자신의 무시 상태를 관리할 수 있습니다.',
   otherChangesDetailed: (paths) => `설정 파일의 다른 변경도 함께 적용됨: ${paths}`,
   otherChangesCounted: (count) => `설정 파일의 다른 변경도 함께 적용됨: ${count}.`,
   modelUnavailable: '런타임 모델 전환을 사용할 수 없습니다.',

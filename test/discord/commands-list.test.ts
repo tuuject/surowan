@@ -31,6 +31,8 @@ describe('the command list', () => {
       'effort',
       'cut_topic',
       'rebuild_context',
+      'ignorethem',
+      'unignorethem',
     ]);
     expect(admin).not.toContain('ask');
     expect(admin).not.toContain('allowlist');
@@ -42,7 +44,7 @@ describe('the command list', () => {
     expect(lastEdit(chain)).not.toContain('Telegram');
   });
 
-  test('the commands registered with Discord are the catalog without /ask and /allowlist, guild-only, with one optional string option on /model and /effort', async () => {
+  test('the commands registered with Discord are the catalog without /ask and /allowlist, guild-only, with one optional string option on /model and /effort and a required member on /ignorethem and /unignorethem', async () => {
     const chain = await openChain();
     await vi.waitFor(() => expect(chain.rest.registered).toHaveLength(1));
     const [registration] = chain.rest.registered;
@@ -60,6 +62,8 @@ describe('the command list', () => {
       'whoami',
       'ignoreme',
       'unignoreme',
+      'ignorethem',
+      'unignorethem',
     ]);
     for (const command of commands) {
       // Chat input commands that work in a server and nowhere else.
@@ -70,7 +74,11 @@ describe('the command list', () => {
     }
     for (const command of commands) {
       const takesArgument = command.name === 'model' || command.name === 'effort';
-      expect(command.options ?? [], command.name).toHaveLength(takesArgument ? 1 : 0);
+      const takesMember = command.name === 'ignorethem' || command.name === 'unignorethem';
+      expect(command.options ?? [], command.name).toHaveLength(takesArgument || takesMember ? 1 : 0);
+      if (takesMember) {
+        expect(command.options?.[0]).toMatchObject({ type: 6, name: 'member', required: true });
+      }
       if (takesArgument) {
         expect(command.options?.[0]).toMatchObject({ type: 3, name: 'value', required: false });
       }

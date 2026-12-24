@@ -22,6 +22,8 @@ export interface DiscordEventHandlerDeps {
   readonly store: BusinessStore;
   readonly configStore: RuntimeConfigurationStore;
   readonly ingestion: DiscordIngestion;
+  /** The bot account of the connection; a command that names it is about the bot itself. */
+  readonly botId: string;
   /** The host whose typing indicator a mention starts. */
   readonly host: ImHost;
   /** Wakes the scheduler so stored work is picked up without waiting a tick. */
@@ -40,7 +42,7 @@ export interface DiscordEventHandlerDeps {
 
 export function createDiscordEventHandler(deps: DiscordEventHandlerDeps): DiscordEventHandler {
   const interactions = createInteractionHandler({
-    edge: new DiscordCommandEdge(deps.store, deps.configStore, deps.commands),
+    edge: new DiscordCommandEdge(deps.store, deps.configStore, deps.commands, deps.botId),
     commands: deps.commands,
     transport: deps.transport,
     wake: deps.wake,
