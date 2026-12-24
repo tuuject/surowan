@@ -175,6 +175,9 @@ function ChatOptionsForm({
   // One reload at a time: an automatic read-back and a manual Reload share the
   // same promise, so a cancelled duplicate can never clear the draft early.
   const reloadPromise = useRef<Promise<boolean> | null>(null);
+  // `isPending` only changes at the next render, so the second click of a double
+  // click would still pass it and send the same revision again.
+  const writing = useRef(false);
   const { edits, baseline } = state;
   // Display, validation and the diff all read this one source.
   const source = chatOptionsSource(baseline, live, edits);
@@ -301,12 +304,16 @@ function ChatOptionsForm({
         void recover();
       }
     },
+    onSettled: () => {
+      writing.current = false;
+    },
   });
 
   const send = (vars: SaveVars): void => {
-    if (save.isPending || recovery || reloading || parsed.changeCount === 0 || parsed.invalid) {
+    if (writing.current || save.isPending || recovery || reloading || parsed.changeCount === 0 || parsed.invalid) {
       return;
     }
+    writing.current = true;
     save.mutate(vars);
   };
 

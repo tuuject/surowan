@@ -82,6 +82,25 @@ test('one save on a group sends exactly one PATCH with only the edited sections'
   await expect(page.locator('[data-page-section="participation"] li:has-text("值班")')).toBeVisible();
 });
 
+test('a double click on save sends one PATCH', async ({ page }) => {
+  const group = '-100992';
+  await createGroup(page, group);
+  let patches = 0;
+  await page.route('**/api/chats/*', async (route) => {
+    if (route.request().method() === 'PATCH') {
+      patches += 1;
+    }
+    await route.continue();
+  });
+  await page.goto(await adminUrl(`/chats/${group}`));
+  await page.locator('#chat-thinking').selectOption('high');
+  await page.locator('button[type="submit"]').dblclick();
+  await expectNothingToSave(page);
+  // A duplicate would answer 409, and its error would replace the clean state.
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(patches).toBe(1);
+});
+
 test('the gate and MCP sections render their saved values while their queries are slow', async ({ page }) => {
   const id = '-100998';
   const effective = { provider: 'agent', model: 'agent-model', thinking_level: 'low' };
