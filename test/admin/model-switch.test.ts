@@ -248,6 +248,27 @@ test('a combined PATCH refuses a model switch while a run uses the old model, an
   await f.scheduler.waitForInvocations([id]);
 });
 
+test('a combined PATCH reports an invalid other part before a model_in_use refusal', async () => {
+  const runs = gatedRuns();
+  const f = await switchFixture(runs);
+  const chat = f.seed(PRIVATE_CHAT);
+  const id = queue(f, chat.conversationId);
+  f.scheduler.start();
+  await runs.started(id);
+  const switchPart = { topic_ids: null, provider: 'vision', model: 'vision-model', thinking_level: 'off' };
+  // A private chat cannot configure participation: this part is invalid, so the
+  // request is refused for that reason before the model-in-use check runs. The
+  // handler throws the query error; the AdminServer would answer it as a 400.
+  await expect(
+    f.patch(`chats/${PRIVATE_CHAT}`, {
+      settings: switchPart,
+      participation: { trigger_keywords: ['x'] },
+    }),
+  ).rejects.toMatchObject({ code: 'invalid_body' });
+  runs.release.resolve();
+  await f.scheduler.waitForInvocations([id]);
+});
+
 test('a global switch only stops runs that follow the global model', async () => {
   const runs = gatedRuns();
   const f = await switchFixture(runs);

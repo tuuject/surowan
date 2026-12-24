@@ -11,16 +11,22 @@ import { PageSection } from '@/components/sectioned-page';
 import { TriggerKeywordsEditor, TriggerKeywordTags } from '@/components/trigger-keywords';
 import type { ChatEntry, ChatsView, ParticipationWindow } from '@/lib/api/chats.ts';
 import type { ChatHost } from '@/lib/host.ts';
+import { unrestrictedHintKind } from './active-hours.ts';
 import { summarizeWindows } from '@/lib/participation';
-import { draftsFromWindows, type ParticipationDraft, type WindowDraft, windowFromDraft } from './chat-options-draft.ts';
-
-let draftKey = 0;
+import {
+  draftsFromWindows,
+  nextWindowKey,
+  type ParticipationDraft,
+  type WindowDraft,
+  windowFromDraft,
+} from './chat-options-draft.ts';
 
 export function ParticipationSection({
   host,
   view,
   chat,
   draft,
+  error,
   disabled,
   onChange,
 }: {
@@ -28,6 +34,7 @@ export function ParticipationSection({
   readonly view: ChatsView;
   readonly chat: ChatEntry;
   readonly draft: ParticipationDraft;
+  readonly error: string | undefined;
   readonly disabled: boolean;
   readonly onChange: (patch: Partial<ParticipationDraft>) => void;
 }): ReactElement {
@@ -49,8 +56,7 @@ export function ParticipationSection({
   const setDraft = (key: number, patch: (item: WindowDraft) => WindowDraft): void => {
     onChange({ drafts: draft.drafts.map((item) => (item.key === key ? patch(item) : item)) });
   };
-  const unrestrictedHint =
-    globalWindows.length > 0 ? 'globalWindows' : view.global_participation !== null ? 'globalGate' : 'default';
+  const unrestrictedHint = unrestrictedHintKind(view.global_participation);
   return (
     <PageSection id="participation" title={t('pages.chats.options.participationTitle')}>
       <fieldset
@@ -111,7 +117,7 @@ export function ParticipationSection({
                     drafts: [
                       ...draft.drafts,
                       {
-                        key: draftKey++,
+                        key: nextWindowKey(),
                         start: '09:00',
                         end: '18:00',
                         endMidnight: false,
@@ -236,6 +242,11 @@ export function ParticipationSection({
           </p>
         ) : null}
       </fieldset>
+      {error === undefined ? null : (
+        <p role="alert" className={css({ textStyle: 'body', color: 'error-text' })}>
+          {error}
+        </p>
+      )}
     </PageSection>
   );
 }

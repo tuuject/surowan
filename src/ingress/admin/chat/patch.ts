@@ -60,7 +60,16 @@ export function parseChatPatchBody(value: unknown, host: HostKind): ChatPatchBod
       throw new AdminQueryError('invalid_body', `Unknown Chat patch field ${key}; expected ${PATCH_KEYS.join(', ')}`);
     }
   }
-  const settings = body.settings === undefined ? undefined : parseChatSettings(body.settings, host);
+  // Every part is a JSON object; a `null`, array or scalar is the caller's
+  // mistake and must be a 400, not a crash inside a part's own parser.
+  const part = (key: string): Record<string, unknown> => {
+    const entry = body[key];
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      throw new AdminQueryError('invalid_body', `${key} must be a JSON object`);
+    }
+    return entry as Record<string, unknown>;
+  };
+  const settings = body.settings === undefined ? undefined : parseChatSettings(part('settings'), host);
   // The combined body carries the confirmation at the top level; a copy inside
   // `settings` would be accepted by the shared parser but never honoured.
   if (settings !== undefined && Object.hasOwn(settings, 'abort_running')) {
@@ -78,13 +87,11 @@ export function parseChatPatchBody(value: unknown, host: HostKind): ChatPatchBod
   }
   return {
     ...(settings === undefined ? {} : { settings }),
-    ...(body.participation === undefined ? {} : { participation: parseParticipation(body.participation, host) }),
-    ...(body.proactive_reply === undefined ? {} : { proactive_reply: parseProactiveReply(body.proactive_reply) }),
-    ...(body.decision_gate === undefined
-      ? {}
-      : { decision_gate: parseChatDecisionGateBody(body.decision_gate as Record<string, unknown>) }),
-    ...(body.group_memory === undefined ? {} : { group_memory: parseGroupMemory(body.group_memory) }),
-    ...(body.mcp === undefined ? {} : { mcp: parseChatMcpBody(body.mcp) }),
+    ...(body.participation === undefined ? {} : { participation: parseParticipation(part('participation'), host) }),
+    ...(body.proactive_reply === undefined ? {} : { proactive_reply: parseProactiveReply(part('proactive_reply')) }),
+    ...(body.decision_gate === undefined ? {} : { decision_gate: parseChatDecisionGateBody(part('decision_gate')) }),
+    ...(body.group_memory === undefined ? {} : { group_memory: parseGroupMemory(part('group_memory')) }),
+    ...(body.mcp === undefined ? {} : { mcp: parseChatMcpBody(part('mcp')) }),
     ...(abortRunning === undefined ? {} : { abort_running: abortRunning }),
   };
 }

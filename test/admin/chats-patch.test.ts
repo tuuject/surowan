@@ -79,6 +79,20 @@ test('an invalid part writes nothing and changes nothing', async () => {
   expect(await readFile(f.path, 'utf8')).toBe(before);
 });
 
+test('a non-object part is a 400, never a crash', async () => {
+  const f = await fixture();
+  const { revision } = await f.view();
+  const before = await readFile(f.path, 'utf8');
+  for (const key of ['settings', 'participation', 'proactive_reply', 'decision_gate', 'group_memory', 'mcp']) {
+    for (const value of [null, [], 'x', 7]) {
+      const response = await f.write('/chats/-100100', 'PATCH', { [key]: value }, revision);
+      expect(response.status, `${key}=${JSON.stringify(value)}`).toBe(400);
+      expect(await response.json()).toMatchObject({ error: 'invalid_body' });
+    }
+  }
+  expect(await readFile(f.path, 'utf8')).toBe(before);
+});
+
 test('a stale revision is refused before any part is parsed', async () => {
   const f = await fixture();
   const { revision } = await f.view();

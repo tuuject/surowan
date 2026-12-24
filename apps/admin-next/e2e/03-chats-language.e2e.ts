@@ -34,7 +34,11 @@ test('the Chat options page saves and clears the bot command language', async ({
   await expect(select.locator('option[value="zh-HK"]')).toHaveCount(1);
 
   await select.selectOption('ja');
+  const saved = page.waitForResponse(
+    (response) => response.url().includes('/api/chats/') && response.request().method() === 'PATCH',
+  );
   await page.locator('button[type="submit"]').click();
+  expect((await saved).ok()).toBe(true);
 
   const readChat = async (): Promise<{ readonly saved: boolean; readonly language: unknown }> => {
     const response = await page.request.get(await adminUrl('/api/chats'));
@@ -47,6 +51,10 @@ test('the Chat options page saves and clears the bot command language', async ({
   await page.reload();
   await expect(page.locator('#chat-language')).toHaveValue('ja');
   await page.locator('#chat-language').selectOption('');
+  const cleared = page.waitForResponse(
+    (response) => response.url().includes('/api/chats/') && response.request().method() === 'PATCH',
+  );
   await page.locator('button[type="submit"]').click();
+  expect((await cleared).ok()).toBe(true);
   await expect.poll(async () => await readChat()).toEqual({ saved: true, language: null });
 });

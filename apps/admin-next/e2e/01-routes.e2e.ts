@@ -37,6 +37,45 @@ async function stubRead(page: Page, path: string | RegExp, body: unknown): Promi
   await page.route(path, (route) => route.fulfill({ json: body }));
 }
 
+/** A Chat options page needs a Chat row; the fixture seeds only the private one. */
+function chatRow(host: 'telegram' | 'discord', id: string, type: string, title: string) {
+  const effective = { provider: 'agent', model: 'agent-model', thinking_level: 'low' };
+  const saved = {
+    ...(host === 'discord' ? {} : { topic_ids: ['12'] }),
+    language: null,
+    provider: null,
+    model: null,
+    thinking_level: null,
+    participation: null,
+    group_memory: null,
+    ...(host === 'discord' ? {} : { proactive_reply: null, decision_gate: null }),
+    timezone: null,
+    mcp: null,
+    effective,
+  };
+  return { host_kind: host, id, runtime_chat_id: id, title, type, saved, active: saved };
+}
+
+function chatsView(host: 'telegram' | 'discord', row: unknown) {
+  return {
+    host_kind: host,
+    revision: 'e2e-revision',
+    supervised: false,
+    restart_required: [],
+    timezone: 'UTC',
+    global_participation: null,
+    global_proactive_reply: null,
+    effective_global_proactive_reply: { enabled: false, base_probability: 0, increment: 0, hard_pity: 1 },
+    defaults: { provider: 'agent', model: 'agent-model', thinking_level: 'low' },
+    models: [{ provider: 'agent', model: 'agent-model', name: 'Agent', thinking_levels: ['off', 'low', 'high'] }],
+    items: [row],
+  };
+}
+
+async function stubChats(page: Page, host: 'telegram' | 'discord', row: unknown): Promise<void> {
+  await page.route('**/api/chats*', (route) => route.fulfill({ json: chatsView(host, row) }));
+}
+
 const ROUTES: readonly RouteCase[] = [
   { path: '/' },
   { path: '/warnings' },
@@ -59,10 +98,17 @@ const ROUTES: readonly RouteCase[] = [
   { path: '/prompts' },
   { path: '/admins' },
   { path: '/chats' },
-  // The Chat options page: a Telegram group, a Telegram private chat and a Discord channel.
-  { path: '/chats/-100100' },
+  // The Chat options page: a Telegram group, a Telegram private chat and a Discord
+  // channel. The fixture seeds only the private chat, so the other two are stubbed.
+  {
+    path: '/chats/-100200',
+    stub: (page) => stubChats(page, 'telegram', chatRow('telegram', '-100200', 'supergroup', 'Group')),
+  },
   { path: '/chats/123456789' },
-  { path: '/chats/1122334455667788990?host=discord' },
+  {
+    path: '/chats/1122334455667788990?host=discord',
+    stub: (page) => stubChats(page, 'discord', chatRow('discord', '1122334455667788990', 'channel', 'Channel')),
+  },
   { path: '/telegram' },
   { path: '/discord' },
   { path: '/models' },
@@ -243,6 +289,35 @@ for (const route of ROUTES) {
     expect(issues.pageErrors, JSON.stringify(issues.pageErrors)).toEqual([]);
   });
 }
+
+test.describe('Chat options page sections', () => {
+  test('a private chat shows only basics and MCP', async ({ page }) => {
+    await page.goto(await adminUrl('/chats/123456789'));
+    await expect(page.locator('[data-page-section="basic"]')).toBeVisible();
+    await expect(page.locator('[data-page-section="mcp"]')).toBeVisible();
+    await expect(page.locator('[data-page-section="participation"]')).toHaveCount(0);
+    await expect(page.locator('[data-page-section="proactive"]')).toHaveCount(0);
+    await expect(page.locator('[data-page-section="decisionGate"]')).toHaveCount(0);
+    await expect(page.locator('[data-page-section="groupMemory"]')).toHaveCount(0);
+  });
+
+  test('a Telegram group shows every section', async ({ page }) => {
+    await stubChats(page, 'telegram', chatRow('telegram', '-100200', 'supergroup', 'Group'));
+    await page.goto(await adminUrl('/chats/-100200'));
+    for (const id of ['basic', 'participation', 'proactive', 'decisionGate', 'groupMemory', 'mcp']) {
+      await expect(page.locator(`[data-page-section="${id}"]`)).toBeVisible();
+    }
+  });
+
+  test('a Discord channel shows no entry gate or proactive replies', async ({ page }) => {
+    await stubChats(page, 'discord', chatRow('discord', '1122334455667788990', 'channel', 'Channel'));
+    await page.goto(await adminUrl('/chats/1122334455667788990?host=discord'));
+    await expect(page.locator('[data-page-section="basic"]')).toBeVisible();
+    await expect(page.locator('[data-page-section="participation"]')).toBeVisible();
+    await expect(page.locator('[data-page-section="proactive"]')).toHaveCount(0);
+    await expect(page.locator('[data-page-section="decisionGate"]')).toHaveCount(0);
+  });
+});
 
 test.describe('Costs breakdown at phone width', () => {
   test.use({ viewport: { width: 390, height: 844 } });

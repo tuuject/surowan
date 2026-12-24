@@ -119,6 +119,10 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
     // Set when the admin agreed to stop the runs this write leaves on the
     // Chat's old model.
     let switchedFrom: { readonly before: RuntimeConfiguration; readonly chatId: ConfiguredChatId } | undefined;
+    // A combined PATCH holds the launch fence only after its body is parsed and
+    // only when it carries `settings`, so a slow or settings-less PATCH never
+    // stalls another Chat's launches.
+    let releaseFence: (() => void) | undefined;
     if (request.method === 'POST') {
       edits = createChat(loaded.fileConfig, host, parseCreateChat(await readJsonObject(request), host));
     } else if (request.method === 'PATCH') {
@@ -130,23 +134,6 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
       const collected: ConfigEdit[] = [];
       if (patch.settings !== undefined) {
         collected.push(...updateChat(loaded.fileConfig, host, id, patch.settings));
-        const before = configStore.current();
-        // The write applies the whole file, so a pending edit to the global
-        // model already decides what inheriting this Chat runs on. Resolve the
-        // candidate that will be published, not the active configuration.
-        const using = invocationsLeavingModel(
-          store.orm,
-          before.config,
-          withChatModel(loaded.config, id, patch.settings.provider, patch.settings.model),
-          scheduler,
-          { configuredChatId: id },
-        );
-        if (using.length > 0 && patch.abort_running !== true) {
-          return json(modelInUseBody(using.length), 409);
-        }
-        if (patch.abort_running === true) {
-          switchedFrom = { before, chatId: id };
-        }
       }
       if (patch.participation !== undefined) {
         collected.push(...updateChatParticipation(loaded.fileConfig, host, id, patch.participation));
@@ -175,6 +162,29 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
       }
       if (patch.mcp !== undefined) {
         collected.push(...updateChatMcp(loaded.fileConfig, host, id, patch.mcp, deps.searchProviders));
+      }
+      // Every part is valid now: a `model_in_use` refusal is only reported once
+      // nothing else in the request is already rejected.
+      if (patch.settings !== undefined) {
+        releaseFence = scheduler?.fenceLaunches();
+        const before = configStore.current();
+        // The write applies the whole file, so a pending edit to the global
+        // model already decides what inheriting this Chat runs on. Resolve the
+        // candidate that will be published, not the active configuration.
+        const using = invocationsLeavingModel(
+          store.orm,
+          before.config,
+          withChatModel(loaded.config, id, patch.settings.provider, patch.settings.model),
+          scheduler,
+          { configuredChatId: id },
+        );
+        if (using.length > 0 && patch.abort_running !== true) {
+          releaseFence?.();
+          return json(modelInUseBody(using.length), 409);
+        }
+        if (patch.abort_running === true) {
+          switchedFrom = { before, chatId: id };
+        }
       }
       edits = collected;
     } else if (request.method === 'PUT' && segments[2] === 'group-memory') {
@@ -237,75 +247,83 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
       }
     }
     // The revision pins the ID-to-array-index mapping even if another writer reorders the file.
-    const result = await reloader.writeAndApply(edits, revision);
-    // `publish_incomplete` means the hook after publication failed: the new
-    // configuration is already active, so a confirmed stop still has to run.
-    const published = switchedFrom !== undefined && configStore.current().hash !== switchedFrom.before.hash;
-    const aborted =
-      switchedFrom === undefined || (!result.ok && !published)
-        ? 0
-        : abortInvocationsLeavingModel(store.orm, configStore, scheduler, switchedFrom.before.config, {
-            configuredChatId: switchedFrom.chatId,
-          });
-    if (!result.ok) {
-      const message = result.fileWritten
-        ? `config.jsonc was updated but not applied: ${result.message}`
-        : result.message;
-      return json(
-        {
-          error: result.code,
-          message,
-          aborted_invocations: aborted,
-          ...(result.fileWritten ? { file_written: true } : {}),
+    try {
+      const result = await reloader.writeAndApply(edits, revision);
+      // `publish_incomplete` means the hook after publication failed: the new
+      // configuration is already active, so a confirmed stop still has to run.
+      const published = switchedFrom !== undefined && configStore.current().hash !== switchedFrom.before.hash;
+      const aborted =
+        switchedFrom === undefined || (!result.ok && !published)
+          ? 0
+          : abortInvocationsLeavingModel(store.orm, configStore, scheduler, switchedFrom.before.config, {
+              configuredChatId: switchedFrom.chatId,
+            });
+      if (!result.ok) {
+        const message = result.fileWritten
+          ? `config.jsonc was updated but not applied: ${result.message}`
+          : result.message;
+        return json(
+          {
+            error: result.code,
+            message,
+            aborted_invocations: aborted,
+            ...(result.fileWritten ? { file_written: true } : {}),
+          },
+          CONFIG_WRITE_STATUS[result.code] ?? 409,
+        );
+      }
+      if (deleting !== undefined) {
+        const stillAuthorized = () =>
+          chatStillAuthorized(store, configStore.current().config, deleting.host, deleting.hostChatId);
+        if (stillAuthorized()) {
+          return json(
+            {
+              error: 'chat_still_authorized',
+              message: 'A migration alias is still configured; stored data was retained',
+            },
+            409,
+          );
+        }
+        // Publication closes admission first. Include runs that started while
+        // writeAndApply was preparing the next configuration, not a pre-write snapshot.
+        const running = runningInvocationIdsForChat(store, deleting.host, deleting.hostChatId);
+        scheduler?.abortInvocations(running, 'chat_removed');
+        const settled = scheduler === undefined ? running.length === 0 : await scheduler.waitForInvocations(running);
+        // Another writer may have restored this Chat while handlers unwound.
+        // This check and the row deletion below have no asynchronous gap.
+        if (stillAuthorized()) {
+          return json(
+            {
+              error: 'chat_still_authorized',
+              message: 'A migration alias is still configured; stored data was retained',
+            },
+            409,
+          );
+        }
+        if (!settled || runningInvocationIdsForChat(store, deleting.host, deleting.hostChatId).length > 0) {
+          return json(
+            {
+              error: 'chat_delete_pending',
+              message:
+                'Chat removed from configuration; active work is still stopping. Data was retained. Reload and retry DELETE.',
+            },
+            409,
+          );
+        }
+        await deleteChatData(store, memoBlobs, deleting.host, deleting.hostChatId);
+      }
+      return json({
+        ...(await chatsView(reloader, host)),
+        aborted_invocations: aborted,
+        apply: {
+          applied: result.applied,
+          restart_required: result.restartRequired,
+          outside_serve: result.outsideServe,
         },
-        CONFIG_WRITE_STATUS[result.code] ?? 409,
-      );
+      });
+    } finally {
+      releaseFence?.();
     }
-    if (deleting !== undefined) {
-      const stillAuthorized = () =>
-        chatStillAuthorized(store, configStore.current().config, deleting.host, deleting.hostChatId);
-      if (stillAuthorized()) {
-        return json(
-          {
-            error: 'chat_still_authorized',
-            message: 'A migration alias is still configured; stored data was retained',
-          },
-          409,
-        );
-      }
-      // Publication closes admission first. Include runs that started while
-      // writeAndApply was preparing the next configuration, not a pre-write snapshot.
-      const running = runningInvocationIdsForChat(store, deleting.host, deleting.hostChatId);
-      scheduler?.abortInvocations(running, 'chat_removed');
-      const settled = scheduler === undefined ? running.length === 0 : await scheduler.waitForInvocations(running);
-      // Another writer may have restored this Chat while handlers unwound.
-      // This check and the row deletion below have no asynchronous gap.
-      if (stillAuthorized()) {
-        return json(
-          {
-            error: 'chat_still_authorized',
-            message: 'A migration alias is still configured; stored data was retained',
-          },
-          409,
-        );
-      }
-      if (!settled || runningInvocationIdsForChat(store, deleting.host, deleting.hostChatId).length > 0) {
-        return json(
-          {
-            error: 'chat_delete_pending',
-            message:
-              'Chat removed from configuration; active work is still stopping. Data was retained. Reload and retry DELETE.',
-          },
-          409,
-        );
-      }
-      await deleteChatData(store, memoBlobs, deleting.host, deleting.hostChatId);
-    }
-    return json({
-      ...(await chatsView(reloader, host)),
-      aborted_invocations: aborted,
-      apply: { applied: result.applied, restart_required: result.restartRequired, outside_serve: result.outsideServe },
-    });
   };
 
   /**
@@ -315,8 +333,9 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
    * escape both the refusal and the stop.
    */
   const chats = async (request: Request, segments: readonly string[]): Promise<Response> => {
-    const modelWrite =
-      (request.method === 'PUT' && segments.length === 2) || (request.method === 'PATCH' && segments.length === 2);
+    // A combined PATCH fences inside `writeChats`, after its body is parsed and
+    // only when it carries `settings`; the single PUT keeps its old fence.
+    const modelWrite = request.method === 'PUT' && segments.length === 2;
     const releaseLaunches = modelWrite ? scheduler?.fenceLaunches() : undefined;
     try {
       return await writeChats(request, segments);

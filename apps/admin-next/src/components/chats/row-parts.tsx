@@ -6,6 +6,7 @@ import { ChatRowMenu } from '@/components/chats/chat-row-menu';
 import {
   type ChatFact,
   type ChatFacts,
+  chatOptionsTitleKey,
   chatStatus,
   isGroupChat,
   type SettingsSide,
@@ -16,7 +17,6 @@ import {
 import { EditIcon } from '@/components/icons';
 import { IconButtonLink } from '@/components/router-links';
 import type { ChatEntry, ChatSettingsView, ChatsView } from '@/lib/api/chats.ts';
-import { chatOptionsTitleKey } from '@/pages/chat-options';
 
 /**
  * The pieces of one allowlisted Chat that the wide table and the narrow list
@@ -379,7 +379,7 @@ export function ChatActions({
       <IconButtonLink
         to="/chats/$chatId"
         params={{ chatId: row.id }}
-        search={{ host: row.host_kind === 'telegram' ? '' : row.host_kind }}
+        search={{ host: row.host_kind === 'telegram' ? undefined : row.host_kind }}
         variant="ghost"
         color="secondary"
         label={t(`pages.chats.options.title.${chatOptionsTitleKey(row)}`)}

@@ -3,20 +3,18 @@ import { Button } from '@tuuject/koi-react/button';
 import { Dialog } from '@tuuject/koi-react/dialog';
 import { Field } from '@tuuject/koi-react/field';
 import { Input } from '@tuuject/koi-react/input';
-import { Select } from '@tuuject/koi-react/select';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelKey, validId } from '@/components/chats/chat-options-draft.ts';
-import { ModelSwitchConfirmDialog } from '@/components/models/model-switch-confirm-dialog';
+import { ChatSettingsFields } from '@/components/chats/chat-settings-fields.tsx';
 import type { ChatSettings, ChatsView } from '@/lib/api/chats.ts';
 import { createChat } from '@/lib/api/chats.ts';
 import type { ThinkingLevel } from '@/lib/api/models.ts';
-import { CHAT_LANGUAGE_LABELS, CHAT_LANGUAGES, type ChatLanguage } from '@/lib/chat-language';
+import type { ChatLanguage } from '@/lib/chat-language';
 import { errorMessage } from '@/lib/errors';
-import { thinkingLevelLabel } from '@/lib/format';
 import type { ChatHost } from '@/lib/host.ts';
-import { isConfigConflict, isThinkingLevel, modelInUseCount } from '@/lib/model-manager';
+import { isConfigConflict, modelInUseCount } from '@/lib/model-manager';
 import { toast } from '@/lib/toast.ts';
 import { useProviderWrite } from '@/lib/use-provider-write';
 
@@ -109,28 +107,15 @@ function ChatForm({
   const effectiveKey = model === 'inherit' ? modelKey(view.defaults.provider ?? '', view.defaults.model ?? '') : model;
   const selected = view.models.find((item) => modelKey(item.provider, item.model) === effectiveKey);
   const levels = selected?.thinking_levels ?? [];
-  const inheritSupported = view.defaults.thinking_level !== null && levels.includes(view.defaults.thinking_level);
-  // An update that would leave Invocations on the Chat's old model is refused
-  // until the admin agrees to stop them; the settings wait here to be sent again.
-  const [inUse, setInUse] = useState<{ readonly count: number; readonly settings: ChatSettings } | null>(null);
-  const [inUseOpen, setInUseOpen] = useState(false);
   const save = useMutation({
     mutationFn: (settings: ChatSettings) => createChat(host, { id: id.trim(), ...settings }, view.revision),
     onMutate: () => onPendingChange(true),
     onSuccess: (result) => {
-      setInUseOpen(false);
       write.succeeded(result.apply);
       onClose();
     },
-    onError: (error, settings) => {
+    onError: (error) => {
       write.failed(error);
-      const running = modelInUseCount(error);
-      if (running !== null) {
-        setInUse({ count: running, settings });
-        setInUseOpen(true);
-        return;
-      }
-      setInUseOpen(false);
       if (isConfigConflict(error)) {
         onClose();
         toast.error(t('pages.chats.configConflictEdit'));
@@ -212,61 +197,24 @@ function ChatForm({
             />
           </Field>
         )}
-        <Field id="chat-language" label={t('pages.chats.chatLanguageLabel')} help={t('pages.chats.chatLanguageHint')}>
-          <Select value={language} onChange={(event) => setLanguage(event.target.value as ChatLanguage | '')}>
-            <option value="">{t('pages.chats.chatLanguageDefault')}</option>
-            {CHAT_LANGUAGES.map((code) => (
-              <option key={code} value={code} dir="auto">
-                {CHAT_LANGUAGE_LABELS[code]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={t('pages.chats.agentModelLabel')} help={t('pages.chats.modelHint')}>
-          <Select
-            value={model}
-            onChange={(event) => {
-              const value = event.target.value;
-              setModel(value);
-              const next = view.models.find((item) => modelKey(item.provider, item.model) === value);
-              setThinking(value === 'inherit' ? 'inherit' : (next?.thinking_levels[0] ?? 'off'));
-            }}
-          >
-            <option value="inherit">
-              {t('pages.chats.globalDefaultModel', {
-                model: `${view.defaults.provider} / ${view.defaults.model}`,
-              })}
-            </option>
-            {view.models.map((item) => (
-              <option key={modelKey(item.provider, item.model)} value={modelKey(item.provider, item.model)}>
-                {item.provider} / {item.model}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field id="chat-thinking" label={t('pages.chats.thinkingLabel')}>
-          <Select
-            value={thinking}
-            onChange={(event) => {
-              const value = event.target.value;
-              if (value === 'inherit' || isThinkingLevel(value)) {
-                setThinking(value);
-              }
-            }}
-          >
-            {model === 'inherit' ? (
-              <option value="inherit" disabled={!inheritSupported}>
-                {t('pages.chats.globalDefaultLevel', { level: thinkingLevelLabel(view.defaults.thinking_level) })}
-                {inheritSupported ? '' : t('pages.chats.unsupportedSuffix')}
-              </option>
-            ) : null}
-            {levels.map((level) => (
-              <option key={level} value={level}>
-                {thinkingLevelLabel(level)}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <ChatSettingsFields
+          view={view}
+          language={language}
+          model={model}
+          thinking={thinking}
+          disabled={save.isPending}
+          onChange={(patch) => {
+            if (patch.language !== undefined) {
+              setLanguage(patch.language);
+            }
+            if (patch.model !== undefined) {
+              setModel(patch.model);
+            }
+            if (patch.thinking !== undefined) {
+              setThinking(patch.thinking);
+            }
+          }}
+        />
       </fieldset>
       {validation !== null ? (
         <p role="alert" className={css({ textStyle: 'body', color: 'error-text' })}>
@@ -278,18 +226,6 @@ function ChatForm({
           {errorMessage(save.error)}
         </p>
       ) : null}
-      <ModelSwitchConfirmDialog
-        open={inUseOpen}
-        count={inUse?.count ?? 0}
-        pending={save.isPending}
-        error={null}
-        onConfirm={() => {
-          if (inUse !== null) {
-            save.mutate(inUse.settings);
-          }
-        }}
-        onCancel={() => setInUseOpen(false)}
-      />
     </form>
   );
 }

@@ -1,39 +1,52 @@
 /**
- * The combined-write half of the Chat options page: turns a draft and its
- * fresh baseline into the single `PATCH /api/chats/:id` body, the per-section
- * changed / invalid flags and the validation messages.
+ * The combined-write half of the Chat options page: turns the edited sections
+ * and their pinned baseline into the single `PATCH /api/chats/:id` body, the
+ * per-section changed / invalid flags and the validation messages.
+ *
+ * Only a section with an overlay is validated or sent; a section the user never
+ * touched never blocks the save.
  */
-import type {
-  ChatEntry,
-  ChatSettings,
-  ChatsView,
-  DecisionGateChatPatch,
-  ProactiveReplyWrite,
-} from '../../lib/api/chats.ts';
+import type { ChatSettings, ChatsView, DecisionGateChatPatch, ProactiveReplyWrite } from '../../lib/api/chats.ts';
 import type { McpServerView } from '../../lib/api/mcp-servers.ts';
 import type { ThinkingLevel } from '../../lib/api/models.ts';
 import type { ChatHost } from '../../lib/host.ts';
 import { keywordsWithPending } from '../../lib/trigger-keywords.ts';
 import { DECISION_GATE_BEHAVIOR_FIELDS, parseField } from '../decision-gate/fields.ts';
+import { initialParticipationMode } from './active-hours.ts';
+import { type BindingDraft, type BindingMode, bindingWriteBody } from './mcp-binding-draft.ts';
+import { buildParticipationPatch, type ParticipationPatch } from './participation-patch.ts';
 import {
   type BasicDraft,
-  type ChatOptionsDraft,
+  type ChatOptionsEdits,
   type ChatOptionsSectionId,
+  type ChatOptionsSource,
   type ChatPatch,
   type DecisionGateDraft,
   type GroupMemoryDraft,
+  type ProactiveDraft,
+  freshDecisionGateDraft,
+  freshParticipationDraft,
   modelKey,
   onlySwitch,
-  type ProactiveDraft,
-  proactiveSettings,
   probabilityOf,
-  sameChatOptionsDraft,
+  proactiveSettings,
   validId,
   windowFromDraft,
   windowsFromDrafts,
 } from './chat-options-draft.ts';
-import { type BindingDraft, type BindingMode, bindingWriteBody, reconcileBindingDrafts } from './mcp-binding-draft.ts';
-import { buildParticipationPatch, type ParticipationPatch } from './participation-patch.ts';
+
+export type ChatOptionsErrorKey =
+  | 'invalidTopicIds'
+  | 'thinkingRequired'
+  | 'thinkingUnsupported'
+  | 'windowsEmpty'
+  | 'invalidWindow'
+  | 'proactiveInvalid'
+  | 'decisionGateInvalid'
+  | 'groupMemoryInvalid'
+  | 'mcpNoServers'
+  | 'mcpNeedsBinding'
+  | 'mcpNeedsTools';
 
 export interface ChatOptionsSectionState {
   readonly changed: boolean;
@@ -43,11 +56,9 @@ export interface ChatOptionsSectionState {
 export interface ChatOptionsParse {
   readonly changes: ChatPatch;
   readonly changeCount: number;
-  readonly errors: Partial<Record<ChatOptionsSectionId, string>>;
+  readonly errors: Partial<Record<ChatOptionsSectionId, ChatOptionsErrorKey>>;
   readonly sections: Record<ChatOptionsSectionId, ChatOptionsSectionState>;
   readonly invalid: boolean;
-  readonly discardable: boolean;
-  readonly adoptable: boolean;
 }
 
 const SECTION_IDS: readonly ChatOptionsSectionId[] = [
@@ -58,6 +69,8 @@ const SECTION_IDS: readonly ChatOptionsSectionId[] = [
   'groupMemory',
   'mcp',
 ];
+
+const NO_STATE: ChatOptionsSectionState = { changed: false, invalid: false };
 
 /** The model override the basic section resolves to, or `undefined` when the catalog has none. */
 function selectedModel(
@@ -79,7 +92,7 @@ function basicSettings(
   host: ChatHost,
   draft: BasicDraft,
   view: ChatsView,
-): { readonly settings?: ChatSettings; readonly error?: string } {
+): { readonly settings?: ChatSettings; readonly error?: ChatOptionsErrorKey } {
   const topics = draft.topicIds.trim();
   const topicIds = host === 'discord' || topics.length === 0 ? null : topics.split(/[\s,]+/);
   if (
@@ -114,14 +127,13 @@ function basicSettings(
 }
 
 function proactivePatch(
-  chat: ChatEntry,
-  view: ChatsView,
+  source: ChatOptionsSource,
   draft: ProactiveDraft,
-): { readonly patch?: ProactiveReplyWrite; readonly error?: string } {
+): { readonly patch?: ProactiveReplyWrite; readonly error?: ChatOptionsErrorKey } {
   if (draft.mode !== 'custom') {
     return { patch: { mode: draft.mode } };
   }
-  const effective = proactiveSettings(chat, view);
+  const effective = proactiveSettings(source.chat, source.view);
   const baseProbability = probabilityOf(draft.base, effective.base_probability);
   const step = probabilityOf(draft.increment, effective.increment);
   const hardPity = Number(draft.pity);
@@ -145,6 +157,11 @@ function proactivePatch(
   };
 }
 
+/**
+ * The entry-gate patch. A field whose raw draft still equals the baseline's raw
+ * value is not an edit even when parsing would normalise it, so an untouched
+ * number or a question with surrounding whitespace is never rewritten.
+ */
 function decisionGatePatch(
   fresh: DecisionGateDraft,
   draft: DecisionGateDraft,
@@ -163,7 +180,7 @@ function decisionGatePatch(
     if (parsed === null || (typeof parsed === 'object' && parsed !== null)) {
       return { error: true };
     }
-    if (wasSet && fresh.values[spec.key] === parsed) {
+    if (wasSet && draft.values[spec.key] === fresh.values[spec.key]) {
       continue;
     }
     patch[spec.key] = parsed;
@@ -173,7 +190,7 @@ function decisionGatePatch(
 
 function groupMemoryBody(draft: GroupMemoryDraft): {
   readonly body?: ChatPatch['group_memory'];
-  readonly error?: string;
+  readonly error?: ChatOptionsErrorKey;
 } {
   if (!draft.enabled) {
     return { body: { enabled: false } };
@@ -189,11 +206,8 @@ function mcpValidation(
   mode: BindingMode,
   drafts: ReadonlyMap<string, BindingDraft>,
   servers: readonly McpServerView[] | undefined,
-): string | undefined {
-  if (mode !== 'explicit') {
-    return undefined;
-  }
-  if (servers === undefined) {
+): ChatOptionsErrorKey | undefined {
+  if (mode !== 'explicit' || servers === undefined) {
     return undefined;
   }
   if (servers.length === 0) {
@@ -209,20 +223,16 @@ function mcpValidation(
 }
 
 /**
- * Splits the whole page's draft into the PATCH body and per-section flags. A
- * section that is unavailable (the MCP server list or the global gate query
- * failed) contributes nothing and blocks nothing: the rest of the page still
- * saves.
+ * Splits the edited sections into the PATCH body and per-section flags. The
+ * `source` is the pinned baseline: the diff is against what the user started
+ * editing from, not against a snapshot a background poll may have replaced.
  */
-export function parseChatOptionsDraft(input: {
+export function parseChatOptions(input: {
   readonly host: ChatHost;
-  readonly view: ChatsView;
-  readonly chat: ChatEntry;
-  readonly fresh: ChatOptionsDraft;
-  readonly draft: ChatOptionsDraft;
-  readonly servers: readonly McpServerView[] | undefined;
+  readonly source: ChatOptionsSource;
+  readonly edits: ChatOptionsEdits;
 }): ChatOptionsParse {
-  const { host, view, chat, fresh, draft, servers } = input;
+  const { host, source, edits } = input;
   const changes: {
     settings?: ChatSettings;
     participation?: ParticipationPatch;
@@ -231,113 +241,115 @@ export function parseChatOptionsDraft(input: {
     group_memory?: NonNullable<ChatPatch['group_memory']>;
     mcp?: NonNullable<ChatPatch['mcp']>;
   } = {};
-  const errors: Partial<Record<ChatOptionsSectionId, string>> = {};
+  const errors: Partial<Record<ChatOptionsSectionId, ChatOptionsErrorKey>> = {};
   const sections = {} as Record<ChatOptionsSectionId, ChatOptionsSectionState>;
 
-  // Basic: compare the resolved settings, so an untouched identity is not sent.
-  const basic = basicSettings(host, draft.basic, view);
-  if (basic.error !== undefined) {
-    errors.basic = basic.error;
+  // Basic.
+  if (edits.basic !== undefined) {
+    const basic = basicSettings(host, edits.basic, source.view);
+    if (basic.error !== undefined) {
+      errors.basic = basic.error;
+    } else if (basic.settings !== undefined) {
+      changes.settings = basic.settings;
+    }
+    sections.basic = { changed: basic.error === undefined, invalid: basic.error !== undefined };
+  } else {
+    sections.basic = NO_STATE;
   }
-  const freshBasic = basicSettings(host, fresh.basic, view);
-  const basicChanged =
-    basic.settings !== undefined && JSON.stringify(basic.settings) !== JSON.stringify(freshBasic.settings);
-  if (basic.settings !== undefined && basicChanged) {
-    changes.settings = basic.settings;
-  }
-  sections.basic = { changed: basicChanged, invalid: basic.error !== undefined };
 
   // Participation.
-  const globalSwitch = onlySwitch(host, view.global_participation);
-  const participationPatch = buildParticipationPatch({
-    host,
-    initialMode: fresh.participation.mode,
-    mode: draft.participation.mode,
-    globalSwitch,
-    initialWindows: windowsFromDrafts(fresh.participation.drafts),
-    windows: windowsFromDrafts(draft.participation.drafts),
-    initialKeywords: fresh.participation.keywords,
-    keywords: keywordsWithPending(draft.participation.keywords, draft.participation.keywordInput),
-  });
-  if (draft.participation.mode === 'custom') {
-    if (draft.participation.drafts.length === 0) {
-      errors.participation = 'windowsEmpty';
-    } else if (draft.participation.drafts.some((item) => windowFromDraft(item) === undefined)) {
-      errors.participation = 'invalidWindow';
+  if (edits.participation !== undefined) {
+    const draft = edits.participation;
+    const patch = buildParticipationPatch({
+      host,
+      initialMode: freshParticipationMode(source),
+      mode: draft.mode,
+      globalSwitch: onlySwitch(host, source.view.global_participation),
+      initialWindows: windowsFromDrafts(freshParticipationDraft(source).drafts),
+      windows: windowsFromDrafts(draft.drafts),
+      initialKeywords: freshParticipationDraft(source).keywords,
+      keywords: keywordsWithPending(draft.keywords, draft.keywordInput),
+    });
+    if (draft.mode === 'custom') {
+      if (draft.drafts.length === 0) {
+        errors.participation = 'windowsEmpty';
+      } else if (draft.drafts.some((item) => windowFromDraft(item) === undefined)) {
+        errors.participation = 'invalidWindow';
+      }
     }
+    if (patch !== null && errors.participation === undefined) {
+      changes.participation = patch;
+    }
+    sections.participation = { changed: patch !== null, invalid: errors.participation !== undefined };
+  } else {
+    sections.participation = NO_STATE;
   }
-  const participationChanged = participationPatch !== null;
-  if (participationPatch !== null) {
-    changes.participation = participationPatch;
-  }
-  sections.participation = { changed: participationChanged, invalid: errors.participation !== undefined };
 
   // Proactive replies.
-  const proactive = proactivePatch(chat, view, draft.proactive);
-  if (proactive.error !== undefined) {
-    errors.proactive = proactive.error;
+  if (edits.proactive !== undefined) {
+    const proactive = proactivePatch(source, edits.proactive);
+    if (proactive.error !== undefined) {
+      errors.proactive = proactive.error;
+    } else if (proactive.patch !== undefined) {
+      changes.proactive_reply = proactive.patch;
+    }
+    sections.proactive = { changed: proactive.error === undefined, invalid: proactive.error !== undefined };
+  } else {
+    sections.proactive = NO_STATE;
   }
-  const freshProactive = proactivePatch(chat, view, fresh.proactive);
-  const proactiveChanged =
-    proactive.patch !== undefined && JSON.stringify(proactive.patch) !== JSON.stringify(freshProactive.patch);
-  if (proactive.patch !== undefined && proactiveChanged) {
-    changes.proactive_reply = proactive.patch;
-  }
-  sections.proactive = { changed: proactiveChanged, invalid: proactive.error !== undefined };
 
   // Entry gate.
-  const gateFresh = fresh.decisionGate;
-  const gateDraft = draft.decisionGate;
-  if (gateFresh === null || gateDraft === null) {
-    sections.decisionGate = { changed: false, invalid: false };
-  } else {
-    const gate = decisionGatePatch(gateFresh, gateDraft);
+  if (edits.decisionGate !== undefined) {
+    const fresh = freshDecisionGateDraft(source);
+    const gate = fresh === null ? {} : decisionGatePatch(fresh, edits.decisionGate);
     if (gate.error === true) {
       errors.decisionGate = 'decisionGateInvalid';
-    }
-    if (gate.patch !== undefined) {
+    } else if (gate.patch !== undefined) {
       changes.decision_gate = gate.patch;
     }
-    sections.decisionGate = { changed: gate.patch !== undefined, invalid: gate.error === true };
+    sections.decisionGate = { changed: gate.error !== true && gate.patch !== undefined, invalid: gate.error === true };
+  } else {
+    sections.decisionGate = NO_STATE;
   }
 
   // Group memory.
-  const groupMemory = groupMemoryBody(draft.groupMemory);
-  if (groupMemory.error !== undefined) {
-    errors.groupMemory = groupMemory.error;
+  if (edits.groupMemory !== undefined) {
+    const groupMemory = groupMemoryBody(edits.groupMemory);
+    if (groupMemory.error !== undefined) {
+      errors.groupMemory = groupMemory.error;
+    } else if (groupMemory.body !== undefined) {
+      changes.group_memory = groupMemory.body;
+    }
+    sections.groupMemory = {
+      changed: groupMemory.error === undefined,
+      invalid: groupMemory.error !== undefined,
+    };
+  } else {
+    sections.groupMemory = NO_STATE;
   }
-  const freshGroupMemory = groupMemoryBody(fresh.groupMemory);
-  const groupMemoryChanged =
-    groupMemory.body !== undefined && JSON.stringify(groupMemory.body) !== JSON.stringify(freshGroupMemory.body);
-  if (groupMemory.body !== undefined && groupMemoryChanged) {
-    changes.group_memory = groupMemory.body;
-  }
-  sections.groupMemory = { changed: groupMemoryChanged, invalid: groupMemory.error !== undefined };
 
-  // MCP bindings.
-  const effectiveMcp = reconcileBindingDrafts(draft.mcp.drafts, servers ?? []);
-  const mcpError = mcpValidation(draft.mcp.mode, effectiveMcp, servers);
-  if (mcpError !== undefined) {
-    errors.mcp = mcpError;
+  // MCP bindings: the draft's own map is the source of truth, so a saved binding
+  // whose server is missing from a stale list is preserved verbatim.
+  if (edits.mcp !== undefined) {
+    const mcpError = mcpValidation(edits.mcp.mode, edits.mcp.drafts, source.servers?.servers);
+    if (mcpError !== undefined) {
+      errors.mcp = mcpError;
+    } else {
+      changes.mcp = bindingWriteBody(edits.mcp.mode, edits.mcp.drafts);
+    }
+    sections.mcp = { changed: mcpError === undefined, invalid: mcpError !== undefined };
+  } else {
+    sections.mcp = NO_STATE;
   }
-  const mcpBody = bindingWriteBody(draft.mcp.mode, effectiveMcp);
-  const freshMcpBody = bindingWriteBody(fresh.mcp.mode, fresh.mcp.drafts);
-  const mcpChanged = JSON.stringify(mcpBody) !== JSON.stringify(freshMcpBody);
-  if (mcpChanged) {
-    changes.mcp = mcpBody;
-  }
-  sections.mcp = { changed: mcpChanged, invalid: mcpError !== undefined };
 
   const changeCount = SECTION_IDS.filter((id) => sections[id].changed).length;
   const invalid = SECTION_IDS.some((id) => sections[id].invalid);
-  const rawDirty = !sameChatOptionsDraft(fresh, draft);
-  return {
-    changes,
-    changeCount,
-    errors,
-    sections,
-    invalid,
-    discardable: rawDirty || invalid,
-    adoptable: !rawDirty && !invalid,
-  };
+  return { changes, changeCount, errors, sections, invalid };
+}
+
+// Imported lazily to avoid a cycle at module load: these two read the baseline
+// source's participation, which is exactly what the patch is diffed against.
+function freshParticipationMode(source: ChatOptionsSource) {
+  const saved = source.chat.saved ?? source.chat.active;
+  return initialParticipationMode(saved?.participation ?? null, source.view.global_participation);
 }

@@ -1,13 +1,18 @@
 /**
- * Pure draft logic for the whole Chat options page: the editable draft, the
- * fresh draft a snapshot starts from, how a refreshed snapshot is adopted, and
- * the single `PATCH` body a save sends.
+ * Pure draft logic for the whole Chat options page: the per-section fresh
+ * drafts, the overlay map a save diffs, and the single `PATCH` body it sends.
+ *
+ * Each section's edit is an overlay: `undefined` means the user never touched
+ * it, so its value is derived from the current snapshot and the matching query
+ * on every render. The first edit pins a baseline (revision, view, chat and the
+ * queries' data); only an edited section is validated, enters the body or can
+ * block a save.
  *
  * Kept out of React so the boundary rules the old per-section dialogs carried
- * are unit-testable: only a section that actually differs from the snapshot
- * enters the body, an untouched probability keeps its stored precision, a
- * switched-off group memory still sends `enabled: false`, and an inherited
- * entry gate only sends `null` for a field the Chat really overrode.
+ * are unit-testable: an untouched probability keeps its stored precision, a
+ * switched-off group memory still sends `enabled: false`, an inherited entry
+ * gate only sends `null` for a field the Chat really overrode, and a saved MCP
+ * binding whose server is missing from a stale list is preserved verbatim.
  */
 import {
   type ChatDecisionGateView,
@@ -81,21 +86,50 @@ export interface McpDraft {
   readonly drafts: ReadonlyMap<string, BindingDraft>;
 }
 
-export interface ChatOptionsDraft {
-  readonly basic: BasicDraft;
-  readonly participation: ParticipationDraft;
-  readonly proactive: ProactiveDraft;
-  readonly decisionGate: DecisionGateDraft | null;
-  readonly groupMemory: GroupMemoryDraft;
-  readonly mcp: McpDraft;
+/** One section's edit: `undefined` means the user never touched it. */
+export interface ChatOptionsEdits {
+  readonly basic: BasicDraft | undefined;
+  readonly participation: ParticipationDraft | undefined;
+  readonly proactive: ProactiveDraft | undefined;
+  readonly decisionGate: DecisionGateDraft | undefined;
+  readonly groupMemory: GroupMemoryDraft | undefined;
+  readonly mcp: McpDraft | undefined;
 }
 
-/** What a fresh draft and the parse need from the two independent queries. */
+/** The snapshot plus the two independent queries a section's fresh draft reads. */
 export interface ChatOptionsSource {
   readonly chat: ChatEntry;
   readonly view: ChatsView;
   readonly servers: { readonly servers: readonly McpServerView[] } | undefined;
   readonly globalGate: DecisionGateValues | undefined;
+}
+
+/** The pinned baseline a save diffs against; `undefined` while nothing is edited. */
+export interface ChatOptionsBaseline {
+  readonly revision: string;
+  readonly source: ChatOptionsSource;
+}
+
+export function emptyEdits(): ChatOptionsEdits {
+  return {
+    basic: undefined,
+    participation: undefined,
+    proactive: undefined,
+    decisionGate: undefined,
+    groupMemory: undefined,
+    mcp: undefined,
+  };
+}
+
+export function hasEdits(edits: ChatOptionsEdits): boolean {
+  return (
+    edits.basic !== undefined ||
+    edits.participation !== undefined ||
+    edits.proactive !== undefined ||
+    edits.decisionGate !== undefined ||
+    edits.groupMemory !== undefined ||
+    edits.mcp !== undefined
+  );
 }
 
 export function modelKey(provider: string, model: string): string {
@@ -110,11 +144,17 @@ export function validId(value: string, positive = false): boolean {
   );
 }
 
+/** The one window-key source, so a fresh draft and an added row never collide. */
 let windowKey = 0;
+
+export function nextWindowKey(): number {
+  windowKey += 1;
+  return windowKey;
+}
 
 export function draftsFromWindows(windows: readonly ParticipationWindow[]): WindowDraft[] {
   return windows.map((window) => ({
-    key: windowKey++,
+    key: nextWindowKey(),
     start: window.start,
     end: window.end === '24:00' ? '' : window.end,
     endMidnight: window.end === '24:00',
@@ -128,6 +168,11 @@ export function windowFromDraft(draft: WindowDraft): ParticipationWindow | undef
     return undefined;
   }
   const days = draft.days.flatMap((on, index) => (on ? [index + 1] : []));
+  // The configuration schema requires at least one weekday; an all-off row is
+  // not a window the server would accept.
+  if (days.length === 0) {
+    return undefined;
+  }
   return days.length === 7 ? { start: draft.start, end } : { start: draft.start, end, days };
 }
 
@@ -161,31 +206,7 @@ export function proactiveSettings(chat: ChatEntry, view: ChatsView): ProactiveRe
   return chat.saved?.effective_proactive_reply ?? view.effective_global_proactive_reply ?? NO_PROACTIVE_REPLY;
 }
 
-function decisionGateDraftOf(chat: ChatEntry, global: DecisionGateValues | undefined): DecisionGateDraft | null {
-  if (global === undefined) {
-    return null;
-  }
-  const override: ChatDecisionGateView | null = chat.saved?.decision_gate ?? null;
-  const overridden: Record<string, boolean> = {};
-  const values: Record<string, DraftValue> = {};
-  for (const spec of DECISION_GATE_BEHAVIOR_FIELDS) {
-    const has = override !== null && Object.hasOwn(override, spec.key);
-    overridden[spec.key] = has;
-    const value = has ? (override as Readonly<Record<string, unknown>>)[spec.key] : global[spec.key];
-    values[spec.key] = typeof value === 'boolean' ? value : String(value);
-  }
-  return { overridden, values };
-}
-
-function groupMemoryDraftOf(saved: GroupMemoryView | null): GroupMemoryDraft {
-  return {
-    enabled: saved?.enabled === true,
-    idleMinutes: String(saved?.idle_minutes ?? 30),
-    thirtyHourClock: saved?.thirty_hour_clock ?? 'off',
-  };
-}
-
-function basicDraftOf(chat: ChatEntry): BasicDraft {
+export function freshBasicDraft(chat: ChatEntry): BasicDraft {
   const saved = chat.saved ?? null;
   const inheritsModel = saved === null || saved.provider === null;
   const model = inheritsModel ? 'inherit' : modelKey(saved.provider, saved.model ?? '');
@@ -199,36 +220,90 @@ function basicDraftOf(chat: ChatEntry): BasicDraft {
   };
 }
 
-/** The draft a snapshot starts from; the baseline a save diffs against. */
-export function freshChatOptionsDraft(source: ChatOptionsSource): ChatOptionsDraft {
-  const { chat, view, servers, globalGate } = source;
+/**
+ * The participation draft. The Chat's own windows are kept even in a mode that
+ * does not show them (ask-only), so switching to "custom" restores them instead
+ * of silently dropping the schedule.
+ */
+export function freshParticipationDraft(source: ChatOptionsSource): ParticipationDraft {
+  const { chat, view } = source;
   const saved = chat.saved ?? chat.active;
   const participation = saved?.participation ?? null;
   const globalParticipation = view.global_participation;
-  const mode = initialParticipationMode(participation, globalParticipation);
-  const windows = mode === 'custom' ? (participation?.active_windows ?? globalParticipation?.active_windows ?? []) : [];
-  const effective = proactiveSettings(chat, view);
-  const savedBindings = chat.saved?.mcp ?? null;
+  const windows = participation?.active_windows ?? globalParticipation?.active_windows ?? [];
   return {
-    basic: basicDraftOf(chat),
-    participation: {
-      mode,
-      drafts: draftsFromWindows(windows),
-      keywords: participation?.trigger_keywords ?? [],
-      keywordInput: '',
-    },
-    proactive: {
-      mode: initialProactiveMode(chat),
-      base: percent(effective.base_probability),
-      increment: percent(effective.increment),
-      pity: String(effective.hard_pity),
-    },
-    decisionGate: decisionGateDraftOf(chat, globalGate),
-    groupMemory: groupMemoryDraftOf(saved?.group_memory ?? null),
-    mcp: {
-      mode: savedBindings === null ? 'inherit' : savedBindings.length === 0 ? 'none' : 'explicit',
-      drafts: servers === undefined ? new Map() : bindingDraftsOf(servers, chat),
-    },
+    mode: initialParticipationMode(participation, globalParticipation),
+    drafts: draftsFromWindows(windows),
+    keywords: participation?.trigger_keywords ?? [],
+    keywordInput: '',
+  };
+}
+
+export function freshProactiveDraft(source: ChatOptionsSource): ProactiveDraft {
+  const effective = proactiveSettings(source.chat, source.view);
+  return {
+    mode: initialProactiveMode(source.chat),
+    base: percent(effective.base_probability),
+    increment: percent(effective.increment),
+    pity: String(effective.hard_pity),
+  };
+}
+
+/** `null` while the global gate query has no data: the section cannot be edited. */
+export function freshDecisionGateDraft(source: ChatOptionsSource): DecisionGateDraft | null {
+  const global = source.globalGate;
+  if (global === undefined) {
+    return null;
+  }
+  const override: ChatDecisionGateView | null = source.chat.saved?.decision_gate ?? null;
+  const overridden: Record<string, boolean> = {};
+  const values: Record<string, DraftValue> = {};
+  for (const spec of DECISION_GATE_BEHAVIOR_FIELDS) {
+    const has = override !== null && Object.hasOwn(override, spec.key);
+    overridden[spec.key] = has;
+    const value = has ? (override as Readonly<Record<string, unknown>>)[spec.key] : global[spec.key];
+    values[spec.key] = typeof value === 'boolean' ? value : String(value);
+  }
+  return { overridden, values };
+}
+
+export function freshGroupMemoryDraft(saved: GroupMemoryView | null): GroupMemoryDraft {
+  return {
+    enabled: saved?.enabled === true,
+    idleMinutes: String(saved?.idle_minutes ?? 30),
+    thirtyHourClock: saved?.thirty_hour_clock ?? 'off',
+  };
+}
+
+/** `null` while the server list query has no data: the section cannot be edited. */
+export function freshMcpDraft(source: ChatOptionsSource): McpDraft | null {
+  const servers = source.servers;
+  if (servers === undefined) {
+    return null;
+  }
+  const savedBindings = source.chat.saved?.mcp ?? null;
+  const drafts = new Map(bindingDraftsOf(servers, source.chat));
+  // A saved binding whose alias is missing from a stale server list stays in the
+  // draft, so the request body preserves it instead of silently dropping it.
+  for (const binding of savedBindings ?? []) {
+    if (drafts.has(binding.server)) {
+      continue;
+    }
+    drafts.set(binding.server, {
+      server: binding.server,
+      bound: true,
+      allTools: binding.tools === undefined || binding.tools === '*',
+      tools: new Set(binding.tools === undefined || binding.tools === '*' ? [] : binding.tools),
+      policies: (binding.tool_policies ?? []).map((policy) => ({
+        name: policy.name,
+        readOnly: policy.read_only,
+        timeout: String(policy.timeout_seconds),
+      })),
+    });
+  }
+  return {
+    mode: savedBindings === null ? 'inherit' : savedBindings.length === 0 ? 'none' : 'explicit',
+    drafts,
   };
 }
 
@@ -236,7 +311,49 @@ function sameWindows(left: readonly ParticipationWindow[], right: readonly Parti
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
-function sameBindingDrafts(left: ReadonlyMap<string, BindingDraft>, right: ReadonlyMap<string, BindingDraft>): boolean {
+export function sameBasicDraft(left: BasicDraft, right: BasicDraft): boolean {
+  return (
+    left.topicIds === right.topicIds &&
+    left.language === right.language &&
+    left.model === right.model &&
+    left.thinking === right.thinking
+  );
+}
+
+export function sameParticipationDraft(left: ParticipationDraft, right: ParticipationDraft): boolean {
+  return (
+    left.mode === right.mode &&
+    sameKeywordList(left.keywords, right.keywords) &&
+    left.keywordInput === right.keywordInput &&
+    sameWindows(windowsFromDrafts(left.drafts), windowsFromDrafts(right.drafts))
+  );
+}
+
+export function sameProactiveDraft(left: ProactiveDraft, right: ProactiveDraft): boolean {
+  return (
+    left.mode === right.mode &&
+    left.base === right.base &&
+    left.increment === right.increment &&
+    left.pity === right.pity
+  );
+}
+
+export function sameDecisionGateDraft(left: DecisionGateDraft, right: DecisionGateDraft): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+export function sameGroupMemoryDraft(left: GroupMemoryDraft, right: GroupMemoryDraft): boolean {
+  return (
+    left.enabled === right.enabled &&
+    left.idleMinutes === right.idleMinutes &&
+    left.thirtyHourClock === right.thirtyHourClock
+  );
+}
+
+export function sameBindingDrafts(
+  left: ReadonlyMap<string, BindingDraft>,
+  right: ReadonlyMap<string, BindingDraft>,
+): boolean {
   if (left.size !== right.size) {
     return false;
   }
@@ -256,63 +373,53 @@ function sameBindingDrafts(left: ReadonlyMap<string, BindingDraft>, right: Reado
   return true;
 }
 
-/** Whether two drafts are the same edit; the poll may replace a clean form's baseline. */
-export function sameChatOptionsDraft(left: ChatOptionsDraft, right: ChatOptionsDraft): boolean {
-  const basic =
-    left.basic.topicIds === right.basic.topicIds &&
-    left.basic.language === right.basic.language &&
-    left.basic.model === right.basic.model &&
-    left.basic.thinking === right.basic.thinking;
-  const participation =
-    left.participation.mode === right.participation.mode &&
-    sameKeywordList(left.participation.keywords, right.participation.keywords) &&
-    left.participation.keywordInput === right.participation.keywordInput &&
-    sameWindows(windowsFromDrafts(left.participation.drafts), windowsFromDrafts(right.participation.drafts));
-  const proactive =
-    left.proactive.mode === right.proactive.mode &&
-    left.proactive.base === right.proactive.base &&
-    left.proactive.increment === right.proactive.increment &&
-    left.proactive.pity === right.proactive.pity;
-  const decisionGate =
-    (left.decisionGate === null && right.decisionGate === null) ||
-    (left.decisionGate !== null &&
-      right.decisionGate !== null &&
-      JSON.stringify(left.decisionGate) === JSON.stringify(right.decisionGate));
-  const groupMemory =
-    left.groupMemory.enabled === right.groupMemory.enabled &&
-    left.groupMemory.idleMinutes === right.groupMemory.idleMinutes &&
-    left.groupMemory.thirtyHourClock === right.groupMemory.thirtyHourClock;
-  const mcp = left.mcp.mode === right.mcp.mode && sameBindingDrafts(left.mcp.drafts, right.mcp.drafts);
-  return basic && participation && proactive && decisionGate && groupMemory && mcp;
+export function sameMcpDraft(left: McpDraft, right: McpDraft): boolean {
+  return left.mode === right.mode && sameBindingDrafts(left.drafts, right.drafts);
 }
 
-/** The baseline a save pins: the snapshot's revision plus its fresh draft. */
-export interface ChatOptionsBaseline {
-  readonly revision: string;
-  readonly draft: ChatOptionsDraft;
+/** The section's value derived from a snapshot; `null` when its query has no data. */
+export function freshSectionDraft(
+  section: ChatOptionsSectionId,
+  source: ChatOptionsSource,
+): BasicDraft | ParticipationDraft | ProactiveDraft | DecisionGateDraft | GroupMemoryDraft | McpDraft | null {
+  switch (section) {
+    case 'basic':
+      return freshBasicDraft(source.chat);
+    case 'participation':
+      return freshParticipationDraft(source);
+    case 'proactive':
+      return freshProactiveDraft(source);
+    case 'decisionGate':
+      return freshDecisionGateDraft(source);
+    case 'groupMemory':
+      return freshGroupMemoryDraft(source.chat.saved?.group_memory ?? null);
+    case 'mcp':
+      return freshMcpDraft(source);
+    default: {
+      const unreachable: never = section;
+      return unreachable;
+    }
+  }
 }
 
-/**
- * Decides whether a polled snapshot replaces the page's baseline. A clean page
- * follows the new snapshot (including a revision moved by an unrelated config
- * edit elsewhere); a dirty one keeps its baseline so a save still carries the
- * revision it actually started from. A pre-save props revision that arrives
- * after our own save is ignored until a genuinely different snapshot appears.
- */
-export function chatOptionsSnapshotUpdate(input: {
-  readonly incoming: ChatOptionsBaseline;
-  readonly baseline: ChatOptionsBaseline;
-  readonly superseded: string | null;
-  readonly clean: boolean;
-}): { readonly adopt: boolean; readonly superseded: string | null } {
-  if (input.superseded !== null && input.incoming.revision === input.superseded) {
-    return { adopt: false, superseded: input.superseded };
+/** Whether an edit is identical to the section's fresh draft; then it is not an edit. */
+export function isSectionUnchanged(section: ChatOptionsSectionId, draft: unknown, fresh: unknown): boolean {
+  switch (section) {
+    case 'basic':
+      return sameBasicDraft(draft as BasicDraft, fresh as BasicDraft);
+    case 'participation':
+      return sameParticipationDraft(draft as ParticipationDraft, fresh as ParticipationDraft);
+    case 'proactive':
+      return sameProactiveDraft(draft as ProactiveDraft, fresh as ProactiveDraft);
+    case 'decisionGate':
+      return sameDecisionGateDraft(draft as DecisionGateDraft, fresh as DecisionGateDraft);
+    case 'groupMemory':
+      return sameGroupMemoryDraft(draft as GroupMemoryDraft, fresh as GroupMemoryDraft);
+    case 'mcp':
+      return sameMcpDraft(draft as McpDraft, fresh as McpDraft);
+    default: {
+      const unreachable: never = section;
+      return unreachable;
+    }
   }
-  const changed =
-    input.incoming.revision !== input.baseline.revision ||
-    !sameChatOptionsDraft(input.incoming.draft, input.baseline.draft);
-  if (!changed) {
-    return { adopt: false, superseded: null };
-  }
-  return { adopt: input.clean, superseded: null };
 }

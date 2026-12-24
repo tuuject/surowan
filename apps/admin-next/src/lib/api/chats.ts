@@ -1,6 +1,7 @@
 import type { ChatLanguage } from '../chat-language.ts';
 import type { ChatHost } from '../host.ts';
 import { call, writeHeaders } from './core.ts';
+import type { ChatMcpWrite } from './mcp-servers.ts';
 import type { ModelApplySummary, ThinkingLevel } from './models.ts';
 import type { AgentModelReference, ProviderModelReference } from './providers.ts';
 
@@ -205,10 +206,7 @@ export interface ChatPatchBody {
     readonly idle_minutes?: number | null;
     readonly thirty_hour_clock?: ThirtyHourClock;
   };
-  readonly mcp?:
-    | { readonly mode: 'inherit' }
-    | { readonly mode: 'none' }
-    | { readonly mode: 'explicit'; readonly bindings: readonly McpChatBindingView[] };
+  readonly mcp?: ChatMcpWrite;
   readonly abort_running?: boolean;
 }
 

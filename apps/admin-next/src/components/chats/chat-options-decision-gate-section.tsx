@@ -15,13 +15,17 @@ import type { DecisionGateDraft } from './chat-options-draft.ts';
 export function DecisionGateSection({
   draft,
   global,
+  loading,
   globalError,
+  error,
   disabled,
   onChange,
 }: {
   readonly draft: DecisionGateDraft | null;
   readonly global: DecisionGateValues | undefined;
+  readonly loading: boolean;
   readonly globalError: unknown;
+  readonly error: string | undefined;
   readonly disabled: boolean;
   readonly onChange: (draft: DecisionGateDraft) => void;
 }): ReactElement {
@@ -58,7 +62,9 @@ export function DecisionGateSection({
           '& > :not(:last-child)': { marginBlockEnd: '4' },
         })}
       >
-        {global === undefined || draft === null ? (
+        {loading ? (
+          <p className={css({ margin: '0', color: 'text-muted' })}>{t('common.loading')}</p>
+        ) : global === undefined || draft === null ? (
           <p role="alert" className={css({ margin: '0', color: 'error-text', overflowWrap: 'anywhere' })}>
             {t('pages.chats.decisionGateInheritedUnavailable')}: {errorMessage(globalError)}
           </p>
@@ -150,6 +156,11 @@ export function DecisionGateSection({
           </>
         )}
       </fieldset>
+      {error === undefined ? null : (
+        <p role="alert" className={css({ textStyle: 'body', color: 'error-text' })}>
+          {error}
+        </p>
+      )}
     </PageSection>
   );
 }

@@ -11,11 +11,13 @@ import type { ProactiveDraft } from './chat-options-draft.ts';
 export function ProactiveSection({
   view,
   draft,
+  error,
   disabled,
   onChange,
 }: {
   readonly view: ChatsView;
   readonly draft: ProactiveDraft;
+  readonly error: string | undefined;
   readonly disabled: boolean;
   readonly onChange: (patch: Partial<ProactiveDraft>) => void;
 }): ReactElement {
@@ -104,6 +106,11 @@ export function ProactiveSection({
           </div>
         ) : null}
       </fieldset>
+      {error === undefined ? null : (
+        <p role="alert" className={css({ textStyle: 'body', color: 'error-text' })}>
+          {error}
+        </p>
+      )}
     </PageSection>
   );
 }

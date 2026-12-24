@@ -13,21 +13,41 @@ import { type BindingDraft, bindingChoices, reconcileBindingDrafts } from './mcp
 
 export function McpSection({
   servers,
+  loading,
   serversError,
   draft,
+  error,
   disabled,
   onChange,
 }: {
   readonly servers: readonly McpServerView[] | undefined;
+  readonly loading: boolean;
   readonly serversError: unknown;
-  readonly draft: McpDraft;
+  readonly draft: McpDraft | null;
+  readonly error: string | undefined;
   readonly disabled: boolean;
   readonly onChange: (patch: Partial<McpDraft>) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const effective = reconcileBindingDrafts(draft.drafts, servers ?? []);
+  if (loading) {
+    return (
+      <PageSection id="mcp" title={t('pages.chats.mcpTitle')}>
+        <p className={css({ margin: '0', color: 'text-muted' })}>{t('common.loading')}</p>
+      </PageSection>
+    );
+  }
+  if (draft === null || servers === undefined) {
+    return (
+      <PageSection id="mcp" title={t('pages.chats.mcpTitle')}>
+        <p role="alert" className={css({ margin: '0', color: 'error-text' })}>
+          {errorMessage(serversError)}
+        </p>
+      </PageSection>
+    );
+  }
+  const effective = reconcileBindingDrafts(draft.drafts, servers);
   const setDraft = (server: string, patch: (item: BindingDraft) => BindingDraft): void => {
-    const base = reconcileBindingDrafts(draft.drafts, servers ?? []);
+    const base = reconcileBindingDrafts(draft.drafts, servers);
     const next = new Map(base);
     const existing = base.get(server);
     if (existing !== undefined) {
@@ -47,11 +67,6 @@ export function McpSection({
           '& > :not(:last-child)': { marginBlockEnd: '5' },
         })}
       >
-        {servers === undefined ? (
-          <p role="alert" className={css({ margin: '0', color: 'error-text' })}>
-            {errorMessage(serversError)}
-          </p>
-        ) : null}
         <RadioGroup
           label={t('pages.chats.colMcp')}
           value={draft.mode}
@@ -147,6 +162,11 @@ export function McpSection({
           </div>
         ) : null}
       </fieldset>
+      {error === undefined ? null : (
+        <p role="alert" className={css({ textStyle: 'body', color: 'error-text' })}>
+          {error}
+        </p>
+      )}
     </PageSection>
   );
 }

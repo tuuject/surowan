@@ -14,10 +14,12 @@ import type { GroupMemoryDraft } from './chat-options-draft.ts';
 
 export function GroupMemorySection({
   draft,
+  error,
   disabled,
   onChange,
 }: {
   readonly draft: GroupMemoryDraft;
+  readonly error: string | undefined;
   readonly disabled: boolean;
   readonly onChange: (patch: Partial<GroupMemoryDraft>) => void;
 }): ReactElement {
@@ -100,6 +102,11 @@ export function GroupMemorySection({
           />
         </div>
       </fieldset>
+      {error === undefined ? null : (
+        <p role="alert" className={css({ textStyle: 'body', color: 'error-text' })}>
+          {error}
+        </p>
+      )}
     </PageSection>
   );
 }
