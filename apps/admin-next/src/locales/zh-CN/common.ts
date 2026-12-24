@@ -28,6 +28,11 @@ export const common: typeof commonEn = {
   off: '关闭',
   requestFailed: '请求失败',
   error: '错误',
+  /** The unknown-URL page rendered inside the shell. */
+  notFound: {
+    message: '这个页面不存在。',
+    backHome: '返回首页',
+  },
   telegramUserId: 'Telegram 用户 ID',
   telegramChatId: 'Telegram 会话 ID',
   discordChatId: 'Discord 频道 ID',

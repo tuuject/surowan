@@ -30,6 +30,11 @@ export const common = {
   off: 'Off',
   requestFailed: 'Request failed',
   error: 'Error',
+  /** The unknown-URL page rendered inside the shell. */
+  notFound: {
+    message: 'This page does not exist.',
+    backHome: 'Back to home',
+  },
   telegramUserId: 'Telegram user ID',
   telegramChatId: 'Telegram chat ID',
   discordChatId: 'Discord channel ID',

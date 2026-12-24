@@ -7,9 +7,14 @@ body,
   height: 100%;
 }
 
-/* Keep viewport scrolling on html: Base UI must not clip the fixed-height body when locking a modal. */
+/*
+ * Keep viewport scrolling on html: Base UI must not clip the fixed-height body when locking a modal.
+ * The background lives here too: `container-type` on `:root` stops the body's background from
+ * propagating to the canvas, so a page taller than the viewport would otherwise show a seam below it.
+ */
 html {
   overflow-y: auto;
+  background-color: var(--colors-page-bg);
 }
 
 /*

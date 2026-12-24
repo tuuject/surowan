@@ -16,8 +16,11 @@
  *   node docs-screenshots/ui-capture.mjs compare [out]
  *   node docs-screenshots/ui-capture.mjs record http://localhost:<port> [out]
  *
- * `UI_CAPTURE_ONLY=<prefix>` limits any of these to the scenes and flows whose
- * id starts with the prefix.
+ * `UI_CAPTURE_ONLY=<prefix>` limits a run to the scenes and flows whose id
+ * starts with the prefix. `UI_CAPTURE_LANGUAGE=<lang>` captures another panel
+ * language; the file names stay the same, so give it its own output directory,
+ * and pass `UI_CAPTURE_ONLY` because the image-generation scenes match Chinese
+ * labels.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { strict as assert } from 'node:assert';
@@ -34,14 +37,20 @@ const VIEWPORTS = [
   { id: 'mobile', width: 390, height: 844 },
 ];
 const THEMES = ['light', 'dark'];
-const LANGUAGE = 'zh-CN';
+const LANGUAGES = ['en', 'zh-CN'];
+const LANGUAGE = process.env.UI_CAPTURE_LANGUAGE ?? 'zh-CN';
+assert(LANGUAGES.includes(LANGUAGE), `UI_CAPTURE_LANGUAGE must be one of ${LANGUAGES.join(', ')}: ${LANGUAGE}`);
 const ONLY = process.env.UI_CAPTURE_ONLY ?? '';
 
-/** The selected scenes or flows; a prefix that matches none is a typo, not an empty run. */
-function selected(entries) {
-  const chosen = entries.filter((entry) => entry.id.startsWith(ONLY));
-  assert(chosen.length > 0, `UI_CAPTURE_ONLY matches nothing: ${ONLY}`);
-  return chosen;
+/**
+ * The selected scenes or flows. The prefix is checked before the phase filter,
+ * so a prefix that only names `afterOnly` scenes is an empty `before` run, not
+ * an error; a prefix that matches nothing at all is a typo.
+ */
+function selected(entries, phase) {
+  const matched = entries.filter((entry) => entry.id.startsWith(ONLY));
+  assert(matched.length > 0, `UI_CAPTURE_ONLY matches nothing: ${ONLY}`);
+  return matched.filter((entry) => !(phase === 'before' && entry.afterOnly === true));
 }
 
 function panelOrigin(value) {
@@ -157,7 +166,7 @@ async function capture(phase, origin, output) {
       authorizeRequest: () => authorizeRequest(origin),
       exchangeCode: (request, redirected) => exchangeCode(origin, request, redirected),
     };
-    for (const scene of selected(SCENES)) {
+    for (const scene of selected(SCENES, phase)) {
       for (const viewport of VIEWPORTS) {
         for (const colorScheme of THEMES) {
           const context = await preparePage(browser, origin, viewport, colorScheme, storageState);
@@ -196,10 +205,14 @@ async function record(origin, output) {
       authorizeRequest: () => authorizeRequest(origin),
       exchangeCode: (request, redirected) => exchangeCode(origin, request, redirected),
     };
-    for (const flow of selected(RECORD_FLOWS)) {
+    for (const flow of selected(RECORD_FLOWS, 'record')) {
       const videoDir = join(root, flow.id);
       await mkdir(videoDir, { recursive: true });
-      const context = await preparePage(browser, origin, VIEWPORTS[0], 'light', storageState, videoDir);
+      // A flow may name its own viewport or theme, such as the keyboard-only
+      // mobile capture; every other flow keeps the desktop light default.
+      const viewport = flow.viewport ?? VIEWPORTS[0];
+      const colorScheme = flow.colorScheme ?? 'light';
+      const context = await preparePage(browser, origin, viewport, colorScheme, storageState, videoDir);
       await context.route('https://chatgpt.com/**', async (route) => {
         const redirected = new URL(route.request().url());
         const denied = redirected.searchParams.get('error') === 'access_denied';
