@@ -1,11 +1,19 @@
 import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
+import { type SkillCatalog, skillFile } from '../skills.ts';
 import { type DocsCatalog, DocsError, docsIndex } from './index.ts';
 import { DOCS_READ_MAX_BYTES, DOCS_READ_MIN_BYTES, docsRead } from './read.ts';
 import { DOCS_SEARCH_MAX_QUERY_CHARS, type DocsLocaleFilter, docsSearch } from './search.ts';
 
-export const DOCS_TOOL_NAMES = ['surowan_docs_index', 'surowan_docs_search', 'surowan_docs_read'] as const;
+export const SKILL_READ_TOOL_NAME = 'surowan_skill_read';
 
 export const DOCS_TOOLS: readonly Tool[] = [
+  {
+    name: SKILL_READ_TOOL_NAME,
+    description:
+      'Read the complete Surowan MCP operating guide as Markdown before using administration tools. No arguments, model calls or charges. Available to every authenticated client.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
   {
     name: 'surowan_docs_index',
     description:
@@ -85,16 +93,26 @@ export const DOCS_TOOLS: readonly Tool[] = [
 ];
 
 export function isDocsTool(name: string): boolean {
-  return (DOCS_TOOL_NAMES as readonly string[]).includes(name);
+  return DOCS_TOOLS.some((tool) => tool.name === name);
 }
 
-/** `loadCatalog` runs only for a real lookup: a bad call or a dry run needs no documents. */
+/** The guide uses the same manifest as resources/read, independent of manual loading and pagination. */
 export async function callDocsTool(
   name: string,
   args: Readonly<Record<string, unknown>>,
   loadCatalog: () => Promise<DocsCatalog>,
+  loadSkill: () => Promise<SkillCatalog>,
 ): Promise<CallToolResult> {
   try {
+    if (name === SKILL_READ_TOOL_NAME) {
+      rejectUnknown(args, []);
+      const catalog = await loadSkill();
+      const [guide] = catalog.entries;
+      if (guide === undefined) {
+        throw new DocsError('The Surowan MCP operating guide is unavailable in this server build.');
+      }
+      return { content: [{ type: 'text', text: skillFile(catalog, guide.uri).text }] };
+    }
     const lookup = parseLookup(name, args);
     if (booleanArg(args, 'dry_run') === true) {
       return jsonResult({ tool: name, arguments: args, dry_run: true });

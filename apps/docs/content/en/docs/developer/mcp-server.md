@@ -22,7 +22,7 @@ Authorization: Bearer <api-key-or-oauth-access-token>
 - A missing, malformed or revoked credential returns `401` with a JSON-RPC error body, `A valid API key is required`. Without `admin.public_url`, the header is `WWW-Authenticate: Bearer realm="surowan"`. After a domain is configured, the same response also carries `resource_metadata` pointing at this origin's OAuth discovery document.
 - The request body is capped at 32 MiB (a 30 MB image upload plus the JSON envelope); larger bodies fail with `413`, and a body that is not JSON fails with `400`. Both happen before any JSON-RPC handling.
 
-Tool calls re-enter `/api` with the caller's own credential, so permissions, confirmation and conflict rules are exactly the server-side ones. MCP never grants more than that credential already has.
+Administration tools re-enter `/api` with the caller's own credential, so permissions, confirmation and conflict rules are exactly the server-side ones. MCP never grants more than that credential already has.
 
 ### MCP OAuth
 
@@ -70,7 +70,7 @@ The catalog is generated from the endpoint table in `packages/admin-surface`, wh
 - A JSON request body goes into a `body` object. Tools whose route requires a body mark it required.
 - `if_match`: configuration writes may omit it, because the server reads the current `config.jsonc` revision first. Entry and prompt writes must carry the `revision` or `content_hash` you just read.
 - `confirm: true` is a required field on destructive (`destructive`) and billed (`paid`) tools. Do not send `true` before the user has approved the target and the effect; `dry_run` needs no confirmation.
-- `dry_run: true` is accepted everywhere. A business tool returns only the `method`, `path`, `if_match`, `if_match_source` and `body` that would be sent, without sending anything; a documentation tool has no request to preview, so it only checks the arguments and echoes them.
+- `dry_run: true` previews the `method`, `path`, `if_match`, `if_match_source` and `body` of a business tool without sending anything. The `surowan_docs_*` tools only check and echo the arguments. `surowan_skill_read` takes no arguments.
 - A `null` cannot be used to bypass a confirmation: fields the panel clears only behind an explicit confirmation (for example `token` on `surowan_telegram_token`) reject `null` and point at the dedicated clearing tool.
 
 Tool annotations are derived from the route: `readOnlyHint` only on reads, `destructiveHint` on destructive operations, `idempotentHint` for `GET`, and `openWorldHint` for anything billed.
@@ -84,14 +84,15 @@ Tool annotations are derived from the route: `readOnlyHint` only on reads, `dest
 | `read_paid` | yes | | yes | Reads plus billed tools |
 | `all` | yes | yes | yes | Everything, including `write+paid` tools that also change state |
 
-`read_all` is the authentication baseline, so every valid key has it. A denied call returns `isError` with a `Permission denied` message naming the current mode and the missing grant; it never falls back to another path. Call `surowan_key_show` (`GET /api/key`) first to learn the current `mode` and its three grants.
+`read_all` is the authentication baseline, so every valid key has it. A denied call returns `isError` with a `Permission denied` message naming the current mode and the missing grant; it never falls back to another path. After reading the operating guide, call `surowan_key_show` (`GET /api/key`) to learn the current `mode` and its three grants.
 
 ### Documentation lookup
 
-When an agent is new to Surowan, or the client cannot read Skills or MCP Resources, these three read-only tools return the public documents packed with the running version. They make no model calls and do not change runtime state. Server instructions only point at the entry; they do not require reading every document at the start of each task.
+Before using administration tools, call `surowan_skill_read` with `{}`, then `surowan_key_show`. Both are ordinary MCP tools. No client-side skill reader, filesystem access or MCP Resources support is needed. The documentation tools below read bundled files without calling a model or the Admin API.
 
 | Tool | Purpose |
 | --- | --- |
+| `surowan_skill_read` | The complete `surowan-mcp/SKILL.md` as a single Markdown text block, without pagination |
 | `surowan_docs_index` | Browse the catalog: all categories without arguments, or the documents and subcategories directly under `parent` (a category id). Returns stable ids, titles and short descriptions, no bodies |
 | `surowan_docs_search` | Keyword search over titles, headings and bodies, ranked and capped |
 | `surowan_docs_read` | Markdown body for one document id; `section` reads one heading with its subsections, `limit` caps the bytes, and passing the returned `next_offset` as `offset` continues until `complete` is `true` |
@@ -149,7 +150,7 @@ The server publishes `skills/surowan-mcp` from the repository (and from the imag
 
 The manifest is a complete enumeration with SHA-256 digests and byte sizes, so a client can verify every `resources/read` body without a second catalog call. Fields carrying `ttlMs` (300000) and `cacheScope` may be cached according to the client's policy.
 
-If the skill directory is missing (an image built without `skills/`), the manifest is simply empty: `skills/list` returns an empty array, `discover` omits `skills`, and every other method still works. A harness that supports the extension needs no separate installation. A client that cannot read skill URIs or MCP Resources can call `surowan_docs_read` with `mcp/skill` to get the same instructions, or install [`skills/surowan-mcp`](https://github.com/tuuject/surowan/tree/main/skills/surowan-mcp) on its own. The tools still come from this same server.
+`skill://surowan-mcp/SKILL.md` is an optional **MCP Resource** on this server, not a local skill identifier. `resources/read` and `surowan_skill_read` return the same Markdown. If the [skill directory](https://github.com/tuuject/surowan/tree/main/skills/surowan-mcp) is missing, `skills/list` returns an empty array, `discover` omits `skills`, and the tool returns `isError: true`. A missing or unreadable product manual does not affect this tool.
 
 ## Results and errors
 

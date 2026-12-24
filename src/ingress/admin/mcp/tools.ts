@@ -6,6 +6,7 @@ import type { ApiKeyPermissions } from '../api-keys.ts';
 import { accessAllowed } from '../api-keys.ts';
 import type { DocsCatalog } from './docs/index.ts';
 import { DOCS_TOOLS, callDocsTool, isDocsTool } from './docs/tools.ts';
+import type { SkillCatalog } from './skills.ts';
 
 const MAX_BINARY_BYTES = 16 * 1024 * 1024;
 const TOOL_NAME_MAX = 64;
@@ -20,6 +21,8 @@ export interface ToolContext {
   readonly signal: AbortSignal;
   /** Loads the packed public documents; only the docs tools call it, so business tools never depend on them. */
   readonly docs: () => Promise<DocsCatalog>;
+  /** The cached skill manifest shared with MCP Resources. */
+  readonly skill: () => Promise<SkillCatalog>;
 }
 
 /** One tool and the route it dispatches to; the association the server actually uses. */
@@ -131,7 +134,7 @@ function annotations(spec: EndpointSpec): Tool['annotations'] {
 }
 
 function buildCatalog(): ToolCatalog {
-  const used = new Set<string>();
+  const used = new Set(DOCS_TOOLS.map((tool) => tool.name));
   const entries = new Map<string, ToolCatalogEntry>();
   for (const spec of ADMIN_SURFACE_SPECS) {
     if (!specIsMcpExposed(spec)) {
@@ -159,7 +162,7 @@ function buildCatalog(): ToolCatalog {
     entries: [...entries.values()],
     async call(name, args, context) {
       if (isDocsTool(name)) {
-        return await callDocsTool(name, args, context.docs);
+        return await callDocsTool(name, args, context.docs, context.skill);
       }
       const entry = entries.get(name);
       if (entry === undefined) {

@@ -22,7 +22,7 @@ Authorization: Bearer <api-key-or-oauth-access-token>
 - 缺少、格式不对或已撤销的凭据得到 `401`，正文是 JSON-RPC 错误 `A valid API key is required`。未配置 `admin.public_url` 时，响应头是 `WWW-Authenticate: Bearer realm="surowan"`。配置了域名之后，同一响应还会带上 `resource_metadata`，指向本机的 OAuth 发现文档。
 - 请求体上限 32 MiB（一张 30 MB 的图片上传加上 JSON 包装），超过时返回 `413`。正文不是 JSON 时返回 `400`。这两类错误都发生在 JSON-RPC 层之前。
 
-工具调用内部会带着同一个凭据回到 `/api`，所以 MCP 的权限、确认与冲突规则与服务端路由完全一致，MCP 不额外扩大授权。
+管理工具调用时会带着同一个凭据回到 `/api`，所以 MCP 的权限、确认与冲突规则与服务端路由完全一致，MCP 不额外扩大授权。
 
 ### MCP OAuth
 
@@ -70,7 +70,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 - JSON 请求体放在 `body` 对象里，`body` 为必填的工具有它自己的必填标记。
 - `if_match`：配置类写入可以省略，服务器会先读当前 `config.jsonc` revision，条目类与 Prompt 写入必须来自你刚读到的 `revision`/`content_hash`。
 - `confirm: true`：破坏性（`destructive`）与计费（`paid`）工具把它列为必填字段。在用户明确同意目标与后果之前不要传 `true`，只传 `dry_run` 时不需要它。
-- `dry_run: true`：所有工具都接受。业务工具只返回将要发送的 `method`、`path`、`if_match`、`if_match_source`、`body`，不发请求；文档工具没有请求可预览，只检查参数并原样返回。
+- `dry_run: true`：业务工具只返回将要发送的 `method`、`path`、`if_match`、`if_match_source`、`body`，不发请求；`surowan_docs_*` 只检查参数并原样返回。`surowan_skill_read` 不接受任何参数。
 - 用 `null` 绕过确认不行，某些字段（例如 `surowan_telegram_token` 的 `token`）拒绝 `null`，并提示改用带 `confirm` 的专用清除工具。
 
 工具的 MCP annotations 由权限与方法推导：`readOnlyHint` 只对只读工具有值，`destructiveHint` 标记破坏性操作，`idempotentHint` 对应 `GET`，`openWorldHint` 标记计费操作。
@@ -84,14 +84,15 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 | `read_paid` | ✓ | | ✓ | 只读 + 计费工具 |
 | `all` | ✓ | ✓ | ✓ | 全部，含同时改状态又计费的 `write+paid` 工具 |
 
-`read_all` 是鉴权前提，任何合法 key 都有。权限不足时工具返回 `isError` 与一句 `Permission denied`（带当前模式与缺少的权限），不会降级成别的路径。先调用 `surowan_key_show`（`GET /api/key`）读取当前 `mode` 与三项权限，再决定能做什么。
+`read_all` 是鉴权前提，任何合法 key 都有。权限不足时工具返回 `isError` 与一句 `Permission denied`（带当前模式与缺少的权限），不会降级成别的路径。读完操作指南后，调用 `surowan_key_show`（`GET /api/key`）读取当前 `mode` 与三项权限，再决定能做什么。
 
 ### 文档查询
 
-不熟悉塑料碗、或客户端读不到 Skill / MCP Resource 时，用下面三个只读工具获取与当前运行版本一起打包的公开文档。它们不调用模型，也不改运行时状态。服务器 instructions 只提示入口，不要求每次任务先读完全部文档。
+使用管理工具前，先用空参数 `{}` 调用 `surowan_skill_read`，再调用 `surowan_key_show`。两步都只需普通 MCP 工具，不需要客户端的 Skill 阅读器、本地文件工具或 MCP Resources 支持。下列文档工具只读随版本打包的文件，不调用模型或 Admin API。
 
 | 工具 | 用途 |
 | --- | --- |
+| `surowan_skill_read` | 以一个文本块返回 `surowan-mcp/SKILL.md` 的完整 Markdown，不分页 |
 | `surowan_docs_index` | 浏览文档目录：不带参数时列出全部分类，传 `parent`（分类 ID）时列出该分类直属的文档与子分类。返回稳定 ID、标题与简述，不含正文 |
 | `surowan_docs_search` | 按关键词搜索标题、章节标题与正文，按相关性返回有限条结果 |
 | `surowan_docs_read` | 按文档 ID 读取 Markdown 正文；可用 `section` 读一节（含它的子章节），用 `limit` 限制字节数，把返回的 `next_offset` 作为 `offset` 继续读，直到 `complete` 为 `true` |
@@ -149,7 +150,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 
 清单是完整枚举，带 SHA-256 摘要与字节数，客户端读完 `skills/list` 就能逐个校验 `resources/read` 的正文，不需要第二次目录调用。带 `ttlMs`（300000）与 `cacheScope` 的字段可以按客户端策略缓存。
 
-Skill 目录缺失（例如镜像没有带上 `skills/`）时清单为空，`skills/list` 返回空数组、`discover` 不含 `skills` 字段，其余方法照常。支持该扩展的 Harness 不需要单独安装 Skill。不支持 Skill URI 或 MCP Resources 的客户端，用 `surowan_docs_read` 读取 `mcp/skill` 即可得到同一份说明；也可以从[仓库的 `skills/surowan-mcp`](https://github.com/tuuject/surowan/tree/main/skills/surowan-mcp) 单独安装。工具仍由同一个服务器提供。
+`skill://surowan-mcp/SKILL.md` 是本服务器提供的可选 **MCP Resource**，不是客户端本地 Skill 的标识。`resources/read` 与 `surowan_skill_read` 返回同一份 Markdown。如果[Skill 目录](https://github.com/tuuject/surowan/tree/main/skills/surowan-mcp)缺失，`skills/list` 返回空数组、`discover` 不含 `skills` 字段，工具返回 `isError: true`。产品手册缺失或无法读取不影响这个工具。
 
 ## 结果与错误
 

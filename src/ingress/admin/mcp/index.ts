@@ -17,6 +17,7 @@ import { json, readBoundedText } from '../http.ts';
 import type { McpOAuth } from '../oauth/index.ts';
 import { TOOL_CATALOG, type ToolContext } from './tools.ts';
 import { loadDocsCatalog, type DocsCatalog } from './docs/index.ts';
+import { SKILL_READ_TOOL_NAME } from './docs/tools.ts';
 import {
   SKILL_ROOT,
   type SkillCatalog,
@@ -189,6 +190,7 @@ export class McpEndpoint {
         signal: request.signal,
         callAdmin: this.#deps.callAdmin,
         docs: () => this.#docsCatalog(),
+        skill: () => this.#skills(),
       },
     };
   }
@@ -436,9 +438,9 @@ function discoverResult(catalog: SkillCatalog): Record<string, unknown> {
 
 function instructions(): string {
   return [
-    'Surowan Admin API over MCP. Tools are prefixed surowan_ and mirror Admin Panel endpoints.',
-    "Call surowan_key_show first to learn this key's mode. read routes are always available; write and paid routes require write_all and execute_paid_operations respectively, and write+paid routes need both.",
-    'If you need usage or product documentation, call surowan_docs_search to find a topic, surowan_docs_index to browse categories, or surowan_docs_read to read one document or section. These tools work without skill:// URIs or MCP resources.',
+    `Before using Surowan administration tools, call ${SKILL_READ_TOOL_NAME} with no arguments to read the complete operating guide. Do not use your client's built-in Skill reader or local filesystem tools.`,
+    'Then call surowan_key_show to check the current credential. Writes require write_all, paid operations require execute_paid_operations, and write+paid routes need both.',
+    'For additional documentation, use surowan_docs_search to find a topic, surowan_docs_index to browse categories, or surowan_docs_read to read a document or section.',
     'When a tool returns a permission error, stop and ask the user to enable the permission in Admin Panel → API keys. Never look for a bypass.',
     'Destructive and billed tools require confirm:true after explicit user approval. Use dry_run:true to inspect a request first.',
   ].join('\n');

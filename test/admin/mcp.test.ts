@@ -75,17 +75,12 @@ test('modern MCP advertises tools, permissions and skills', async () => {
         expect.objectContaining({ name: 'surowan_chat_decision_gate' }),
       ]),
     );
-    expect(listed.result.tools.map((tool: { name: string }) => tool.name)).not.toContain('surowan_setup');
-    expect(listed.result.tools).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ name: 'surowan_docs_index' }),
-        expect.objectContaining({ name: 'surowan_docs_search' }),
-        expect.objectContaining({ name: 'surowan_docs_read' }),
-      ]),
-    );
+    const names = listed.result.tools.map((tool: { name: string }) => tool.name);
+    expect(names).not.toContain('surowan_setup');
+    expect(names).toEqual(expect.arrayContaining(['surowan_docs_index', 'surowan_docs_search', 'surowan_docs_read']));
     expect(discovered.result.instructions).toContain('surowan_key_show');
     expect(discovered.result.instructions).toContain('surowan_docs_index');
-    expect(discovered.result.instructions).not.toContain('skill://surowan-mcp/SKILL.md');
+    expect(discovered.result.instructions).not.toContain('skill://');
 
     const skillList = await server.handle(modern('skills/list', {}, 3, auth));
     const skills = await readJson(skillList);
@@ -243,21 +238,21 @@ test('legacy initialize still works and shares the tool catalog', async () => {
         extensions: { 'io.modelcontextprotocol/skills': { directoryRead: true } },
       },
     });
+    expect(body.result.instructions).toContain('call surowan_skill_read');
+    const headers = {
+      ...bearer(created.key),
+      accept: 'application/json, text/event-stream',
+      'mcp-session-id': initialized.headers.get('mcp-session-id') ?? '',
+    };
     const listed = await server.handle(
-      post(
-        '/mcp',
-        { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
-        {
-          authorization: `Bearer ${created.key}`,
-          accept: 'application/json, text/event-stream',
-          'mcp-session-id': initialized.headers.get('mcp-session-id') ?? '',
-        },
-      ),
+      post('/mcp', { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }, headers),
     );
     expect(listed.status).toBe(200);
-    expect((await readJson(listed)).result.tools).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: 'surowan_key_show' })]),
-    );
+    const names = (await readJson(listed)).result.tools.map((tool: { name: string }) => tool.name);
+    expect(names).toEqual(expect.arrayContaining(['surowan_key_show', 'surowan_skill_read']));
+    const params = { name: 'surowan_skill_read' };
+    const guide = await server.handle(post('/mcp', { jsonrpc: '2.0', id: 3, method: 'tools/call', params }, headers));
+    expect((await readJson(guide)).result.content[0].text).toContain('# Surowan MCP');
   } finally {
     store.close();
   }
@@ -346,6 +341,10 @@ test('a generic body cannot null a field that only the confirmed clear tool may 
   }
 });
 
+async function unexpectedLookup(): Promise<never> {
+  throw new Error('business tools must not load documentation');
+}
+
 test('binary downloads keep their exact bytes and stay bounded', async () => {
   // A WebM header followed by bytes that are not valid UTF-8.
   const bytes = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x80, 0xff, 0x00, 0xfe, 0xc3]);
@@ -356,9 +355,8 @@ test('binary downloads keep their exact bytes and stay bounded', async () => {
     mode: 'read',
     token: 'pwk_test',
     signal: new AbortController().signal,
-    docs: async () => {
-      throw new Error('business tools must not load the docs');
-    },
+    docs: unexpectedLookup,
+    skill: unexpectedLookup,
     callAdmin: async (outgoing) => {
       requests.push(outgoing);
       return new Response(body, { headers: { 'content-type': 'video/webm' } });
@@ -391,9 +389,8 @@ test('an identifier sent as a JSON number past 2^53 is refused instead of rounde
     mode: 'read_write',
     token: 'pwk_test',
     signal: new AbortController().signal,
-    docs: async () => {
-      throw new Error('business tools must not load the docs');
-    },
+    docs: unexpectedLookup,
+    skill: unexpectedLookup,
     callAdmin: async (outgoing) => {
       requests.push(outgoing);
       return Response.json({ items: [] });

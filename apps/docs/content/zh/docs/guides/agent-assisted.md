@@ -20,7 +20,7 @@ Claude Code、Codex、OpenCode 这类本地 Coding Agent 很适合干调优的�
 ```text
 请帮我在本机配置塑料碗（Surowan）的 CLI 和 Agent Skill：
 1. 检查本机 Node.js 版本是否 >= 24，然后全局安装 @tuuject/surowan-utils（npm install -g @tuuject/surowan-utils）。
-2. 运行 npx skills add tuuject/surowan --skill surowan-utils 安装 CLI Skill（如果本环境也用 MCP，再一并装 --skill surowan-mcp）。
+2. 运行 npx skills add tuuject/surowan --skill surowan-utils 安装 CLI Skill。使用 MCP 不需要在本地安装 Skill。
 3. 运行 surowan-utils auth init --json 初始化本机客户端密钥。
 4. 引导我完成与面板 <https://panel.example.com> 的连接（如果我可以让你通过 SSH 登录服务器 <user@vps>，按 SSH 一次性配对流程在容器/服务器上生成 read_write 模式的配对码并领取；否则告诉我怎么在面板创建 API 密钥并通过 --api-key-stdin 写入，不要让我把密钥明文贴在聊天里）。
 5. 最后运行 surowan-utils doctor --json 验证连通并回报当前权限模式。
@@ -143,16 +143,15 @@ Authorization: Bearer pwk_<你的 API key>
 ```
 
 - **接受 Bearer API key，以及配置了 `admin.public_url` 之后的 MCP OAuth 访问令牌**。已配对客户端的签名在这个入口不被接受。
-- 工具名是 `surowan_<面板命令>`，和面板的 `/api` 端点一一对应。权限由凭据的模式决定，权限不足时工具直接返回错误文本，没有绕行。
-- 调用 `surowan_key_show` 可以读回当前凭据的 `mode` 与三项权限，建议每次任务先读。
-- 不熟悉产品或 MCP 用法时，用 `surowan_docs_index`、`surowan_docs_search`、`surowan_docs_read` 读取随版本打包的文档；不支持 Skill URI 的客户端也能用。
-- 服务器仍会在 `skill://surowan-mcp/` 下发布 `surowan-mcp` Skill，支持 MCP with Skills 扩展的客户端可以直接读，不必单独安装。
+- 先不带参数调用 `surowan_skill_read`，获取完整操作指南。用服务端的这个工具即可，不要用客户端的 Skill 阅读器或本地文件工具，也不要求客户端支持 MCP Resources。
+- 再调用 `surowan_key_show` 读取当前凭据的 `mode` 与三项权限。管理工具对应面板的 `/api` 端点，权限不足时应报告错误，不要绕行。
+- 需要其它产品文档时，用 `surowan_docs_index`、`surowan_docs_search`、`surowan_docs_read` 读取随版本打包的文档。
 
 完整工具面、协议版本与错误约定见 [MCP Server](../developer/mcp-server.md)。
 
 ## 安装两套 Agent Skill
 
-仓库根目录的 `skills/` 是给外部 Coding Agent 用的 Skill 源，和 Bot 自己读的 System Skill 无关，也不随 npm 包分发：
+仓库根目录的 `skills/` 是给外部 Coding Agent 用的 Skill 源，和 Bot 自己读的 System Skill 无关。服务端 npm 包和 Docker 镜像已经包含 `surowan-mcp`。如果还想给 Agent 安装本地副本：
 
 ```bash
 npx skills add tuuject/surowan --skill surowan-utils
@@ -210,7 +209,7 @@ Skill 只教 Agent 怎么操作，字段含义、默认行为和排查步骤写�
 
 **批改**（Reviews）导出的 Markdown 就是为这种交接写的，它自带完整提示词、每条意见、事件摘录，以及末尾一段结构化的 JSON。把文件交给已装好 Skill 的 Agent 时，它应当：
 
-1. 先做只读连通检查（`surowan-utils doctor --json`，或 MCP 的 `surowan_key_show`）并报出 key 的模式；
+1. 先做只读连通检查（`surowan-utils doctor --json`，或通过 MCP 先调用 `surowan_skill_read`，再调用 `surowan_key_show`）并报出 key 的模式；
 2. 按提示词拉取对应运行的审计记录与当前生效的提示词；
 3. 逐条给出原因、证据（运行 ID 与事件）和改动方案，等你确认后再写；
 4. 遇到「开发者反馈」用途时，明确不改运行中的配置，只输出缺陷报告。

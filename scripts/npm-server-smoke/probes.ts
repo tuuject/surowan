@@ -34,7 +34,7 @@ export async function probeInstalledAssets(
   await writeFile(
     probe,
     `import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -85,6 +85,14 @@ const allSystem = await resources.FileSystemResources.load(resources.BUNDLED_SYS
 assert(allSystem.skills.length > coreSystem.skills.length);
 const mcp = await loadSkillCatalog(SKILL_ROOT);
 assert(mcp.entries.length > 0);
+const { TOOL_CATALOG } = await load('dist/src/ingress/admin/mcp/tools.js');
+const guide = await TOOL_CATALOG.call('surowan_skill_read', {}, {
+  mode: 'read', permissions: { read_all: true, write_all: false, execute_paid_operations: false },
+  skill: async () => mcp,
+});
+const markdown = readFileSync(join(root, 'dist/skills/surowan-mcp/SKILL.md'), 'utf8');
+assert.match(markdown, /surowan_key_show/);
+assert.deepEqual(guide.content, [{ type: 'text', text: markdown }]);
 assert.deepEqual(version.currentVersion(), expectedVersion);
 console.log(JSON.stringify({ status: 'ok', assets: assets.length, version: version.currentVersion() }));
 `,
