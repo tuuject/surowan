@@ -49,7 +49,7 @@ export class DocsError extends Error {
 
 /**
  * Loads the public product documents this MCP server may serve: the packed
- * bilingual user manual plus the Markdown files of the `surowan-mcp` skill.
+ * bilingual user manual plus the Markdown files of this endpoint's skill.
  * Only those registered documents are addressable; callers never pass a
  * filesystem path.
  */
@@ -100,7 +100,7 @@ function addSkillDocuments(
   entries.push({
     id: 'mcp',
     title: 'MCP',
-    description: 'How an external agent uses this MCP server, including the bundled surowan-mcp skill.',
+    description: 'How an external agent uses this MCP server, including the operating guide for this endpoint.',
     category: 'mcp',
     parent: null,
     kind: 'category',

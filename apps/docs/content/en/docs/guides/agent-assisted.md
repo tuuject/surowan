@@ -134,7 +134,7 @@ surowan-utils login --endpoint https://panel.example.com/ --api-key-stdin
 
 ## Option 3: MCP server
 
-Surowan serves MCP on the same port as the Admin Panel, at `/mcp`, over Streamable HTTP. It ships with the server: with `admin.enabled` set to `false` nothing listens and MCP does not exist.
+Surowan serves MCP on the same port as the Admin Panel over Streamable HTTP. Use `/mcp` for one tool per action. If your client sends all tool definitions to the model or limits their number, use `/mcp/minimal` instead. It lists only five tools, with the same permissions. It ships with the server: with `admin.enabled` set to `false` nothing listens and MCP does not exist.
 
 All the agent needs is one header, with a `pwk_...` key created on the page above:
 
@@ -145,13 +145,14 @@ Authorization: Bearer pwk_<your API key>
 - **Bearer API keys, and MCP OAuth access tokens after `admin.public_url` is set.** A paired client's signature is not accepted on this entry.
 - First call `surowan_skill_read` with no arguments to get the full operating guide. Use this server's tool, not the client's skill reader or a local file. MCP Resources are optional.
 - Then call `surowan_key_show` to check the current credential's `mode` and three permissions. Administration tools map to `/api` endpoints. If a grant is missing, the agent must report it rather than work around it.
-- When the product or MCP workflow is unfamiliar, use `surowan_docs_index`, `surowan_docs_search` and `surowan_docs_read` to read other documents packed with this version.
+- On `/mcp/minimal`, ask `surowan_help` for `{"query":"invocation"}`. Use the returned `dispatcher`: `surowan_run_read` for free reads, `surowan_run_write` for writes and billed operations. For example, pass `{"command":"invocation list","args":{"limit":"5"}}` to the read tool.
+- On `/mcp`, use `surowan_docs_index`, `surowan_docs_search` and `surowan_docs_read` for more documentation. On `/mcp/minimal`, use `docs index`, `docs search` and `docs read` through `surowan_run_read`.
 
 The full tool surface, protocol versions and error conventions are in [MCP server](../developer/mcp-server.md).
 
 ## Install the agent skills
 
-The repository's `skills/` directory holds the skills for external coding agents, separate from the bot's System Skills. The server already bundles `surowan-mcp` in the npm package and Docker image. To install a local copy in an agent as well:
+The repository's `skills/` directory holds the skills for external coding agents, separate from the bot's System Skills. The npm package and Docker image already include both MCP guides. To install a local copy as well, choose the one matching your endpoint (replace `surowan-mcp` with `surowan-mcp-minimal` for `/mcp/minimal`):
 
 ```bash
 npx skills add tuuject/surowan --skill surowan-utils
@@ -163,7 +164,7 @@ The CLI asks which agents to install into, and `-a codex` picks one directly; th
 How the two differ:
 
 - **`surowan-utils`** drives the CLI. Every task starts with `surowan-utils doctor --json`, and it only continues when that exits `0` with `status: ok`; after that it loads the one subdocument the task needs — pairing and credential repair, invocation audit, replay, or panel writes.
-- **`surowan-mcp`** drives MCP. It reads the key's permissions first, then uses the tools, and stops to ask you to change the mode instead of finding a way around it.
+- **`surowan-mcp`** and **`surowan-mcp-minimal`** explain the standard and minimal tools respectively. Both require the agent to check permissions and stop if the credential lacks a grant.
 
 Skills do not upgrade with the CLI: a skills-CLI install updates with `npx skills update <name>`, while a manual copy is a local snapshot you have to refresh. The host still has to allow command execution and network access to your panel — installing a skill grants no permission by itself.
 

@@ -14,11 +14,11 @@ description: 在 HTTP 接口、反向 MCP Server 与两套命令行之间选一�
 | 接口 | 入口 | 凭据 | 适合 |
 | --- | --- | --- | --- |
 | HTTP 接口 | `<面板地址>/api/…` | 面板 Session Cookie、`Authorization: Bearer pwk_…`，或 `Surowan-Signature` 签名请求 | 脚本、看板、CI，以及任何想直接掌握请求与响应的地方 |
-| 反向 MCP Server | `<面板地址>/mcp` | 只接受 `Authorization: Bearer pwk_…` | 已经会说 MCP、希望一个动作一个工具的模型 Agent |
+| [反向 MCP Server](mcp-server.md) | 面板地址下的 `/mcp` 或 `/mcp/minimal` | Bearer API key 或 MCP OAuth | 标准版每个操作一个工具；客户端不支持工具搜索时可用五工具精简版 |
 | 客户端 CLI（`surowan-utils`） | 你的本机 | 同样两种程序化凭据，存在本地 | 想读写又不愿手写 JSON 的编码 Agent 或运维者 |
 | 服务端 CLI（`surowan`） | 服务器 shell | 文件系统权限 | 安装、首次登录、配对、备份、诊断 |
 
-HTTP 接口是最大的面，面板上的每一个动作都是 `/api` 下的一条路由，另外两个程序化接口只是薄薄一层。反向 MCP Server 为每条路由生成一个工具，客户端 CLI 为每条路由生成一条命令，两者都来自同一张表，见 [MCP 工具目录](mcp-tools.md)与[客户端 CLI 命令目录](cli-commands.md)。
+HTTP 接口是最大的面，面板上的每一个动作都是 `/api` 下的一条路由，另外两个程序化接口只是薄薄一层。标准版 MCP 为每条开放的路由生成一个工具，客户端 CLI 为每条路由生成一条命令，两者都来自同一张表，见 [MCP 工具目录](mcp-tools.md)与[客户端 CLI 命令目录](cli-commands.md)。
 
 有两类东西刻意不开放给程序：
 

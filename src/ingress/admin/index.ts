@@ -15,7 +15,7 @@ import {
 } from './credential-gate.ts';
 import type { PayloadClearResult } from './developer.ts';
 import { closeServer, json, parseOriginHost, redact } from './http.ts';
-import { McpEndpoint } from './mcp/index.ts';
+import { McpEndpoint, type McpEndpointDeps } from './mcp/index.ts';
 import type { AdminConfig, AdminServerOptions } from './options.ts';
 import { McpOAuth, oauthDisabled } from './oauth/index.ts';
 import { AdminPasskeys } from './passkeys.ts';
@@ -33,6 +33,7 @@ export class AdminServer {
   readonly #mouthpieceDrafts = new Set<Promise<unknown>>();
   readonly #routes: AdminRoutes;
   readonly #mcp: McpEndpoint;
+  readonly #minimalMcp: McpEndpoint;
   #server: ServerType | undefined;
   #payloadClear: Promise<PayloadClearResult> | undefined;
 
@@ -73,14 +74,16 @@ export class AdminServer {
         },
       },
     });
-    this.#mcp = new McpEndpoint({
+    const mcpDeps: McpEndpointDeps = {
       orm: options.store.orm,
       secrets: options.secrets,
       callAdmin: (request) => this.handle(request, 'mcp'),
       ...(options.mcpSkillRoot === undefined ? {} : { skillRoot: options.mcpSkillRoot }),
       ...(options.mcpManualRoot === undefined ? {} : { manualRoot: options.mcpManualRoot }),
       ...(this.#oauth === undefined ? {} : { oauth: this.#oauth }),
-    });
+    };
+    this.#mcp = new McpEndpoint(mcpDeps);
+    this.#minimalMcp = new McpEndpoint(mcpDeps, 'minimal');
   }
 
   async start(): Promise<{ readonly hostname: string; readonly port: number }> {
@@ -157,7 +160,13 @@ export class AdminServer {
         return oauthPublic;
       }
       if (segments[0] === 'mcp') {
-        return await this.#mcp.handle(request);
+        if (segments.length === 2 && segments[1] === 'minimal') {
+          return await this.#minimalMcp.handle(request);
+        }
+        if (segments.length === 1 || (segments.length === 2 && segments[1] === 'full')) {
+          return await this.#mcp.handle(request);
+        }
+        return json({ error: 'not_found', message: 'Unknown MCP endpoint' }, 404);
       }
       if (segments[0] === 'api') {
         return await this.#api(request, url, segments.slice(1), clientAddress);

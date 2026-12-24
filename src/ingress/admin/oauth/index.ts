@@ -7,7 +7,7 @@ import { registerOauthClient } from './clients.ts';
 import { OAUTH_SCOPE_MCP, OAUTH_SCOPES_SUPPORTED } from './constants.ts';
 import { authenticateOauthAccessToken, listOauthGrants, revokeOauthGrant } from './grants.ts';
 import { oauthCorsPreflight, oauthError, oauthJson, oauthMethodNotAllowed } from './http.ts';
-import { canonicalResource, resourceMetadataUrl } from './resource.ts';
+import { canonicalResource, MINIMAL_METADATA_PATH, resourceMetadataUrl } from './resource.ts';
 import { handleOauthRevoke, handleOauthToken } from './tokens.ts';
 import type { AuthenticatedOauthGrant, OauthGrantItem, OauthPendingRequest, OauthStore } from './types.ts';
 
@@ -32,8 +32,8 @@ export class McpOAuth implements OauthStore {
     this.cimdTransport = options.cimdTransport ?? DEFAULT_CIMD_TRANSPORT;
   }
 
-  wwwAuthenticate(): string {
-    return `Bearer realm="surowan", resource_metadata="${resourceMetadataUrl(this.origin)}", scope="${OAUTH_SCOPE_MCP}"`;
+  wwwAuthenticate(variant: 'standard' | 'minimal' = 'standard'): string {
+    return `Bearer realm="surowan", resource_metadata="${resourceMetadataUrl(this.origin, variant)}", scope="${OAUTH_SCOPE_MCP}"`;
   }
 
   /** Answers discovery, registration, token and revocation, the requests an app sends without a session. */
@@ -46,7 +46,8 @@ export class McpOAuth implements OauthStore {
     }
     if (request.method === 'GET' && isProtectedResourcePath(url.pathname)) {
       return oauthJson({
-        resource: canonicalResource(this.origin),
+        resource:
+          url.pathname === MINIMAL_METADATA_PATH ? `${this.origin}/mcp/minimal` : canonicalResource(this.origin),
         authorization_servers: [this.origin],
         scopes_supported: [OAUTH_SCOPE_MCP],
         bearer_methods_supported: ['header'],
@@ -120,7 +121,9 @@ function authorizationServerMetadata(origin: string): Record<string, unknown> {
 
 function isProtectedResourcePath(pathname: string): boolean {
   return (
-    pathname === '/.well-known/oauth-protected-resource' || pathname === '/.well-known/oauth-protected-resource/mcp'
+    pathname === '/.well-known/oauth-protected-resource' ||
+    pathname === '/.well-known/oauth-protected-resource/mcp' ||
+    pathname === MINIMAL_METADATA_PATH
   );
 }
 

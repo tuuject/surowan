@@ -9,6 +9,13 @@ Surowan also publishes its Admin API as an MCP server at `/mcp`, on the same add
 
 `/mcp` is part of the Admin Panel process: with `admin.enabled` set to `false` nothing listens, so there is no MCP endpoint either (see [Admin Panel service settings](../configuration/admin.md)). What counts as a supported interface is described once in [Choosing an interface](index.md); this page documents the behaviour that exists at this commit.
 
+## Choose an endpoint
+
+- **Standard `/mcp`** (also `/mcp/full`): one tool per administration operation. Existing connections need no changes.
+- **Minimal `/mcp/minimal`**: for clients without tool search that send the entire tool list to the model. It exposes just five tools and returns command details on demand.
+
+Both endpoints honor the same permissions. Minimal is not a read-only mode; use a read-only credential to restrict access. Connect to one endpoint at a time to avoid duplicate tool names. Other `/mcp/*` paths return `404`.
+
 ## Authentication
 
 Every request needs a Bearer credential: an API key, or an MCP OAuth access token.
@@ -30,7 +37,7 @@ MCP OAuth uses the same gate as Passkeys: it opens only after `admin.public_url`
 
 After the domain is set and the process restarts, Surowan is both the resource server and the authorization server on that origin:
 
-- Protected-resource metadata: `GET /.well-known/oauth-protected-resource` and `GET /.well-known/oauth-protected-resource/mcp`
+- Protected-resource metadata: `GET /.well-known/oauth-protected-resource` and `GET /.well-known/oauth-protected-resource/mcp`. The minimal endpoint's `401` points to `GET /.well-known/oauth-protected-resource/mcp/minimal`. Both catalogs use the same panel grant.
 - Authorization-server metadata: `GET /.well-known/oauth-authorization-server`
 - Consent page: `GET /oauth/authorize` (the administrator signs in to the panel, then picks one of the same four modes as an API key)
 - Tokens: `POST /oauth/token` (authorization code + PKCE S256, plus refresh-token rotation)
@@ -43,7 +50,7 @@ The consent page shows where the app comes from. For a CIMD app that is the doma
 
 ## Transport and protocol
 
-The transport is Streamable HTTP and only `POST` is accepted; other methods return `405`. Two protocol eras are served from one tool catalog and one skill manifest:
+The transport is Streamable HTTP and only `POST` is accepted; other methods return `405`. Each endpoint supports both protocol eras. On a given endpoint they share one tool catalog and one skill manifest:
 
 | Era | How it is detected | How it is handled |
 | --- | --- | --- |
@@ -55,6 +62,23 @@ The transport is Streamable HTTP and only `POST` is accepted; other methods retu
 An unknown method returns JSON-RPC `-32601`, a `tools/call` without a tool name returns `-32602`, and the request `id` is echoed back.
 
 ## Tools
+
+### The five minimal tools
+
+1. Call `surowan_skill_read` for the minimal guide, then `surowan_key_show` for the current permissions.
+2. Call `surowan_help` with `{"query":"replay"}` to search by English keyword, or `{}` to browse. Pages contain up to 10 commands. Keep the query and pass `next_offset` as `offset` for the next page.
+3. If you know the command, pass only `{"command":"invocation replay-preflight"}`. `input_schema` describes `args`, `example` shows a preview and `dispatcher` names the execution tool. `allowed` checks the credential, not user consent. The Admin API validates fields inside `body`.
+4. Use `surowan_run_read` for free reads. This replay preflight makes no model call:
+
+```json
+{"command":"invocation replay-preflight","args":{"id":"123"}}
+```
+
+5. Use `surowan_run_write` for writes or billed operations. For example, `invocation replay` needs only `paid`, while `invocation resume` needs `write+paid`. Explain the effect and obtain approval. Preview with `args.dry_run: true`; destructive and billed operations require `args.confirm: true` to execute.
+
+Both execution tools take `{command, args}`. Omit `args` if no arguments are needed. Use exact command names from `surowan_help` and pass path and query values as strings. Standard-only tools cannot be called directly. To browse the manual, use the `docs index`, `docs search` and `docs read` commands with `surowan_run_read`, for example `{"command":"docs read","args":{"id":"mcp/skill"}}`.
+
+### Standard tools
 
 Each business tool maps to one Admin Panel operation, named `surowan_<panel command>`: anything that is not a letter or digit becomes an underscore, the result is lowercased, truncated at 64 characters, and a name clash gets a `_2` suffix. Each description carries the real `method /api/path` and the permission it needs:
 
@@ -88,7 +112,7 @@ Tool annotations are derived from the route: `readOnlyHint` only on reads, `dest
 
 ### Documentation lookup
 
-Before using administration tools, call `surowan_skill_read` with `{}`, then `surowan_key_show`. Both are ordinary MCP tools. No client-side skill reader, filesystem access or MCP Resources support is needed. The documentation tools below read bundled files without calling a model or the Admin API.
+Before using administration tools, call `surowan_skill_read` with `{}`, then `surowan_key_show`. Both are ordinary MCP tools. No client-side skill reader, filesystem access or MCP Resources support is needed. The standard endpoint's documentation tools below read bundled files without calling a model or the Admin API.
 
 | Tool | Purpose |
 | --- | --- |
@@ -137,7 +161,7 @@ Unknown paths answer `403 forbidden` rather than `404` for programmatic credenti
 
 ## Resources and skills
 
-The server publishes `skills/surowan-mcp` from the repository (and from the image) as one skill and derives the resource manifest from the same directory. Its capabilities advertise the `io.modelcontextprotocol/skills` extension with `directoryRead: true`.
+Each endpoint publishes only its own guide. Standard builds its manifest from `skills/surowan-mcp`. Minimal uses `skills/surowan-mcp-minimal` and publishes `skill://surowan-mcp-minimal/SKILL.md`. On each endpoint the Resource, `surowan_skill_read` and document `mcp/skill` share the same text. Its capabilities advertise the `io.modelcontextprotocol/skills` extension with `directoryRead: true`.
 
 | Method | Returns |
 | --- | --- |
@@ -150,7 +174,7 @@ The server publishes `skills/surowan-mcp` from the repository (and from the imag
 
 The manifest is a complete enumeration with SHA-256 digests and byte sizes, so a client can verify every `resources/read` body without a second catalog call. Fields carrying `ttlMs` (300000) and `cacheScope` may be cached according to the client's policy.
 
-`skill://surowan-mcp/SKILL.md` is an optional **MCP Resource** on this server, not a local skill identifier. `resources/read` and `surowan_skill_read` return the same Markdown. If the [skill directory](https://github.com/tuuject/surowan/tree/main/skills/surowan-mcp) is missing, `skills/list` returns an empty array, `discover` omits `skills`, and the tool returns `isError: true`. A missing or unreadable product manual does not affect this tool.
+These URIs identify optional **MCP Resources**, not local skills. If the corresponding [skill directory](https://github.com/tuuject/surowan/tree/main/skills) is missing, `skills/list` returns an empty array, `discover` omits `skills`, and the tool returns `isError: true`. A missing or unreadable product manual does not affect this tool.
 
 ## Results and errors
 

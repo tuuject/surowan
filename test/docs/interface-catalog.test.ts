@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { ADMIN_SURFACE_SPECS, PANEL_SPECS, specAccess, specIsMcpExposed } from '@surowan/admin-surface';
 import { expect, test } from 'vitest';
+import { MINIMAL_CATALOG } from '../../src/ingress/admin/mcp/minimal.ts';
 import { TOOL_CATALOG } from '../../src/ingress/admin/mcp/tools.ts';
 import {
   CATALOG_HAND_WRITTEN,
@@ -165,6 +166,10 @@ test('the MCP catalog is the real tool catalog, with the account routes excluded
   expect(rows.some((entry) => entry.spec.path.startsWith('keychain'))).toBe(false);
   for (const lang of docsLocales) {
     const page = pagesByLocale.get(lang)?.get(MCP_CATALOG_PAGE) ?? '';
+    const minimal = page.split('`/mcp/minimal`')[1]?.split('\n## ')[0] ?? '';
+    expect([...minimal.matchAll(/^\| `(surowan_\w+)`/gm)].map((match) => match[1])).toEqual(
+      MINIMAL_CATALOG.tools.map((tool) => tool.name),
+    );
     for (const { tool } of rows) {
       expect(page.includes(`| \`${tool}\``), `${lang}: ${tool}`).toBe(true);
     }

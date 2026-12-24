@@ -9,6 +9,13 @@ description: 外部 Agent 通过 /mcp 端点用 Bearer API key 或 MCP OAuth 读
 
 `/mcp` 属于 Admin Panel 进程，`admin.enabled` 为 `false` 时不监听，MCP 也就不存在（见 [Admin Panel 服务配置](../configuration/admin.md)）。协议层面的兼容范围只覆盖本页写明的行为，见[选择接口](index.md)中的公开承诺说明。
 
+## 选择入口
+
+- **标准版 `/mcp`**（也可用 `/mcp/full`）：每个管理操作是一个工具。已有连接不必改地址。
+- **精简版 `/mcp/minimal`**：适合没有工具搜索、会把完整工具目录发给模型的客户端。只公布五个工具，由服务端按需返回命令说明。
+
+两种入口的权限相同。精简版不是只读模式；要限制权限，请选择只读凭据。不要同时连接两个入口，以免工具重名。其它 `/mcp/*` 路径返回 `404`。
+
 ## 鉴权
 
 请求头必须是 Bearer 凭据：API key，或 MCP OAuth 访问令牌。
@@ -30,7 +37,7 @@ MCP OAuth 与 Passkey 共用同一道门槛：只有配置了 `admin.public_url`
 
 配好域名并重启后，塑料碗在同一个 origin 上同时充当资源服务器和授权服务器：
 
-- 受保护资源元数据：`GET /.well-known/oauth-protected-resource` 与 `GET /.well-known/oauth-protected-resource/mcp`
+- 受保护资源元数据：`GET /.well-known/oauth-protected-resource` 与 `GET /.well-known/oauth-protected-resource/mcp`；精简版的 `401` 指向 `GET /.well-known/oauth-protected-resource/mcp/minimal`。两者共用同一面板的授权。
 - 授权服务器元数据：`GET /.well-known/oauth-authorization-server`
 - 授权页：`GET /oauth/authorize`（管理员先登录面板，再选择与 API key 相同的四种模式之一）
 - 令牌：`POST /oauth/token`（授权码 + PKCE S256，以及刷新令牌轮换）
@@ -43,7 +50,7 @@ ChatGPT 等第三方应用用 CIMD（客户端 ID 是 HTTPS 元数据地址）�
 
 ## 传输与协议
 
-传输是 Streamable HTTP，只能用 `POST`，其它方法返回 `405`。服务器同时服务两个协议世代，两者共用同一份工具目录与同一份 Skill 清单：
+传输是 Streamable HTTP，只能用 `POST`，其它方法返回 `405`。每个入口都支持以下两个协议世代。同一入口的两种协议使用相同的工具目录和 Skill：
 
 | 世代 | 如何识别 | 处理方式 |
 | --- | --- | --- |
@@ -55,6 +62,23 @@ ChatGPT 等第三方应用用 CIMD（客户端 ID 是 HTTPS 元数据地址）�
 未知方法返回 JSON-RPC `-32601`，`tools/call` 缺少工具名返回 `-32602`，`id` 原样回写。
 
 ## 工具
+
+### 精简版的五个工具
+
+1. 调用 `surowan_skill_read` 获取精简版指南，再调用 `surowan_key_show` 查看当前凭据权限。
+2. 调用 `surowan_help`，传 `{"query":"replay"}` 搜索英文关键词，或传 `{}` 浏览命令。每页最多 10 条；保留查询，把 `next_offset` 作为下一页的 `offset`。
+3. 已知命令名时只传 `{"command":"invocation replay-preflight"}`。返回的 `input_schema` 描述 `args`，`example` 是预览，`dispatcher` 指定执行工具。`allowed` 只表示权限满足，不代表用户同意。`body` 内部字段仍由 Admin API 校验。
+4. 用 `surowan_run_read` 做免费只读操作。例如下面的重放预检不会调用模型：
+
+```json
+{"command":"invocation replay-preflight","args":{"id":"123"}}
+```
+
+5. 写入或计费用 `surowan_run_write`。例如 `invocation replay` 是 `paid`，只需计费权限；`invocation resume` 是 `write+paid`，还需要写权限。先向用户说明影响并确认。预览传 `args.dry_run: true`；真正执行破坏性或计费操作时必须传 `args.confirm: true`。
+
+两个执行工具都接受 `{command, args}`，没有参数时可省略 `args`。使用 `surowan_help` 返回的精确命令名，路径和查询参数传字符串。不要直接调用标准版专用工具。查询文档用 `surowan_run_read` 的 `docs index`、`docs search`、`docs read` 命令，例如 `{"command":"docs read","args":{"id":"mcp/skill"}}`。
+
+### 标准版的专用工具
 
 每个业务工具对应 Admin Panel 的一个操作，名称是 `surowan_<面板命令>`：命令里的非字母数字变成下划线，全小写，超过 64 字符截断，重名时加 `_2`。工具描述里带着真实的 `方法 /api/路径` 与所需权限，例如：
 
@@ -88,7 +112,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 
 ### 文档查询
 
-使用管理工具前，先用空参数 `{}` 调用 `surowan_skill_read`，再调用 `surowan_key_show`。两步都只需普通 MCP 工具，不需要客户端的 Skill 阅读器、本地文件工具或 MCP Resources 支持。下列文档工具只读随版本打包的文件，不调用模型或 Admin API。
+使用管理工具前，先用空参数 `{}` 调用 `surowan_skill_read`，再调用 `surowan_key_show`。两步都只需普通 MCP 工具，不需要客户端的 Skill 阅读器、本地文件工具或 MCP Resources 支持。下表列出标准版的文档工具，只读随版本打包的文件，不调用模型或 Admin API。
 
 | 工具 | 用途 |
 | --- | --- |
@@ -137,7 +161,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 
 ## 资源与 Skills
 
-服务器把仓库里的 `skills/surowan-mcp` 发布成一份 Skill，并从同一目录生成资源清单。能力声明里带扩展 `io.modelcontextprotocol/skills`，`directoryRead: true`。
+每个入口只发布自己的指南。标准版从 `skills/surowan-mcp` 生成资源清单；精简版使用 `skills/surowan-mcp-minimal`，入口是 `skill://surowan-mcp-minimal/SKILL.md`。同一入口的 Resource、`surowan_skill_read` 和文档 `mcp/skill` 使用同一份正文。能力声明里带扩展 `io.modelcontextprotocol/skills`，`directoryRead: true`。
 
 | 方法 | 返回 |
 | --- | --- |
@@ -150,7 +174,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 
 清单是完整枚举，带 SHA-256 摘要与字节数，客户端读完 `skills/list` 就能逐个校验 `resources/read` 的正文，不需要第二次目录调用。带 `ttlMs`（300000）与 `cacheScope` 的字段可以按客户端策略缓存。
 
-`skill://surowan-mcp/SKILL.md` 是本服务器提供的可选 **MCP Resource**，不是客户端本地 Skill 的标识。`resources/read` 与 `surowan_skill_read` 返回同一份 Markdown。如果[Skill 目录](https://github.com/tuuject/surowan/tree/main/skills/surowan-mcp)缺失，`skills/list` 返回空数组、`discover` 不含 `skills` 字段，工具返回 `isError: true`。产品手册缺失或无法读取不影响这个工具。
+这些 URI 是可选的 **MCP Resource**，不是客户端本地 Skill 的标识。如果对应的 [Skill 目录](https://github.com/tuuject/surowan/tree/main/skills)缺失，`skills/list` 返回空数组、`discover` 不含 `skills` 字段，工具返回 `isError: true`。产品手册缺失或无法读取不影响这个工具。
 
 ## 结果与错误
 

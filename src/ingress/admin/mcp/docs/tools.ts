@@ -63,7 +63,7 @@ export const DOCS_TOOLS: readonly Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'Document id from surowan_docs_index or surowan_docs_search.' },
+        id: { type: 'string', description: 'Document id from the documentation index or search results.' },
         section: {
           type: 'string',
           description: 'Section slug or heading title; its subsections are included. Omit to read the whole document.',
@@ -160,7 +160,7 @@ function parseLookup(name: string, args: Readonly<Record<string, unknown>>): (ca
   throw new DocsError(`Unknown tool: ${name}`);
 }
 
-function jsonResult(value: object): CallToolResult {
+export function jsonResult(value: object): CallToolResult {
   const structured = value as Record<string, unknown>;
   return {
     content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
@@ -168,7 +168,7 @@ function jsonResult(value: object): CallToolResult {
   };
 }
 
-function toolError(message: string): CallToolResult {
+export function toolError(message: string): CallToolResult {
   return { isError: true, content: [{ type: 'text', text: message }] };
 }
 
