@@ -111,6 +111,7 @@ export function ParticipationSection({
               <h3 className={css({ margin: '0', textStyle: 'label' })}>{t('pages.chats.windowsLabel')}</h3>
               <Button
                 type="button"
+                data-testid="add-window"
                 variant="outline"
                 onClick={() =>
                   onChange({

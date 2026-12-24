@@ -34,6 +34,17 @@ async function setParticipation(
   expect(response.ok(), `setting participation on ${id} failed: ${response.status()}`).toBe(true);
 }
 
+/** The form settled (its fields are unlocked) and has no draft left to submit. */
+async function expectNothingToSave(page: import('@playwright/test').Page): Promise<void> {
+  await expect(page.locator('#chat-thinking')).toBeEnabled();
+  await expect(page.locator('button[type="submit"]')).toBeDisabled();
+}
+
+/** The action bar's other button: it discards the draft, or reloads after a conflict or a failed apply. */
+function discardButton(page: import('@playwright/test').Page): import('@playwright/test').Locator {
+  return page.locator('button:has(+ button[type="submit"])');
+}
+
 test('one save on a group sends exactly one PATCH with only the edited sections', async ({ page }) => {
   const group = '-100999';
   await createGroup(page, group);
@@ -57,9 +68,7 @@ test('one save on a group sends exactly one PATCH with only the edited sections'
   );
   await page.locator('button[type="submit"]').click();
   expect((await saved).ok()).toBe(true);
-  await expect
-    .poll(async () => (await page.locator('#chat-options-status').textContent()) ?? '')
-    .toContain('No changes');
+  await expectNothingToSave(page);
 
   expect(patches).toHaveLength(1);
   const body = patches[0] as Record<string, unknown>;
@@ -270,12 +279,12 @@ test('a half-typed window row stays instead of disappearing', async ({ page }) =
   const participation = page.locator('[data-page-section="participation"]');
   await expect(participation).toBeVisible();
 
-  await participation.locator('button:has-text("Add period")').click();
+  await participation.getByTestId('add-window').click();
   const starts = participation.locator('input[type="time"]');
   await expect(starts).toHaveCount(4);
   await starts.nth(2).fill('');
   await expect(participation.locator('input[type="time"]')).toHaveCount(4);
-  expect(await participation.getByRole('alert').textContent()).toContain('Every period needs a start and an end time');
+  await expect(participation.getByRole('alert')).toBeVisible();
 });
 
 test('a failed background refresh keeps the draft', async ({ page }) => {
@@ -295,6 +304,47 @@ test('a failed background refresh keeps the draft', async ({ page }) => {
   await failedRead;
   await expect(page.locator('#chat-thinking')).toHaveValue('high');
   await expect(page.locator('[data-page-section="basic"]')).toBeVisible();
+});
+
+test('a background refresh does not move the untouched sections of a draft', async ({ page }) => {
+  const group = '-100993';
+  const title = 'Renamed while editing';
+  await createGroup(page, group);
+  await page.goto(await adminUrl(`/chats/${group}`));
+  await expect(page.locator('#chat-thinking')).toHaveValue('low');
+  const participation = page.locator('[data-page-section="participation"]');
+  await participation.locator('input:not([type="time"]):not([type="radio"])').first().fill('值班');
+
+  // The save fails, which refetches the Chats query: by then another writer has
+  // changed this Chat's title, thinking level and group memory.
+  await page.route('**/api/chats/*', (route) =>
+    route.request().method() === 'PATCH' ? route.fulfill({ status: 500, json: { error: 'boom' } }) : route.continue(),
+  );
+  await page.route('**/api/chats?host=telegram', async (route) => {
+    const response = await route.fetch();
+    const view = await response.json();
+    for (const item of view.items) {
+      if (item.id === group) {
+        item.title = title;
+        item.saved.thinking_level = 'high';
+        item.saved.group_memory = { enabled: true, idle_minutes: 45 };
+      }
+    }
+    await route.fulfill({ response, json: { ...view, revision: 'another-writer' } });
+  });
+  await page.locator('button[type="submit"]').click();
+
+  // The header follows the live snapshot, so the refetch has been rendered; the
+  // sections still show the snapshot the draft started from.
+  await expect(page.locator(`span:text-is("${title}")`).first()).toBeVisible();
+  const memory = page.locator('[data-page-section="groupMemory"] [role="switch"]').first();
+  await expect(page.locator('#chat-thinking')).toHaveValue('low');
+  await expect(memory).not.toBeChecked();
+
+  // Without a draft the page follows the live snapshot again.
+  await discardButton(page).click();
+  await expect(page.locator('#chat-thinking')).toHaveValue('high');
+  await expect(memory).toBeChecked();
 });
 
 test('a failed read-back leaves Reload clickable and the save locked until it recovers', async ({ page }) => {
@@ -317,7 +367,7 @@ test('a failed read-back leaves Reload clickable and the save locked until it re
 
   await page.locator('button[type="submit"]').click();
   // The read-back failed: Reload is clickable, the save stays locked.
-  const reload = page.locator('button:has-text("Reload")');
+  const reload = discardButton(page);
   await expect(reload).toBeEnabled();
   await expect(page.locator('button[type="submit"]')).toBeDisabled();
 
@@ -325,7 +375,5 @@ test('a failed read-back leaves Reload clickable and the save locked until it re
   failReads = false;
   await reload.click();
   await expect(page.locator('#chat-thinking')).toBeEnabled();
-  await expect
-    .poll(async () => (await page.locator('#chat-options-status').textContent()) ?? '')
-    .toContain('No changes');
+  await expectNothingToSave(page);
 });

@@ -181,11 +181,11 @@ function ChatOptionsForm({
   const parsed = parseChatOptions({ host, source, edits });
 
   const fresh: SectionDrafts = {
-    basic: freshBasicDraft(chat),
+    basic: freshBasicDraft(source.chat),
     participation: freshParticipationDraft(source),
     proactive: freshProactiveDraft(source),
     decisionGate: freshDecisionGateDraft(source),
-    groupMemory: freshGroupMemoryDraft(chat.saved?.group_memory ?? null),
+    groupMemory: freshGroupMemoryDraft(source.chat.saved?.group_memory ?? null),
     mcp: freshMcpDraft(source),
   };
   const draft: SectionDrafts = {
