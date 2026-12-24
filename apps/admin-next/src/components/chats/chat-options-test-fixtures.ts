@@ -25,13 +25,13 @@ export function server(alias: string): McpServerView {
   return {
     alias,
     transport: 'stdio',
-    exposure: 'all',
+    exposure: 'direct',
     description: null,
     skills_enabled: false,
     skills: [],
     skills_error: null,
     state: null,
-    connection: { status: 'disconnected' },
+    connection: { kind: 'stdio', program: 'mcp-server', argument_count: 0, env: [] },
     tools: '*',
     payload_max_bytes: 1024,
     result_max_bytes: 1024,
@@ -39,7 +39,7 @@ export function server(alias: string): McpServerView {
     default_tool_policy: null,
     advertised_tools: [{ name: 'tool', description: null, input_schema: null, exposed: true, policy: null }],
     bound_chats: [],
-  } as unknown as McpServerView;
+  };
 }
 
 export function chat(overrides: Partial<ChatEntry> = {}): ChatEntry {

@@ -352,10 +352,23 @@ test('a failed read-back leaves Reload clickable and the save locked until it re
   await expect(page.locator('[data-page-section="basic"]')).toBeVisible();
   await page.locator('#chat-thinking').selectOption('high');
 
+  // The write reached the file: once reads work again they return a level that
+  // is neither the old snapshot's nor the draft's.
   let failReads = true;
-  await page.route('**/api/chats?host=telegram', (route) =>
-    failReads ? route.fulfill({ status: 500, json: { error: 'boom' } }) : route.continue(),
-  );
+  await page.route('**/api/chats?host=telegram', async (route) => {
+    if (failReads) {
+      await route.fulfill({ status: 500, json: { error: 'boom' } });
+      return;
+    }
+    const response = await route.fetch();
+    const view = await response.json();
+    for (const item of view.items) {
+      if (item.id === '123456789') {
+        item.saved.thinking_level = 'low';
+      }
+    }
+    await route.fulfill({ response, json: view });
+  });
   await page.route('**/api/chats/*', (route) =>
     route.request().method() === 'PATCH'
       ? route.fulfill({
@@ -365,15 +378,22 @@ test('a failed read-back leaves Reload clickable and the save locked until it re
       : route.continue(),
   );
 
+  const failedRead = page.waitForResponse(
+    (response) => response.url().includes('/api/chats?host=telegram') && response.status() === 500,
+  );
   await page.locator('button[type="submit"]').click();
-  // The read-back failed: Reload is clickable, the save stays locked.
+  await failedRead;
+  // The read-back failed: Reload is clickable, while the draft stays visible in
+  // locked fields and cannot be saved.
   const reload = discardButton(page);
   await expect(reload).toBeEnabled();
+  await expect(page.locator('#chat-thinking')).toBeDisabled();
+  await expect(page.locator('#chat-thinking')).toHaveValue('high');
   await expect(page.locator('button[type="submit"]')).toBeDisabled();
 
-  // The read-back recovers: Reload unlocks the form and clears the draft.
+  // The read-back recovers: Reload shows the written value and drops the draft.
   failReads = false;
   await reload.click();
-  await expect(page.locator('#chat-thinking')).toBeEnabled();
+  await expect(page.locator('#chat-thinking')).toHaveValue('low');
   await expectNothingToSave(page);
 });

@@ -213,14 +213,14 @@ function ChatOptionsForm({
       };
       // Pin the gate / server list only at the section's first edit; a later
       // edit keeps the pinned data even if the live query moved.
-      const pinned: ChatOptionsBaseline =
-        previous.edits[section] !== undefined
-          ? base
-          : section === 'decisionGate'
-            ? { ...base, gate: live.globalGate }
-            : section === 'mcp'
-              ? { ...base, servers: live.servers }
-              : base;
+      let pinned = base;
+      if (previous.edits[section] === undefined) {
+        if (section === 'decisionGate') {
+          pinned = { ...base, gate: live.globalGate };
+        } else if (section === 'mcp') {
+          pinned = { ...base, servers: live.servers };
+        }
+      }
       const freshValue = freshSectionDraft(section, baselineSource(pinned)) as SectionDraftMap[K] | null;
       if (freshValue === null) {
         return previous;

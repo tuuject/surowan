@@ -3,10 +3,11 @@
  * drafts, the overlay map a save diffs, and the single `PATCH` body it sends.
  *
  * Each section's edit is an overlay: `undefined` means the user never touched
- * it, so its value is derived from the current snapshot and the matching query
- * on every render. The first edit pins a baseline (revision, view, chat and the
- * queries' data); only an edited section is validated, enters the body or can
- * block a save.
+ * it, so its value is derived on every render. With no edits at all that value
+ * follows the live snapshot; the first edit pins a baseline (revision, view and
+ * chat), and the whole page then shows that snapshot until the draft is saved or
+ * discarded, so what is on screen is what a save diffs against. Only an edited
+ * section is validated, enters the body or can block a save.
  *
  * Kept out of React so the boundary rules the old per-section dialogs carried
  * are unit-testable: an untouched probability keeps its stored precision, a
