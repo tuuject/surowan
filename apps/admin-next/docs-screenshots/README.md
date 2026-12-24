@@ -393,6 +393,12 @@ node docs-screenshots/ui-capture.mjs record http://localhost:PORT [out]
 Default output is `surowan-ui-capture` in the system temp directory. Files are
 `<phase>/<scene>.<desktop|mobile>.<light|dark>.png`.
 
+`UI_CAPTURE_LANGUAGE=<lang>` captures another panel language with the same
+`before/`/`after/` layout; the file names do not carry the language, so give it
+its own output directory. The image-generation scenes look up Chinese labels,
+so pass `UI_CAPTURE_ONLY=<prefix>` to run only the scenes that match the
+language (a scene marked `afterOnly` is skipped in the `before` phase).
+
 ## Local Prompts page comparisons
 
 `prompts-qa.mjs` photographs `/prompts` against the mock server, light and
