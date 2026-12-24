@@ -20,7 +20,6 @@ import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 
 const LANGUAGES = ['zh-CN', 'en'];
-const EDIT_LABELS = { 'zh-CN': '编辑', en: 'Edit' };
 const DEFAULT_OUTPUT = join(homedir(), '.cache', 'surowan-qa', 'bot-command-locales');
 const TARGET_CHAT_ID = '-100555000111';
 
@@ -94,8 +93,15 @@ async function capture(phase, frontend, backend, output, languages) {
       assert(target !== undefined, `Start the mock with E2E_SEED_LOCALE=zh-CN so Chat ${TARGET_CHAT_ID} is seeded`);
       const row = page.locator(`table tbody tr:has([data-chat-id="${TARGET_CHAT_ID}"])`).first();
       await expect(row).toBeVisible();
-      await row.getByRole('button', { name: EDIT_LABELS[language], exact: true }).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      // The edit entry is a link to the Chat options page; the older build it
+      // compares against opened a dialog instead.
+      await row.locator('[data-testid="chat-edit"]').click();
+      if (phase === 'before') {
+        await expect(page.getByRole('dialog')).toBeVisible();
+      } else {
+        await expect(page).toHaveURL(new RegExp(`/chats/${TARGET_CHAT_ID.replace('-', '\\-')}`));
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      }
       await page.waitForLoadState('networkidle');
       await page.evaluate(async () => {
         await document.fonts.ready;

@@ -59,6 +59,10 @@ const ROUTES: readonly RouteCase[] = [
   { path: '/prompts' },
   { path: '/admins' },
   { path: '/chats' },
+  // The Chat options page: a Telegram group, a Telegram private chat and a Discord channel.
+  { path: '/chats/-100100' },
+  { path: '/chats/123456789' },
+  { path: '/chats/1122334455667788990?host=discord' },
   { path: '/telegram' },
   { path: '/discord' },
   { path: '/models' },

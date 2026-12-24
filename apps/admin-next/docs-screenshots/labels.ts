@@ -66,6 +66,9 @@ export interface DocsLabels {
     readonly editEntryGate: string;
     readonly editMcp: string;
     readonly editGroupMemory: string;
+    readonly optionsTitle: string;
+    readonly optionsSave: string;
+    readonly optionsUnchanged: string;
     readonly dialogSave: string;
     readonly activeHours: {
       readonly title: string;

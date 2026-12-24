@@ -1,7 +1,5 @@
 /** Telegram group participation dialog flows: per-Chat keywords and the explicit-only mode. */
 import {
-  TG_GROUP,
-  TG_PRIVATE,
   apiState,
   assert,
   buttonGeometry,
@@ -15,6 +13,8 @@ import {
   readonlyTags,
   settled,
   still,
+  TG_GROUP,
+  TG_PRIVATE,
   takeWrites,
   text,
   toasts,
@@ -31,13 +31,14 @@ export const flows = {
     await settled(page);
     const privateRow = chatsRow(page, TG_PRIVATE);
     if ((await privateRow.count()) > 0) {
-      await privateRow.getByRole('button', { name: chats.moreActions }).click();
+      await privateRow.locator('[data-testid="chat-edit"]').click();
+      await expect(page).toHaveURL(/\/chats\//);
       await pause(page, 250);
       mark(
-        'private row participation menu item count',
-        await page.getByRole('menuitem', { name: chats.editActiveHours }).count(),
+        'private options participation section count',
+        await page.locator('[data-page-section="participation"]').count(),
       );
-      await page.keyboard.press('Escape');
+      await page.goto('/chats');
       await pause(page, 200);
     }
 

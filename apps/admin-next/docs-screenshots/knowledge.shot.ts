@@ -74,34 +74,45 @@ test('knowledge/thirty-hour-clock', async ({ page, docLocale }) => {
   const row = page.locator('table tbody tr').filter({ hasText: group });
   await expect(row).toBeVisible();
 
-  const openDialog = async (): Promise<void> => {
-    await row.getByRole('button', { name: labels.chats.moreActions, exact: true }).click();
-    await page.getByRole('menuitem', { name: labels.chats.editGroupMemory, exact: true }).click();
+  const openSection = async (): Promise<void> => {
+    await page.goto(await adminUrl('/chats'));
+    const listRow = page.locator('table tbody tr').filter({ hasText: group });
+    await expect(listRow).toBeVisible();
+    await listRow.locator('[data-testid="chat-edit"]').click();
+    await expect(page).toHaveURL(new RegExp(`/chats/${group}`));
+    await expect(page.locator('[data-page-section="groupMemory"]')).toBeVisible();
   };
 
   // Group memory starts off; enabling it and picking the clock mode is one save.
-  await openDialog();
-  let dialog = page.getByRole('dialog', { name: labels.chats.groupMemory.title, exact: true });
-  await expect(dialog.getByRole('switch', { name: labels.chats.groupMemory.enable, exact: true })).not.toBeChecked();
-  await dialog.getByRole('switch', { name: labels.chats.groupMemory.enable, exact: true }).click();
-  const clock = dialog.getByRole('radiogroup', { name: labels.chats.groupMemory.thirtyHour, exact: true });
-  await clock.getByRole('radio', { name: labels.chats.groupMemory.thirtyHourExclusive }).click();
-  await dialog.getByRole('button', { name: labels.chats.dialogSave, exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await openSection();
+  let section = page.locator('[data-page-section="groupMemory"]');
+  await expect(section.getByRole('switch', { name: labels.chats.groupMemory.enable, exact: true })).not.toBeChecked();
+  await section.getByRole('switch', { name: labels.chats.groupMemory.enable, exact: true }).click();
+  await section
+    .getByRole('radiogroup', { name: labels.chats.groupMemory.thirtyHour, exact: true })
+    .getByRole('radio', { name: labels.chats.groupMemory.thirtyHourExclusive })
+    .click();
+  await page.locator('button[type="submit"]').click();
+  await expect(page.locator('#chat-options-status')).toContainText(labels.chats.optionsUnchanged);
 
   // Read the stored Chat back, then wait for the row to render it: the dialog
   // reopens on the row's query, so mounting it earlier can show the old value.
   const view = await apiJson<ChatsView>(page, await adminUrl('/api/chats'));
   const saved = view.items.find((item) => item.id === group)?.saved?.group_memory;
   expect(saved).toMatchObject({ enabled: true, thirty_hour_clock: 'non_overlapping' });
+  await page.goto(await adminUrl('/chats'));
   await expect(row).toContainText(labels.chats.groupMemory.thirtyHourSummary);
 
-  await openDialog();
-  dialog = page.getByRole('dialog', { name: labels.chats.groupMemory.title, exact: true });
-  await expect(clock.getByRole('radio', { name: labels.chats.groupMemory.thirtyHourExclusive })).toBeChecked();
+  await openSection();
+  section = page.locator('[data-page-section="groupMemory"]');
+  await expect(
+    section
+      .getByRole('radiogroup', { name: labels.chats.groupMemory.thirtyHour, exact: true })
+      .getByRole('radio', { name: labels.chats.groupMemory.thirtyHourExclusive }),
+  ).toBeChecked();
   await expect(page.locator('[data-koi-toast]')).toHaveCount(0);
 
-  await captureScreenshot(page, docLocale, 'knowledge/thirty-hour-clock', dialog);
+  await captureScreenshot(page, docLocale, 'knowledge/thirty-hour-clock', section);
 });
 
 test('knowledge/dictionary-import', async ({ page, docLocale }) => {

@@ -53,23 +53,23 @@ export const chipTexts = async (container) =>
   (await editableChips(container).allInnerTexts()).map((value) => value.trim()).filter(Boolean);
 
 export async function openParticipation(page, path, needle) {
-  const chats = text.pages.chats;
   await page.goto(path);
   await expect(page.getByRole('main')).toBeVisible();
   await settled(page);
   const row = chatsRow(page, needle);
   await expect(row).toBeVisible();
-  await row.getByRole('button', { name: chats.moreActions }).click();
-  await page.getByRole('menuitem', { name: chats.editActiveHours }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
+  await row.locator('[data-testid="chat-edit"]').click();
+  await expect(page).toHaveURL(/\/chats\//);
+  const section = page.locator('[data-page-section="participation"]');
+  await expect(section).toBeVisible();
   await pause(page, 350);
-  return dialog;
+  return section;
 }
 
-export async function closeDialog(page, dialog) {
-  await dialog.getByRole('button', { name: text.common.cancel, exact: true }).click();
-  await expect(dialog).toBeHidden();
+export async function closeDialog(page) {
+  // The options page is a route, not a dialog: leaving it returns to the list.
+  await page.goto('/chats');
+  await expect(page.getByRole('main')).toBeVisible();
   await pause(page, 200);
 }
 

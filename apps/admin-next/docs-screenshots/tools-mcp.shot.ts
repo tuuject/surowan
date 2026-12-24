@@ -106,20 +106,24 @@ test('chats/mcp-binding', async ({ page, docLocale }) => {
   const row = page.locator('table tbody tr').filter({ hasText: group });
   await expect(row).toBeVisible();
 
-  const openDialog = async (): Promise<void> => {
-    await row.getByRole('button', { name: labels.chats.moreActions, exact: true }).click();
-    await page.getByRole('menuitem', { name: labels.chats.editMcp, exact: true }).click();
+  const openSection = async (): Promise<void> => {
+    await page.goto(await adminUrl('/chats'));
+    const listRow = page.locator('table tbody tr').filter({ hasText: group });
+    await expect(listRow).toBeVisible();
+    await listRow.locator('[data-testid="chat-edit"]').click();
+    await expect(page).toHaveURL(new RegExp(`/chats/${group}`));
+    await expect(page.locator('[data-page-section="mcp"]')).toBeVisible();
   };
 
-  await openDialog();
-  let dialog = page.getByRole('dialog', { name: labels.chats.mcp.title, exact: true });
-  await expect(dialog.getByRole('radio', { name: labels.chats.mcp.explicit, exact: true })).not.toBeChecked();
-  await dialog.getByRole('radio', { name: labels.chats.mcp.explicit, exact: true }).check();
-  await dialog.getByRole('switch', { name: labels.chats.mcp.bind(STDIO), exact: true }).check();
-  await dialog.getByRole('radio', { name: labels.chats.mcp.selectedTools, exact: true }).check();
-  await dialog.getByRole('checkbox', { name: 'echo', exact: true }).check();
-  await dialog.getByRole('button', { name: labels.chats.dialogSave, exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await openSection();
+  let section = page.locator('[data-page-section="mcp"]');
+  await expect(section.getByRole('radio', { name: labels.chats.mcp.explicit, exact: true })).not.toBeChecked();
+  await section.getByRole('radio', { name: labels.chats.mcp.explicit, exact: true }).check();
+  await section.getByRole('switch', { name: labels.chats.mcp.bind(STDIO), exact: true }).check();
+  await section.getByRole('radio', { name: labels.chats.mcp.selectedTools, exact: true }).check();
+  await section.getByRole('checkbox', { name: 'echo', exact: true }).check();
+  await page.locator('button[type="submit"]').click();
+  await expect(page.locator('#chat-options-status')).toContainText(labels.chats.optionsUnchanged);
 
   // The binding is in the Chat's own section of the configuration file; parse
   // the file rather than pattern-matching a window around the Chat id.
@@ -132,17 +136,16 @@ test('chats/mcp-binding', async ({ page, docLocale }) => {
   };
   expect(file.telegram?.chats?.find((chat) => String(chat.id) === group)?.mcp).toEqual(expected);
 
-  // The dialog reopens on the Chats view; reload so it cannot mount a stale
-  // pre-save snapshot while the page's own refetch is still in flight.
-  await page.reload();
+  // The section reopens on the Chats view; wait for the list so it cannot
+  // mount a stale pre-save snapshot while the page's own refetch is in flight.
   await expect(row).toBeVisible();
-  await openDialog();
-  dialog = page.getByRole('dialog', { name: labels.chats.mcp.title, exact: true });
-  await expect(dialog.getByRole('switch', { name: labels.chats.mcp.bind(STDIO), exact: true })).toBeChecked();
-  await expect(dialog.getByRole('checkbox', { name: 'echo', exact: true })).toBeChecked();
+  await openSection();
+  section = page.locator('[data-page-section="mcp"]');
+  await expect(section.getByRole('switch', { name: labels.chats.mcp.bind(STDIO), exact: true })).toBeChecked();
+  await expect(section.getByRole('checkbox', { name: 'echo', exact: true })).toBeChecked();
   await expect(page.locator('[data-koi-toast]')).toHaveCount(0);
 
-  await captureScreenshot(page, docLocale, 'chats/mcp-binding', dialog);
+  await captureScreenshot(page, docLocale, 'chats/mcp-binding', section);
 });
 
 test('troubleshooting/mcp-degraded', async ({ page, docLocale }) => {
