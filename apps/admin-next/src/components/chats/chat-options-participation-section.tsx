@@ -53,7 +53,7 @@ export function ParticipationSection({
     draft.mode === 'custom'
       ? (draft.drafts.map(windowFromDraft).filter((window) => window !== undefined) as ParticipationWindow[])
       : [];
-  const setDraft = (key: number, patch: (item: WindowDraft) => WindowDraft): void => {
+  const setDraft = (key: string, patch: (item: WindowDraft) => WindowDraft): void => {
     onChange({ drafts: draft.drafts.map((item) => (item.key === key ? patch(item) : item)) });
   };
   const unrestrictedHint = unrestrictedHintKind(view.global_participation);

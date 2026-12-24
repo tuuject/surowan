@@ -4,14 +4,19 @@ import type { DecisionGateValues } from '@/lib/api/decision-gate.ts';
 import type { McpServerView } from '@/lib/api/mcp-servers.ts';
 import { chatOptionsSections } from './facts.ts';
 import {
+  type ChatOptionsBaseline,
   type ChatOptionsEdits,
   type ChatOptionsSource,
   type DecisionGateDraft,
   type McpDraft,
+  baselineSource,
+  draftsFromWindows,
   emptyEdits,
+  freshBasicDraft,
   freshDecisionGateDraft,
   freshMcpDraft,
   freshParticipationDraft,
+  isSectionUnchanged,
   probabilityOf,
 } from './chat-options-draft.ts';
 import { parseChatOptions } from './chat-options-parse.ts';
@@ -99,16 +104,26 @@ function source(
   servers?: McpServerView[],
   globalGate: DecisionGateValues | undefined = GLOBAL_GATE,
 ): ChatOptionsSource {
+  return { chat: entry, view: view(entry), servers: servers === undefined ? undefined : { servers }, globalGate };
+}
+
+function baselineOf(src: ChatOptionsSource, overrides: Partial<ChatOptionsBaseline> = {}): ChatOptionsBaseline {
   return {
-    chat: entry,
-    view: view(entry),
-    servers: servers === undefined ? undefined : { servers },
-    globalGate,
+    revision: src.view.revision,
+    view: src.view,
+    chat: src.chat,
+    gate: src.globalGate,
+    servers: src.servers,
+    ...overrides,
   };
 }
 
-function parse(src: ChatOptionsSource, edits: Partial<ChatOptionsEdits>) {
-  return parseChatOptions({ host: 'telegram', source: src, edits: { ...emptyEdits(), ...edits } });
+function parse(src: ChatOptionsSource, edits: Partial<ChatOptionsEdits>, overrides: Partial<ChatOptionsBaseline> = {}) {
+  return parseChatOptions({
+    host: 'telegram',
+    baseline: baselineOf(src, overrides),
+    edits: { ...emptyEdits(), ...edits },
+  });
 }
 
 describe('parseChatOptions', () => {
@@ -120,8 +135,6 @@ describe('parseChatOptions', () => {
   });
 
   test('an edited section that is not the model catalog still saves', () => {
-    // The Chat's model is gone from the catalog; the basic section is untouched,
-    // so its unsupported model must not block the participation edit.
     const entry = chat({
       saved: {
         ...(chat().saved as NonNullable<ChatEntry['saved']>),
@@ -146,13 +159,37 @@ describe('parseChatOptions', () => {
     expect(parsed.sections.mcp).toEqual({ changed: false, invalid: false });
   });
 
-  test('a late global gate leaves the section unavailable but the rest saves', () => {
+  test('a gate pinned at its own first edit is parsed, not silently dropped', () => {
     const entry = chat();
-    const src: ChatOptionsSource = { chat: entry, view: view(entry), servers: undefined, globalGate: undefined };
-    expect(freshDecisionGateDraft(src)).toBeNull();
-    const parsed = parse(src, { groupMemory: { enabled: true, idleMinutes: '45', thirtyHourClock: 'off' } });
-    expect(parsed.changes.group_memory).toEqual({ enabled: true, idle_minutes: 45, thirty_hour_clock: 'off' });
-    expect(parsed.sections.decisionGate).toEqual({ changed: false, invalid: false });
+    const src = source(entry);
+    // The baseline was pinned before the gate loaded.
+    const early = baselineOf(src, { gate: undefined });
+    const fresh = freshDecisionGateDraft(baselineSource({ ...early, gate: GLOBAL_GATE })) as DecisionGateDraft;
+    const edited: DecisionGateDraft = {
+      ...fresh,
+      overridden: { ...fresh.overridden, enabled: true },
+      values: { ...fresh.values, enabled: true },
+    };
+    // Without the pin the overlay exists but has no data: it is invalid, never ignored.
+    const unpinned = parseChatOptions({
+      host: 'telegram',
+      baseline: early,
+      edits: { ...emptyEdits(), decisionGate: edited },
+    });
+    expect(unpinned.sections.decisionGate.invalid).toBe(true);
+    // With the pin the edit is sent.
+    const pinned = parseChatOptions({
+      host: 'telegram',
+      baseline: { ...early, gate: GLOBAL_GATE },
+      edits: { ...emptyEdits(), decisionGate: edited },
+    });
+    expect(pinned.changes.decision_gate).toEqual({ enabled: true });
+  });
+
+  test('an MCP overlay with no pinned list is invalid, not silently dropped', () => {
+    const src = source(chat(), undefined);
+    const parsed = parse(src, { mcp: { mode: 'none', drafts: new Map() } });
+    expect(parsed.sections.mcp.invalid).toBe(true);
   });
 
   test('a pending keyword is sent even before it is added', () => {
@@ -176,7 +213,7 @@ describe('parseChatOptions', () => {
       true,
     );
     const row = {
-      key: 1,
+      key: 'new-1',
       start: '09:00',
       end: '18:00',
       endMidnight: false,
@@ -185,6 +222,50 @@ describe('parseChatOptions', () => {
     expect(
       parse(src, { participation: { ...participation, mode: 'custom', drafts: [row] } }).sections.participation.invalid,
     ).toBe(true);
+  });
+
+  test('a half-typed window row keeps the overlay instead of being called unchanged', () => {
+    const entry = chat({
+      saved: {
+        ...(chat().saved as NonNullable<ChatEntry['saved']>),
+        participation: { active_windows: [{ start: '09:00', end: '18:00' }] },
+      },
+    });
+    const src = source(entry);
+    const fresh = freshParticipationDraft(src);
+    // Clearing the start time leaves a row `windowsFromDrafts` would filter out.
+    const edited = {
+      ...fresh,
+      mode: 'custom' as const,
+      drafts: [
+        ...fresh.drafts,
+        { key: 'new-1', start: '', end: '18:00', endMidnight: false, days: [true, true, true, true, true, true, true] },
+      ],
+    };
+    const parsed = parse(src, { participation: edited });
+    expect(parsed.sections.participation.invalid).toBe(true);
+    // The parsed body is unchanged, but the overlay is kept (see the direct
+    // comparison test below) so the half-typed row does not disappear.
+    expect(parsed.sections.participation.changed).toBe(false);
+  });
+
+  test('a half-typed row is not the same participation draft', () => {
+    const entry = chat({
+      saved: {
+        ...(chat().saved as NonNullable<ChatEntry['saved']>),
+        participation: { active_windows: [{ start: '09:00', end: '18:00' }] },
+      },
+    });
+    const src = source(entry);
+    const fresh = freshParticipationDraft(src);
+    const edited = {
+      ...fresh,
+      drafts: [
+        ...fresh.drafts,
+        { key: 'new-1', start: '', end: '18:00', endMidnight: false, days: [true, true, true, true, true, true, true] },
+      ],
+    };
+    expect(isSectionUnchanged('participation', edited, fresh)).toBe(false);
   });
 
   test('ask-only keeps the Chat own windows for switching to custom', () => {
@@ -200,6 +281,41 @@ describe('parseChatOptions', () => {
     expect(fresh.drafts[0]).toMatchObject({ start: '09:00', end: '18:00' });
   });
 
+  test('a re-spaced topic list is not sent', () => {
+    const entry = chat({
+      saved: { ...(chat().saved as NonNullable<ChatEntry['saved']>), topic_ids: ['1', '2'] },
+    });
+    const src = source(entry);
+    const fresh = freshBasicDraft(entry);
+    const parsed = parse(src, { basic: { ...fresh, topicIds: '1,2' } });
+    expect(parsed.changes.settings).toBeUndefined();
+    expect(parsed.sections.basic.changed).toBe(false);
+  });
+
+  test('group memory off → on → off is not sent', () => {
+    const entry = chat({
+      saved: { ...(chat().saved as NonNullable<ChatEntry['saved']>), group_memory: { enabled: false } },
+    });
+    const src = source(entry);
+    const parsed = parse(src, { groupMemory: { enabled: false, idleMinutes: '45', thirtyHourClock: 'off' } });
+    expect(parsed.changes.group_memory).toBeUndefined();
+    expect(parsed.sections.groupMemory.changed).toBe(false);
+  });
+
+  test('proactive off → custom → off does not overwrite the stored probabilities', () => {
+    const entry = chat({
+      saved: {
+        ...(chat().saved as NonNullable<ChatEntry['saved']>),
+        proactive_reply: { enabled: false },
+        effective_proactive_reply: { enabled: false, base_probability: 0.33, increment: 0.1, hard_pity: 5 },
+      },
+    });
+    const src = source(entry);
+    const parsed = parse(src, { proactive: { mode: 'off', base: '33', increment: '10', pity: '5' } });
+    expect(parsed.changes.proactive_reply).toBeUndefined();
+    expect(parsed.sections.proactive.changed).toBe(false);
+  });
+
   test('an untouched probability keeps its stored precision', () => {
     expect(probabilityOf('33.33', 0.3333)).toBe(0.3333);
     const entry = chat({
@@ -210,11 +326,8 @@ describe('parseChatOptions', () => {
       },
     });
     const src = source(entry);
-    const parsed = parse(src, {
-      proactive: { mode: 'custom', base: '33.33', increment: '10', pity: '5' },
-    });
-    // The edit is present but the stored precision is preserved; the server no-ops.
-    expect(parsed.changes.proactive_reply).toMatchObject({ base_probability: 0.3333 });
+    const parsed = parse(src, { proactive: { mode: 'custom', base: '33.33', increment: '10', pity: '5' } });
+    expect(parsed.changes.proactive_reply).toBeUndefined();
   });
 
   test('an untouched numeric gate override is not sent', () => {
@@ -226,18 +339,34 @@ describe('parseChatOptions', () => {
     });
     const src = source(entry);
     const fresh = freshDecisionGateDraft(src) as DecisionGateDraft;
-    // Re-submitting the baseline values unchanged must produce no patch.
     const parsed = parse(src, { decisionGate: { ...fresh } });
     expect(parsed.changes.decision_gate).toBeUndefined();
     expect(parsed.sections.decisionGate.changed).toBe(false);
   });
 
-  test('turning a set entry-gate field back off sends null, an unset one sends nothing', () => {
+  test('an untouched whitespace-only gate field does not block another gate field', () => {
     const entry = chat({
       saved: {
         ...(chat().saved as NonNullable<ChatEntry['saved']>),
-        decision_gate: { enabled: true },
+        decision_gate: { enabled: true, instructions: '  Ask.  ' },
       },
+    });
+    const src = source(entry);
+    const fresh = freshDecisionGateDraft(src) as DecisionGateDraft;
+    const parsed = parse(src, {
+      decisionGate: {
+        ...fresh,
+        overridden: { ...fresh.overridden, threshold: true },
+        values: { ...fresh.values, threshold: '0.9' },
+      },
+    });
+    expect(parsed.sections.decisionGate.invalid).toBe(false);
+    expect(parsed.changes.decision_gate).toEqual({ threshold: 0.9 });
+  });
+
+  test('turning a set entry-gate field back off sends null, an unset one sends nothing', () => {
+    const entry = chat({
+      saved: { ...(chat().saved as NonNullable<ChatEntry['saved']>), decision_gate: { enabled: true } },
     });
     const src = source(entry);
     const fresh = freshDecisionGateDraft(src) as DecisionGateDraft;
@@ -274,20 +403,47 @@ describe('parseChatOptions', () => {
     expect(parse(src, { mcp: bound }).changes.mcp).toMatchObject({ mode: 'explicit' });
   });
 
-  test('a saved binding whose server is missing from a stale list is preserved', () => {
+  test('editing a visible server keeps a saved binding whose alias is missing from the list', () => {
     const entry = chat({
       saved: {
         ...(chat().saved as NonNullable<ChatEntry['saved']>),
-        mcp: [{ server: 'gone', tools: ['tool'] }],
+        mcp: [
+          { server: 'A', tools: ['t'] },
+          { server: 'B', tools: ['u'], tool_policies: [{ name: 'u', read_only: true, timeout_seconds: 5 }] },
+        ],
       },
     });
-    const src = source(entry, [server('srv')]);
+    const src = source(entry, [server('A')]);
     const fresh = freshMcpDraft(src) as McpDraft;
-    const parsed = parse(src, { mcp: fresh });
+    expect(fresh.drafts.has('B')).toBe(true);
+    // The section merges the edit into the full map, so B survives.
+    const edited: McpDraft = {
+      mode: 'explicit',
+      drafts: new Map(
+        [...fresh.drafts].map(([alias, value]) =>
+          alias === 'A' ? [alias, { ...value, allTools: true }] : [alias, value],
+        ),
+      ),
+    };
+    const parsed = parse(src, { mcp: edited });
     expect(parsed.changes.mcp).toMatchObject({
       mode: 'explicit',
-      bindings: [expect.objectContaining({ server: 'gone' })],
+      bindings: expect.arrayContaining([
+        expect.objectContaining({
+          server: 'B',
+          tools: ['u'],
+          tool_policies: [{ name: 'u', read_only: true, timeout_seconds: 5 }],
+        }),
+      ]),
     });
+  });
+});
+
+describe('window keys', () => {
+  test('stored rows get deterministic keys, added rows a separate namespace', () => {
+    const windows = [{ start: '09:00', end: '18:00' }];
+    expect(draftsFromWindows(windows).map((row) => row.key)).toEqual(['saved-0']);
+    expect(draftsFromWindows(windows).map((row) => row.key)).toEqual(['saved-0']);
   });
 });
 

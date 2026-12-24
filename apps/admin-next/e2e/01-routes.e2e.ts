@@ -73,7 +73,7 @@ function chatsView(host: 'telegram' | 'discord', row: unknown) {
 }
 
 async function stubChats(page: Page, host: 'telegram' | 'discord', row: unknown): Promise<void> {
-  await page.route('**/api/chats*', (route) => route.fulfill({ json: chatsView(host, row) }));
+  await page.route(`**/api/chats?host=${host}`, (route) => route.fulfill({ json: chatsView(host, row) }));
 }
 
 const ROUTES: readonly RouteCase[] = [
@@ -314,6 +314,8 @@ test.describe('Chat options page sections', () => {
     await page.goto(await adminUrl('/chats/1122334455667788990?host=discord'));
     await expect(page.locator('[data-page-section="basic"]')).toBeVisible();
     await expect(page.locator('[data-page-section="participation"]')).toBeVisible();
+    await expect(page.locator('[data-page-section="groupMemory"]')).toBeVisible();
+    await expect(page.locator('[data-page-section="mcp"]')).toBeVisible();
     await expect(page.locator('[data-page-section="proactive"]')).toHaveCount(0);
     await expect(page.locator('[data-page-section="decisionGate"]')).toHaveCount(0);
   });

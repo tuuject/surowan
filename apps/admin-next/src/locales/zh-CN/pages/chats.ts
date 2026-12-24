@@ -163,6 +163,8 @@ export const chats: typeof chatsEn = {
   decisionGateCustomSummary: '自定义设置',
   decisionGateOverrideField: '为会话单独设置{{field}}',
   decisionGateInheritedUnavailable: '无法读取全局入场闸门设置',
+  decisionGateUnavailable: '无法读取全局入场闸门设置',
+  mcpUnavailable: 'MCP 服务器列表不可用',
   decisionGateInvalid: '阈值请填 0–1，历史条数请填 0–50，批内条数请填 1–50，提问文本不能为空。',
   colPolicy: '会话策略',
   searchChats: '搜索会话名称或 ID',

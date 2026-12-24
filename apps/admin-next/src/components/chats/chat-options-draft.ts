@@ -42,7 +42,8 @@ export type ChatOptionsSectionId = 'basic' | 'participation' | 'proactive' | 'de
 export type ChatPatch = ChatPatchBody;
 
 export interface WindowDraft {
-  readonly key: number;
+  /** `saved-<index>` for a stored window, `new-<n>` for one added in this session. */
+  readonly key: string;
   start: string;
   end: string;
   endMidnight: boolean;
@@ -104,10 +105,23 @@ export interface ChatOptionsSource {
   readonly globalGate: DecisionGateValues | undefined;
 }
 
-/** The pinned baseline a save diffs against; `undefined` while nothing is edited. */
+/**
+ * The pinned baseline a save diffs against; `undefined` while nothing is edited.
+ * `view` / `chat` are pinned at the first edit of any section, while `gate` and
+ * `servers` are pinned when their own section is first edited, so a query that
+ * resolves later is still used instead of silently dropping that section.
+ */
 export interface ChatOptionsBaseline {
   readonly revision: string;
-  readonly source: ChatOptionsSource;
+  readonly view: ChatsView;
+  readonly chat: ChatEntry;
+  readonly gate: DecisionGateValues | undefined;
+  readonly servers: { readonly servers: readonly McpServerView[] } | undefined;
+}
+
+/** The source a baseline's sections are parsed against. */
+export function baselineSource(baseline: ChatOptionsBaseline): ChatOptionsSource {
+  return { chat: baseline.chat, view: baseline.view, servers: baseline.servers, globalGate: baseline.gate };
 }
 
 export function emptyEdits(): ChatOptionsEdits {
@@ -144,17 +158,22 @@ export function validId(value: string, positive = false): boolean {
   );
 }
 
-/** The one window-key source, so a fresh draft and an added row never collide. */
+/**
+ * The one window-key source, so a fresh draft and an added row never collide.
+ * Only event handlers call it: a render must never allocate a key, or an
+ * unrelated re-render would remount every time input and drop its focus.
+ */
 let windowKey = 0;
 
-export function nextWindowKey(): number {
+export function nextWindowKey(): string {
   windowKey += 1;
-  return windowKey;
+  return `new-${windowKey}`;
 }
 
+/** Stored windows get a deterministic key, so a re-render keeps the same rows. */
 export function draftsFromWindows(windows: readonly ParticipationWindow[]): WindowDraft[] {
-  return windows.map((window) => ({
-    key: nextWindowKey(),
+  return windows.map((window, index) => ({
+    key: `saved-${index}`,
     start: window.start,
     end: window.end === '24:00' ? '' : window.end,
     endMidnight: window.end === '24:00',
@@ -307,10 +326,6 @@ export function freshMcpDraft(source: ChatOptionsSource): McpDraft | null {
   };
 }
 
-function sameWindows(left: readonly ParticipationWindow[], right: readonly ParticipationWindow[]): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
 export function sameBasicDraft(left: BasicDraft, right: BasicDraft): boolean {
   return (
     left.topicIds === right.topicIds &&
@@ -320,13 +335,32 @@ export function sameBasicDraft(left: BasicDraft, right: BasicDraft): boolean {
   );
 }
 
+/**
+ * Whether two participation drafts are the same. The rows are compared field by
+ * field, not through `windowsFromDrafts`: a half-typed or all-weekdays-off row
+ * is filtered out of the parsed windows, and comparing the parsed result would
+ * call that row unchanged and drop the whole overlay.
+ */
 export function sameParticipationDraft(left: ParticipationDraft, right: ParticipationDraft): boolean {
-  return (
-    left.mode === right.mode &&
-    sameKeywordList(left.keywords, right.keywords) &&
-    left.keywordInput === right.keywordInput &&
-    sameWindows(windowsFromDrafts(left.drafts), windowsFromDrafts(right.drafts))
-  );
+  if (
+    left.mode !== right.mode ||
+    !sameKeywordList(left.keywords, right.keywords) ||
+    left.keywordInput !== right.keywordInput ||
+    left.drafts.length !== right.drafts.length
+  ) {
+    return false;
+  }
+  return left.drafts.every((row, index) => {
+    const other = right.drafts[index];
+    return (
+      other !== undefined &&
+      row.start === other.start &&
+      row.end === other.end &&
+      row.endMidnight === other.endMidnight &&
+      row.days.length === other.days.length &&
+      row.days.every((on, day) => on === other.days[day])
+    );
+  });
 }
 
 export function sameProactiveDraft(left: ProactiveDraft, right: ProactiveDraft): boolean {

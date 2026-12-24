@@ -167,6 +167,8 @@ export const chats = {
   decisionGateCustomSummary: 'Custom settings',
   decisionGateOverrideField: 'Set {{field}} for this Chat',
   decisionGateInheritedUnavailable: 'The global entry gate settings are unavailable',
+  decisionGateUnavailable: 'The global entry gate settings are unavailable',
+  mcpUnavailable: 'The MCP server list is unavailable',
   decisionGateInvalid: 'Enter a threshold from 0 to 1, 0–50 history messages, 1–50 pending messages, and a question.',
   colPolicy: 'Chat policy',
   searchChats: 'Search Chat name or ID',

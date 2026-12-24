@@ -47,12 +47,19 @@ export function McpSection({
   }
   const effective = reconcileBindingDrafts(draft.drafts, servers);
   const setDraft = (server: string, patch: (item: BindingDraft) => BindingDraft): void => {
-    const base = reconcileBindingDrafts(draft.drafts, servers);
-    const next = new Map(base);
-    const existing = base.get(server);
-    if (existing !== undefined) {
-      next.set(server, patch(existing));
+    const existing = effective.get(server);
+    if (existing === undefined) {
+      return;
     }
+    // Reconcile only for display: the edit merges into the full map, so a saved
+    // binding whose alias is missing from a stale server list is preserved.
+    const next = new Map(effective);
+    for (const [alias, value] of draft.drafts) {
+      if (!next.has(alias)) {
+        next.set(alias, value);
+      }
+    }
+    next.set(server, patch(existing));
     onChange({ drafts: next });
   };
   return (

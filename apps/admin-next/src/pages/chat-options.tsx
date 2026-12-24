@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Skeleton } from '@tuuject/koi-react/skeleton';
 import { css } from '@tuuject/koi-react/styled-system/css';
-import { type ReactElement, useId, useState } from 'react';
+import { type ReactElement, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailError, FormActionBar, ListPageHeader, MonoValue } from '@/components/business';
 import { BasicSection } from '@/components/chats/chat-options-basic-section';
@@ -18,6 +18,7 @@ import {
   type McpDraft,
   type ParticipationDraft,
   type ProactiveDraft,
+  baselineSource,
   emptyEdits,
   freshBasicDraft,
   freshDecisionGateDraft,
@@ -57,6 +58,9 @@ interface SectionDrafts {
   readonly groupMemory: GroupMemoryDraft;
   readonly mcp: McpDraft | null;
 }
+
+/** The non-null draft of one section, for the generic edit helper. */
+type SectionDraftMap = { [K in ChatOptionsSectionId]: NonNullable<SectionDrafts[K]> };
 
 interface SaveVars {
   readonly patch: ChatPatch;
@@ -165,9 +169,20 @@ function ChatOptionsForm({
   }>(() => ({ edits: emptyEdits(), baseline: undefined }));
   const [recovery, setRecovery] = useState(false);
   const [recoveryFailed, setRecoveryFailed] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [inUse, setInUse] = useState<{ readonly count: number; readonly vars: SaveVars } | null>(null);
+  // One reload at a time: an automatic read-back and a manual Reload share the
+  // same promise, so a cancelled duplicate can never clear the draft early.
+  const reloadPromise = useRef<Promise<boolean> | null>(null);
   const { edits, baseline } = state;
-  const parsed = parseChatOptions({ host, source: baseline?.source ?? source, edits });
+  const parseBaseline: ChatOptionsBaseline = baseline ?? {
+    revision: view.revision,
+    view,
+    chat,
+    gate: source.globalGate,
+    servers,
+  };
+  const parsed = parseChatOptions({ host, baseline: parseBaseline, edits });
 
   const fresh: SectionDrafts = {
     basic: freshBasicDraft(chat),
@@ -186,24 +201,60 @@ function ChatOptionsForm({
     mcp: edits.mcp ?? fresh.mcp,
   };
 
-  /** Records a section edit; an edit equal to the pinned baseline is dropped. */
-  const applyEdit = (section: ChatOptionsSectionId, value: unknown): void => {
+  /**
+   * Records one section's patch against the latest overlay. The baseline is
+   * pinned at the first edit; the gate and the server list are pinned when their
+   * own section is first edited, so a query that resolves later is used.
+   */
+  const applyEdit = <K extends ChatOptionsSectionId>(section: K, patch: Partial<SectionDraftMap[K]>): void => {
     setState((previous) => {
-      const base = previous.baseline ?? { revision: view.revision, source };
-      const freshValue = freshSectionDraft(section, base.source);
-      const next = freshValue !== null && isSectionUnchanged(section, value, freshValue) ? undefined : value;
+      const base: ChatOptionsBaseline = previous.baseline ?? {
+        revision: view.revision,
+        view,
+        chat,
+        gate: source.globalGate,
+        servers,
+      };
+      const pinned: ChatOptionsBaseline =
+        section === 'decisionGate'
+          ? { ...base, gate: source.globalGate }
+          : section === 'mcp'
+            ? { ...base, servers }
+            : base;
+      const freshValue = freshSectionDraft(section, baselineSource(pinned)) as SectionDraftMap[K] | null;
+      if (freshValue === null) {
+        return previous;
+      }
+      const current = (previous.edits[section] ?? freshValue) as SectionDraftMap[K];
+      const next = { ...current, ...patch } as SectionDraftMap[K];
+      const unchanged = isSectionUnchanged(section, next, freshValue);
       const nextEdits = {
         ...(previous.edits as unknown as Record<string, unknown>),
-        [section]: next,
+        [section]: unchanged ? undefined : next,
       } as unknown as ChatOptionsEdits;
-      return { edits: nextEdits, baseline: hasEdits(nextEdits) ? base : undefined };
+      return { edits: nextEdits, baseline: hasEdits(nextEdits) ? pinned : undefined };
     });
+  };
+
+  const reloadOnce = (): Promise<boolean> => {
+    if (reloadPromise.current === null) {
+      setReloading(true);
+      reloadPromise.current = (async () => {
+        try {
+          return await reload();
+        } finally {
+          reloadPromise.current = null;
+          setReloading(false);
+        }
+      })();
+    }
+    return reloadPromise.current;
   };
 
   const recover = async (): Promise<void> => {
     setRecovery(true);
     setRecoveryFailed(false);
-    if (await reload()) {
+    if (await reloadOnce()) {
       setState({ edits: emptyEdits(), baseline: undefined });
       setRecovery(false);
     } else {
@@ -254,7 +305,7 @@ function ChatOptionsForm({
   });
 
   const send = (vars: SaveVars): void => {
-    if (save.isPending || recovery || parsed.changeCount === 0 || parsed.invalid) {
+    if (save.isPending || recovery || reloading || parsed.changeCount === 0 || parsed.invalid) {
       return;
     }
     save.mutate(vars);
@@ -262,7 +313,7 @@ function ChatOptionsForm({
 
   const conflict = save.isError && !recovery && isConfigConflict(save.error);
   const handleDiscard = (): void => {
-    if (save.isPending) {
+    if (save.isPending || reloading) {
       return;
     }
     if (!conflict && !recovery) {
@@ -271,7 +322,7 @@ function ChatOptionsForm({
       return;
     }
     void (async () => {
-      if (!(await reload())) {
+      if (!(await reloadOnce())) {
         setRecovery(true);
         setRecoveryFailed(true);
         return;
@@ -303,7 +354,7 @@ function ChatOptionsForm({
     const key = parsed.errors[section];
     return key === undefined ? undefined : t(`pages.chats.${key}`);
   };
-  const disabled = save.isPending || recovery;
+  const disabled = save.isPending || recovery || reloading;
 
   return (
     <>
@@ -344,7 +395,7 @@ function ChatOptionsForm({
               submitting={save.isPending}
               submitDisabled={parsed.changeCount === 0 || parsed.invalid || disabled}
               discardLabel={recovery || conflict ? t('common.reload') : t('pages.chats.options.discard')}
-              discardDisabled={save.isPending}
+              discardDisabled={disabled}
               onDiscard={handleDiscard}
             />
           }
@@ -354,7 +405,7 @@ function ChatOptionsForm({
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
-              send({ patch: parsed.changes, revision: baseline?.revision ?? view.revision });
+              send({ patch: parsed.changes, revision: parseBaseline.revision });
             }}
           >
             <fieldset
@@ -374,7 +425,7 @@ function ChatOptionsForm({
                 draft={draft.basic}
                 error={errorOf('basic')}
                 disabled={disabled}
-                onChange={(patch) => applyEdit('basic', { ...draft.basic, ...patch })}
+                onChange={(patch) => applyEdit('basic', patch)}
               />
               {visible.has('participation') ? (
                 <ParticipationSection
@@ -384,7 +435,7 @@ function ChatOptionsForm({
                   draft={draft.participation}
                   error={errorOf('participation')}
                   disabled={disabled}
-                  onChange={(patch) => applyEdit('participation', { ...draft.participation, ...patch })}
+                  onChange={(patch) => applyEdit('participation', patch)}
                 />
               ) : null}
               {visible.has('proactive') ? (
@@ -393,7 +444,7 @@ function ChatOptionsForm({
                   draft={draft.proactive}
                   error={errorOf('proactive')}
                   disabled={disabled}
-                  onChange={(patch) => applyEdit('proactive', { ...draft.proactive, ...patch })}
+                  onChange={(patch) => applyEdit('proactive', patch)}
                 />
               ) : null}
               {visible.has('decisionGate') ? (
@@ -412,7 +463,7 @@ function ChatOptionsForm({
                   draft={draft.groupMemory}
                   error={errorOf('groupMemory')}
                   disabled={disabled}
-                  onChange={(patch) => applyEdit('groupMemory', { ...draft.groupMemory, ...patch })}
+                  onChange={(patch) => applyEdit('groupMemory', patch)}
                 />
               ) : null}
               <McpSection
@@ -422,11 +473,7 @@ function ChatOptionsForm({
                 draft={draft.mcp}
                 error={errorOf('mcp')}
                 disabled={disabled}
-                onChange={(patch) => {
-                  if (draft.mcp !== null) {
-                    applyEdit('mcp', { ...draft.mcp, ...patch });
-                  }
-                }}
+                onChange={(patch) => applyEdit('mcp', patch)}
               />
             </fieldset>
           </form>

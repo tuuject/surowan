@@ -3,8 +3,10 @@
  * and their pinned baseline into the single `PATCH /api/chats/:id` body, the
  * per-section changed / invalid flags and the validation messages.
  *
- * Only a section with an overlay is validated or sent; a section the user never
- * touched never blocks the save.
+ * A section counts as changed only when its parsed request body differs from the
+ * baseline's parsed body, so a raw edit that normalises back to the stored value
+ * (a topic list re-spaced, a toggle returned to its original state) is neither
+ * sent nor counted. Only a section with an overlay is validated or sent.
  */
 import type { ChatSettings, ChatsView, DecisionGateChatPatch, ProactiveReplyWrite } from '../../lib/api/chats.ts';
 import type { McpServerView } from '../../lib/api/mcp-servers.ts';
@@ -12,11 +14,11 @@ import type { ThinkingLevel } from '../../lib/api/models.ts';
 import type { ChatHost } from '../../lib/host.ts';
 import { keywordsWithPending } from '../../lib/trigger-keywords.ts';
 import { DECISION_GATE_BEHAVIOR_FIELDS, parseField } from '../decision-gate/fields.ts';
-import { initialParticipationMode } from './active-hours.ts';
 import { type BindingDraft, type BindingMode, bindingWriteBody } from './mcp-binding-draft.ts';
 import { buildParticipationPatch, type ParticipationPatch } from './participation-patch.ts';
 import {
   type BasicDraft,
+  type ChatOptionsBaseline,
   type ChatOptionsEdits,
   type ChatOptionsSectionId,
   type ChatOptionsSource,
@@ -24,8 +26,13 @@ import {
   type DecisionGateDraft,
   type GroupMemoryDraft,
   type ProactiveDraft,
+  baselineSource,
+  freshBasicDraft,
   freshDecisionGateDraft,
+  freshGroupMemoryDraft,
+  freshMcpDraft,
   freshParticipationDraft,
+  freshProactiveDraft,
   modelKey,
   onlySwitch,
   probabilityOf,
@@ -43,7 +50,9 @@ export type ChatOptionsErrorKey =
   | 'invalidWindow'
   | 'proactiveInvalid'
   | 'decisionGateInvalid'
+  | 'decisionGateUnavailable'
   | 'groupMemoryInvalid'
+  | 'mcpUnavailable'
   | 'mcpNoServers'
   | 'mcpNeedsBinding'
   | 'mcpNeedsTools';
@@ -71,6 +80,11 @@ const SECTION_IDS: readonly ChatOptionsSectionId[] = [
 ];
 
 const NO_STATE: ChatOptionsSectionState = { changed: false, invalid: false };
+
+/** Two request bodies are the same when their JSON is the same. */
+function sameBody(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
 
 /** The model override the basic section resolves to, or `undefined` when the catalog has none. */
 function selectedModel(
@@ -159,8 +173,8 @@ function proactivePatch(
 
 /**
  * The entry-gate patch. A field whose raw draft still equals the baseline's raw
- * value is not an edit even when parsing would normalise it, so an untouched
- * number or a question with surrounding whitespace is never rewritten.
+ * value is skipped before parsing, so an untouched number or a question with
+ * surrounding whitespace is never rewritten and never blocks the other fields.
  */
 function decisionGatePatch(
   fresh: DecisionGateDraft,
@@ -176,12 +190,12 @@ function decisionGatePatch(
       }
       continue;
     }
+    if (wasSet && draft.values[spec.key] === fresh.values[spec.key]) {
+      continue;
+    }
     const parsed = parseField(spec, draft.values[spec.key] ?? '');
     if (parsed === null || (typeof parsed === 'object' && parsed !== null)) {
       return { error: true };
-    }
-    if (wasSet && draft.values[spec.key] === fresh.values[spec.key]) {
-      continue;
     }
     patch[spec.key] = parsed;
   }
@@ -202,6 +216,7 @@ function groupMemoryBody(draft: GroupMemoryDraft): {
   return { body: { enabled: true, idle_minutes: minutes, thirty_hour_clock: draft.thirtyHourClock } };
 }
 
+/** The MCP validation looks only at the draft: the pinned server list decides whether it is available. */
 function mcpValidation(
   mode: BindingMode,
   drafts: ReadonlyMap<string, BindingDraft>,
@@ -224,15 +239,17 @@ function mcpValidation(
 
 /**
  * Splits the edited sections into the PATCH body and per-section flags. The
- * `source` is the pinned baseline: the diff is against what the user started
- * editing from, not against a snapshot a background poll may have replaced.
+ * `baseline` is what the user started editing from: its revision pins the
+ * `If-Match`, its view / chat feed the sections that read the Chats snapshot,
+ * and its gate / servers are pinned when those sections are first edited.
  */
 export function parseChatOptions(input: {
   readonly host: ChatHost;
-  readonly source: ChatOptionsSource;
+  readonly baseline: ChatOptionsBaseline;
   readonly edits: ChatOptionsEdits;
 }): ChatOptionsParse {
-  const { host, source, edits } = input;
+  const { host, baseline, edits } = input;
+  const source = baselineSource(baseline);
   const changes: {
     settings?: ChatSettings;
     participation?: ParticipationPatch;
@@ -244,15 +261,19 @@ export function parseChatOptions(input: {
   const errors: Partial<Record<ChatOptionsSectionId, ChatOptionsErrorKey>> = {};
   const sections = {} as Record<ChatOptionsSectionId, ChatOptionsSectionState>;
 
-  // Basic.
+  // Basic: compare the resolved settings, so a re-spaced topic list is not sent.
   if (edits.basic !== undefined) {
     const basic = basicSettings(host, edits.basic, source.view);
+    const baselineBasic = basicSettings(host, freshBasicDraft(source.chat), source.view);
     if (basic.error !== undefined) {
       errors.basic = basic.error;
-    } else if (basic.settings !== undefined) {
+    } else if (basic.settings !== undefined && !sameBody(basic.settings, baselineBasic.settings)) {
       changes.settings = basic.settings;
     }
-    sections.basic = { changed: basic.error === undefined, invalid: basic.error !== undefined };
+    sections.basic = {
+      changed: basic.error === undefined && !sameBody(basic.settings, baselineBasic.settings),
+      invalid: basic.error !== undefined,
+    };
   } else {
     sections.basic = NO_STATE;
   }
@@ -260,14 +281,15 @@ export function parseChatOptions(input: {
   // Participation.
   if (edits.participation !== undefined) {
     const draft = edits.participation;
+    const fresh = freshParticipationDraft(source);
     const patch = buildParticipationPatch({
       host,
-      initialMode: freshParticipationMode(source),
+      initialMode: fresh.mode,
       mode: draft.mode,
       globalSwitch: onlySwitch(host, source.view.global_participation),
-      initialWindows: windowsFromDrafts(freshParticipationDraft(source).drafts),
+      initialWindows: windowsFromDrafts(fresh.drafts),
       windows: windowsFromDrafts(draft.drafts),
-      initialKeywords: freshParticipationDraft(source).keywords,
+      initialKeywords: fresh.keywords,
       keywords: keywordsWithPending(draft.keywords, draft.keywordInput),
     });
     if (draft.mode === 'custom') {
@@ -285,15 +307,20 @@ export function parseChatOptions(input: {
     sections.participation = NO_STATE;
   }
 
-  // Proactive replies.
+  // Proactive replies: compare the parsed patch, so returning to the stored mode
+  // does not overwrite the stored probabilities.
   if (edits.proactive !== undefined) {
     const proactive = proactivePatch(source, edits.proactive);
+    const baselineProactive = proactivePatch(source, freshProactiveDraft(source));
     if (proactive.error !== undefined) {
       errors.proactive = proactive.error;
-    } else if (proactive.patch !== undefined) {
+    } else if (proactive.patch !== undefined && !sameBody(proactive.patch, baselineProactive.patch)) {
       changes.proactive_reply = proactive.patch;
     }
-    sections.proactive = { changed: proactive.error === undefined, invalid: proactive.error !== undefined };
+    sections.proactive = {
+      changed: proactive.error === undefined && !sameBody(proactive.patch, baselineProactive.patch),
+      invalid: proactive.error !== undefined,
+    };
   } else {
     sections.proactive = NO_STATE;
   }
@@ -301,27 +328,37 @@ export function parseChatOptions(input: {
   // Entry gate.
   if (edits.decisionGate !== undefined) {
     const fresh = freshDecisionGateDraft(source);
-    const gate = fresh === null ? {} : decisionGatePatch(fresh, edits.decisionGate);
-    if (gate.error === true) {
-      errors.decisionGate = 'decisionGateInvalid';
-    } else if (gate.patch !== undefined) {
-      changes.decision_gate = gate.patch;
+    if (fresh === null) {
+      // An overlay exists but its data was never pinned: never ignore it silently.
+      errors.decisionGate = 'decisionGateUnavailable';
+      sections.decisionGate = { changed: false, invalid: true };
+    } else {
+      const gate = decisionGatePatch(fresh, edits.decisionGate);
+      if (gate.error === true) {
+        errors.decisionGate = 'decisionGateInvalid';
+      } else if (gate.patch !== undefined) {
+        changes.decision_gate = gate.patch;
+      }
+      sections.decisionGate = {
+        changed: gate.error !== true && gate.patch !== undefined,
+        invalid: gate.error === true,
+      };
     }
-    sections.decisionGate = { changed: gate.error !== true && gate.patch !== undefined, invalid: gate.error === true };
   } else {
     sections.decisionGate = NO_STATE;
   }
 
-  // Group memory.
+  // Group memory: compare the parsed body, so off → on → off is not sent.
   if (edits.groupMemory !== undefined) {
     const groupMemory = groupMemoryBody(edits.groupMemory);
+    const baselineGroupMemory = groupMemoryBody(freshGroupMemoryDraft(source.chat.saved?.group_memory ?? null));
     if (groupMemory.error !== undefined) {
       errors.groupMemory = groupMemory.error;
-    } else if (groupMemory.body !== undefined) {
+    } else if (groupMemory.body !== undefined && !sameBody(groupMemory.body, baselineGroupMemory.body)) {
       changes.group_memory = groupMemory.body;
     }
     sections.groupMemory = {
-      changed: groupMemory.error === undefined,
+      changed: groupMemory.error === undefined && !sameBody(groupMemory.body, baselineGroupMemory.body),
       invalid: groupMemory.error !== undefined,
     };
   } else {
@@ -331,13 +368,24 @@ export function parseChatOptions(input: {
   // MCP bindings: the draft's own map is the source of truth, so a saved binding
   // whose server is missing from a stale list is preserved verbatim.
   if (edits.mcp !== undefined) {
-    const mcpError = mcpValidation(edits.mcp.mode, edits.mcp.drafts, source.servers?.servers);
-    if (mcpError !== undefined) {
-      errors.mcp = mcpError;
+    const fresh = freshMcpDraft(source);
+    if (fresh === null) {
+      errors.mcp = 'mcpUnavailable';
+      sections.mcp = { changed: false, invalid: true };
     } else {
-      changes.mcp = bindingWriteBody(edits.mcp.mode, edits.mcp.drafts);
+      const mcpError = mcpValidation(edits.mcp.mode, edits.mcp.drafts, source.servers?.servers);
+      const body = bindingWriteBody(edits.mcp.mode, edits.mcp.drafts);
+      const baselineBody = bindingWriteBody(fresh.mode, fresh.drafts);
+      if (mcpError !== undefined) {
+        errors.mcp = mcpError;
+      } else if (!sameBody(body, baselineBody)) {
+        changes.mcp = body;
+      }
+      sections.mcp = {
+        changed: mcpError === undefined && !sameBody(body, baselineBody),
+        invalid: mcpError !== undefined,
+      };
     }
-    sections.mcp = { changed: mcpError === undefined, invalid: mcpError !== undefined };
   } else {
     sections.mcp = NO_STATE;
   }
@@ -345,11 +393,4 @@ export function parseChatOptions(input: {
   const changeCount = SECTION_IDS.filter((id) => sections[id].changed).length;
   const invalid = SECTION_IDS.some((id) => sections[id].invalid);
   return { changes, changeCount, errors, sections, invalid };
-}
-
-// Imported lazily to avoid a cycle at module load: these two read the baseline
-// source's participation, which is exactly what the patch is diffed against.
-function freshParticipationMode(source: ChatOptionsSource) {
-  const saved = source.chat.saved ?? source.chat.active;
-  return initialParticipationMode(saved?.participation ?? null, source.view.global_participation);
 }

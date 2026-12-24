@@ -10,7 +10,6 @@ test.use({ signedIn: true });
 
 interface ChatsView {
   readonly revision: string;
-  readonly items: readonly { readonly id: string }[];
 }
 
 async function createGroup(page: import('@playwright/test').Page, id: string): Promise<void> {
@@ -20,6 +19,19 @@ async function createGroup(page: import('@playwright/test').Page, id: string): P
     data: { id, topic_ids: null, provider: null, model: null, thinking_level: 'low' },
   });
   expect(response.ok(), `creating ${id} failed: ${response.status()}`).toBe(true);
+}
+
+async function setParticipation(
+  page: import('@playwright/test').Page,
+  id: string,
+  body: Record<string, unknown>,
+): Promise<void> {
+  const view = (await (await page.request.get(await adminUrl('/api/chats'))).json()) as ChatsView;
+  const response = await page.request.put(await adminUrl(`/api/chats/${id}/participation`), {
+    headers: { 'if-match': view.revision },
+    data: body,
+  });
+  expect(response.ok(), `setting participation on ${id} failed: ${response.status()}`).toBe(true);
 }
 
 test('one save on a group sends exactly one PATCH with only the edited sections', async ({ page }) => {
@@ -40,13 +52,23 @@ test('one save on a group sends exactly one PATCH with only the edited sections'
     .locator('[data-page-section="participation"] input:not([type="time"]):not([type="radio"])')
     .first();
   await keyword.fill('值班');
+  const saved = page.waitForResponse(
+    (response) => response.url().includes('/api/chats/') && response.request().method() === 'PATCH',
+  );
   await page.locator('button[type="submit"]').click();
+  expect((await saved).ok()).toBe(true);
+  expect(await page.locator('#chat-options-status').textContent()).toContain('No changes');
 
-  await expect.poll(() => patches.length).toBe(1);
+  expect(patches).toHaveLength(1);
   const body = patches[0] as Record<string, unknown>;
   expect(Object.keys(body).sort()).toEqual(['participation', 'settings']);
   expect(body.participation).toEqual({ trigger_keywords: ['值班'] });
   expect(body.settings).toMatchObject({ thinking_level: 'high' });
+
+  // Reloading shows the stored values.
+  await page.reload();
+  await expect(page.locator('#chat-thinking')).toHaveValue('high');
+  await expect(page.locator('[data-page-section="participation"] li:has-text("值班")')).toBeVisible();
 });
 
 test('the gate and MCP sections render their saved values while their queries are slow', async ({ page }) => {
@@ -66,7 +88,7 @@ test('the gate and MCP sections render their saved values while their queries ar
     mcp: [{ server: 'srv', tools: ['tool'] }],
     effective,
   };
-  await page.route('**/api/chats*', (route) =>
+  await page.route('**/api/chats?host=telegram', (route) =>
     route.fulfill({
       json: {
         host_kind: 'telegram',
@@ -154,16 +176,111 @@ test('the gate and MCP sections render their saved values while their queries ar
   await expect(mcp.locator('[role="switch"]').first()).toBeChecked();
 });
 
+test('a basic edit made before the gate loads and a gate edit after it both save', async ({ page }) => {
+  const id = '-100997';
+  await createGroup(page, id);
+  await page.route('**/api/decision-gate*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fulfill({
+      json: {
+        revision: 'r',
+        saved: {
+          enabled: false,
+          mode: 'shadow',
+          threshold: 0.5,
+          history_messages: 10,
+          pending_messages: 3,
+          instructions: 'Ask.',
+          model: 'agent-model',
+          base_url: 'https://example.test',
+          timeout_ms: 3000,
+        },
+        active: {
+          enabled: false,
+          mode: 'shadow',
+          threshold: 0.5,
+          history_messages: 10,
+          pending_messages: 3,
+          instructions: 'Ask.',
+          model: 'agent-model',
+          base_url: 'https://example.test',
+          timeout_ms: 3000,
+        },
+        key_configured: true,
+      },
+    });
+  });
+  await page.route('**/api/mcp-servers*', (route) =>
+    route.fulfill({ json: { revision: 'r', live: true, servers: [], unbound_chat_ids: [] } }),
+  );
+
+  await page.goto(await adminUrl(`/chats/${id}`));
+  // Edit the basic section while the gate query is still in flight.
+  await page.locator('#chat-thinking').selectOption('high');
+  const gate = page.locator('[data-page-section="decisionGate"]');
+  await expect(gate.locator('input[type="number"]').first()).toHaveValue('0.5');
+  // Now the gate has loaded: override its threshold.
+  await gate.locator('[role="checkbox"]').nth(2).check();
+  await gate.locator('input[type="number"]').first().fill('0.9');
+
+  const patches: unknown[] = [];
+  await page.route('**/api/chats/*', async (route) => {
+    if (route.request().method() === 'PATCH') {
+      patches.push(route.request().postDataJSON());
+    }
+    await route.continue();
+  });
+  const savedResponse = page.waitForResponse(
+    (response) => response.url().includes('/api/chats/') && response.request().method() === 'PATCH',
+  );
+  await page.locator('button[type="submit"]').click();
+  const response = await savedResponse;
+  expect(response.ok(), await response.text()).toBe(true);
+  expect(patches).toHaveLength(1);
+  const body = patches[0] as Record<string, unknown>;
+  expect(Object.keys(body).sort()).toEqual(['decision_gate', 'settings']);
+  expect(body.settings).toMatchObject({ thinking_level: 'high' });
+  expect(body.decision_gate).toEqual({ threshold: 0.9 });
+});
+
+test('adding a keyword clears the input, and a half-typed window row stays', async ({ page }) => {
+  const group = '-100996';
+  await createGroup(page, group);
+  await setParticipation(page, group, { active_windows: [{ start: '09:00', end: '18:00' }] });
+  await page.goto(await adminUrl(`/chats/${group}`));
+  const participation = page.locator('[data-page-section="participation"]');
+  await expect(participation).toBeVisible();
+
+  const keyword = participation.locator('input:not([type="time"]):not([type="radio"])').first();
+  await keyword.fill('值班');
+  await keyword.press('Enter');
+  await expect(keyword).toHaveValue('');
+  await expect(participation.locator('li:has-text("值班")')).toBeVisible();
+
+  // Add a second window and clear its start time: the row must not disappear.
+  await participation.locator('button:has-text("Add period")').click();
+  const starts = participation.locator('input[type="time"]');
+  await expect(starts).toHaveCount(4);
+  await starts.nth(2).fill('');
+  await expect(participation.locator('input[type="time"]')).toHaveCount(4);
+  expect(await participation.getByRole('alert').textContent()).toContain('Every period needs a start and an end time');
+});
+
 test('a failed background refresh keeps the draft', async ({ page }) => {
   await page.goto(await adminUrl('/chats/123456789'));
   await expect(page.locator('[data-page-section="basic"]')).toBeVisible();
   await page.locator('#chat-thinking').selectOption('high');
-  // Fail every later Chats read, then ask React Query to refetch on focus.
-  await page.route('**/api/chats*', (route) => route.fulfill({ status: 500, json: { error: 'boom' } }));
-  await page.evaluate(() => {
-    window.dispatchEvent(new Event('focus'));
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
+  // The save fails, which invalidates the Chats query; the refetch then fails
+  // too. The draft must survive both.
+  await page.route('**/api/chats/*', (route) =>
+    route.request().method() === 'PATCH' ? route.fulfill({ status: 500, json: { error: 'boom' } }) : route.continue(),
+  );
+  const failedRead = page.waitForResponse(
+    (response) => response.url().includes('/api/chats?host=telegram') && response.status() === 500,
+  );
+  await page.route('**/api/chats?host=telegram', (route) => route.fulfill({ status: 500, json: { error: 'boom' } }));
+  await page.locator('button[type="submit"]').click();
+  await failedRead;
   await expect(page.locator('#chat-thinking')).toHaveValue('high');
   await expect(page.locator('[data-page-section="basic"]')).toBeVisible();
 });
