@@ -49,7 +49,7 @@ const { loadPlugins } = await load('dist/src/plugins/plugin.js');
 const mcpModule = await load('dist/src/ingress/admin/mcp/index.js');
 const SKILL_ROOT = mcpModule.SKILL_ROOT;
 assert.equal(typeof SKILL_ROOT, 'string', 'Installed MCP module must export SKILL_ROOT as a string');
-const { loadSkillCatalog } = await load('dist/src/ingress/admin/mcp/skills.js');
+const { loadSkillCatalog, MINIMAL_SKILL_ROOT, MINIMAL_SKILL_NAME } = await load('dist/src/ingress/admin/mcp/skills.js');
 const version = await load('dist/src/platform/version.js');
 const requireInstalled = createRequire(join(root, 'package.json'));
 for (const dependency of ['sharp', 'better-sqlite3', '@napi-rs/canvas']) {
@@ -62,6 +62,7 @@ const assets = [
   resources.BUNDLED_SYSTEM_RESOURCES_DIR,
   ...plugins.skillDirectories,
   SKILL_ROOT,
+  MINIMAL_SKILL_ROOT,
   join(root, 'dist/apps/admin-next/dist/index.html'),
   join(root, 'dist/src/capabilities/media/lottie-render.js'),
   join(root, 'dist/version'),
@@ -93,6 +94,14 @@ const guide = await TOOL_CATALOG.call('surowan_skill_read', {}, {
 const markdown = readFileSync(join(root, 'dist/skills/surowan-mcp/SKILL.md'), 'utf8');
 assert.match(markdown, /surowan_key_show/);
 assert.deepEqual(guide.content, [{ type: 'text', text: markdown }]);
+const { MINIMAL_CATALOG } = await load('dist/src/ingress/admin/mcp/minimal.js');
+assert.equal(MINIMAL_CATALOG.tools.length, 5);
+const minimal = await MINIMAL_CATALOG.call('surowan_skill_read', {}, {
+  skill: () => loadSkillCatalog(MINIMAL_SKILL_ROOT, MINIMAL_SKILL_NAME),
+});
+const minimalMarkdown = readFileSync(join(root, 'dist/skills/surowan-mcp-minimal/SKILL.md'), 'utf8');
+assert.match(minimalMarkdown, /surowan_run_read/);
+assert.deepEqual(minimal.content, [{ type: 'text', text: minimalMarkdown }]);
 assert.deepEqual(version.currentVersion(), expectedVersion);
 console.log(JSON.stringify({ status: 'ok', assets: assets.length, version: version.currentVersion() }));
 `,

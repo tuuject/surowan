@@ -134,7 +134,7 @@ surowan-utils login --endpoint https://panel.example.com/ --api-key-stdin
 
 ## 方式三：MCP Server
 
-塑料碗在 Admin Panel 的同一端口提供 MCP Server，路径 `/mcp`，传输是 Streamable HTTP。它随服务端发布，`admin.enabled` 为 `false` 时不监听，也就没有 MCP。
+塑料碗在 Admin Panel 的同一端口提供 MCP Server，传输是 Streamable HTTP。标准版 `/mcp` 为每个操作提供独立工具。如果客户端把全部工具定义发给模型，或限制工具数量，改用 `/mcp/minimal`。精简版只列出五个工具，权限不变。它随服务端发布，`admin.enabled` 为 `false` 时不监听，也就没有 MCP。
 
 在 Agent 侧配一个请求头即可，`pwk_...` 就是上面那页创建的密钥：
 
@@ -145,13 +145,14 @@ Authorization: Bearer pwk_<你的 API key>
 - **接受 Bearer API key，以及配置了 `admin.public_url` 之后的 MCP OAuth 访问令牌**。已配对客户端的签名在这个入口不被接受。
 - 先不带参数调用 `surowan_skill_read`，获取完整操作指南。用服务端的这个工具即可，不要用客户端的 Skill 阅读器或本地文件工具，也不要求客户端支持 MCP Resources。
 - 再调用 `surowan_key_show` 读取当前凭据的 `mode` 与三项权限。管理工具对应面板的 `/api` 端点，权限不足时应报告错误，不要绕行。
-- 需要其它产品文档时，用 `surowan_docs_index`、`surowan_docs_search`、`surowan_docs_read` 读取随版本打包的文档。
+- 在 `/mcp/minimal` 上，用 `surowan_help` 搜索 `{"query":"invocation"}`。按结果中的 `dispatcher` 选择工具：免费读取用 `surowan_run_read`，写入或计费用 `surowan_run_write`。例如把 `{"command":"invocation list","args":{"limit":"5"}}` 传给只读工具，查看最近五次调用。
+- 需要产品文档时，标准版用 `surowan_docs_index`、`surowan_docs_search`、`surowan_docs_read`；精简版通过 `surowan_run_read` 执行 `docs index`、`docs search`、`docs read`。
 
 完整工具面、协议版本与错误约定见 [MCP Server](../developer/mcp-server.md)。
 
-## 安装两套 Agent Skill
+## 安装 Agent Skill
 
-仓库根目录的 `skills/` 是给外部 Coding Agent 用的 Skill 源，和 Bot 自己读的 System Skill 无关。服务端 npm 包和 Docker 镜像已经包含 `surowan-mcp`。如果还想给 Agent 安装本地副本：
+仓库根目录的 `skills/` 是给外部 Coding Agent 用的 Skill 源，和 Bot 自己读的 System Skill 无关。服务端 npm 包和 Docker 镜像已包含两种 MCP 指南。如果还想给 Agent 安装本地副本，按入口选择对应版本（连接 `/mcp/minimal` 时把下方的 `surowan-mcp` 换成 `surowan-mcp-minimal`）：
 
 ```bash
 npx skills add tuuject/surowan --skill surowan-utils
@@ -163,7 +164,7 @@ CLI 会问装到哪些 Agent，也可以用 `-a codex` 直接指定，Codex 等�
 两者的分工：
 
 - **`surowan-utils`** 走 CLI。它要求每次任务先跑 `surowan-utils doctor --json`，只有退出码 `0` 且 `status` 为 `ok` 才继续，之后按任务加载子文档（配对与凭据修复、Invocation 审计、重放、面板写操作各一篇，不一次全读）。
-- **`surowan-mcp`** 走 MCP。它先读 key 权限，再按工具名操作，权限不够就停下来请你去面板改模式，不找绕行。
+- **`surowan-mcp`** 与 **`surowan-mcp-minimal`** 分别指导 Agent 使用标准版与精简版工具。两者都要求先查权限，权限不足就停下来，不找绕行。
 
 Skill 不会随 CLI 自动升级。用 skills CLI 装的运行 `npx skills update <name>`，手工复制的是本地副本，升级时要一起同步。宿主本身仍须允许命令执行和访问你的面板地址，装 Skill 不会授予任何权限。
 

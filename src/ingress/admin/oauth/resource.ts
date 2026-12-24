@@ -13,7 +13,8 @@ export function isCurrentResource(origin: string, resource: string): boolean {
 }
 
 export function normalizeResource(origin: string, raw: string | null): string {
-  if (raw === null || raw.length === 0) {
+  // Minimal is a different catalog of the same protected resource, not a new grant.
+  if (raw === null || raw.length === 0 || raw === `${origin}/mcp/minimal` || raw === `${origin}/mcp/minimal/`) {
     return canonicalResource(origin);
   }
   const allowed = allowedResources(origin);
@@ -23,6 +24,8 @@ export function normalizeResource(origin: string, raw: string | null): string {
   throw new Error('resource must identify this MCP server');
 }
 
-export function resourceMetadataUrl(origin: string): string {
-  return `${origin}/.well-known/oauth-protected-resource`;
+export const MINIMAL_METADATA_PATH = '/.well-known/oauth-protected-resource/mcp/minimal';
+
+export function resourceMetadataUrl(origin: string, variant: 'standard' | 'minimal'): string {
+  return origin + (variant === 'minimal' ? MINIMAL_METADATA_PATH : '/.well-known/oauth-protected-resource');
 }

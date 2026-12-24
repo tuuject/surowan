@@ -5,7 +5,7 @@ import { ADMIN_SURFACE_SPECS, specAccess, specIsMcpExposed } from '@surowan/admi
 import type { ApiKeyPermissions } from '../api-keys.ts';
 import { accessAllowed } from '../api-keys.ts';
 import type { DocsCatalog } from './docs/index.ts';
-import { DOCS_TOOLS, callDocsTool, isDocsTool } from './docs/tools.ts';
+import { DOCS_TOOLS, callDocsTool, isDocsTool, toolError } from './docs/tools.ts';
 import type { SkillCatalog } from './skills.ts';
 
 const MAX_BINARY_BYTES = 16 * 1024 * 1024;
@@ -175,10 +175,6 @@ function buildCatalog(): ToolCatalog {
 
 export const TOOL_CATALOG = buildCatalog();
 
-function toolError(message: string): CallToolResult {
-  return { isError: true, content: [{ type: 'text', text: message }] };
-}
-
 function stringArg(args: Readonly<Record<string, unknown>>, name: string): string | undefined {
   const value = args[name];
   if (value === undefined || value === null) {
@@ -275,10 +271,11 @@ async function resolveIfMatch(
   return null;
 }
 
-async function callTool(
+export async function callTool(
   spec: EndpointSpec,
   args: Readonly<Record<string, unknown>>,
   context: ToolContext,
+  clearTarget: (command: string) => string = toolName,
 ): Promise<CallToolResult> {
   const access = specAccess(spec);
   if (!accessAllowed(context.permissions, access)) {
@@ -316,7 +313,7 @@ async function callTool(
   for (const [field, clearCommand] of Object.entries(spec.nullClearedBy ?? {})) {
     if (typeof body === 'object' && body !== null && Reflect.get(body, field) === null) {
       return toolError(
-        `This tool cannot set ${field} to null. Use ${toolName(clearCommand)} with confirm: true after the user approves the deletion.`,
+        `This tool cannot set ${field} to null. Use ${clearTarget(clearCommand)} with confirm: true after the user approves the deletion.`,
       );
     }
   }

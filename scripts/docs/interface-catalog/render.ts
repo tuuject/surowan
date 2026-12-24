@@ -7,6 +7,7 @@ import {
 } from '@surowan/admin-surface';
 
 import { DOCS_TOOLS } from '../../../src/ingress/admin/mcp/docs/tools.ts';
+import { MINIMAL_CATALOG } from '../../../src/ingress/admin/mcp/minimal.ts';
 import { TOOL_CATALOG } from '../../../src/ingress/admin/mcp/tools.ts';
 import type { DocsLocale } from '../locales.ts';
 import {
@@ -316,6 +317,14 @@ function renderMcpPage(lang: DocsLocale): string {
     `# ${page.title}`,
     '',
     ...page.intro.flatMap((line) => [line, '']),
+    lang === 'zh' ? '## 精简版 `/mcp/minimal`' : '## Minimal `/mcp/minimal`',
+    '',
+    lang === 'zh' ? '| 工具 | 说明 |' : '| Tool | Summary |',
+    '| --- | --- |',
+    ...MINIMAL_CATALOG.tools.map((tool) => `| ${code(tool.name)} | ${cell(plain(tool.description ?? ''))} |`),
+    '',
+    lang === 'zh' ? '## 标准版 `/mcp`' : '## Standard `/mcp`',
+    '',
     text.legend[0] ?? '',
     '',
     `| ${columns.join(' | ')} |`,

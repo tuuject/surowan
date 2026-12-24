@@ -29,6 +29,11 @@
       "source": "./skills",
       "sourceType": "local"
     },
+    "surowan-mcp-minimal": {
+      "computedHash": "3cd3b35ccf55eeb2713217c4206acbfd1a8b59c4bcaaf1b5bdc2861b4271185a",
+      "source": "./skills",
+      "sourceType": "local"
+    },
     "surowan-utils": {
       "computedHash": "a9b3d4a575c482d133c4b27e398d36647816df7c9bc962403d6d172f42fa08b0",
       "source": "./skills",

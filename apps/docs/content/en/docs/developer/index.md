@@ -14,11 +14,11 @@ Everything here describes the source commit the site is built from. The footer n
 | Interface | Entry point | Credential | Good for |
 | --- | --- | --- | --- |
 | HTTP API | `<panel origin>/api/…` | panel session cookie, `Authorization: Bearer pwk_…`, or a `Surowan-Signature` request | Scripts, dashboards, CI jobs, anything that speaks HTTP and wants the exact request and response |
-| Reverse MCP server | `<panel origin>/mcp` | `Authorization: Bearer pwk_…` only | A model-driven agent that already speaks MCP and should call one tool per action |
+| [Reverse MCP server](mcp-server.md) | `/mcp` or `/mcp/minimal` on the panel origin | Bearer API key or MCP OAuth | One tool per action, or five tools for clients without tool search |
 | Client CLI (`surowan-utils`) | your workstation | the same two programmatic credentials, stored locally | A coding agent or an operator who wants read/write without hand-writing JSON |
 | Server CLI (`surowan`) | the server shell | filesystem access | Installing, first sign-in, pairing, backup, diagnosis |
 
-The HTTP API is the widest surface: every panel action is a route under `/api`, and the other programmatic interfaces are thin layers over it. The reverse MCP server generates one tool per route and the client CLI generates one command per route, both from the same table — see the [MCP tool catalog](mcp-tools.md) and the [client CLI command catalog](cli-commands.md).
+The HTTP API is the widest surface: every panel action is a route under `/api`, and the other programmatic interfaces are thin layers over it. The standard MCP endpoint generates one tool per exposed route and the client CLI generates one command per route, both from the same table — see the [MCP tool catalog](mcp-tools.md) and the [client CLI command catalog](cli-commands.md).
 
 Two things are deliberately not programmatic:
 

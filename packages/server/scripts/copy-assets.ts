@@ -44,7 +44,13 @@ async function copyAssetFile(path: string, target = join(outputRoot, path)): Pro
 // Never sweep the live src tree: ignored local files can contain credentials or
 // databases. Source assets come only from these explicit roots, plus every
 // plugin's skills directory so a new plugin cannot be left out of the package.
-const assetDirectories = ['src/store/migrations', 'src/platform/prompts', 'src/system-resources', 'skills/surowan-mcp'];
+const assetDirectories = [
+  'src/store/migrations',
+  'src/platform/prompts',
+  'src/system-resources',
+  'skills/surowan-mcp',
+  'skills/surowan-mcp-minimal',
+];
 
 async function listGitAssets(): Promise<string[]> {
   const tracked = await git(['ls-files', '-z', '--', ...assetDirectories, ':(glob)src/plugins/*/skills/**']);

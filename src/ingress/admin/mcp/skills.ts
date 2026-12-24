@@ -3,11 +3,11 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 
-/** The one skill the MCP server publishes; the standalone fallback has the same source. */
+/** Each endpoint publishes one guide, with a distinct name and resource namespace. */
 export const MCP_SKILL_NAME = 'surowan-mcp';
-/** Repository and packaged location of `skills/surowan-mcp`. */
-export const SKILL_ROOT = join(import.meta.dirname, '../../../../skills/surowan-mcp');
-const SKILL_ROOT_URI = `skill://${MCP_SKILL_NAME}`;
+export const MINIMAL_SKILL_NAME = 'surowan-mcp-minimal';
+export const SKILL_ROOT = join(import.meta.dirname, '../../../../skills', MCP_SKILL_NAME);
+export const MINIMAL_SKILL_ROOT = join(import.meta.dirname, '../../../../skills', MINIMAL_SKILL_NAME);
 const MAX_SKILL_FILES = 512;
 const MAX_SKILL_BYTES = 16 * 1024 * 1024;
 
@@ -92,7 +92,8 @@ function parseFrontmatter(text: string, label: string): Record<string, unknown> 
  * complete enumeration with digests and sizes, so a client can verify every
  * `resources/read` without a second catalog call.
  */
-export async function loadSkillCatalog(root: string): Promise<SkillCatalog> {
+export async function loadSkillCatalog(root: string, expectedName = MCP_SKILL_NAME): Promise<SkillCatalog> {
+  const rootUri = `skill://${expectedName}`;
   const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch(() => null);
   if (entries === null) {
     return EMPTY_SKILL_CATALOG;
@@ -114,7 +115,7 @@ export async function loadSkillCatalog(root: string): Promise<SkillCatalog> {
       return EMPTY_SKILL_CATALOG;
     }
     files.push({
-      uri: `${SKILL_ROOT_URI}/${path}`,
+      uri: `${rootUri}/${path}`,
       relativePath: path,
       text,
       size,
@@ -129,20 +130,20 @@ export async function loadSkillCatalog(root: string): Promise<SkillCatalog> {
   const frontmatter = parseFrontmatter(skillFile.text, skillFile.uri);
   const name = frontmatter.name;
   const description = frontmatter.description;
-  if (name !== MCP_SKILL_NAME || typeof description !== 'string' || description.length === 0) {
+  if (name !== expectedName || typeof description !== 'string' || description.length === 0) {
     return EMPTY_SKILL_CATALOG;
   }
-  const directories = new Set<string>([SKILL_ROOT_URI]);
+  const directories = new Set<string>([rootUri]);
   for (const file of files) {
     const parts = file.relativePath.split('/');
     for (let index = 1; index < parts.length; index += 1) {
-      directories.add(`${SKILL_ROOT_URI}/${parts.slice(0, index).join('/')}`);
+      directories.add(`${rootUri}/${parts.slice(0, index).join('/')}`);
     }
   }
   return {
     entries: [
       {
-        uri: `${SKILL_ROOT_URI}/SKILL.md`,
+        uri: skillFile.uri,
         frontmatter: { ...frontmatter, name, description },
         resources: files.map((file) => ({ uri: file.uri, digest: file.digest, size: file.size })),
       },
@@ -173,7 +174,7 @@ export function directoryResources(
   catalog: SkillCatalog,
   uri: string,
 ): readonly { readonly uri: string; readonly name: string; readonly mimeType: string }[] {
-  // The root is published as `skill://surowan-mcp/`; both spellings name one directory.
+  // With or without a trailing slash, both spellings name the same directory.
   const directory = uri.endsWith('/') ? uri.slice(0, -1) : uri;
   if (!catalog.directories.includes(directory)) {
     throw new McpError(ErrorCode.InvalidParams, 'Unknown directory URI');

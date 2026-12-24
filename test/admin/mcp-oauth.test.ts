@@ -1,5 +1,17 @@
 import { expect, test } from 'vitest';
-import { authorizeQuery, clientMetadataUrl, fixture, origin, pkce, redirectUri } from './mcp-oauth-fixtures.ts';
+import {
+  approve,
+  authorizeQuery,
+  clientMetadataUrl,
+  fixture,
+  origin,
+  pending,
+  pkce,
+  redirectUri,
+  send,
+  token,
+} from './mcp-oauth-fixtures.ts';
+import { bearer, post, readJson } from './api-keys-fixtures.ts';
 
 test('MCP OAuth stays closed until admin.public_url is set', async () => {
   const { server } = await fixture({ enabled: false });
@@ -46,6 +58,54 @@ test('configured public_url publishes discovery metadata and a ChatGPT-compatibl
   expect(denied.headers.get('www-authenticate')).toContain(
     `resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
   );
+});
+
+test('minimal MCP supports OAuth discovery and the same read-only grant through refresh', async () => {
+  const oauth = await fixture();
+  const resource = `${origin}/mcp/minimal`;
+  const metadata = '/.well-known/oauth-protected-resource/mcp/minimal';
+  const denied = await send(oauth, 'POST', '/mcp/minimal');
+  expect(denied.status).toBe(401);
+  expect(denied.headers.get('www-authenticate')).toContain(`resource_metadata="${origin}${metadata}"`);
+  expect(await readJson(await send(oauth, 'GET', metadata))).toMatchObject({
+    resource,
+    authorization_servers: [origin],
+  });
+  expect((await pending(oauth, { resource })).status).toBe(200);
+  expect((await pending(oauth, { resource: `${resource}/other` })).status).toBe(400);
+  const client = { client_id: clientMetadataUrl, redirect_uri: redirectUri, resource };
+  const issued = await token(oauth, await approve(oauth, client));
+  expect(issued.status).toBe(200);
+  const call = async (access: string, name: string, args: object = {}) =>
+    oauth.server.handle(
+      post(
+        '/mcp/minimal',
+        {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        },
+        { ...bearer(access), 'mcp-protocol-version': '2026-07-28' },
+      ),
+    );
+  expect((await readJson(await call(issued.access, 'surowan_key_show'))).result.structuredContent).toMatchObject({
+    mode: 'read',
+    kind: 'oauth',
+  });
+  const refreshed = await token(oauth, {
+    grant_type: 'refresh_token',
+    refresh_token: issued.refresh,
+    client_id: client.client_id,
+    resource,
+  });
+  expect(refreshed.status).toBe(200);
+  expect((await call(issued.access, 'surowan_key_show')).status).toBe(401);
+  const result = await readJson(await call(refreshed.access, 'surowan_run_write', { command: 'wake' }));
+  expect(result.result).toMatchObject({
+    isError: true,
+    content: [{ text: expect.stringContaining('Permission denied') }],
+  });
 });
 
 test('CIMD authorization code with PKCE issues a token that can call MCP', async () => {

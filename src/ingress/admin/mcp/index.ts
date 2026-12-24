@@ -15,11 +15,14 @@ import { authenticateApiKey } from '../api-keys.ts';
 import { AdminAuthError } from '../auth.ts';
 import { json, readBoundedText } from '../http.ts';
 import type { McpOAuth } from '../oauth/index.ts';
-import { TOOL_CATALOG, type ToolContext } from './tools.ts';
+import { TOOL_CATALOG, type ToolCatalog, type ToolContext } from './tools.ts';
+import { MINIMAL_CATALOG, MINIMAL_INSTRUCTIONS } from './minimal.ts';
 import { loadDocsCatalog, type DocsCatalog } from './docs/index.ts';
 import { SKILL_READ_TOOL_NAME } from './docs/tools.ts';
 import {
   SKILL_ROOT,
+  MINIMAL_SKILL_NAME,
+  MINIMAL_SKILL_ROOT,
   type SkillCatalog,
   directoryResources,
   loadSkillCatalog,
@@ -77,7 +80,7 @@ export interface McpEndpointDeps {
   readonly secrets: SecretStore | undefined;
   /** Sends one `/api` request back through AdminServer with the caller's key. */
   readonly callAdmin: (request: Request) => Promise<Response>;
-  /** Override for tests; defaults to the repository's `skills/surowan-mcp`. */
+  /** Override for tests of the standard endpoint. */
   readonly skillRoot?: string;
   /** Override for tests; defaults to the packed bilingual manual under `src/manual`. */
   readonly manualRoot?: string;
@@ -98,11 +101,17 @@ interface Caller {
  */
 export class McpEndpoint {
   readonly #deps: McpEndpointDeps;
+  readonly #variant: 'standard' | 'minimal';
+  readonly #tools: Pick<ToolCatalog, 'tools' | 'call'>;
+  readonly #instructions: string;
   #catalog: Promise<SkillCatalog> | undefined;
   #docs: Promise<DocsCatalog> | undefined;
 
-  constructor(deps: McpEndpointDeps) {
+  constructor(deps: McpEndpointDeps, variant: 'standard' | 'minimal' = 'standard') {
     this.#deps = deps;
+    this.#variant = variant;
+    this.#tools = variant === 'minimal' ? MINIMAL_CATALOG : TOOL_CATALOG;
+    this.#instructions = variant === 'minimal' ? MINIMAL_INSTRUCTIONS : instructions();
   }
 
   async handle(request: Request): Promise<Response> {
@@ -124,7 +133,7 @@ export class McpEndpoint {
           status: 401,
           headers: {
             'content-type': 'application/json; charset=utf-8',
-            'www-authenticate': this.#deps.oauth?.wwwAuthenticate() ?? 'Bearer realm="surowan"',
+            'www-authenticate': this.#deps.oauth?.wwwAuthenticate(this.#variant) ?? 'Bearer realm="surowan"',
             'cache-control': 'no-store',
           },
         },
@@ -196,7 +205,10 @@ export class McpEndpoint {
   }
 
   #skills(): Promise<SkillCatalog> {
-    this.#catalog ??= loadSkillCatalog(this.#deps.skillRoot ?? SKILL_ROOT);
+    this.#catalog ??=
+      this.#variant === 'minimal'
+        ? loadSkillCatalog(MINIMAL_SKILL_ROOT, MINIMAL_SKILL_NAME)
+        : loadSkillCatalog(this.#deps.skillRoot ?? SKILL_ROOT);
     return this.#catalog;
   }
 
@@ -240,10 +252,10 @@ export class McpEndpoint {
           resources: {},
           extensions: { [SKILL_EXTENSION]: { directoryRead: true } },
         },
-        instructions: instructions(),
+        instructions: this.#instructions,
       },
     );
-    server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: TOOL_CATALOG.tools }));
+    server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: this.#tools.tools }));
     server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
       const args =
         typeof request.params.arguments === 'object' && request.params.arguments !== null
@@ -251,7 +263,7 @@ export class McpEndpoint {
           : {};
       // A client disconnect aborts the HTTP signal; the SDK's per-request signal
       // also fires when the transport closes underneath the call.
-      return await TOOL_CATALOG.call(request.params.name, args, {
+      return await this.#tools.call(request.params.name, args, {
         ...caller.context,
         signal: AbortSignal.any([caller.context.signal, extra.signal]),
       });
@@ -285,7 +297,7 @@ export class McpEndpoint {
       ttlMs: CACHE_TTL_MS,
       cacheScope: 'public',
     }));
-    server.setRequestHandler(discoverSchema, () => discoverResult(catalog));
+    server.setRequestHandler(discoverSchema, () => discoverResult(catalog, this.#instructions));
     return server;
   }
 
@@ -305,11 +317,11 @@ export class McpEndpoint {
     try {
       switch (request.method) {
         case 'server/discover':
-          return jsonRpcResult(id, discoverResult(catalog));
+          return jsonRpcResult(id, discoverResult(catalog, this.#instructions));
         case 'tools/list':
           return jsonRpcResult(id, {
             resultType: 'complete',
-            tools: TOOL_CATALOG.tools,
+            tools: this.#tools.tools,
             ttlMs: CACHE_TTL_MS,
             cacheScope: 'private',
           });
@@ -319,11 +331,10 @@ export class McpEndpoint {
           if (typeof name !== 'string') {
             throw new McpError(ErrorCode.InvalidParams, 'tools/call requires a tool name');
           }
-          const result = await TOOL_CATALOG.call(
-            name,
-            typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {},
-            caller.context,
-          );
+          if (args !== undefined && (typeof args !== 'object' || args === null || Array.isArray(args))) {
+            throw new McpError(ErrorCode.InvalidParams, 'tools/call arguments must be an object');
+          }
+          const result = await this.#tools.call(name, (args ?? {}) as Record<string, unknown>, caller.context);
           return jsonRpcResult(id, { resultType: 'complete', ...result });
         }
         case 'resources/list':
@@ -419,7 +430,7 @@ function metaProtocolVersion(payload: object): string | null {
   return typeof version === 'string' ? version : null;
 }
 
-function discoverResult(catalog: SkillCatalog): Record<string, unknown> {
+function discoverResult(catalog: SkillCatalog, instructions: string): Record<string, unknown> {
   return {
     resultType: 'complete',
     supportedVersions: [MODERN_PROTOCOL_VERSION, LEGACY_PROTOCOL_VERSION],
@@ -429,7 +440,7 @@ function discoverResult(catalog: SkillCatalog): Record<string, unknown> {
       extensions: { [SKILL_EXTENSION]: { directoryRead: true } },
     },
     _meta: { 'io.modelcontextprotocol/serverInfo': { name: SERVER_NAME, version: SERVER_VERSION } },
-    instructions: instructions(),
+    instructions,
     ...(catalog.entries.length === 0 ? {} : { skills: catalog.entries.map((entry) => entry.uri) }),
     ttlMs: CACHE_TTL_MS,
     cacheScope: 'public',
