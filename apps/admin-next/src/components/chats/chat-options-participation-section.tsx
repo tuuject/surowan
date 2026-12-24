@@ -20,6 +20,7 @@ import {
   type WindowDraft,
   windowFromDraft,
 } from './chat-options-draft.ts';
+import { SectionError } from './chat-options-section-error.tsx';
 
 export function ParticipationSection({
   host,
@@ -243,11 +244,7 @@ export function ParticipationSection({
           </p>
         ) : null}
       </fieldset>
-      {error === undefined ? null : (
-        <p role="alert" className={css({ textStyle: 'body', color: 'error-text' })}>
-          {error}
-        </p>
-      )}
+      <SectionError message={error} />
     </PageSection>
   );
 }

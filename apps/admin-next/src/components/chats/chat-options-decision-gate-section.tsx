@@ -11,6 +11,7 @@ import { PageSection } from '@/components/sectioned-page';
 import type { DecisionGateValues } from '@/lib/api/decision-gate.ts';
 import { errorMessage } from '@/lib/errors';
 import type { DecisionGateDraft } from './chat-options-draft.ts';
+import { SectionError } from './chat-options-section-error.tsx';
 
 export function DecisionGateSection({
   draft,
@@ -156,11 +157,7 @@ export function DecisionGateSection({
           </>
         )}
       </fieldset>
-      {error === undefined ? null : (
-        <p role="alert" className={css({ textStyle: 'body', color: 'error-text' })}>
-          {error}
-        </p>
-      )}
+      <SectionError message={error} />
     </PageSection>
   );
 }

@@ -10,6 +10,7 @@ import type { McpServerView } from '@/lib/api/mcp-servers.ts';
 import { errorMessage } from '@/lib/errors';
 import type { McpDraft } from './chat-options-draft.ts';
 import { type BindingDraft, bindingChoices, reconcileBindingDrafts } from './mcp-binding-draft.ts';
+import { SectionError } from './chat-options-section-error.tsx';
 
 export function McpSection({
   servers,
@@ -169,11 +170,7 @@ export function McpSection({
           </div>
         ) : null}
       </fieldset>
-      {error === undefined ? null : (
-        <p role="alert" className={css({ textStyle: 'body', color: 'error-text' })}>
-          {error}
-        </p>
-      )}
+      <SectionError message={error} />
     </PageSection>
   );
 }

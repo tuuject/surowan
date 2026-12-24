@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { PageSection } from '@/components/sectioned-page';
 import type { ChatsView } from '@/lib/api/chats.ts';
 import type { ProactiveDraft } from './chat-options-draft.ts';
+import { SectionError } from './chat-options-section-error.tsx';
 
 export function ProactiveSection({
   view,
@@ -106,11 +107,7 @@ export function ProactiveSection({
           </div>
         ) : null}
       </fieldset>
-      {error === undefined ? null : (
-        <p role="alert" className={css({ textStyle: 'body', color: 'error-text' })}>
-          {error}
-        </p>
-      )}
+      <SectionError message={error} />
     </PageSection>
   );
 }

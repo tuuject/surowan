@@ -354,6 +354,9 @@ function ChatOptionsForm({
     return key === undefined ? undefined : t(`pages.chats.${key}`);
   };
   const disabled = save.isPending || recovery || reloading;
+  const topicInvalid = parsed.errors.basic === 'invalidTopicIds';
+  // A failed save keeps its message until it is dismissed, even with no draft left.
+  const nothingToDiscard = !hasEdits(edits) && !recovery && !save.isError;
 
   return (
     <>
@@ -394,7 +397,7 @@ function ChatOptionsForm({
               submitting={save.isPending}
               submitDisabled={parsed.changeCount === 0 || parsed.invalid || disabled}
               discardLabel={recovery || conflict ? t('common.reload') : t('pages.chats.options.discard')}
-              discardDisabled={save.isPending || reloading}
+              discardDisabled={save.isPending || reloading || nothingToDiscard}
               onDiscard={handleDiscard}
             />
           }
@@ -422,7 +425,8 @@ function ChatOptionsForm({
                 id={source.chat.id}
                 view={source.view}
                 draft={draft.basic}
-                error={errorOf('basic')}
+                topicError={topicInvalid ? errorOf('basic') : undefined}
+                error={topicInvalid ? undefined : errorOf('basic')}
                 disabled={disabled}
                 onChange={(patch) => applyEdit('basic', patch)}
               />

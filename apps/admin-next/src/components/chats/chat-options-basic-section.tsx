@@ -8,12 +8,14 @@ import type { ChatsView } from '@/lib/api/chats.ts';
 import type { ChatHost } from '@/lib/host.ts';
 import { ChatSettingsFields } from './chat-settings-fields.tsx';
 import type { BasicDraft } from './chat-options-draft.ts';
+import { SectionError } from './chat-options-section-error.tsx';
 
 export function BasicSection({
   host,
   id,
   view,
   draft,
+  topicError,
   error,
   disabled,
   onChange,
@@ -22,6 +24,8 @@ export function BasicSection({
   readonly id: string;
   readonly view: ChatsView;
   readonly draft: BasicDraft;
+  /** Shown on the topic field; `error` covers the model and thinking level together. */
+  readonly topicError: string | undefined;
   readonly error: string | undefined;
   readonly disabled: boolean;
   readonly onChange: (patch: Partial<BasicDraft>) => void;
@@ -46,7 +50,7 @@ export function BasicSection({
           <Input value={id} readOnly dir="ltr" />
         </Field>
         {host === 'discord' ? null : (
-          <Field label={t('pages.chats.topicIdsLabel')} help={t('pages.chats.topicIdsHint')}>
+          <Field label={t('pages.chats.topicIdsLabel')} help={t('pages.chats.topicIdsHint')} error={topicError}>
             <Input
               value={draft.topicIds}
               placeholder={t('pages.chats.allTopics')}
@@ -64,11 +68,7 @@ export function BasicSection({
           onChange={onChange}
         />
       </fieldset>
-      {error === undefined ? null : (
-        <p role="alert" className={css({ textStyle: 'body', color: 'error-text' })}>
-          {error}
-        </p>
-      )}
+      <SectionError message={error} />
     </PageSection>
   );
 }

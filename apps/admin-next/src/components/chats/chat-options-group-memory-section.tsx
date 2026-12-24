@@ -48,6 +48,7 @@ export function GroupMemorySection({
         </SettingRow>
         <Field
           label={t('pages.chats.groupMemoryIdle')}
+          error={error}
           help={
             <>
               <span className={css({ display: 'block' })}>{t('pages.chats.groupMemoryIdleHint')}</span>
@@ -102,11 +103,6 @@ export function GroupMemorySection({
           />
         </div>
       </fieldset>
-      {error === undefined ? null : (
-        <p role="alert" className={css({ textStyle: 'body', color: 'error-text' })}>
-          {error}
-        </p>
-      )}
     </PageSection>
   );
 }
