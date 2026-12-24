@@ -63,14 +63,28 @@ export const apiKeys: typeof apiKeysEn = {
 };
 
 export const oauthConsent: typeof oauthConsentEn = {
-  title: '授权应用',
-  description: '{{name}} 请求访问这个面板。',
-  allow: '允许',
-  deny: '拒绝',
+  request: '「<app/>」希望访问你的塑料碗面板',
+  requestBody: '你可以随时在「API 密钥」页撤销授权。',
+  thirdParty: '第三方应用',
   unverified: '应用名称由对方自行填写，请确认下面的地址属于你要连接的应用。',
   domain: '应用域名',
   redirect: '完成后返回',
-  mode: '权限',
-  invalidRequest: '这个授权请求无效，请回到应用重新连接。',
+  basicTitle: '基本权限',
+  extraTitle: '额外权限',
+  scopes: {
+    read: { label: '读取', description: '查看聊天消息、审计记录、配置与提示词。' },
+    write: {
+      label: '写入',
+      description: '修改配置、会话、提示词、备忘录、辞典、群聊记忆、警告与虚拟群聊输入，也能中止运行、重启服务。',
+    },
+    paid: {
+      label: '计费操作',
+      description: '执行重放、健康检查、辞典融合预览等会产生费用的操作。生图与虚拟群聊放行还需要「写入」。',
+    },
+  },
+  allow: '同意授权',
+  deny: '拒绝',
+  invalidTitle: '授权请求无效',
+  invalidMessage: '请回到应用重新连接。',
   signInHint: '登录后即可授权应用访问这个面板。',
 };

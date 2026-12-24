@@ -39,7 +39,7 @@ After the domain is set and the process restarts, Surowan is both the resource s
 
 - Protected-resource metadata: `GET /.well-known/oauth-protected-resource` and `GET /.well-known/oauth-protected-resource/mcp`. The minimal endpoint's `401` points to `GET /.well-known/oauth-protected-resource/mcp/minimal`. Both catalogs use the same panel grant.
 - Authorization-server metadata: `GET /.well-known/oauth-authorization-server`
-- Consent page: `GET /oauth/authorize` (the administrator signs in to the panel, then picks one of the same four modes as an API key)
+- Consent page: `GET /oauth/authorize`. The administrator signs in to the panel; read is always granted, and write and paid are two separate checkboxes, both ticked by default. Approving records one of the same four modes an API key takes.
 - Tokens: `POST /oauth/token` (authorization code + PKCE S256, plus refresh-token rotation)
 - Dynamic registration: `POST /oauth/register` (for clients that cannot use CIMD; the 200 newest registrations that were never approved are kept)
 - Revocation: `POST /oauth/revoke`

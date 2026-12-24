@@ -11,6 +11,7 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ComponentType, lazy, type ReactElement, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from '@/components/app-shell/AppShell';
+import { NotFound } from '@/components/status/NotFound';
 import { logout } from '@/lib/api/auth.ts';
 import type { SessionState } from '@/lib/api/core.ts';
 import { ApiError } from '@/lib/api/core.ts';
@@ -192,4 +193,6 @@ function RouteErrorFallback({ error }: ErrorComponentProps): ReactElement {
 export const Route = createRootRouteWithContext<RouterContext>()({
   component: AuthGate,
   errorComponent: RouteErrorFallback,
+  // An unknown URL falls through the shell's outlet, so the 404 keeps the panel chrome.
+  notFoundComponent: NotFound,
 });

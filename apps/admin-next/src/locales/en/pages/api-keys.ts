@@ -69,14 +69,30 @@ export const apiKeys = {
 };
 
 export const oauthConsent = {
-  title: 'Authorize app',
-  description: '{{name}} wants to access this panel.',
-  allow: 'Allow',
-  deny: 'Deny',
+  request: '“<app/>” wants to access your Surowan panel',
+  requestBody: 'You can revoke access at any time on the API keys page.',
+  thirdParty: 'Third-party app',
   unverified: 'The app chose this name itself. Check that the address below belongs to the app you are connecting.',
   domain: 'App domain',
   redirect: 'Returns to',
-  mode: 'Permission',
-  invalidRequest: 'This authorization request is invalid. Return to the app and connect again.',
+  basicTitle: 'Basic permissions',
+  extraTitle: 'Extra permissions',
+  scopes: {
+    read: { label: 'Read', description: 'View chat messages, audit records, configuration and prompts.' },
+    write: {
+      label: 'Write',
+      description:
+        'Change configuration, chats, prompts, memos, dictionary, group memory, warnings and Playground inputs. Can also stop runs and restart the service.',
+    },
+    paid: {
+      label: 'Billed operations',
+      description:
+        'Run operations that cost money, such as replay, health checks and dictionary merge preview. Image generation and Playground releases also need Write.',
+    },
+  },
+  allow: 'Authorize',
+  deny: 'Deny',
+  invalidTitle: 'Invalid authorization request',
+  invalidMessage: 'Return to the app and connect again.',
   signInHint: 'Sign in to authorize an app to access this panel.',
 };

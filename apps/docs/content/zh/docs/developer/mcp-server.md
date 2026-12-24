@@ -39,7 +39,7 @@ MCP OAuth 与 Passkey 共用同一道门槛：只有配置了 `admin.public_url`
 
 - 受保护资源元数据：`GET /.well-known/oauth-protected-resource` 与 `GET /.well-known/oauth-protected-resource/mcp`；精简版的 `401` 指向 `GET /.well-known/oauth-protected-resource/mcp/minimal`。两者共用同一面板的授权。
 - 授权服务器元数据：`GET /.well-known/oauth-authorization-server`
-- 授权页：`GET /oauth/authorize`（管理员先登录面板，再选择与 API key 相同的四种模式之一）
+- 授权页：`GET /oauth/authorize`。管理员先登录面板；读取权限始终授予，写入与计费是两个独立的复选框，默认都勾选。同意后按 API key 相同的四种模式之一记录授权。
 - 令牌：`POST /oauth/token`（授权码 + PKCE S256，以及刷新令牌轮换）
 - 动态注册：`POST /oauth/register`（给还不会 CIMD 的客户端；从未获批的登记只保留最新 200 条）
 - 撤销：`POST /oauth/revoke`
