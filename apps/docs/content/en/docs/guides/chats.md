@@ -26,16 +26,16 @@ Add a chat with *Add Chat* on the **Chats** page: a Telegram Chat ID and an opti
 
 Each row shows the chat, its agent model and its *Chat policy*. The policy lists the active hours, plus proactive replies, the entry gate, group memory and MCP tools when they are turned on or set for this chat alone. Values the chat takes from the global settings are marked *(inherited)*, and in the policy they are also lighter; values set for this chat are in full color, so chats that differ stand out. An entry gate the chat changes only in part is marked *(partly inherited)*. The arrow at the start of a row opens every setting with the value in effect. In a narrow window the same rows stack into a list, and *Show all settings* under each chat opens the rest. The search box above the list finds a chat by name or ID when you press Enter.
 
-*Edit* at the end of each row opens the chat's **Chat options** page: one form, one save bar, a section list on the left that marks the sections you changed or that need attention. Which sections appear depends on the chat:
+*Edit* at the end of each row opens the chat's options page, titled **Group options**, **Channel options** or **Chat options** depending on the chat: one form, one save bar, a section list on the left that marks the sections you changed or that need attention. Which sections appear depends on the chat:
 
-- **Basic settings**: the chat ID (read-only), topic IDs, the bot command language, the agent model and the thinking level.
+- **Basics**: the chat ID (read-only), topic IDs, the bot command language, the agent model and the thinking level.
 - **Active hours and keywords**: a group's active periods and trigger keywords.
 - **Proactive replies**: Telegram groups only.
 - **Entry gate**: Telegram groups only.
 - **Group memory**: groups only.
 - **MCP servers**: every chat, which binds outbound MCP servers to this chat and narrows the tools it may call.
 
-A private chat has only **Basic settings** and **MCP servers**. *More actions* keeps:
+A private chat has only **Basics** and **MCP servers**. *More actions* keeps:
 
 - **Open related pages**: jump to Prompts, Dictionary, Memories, Group memory, Messages, Tool sessions or Alarms with `?chat=<chat ID>`, which filters that list to this chat.
 - **Remove**: remove the chat and delete its data, see below.
@@ -44,7 +44,7 @@ The *Status* column tells you whether a change is live. *Active* means the saved
 
 ## Bot command language
 
-Open the **Basic settings** section of a chat's options page and choose **Bot command language**. The list also has *Default (Simplified Chinese)* for an unset value; the other choices are `ar`, `en-US`, `de`, `fr`, `es`, `ru`, `ko`, `ja`, `zh-CN`, `zh-HK` and `zh-TW`, each shown in its own name. The setting is the chat's optional `language` field; leaving it out keeps today's Simplified Chinese behaviour.
+Open the **Basics** section of a chat's options page and choose **Bot command language**. The list also has *Default (Simplified Chinese)* for an unset value; the other choices are `ar`, `en-US`, `de`, `fr`, `es`, `ru`, `ko`, `ja`, `zh-CN`, `zh-HK` and `zh-TW`, each shown in its own name. The setting is the chat's optional `language` field; leaving it out keeps today's Simplified Chinese behaviour.
 
 The language controls:
 

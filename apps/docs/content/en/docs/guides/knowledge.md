@@ -92,7 +92,7 @@ Open **Memories**:
 
 Group memory is off by default and enabled per Chat. Two ways to enable it, with the same effect:
 
-- On the **Chats** page, open the group-memory dialog of that row and tick **Enable group memory for this Chat**.
+- On the **Chats** page, choose *Edit* at the end of that row, tick **Enable group memory for this Chat** in the **Group memory** section of the options page, and save.
 - Add a `group_memory` object to the chat's entry in `telegram.chats[]`:
 
 ```jsonc
@@ -169,7 +169,7 @@ One row per Chat with group memory on, showing:
 
 Late-night conversation crosses midnight, so searching "what did we talk about last night" by calendar day splits it in two. A dated search can use a **30-hour clock** (off by default), borrowed from Japanese broadcasting, where a broadcast day runs until 06:00 the next morning.
 
-Set it in the group-memory dialog on the **Chats** page, or in the configuration:
+Set it in the **Group memory** section of the group's options page, or in the configuration:
 
 ```jsonc
 {
@@ -181,7 +181,7 @@ Set it in the group-memory dialog on the **Chats** page, or in the configuration
 }
 ```
 
-![The 30-hour clock setting in the group-memory dialog](__DOCS_BASE__/screenshots/knowledge/thirty-hour-clock.en.light.png)
+![The 30-hour clock setting in the Group memory section of the options page](__DOCS_BASE__/screenshots/knowledge/thirty-hour-clock.en.light.png)
 
 | Value | What a dated search returns |
 | --- | --- |
