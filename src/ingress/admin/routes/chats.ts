@@ -1,18 +1,33 @@
+import type { SearchProviderRule } from '../../../platform/web-search.ts';
+import { parseChatMcpBody, updateChatMcp } from '../chat/mcp.ts';
+import { parseParticipation, updateChatParticipation } from '../chat/participation.ts';
+import { parseChatPatchBody } from '../chat/patch.ts';
+import { parseChatDecisionGateBody, updateChatDecisionGate } from '../decision-gate/index.ts';
+import type { RuntimeConfiguration, RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { MemoBlobStore } from '../../../context/memo-pad/blobs.ts';
+import type { BucketScheduler } from '../../../orchestration/scheduler/index.ts';
+import type { ConfigController, ConfigEdit } from '../../../platform/config/write.ts';
+import type { SecretStore } from '../../../platform/secrets.ts';
+import type { BusinessStore } from '../../../store/store.ts';
+import type { HostKind } from '../../../platform/im-host/identity.ts';
+import {
+  CHAT_PATCH_BODY_MAX_BYTES,
+  PARTICIPATION_BODY_MAX_BYTES,
+  json,
+  readJsonObject,
+  requiredRevision,
+  revisionRequired,
+} from '../http.ts';
+import { AdminQueryError, DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../audit/shared.ts';
+import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
 import {
   abortInvocationsLeavingModel,
   invocationsLeavingModel,
   withChatModel,
 } from '../../../orchestration/model-switch.ts';
-import type { BucketScheduler } from '../../../orchestration/scheduler/index.ts';
-import type { ConfigController, ConfigEdit } from '../../../platform/config/write.ts';
-import type { HostKind } from '../../../platform/im-host/identity.ts';
-import type { RuntimeConfiguration, RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
-import type { SecretStore } from '../../../platform/secrets.ts';
-import type { SearchProviderRule } from '../../../platform/web-search.ts';
-import type { BusinessStore } from '../../../store/store.ts';
-import { AdminQueryError, DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../audit/shared.ts';
+import { modelInUseBody } from '../model-switch.ts';
 import { chatStillAuthorized, deleteChatData, runningInvocationIdsForChat } from '../chat/data.ts';
+import { listChats } from '../chat/list.ts';
 import {
   type ConfiguredChatId,
   createChat,
@@ -27,21 +42,6 @@ import {
   updateChatGroupMemory,
   updateChatProactiveReply,
 } from '../chat/index.ts';
-import { listChats } from '../chat/list.ts';
-import { parseChatMcpBody, updateChatMcp } from '../chat/mcp.ts';
-import { parseParticipation, updateChatParticipation } from '../chat/participation.ts';
-import { parseChatPatchBody } from '../chat/patch.ts';
-import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
-import { parseChatDecisionGateBody, updateChatDecisionGate } from '../decision-gate/index.ts';
-import {
-  CHAT_PATCH_BODY_MAX_BYTES,
-  json,
-  PARTICIPATION_BODY_MAX_BYTES,
-  readJsonObject,
-  requiredRevision,
-  revisionRequired,
-} from '../http.ts';
-import { modelInUseBody } from '../model-switch.ts';
 
 export interface ChatsAdminDeps {
   readonly store: BusinessStore;
