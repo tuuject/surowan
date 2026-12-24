@@ -1,4 +1,3 @@
-import { IconButton } from '@tuuject/koi-react/button';
 import { css, cx } from '@tuuject/koi-react/styled-system/css';
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,12 +9,14 @@ import {
   chatStatus,
   isGroupChat,
   type SettingsSide,
+  type SummarySource,
   shownSettings,
   shownSide,
-  type SummarySource,
 } from '@/components/chats/facts';
 import { EditIcon } from '@/components/icons';
+import { IconButtonLink } from '@/components/router-links';
 import type { ChatEntry, ChatSettingsView, ChatsView } from '@/lib/api/chats.ts';
+import { chatOptionsTitleKey } from '@/pages/chat-options';
 
 /**
  * The pieces of one allowlisted Chat that the wide table and the narrow list
@@ -26,12 +27,6 @@ import type { ChatEntry, ChatSettingsView, ChatsView } from '@/lib/api/chats.ts'
  */
 
 export interface ChatRowHandlers {
-  readonly onEdit: (chat: ChatEntry) => void;
-  readonly onSchedule: (chat: ChatEntry) => void;
-  readonly onProactive: (chat: ChatEntry) => void;
-  readonly onDecisionGate: (chat: ChatEntry) => void;
-  readonly onGroupMemory: (chat: ChatEntry) => void;
-  readonly onMcp: (chat: ChatEntry) => void;
   readonly onRemove: (chat: ChatEntry) => void;
 }
 
@@ -380,21 +375,19 @@ export function ChatActions({
   }
   const actions = (
     <>
-      <IconButton
+      {/* A real link: a modified click opens the options in a new tab, as any row link would. */}
+      <IconButtonLink
+        to="/chats/$chatId"
+        params={{ chatId: row.id }}
+        search={{ host: row.host_kind === 'telegram' ? '' : row.host_kind }}
         variant="ghost"
         color="secondary"
-        onClick={() => handlers.onEdit(row)}
-        label={t('common.edit')}
+        label={t(`pages.chats.options.title.${chatOptionsTitleKey(row)}`)}
         icon={<EditIcon />}
         data-testid="chat-edit"
       />
       <ChatRowMenu
         row={row}
-        onSchedule={handlers.onSchedule}
-        onProactive={handlers.onProactive}
-        onDecisionGate={handlers.onDecisionGate}
-        onGroupMemory={handlers.onGroupMemory}
-        onMcp={handlers.onMcp}
         onRemove={handlers.onRemove}
         // The allowlist never goes empty: the last saved Chat cannot be removed.
         removeDisabled={view.items.filter((item) => item.saved !== null).length <= 1}

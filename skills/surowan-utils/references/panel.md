@@ -46,7 +46,7 @@ surowan-utils room list --json
 
 1. **目标**：哪个 Chat / Provider / 模型 / Prompt scope / 词条 / 房间，用精确 ID 或 alias 表示。
 2. **字段与值**：`harness update --set-json values.history_messages=40` 这种确切形状，而不是“调大一点”。可选字段用 `null` 表示删除该字段（回到默认），不是“设成空”。
-3. **影响范围**：是否热应用（大多数配置写入立即生效）、是否进入待重启列表、是否影响运行中的 Invocation（Prompt 写入只影响下一次 Invocation，`prompt cancel-running` 才会中断当前的；`chat group-memory` 会中止该 Chat 的运行并重建 Context；`mcp-server update` 与 `chat mcp` 的收窄改动会停掉受影响 Chat 的运行、重建 Context 并自动续跑一次，纯新增/加宽不打断；`chat delete` 会删除全部存储数据；`model set` 与改模型的 `chat update` 在还有会话用旧模型时返回 409 `model_in_use`，只有用户同意终止这些会话后才加 `--set-json abort_running=true` 重试——终止后它们正在处理的消息不再回复）。
+3. **影响范围**：是否热应用（大多数配置写入立即生效）、是否进入待重启列表、是否影响运行中的 Invocation（Prompt 写入只影响下一次 Invocation，`prompt cancel-running` 才会中断当前的；`chat group-memory` 会中止该 Chat 的运行并重建 Context；`mcp-server update` 与 `chat mcp` 的收窄改动会停掉受影响 Chat 的运行、重建 Context 并自动续跑一次，纯新增/加宽不打断；`chat delete` 会删除全部存储数据；`chat patch` 把多个部分合成一次写入，任一部分不合法、版本冲突或 `model_in_use` 被拒时文件不动，写进去了但没应用成功时返回 `file_written: true`；`model set` 与改模型的 `chat update` / `chat patch` 在还有会话用旧模型时返回 409 `model_in_use`，只有用户同意终止这些会话后才加 `--set-json abort_running=true` 重试——终止后它们正在处理的消息不再回复）。
 4. **可撤销性**：删除类操作不可撤销；Prompt 写入会追加版本，可用 `prompt versions` + `prompt restore` 回退。
 
 推荐的核对顺序：
@@ -86,6 +86,8 @@ surowan-utils discord trigger-keywords --set-json 'trigger_keywords=["surowan"]'
 surowan-utils chat list --host discord --json
 surowan-utils chat participation 1122334455667788990 --host discord --set-json at_only=true --dry-run --json
 surowan-utils chat participation -1001234567890 --set-json 'trigger_keywords=["值班"]' --dry-run --json
+# 一次写入多个部分：settings / participation / proactive_reply / decision_gate / group_memory / mcp，顶层 abort_running 只在同时带 settings 时有意义
+surowan-utils chat patch -1001234567890 --set-json 'settings={"topic_ids":null,"provider":null,"model":null,"thinking_level":"high"}' --set-json 'group_memory={"enabled":true,"idle_minutes":45}' --dry-run --json
 
 # Prompt 编辑：--file 读原始 Markdown，- 表示 stdin；可同时写 note
 surowan-utils prompt save global --file prompt.md --set note='更简短' --json

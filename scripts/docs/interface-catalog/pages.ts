@@ -115,6 +115,7 @@ const PAGE_TABLE = [
           'chat list',
           'chat create',
           'chat update',
+          'chat patch',
           'chat delete',
           'chat participation',
           'chat decision-gate',

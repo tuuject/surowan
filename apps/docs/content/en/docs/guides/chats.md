@@ -26,9 +26,17 @@ Add a chat with *Add Chat* on the **Chats** page: a Telegram Chat ID and an opti
 
 Each row shows the chat, its agent model and its *Chat policy*. The policy lists the active hours, plus proactive replies, the entry gate, group memory and MCP tools when they are turned on or set for this chat alone. Values the chat takes from the global settings are marked *(inherited)*, and in the policy they are also lighter; values set for this chat are in full color, so chats that differ stand out. An entry gate the chat changes only in part is marked *(partly inherited)*. The arrow at the start of a row opens every setting with the value in effect. In a narrow window the same rows stack into a list, and *Show all settings* under each chat opens the rest. The search box above the list finds a chat by name or ID when you press Enter.
 
-*Edit* sits next to *More actions* at the end of each row. The menu groups the other editors by purpose:
+*Edit* at the end of each row opens the chat's **Chat options** page: one form, one save bar, a section list on the left that marks the sections you changed or that need attention. Which sections appear depends on the chat:
 
-- **Chat settings**: *Edit active hours and keywords*, *Edit proactive reply chance*, *Edit entry gate* and *Edit group memory* for groups, then *Edit MCP servers* for every chat, which binds outbound MCP servers to this chat and narrows the tools it may call.
+- **Basic settings**: the chat ID (read-only), topic IDs, the bot command language, the agent model and the thinking level.
+- **Active hours and keywords**: a group's active periods and trigger keywords.
+- **Proactive replies**: Telegram groups only.
+- **Entry gate**: Telegram groups only.
+- **Group memory**: groups only.
+- **MCP servers**: every chat, which binds outbound MCP servers to this chat and narrows the tools it may call.
+
+A private chat has only **Basic settings** and **MCP servers**. *More actions* keeps:
+
 - **Open related pages**: jump to Prompts, Dictionary, Memories, Group memory, Messages, Tool sessions or Alarms with `?chat=<chat ID>`, which filters that list to this chat.
 - **Remove**: remove the chat and delete its data, see below.
 
@@ -36,7 +44,7 @@ The *Status* column tells you whether a change is live. *Active* means the saved
 
 ## Bot command language
 
-Open a chat's edit dialog and choose **Bot command language**. The list also has *Default (Simplified Chinese)* for an unset value; the other choices are `ar`, `en-US`, `de`, `fr`, `es`, `ru`, `ko`, `ja`, `zh-CN`, `zh-HK` and `zh-TW`, each shown in its own name. The setting is the chat's optional `language` field; leaving it out keeps today's Simplified Chinese behaviour.
+Open the **Basic settings** section of a chat's options page and choose **Bot command language**. The list also has *Default (Simplified Chinese)* for an unset value; the other choices are `ar`, `en-US`, `de`, `fr`, `es`, `ru`, `ko`, `ja`, `zh-CN`, `zh-HK` and `zh-TW`, each shown in its own name. The setting is the chat's optional `language` field; leaving it out keeps today's Simplified Chinese behaviour.
 
 The language controls:
 
@@ -136,9 +144,9 @@ The schedule gate is turned on only by `active_windows` (including an empty `[]`
 
 Under the schedule gate, only four kinds of message open or refresh the window outside the schedule: `/ask`, a direct mention, a reply to one of the bot's own messages, and a trigger keyword. No attention window is opened during active hours, so the schedule ends exactly on time instead of lingering for one more window.
 
-*Edit active hours and keywords* in the panel offers four modes: *No schedule restriction* (drop this chat's periods), *Custom periods* (per weekday and time), *No active periods* (ordinary messages never wake the bot; mentions, replies and keywords do), and *Only /ask*. The same dialog edits this Chat's trigger keywords: press Enter or Add to append one, each chip can be removed, leading and trailing whitespace is trimmed, and empty entries or case-insensitive duplicates are ignored. Inherited global keywords are listed below read-only, with a hint to edit them in the *Trigger keywords* panel on the **Telegram** or **Discord** page. Choosing *Only /ask* (Discord's *Only @mentions*) hides the keyword editor and keeps existing keywords unchanged on save. The dialog also tells you which attention window is kept.
+The **Active hours and keywords** section of the Chat options page offers four modes: *No schedule restriction* (drop this chat's periods), *Custom periods* (per weekday and time), *No active periods* (ordinary messages never wake the bot; mentions, replies and keywords do), and *Only /ask*. The same section edits this Chat's trigger keywords: press Enter or Add to append one, each chip can be removed, leading and trailing whitespace is trimmed, and empty entries or case-insensitive duplicates are ignored. Inherited global keywords are listed below read-only, with a hint to edit them in the *Trigger keywords* panel on the **Telegram** or **Discord** page. Choosing *Only /ask* (Discord's *Only @mentions*) hides the keyword editor and keeps existing keywords unchanged on save. The section also tells you which attention window is kept.
 
-![A chat's active-hours-and-keywords dialog including the "Only /ask" option](__DOCS_BASE__/screenshots/chats/active-hours-ask-only.en.light.png)
+![The active-hours-and-keywords section of a chat's options page including the "Only /ask" option](__DOCS_BASE__/screenshots/chats/active-hours-ask-only.en.light.png)
 
 ## `/ask`-only mode
 
@@ -174,11 +182,11 @@ Proactive replies are a per-chat probability gate in front of ordinary group mes
 
 Only ordinary group messages are sampled; mentions, replies, keywords, `/ask` and commands are exempt. Counters are per chat, shared by its Forum Topics, and survive restarts. Private chats cannot configure proactive replies — `check-config` rejects it. The formula and how to verify it are in [Tune behaviour and cost](tuning.md).
 
-![A chat's proactive reply chance dialog](__DOCS_BASE__/screenshots/chats/proactive-reply.en.light.png)
+![The proactive replies section of a chat's options page](__DOCS_BASE__/screenshots/chats/proactive-reply.en.light.png)
 
 ## Entry gate override per chat
 
-The entry gate reads the global `telegram.decision_gate` by default. For a different judgement in one chat, open *More actions* → *Edit entry gate* and enable *Set … for this Chat* on the fields you want:
+The entry gate reads the global `telegram.decision_gate` by default. For a different judgement in one chat, open the **Entry gate** section of the Chat options page and enable *Set … for this Chat* on the fields you want:
 
 - Six fields can be overridden: enabled, mode, threshold, history messages, pending messages and the question text.
 - Turning a switch off means "inherit the global value", and saving removes that field from the configuration; turning all six off and saving removes the whole override object.
@@ -187,11 +195,11 @@ The entry gate reads the global `telegram.decision_gate` by default. For a diffe
 
 Saving applies immediately. The global section must already carry `api_key`, otherwise turning *enabled* on for the chat is rejected by `check-config`. Field meanings and the observe-then-enforce order are in [Tune behaviour and cost](tuning.md).
 
-![A chat's entry gate override dialog with per-field switches](__DOCS_BASE__/screenshots/chats/entry-gate-override.en.light.png)
+![The entry gate section of a chat's options page with per-field switches](__DOCS_BASE__/screenshots/chats/entry-gate-override.en.light.png)
 
 ## MCP bindings and tool narrowing
 
-By default every chat reaches every configured outbound MCP server, using the server's own settings. To narrow it, open *MCP servers* and pick:
+By default every chat reaches every configured outbound MCP server, using the server's own settings. To narrow it, open the **MCP servers** section and pick:
 
 - **Inherit every server**: no binding is written; behaves exactly like an unconfigured chat.
 - **No MCP tools**: an empty binding; this chat can call nothing.
@@ -201,7 +209,7 @@ A binding can only narrow. The selected tools must be tools the server already e
 
 Bindings apply as soon as you save: narrowing stops the affected runs and resumes them, while adding a server or widening a tool list does not interrupt anything. Server-side fields, `exposure` and `skills` are documented in [External MCP settings](../configuration/mcp.md).
 
-![A chat's MCP server binding dialog with explicit bindings and narrowed tools](__DOCS_BASE__/screenshots/chats/mcp-binding.en.light.png)
+![The MCP servers section of a chat's options page with explicit bindings and narrowed tools](__DOCS_BASE__/screenshots/chats/mcp-binding.en.light.png)
 
 ## Quick links
 

@@ -130,6 +130,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 | 工具 | 方法 / 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
 | `surowan_decision_gate_show` / `_update` / `_decisions` | `GET`/`PUT /api/decision-gate`、`GET /api/decision-gate/decisions` | 读 / 写 | Decisions 入场闸门的全局设置与影子决策记录 |
+| `surowan_chat_patch` | `PATCH /api/chats/:id` | 写 | 一次写入单个 Chat 的多个部分 |
 | `surowan_chat_decision_gate` | `PUT /api/chats/:id/decision-gate` | 写 | 单个 Chat 的闸门覆盖 |
 | `surowan_recurring_alarm_list` / `_targets` / `_preview` | `GET /api/recurring-alarms`、`/targets`、`POST /preview` | 读 | 循环闹钟与未来触发预览 |
 | `surowan_recurring_alarm_create` / `_update` / `_run` | `POST /api/recurring-alarms`、`PUT`/`POST /:id/run` | `write+paid` + `confirm` | 保存后会在无人值守时绕过日预算调用模型 |

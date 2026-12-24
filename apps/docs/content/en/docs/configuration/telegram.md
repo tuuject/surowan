@@ -84,7 +84,7 @@ When the panel or API adds keywords (or another non-gating field) to an original
 
 Inheritance: a chat that writes `active_windows` replaces the global list wholesale, `trigger_keywords` are appended to the global list, and the window length overrides the global one. Private chats are unaffected; configuring `participation` on a positive Chat ID is rejected by `check-config`.
 
-Panel: the **Trigger keywords** section on the **Telegram** page (the **Discord** page has its own) edits the global `participation.trigger_keywords`, showing saved and running values, applying hot, and saving with the rest of the page; **Chats** → *More actions* → *Edit active hours and keywords* edits this Chat's keywords and lists inherited global keywords read-only. In *Only /ask* mode (Discord's *Only @mentions*) the keyword editor is hidden and saving keeps existing keywords unchanged.
+Panel: the **Trigger keywords** section on the **Telegram** page (the **Discord** page has its own) edits the global `participation.trigger_keywords`, showing saved and running values, applying hot, and saving with the rest of the page; The **Active hours and keywords** section of the Chat options page edits this Chat's keywords and lists inherited global keywords read-only. In *Only /ask* mode (Discord's *Only @mentions*) the keyword editor is hidden and saving keeps existing keywords unchanged.
 
 ## Proactive replies
 

@@ -100,6 +100,7 @@ Refusals worth handling: `409 prompt_conflict` (someone else saved first), `400 
 | --- | --- |
 | `POST /api/chats` | `{id, topic_ids, provider, model, thinking_level}` |
 | `PUT /api/chats/:id` | same fields plus `abort_running?` |
+| `PATCH /api/chats/:id` | `{settings?, participation?, proactive_reply?, decision_gate?, group_memory?, mcp?, abort_running?}` — every key optional, at least one |
 | `DELETE /api/chats/:id` | — |
 | `PUT /api/chats/:id/participation` | `{active_windows?, trigger_keywords?, ask_only?}` (`at_only?` on Discord) |
 | `PUT /api/chats/:id/decision-gate` | the six gate behavior fields |
@@ -119,6 +120,7 @@ Details that the field names do not show:
 - `proactive-reply` with `mode: "custom"` requires all three numbers: `base_probability` and `increment` in 0–1, `hard_pity` an integer of at least 1.
 - `mcp` with `mode: "explicit"` needs at least one binding and at most 64. The whole candidate file is validated, so an unknown alias or a tool the server does not expose is answered here with the configuration's own rule instead of by a failed apply.
 - `group-memory` takes `enabled`, an optional `idle_minutes` (1–1440, `null` removes) and an optional `thirty_hour_clock` of `off`, `non_overlapping` or `overlapping`.
+- `PATCH /api/chats/:id` writes several parts in one revision-checked write: each key is the body of its single-part route (`settings` is the `PUT` body without `abort_running`), the parts are validated together before anything is written, and one apply runs for the whole request. A part that is invalid, a revision conflict or a `model_in_use` refusal leaves the file untouched; a write that lands but fails to apply answers `file_written: true` so the panel can re-read it.
 
 ## Entry gate (Decisions)
 

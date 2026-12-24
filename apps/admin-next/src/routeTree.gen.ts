@@ -44,6 +44,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StickersRouteImport } from './routes/stickers'
 import { Route as TelegramRouteImport } from './routes/telegram'
 import { Route as WarningsRouteImport } from './routes/warnings'
+import { Route as ChatsChatIdRouteImport } from './routes/chats_.$chatId'
 import { Route as ContextsConversationIdRouteImport } from './routes/contexts_.$conversationId'
 import { Route as ImageGenerationsGenerationIdRouteImport } from './routes/image-generations_.$generationId'
 import { Route as InvocationsInvocationIdRouteImport } from './routes/invocations_.$invocationId'
@@ -225,6 +226,11 @@ const WarningsRoute = WarningsRouteImport.update({
   path: '/warnings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChatsChatIdRoute = ChatsChatIdRouteImport.update({
+  id: '/chats_/$chatId',
+  path: '/chats/$chatId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContextsConversationIdRoute = ContextsConversationIdRouteImport.update({
   id: '/contexts_/$conversationId',
   path: '/contexts/$conversationId',
@@ -288,6 +294,7 @@ export interface FileRoutesByFullPath {
   '/stickers': typeof StickersRoute
   '/telegram': typeof TelegramRoute
   '/warnings': typeof WarningsRoute
+  '/chats/$chatId': typeof ChatsChatIdRoute
   '/contexts/$conversationId': typeof ContextsConversationIdRoute
   '/image-generations/$generationId': typeof ImageGenerationsGenerationIdRoute
   '/invocations/$invocationId': typeof InvocationsInvocationIdRoute
@@ -330,6 +337,7 @@ export interface FileRoutesByTo {
   '/stickers': typeof StickersRoute
   '/telegram': typeof TelegramRoute
   '/warnings': typeof WarningsRoute
+  '/chats/$chatId': typeof ChatsChatIdRoute
   '/contexts/$conversationId': typeof ContextsConversationIdRoute
   '/image-generations/$generationId': typeof ImageGenerationsGenerationIdRoute
   '/invocations/$invocationId': typeof InvocationsInvocationIdRoute
@@ -373,6 +381,7 @@ export interface FileRoutesById {
   '/stickers': typeof StickersRoute
   '/telegram': typeof TelegramRoute
   '/warnings': typeof WarningsRoute
+  '/chats_/$chatId': typeof ChatsChatIdRoute
   '/contexts_/$conversationId': typeof ContextsConversationIdRoute
   '/image-generations_/$generationId': typeof ImageGenerationsGenerationIdRoute
   '/invocations_/$invocationId': typeof InvocationsInvocationIdRoute
@@ -417,6 +426,7 @@ export interface FileRouteTypes {
     | '/stickers'
     | '/telegram'
     | '/warnings'
+    | '/chats/$chatId'
     | '/contexts/$conversationId'
     | '/image-generations/$generationId'
     | '/invocations/$invocationId'
@@ -459,6 +469,7 @@ export interface FileRouteTypes {
     | '/stickers'
     | '/telegram'
     | '/warnings'
+    | '/chats/$chatId'
     | '/contexts/$conversationId'
     | '/image-generations/$generationId'
     | '/invocations/$invocationId'
@@ -501,6 +512,7 @@ export interface FileRouteTypes {
     | '/stickers'
     | '/telegram'
     | '/warnings'
+    | '/chats_/$chatId'
     | '/contexts_/$conversationId'
     | '/image-generations_/$generationId'
     | '/invocations_/$invocationId'
@@ -544,6 +556,7 @@ export interface RootRouteChildren {
   StickersRoute: typeof StickersRoute
   TelegramRoute: typeof TelegramRoute
   WarningsRoute: typeof WarningsRoute
+  ChatsChatIdRoute: typeof ChatsChatIdRoute
   ContextsConversationIdRoute: typeof ContextsConversationIdRoute
   ImageGenerationsGenerationIdRoute: typeof ImageGenerationsGenerationIdRoute
   InvocationsInvocationIdRoute: typeof InvocationsInvocationIdRoute
@@ -798,6 +811,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WarningsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/chats_/$chatId': {
+      id: '/chats_/$chatId'
+      path: '/chats/$chatId'
+      fullPath: '/chats/$chatId'
+      preLoaderRoute: typeof ChatsChatIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/contexts_/$conversationId': {
       id: '/contexts_/$conversationId'
       path: '/contexts/$conversationId'
@@ -872,6 +892,7 @@ const rootRouteChildren: RootRouteChildren = {
   StickersRoute: StickersRoute,
   TelegramRoute: TelegramRoute,
   WarningsRoute: WarningsRoute,
+  ChatsChatIdRoute: ChatsChatIdRoute,
   ContextsConversationIdRoute: ContextsConversationIdRoute,
   ImageGenerationsGenerationIdRoute: ImageGenerationsGenerationIdRoute,
   InvocationsInvocationIdRoute: InvocationsInvocationIdRoute,

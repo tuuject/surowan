@@ -36,6 +36,17 @@ export const CHAT_SPECS: readonly EndpointSpec[] = [
       'Update the topics, language, model override and thinking level of one Chat; omitting language preserves the current language override and language null restores the default; a model change refused with model_in_use needs abort_running: true to stop the runs still on the old model',
   },
   {
+    command: 'chat patch',
+    method: 'PATCH',
+    path: 'chats/:id',
+    positional: [{ name: 'id', kind: 'decimal' }],
+    params: ['host'],
+    body: true,
+    revision: 'config',
+    summary:
+      'Update several parts of one Chat in a single write: settings, participation, proactive_reply, decision_gate, group_memory and mcp; a top-level abort_running stops the runs still on the replaced model',
+  },
+  {
     command: 'chat delete',
     method: 'DELETE',
     path: 'chats/:id',

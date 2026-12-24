@@ -1,25 +1,18 @@
-import type { SearchProviderRule } from '../../../platform/web-search.ts';
-import { parseChatMcpBody, updateChatMcp } from '../chat/mcp.ts';
-import { parseParticipation, updateChatParticipation } from '../chat/participation.ts';
-import { parseChatDecisionGateBody, updateChatDecisionGate } from '../decision-gate/index.ts';
-import type { RuntimeConfiguration, RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { MemoBlobStore } from '../../../context/memo-pad/blobs.ts';
-import type { BucketScheduler } from '../../../orchestration/scheduler/index.ts';
-import type { ConfigController, ConfigEdit } from '../../../platform/config/write.ts';
-import type { SecretStore } from '../../../platform/secrets.ts';
-import type { BusinessStore } from '../../../store/store.ts';
-import type { HostKind } from '../../../platform/im-host/identity.ts';
-import { PARTICIPATION_BODY_MAX_BYTES, json, readJsonObject, requiredRevision, revisionRequired } from '../http.ts';
-import { AdminQueryError, DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../audit/shared.ts';
-import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
 import {
   abortInvocationsLeavingModel,
   invocationsLeavingModel,
   withChatModel,
 } from '../../../orchestration/model-switch.ts';
-import { modelInUseBody } from '../model-switch.ts';
+import type { BucketScheduler } from '../../../orchestration/scheduler/index.ts';
+import type { ConfigController, ConfigEdit } from '../../../platform/config/write.ts';
+import type { HostKind } from '../../../platform/im-host/identity.ts';
+import type { RuntimeConfiguration, RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
+import type { SecretStore } from '../../../platform/secrets.ts';
+import type { SearchProviderRule } from '../../../platform/web-search.ts';
+import type { BusinessStore } from '../../../store/store.ts';
+import { AdminQueryError, DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../audit/shared.ts';
 import { chatStillAuthorized, deleteChatData, runningInvocationIdsForChat } from '../chat/data.ts';
-import { listChats } from '../chat/list.ts';
 import {
   type ConfiguredChatId,
   createChat,
@@ -34,6 +27,21 @@ import {
   updateChatGroupMemory,
   updateChatProactiveReply,
 } from '../chat/index.ts';
+import { listChats } from '../chat/list.ts';
+import { parseChatMcpBody, updateChatMcp } from '../chat/mcp.ts';
+import { parseParticipation, updateChatParticipation } from '../chat/participation.ts';
+import { parseChatPatchBody } from '../chat/patch.ts';
+import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
+import { parseChatDecisionGateBody, updateChatDecisionGate } from '../decision-gate/index.ts';
+import {
+  CHAT_PATCH_BODY_MAX_BYTES,
+  json,
+  PARTICIPATION_BODY_MAX_BYTES,
+  readJsonObject,
+  requiredRevision,
+  revisionRequired,
+} from '../http.ts';
+import { modelInUseBody } from '../model-switch.ts';
 
 export interface ChatsAdminDeps {
   readonly store: BusinessStore;
@@ -83,6 +91,7 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
     if (
       !(
         (request.method === 'POST' && segments.length === 1) ||
+        (request.method === 'PATCH' && segments.length === 2) ||
         ((request.method === 'PUT' || request.method === 'DELETE') && segments.length === 2) ||
         (request.method === 'PUT' && segments.length === 3 && segments[2] === 'participation') ||
         (request.method === 'PUT' && segments.length === 3 && segments[2] === 'decision-gate') ||
@@ -112,6 +121,62 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
     let switchedFrom: { readonly before: RuntimeConfiguration; readonly chatId: ConfiguredChatId } | undefined;
     if (request.method === 'POST') {
       edits = createChat(loaded.fileConfig, host, parseCreateChat(await readJsonObject(request), host));
+    } else if (request.method === 'PATCH') {
+      // The combined write: parse every part first, then collect all edits, so a
+      // part that is invalid, a revision conflict or a `model_in_use` refusal
+      // leaves the file untouched. Each part reuses the single-route parser.
+      const patch = parseChatPatchBody(await readJsonObject(request, CHAT_PATCH_BODY_MAX_BYTES), host);
+      const id = parseConfiguredChatId(host, segments[1] ?? '');
+      const collected: ConfigEdit[] = [];
+      if (patch.settings !== undefined) {
+        collected.push(...updateChat(loaded.fileConfig, host, id, patch.settings));
+        const before = configStore.current();
+        // The write applies the whole file, so a pending edit to the global
+        // model already decides what inheriting this Chat runs on. Resolve the
+        // candidate that will be published, not the active configuration.
+        const using = invocationsLeavingModel(
+          store.orm,
+          before.config,
+          withChatModel(loaded.config, id, patch.settings.provider, patch.settings.model),
+          scheduler,
+          { configuredChatId: id },
+        );
+        if (using.length > 0 && patch.abort_running !== true) {
+          return json(modelInUseBody(using.length), 409);
+        }
+        if (patch.abort_running === true) {
+          switchedFrom = { before, chatId: id };
+        }
+      }
+      if (patch.participation !== undefined) {
+        collected.push(...updateChatParticipation(loaded.fileConfig, host, id, patch.participation));
+      }
+      if (patch.decision_gate !== undefined) {
+        telegramOnly(host, 'The entry gate');
+        collected.push(
+          ...updateChatDecisionGate(loaded.fileConfig, parseChatId(segments[1] ?? ''), patch.decision_gate),
+        );
+      }
+      if (patch.proactive_reply !== undefined) {
+        telegramOnly(host, 'Proactive replies');
+        collected.push(
+          ...updateChatProactiveReply(loaded.fileConfig, parseChatId(segments[1] ?? ''), patch.proactive_reply),
+        );
+      }
+      if (patch.group_memory !== undefined) {
+        collected.push(
+          ...updateChatGroupMemory(
+            loaded.fileConfig,
+            host,
+            parseHostChatIdOr(host, segments[1] ?? '', 'chat_id', (value) => BigInt(parseChatId(value))),
+            patch.group_memory,
+          ),
+        );
+      }
+      if (patch.mcp !== undefined) {
+        collected.push(...updateChatMcp(loaded.fileConfig, host, id, patch.mcp, deps.searchProviders));
+      }
+      edits = collected;
     } else if (request.method === 'PUT' && segments[2] === 'group-memory') {
       // The id has to be a chat id of the host `?host=` names. A Telegram client keeps the grammar
       // and the messages it always had; a Snowflake is read as one, exactly.
@@ -187,7 +252,12 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
         ? `config.jsonc was updated but not applied: ${result.message}`
         : result.message;
       return json(
-        { error: result.code, message, aborted_invocations: aborted },
+        {
+          error: result.code,
+          message,
+          aborted_invocations: aborted,
+          ...(result.fileWritten ? { file_written: true } : {}),
+        },
         CONFIG_WRITE_STATUS[result.code] ?? 409,
       );
     }
@@ -245,7 +315,8 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
    * escape both the refusal and the stop.
    */
   const chats = async (request: Request, segments: readonly string[]): Promise<Response> => {
-    const modelWrite = request.method === 'PUT' && segments.length === 2;
+    const modelWrite =
+      (request.method === 'PUT' && segments.length === 2) || (request.method === 'PATCH' && segments.length === 2);
     const releaseLaunches = modelWrite ? scheduler?.fenceLaunches() : undefined;
     try {
       return await writeChats(request, segments);
