@@ -30,6 +30,30 @@ describe('surowan-utils panel spec table', () => {
     }
   }, 60_000);
 
+  it('forwards the image generation filters under their query names', async () => {
+    const fixture = await panelFixture();
+    try {
+      await loginPanel(fixture);
+      const flags = ['--view', 'summary', '--status', 'failed', '--source', 'agent', '--model-id', 'm', '--q', 'cat'];
+      const range = ['--input-asset-id', 'a', '--from', '2026-12-01T00:00Z', '--to', '2026-12-02T00:00Z'];
+      const dry = await runCli(['image', 'generation', 'list', ...flags, ...range, '--dry-run', '--json'], fixture);
+      expect(dry.code, dry.stderr).toBe(0);
+      const url = new URL((JSON.parse(dry.stdout) as { path: string }).path, 'http://admin.test');
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        view: 'summary',
+        status: 'failed',
+        source: 'agent',
+        model_id: 'm',
+        q: 'cat',
+        input_asset_id: 'a',
+        from: '2026-12-01T00:00Z',
+        to: '2026-12-02T00:00Z',
+      });
+    } finally {
+      await fixture.close();
+    }
+  }, 60_000);
+
   it('forwards --range, --timezone and --role to the cost routes', async () => {
     const fixture = await panelFixture();
     try {

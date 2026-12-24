@@ -20,6 +20,8 @@ export const KEYWORDS_LINE_MAX = 500;
 const keywordsSchema = z.string().max(KEYWORDS_LINE_MAX);
 export const MAX_PROMPT_LENGTH = 32_000;
 export const AGENT_PROMPT_PREVIEW_LENGTH = 600;
+/** How much of the authored prompt a `GenerationSummary` carries. */
+export const SUMMARY_PROMPT_PREVIEW_LENGTH = 200;
 export const promptBodySchema = z
   .string()
   .min(1)
@@ -303,7 +305,8 @@ export type GenerationSnapshot = {
   configVersion: string;
   requestSemantics: { adapterVersion: 1 | 2 | 3; calls: number; imagesPerCall: 1; appendedInstructions: string[] };
 };
-export type GenerationStatus = 'queued' | 'running' | 'succeeded' | 'partial' | 'failed' | 'interrupted';
+export const generationStatuses = ['queued', 'running', 'succeeded', 'partial', 'failed', 'interrupted'] as const;
+export type GenerationStatus = (typeof generationStatuses)[number];
 export type AttemptStatus = 'running' | 'succeeded' | 'failed' | 'interrupted';
 export type SafeError = { code: string; message: string; stage?: 'input' | 'provider' | 'storage' | 'interrupted' };
 export type GenerationAttempt = {
@@ -332,6 +335,33 @@ export type Generation = {
   outputs: ImageAsset[];
   error: SafeError | null;
   round: number;
+};
+/** One generation without its snapshot, attempts and output metadata, for browsing a long history. */
+export type GenerationSummary = {
+  id: string;
+  status: GenerationStatus;
+  source: GenerationSource;
+  createdAt: string;
+  modelId: string;
+  /** The first `SUMMARY_PROMPT_PREVIEW_LENGTH` characters of the authored prompt. */
+  authoredPrompt: string;
+  authoredPromptTruncated: boolean;
+  /** Inline and explicit input images in order, named as they were at submission. */
+  inputAssets: { id: string; name: string }[];
+  outputAssetIds: string[];
+};
+/** Every present filter must match. */
+export type GenerationListQuery = ListQuery & {
+  status?: GenerationStatus | undefined;
+  source?: GenerationSource | undefined;
+  /** Exact id of the configured model. */
+  modelId?: string | undefined;
+  /** Generations that took this image as input, inline or explicit. */
+  inputAssetId?: string | undefined;
+  /** Inclusive lower bound on `createdAt`, a UTC ISO-8601 instant. */
+  createdFrom?: string | undefined;
+  /** Exclusive upper bound on `createdAt`, a UTC ISO-8601 instant. */
+  createdTo?: string | undefined;
 };
 export type ResolvedInput = { snapshot: GenerationSnapshot };
 export type ErrorResponse = { error: SafeError };

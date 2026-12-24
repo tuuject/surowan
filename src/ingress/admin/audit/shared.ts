@@ -3,6 +3,7 @@ import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import { DISCORD_ID_PATTERN } from '../../../platform/config/schema-sections.ts';
 import { hostExecutionProfile, hostsWhere, MAX_SQLITE_ROW_ID } from '../../../platform/host-profile.ts';
 import { HOST_KINDS, type HostKind } from '../../../platform/im-host/identity.ts';
+import { MessageTimeError, parseMessageTimeInstant } from '../../../platform/message-time.ts';
 import type { Orm } from '../../../store/store.ts';
 
 const MAX_PAGE_SIZE = 100;
@@ -243,6 +244,37 @@ export function snapshotPage<T>(
     as_of: snapshot.token,
     new_count: Number(counts?.fresh ?? 0),
   };
+}
+
+/**
+ * The `from` (inclusive) and `to` (exclusive) bounds of a listing as UTC
+ * ISO-8601 instants, null when absent. Bare timestamps read in `timezone`.
+ */
+export function parseTimeRange(
+  query: { readonly from?: string | null | undefined; readonly to?: string | null | undefined },
+  timezone: string,
+): { readonly from: string | null; readonly to: string | null } {
+  const from = timeBound(query.from, 'invalid_from', timezone);
+  const to = timeBound(query.to, 'invalid_to', timezone);
+  if (from !== null && to !== null && from >= to) {
+    throw new AdminQueryError('invalid_time_range', 'from must be earlier than to');
+  }
+  return { from, to };
+}
+
+function timeBound(value: string | null | undefined, code: string, timezone: string): string | null {
+  const text = optionalFilter(value);
+  if (text === undefined) {
+    return null;
+  }
+  try {
+    return parseMessageTimeInstant(text, { timezone });
+  } catch (error) {
+    if (error instanceof MessageTimeError) {
+      throw new AdminQueryError(code, error.message);
+    }
+    throw error;
+  }
 }
 
 export function parseId(value: string, label: string): bigint {

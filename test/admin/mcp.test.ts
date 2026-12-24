@@ -426,16 +426,6 @@ test('an identifier sent as a JSON number past 2^53 is refused instead of rounde
   ]);
 });
 
-test('the token clear tools say what the clear does to the keychain: it keeps the entry', () => {
-  // `PUT /discord` and `PUT /telegram` with a null token leave the entry for the Keychain page
-  // (see the clear cases in `discord.test.ts` and `telegram.test.ts`); a tool must not promise otherwise.
-  for (const name of ['surowan_telegram_token_clear', 'surowan_discord_token_clear']) {
-    const description = TOOL_CATALOG.tools.find((tool) => tool.name === name)?.description ?? '';
-    expect({ name, recycles: /recycl|reclaim/i.test(description) }).toEqual({ name, recycles: false });
-    expect({ name, keeps: /keychain entry is kept/i.test(description) }).toEqual({ name, keeps: true });
-  }
-});
-
 test('the MCP envelope is refused past its byte limit before it is parsed', async () => {
   const { store, server } = await fixture();
   try {

@@ -98,7 +98,7 @@
 | `surowan_image_asset_list` / `surowan_image_asset_show` / `surowan_image_asset_content` | read | 参考图 |
 | `surowan_image_asset_upload` / `surowan_image_asset_update` / `surowan_image_asset_archive` | write | 参考图管理 |
 | `surowan_image_generation_resolve` | read | 免费解析生成请求 |
-| `surowan_image_generation_list` / `surowan_image_generation_show` | read | 生成记录 |
+| `surowan_image_generation_list` / `surowan_image_generation_show` | read | 生成记录；list 先用 `view: "summary"` 加 `q`/`status`/`source`/`model_id`/`input_asset_id`/`from`/`to` 定位，再用 show 读单条详情 |
 | `surowan_image_generation_create` / `surowan_image_generation_retry` | write+paid | 真实生图 |
 | `surowan_mouthpiece_draft` | paid | 嘴替草稿：`body.intent`（主人的意思，1–4000 字符）加可选 `body.material`（要回应的参考材料，至多 32000 字符），用全局 agent 模型与全局人格写成一条 Bot 口吻的话；计费，意思与材料会发给模型供应商；草稿只返回、不发布到任何 Chat，也不写 Context 或 Memo |
 | `surowan_room_list` / `surowan_room_show` / `surowan_room_messages` | read | Playground 房间 |

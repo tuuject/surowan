@@ -25,6 +25,7 @@ surowan-utils prompt versions --scope global --json
 surowan-utils search show --json
 surowan-utils mcp-server list --json            # 出站 MCP Server：状态、暴露方式与描述、发现过的 Tool、绑定的 Chat（不回显任何密钥；HTTP 的 URL 只给 origin 并带 url_redacted）
 surowan-utils image config show --json
+surowan-utils image generation list --view summary --q '换装 立绘' --json   # 摘要浏览生图记录；另有 --status/--source/--model-id/--input-asset-id/--from/--to，完整快照用 image generation show <id>
 surowan-utils telegram show --json                 # 是否已配置 token（不回显值）、消息批次节拍、其他机器人与全局触发关键词的 saved/active
 surowan-utils warning list --json
 surowan-utils cost summary --range 7d --json         # 最近 7 天支出：按日分桶、按用途与模型的分项（美元）

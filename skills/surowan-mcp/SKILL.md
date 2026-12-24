@@ -31,6 +31,7 @@ description: 通过 Surowan MCP Server 操作塑料碗 Admin Panel：先读取�
 - 配置与模型：`surowan_config_view`、`surowan_models_list`、`surowan_provider_list`、`surowan_harness_show`、`surowan_image_config_show`、`surowan_search_show`。
 - Prompt：`surowan_prompt_global_view`、`surowan_prompt_group_view`、`surowan_prompt_versions`、`surowan_prompt_version_show`、`surowan_prompt_diff`。
 - Invocation：`surowan_invocation_list`（支持 `chat`/`state`/`host`/`model`/`search`/`at`/`from`/`to`）、`surowan_invocation_show`、`surowan_invocation_prompts`、`surowan_invocation_replay_preflight`、`surowan_invocation_media`、`surowan_invocation_media_content`。
+- 生图记录：`surowan_image_generation_list` 浏览时传 `view: "summary"`，默认的 `full` 会带回每条的完整快照。`q` 按空格分词，所有词都要命中（没有 OR），查最终提示词、引用的提示词素材名，以及输入图与输出图的名称、描述、分类、关键词。同义词要分开各查一次。按参考图反查：先用 `surowan_image_asset_list` 找到素材 ID，再传 `input_asset_id`。单条详情用 `surowan_image_generation_show`。
 - 审计与管理页：`surowan_overview`、`surowan_usage`、`surowan_context_*`、`surowan_message_*`、`surowan_sticker_*`、`surowan_alarm_*`、`surowan_recurring_alarm_list/get/targets/preview`、`surowan_memo_*`、`surowan_group_memory_*`、`surowan_warning_*`、`surowan_room_*`。
 
 ## 写操作

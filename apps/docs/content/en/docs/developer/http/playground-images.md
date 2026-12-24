@@ -144,8 +144,52 @@ Both are catalog rows with a name, a description and a category; neither takes `
 - `resolution` is the **quality** class (`auto`, `low`, `medium`, `high`); `output_size` is the **resolution** (the pixel volume of the frame), defaults to `auto` and takes `auto`, `512`, `768`, `1K`, `1.5K`, `2K`, `4K`. A tier the model does not declare is refused with `400 unsupported_capability`, without creating a record or billing anything; `auto` sends no size parameter at all.
 - `idempotency_key` is 1–128 characters of `[A-Za-z0-9._:-]`. Without it the server derives a per-second key from your username, so retrying is only safe when you send your own. A replay answers `{generation, replayed: true}` with `200` instead of `201`.
 - `POST /api/image/generations/resolve` runs the same validation and returns the snapshot the request *would* produce, without submitting it. It is a read (`read` grant) and the cheapest way to check a prompt.
+- `GET /api/image/generations` lists generations, newest first; see [Finding generations](#finding-generations).
 - `GET /api/image/generations/:id` returns the generation with its snapshot, attempts and outputs; `POST /api/image/generations/:id/retry` retries a settled one (billed, `idempotency_key` again). An unknown id is `404 not_found`, an archived asset `409 already_archived`.
 
 The three write routes need `write+paid`: they change local state and spend external resources. `image/generations/resolve` needs only `read`, and the asset and prompt routes need `write`.
+
+### Finding generations
+
+`GET /api/image/generations` returns `{items, total, limit, offset}`, where `total` counts the rows matching the filters. Filters combine, and a row must match all of them. An empty value means no filter.
+
+| Parameter | Meaning |
+| --- | --- |
+| `view` | `full` (default) returns every snapshot, attempt and output; `summary` returns only the fields shown below |
+| `q` | Search terms, at most 200 characters; rules below |
+| `status` | `queued`, `running`, `succeeded`, `partial`, `failed` or `interrupted` |
+| `source` | Who submitted it: `admin` (panel, API or MCP) or `agent` (chat) |
+| `model_id` | Exact id of a configured image model |
+| `input_asset_id` | An asset id; returns the generations that used it as an input image, inline or explicit |
+| `from`, `to` | Range on `createdAt`, including `from` and excluding `to`. The format is `YYYY-MM-DD[T ]HH:mm[:ss[.fff]]` with an optional `Z` or `±HH:mm`; without an offset it reads in the global timezone |
+| `limit`, `offset` | `limit` defaults to 30 (1–100), `offset` to 0 |
+
+`q` splits on whitespace and every term must match; there is no OR. A term is a literal substring, case-insensitive for ASCII letters only, and may match any of these:
+
+- the final prompt, with referenced prompt assets expanded;
+- the name of a referenced prompt asset;
+- the name, description, category or keywords of an input or output image. These are the asset's current values, so keywords added later are found too. The name an input image had at submission also counts.
+
+`q` does not treat the model name as a search field; use `model_id`. Output images are named after the model by default, so a model name can still match.
+
+One `view=summary` item:
+
+```json
+{
+  "id": "…",
+  "status": "succeeded",
+  "source": "agent",
+  "createdAt": "2026-12-24T08:00:00.000Z",
+  "modelId": "some-image-model",
+  "authoredPrompt": "{{image:6f0f…}} outfit sheet…",
+  "authoredPromptTruncated": true,
+  "inputAssets": [{ "id": "6f0f…", "name": "tcdw.png" }],
+  "outputAssetIds": ["…"]
+}
+```
+
+`authoredPrompt` keeps the first 200 characters, and `inputAssets` carries the names from submission time.
+
+An invalid value or an unknown parameter is `400 invalid_query`. A timestamp that cannot be read is `400 invalid_from` or `400 invalid_to`, and a `from` that is not earlier than `to` is `400 invalid_time_range`.
 
 Image-domain error messages can be localized by the service; the `error` code is the stable part, so branch on it rather than on the text.

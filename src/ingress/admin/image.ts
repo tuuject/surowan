@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 import {
   AppError,
   type GenerationActor,
+  type GenerationListQuery,
   generationCreateSchema,
+  generationSourceSchema,
+  generationStatuses,
+  idSchema,
   imageCreateSchema,
   IMAGE_PREVIEW_VERSION,
   imageUpdateSchema,
@@ -10,9 +14,11 @@ import {
   promptCreateSchema,
   promptUpdateSchema,
 } from '@surowan/image-service';
+import { z } from 'zod';
 import type { ImageBridge } from '../../image/bridge/index.ts';
 import type { ImageService } from '../../image/service.ts';
 import { AsyncSemaphore } from '../../platform/concurrency.ts';
+import { parseTimeRange } from './audit/shared.ts';
 
 /**
  * The Admin panel's image API: workspace (submit/resolve with an admin actor),
@@ -28,6 +34,8 @@ import { AsyncSemaphore } from '../../platform/concurrency.ts';
 export interface ImageAdminDeps {
   readonly service?: ImageService;
   readonly bridge?: ImageBridge;
+  /** The live global timezone; bare `from`/`to` timestamps read in it. */
+  readonly timezone: () => string;
 }
 
 export interface ImageAdminContext {
@@ -157,6 +165,51 @@ async function imagePreview(
 
 /** Prompt/generation bodies stay small; uploads carry a base64 payload. */
 const IMAGE_BODY_TEXT_LIMIT = 30_000_000;
+
+/** `GET image/generations` on the wire; `from`/`to` are parsed separately because they need the timezone. */
+const generationListQuerySchema = listSchema.extend({
+  view: z.enum(['full', 'summary']).default('full'),
+  status: z.enum(generationStatuses).optional(),
+  source: generationSourceSchema.optional(),
+  model_id: z.string().max(80).optional(),
+  input_asset_id: idSchema.optional(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+});
+
+function generationList(
+  core: ImageService['core'],
+  url: URL,
+  actor: GenerationActor,
+  timezone: string,
+): ImageAdminResponse {
+  // An empty filter means "no filter", as on the audit listings.
+  const parsed = generationListQuerySchema.safeParse(
+    Object.fromEntries([...url.searchParams].filter(([, value]) => value !== '')),
+  );
+  if (!parsed.success) {
+    const detail = parsed.error.issues
+      .slice(0, 2)
+      .map((issue) => [issue.path.join('.'), issue.message].filter((part) => part !== '').join(': '))
+      .join('; ');
+    return { kind: 'json', status: 400, body: { error: 'invalid_query', message: `查询参数不合法：${detail}` } };
+  }
+  const { view, model_id, input_asset_id, from, to, ...rest } = parsed.data;
+  const range = parseTimeRange({ from, to }, timezone);
+  const query: GenerationListQuery = {
+    ...rest,
+    modelId: model_id,
+    inputAssetId: input_asset_id?.toLowerCase(),
+    createdFrom: range.from ?? undefined,
+    createdTo: range.to ?? undefined,
+  };
+  const { generations } = core;
+  return {
+    kind: 'json',
+    status: 200,
+    body: view === 'summary' ? generations.listSummaries(query, actor) : generations.list(query, actor),
+  };
+}
 
 /**
  * The audit detail: the generation plus each attempt's debug payloads
@@ -349,11 +402,7 @@ export function createImageAdminHandler(deps: ImageAdminDeps) {
         }
       }
       if (id === undefined && method === 'GET') {
-        const query = listSchema.safeParse(Object.fromEntries(url.searchParams));
-        if (!query.success) {
-          return { kind: 'json', status: 400, body: { error: 'invalid_query', message: '查询参数不合法' } };
-        }
-        return { kind: 'json', status: 200, body: core.generations.list(query.data, actor) };
+        return generationList(core, url, actor, deps.timezone());
       }
       if (id === undefined && method === 'POST') {
         try {

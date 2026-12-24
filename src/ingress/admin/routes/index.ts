@@ -98,7 +98,11 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
   const image =
     imageService === undefined || imageBridge === undefined
       ? undefined
-      : createImageAdminHandler({ service: imageService, bridge: imageBridge });
+      : createImageAdminHandler({
+          service: imageService,
+          bridge: imageBridge,
+          timezone: () => options.configStore.current().config.timezone,
+        });
   const playground = playgroundDeps === undefined ? undefined : createPlaygroundAdminHandler(playgroundDeps);
   const memoBlobs =
     options.memoBlobs ??
