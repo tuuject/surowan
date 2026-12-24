@@ -19,6 +19,7 @@ import {
   type ParticipationDraft,
   type ProactiveDraft,
   baselineSource,
+  chatOptionsSource,
   emptyEdits,
   freshBasicDraft,
   freshDecisionGateDraft,
@@ -162,7 +163,7 @@ function ChatOptionsForm({
   const formId = useId();
   const write = useProviderWrite();
   const queryClient = useQueryClient();
-  const source: ChatOptionsSource = { chat, view, servers, globalGate: gate?.saved };
+  const live: ChatOptionsSource = { chat, view, servers, globalGate: gate?.saved };
   const [state, setState] = useState<{
     readonly edits: ChatOptionsEdits;
     readonly baseline: ChatOptionsBaseline | undefined;
@@ -175,14 +176,9 @@ function ChatOptionsForm({
   // same promise, so a cancelled duplicate can never clear the draft early.
   const reloadPromise = useRef<Promise<boolean> | null>(null);
   const { edits, baseline } = state;
-  const parseBaseline: ChatOptionsBaseline = baseline ?? {
-    revision: view.revision,
-    view,
-    chat,
-    gate: source.globalGate,
-    servers,
-  };
-  const parsed = parseChatOptions({ host, baseline: parseBaseline, edits });
+  // Display, validation and the diff all read this one source.
+  const source = chatOptionsSource(baseline, live, edits);
+  const parsed = parseChatOptions({ host, source, edits });
 
   const fresh: SectionDrafts = {
     basic: freshBasicDraft(chat),
@@ -215,12 +211,16 @@ function ChatOptionsForm({
         gate: source.globalGate,
         servers,
       };
+      // Pin the gate / server list only at the section's first edit; a later
+      // edit keeps the pinned data even if the live query moved.
       const pinned: ChatOptionsBaseline =
-        section === 'decisionGate'
-          ? { ...base, gate: source.globalGate }
-          : section === 'mcp'
-            ? { ...base, servers }
-            : base;
+        previous.edits[section] !== undefined
+          ? base
+          : section === 'decisionGate'
+            ? { ...base, gate: live.globalGate }
+            : section === 'mcp'
+              ? { ...base, servers: live.servers }
+              : base;
       const freshValue = freshSectionDraft(section, baselineSource(pinned)) as SectionDraftMap[K] | null;
       if (freshValue === null) {
         return previous;
@@ -228,10 +228,9 @@ function ChatOptionsForm({
       const current = (previous.edits[section] ?? freshValue) as SectionDraftMap[K];
       const next = { ...current, ...patch } as SectionDraftMap[K];
       const unchanged = isSectionUnchanged(section, next, freshValue);
-      const nextEdits = {
-        ...(previous.edits as unknown as Record<string, unknown>),
-        [section]: unchanged ? undefined : next,
-      } as unknown as ChatOptionsEdits;
+      // A computed key cannot be narrowed to the mapped type; the call sites
+      // pass the section's own draft, so one assertion is enough.
+      const nextEdits = { ...previous.edits, [section]: unchanged ? undefined : next } as ChatOptionsEdits;
       return { edits: nextEdits, baseline: hasEdits(nextEdits) ? pinned : undefined };
     });
   };
@@ -395,7 +394,7 @@ function ChatOptionsForm({
               submitting={save.isPending}
               submitDisabled={parsed.changeCount === 0 || parsed.invalid || disabled}
               discardLabel={recovery || conflict ? t('common.reload') : t('pages.chats.options.discard')}
-              discardDisabled={disabled}
+              discardDisabled={save.isPending || reloading}
               onDiscard={handleDiscard}
             />
           }
@@ -405,7 +404,7 @@ function ChatOptionsForm({
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
-              send({ patch: parsed.changes, revision: parseBaseline.revision });
+              send({ patch: parsed.changes, revision: baseline?.revision ?? view.revision });
             }}
           >
             <fieldset
@@ -420,8 +419,8 @@ function ChatOptionsForm({
             >
               <BasicSection
                 host={host}
-                id={chat.id}
-                view={view}
+                id={source.chat.id}
+                view={source.view}
                 draft={draft.basic}
                 error={errorOf('basic')}
                 disabled={disabled}
@@ -430,8 +429,8 @@ function ChatOptionsForm({
               {visible.has('participation') ? (
                 <ParticipationSection
                   host={host}
-                  view={view}
-                  chat={chat}
+                  view={source.view}
+                  chat={source.chat}
                   draft={draft.participation}
                   error={errorOf('participation')}
                   disabled={disabled}
@@ -440,7 +439,7 @@ function ChatOptionsForm({
               ) : null}
               {visible.has('proactive') ? (
                 <ProactiveSection
-                  view={view}
+                  view={source.view}
                   draft={draft.proactive}
                   error={errorOf('proactive')}
                   disabled={disabled}
@@ -450,9 +449,9 @@ function ChatOptionsForm({
               {visible.has('decisionGate') ? (
                 <DecisionGateSection
                   draft={draft.decisionGate}
-                  global={gate?.saved}
-                  loading={gatePending}
-                  globalError={gateError}
+                  global={source.globalGate}
+                  loading={gatePending && source.globalGate === undefined}
+                  globalError={source.globalGate === undefined ? gateError : undefined}
                   error={errorOf('decisionGate')}
                   disabled={disabled}
                   onChange={(next) => applyEdit('decisionGate', next)}
@@ -467,9 +466,9 @@ function ChatOptionsForm({
                 />
               ) : null}
               <McpSection
-                servers={servers?.servers}
-                loading={serversPending}
-                serversError={serversError}
+                servers={source.servers?.servers}
+                loading={serversPending && source.servers === undefined}
+                serversError={source.servers === undefined ? serversError : undefined}
                 draft={draft.mcp}
                 error={errorOf('mcp')}
                 disabled={disabled}

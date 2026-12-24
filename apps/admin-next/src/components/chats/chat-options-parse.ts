@@ -18,7 +18,6 @@ import { type BindingDraft, type BindingMode, bindingWriteBody } from './mcp-bin
 import { buildParticipationPatch, type ParticipationPatch } from './participation-patch.ts';
 import {
   type BasicDraft,
-  type ChatOptionsBaseline,
   type ChatOptionsEdits,
   type ChatOptionsSectionId,
   type ChatOptionsSource,
@@ -26,7 +25,6 @@ import {
   type DecisionGateDraft,
   type GroupMemoryDraft,
   type ProactiveDraft,
-  baselineSource,
   freshBasicDraft,
   freshDecisionGateDraft,
   freshGroupMemoryDraft,
@@ -197,6 +195,12 @@ function decisionGatePatch(
     if (parsed === null || (typeof parsed === 'object' && parsed !== null)) {
       return { error: true };
     }
+    // An already-overridden field whose parsed value equals the stored override
+    // is not an edit (`0.50` for `0.5`); a newly-set override always is.
+    const saved = wasSet ? parseField(spec, fresh.values[spec.key] ?? '') : null;
+    if (saved !== null && typeof saved !== 'object' && parsed === saved) {
+      continue;
+    }
     patch[spec.key] = parsed;
   }
   return Object.keys(patch).length === 0 ? {} : { patch: patch as DecisionGateChatPatch };
@@ -231,7 +235,14 @@ function mcpValidation(
   if (![...drafts.values()].some((draft) => draft.bound)) {
     return 'mcpNeedsBinding';
   }
-  if ([...drafts.values()].some((draft) => draft.bound && !draft.allTools && draft.tools.size === 0)) {
+  // A saved binding whose alias is missing from the list is passed through
+  // untouched, so its tool selection is not judged here.
+  const known = new Set(servers.map((server) => server.alias));
+  if (
+    [...drafts.values()].some(
+      (draft) => draft.bound && known.has(draft.server) && !draft.allTools && draft.tools.size === 0,
+    )
+  ) {
     return 'mcpNeedsTools';
   }
   return undefined;
@@ -245,11 +256,10 @@ function mcpValidation(
  */
 export function parseChatOptions(input: {
   readonly host: ChatHost;
-  readonly baseline: ChatOptionsBaseline;
+  readonly source: ChatOptionsSource;
   readonly edits: ChatOptionsEdits;
 }): ChatOptionsParse {
-  const { host, baseline, edits } = input;
-  const source = baselineSource(baseline);
+  const { host, source, edits } = input;
   const changes: {
     settings?: ChatSettings;
     participation?: ParticipationPatch;

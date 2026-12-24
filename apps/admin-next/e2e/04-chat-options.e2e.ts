@@ -57,7 +57,9 @@ test('one save on a group sends exactly one PATCH with only the edited sections'
   );
   await page.locator('button[type="submit"]').click();
   expect((await saved).ok()).toBe(true);
-  expect(await page.locator('#chat-options-status').textContent()).toContain('No changes');
+  await expect
+    .poll(async () => (await page.locator('#chat-options-status').textContent()) ?? '')
+    .toContain('No changes');
 
   expect(patches).toHaveLength(1);
   const body = patches[0] as Record<string, unknown>;
@@ -179,8 +181,9 @@ test('the gate and MCP sections render their saved values while their queries ar
 test('a basic edit made before the gate loads and a gate edit after it both save', async ({ page }) => {
   const id = '-100997';
   await createGroup(page, id);
+  const gateRelease = Promise.withResolvers<void>();
   await page.route('**/api/decision-gate*', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await gateRelease.promise;
     await route.fulfill({
       json: {
         revision: 'r',
@@ -215,8 +218,9 @@ test('a basic edit made before the gate loads and a gate edit after it both save
   );
 
   await page.goto(await adminUrl(`/chats/${id}`));
-  // Edit the basic section while the gate query is still in flight.
+  // Edit the basic section while the gate query is still held.
   await page.locator('#chat-thinking').selectOption('high');
+  gateRelease.resolve();
   const gate = page.locator('[data-page-section="decisionGate"]');
   await expect(gate.locator('input[type="number"]').first()).toHaveValue('0.5');
   // Now the gate has loaded: override its threshold.
@@ -243,7 +247,7 @@ test('a basic edit made before the gate loads and a gate edit after it both save
   expect(body.decision_gate).toEqual({ threshold: 0.9 });
 });
 
-test('adding a keyword clears the input, and a half-typed window row stays', async ({ page }) => {
+test('adding a keyword clears the input and shows the chip', async ({ page }) => {
   const group = '-100996';
   await createGroup(page, group);
   await setParticipation(page, group, { active_windows: [{ start: '09:00', end: '18:00' }] });
@@ -256,8 +260,16 @@ test('adding a keyword clears the input, and a half-typed window row stays', asy
   await keyword.press('Enter');
   await expect(keyword).toHaveValue('');
   await expect(participation.locator('li:has-text("值班")')).toBeVisible();
+});
 
-  // Add a second window and clear its start time: the row must not disappear.
+test('a half-typed window row stays instead of disappearing', async ({ page }) => {
+  const group = '-100994';
+  await createGroup(page, group);
+  await setParticipation(page, group, { active_windows: [{ start: '09:00', end: '18:00' }] });
+  await page.goto(await adminUrl(`/chats/${group}`));
+  const participation = page.locator('[data-page-section="participation"]');
+  await expect(participation).toBeVisible();
+
   await participation.locator('button:has-text("Add period")').click();
   const starts = participation.locator('input[type="time"]');
   await expect(starts).toHaveCount(4);
@@ -283,4 +295,37 @@ test('a failed background refresh keeps the draft', async ({ page }) => {
   await failedRead;
   await expect(page.locator('#chat-thinking')).toHaveValue('high');
   await expect(page.locator('[data-page-section="basic"]')).toBeVisible();
+});
+
+test('a failed read-back leaves Reload clickable and the save locked until it recovers', async ({ page }) => {
+  await page.goto(await adminUrl('/chats/123456789'));
+  await expect(page.locator('[data-page-section="basic"]')).toBeVisible();
+  await page.locator('#chat-thinking').selectOption('high');
+
+  let failReads = true;
+  await page.route('**/api/chats?host=telegram', (route) =>
+    failReads ? route.fulfill({ status: 500, json: { error: 'boom' } }) : route.continue(),
+  );
+  await page.route('**/api/chats/*', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({
+          status: 409,
+          json: { error: 'model_unusable', message: 'saved but not applied', file_written: true },
+        })
+      : route.continue(),
+  );
+
+  await page.locator('button[type="submit"]').click();
+  // The read-back failed: Reload is clickable, the save stays locked.
+  const reload = page.locator('button:has-text("Reload")');
+  await expect(reload).toBeEnabled();
+  await expect(page.locator('button[type="submit"]')).toBeDisabled();
+
+  // The read-back recovers: Reload unlocks the form and clears the draft.
+  failReads = false;
+  await reload.click();
+  await expect(page.locator('#chat-thinking')).toBeEnabled();
+  await expect
+    .poll(async () => (await page.locator('#chat-options-status').textContent()) ?? '')
+    .toContain('No changes');
 });

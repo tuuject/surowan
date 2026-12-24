@@ -124,6 +124,29 @@ export function baselineSource(baseline: ChatOptionsBaseline): ChatOptionsSource
   return { chat: baseline.chat, view: baseline.view, servers: baseline.servers, globalGate: baseline.gate };
 }
 
+/**
+ * The one source the page displays, validates and diffs against. With no edits
+ * it follows the live snapshot; once a baseline is pinned, the Chats view and
+ * chat come from it, while the gate and the server list come from the baseline
+ * only for the section that already has an overlay (so a query that resolves
+ * later is still used for the section's first edit).
+ */
+export function chatOptionsSource(
+  baseline: ChatOptionsBaseline | undefined,
+  live: ChatOptionsSource,
+  edits: ChatOptionsEdits,
+): ChatOptionsSource {
+  if (baseline === undefined) {
+    return live;
+  }
+  return {
+    chat: baseline.chat,
+    view: baseline.view,
+    servers: edits.mcp === undefined ? live.servers : baseline.servers,
+    globalGate: edits.decisionGate === undefined ? live.globalGate : baseline.gate,
+  };
+}
+
 export function emptyEdits(): ChatOptionsEdits {
   return {
     basic: undefined,
