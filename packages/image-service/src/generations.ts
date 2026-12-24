@@ -1,18 +1,27 @@
 import { randomUUID } from 'node:crypto';
-import { and, count, desc, eq, type SQL } from 'drizzle-orm';
-import { type ImageService, type PromptService, toImageAsset } from './assets.ts';
+import { and, count, desc, eq, gte, lt, or, type SQL, sql } from 'drizzle-orm';
+import {
+  clipText,
+  type ImageService,
+  imageAssetSearch,
+  likeLiteral,
+  type PromptService,
+  toImageAsset,
+} from './assets.ts';
 import type { ImageConfigHandle } from './config.ts';
 import {
   type Generation,
   type GenerationActor,
   type GenerationAttempt,
   type GenerationInput,
+  type GenerationListQuery,
   type GenerationScope,
   type GenerationStatus,
+  type GenerationSummary,
   idempotencyKeySchema,
-  type ListQuery,
   type Page,
   type SafeError,
+  SUMMARY_PROMPT_PREVIEW_LENGTH,
 } from './contracts.ts';
 import { sha256Hex } from './crypto.ts';
 import type { ImageDatabase } from './db.ts';
@@ -77,6 +86,45 @@ export function toGeneration(row: GenerationRow, attempts: AttemptRow[], outputs
     error: row.error,
     round: row.round,
   };
+}
+
+/**
+ * One search term of the generation list. It looks at what a person remembers
+ * about a picture: the prompt as sent (referenced prompt assets expanded), the
+ * names of those prompt assets, and the names and tags of the input and output
+ * images. Image rows are read live, so a name or keyword added after the
+ * generation still finds it; the input name frozen in the snapshot counts too.
+ * The authored prompt is left out because its reference tokens carry UUIDs that
+ * short terms would hit by accident.
+ */
+function matchesTerm(term: string): SQL | undefined {
+  const { snapshot } = generations;
+  return or(
+    likeLiteral(sql`json_extract(${snapshot}, '$.finalPrompt')`, term),
+    sql`EXISTS (SELECT 1 FROM json_each(${snapshot}, '$.promptAssets') AS prompt_ref
+         WHERE ${likeLiteral(sql`json_extract(prompt_ref.value, '$.name')`, term)})`,
+    sql`EXISTS (SELECT 1 FROM json_each(${snapshot}, '$.imageAssets') AS input_ref
+         LEFT JOIN ${images} ON ${images.id} = json_extract(input_ref.value, '$.id')
+         WHERE ${or(likeLiteral(sql`json_extract(input_ref.value, '$.name')`, term), imageAssetSearch(term))})`,
+    sql`EXISTS (SELECT 1 FROM ${images} WHERE ${and(eq(images.generationId, generations.id), imageAssetSearch(term))})`,
+  );
+}
+
+function listFilter(query: GenerationListQuery): SQL | undefined {
+  const { status, source, modelId, inputAssetId, createdFrom, createdTo } = query;
+  const terms = new Set(query.q.split(/\s+/u).filter((term) => term !== ''));
+  return and(
+    status === undefined ? undefined : eq(generations.status, status),
+    source === undefined ? undefined : eq(generations.source, source),
+    createdFrom === undefined ? undefined : gte(generations.createdAt, createdFrom),
+    createdTo === undefined ? undefined : lt(generations.createdAt, createdTo),
+    modelId === undefined ? undefined : sql`json_extract(${generations.snapshot}, '$.authored.modelId') = ${modelId}`,
+    inputAssetId === undefined
+      ? undefined
+      : sql`EXISTS (SELECT 1 FROM json_each(${generations.snapshot}, '$.imageAssets') AS input_ref
+             WHERE json_extract(input_ref.value, '$.id') = ${inputAssetId})`,
+    ...[...terms].map(matchesTerm),
+  );
 }
 
 /**
@@ -227,18 +275,45 @@ export function createGenerationService(deps: GenerationServiceDeps) {
     return actor.privileged || row.actorId === actor.id;
   }
 
-  function list(query: ListQuery, actor: GenerationActor): Page<Generation> {
-    const own: SQL | undefined = actor.privileged ? undefined : eq(generations.actorId, actor.id);
-    const total = db.select({ value: count() }).from(generations).where(own).get()?.value ?? 0;
+  function listRows(query: GenerationListQuery, actor: GenerationActor): Page<GenerationRow> {
+    const where = and(actor.privileged ? undefined : eq(generations.actorId, actor.id), listFilter(query));
+    const total = db.select({ value: count() }).from(generations).where(where).get()?.value ?? 0;
     const rows = db
       .select()
       .from(generations)
-      .where(own)
+      .where(where)
       .orderBy(desc(generations.createdAt), desc(generations.id))
       .limit(query.limit)
       .offset(query.offset)
       .all();
-    return { items: rows.map(load), total, limit: query.limit, offset: query.offset };
+    return { items: rows, total, limit: query.limit, offset: query.offset };
+  }
+
+  function list(query: GenerationListQuery, actor: GenerationActor): Page<Generation> {
+    const page = listRows(query, actor);
+    return { ...page, items: page.items.map(load) };
+  }
+
+  function summarize(row: GenerationRow): GenerationSummary {
+    const { authored, imageAssets } = row.snapshot;
+    const authoredPrompt = clipText(authored.authoredPrompt, SUMMARY_PROMPT_PREVIEW_LENGTH);
+    return {
+      id: row.id,
+      status: row.status,
+      source: row.source,
+      createdAt: row.createdAt,
+      modelId: authored.modelId,
+      authoredPrompt,
+      authoredPromptTruncated: authoredPrompt.length < authored.authoredPrompt.length,
+      inputAssets: imageAssets.map(({ id, name }) => ({ id, name })),
+      outputAssetIds: outputsFor(row.id).map((output) => output.id),
+    };
+  }
+
+  /** The same rows as `list`, without snapshots, attempts and output metadata. */
+  function listSummaries(query: GenerationListQuery, actor: GenerationActor): Page<GenerationSummary> {
+    const page = listRows(query, actor);
+    return { ...page, items: page.items.map(summarize) };
   }
 
   /** Resolves input against the current configuration without creating anything. */
@@ -411,6 +486,7 @@ export function createGenerationService(deps: GenerationServiceDeps) {
   return {
     get,
     list,
+    listSummaries,
     createKeyUsed,
     create,
     retry,

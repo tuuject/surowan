@@ -144,8 +144,52 @@ curl -sS -X POST http://127.0.0.1:8787/api/playground/rooms/7/releases \
 - `resolution` 是**质量**档（`auto`、`low`、`medium`、`high`），`output_size` 是**分辨率**（画面像素体积），默认 `auto`，取值 `auto`、`512`、`768`、`1K`、`1.5K`、`2K`、`4K`。模型没声明该档位时提交被拒绝（`400 unsupported_capability`），不创建记录也不计费；`auto` 表示不发任何尺寸参数。
 - `idempotency_key` 是 1–128 个 `[A-Za-z0-9._:-]` 字符。不传时服务器按用户名加当前秒派生一个键，所以只有自己带键时重试才是安全的。重放返回 `{generation, replayed: true}`，状态 `200` 而不是 `201`。
 - `POST /api/image/generations/resolve` 走同样的校验，返回这次请求**将会**产生的快照，但不提交。它只需要读授权，是检查提示词最便宜的方式。
+- `GET /api/image/generations` 列出生成记录，新的在前，见[查找生图记录](#查找生图记录)。
 - `GET /api/image/generations/:id` 返回这次生成、它的快照、尝试与输出。`POST /api/image/generations/:id/retry` 重试一次已结算的生成（计费，同样要 `idempotency_key`）。未知 ID 是 `404 not_found`，素材已归档是 `409 already_archived`。
 
 三条写路由都需要 `write+paid`，它们既改本地状态又花外部资源。`image/generations/resolve` 只需要读授权，素材与提示词路由需要写授权。
+
+### 查找生图记录
+
+`GET /api/image/generations` 返回 `{items, total, limit, offset}`，`total` 是符合筛选条件的条数。筛选参数可以组合，全部满足才返回；空值等于不筛选。
+
+| 参数 | 含义 |
+| --- | --- |
+| `view` | `full`（默认）返回每条的完整快照、尝试与输出；`summary` 只返回下面的摘要字段 |
+| `q` | 搜索词，最多 200 字符，规则见下 |
+| `status` | `queued`、`running`、`succeeded`、`partial`、`failed` 或 `interrupted` |
+| `source` | 提交来源：`admin`（面板、API 或 MCP）或 `agent`（聊天） |
+| `model_id` | 配置里的生图模型 ID，精确匹配 |
+| `input_asset_id` | 素材 ID，返回用过这张图作为输入的生成，内联引用与显式引用都算 |
+| `from`、`to` | `createdAt` 的范围，含 `from`、不含 `to`。格式为 `YYYY-MM-DD[T ]HH:mm[:ss[.fff]]`，可带 `Z` 或 `±HH:mm`，不带偏移时按全局时区解读 |
+| `limit`、`offset` | `limit` 默认 30（1–100），`offset` 默认 0 |
+
+`q` 按空白分词，每个词都必须命中，没有 OR。每个词按字面子串匹配，只有 ASCII 字母不分大小写，命中以下任意一处即可：
+
+- 最终提示词，引用的提示词素材已展开；
+- 引用的提示词素材的名称；
+- 输入图与输出图的名称、描述、分类或关键词。这里读的是素材当前的值，所以事后补上的关键词也能搜到；输入图在提交时的名称同样有效。
+
+`q` 不把模型名作为搜索字段，请用 `model_id`。输出图的默认名称以模型名开头，因此用模型名搜索仍可能命中。
+
+`view=summary` 的一条记录：
+
+```json
+{
+  "id": "…",
+  "status": "succeeded",
+  "source": "agent",
+  "createdAt": "2026-12-24T08:00:00.000Z",
+  "modelId": "some-image-model",
+  "authoredPrompt": "{{image:6f0f…}} 换装图鉴……",
+  "authoredPromptTruncated": true,
+  "inputAssets": [{ "id": "6f0f…", "name": "tcdw.png" }],
+  "outputAssetIds": ["…"]
+}
+```
+
+`authoredPrompt` 只保留前 200 个字符，`inputAssets` 的名称是提交时的名称。
+
+参数不合法或名称未知时返回 `400 invalid_query`；时间无法解析是 `400 invalid_from` 或 `400 invalid_to`，`from` 不早于 `to` 是 `400 invalid_time_range`。
 
 图片领域的错误消息可能由服务本地化，稳定的是 `error` 码，所以请按码分支，不要匹配文案。

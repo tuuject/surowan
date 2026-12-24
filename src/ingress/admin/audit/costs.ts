@@ -1,7 +1,6 @@
 import { type SQL, sql } from 'drizzle-orm';
 import type { RawConfig } from '../../../platform/config/index.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
-import { MessageTimeError, parseMessageTimeInstant } from '../../../platform/message-time.ts';
 import { costEntries } from '../../../store/schema/index.ts';
 import type { Orm } from '../../../store/store.ts';
 import { invocationChat } from './invocations.ts';
@@ -15,6 +14,7 @@ import {
   type Page,
   parseConfiguredChatFilter,
   parseHostFilter,
+  parseTimeRange,
   parseWindow,
   snapshotCounts,
   snapshotPage,
@@ -146,11 +146,7 @@ function costConditions(query: CostListQuery, config: RawConfig): SQL[] {
       chat === undefined ? sql`1 = 0` : sql`ce.host_kind = ${chat.hostKind} AND ce.host_chat_id = ${chat.hostChatId}`,
     );
   }
-  const from = timeBound(query.from, 'invalid_from', config);
-  const to = timeBound(query.to, 'invalid_to', config);
-  if (from !== null && to !== null && from >= to) {
-    throw new AdminQueryError('invalid_time_range', 'from must be earlier than to');
-  }
+  const { from, to } = parseTimeRange(query, config.timezone);
   if (from !== null) {
     conditions.push(sql`ce.occurred_at >= ${from}`);
   }
@@ -158,21 +154,6 @@ function costConditions(query: CostListQuery, config: RawConfig): SQL[] {
     conditions.push(sql`ce.occurred_at < ${to}`);
   }
   return conditions;
-}
-
-function timeBound(value: string | null | undefined, code: string, config: RawConfig): string | null {
-  const text = optionalFilter(value);
-  if (text === undefined) {
-    return null;
-  }
-  try {
-    return parseMessageTimeInstant(text, { timezone: config.timezone });
-  } catch (error) {
-    if (error instanceof MessageTimeError) {
-      throw new AdminQueryError(code, error.message);
-    }
-    throw error;
-  }
 }
 
 function costEntryItem(row: CostEntryRow): Record<string, unknown> {

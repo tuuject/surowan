@@ -162,6 +162,10 @@ export interface StringFlags {
   readonly offset: string | undefined;
   readonly days: string | undefined;
   readonly q: string | undefined;
+  readonly view: string | undefined;
+  readonly status: string | undefined;
+  readonly 'model-id': string | undefined;
+  readonly 'input-asset-id': string | undefined;
   readonly unread: string | undefined;
   readonly enabled: string | undefined;
   readonly host: string | undefined;

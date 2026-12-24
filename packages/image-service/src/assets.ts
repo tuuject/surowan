@@ -28,12 +28,12 @@ function escapeLike(value: string): string {
  * treats the backslash literally, which is why this is raw SQL and not
  * drizzle's `like()`.
  */
-function likeLiteral(column: AnySQLiteColumn, q: string): SQL {
+export function likeLiteral(column: AnySQLiteColumn | SQL, q: string): SQL {
   return sql`${column} LIKE ${`%${escapeLike(q)}%`} ESCAPE '\\'`;
 }
 
 /** Search over the image asset's four text fields; empty queries match all. */
-function imageAssetSearch(q: string): SQL | undefined {
+export function imageAssetSearch(q: string): SQL | undefined {
   return q.length === 0
     ? undefined
     : or(
@@ -72,9 +72,14 @@ export function toPromptAsset(row: PromptRow): PromptAsset {
   };
 }
 
+/** The first `limit` UTF-16 units of a text, never ending in half a surrogate pair. */
+export function clipText(text: string, limit: number): string {
+  return text.slice(0, limit).replace(/[\uD800-\uDBFF]$/u, '');
+}
+
 export function toAgentPromptSummary({ id, name, description, category, body }: AgentPromptAsset): AgentPromptSummary {
   // Keep the preview within one execute result even when JSON escaping expands the payload.
-  const preview = body.slice(0, AGENT_PROMPT_PREVIEW_LENGTH).replace(/[\uD800-\uDBFF]$/u, '');
+  const preview = clipText(body, AGENT_PROMPT_PREVIEW_LENGTH);
   return {
     id,
     name,

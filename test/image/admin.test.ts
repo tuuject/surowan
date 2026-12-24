@@ -119,7 +119,11 @@ async function fixture(): Promise<{
     onPublished: () => undefined,
   });
   const secrets = new SecretStore(keychainPath(configPath));
-  const handle = createImageAdminHandler({ service, bridge });
+  const handle = createImageAdminHandler({
+    service,
+    bridge,
+    timezone: () => storeForConfig.current().config.timezone,
+  });
   const applyImageConfig = async (body: Record<string, unknown>): Promise<ImageAdminResponse> => {
     const enabled = body.enabled;
     if (typeof enabled !== 'boolean') {

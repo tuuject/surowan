@@ -63,6 +63,11 @@ export interface EndpointSpec {
   /** Query flags this route forwards, as `flag` or `flag=queryKey`. */
   readonly params?: readonly string[];
   /**
+   * What a query parameter accepts and matches, by query key. MCP shows it as
+   * the parameter description; an undocumented key gets a generic one.
+   */
+  readonly paramDocs?: Readonly<Record<string, string>>;
+  /**
    * The route takes a JSON body (`--set`, `--file` or `--body`). `optional`
    * routes accept a request with no body at all.
    */

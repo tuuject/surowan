@@ -80,7 +80,7 @@ function inputSchema(spec: EndpointSpec): Tool['inputSchema'] {
     }
   }
   for (const key of Object.keys(queryMappings(spec))) {
-    properties[key] = { type: 'string', description: `Query parameter ${key}` };
+    properties[key] = { type: 'string', description: spec.paramDocs?.[key] ?? `Query parameter ${key}` };
   }
   if (spec.body === true || spec.body === 'optional') {
     properties.body = {
