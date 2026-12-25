@@ -1,5 +1,4 @@
 import type { Models } from '@earendil-works/pi-ai';
-import { eq } from 'drizzle-orm';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
 import {
@@ -10,8 +9,7 @@ import {
 } from '../../platform/tool-model.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import type { Orm } from '../../store/store.ts';
-import { recordModelCallCharge } from '../../store/cost-ledger.ts';
-import { modelCalls } from '../../store/schema/index.ts';
+import { openAuxiliaryModelCall } from '../../store/model-calls.ts';
 import type { DictionaryEntryRecord } from './tools.ts';
 import {
   DICTIONARY_ALIAS_MAX_LENGTH,
@@ -136,65 +134,11 @@ export async function suggestMerge(
     throw new DictionaryError('merge_too_many_sources', `At most ${MAX_SOURCES} entries can be merged at once`);
   }
   const model = requireToolModel(dependencies.models, selection, (message) => new ToolModelUnavailableError(message));
-  const created = dependencies.orm
-    .insert(modelCalls)
-    .values({
-      role: 'tool',
-      provider: selection.provider,
-      model: selection.model,
-      attempt: 1n,
-      state: 'pending',
-      toolsJson: '[]',
-      createdAt: new Date().toISOString(),
-    })
-    .returning({ id: modelCalls.id })
-    .get();
-  if (created === undefined) {
-    throw new Error('model_calls insert returned no row');
-  }
+  const call = openAuxiliaryModelCall(dependencies.orm, selection);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new Error('Tool model call timed out')), TIMEOUT_MS);
   const combined = signal === undefined ? controller.signal : AbortSignal.any([signal, controller.signal]);
   const reasoning = toolModelReasoningOption(selection.thinkingLevel);
-  const startedAt = performance.now();
-  const finishCall = (fields: {
-    readonly state: 'success' | 'error';
-    readonly errorCode: string | null;
-    readonly errorDetail: string | null;
-    readonly usage?: {
-      input: number;
-      output: number;
-      cacheRead: number;
-      cacheWrite: number;
-      totalTokens: number;
-      cost: number;
-    };
-  }): void => {
-    dependencies.orm.transaction(() => {
-      dependencies.orm
-        .update(modelCalls)
-        .set({
-          state: fields.state,
-          errorCode: fields.errorCode,
-          errorDetail: fields.errorDetail,
-          durationMs: BigInt(Math.round(performance.now() - startedAt)),
-          ...(fields.usage === undefined
-            ? {}
-            : {
-                inputTokens: BigInt(fields.usage.input),
-                outputTokens: BigInt(fields.usage.output),
-                cacheReadTokens: BigInt(fields.usage.cacheRead),
-                cacheWriteTokens: BigInt(fields.usage.cacheWrite),
-                totalTokens: BigInt(fields.usage.totalTokens),
-                cost: fields.usage.cost,
-              }),
-          finishedAt: new Date().toISOString(),
-        })
-        .where(eq(modelCalls.id, created.id))
-        .run();
-      recordModelCallCharge(dependencies.orm, created.id);
-    });
-  };
   try {
     const response = await dependencies.models.completeSimple(
       model,
@@ -212,14 +156,7 @@ export async function suggestMerge(
         ...(reasoning === undefined ? {} : { reasoning }),
       },
     );
-    const usage = {
-      input: response.usage.input,
-      output: response.usage.output,
-      cacheRead: response.usage.cacheRead,
-      cacheWrite: response.usage.cacheWrite,
-      totalTokens: response.usage.totalTokens,
-      cost: response.usage.cost.total,
-    };
+    const usage = response.usage;
     const text = response.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('');
     // Only a normal `stop` carries a final answer. `length`, `toolUse`, `error`,
     // `aborted` and the deferred/pending states are all abnormal: the reply is
@@ -229,7 +166,7 @@ export async function suggestMerge(
       const detail = dependencies.secrets.redact(
         response.errorMessage ?? `The tool model stopped with ${response.stopReason}`,
       );
-      finishCall({ state: 'error', errorCode: `tool_model_${response.stopReason}`, errorDetail: detail, usage });
+      call.finish({ state: 'error', errorCode: `tool_model_${response.stopReason}`, errorDetail: detail, usage });
       throw new ToolModelUnavailableError(detail);
     }
     let suggestion: MergeSuggestion;
@@ -238,7 +175,7 @@ export async function suggestMerge(
     } catch (error) {
       // The reply arrived cleanly but is not a usable suggestion: the call is
       // audited as an error, not as a success with an unparsed body.
-      finishCall({
+      call.finish({
         state: 'error',
         errorCode: 'tool_model_invalid_output',
         errorDetail: dependencies.secrets.redactError(error),
@@ -246,11 +183,11 @@ export async function suggestMerge(
       });
       throw error;
     }
-    finishCall({ state: 'success', errorCode: null, errorDetail: null, usage });
+    call.finish({ state: 'success', errorCode: null, errorDetail: null, usage });
     return suggestion;
   } catch (error) {
     if (!(error instanceof ToolModelUnavailableError)) {
-      finishCall({
+      call.finish({
         state: 'error',
         errorCode: combined.aborted ? 'tool_model_aborted' : 'tool_model_error',
         errorDetail: dependencies.secrets.redactError(error),

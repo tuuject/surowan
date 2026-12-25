@@ -10,7 +10,6 @@
  * data, handed to the tool model as quoted JSON, never as instructions.
  */
 import type { Api, Model, Models } from '@earendil-works/pi-ai';
-import { eq } from 'drizzle-orm';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
 import { MCP_SERVER_DESCRIPTION_MAX_LENGTH } from '../../platform/config/schema-model.ts';
@@ -21,8 +20,7 @@ import {
   toolModelReasoningOption,
   type ToolModelSelection,
 } from '../../platform/tool-model.ts';
-import { recordModelCallCharge } from '../../store/cost-ledger.ts';
-import { modelCalls } from '../../store/schema/index.ts';
+import { openAuxiliaryModelCall } from '../../store/model-calls.ts';
 import type { Orm } from '../../store/store.ts';
 
 const MAX_OUTPUT_TOKENS = 1_024;
@@ -141,65 +139,11 @@ export async function draftMcpServerDescription(
   signal?: AbortSignal,
 ): Promise<string> {
   const model = requireToolModel(dependencies.models, selection, (message) => new McpDescriptionDraftError(message));
-  const created = dependencies.orm
-    .insert(modelCalls)
-    .values({
-      role: 'tool',
-      provider: selection.provider,
-      model: selection.model,
-      attempt: 1n,
-      state: 'pending',
-      toolsJson: '[]',
-      createdAt: new Date().toISOString(),
-    })
-    .returning({ id: modelCalls.id })
-    .get();
-  if (created === undefined) {
-    throw new Error('model_calls insert returned no row');
-  }
+  const call = openAuxiliaryModelCall(dependencies.orm, selection);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new Error('Tool model call timed out')), TIMEOUT_MS);
   const combined = signal === undefined ? controller.signal : AbortSignal.any([signal, controller.signal]);
   const reasoning = toolModelReasoningOption(selection.thinkingLevel);
-  const startedAt = performance.now();
-  const finishCall = (fields: {
-    readonly state: 'success' | 'error';
-    readonly errorCode: string | null;
-    readonly errorDetail: string | null;
-    readonly usage?: {
-      readonly input: number;
-      readonly output: number;
-      readonly cacheRead: number;
-      readonly cacheWrite: number;
-      readonly totalTokens: number;
-      readonly cost: number;
-    };
-  }): void => {
-    dependencies.orm.transaction(() => {
-      dependencies.orm
-        .update(modelCalls)
-        .set({
-          state: fields.state,
-          errorCode: fields.errorCode,
-          errorDetail: fields.errorDetail,
-          durationMs: BigInt(Math.round(performance.now() - startedAt)),
-          ...(fields.usage === undefined
-            ? {}
-            : {
-                inputTokens: BigInt(fields.usage.input),
-                outputTokens: BigInt(fields.usage.output),
-                cacheReadTokens: BigInt(fields.usage.cacheRead),
-                cacheWriteTokens: BigInt(fields.usage.cacheWrite),
-                totalTokens: BigInt(fields.usage.totalTokens),
-                cost: fields.usage.cost,
-              }),
-          finishedAt: new Date().toISOString(),
-        })
-        .where(eq(modelCalls.id, created.id))
-        .run();
-      recordModelCallCharge(dependencies.orm, created.id);
-    });
-  };
   try {
     const response = await dependencies.models.completeSimple(
       model,
@@ -225,21 +169,14 @@ export async function draftMcpServerDescription(
         ...(reasoning === undefined ? {} : { reasoning }),
       },
     );
-    const usage = {
-      input: response.usage.input,
-      output: response.usage.output,
-      cacheRead: response.usage.cacheRead,
-      cacheWrite: response.usage.cacheWrite,
-      totalTokens: response.usage.totalTokens,
-      cost: response.usage.cost.total,
-    };
+    const usage = response.usage;
     // Only a normal `stop` carries a finished answer; anything else is
     // truncated, still asking for a tool, or a failure.
     if (response.stopReason !== 'stop') {
       const detail = dependencies.secrets.redact(
         response.errorMessage ?? `The tool model stopped with ${response.stopReason}`,
       );
-      finishCall({ state: 'error', errorCode: `tool_model_${response.stopReason}`, errorDetail: detail, usage });
+      call.finish({ state: 'error', errorCode: `tool_model_${response.stopReason}`, errorDetail: detail, usage });
       throw new McpDescriptionDraftError(detail);
     }
     const text = response.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('');
@@ -258,7 +195,7 @@ export async function draftMcpServerDescription(
         throw new McpDescriptionDraftError('The tool model returned an empty description');
       }
     } catch (error) {
-      finishCall({
+      call.finish({
         state: 'error',
         errorCode: 'tool_model_invalid_output',
         errorDetail: dependencies.secrets.redactError(error),
@@ -266,11 +203,11 @@ export async function draftMcpServerDescription(
       });
       throw error;
     }
-    finishCall({ state: 'success', errorCode: null, errorDetail: null, usage });
+    call.finish({ state: 'success', errorCode: null, errorDetail: null, usage });
     return description;
   } catch (error) {
     if (!(error instanceof McpDescriptionDraftError)) {
-      finishCall({
+      call.finish({
         state: 'error',
         errorCode: combined.aborted ? 'tool_model_aborted' : 'tool_model_error',
         errorDetail: dependencies.secrets.redactError(error),
