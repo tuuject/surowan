@@ -280,7 +280,6 @@ export function createImageAdminHandler(deps: ImageAdminDeps) {
     const method = request.method;
     const [, resource, id, action] = segments;
 
-    // ---- status & models -------------------------------------------------
     if (resource === 'status' && method === 'GET') {
       return {
         kind: 'json',
@@ -292,7 +291,6 @@ export function createImageAdminHandler(deps: ImageAdminDeps) {
       };
     }
 
-    // ---- prompts ----------------------------------------------------------
     if (resource === 'prompts') {
       if (id === undefined && method === 'GET') {
         const query = listSchema.safeParse(Object.fromEntries(url.searchParams));
@@ -333,7 +331,6 @@ export function createImageAdminHandler(deps: ImageAdminDeps) {
       }
     }
 
-    // ---- images -----------------------------------------------------------
     if (resource === 'images') {
       if (id === undefined && method === 'GET') {
         const query = listSchema.safeParse(Object.fromEntries(url.searchParams));
@@ -390,7 +387,6 @@ export function createImageAdminHandler(deps: ImageAdminDeps) {
       }
     }
 
-    // ---- generations --------------------------------------------------------
     if (resource === 'generations') {
       if (id === 'resolve' && method === 'POST') {
         try {
@@ -444,7 +440,6 @@ export function createImageAdminHandler(deps: ImageAdminDeps) {
       }
     }
 
-    // ---- configuration (enable/disable / models / credentials) ------------
     if (resource === 'config' && method === 'PUT') {
       return await applyImageConfig(await readBody(IMAGE_BODY_TEXT_LIMIT));
     }

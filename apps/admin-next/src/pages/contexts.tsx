@@ -50,7 +50,7 @@ export default function ContextsPage(): ReactElement {
             <ChatLabel chat={{ ...row, title: row.chat_title }} />
           </div>
           <div
-            // One clipped meta line, like develop: wrapping here made every row taller at phone width.
+            // One clipped meta line: wrapping here made every row taller at phone width.
             className={css({
               display: 'flex',
               gap: '2',

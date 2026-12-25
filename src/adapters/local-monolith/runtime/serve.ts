@@ -1,8 +1,7 @@
 /**
- * Startup phases of `serve`: the environment and the services behind it, built
- * in the order the composition root used to build them inline. Each phase
- * returns what the next one consumes and publishes its teardown handles on the
- * shared serve state; the contracts between phases live here.
+ * Startup phases of `serve`: the environment and the services behind it.
+ * Each phase returns what the next one consumes and publishes its teardown
+ * handles on the shared serve state; the contracts between phases live here.
  */
 import { join } from 'node:path';
 import { McpManager } from '../../../capabilities/mcp/index.ts';

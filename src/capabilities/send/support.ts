@@ -193,7 +193,7 @@ export interface SendToolEnvironment {
   readonly context: InvocationContext;
   readonly capabilities: CapabilityRefResolver;
   /**
-   * Sliding-window send rate limit, applied per Telegram chat: a long-lived
+   * Sliding-window send rate limit, applied per chat: a long-lived
    * invocation may legitimately send many times, but a loop must never flood
    * one group.
    */

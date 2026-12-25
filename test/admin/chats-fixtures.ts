@@ -95,8 +95,7 @@ export async function fixture(transform?: (config: FixtureConfig) => void) {
       headers: { 'content-type': 'application/json', 'if-match': revision },
       body: JSON.stringify(body),
     });
-  // Registered last so it still runs before the closers above, like the old
-  // module-level afterEach did.
+  // Registered last so it still runs before the closers above.
   afterThisTest(
     () => {
       vi.restoreAllMocks();

@@ -54,7 +54,6 @@ export const CHAT_OPTIONS_FLOWS = [
       await expect(flowStatus(page)).toContainText(/项未保存|unsaved/i);
       assert((await page.getByText('，有未保存修改').count()) >= 2, 'the changed sections carry no nav mark');
       await flowSave(page);
-      // The written values survive the save.
       await expect(page.locator('#chat-language')).toHaveValue('en-US');
       await expect(memory.getByRole('switch').first()).toBeChecked();
       // Put the fixture back.
@@ -86,7 +85,6 @@ export const CHAT_OPTIONS_FLOWS = [
       await expect(memory.getByText(/请输入.*1440/)).toBeVisible();
       await expect(flowStatus(page)).toContainText(/有字段需要修正|needs attention/i);
       await expect(page.getByRole('button', { name: /保存并应用|Save and apply/i })).toBeDisabled();
-      // Discard puts every field back.
       await page.getByRole('button', { name: /放弃修改|Discard changes/i }).click();
       await expect(flowStatus(page)).toContainText(/没有修改|No changes/i);
       await expect(page.getByLabel(/话题 ID|Topic IDs/i)).toHaveValue('');
@@ -163,11 +161,9 @@ export const CHAT_OPTIONS_FLOWS = [
       await save.click();
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText(/2 次|2 /);
-      // Cancel keeps the edit and writes nothing.
       await dialog.getByRole('button', { name: /取消|Cancel/i }).click();
       await expect(dialog).toBeHidden();
       await expect(flowStatus(page)).toContainText(/项未保存|unsaved/i);
-      // Save again, then confirm the abort.
       await save.click();
       await expect(dialog).toBeVisible();
       const response = page.waitForResponse(

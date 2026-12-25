@@ -21,10 +21,6 @@ import {
 
 afterAll(cleanupDirectories);
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
 describe('chat model routing', () => {
   test('old snapshot persists across sequential invocations; next gets new values', async () => {
     const fixture = await setup();
@@ -32,10 +28,8 @@ describe('chat model routing', () => {
     faux.setResponses([() => fauxAssistantMessage('first'), () => fauxAssistantMessage('second')]);
     const { runtime, registry } = fixture.runtimeWith(faux);
     try {
-      // First invocation: Chat A with vision model (override).
       const invA = await runOnce(fixture, runtime, snapshotOf(fixture.config, registry), CHAT_A, 1, 10, 'first');
 
-      // Second invocation: same chat, switched config (DEFAULT_MODEL + low).
       const switched = withChat(fixture.config, CHAT_A, { model: DEFAULT_MODEL, thinking_level: 'low' });
       const invB = await runOnce(fixture, runtime, snapshotOf(switched, registry, 'second'), CHAT_A, 2, 11, 'second');
 

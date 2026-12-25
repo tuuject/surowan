@@ -136,7 +136,7 @@ export class ProviderCallError extends AppError {
 }
 
 /**
- * The Phase 1 adapter set holds exactly this adapter; `ModelDefinition.provider`
+ * The adapter set holds exactly this adapter; `ModelDefinition.provider`
  * is validated against `ADAPTER_ID` by the config schema. Future plugins add
  * their own adapter module — the core stays vendor-agnostic.
  */

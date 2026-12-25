@@ -2,17 +2,8 @@
  * Telegram → Sticker sets: `telegram.sticker_sets` edited in place and
  * hot-applied through the production publish hook.
  *
- * Ways this can fail, each pinned below:
- * - a write without, or with a stale, revision overwrites someone else's edit;
- * - an alias or name the schema rejects reaches the file (and fails the apply),
- *   or a pasted t.me link is stored verbatim;
- * - the same Telegram set is added twice under two spellings or two aliases;
- * - an update re-points an alias at another Telegram set;
- * - a rename creates a second store row, losing the synchronized index;
- * - the change stays restart-only, so the running process keeps the old list;
- * - adding or removing a set leaves running Telegram replies on the old catalog,
- *   or a rename/note edit stops them, or a Playground room run is stopped;
- * - a removed set's row (and index) is deleted instead of kept for a re-add.
+ * Scope: revision-checked edits and alias/name validation, hot-apply to the
+ * running catalog without interrupting replies, and rows kept for re-adds.
  */
 
 import { join } from 'node:path';

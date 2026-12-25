@@ -78,7 +78,6 @@ test('restart resumes queued work and marks running work as interrupted without 
     await resumedCore.stop();
     resumed.client.close();
 
-    // Now simulate a crash while a call is in flight, then restart.
     const hanging = fakeProvider({
       respond: async (_call, _index, init) => abortable(init?.signal).promise,
     });

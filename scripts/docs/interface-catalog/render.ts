@@ -69,10 +69,10 @@ function bodyKind(spec: EndpointSpec): RowBody {
 
 /**
  * The body an HTTP caller must send. A `fixedBody` is still a JSON object the
- * handler parses, and two `optional` rows were checked against their handlers:
- * both call `readJsonObject` unconditionally, so an empty request is a `400`.
- * The CLI and MCP columns keep `bodyKind`, because there the fixed body is
- * supplied by the client and an omitted body stays legal.
+ * handler parses. The two `optional` specs overridden to `required` have
+ * handlers that call `readJsonObject` unconditionally, so an empty request is
+ * a `400`. The CLI and MCP columns keep `bodyKind`, because there the fixed
+ * body is supplied by the client and an omitted body stays legal.
  */
 function httpBodyKind(spec: EndpointSpec, command: string): RowBody {
   const override = HTTP_BODY_OVERRIDES[command];

@@ -11,8 +11,8 @@ const ROUTES = new Map<string, NavItemDefinition>(
 );
 
 /**
- * Koi's parent/children tree: each former section heading is now a real
- * top-level parent with an icon and expandable pages. Values are stable across
+ * Koi's parent/children tree: each section heading is a top-level parent with
+ * an icon and expandable pages. Values are stable across
  * languages, while labels rebuild with i18n. NavMenu automatically expands the
  * active page's ancestors and marks that parent as being on the current path.
  */

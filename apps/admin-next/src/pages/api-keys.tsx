@@ -94,7 +94,7 @@ export default function ApiKeysPage(): ReactElement {
   const pagination = useClientPagination(filteredKeys, query.resetKey);
   const columns: readonly ColumnSpec<AdminApiKeyItem>[] = [
     // Without a width the auto column collapses to ~12px at the table's 1040px floor
-    // ("N…" on develop, four lines once headers wrap); 116 is its desktop share.
+    // and headers wrap to four lines; 116 is its desktop share.
     { key: 'name', title: t('pages.apiKeys.name'), width: 116, render: (item) => item.name },
     {
       key: 'prefix',

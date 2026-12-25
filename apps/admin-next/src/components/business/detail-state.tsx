@@ -13,7 +13,7 @@ import { errorMessage } from '@/lib/errors';
  * skeleton and error state from here; the third state (data) stays with each
  * page, which renders its own fields once the query resolves.
  *
- * The state machine each detail page keeps using is unchanged:
+ * The state machine each detail page uses:
  *
  *   isPending  -> <DetailSkeleton />
  *   isError    -> <DetailError error={error} ... />

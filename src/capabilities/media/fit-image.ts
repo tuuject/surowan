@@ -22,14 +22,11 @@ export const MAX_FIT_INPUT_PIXELS = 100_000_000;
 
 /** What a result has to satisfy; a `null` rule is not enforced. */
 export interface ImageFitLimits {
-  /** Most bytes the result may carry. */
   readonly maxBytes: number;
   readonly maxInputPixels: number;
-  /** Most width + height. */
   readonly maxDimensionSum: number | null;
   /** Most long-side to short-side ratio. Shrinking cannot change it. */
   readonly maxAspectRatio: number | null;
-  /** Most width x height of the result. */
   readonly maxPixels: number | null;
   /** The long edge every result is cut to when it is longer. */
   readonly maxLongEdge: number | null;

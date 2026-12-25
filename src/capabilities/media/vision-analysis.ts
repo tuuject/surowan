@@ -289,9 +289,6 @@ function visionReasoning(run: VisionRun): { reasoning?: Exclude<ModelThinkingLev
 }
 
 function startVisionCall(deps: MediaVisionDeps, scope: AnalysisScope, analysisId: bigint, run: VisionRun): bigint {
-  // Raw template: model_calls.invocation_id is nullable in the migrations, but the
-  // drizzle schema in schema.ts marks it notNull(), so the builder cannot bind the
-  // NULL written here for sticker-index calls.
   const created = deps.store.orm
     .all<{ id: bigint }>(
       sql`INSERT INTO model_calls(invocation_id, media_analysis_id, role, provider, model, attempt, state, created_at) VALUES (${scope.kind === 'chat' ? scope.invocationId : null}, ${analysisId}, ${scope.kind === 'chat' ? 'vision_chat' : 'vision_sticker'}, ${run.model.provider}, ${run.model.id}, 1, 'pending', ${new Date().toISOString()}) RETURNING id`,

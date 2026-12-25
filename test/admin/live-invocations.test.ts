@@ -2,33 +2,9 @@
  * The live Invocation streams (`GET /api/live/invocations[/:id]`): who may open
  * one, what it answers before a stream exists, and what it reports.
  *
- * How this surface can fail — every case below is one of these:
- *
- * 1.  No session cookie still gets a stream, leaking the panel's audit data.
- * 2.  A Bearer key or a signed client reaches a stream: the route must be
- *      session-only even before `@surowan/admin-surface` speaks.
- * 3.  A non-GET is treated as a stream instead of a 405.
- * 4.  A malformed `:id` is a 500, or an unknown one returns a 200 stream that
- *      `EventSource` then retries forever.
- * 5.  Missing SSE headers: the body is buffered by a proxy, cached, or sniffed.
- * 6.  No event on connect, leaving the gap between the page's first fetch and
- *      the stream opening permanently stale.
- * 7.  The fingerprint ignores an insert (tool call, model call, send, resumed-by
- *      link, new Invocation) or an UPDATE (`pending` → `success` keeps the same
- *      text length; tokens, request and response snapshots land after their
- *      insert; `queued` → `running` leaves the live set the same size).
- * 8.  The fingerprint changes when nothing changed, so every page refetches
- *      every second.
- * 9.  The fingerprint walks a whole table per tick instead of the Invocation's
- *      own indexed rows (pinned by `test/schema/index-plans.test.ts`).
- * 10. A revoked session keeps the stream (and so a logged-out browser) alive.
- * 11. A heartbeat reaches the client as a data event, so it refetches every
- *      fifteen seconds for nothing.
- * 12. An event carries the fingerprint itself: every column the page renders
- *      goes to the browser on each change, growing with the Invocation, when
- *      the page only needs to know that something changed.
- * 13. An event's `data` is empty: `EventSource` drops such an event without
- *      dispatching it, so no page would ever refetch.
+ * Contract: session-only access, 405 for a non-GET, 404 for a malformed or
+ * unknown `:id`, SSE headers with an event on connect, and a fingerprint that
+ * changes only when the Invocation's indexed rows change.
  */
 import { eq } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';

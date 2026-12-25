@@ -15,8 +15,6 @@ import {
   toolSchemaKeywordsFromState,
 } from './model-manager.ts';
 
-// --- model edit form -------------------------------------------------------
-
 export interface ModelCostForm {
   readonly input: string;
   readonly output: string;

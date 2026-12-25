@@ -53,8 +53,8 @@ type WizardStep = 'connection' | 'credentials' | 'models';
 
 /**
  * New-provider wizard: connection → credentials → models. The model
- * list is never prefilled (C8): it comes from the provider's own listing with
- * the key that was just typed, or from ids the admin enters by hand.
+ * list is never prefilled: it comes from the provider's own listing with the
+ * key that was just typed, or from ids the admin enters by hand.
  *
  * The page keeps this mounted and drives it with `open`, so Base UI can play
  * both transitions; `formKey` starts a fresh wizard — step one and empty

@@ -23,7 +23,7 @@ export const MEMO_TTL_MAX_SECONDS = 157_680_000;
 export const MEMO_SEARCH_DEFAULT_LIMIT = 20;
 export const MEMO_SEARCH_MAX_LIMIT = 50;
 export const MEMO_SEARCH_MAX_KEYWORDS = 10;
-/** PRD: the short-term injection budget is 10% of the model window, 1 token per character. */
+/** The short-term injection budget is 10% of the model window, 1 token per character. */
 export const MEMO_INJECTION_TOKEN_RATIO = 0.1;
 
 export function newMemoId(): string {

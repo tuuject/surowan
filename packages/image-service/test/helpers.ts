@@ -264,9 +264,7 @@ export async function createTestCore(options: TestCoreOptions): Promise<TestCore
       }
       try {
         rmSync(storeDir, { recursive: true, force: true });
-      } catch {
-        // temp dirs are disposable
-      }
+      } catch {}
     },
   };
 }

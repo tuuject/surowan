@@ -50,8 +50,8 @@ export interface ServeCore {
 /**
  * Connects the transports to the store and the config: the Telegram host
  * borrows whichever instance is current, the Playground host borrows the room
- * assets, and the Discord host is the placeholder described below. Each is
- * constructed once and never rebuilt.
+ * assets, and the Discord host borrows whichever Gateway connection is
+ * current. Each is constructed once and never rebuilt.
  */
 export function connectServeHosts(session: ServeContext, services: ServeServices): ServeHosts {
   const { state } = session;

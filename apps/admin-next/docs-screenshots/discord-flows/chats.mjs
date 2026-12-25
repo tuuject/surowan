@@ -69,7 +69,6 @@ export const flows = {
       await pause(page, 600);
       await still(page, 'chats', '5-at-only-saved');
 
-      // Group memory.
       const memory = page.locator('[data-page-section="groupMemory"]');
       await memory.getByLabel(chats.groupMemoryEnable).check();
       await memory.scrollIntoViewIfNeeded();
@@ -78,7 +77,6 @@ export const flows = {
       await saveOptions(page);
       await pause(page, 600);
 
-      // Remove it again from the list.
       await backToList(page);
       const row = chatRow(page, SNOWFLAKE);
       await row.getByRole('button', { name: chats.moreActions }).click();
@@ -114,12 +112,10 @@ export const flows = {
       await tryId('11223344556677889900', '3-twenty-digits');
       await tryId('9999999999999999999', '4-nineteen-nines');
       await tryId('1122334455667788990', '5-duplicate');
-      // Cancel closes it without writing.
       takeWrites();
       await page.getByRole('button', { name: text.common.cancel, exact: true }).click();
       await expect(dialog).toBeHidden();
       observe('writes after cancel', takeWrites());
-      // A valid one, saved with a double click.
       await page.getByRole('button', { name: chats.addChat, exact: true }).first().click();
       await id.fill(SNOWFLAKE);
       await pause(page, 500);
@@ -129,7 +125,6 @@ export const flows = {
       await pause(page, 900);
       observe('rows holding the new channel', await chatRows(page).filter({ hasText: SNOWFLAKE }).count());
       await still(page, 'chat-validation', '6-added');
-      // Remove it with a double click on the confirm button.
       const row = chatRow(page, SNOWFLAKE);
       await row.getByRole('button', { name: chats.moreActions }).click();
       await page.getByRole('menuitem', { name: chats.remove }).click();
@@ -172,7 +167,6 @@ export const flows = {
       await backToList(page);
       observe('row after at_only', (await chatRow(page, SNOWFLAKE).innerText()).replace(/\s+/g, ' '));
       await still(page, 'chat-hours', '4-at-only-saved');
-      // Reopen: the saved mode is still selected.
       await backToList(page);
       await openOptions(page, SNOWFLAKE);
       await pause(page);
@@ -207,7 +201,6 @@ export const flows = {
       await page.reload();
       const row = chatRow(page, SNOWFLAKE);
       await expect(row).toBeVisible();
-      // Group memory on, then off, on the options page.
       await openOptions(page, SNOWFLAKE);
       const memory = page.locator('[data-page-section="groupMemory"]');
       await memory.getByLabel(chats.groupMemoryEnable).check();

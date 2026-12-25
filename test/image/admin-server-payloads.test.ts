@@ -4,14 +4,12 @@ import { IMAGE_RESPONSE_TEXT_LIMIT } from '../../src/image/payload-audit.ts';
 import { imageGenerationAttempts } from '../../src/store/schema/index.ts';
 import { type Fixture, fixture, installAdminServerHooks } from './admin-server-fixtures.ts';
 
-// ---------------------------------------------------------------------------
 // Image generation debug payloads through the real Admin API: the Developer
 // page's `record_model_payloads` switch also records each attempt's raw
 // provider exchange. Inline image bytes become digests in both directions,
 // credentials never reach the stored text, only the detail endpoint carries
 // the payloads, turning the switch off stops snapshots of a call in flight,
 // and the Developer page's clear empties them.
-// ---------------------------------------------------------------------------
 
 installAdminServerHooks();
 

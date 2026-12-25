@@ -3,10 +3,6 @@ import type { FileChat, TelegramSectionConfig } from './index.ts';
 /**
  * Cross-field rules of the Decisions entry gate: an enabled gate must name a
  * credential, and its endpoint must be a plain HTTPS prefix.
- *
- * Split out of `semantics.ts` (which keeps every other rule) so neither file
- * drifts toward the repository's per-file size ceiling; these rules share
- * nothing with the provider, chat and MCP rules kept there.
  */
 export function validateDecisionGate(telegram: Pick<TelegramSectionConfig, 'decision_gate' | 'chats'>): void {
   const gate = telegram.decision_gate;

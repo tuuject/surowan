@@ -57,7 +57,7 @@ export async function main(): Promise<void> {
   const secrets = new SecretStore(keychainPath(configPath));
   // Docs screenshots photograph the image pages, so this process runs the real
   // image core with the vendor answered in-process (see `server-docs-image.ts`).
-  // The shared E2E suites keep /api/image at 503, exactly as before.
+  // The shared E2E suites keep /api/image at 503.
   const docsSeed = requestedDocsSeed();
   let imageService: ReturnType<typeof createImageService> | null = null;
   if (docsSeed !== null) {
@@ -102,7 +102,7 @@ export async function main(): Promise<void> {
     },
   });
   state.server = started;
-  // @hono/node-server binds asynchronously; Bun.serve was listening on return.
+  // @hono/node-server binds asynchronously.
   const listening = Promise.withResolvers<void>();
   started.once('listening', listening.resolve);
   started.once('error', listening.reject);

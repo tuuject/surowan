@@ -111,8 +111,7 @@ CREATE INDEX messages_local_sequence_key
   ON messages (conversation_id, local_sequence_no)
   WHERE local_sequence_no IS NOT NULL;
 
--- Room state and membership for virtual rooms. T02 only reserves the storage
--- shape; the write API lands with the Playground store in T03.
+-- Room state and membership for virtual rooms.
 CREATE TABLE rooms (
   chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
   revision INTEGER NOT NULL DEFAULT 0,

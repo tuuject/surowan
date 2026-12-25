@@ -208,7 +208,7 @@ export class McpManager {
   }
 
   /**
-   * Every distinct tool set one configuration produces, with the Telegram Chats
+   * Every distinct tool set one configuration produces, with the Chats
    * that resolve to it. The reload path calls this with a candidate before it
    * becomes active, so a model is only asked to fit the sets its own Chats get.
    * Definitions come from the connected servers, so a server the candidate adds

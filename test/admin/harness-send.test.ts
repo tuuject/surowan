@@ -113,13 +113,11 @@ test('a harness save keeps a deprecated flag in the file and writes no unchosen 
     (config.agent as Record<string, unknown>).send_empty_text_fallback_enabled = true;
   });
   const { revision, saved } = await f.view();
-  // The deprecated field never reaches the page's values at all.
   expect(Object.hasOwn(saved, 'send_empty_text_fallback_enabled')).toBe(false);
 
   const response = await f.update({ send_nudge_enabled: false }, revision);
   expect(response.status).toBe(200);
   const file = (await loadConfig(f.path)).fileConfig.agent;
-  // The deprecated key survives the targeted edit; no strategy is invented.
   expect(file?.send_empty_text_fallback_enabled).toBe(true);
   expect(Object.hasOwn(file ?? {}, 'send_empty_text_strategy')).toBe(false);
   // And it stays inert: the resolved runtime config never carries it.

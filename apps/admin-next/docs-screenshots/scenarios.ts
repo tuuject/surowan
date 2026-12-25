@@ -1,5 +1,5 @@
 /**
- * The screenshot scenarios (plan §5, rows 1-39).
+ * The screenshot scenarios.
  *
  * One entry per screenshot id: the id is the file name stem and the reason a
  * doc page can embed a stable asset. The manifest is generated from this

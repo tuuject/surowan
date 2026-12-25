@@ -228,7 +228,7 @@ export interface SnapshotListProps<T, TQueryKey extends QueryKey = QueryKey> {
   readonly filters: ListFilters;
   /**
    * Follows the server's change stream while the panel's Auto refresh
-   * preference is on. Lists without it behave exactly as before.
+   * preference is on. Lists without it do not follow the change stream.
    */
   readonly live?: SnapshotLiveOptions;
   readonly renderItems: (items: readonly T[], state: { readonly loading: boolean }) => React.ReactNode;

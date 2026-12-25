@@ -132,7 +132,6 @@ export function createPlaygroundAdminHandler(deps: PlaygroundAdminDeps) {
         return jsonOk({ error: 'not_found', message: 'Unknown playground route' }, 404);
       }
 
-      // ---- rooms ----------------------------------------------------------
       if (roomId === undefined) {
         if (method === 'GET') {
           return jsonOk({ items: rooms.listRooms().map((room) => roomJson(room)) });
@@ -158,7 +157,6 @@ export function createPlaygroundAdminHandler(deps: PlaygroundAdminDeps) {
         return jsonOk({ error: 'method_not_allowed', message: 'A room supports GET' }, 405);
       }
 
-      // ---- participants ---------------------------------------------------
       if (nested === 'participants' && nestedId === undefined) {
         if (method !== 'POST') {
           return jsonOk({ error: 'method_not_allowed', message: 'Participants supports POST' }, 405);
@@ -172,7 +170,6 @@ export function createPlaygroundAdminHandler(deps: PlaygroundAdminDeps) {
         return jsonOk({ member: memberJson(added.member), replayed: added.replayed }, added.replayed ? 200 : 201);
       }
 
-      // ---- messages -------------------------------------------------------
       if (nested === 'messages' && nestedId === undefined) {
         if (method === 'GET') {
           const before = url.searchParams.get('before');
@@ -237,7 +234,6 @@ export function createPlaygroundAdminHandler(deps: PlaygroundAdminDeps) {
         return jsonOk({ error: 'method_not_allowed', message: 'Messages support GET and POST' }, 405);
       }
 
-      // ---- hold -----------------------------------------------------------
       if (nested === 'hold' && nestedId === undefined) {
         if (method !== 'PUT') {
           return jsonOk({ error: 'method_not_allowed', message: 'Hold supports PUT' }, 405);
@@ -256,7 +252,6 @@ export function createPlaygroundAdminHandler(deps: PlaygroundAdminDeps) {
         return jsonOk({ room: roomJson(rooms.hold(room.chatId)) });
       }
 
-      // ---- releases -------------------------------------------------------
       if (nested === 'releases') {
         if (nestedId === undefined && method === 'POST') {
           const body = requireValid(releaseValidator, await readBody(), 'release');
@@ -322,7 +317,6 @@ export function createPlaygroundAdminHandler(deps: PlaygroundAdminDeps) {
         return jsonOk({ error: 'not_found', message: 'Unknown release route' }, 404);
       }
 
-      // ---- assets ---------------------------------------------------------
       if (nested === 'assets') {
         if (nestedId === undefined) {
           if (method === 'GET') {
@@ -372,7 +366,6 @@ export function createPlaygroundAdminHandler(deps: PlaygroundAdminDeps) {
         return jsonOk({ error: 'not_found', message: 'Unknown asset route' }, 404);
       }
 
-      // ---- capabilities ---------------------------------------------------
       if (nested === 'capabilities' && nestedId === undefined) {
         if (method !== 'PUT') {
           return jsonOk({ error: 'method_not_allowed', message: 'Capabilities supports PUT' }, 405);
@@ -386,7 +379,6 @@ export function createPlaygroundAdminHandler(deps: PlaygroundAdminDeps) {
         return jsonOk({ room: roomJson(updated) });
       }
 
-      // ---- invocations ----------------------------------------------------
       if (nested === 'invocations') {
         if (nestedId === undefined) {
           if (method !== 'GET') {

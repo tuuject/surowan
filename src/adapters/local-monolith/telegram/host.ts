@@ -98,10 +98,6 @@ export interface TelegramTransport {
   ): Promise<TelegramSendResponse[]>;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Mentions                                                                   */
-/* -------------------------------------------------------------------------- */
-
 /** The visible label of a mention, and nothing else. */
 export function telegramMentionLabel(mention: ImMentionRequest): string {
   return mention.displayName.length > 0 ? `@${mention.displayName}` : `@${mention.senderId.toString()}`;
@@ -182,10 +178,6 @@ function mentionEntities(part: ImOutgoingPart): MessageEntity[] | undefined {
     },
   ];
 }
-
-/* -------------------------------------------------------------------------- */
-/* The host                                                                   */
-/* -------------------------------------------------------------------------- */
 
 export interface TelegramHostOptions {
   readonly transport: TelegramTransport;

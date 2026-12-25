@@ -1,9 +1,7 @@
 import type { SenderId } from './identity.ts';
 import type { ImDeliveryPolicy, ImDeliveryTarget } from './policy.ts';
 
-/* -------------------------------------------------------------------------- */
-/* Delivery                                                                   */
-/* -------------------------------------------------------------------------- */
+// Delivery
 
 export interface ImTextPart {
   readonly kind: 'text';

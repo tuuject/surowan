@@ -67,7 +67,6 @@ export const harnessEdit = async (page) => {
   observe('discard disabled while invalid', await discard.isDisabled());
   await still(page, 'harness-edit', '2-invalid');
 
-  // A legal change, so the bar can be used again.
   await field.fill(original === '5' ? '6' : '5');
   await expect(page.getByText(harness.pending_one.replace('{{count}}', '1'), { exact: true })).toBeVisible();
   observe('discard enabled again', !(await discard.isDisabled()));

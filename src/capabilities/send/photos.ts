@@ -83,9 +83,7 @@ function limitsFor(budget: ImPhotoBudget, count: number): ImageFitLimits {
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/* The memo                                                                   */
-/* -------------------------------------------------------------------------- */
+/* The memo */
 
 /**
  * What one send keeps between its steps. A send_reply checks its media parts
@@ -244,9 +242,7 @@ function startFit(
   return tracked;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Planning                                                                   */
-/* -------------------------------------------------------------------------- */
+/* Planning */
 
 /**
  * What to tell the model when a picture cannot be a photo: only ever suggests

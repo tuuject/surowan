@@ -85,7 +85,7 @@ export interface ReleaseInput {
   readonly releaseKey: string;
   readonly revision: bigint;
   /**
-   * The highest input sequence the caller believes it is releasing. P0 seals
+   * The highest input sequence the caller believes it is releasing. A release seals
    * the whole hold, so a mismatch is a stale client (another input landed) and
    * must be refused instead of silently releasing more than was intended.
    */

@@ -1,8 +1,6 @@
 import { call, postJson } from './core.ts';
 
-// ---------------------------------------------------------------------------
 // Playground (virtual rooms)
-// ---------------------------------------------------------------------------
 /** One room as the list and the detail header show it. */
 export interface PlaygroundRoom {
   readonly id: string;

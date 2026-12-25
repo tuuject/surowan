@@ -12,7 +12,7 @@ import { renderConfigFieldPages } from './config-fields/index.ts';
  * asset root.
  */
 
-/** Old path below `docs/` → new path below `docs/` (design doc §6). */
+/** Old path below `docs/` → new path below `docs/`. */
 const MOVES: readonly (readonly [from: string, to: string])[] = [
   ['start/quick-start', 'guides/installation'],
   ['start/installation', 'guides/installation'],

@@ -30,7 +30,7 @@ import type {
 /**
  * One invocation-scoped runtime. The class owns the assembled dependencies and
  * the public surface; the invocation lifecycle, the transcript helpers and the
- * audit writers live in the sibling `agent-runtime-*` modules and take these
+ * audit writers live in the sibling modules in this directory and take these
  * services plus one run's live state by reference.
  */
 export class AgentRuntime {

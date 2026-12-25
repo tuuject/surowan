@@ -96,8 +96,8 @@ export function parseCommand(positionals: readonly string[], flags: StringFlags)
     return parsePanelCommand(positionals, toPanelFlags(flags));
   }
   if (FIRST_CLASS_GROUPS.has(group)) {
-    // These commands predate the panel flags and only reject the flags they
-    // know about. An ignored `--dry-run` would send the real, possibly billed,
+    // These commands only reject the flags they know about. An ignored
+    // `--dry-run` would send the real, possibly billed,
     // request, so every panel-only flag is refused here. `invocation list`
     // owns `--host`: its `--chat` is an id of that host.
     const listsInvocations = group === 'invocation' && subcommand === 'list';
@@ -451,7 +451,7 @@ function parseReplay(rest: readonly string[], flags: StringFlags): ReplayCommand
   // A slice rebuilds a real window and replays it against the current model,
   // so it is billed; refuse it here — before any prompt read or HTTP request —
   // unless the operator explicitly acknowledged the cost. An unsliced replay
-  // keeps its pre-existing behavior and never requires the flag.
+  // never requires the flag.
   if (beforeSendId !== undefined && flags['confirm-paid'] !== true) {
     throw usageError(
       'confirm_paid_required',

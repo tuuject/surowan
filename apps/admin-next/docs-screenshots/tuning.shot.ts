@@ -42,7 +42,6 @@ test('tuning/bucket-timing', async ({ page, docLocale }) => {
   await expect(maximum).toHaveValue('');
   await expect(extension).toHaveValue('0');
 
-  // The documented flow: raise the ceiling, extend per message, save.
   await maximum.fill('60');
   await extension.fill('5');
   await expect(page.getByText(labels.telegram.pending(2), { exact: true })).toBeVisible();

@@ -96,7 +96,6 @@ export function toolImageRef(assetId: string): string {
   return `${TOOL_IMAGE_REF_PREFIX}${assetId}`;
 }
 
-/** Returns the local asset id for a well-formed tool image reference. */
 export function parseToolImageRef(ref: string): string | undefined {
   return TOOL_IMAGE_REF_PATTERN.exec(ref)?.[1];
 }

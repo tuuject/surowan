@@ -139,7 +139,6 @@ describe('chat model routing', () => {
       const bRows = rows.filter((r) => r.chat_id === BigInt(CHAT_B));
       expect(aRows.length).toBeGreaterThan(0);
       expect(bRows.length).toBeGreaterThan(0);
-      // No cross-contamination.
       expect(aRows.some((r) => r.payload_json.includes('B msg'))).toBe(false);
       expect(bRows.some((r) => r.payload_json.includes('A msg'))).toBe(false);
     } finally {
@@ -159,7 +158,6 @@ describe('chat model routing', () => {
     ]);
     const { runtime, registry } = fixture.runtimeWith(faux);
     try {
-      // Chat B inherits its model; only thinking is overridden.
       const highCfg = withChat(fixture.config, CHAT_B, { thinking_level: 'high' });
       await runOnce(fixture, runtime, snapshotOf(highCfg, registry), CHAT_B, 1, 10, 'first');
 

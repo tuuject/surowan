@@ -26,7 +26,6 @@ import { bundledDocument, DOCS_IDS, snapshot, TOOL_REGISTRY } from './server-doc
 
 export function seedDocsFailedRun(store: SqliteStore, text: DocsSeedText): void {
   const orm = store.orm;
-  // --- the failed run of the group Chat: latest of its Conversation ---
   orm
     .insert(messages)
     .values({

@@ -35,9 +35,6 @@ export function bucketDirectTriggerKind(input: {
     original_fragment_json: string;
     current_eligible: bigint;
   }>(
-    // Messages from bots and the bot's own sends are filtered exactly like
-    // ingestion filters them: they may join a batch, but they cannot call the
-    // bot.
     sql`SELECT r.raw_fragment_json,
       (SELECT original.raw_fragment_json FROM message_revisions original
        WHERE original.message_id = m.id AND original.revision_no = 1) AS original_fragment_json,

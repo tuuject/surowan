@@ -51,7 +51,7 @@ export type ImageService = {
 export type ImageServiceOptions = {
   /** Defaults to global fetch; tests inject a fake provider transport. */
   providerFetch?: typeof fetch;
-  /** The Phase 1 adapter set holds exactly the OpenRouter adapter. */
+  /** Defaults to the OpenRouter adapter. */
   providerAdapter?: ImageProviderAdapter;
   logger?: { warn: (message: string) => void };
   /** Limits which generations this process executes; see GenerationWorkerDeps. */

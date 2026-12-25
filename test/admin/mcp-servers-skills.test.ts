@@ -2,11 +2,8 @@
  * The MCP servers page's `skills` switch (whether the model may read the skills
  * a server publishes).
  *
- * Ways this could fail: the switch cannot be written alone, or a switch-only
- * edit wipes the tools or limits it did not send; `true` (the default) is
- * written out instead of dropping the field; a non-boolean is accepted; the
- * running configuration or the view does not follow the file; a create ignores
- * it.
+ * Scope: a switch-only edit writes just that field, `true` (the default)
+ * drops it, and the running configuration and view follow the file.
  */
 import { expect, test } from 'vitest';
 import { httpServer, mcpAdminFixture, write } from './mcp-servers-fixtures.ts';

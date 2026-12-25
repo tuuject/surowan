@@ -1,8 +1,8 @@
 /**
- * IMH-04 behavior tests for the configuration projection and the A8 identity
- * split: a room never sees a Telegram chat entry's settings — even when its
- * internal chat id numerically equals a configured Telegram chat id — and a
- * migrated group keeps resolving the entry authored for its predecessor.
+ * Behavior tests for the configuration projection and the identity split: a
+ * room never sees a Telegram chat entry's settings — even when its internal
+ * chat id numerically equals a configured Telegram chat id — and a migrated
+ * group keeps resolving the entry authored for its predecessor.
  */
 import { describe, expect, test } from 'vitest';
 import {

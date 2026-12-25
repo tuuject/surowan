@@ -5,7 +5,7 @@
  * reloader's per-model candidate check, the manager's registry validator, and
  * the serialized cutover a publish runs. Keeping them together is what makes the
  * "which models must fit which per-Chat set" rule and the cutover's own state
- * live in one place instead of inline in `serve-run.ts`.
+ * live in one place.
  */
 import type { Api, Model } from '@earendil-works/pi-ai';
 import type { McpManager } from '../../../capabilities/mcp/index.ts';

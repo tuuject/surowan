@@ -74,9 +74,7 @@ export function textUpdate(
   };
 }
 
-// ---------------------------------------------------------------------------
 // Query helpers
-// ---------------------------------------------------------------------------
 
 export interface ModelCallRow {
   readonly provider: string;
@@ -125,9 +123,7 @@ export function contextIds(store: SqliteStore): { context_id: bigint; chat_id: b
     .all();
 }
 
-// ---------------------------------------------------------------------------
 // Fixture
-// ---------------------------------------------------------------------------
 
 export interface Fixture {
   readonly store: SqliteStore;

@@ -8,8 +8,6 @@
 import type { ChatLanguage } from './chat-language.ts';
 import type { HostKind } from './im-host/identity.ts';
 
-// ── JSON value types (leaf, shared by store and plugins) ───────────
-
 /** Serializable JSON values that survive TypeBox + JSON.stringify round-trips. */
 export type JsonValue = string | number | boolean | null | JsonValue[] | { readonly [key: string]: JsonValue };
 
@@ -38,8 +36,6 @@ export interface CompletionContext {
   readonly errorJson?: JsonValue;
   readonly delivery: DeliveryPolicy;
 }
-
-// ── Invocation context ────────────────────────────────────────────
 
 export interface ReplyTarget {
   readonly conversationId: bigint;

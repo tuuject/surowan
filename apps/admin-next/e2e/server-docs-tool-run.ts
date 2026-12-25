@@ -24,7 +24,6 @@ import { bundledDocument, DOCS_IDS, snapshot, TOOL_REGISTRY } from './server-doc
 
 export function seedDocsToolRun(store: SqliteStore, text: DocsSeedText): void {
   const orm = store.orm;
-  // --- the completed run with tool calls and a Telegram send ---
   // Its frozen messages are its own rows, so the snapshot and the message
   // record agree on text, sender, message id and time.
   orm

@@ -58,7 +58,7 @@ test('pixels models send explicit size and never an aspect_ratio', () => {
     provider: { only: ['openai'], allow_fallbacks: false },
     size: '1024x1024',
   });
-  // auto keeps today's body: aspect_ratio only, no pixels.
+  // auto sends aspect_ratio only, no pixels.
   assert.deepEqual(buildImageRequestBody(invocation(pixels, { aspectRatio: '16:9' })), {
     model: 'openai/gpt-image-1',
     prompt: 'landscape',
@@ -82,7 +82,7 @@ test('resolution models send the normalized tier alongside aspect_ratio', () => 
       quality: 'high',
     },
   );
-  // auto is still today's body exactly.
+  // auto sends aspect_ratio only, no pixels.
   assert.deepEqual(buildImageRequestBody(invocation(resolution, { aspectRatio: '16:9' })), {
     model: 'openai/gpt-image-1',
     prompt: 'landscape',

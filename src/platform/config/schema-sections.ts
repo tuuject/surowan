@@ -386,7 +386,7 @@ export const ChatLanguageSchema = Type.Union(chatLanguageLiterals());
 
 /**
  * One configured Discord channel. The Telegram-only fields (`topic_ids`,
- * `proactive_reply`, `decision_gate`) do not exist here: Phase 1 has no
+ * `proactive_reply`, `decision_gate`) do not exist here: Discord has no
  * threads, and neither proactive replies nor the entry gate run on Discord.
  */
 export const DiscordChatSchema = Type.Object(

@@ -273,7 +273,7 @@ test('explicit inputs keep their ordered position without appearing in the text'
       source: 'upload',
     });
 
-    // The PRD example: inline references label in place by first appearance.
+    // Inline references label in place by first appearance.
     const pdp = run.core.generations.resolve(
       parseInput({
         authoredPrompt: `画一个我的自设，这是我的三视图：{{image:${imageA.id}}}，背景参考这张：{{image:${imageB.id}}}`,

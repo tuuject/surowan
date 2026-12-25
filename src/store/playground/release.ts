@@ -92,7 +92,7 @@ export function release(deps: PlaygroundDeps, chatId: bigint, input: ReleaseInpu
         return { id: row.id, seq: row.seq, messageId: row.messageId, revisionId: row.revisionId };
       });
     const throughSeq = held.at(-1)?.seq ?? 0n;
-    // The caller states the boundary it saw. P0 seals the whole hold, so a
+    // The caller states the boundary it saw. A release seals the whole hold, so a
     // boundary that is not the room's latest admitted input means the caller
     // is looking at a stale room (another input landed, or a release already
     // ran): refuse instead of sealing more than it asked for. Bot output that

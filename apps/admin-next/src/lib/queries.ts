@@ -383,9 +383,7 @@ export function invocationQuery(id: string) {
   });
 }
 
-// ---------------------------------------------------------------------------
 // Dictionary
-// ---------------------------------------------------------------------------
 
 /** `global` scope has no chat; a group scope always names its chat: the host and that host's id. */
 export interface DictionaryQueryScope {
@@ -436,9 +434,7 @@ export function messageQuery(id: string) {
   });
 }
 
-// ---------------------------------------------------------------------------
 // Playground rooms
-// ---------------------------------------------------------------------------
 
 export const playgroundRoomsQuery = queryOptions({
   queryKey: ['playground-rooms'],

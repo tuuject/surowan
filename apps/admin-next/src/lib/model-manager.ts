@@ -182,8 +182,6 @@ export function modelFromDraft(draft: ModelMetadataDraft): ProviderModelConfig |
   };
 }
 
-// --- thinking levels -------------------------------------------------------
-
 /** What Pi offers a reasoning model that declares no levels. */
 const UNDECLARED_REASONING_LEVELS: readonly ThinkingLevel[] = ['off', 'minimal', 'low', 'medium', 'high'];
 
@@ -213,8 +211,6 @@ export function isThinkingLevel(value: string): value is ThinkingLevel {
 export function sortThinkingLevels(levels: readonly ThinkingLevel[]): readonly ThinkingLevel[] {
   return THINKING_LEVELS.filter((level) => levels.includes(level));
 }
-
-// --- compat tri-state ------------------------------------------------------
 
 export const AUTO_COMPAT = 'auto';
 
@@ -334,8 +330,6 @@ export function compatConfigFromState(
   return Object.keys(compat).length === 0 ? undefined : (compat as ModelCompatConfig);
 }
 
-// --- tool-schema keywords --------------------------------------------------
-
 /**
  * The profiles the panel offers for one model. `auto` is the tri-state "leave
  * the field out", exactly like the compat section: an absent field keeps the
@@ -349,8 +343,6 @@ export const TOOL_SCHEMA_KEYWORDS_OPTIONS: readonly CompatOption[] = [
 export function toolSchemaKeywordsFromState(state: string): ProviderModelConfig['tool_schema_keywords'] {
   return state === 'minimal' ? 'minimal' : undefined;
 }
-
-// --- in-use lookups --------------------------------------------------------
 
 export function providerUsage(
   view: {
@@ -367,8 +359,6 @@ export function providerUsage(
     tool: !view.tool_model.inherited && view.tool_model.provider === alias,
   };
 }
-
-// --- write feedback --------------------------------------------------------
 
 export const CONFIG_CONFLICT_CODE = 'config_conflict';
 
@@ -431,8 +421,6 @@ export function writeErrorMessage(error: unknown): string {
 export function requestErrorMessage(error: unknown): string {
   return error instanceof ApiError ? writeErrorMessage(error) : errorMessage(error);
 }
-
-// --- misc ------------------------------------------------------------------
 
 /** Provider search matches the alias, Pi's provider id, the API and the address. */
 export function providerMatchesSearch(provider: ProviderView, query: string): boolean {

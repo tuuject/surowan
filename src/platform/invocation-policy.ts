@@ -67,8 +67,6 @@ export function invocationGateKey(hostKind: HostKind, chatId: bigint): string {
 }
 
 /**
- * Resolve the policy for a scope.
- *
  * Telegram keeps its original behaviour: the chat entry decides the agent and
  * timezone, and the missing-entry error stays exactly as it was. A room has no
  * chat entry, so it uses the configured agent defaults, the global timezone,

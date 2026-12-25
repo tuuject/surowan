@@ -1,8 +1,6 @@
 import { ApiError, call, writeHeaders } from './core.ts';
 
-// ---------------------------------------------------------------------------
 // Prompts
-// ---------------------------------------------------------------------------
 /** One prompt layer this panel edits: the global prompt or one configured Chat. */
 export type PromptScopeRef = { readonly scope: 'global' } | { readonly scope: 'group'; readonly chat: string };
 

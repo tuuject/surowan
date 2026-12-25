@@ -1,5 +1,5 @@
 /**
- * T09 acceptance: the Admin Playground API.
+ * The Admin Playground API.
  *
  * Driven through the real `AdminServer` router (request routing, body limits)
  * over a real store, the real room ingress and the real local asset store.

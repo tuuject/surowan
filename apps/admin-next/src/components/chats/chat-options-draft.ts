@@ -9,10 +9,10 @@
  * discarded, so what is on screen is what a save diffs against. Only an edited
  * section is validated, enters the body or can block a save.
  *
- * Kept out of React so the boundary rules the old per-section dialogs carried
- * are unit-testable: an untouched probability keeps its stored precision, a
- * switched-off group memory still sends `enabled: false`, an inherited entry
- * gate only sends `null` for a field the Chat really overrode, and a saved MCP
+ * Kept out of React so the boundary rules are unit-testable: an untouched
+ * probability keeps its stored precision, a switched-off group memory still
+ * sends `enabled: false`, an inherited entry gate only sends `null` for a
+ * field the Chat really overrode, and a saved MCP
  * binding whose server is missing from a stale list is preserved verbatim.
  */
 import {

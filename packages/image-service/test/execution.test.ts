@@ -264,9 +264,7 @@ test('a shutdown that leaves later items without an attempt never reports the ro
     rmSync(file, { force: true });
     try {
       run.client.close();
-    } catch {
-      // closed above
-    }
+    } catch {}
     rmSync(run.storeDir, { recursive: true, force: true });
   }
 });

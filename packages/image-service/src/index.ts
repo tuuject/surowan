@@ -45,7 +45,6 @@ export type {
   SizeControl,
 } from './contracts.ts';
 export {
-  // Contracts
   AGENT_PROMPT_PREVIEW_LENGTH,
   aspectRatios,
   assertGenerationFitsCapability,
@@ -72,7 +71,6 @@ export {
   promptBodySchema,
   promptCreateSchema,
   promptUpdateSchema,
-  // Pure functions
   referenceToken,
   removeReference,
   resolutionClasses,
@@ -84,7 +82,6 @@ export type { ImageCore, ImageCoreOptions } from './core.ts';
 export { createImageCore } from './core.ts';
 export type { ImageDatabase } from './db.ts';
 export {
-  // Errors
   AppError,
   configUnavailable,
   conflict,

@@ -88,9 +88,7 @@ export function observe(label, value) {
 /** The writes (anything but GET) the panel sent since the last call, as `METHOD /path`. */
 export const takeWrites = () => state.writes.splice(0).map((write) => write.replace(/\?.*$/, ''));
 
-// ---------------------------------------------------------------------------
 // The sectioned page's parts, addressed structurally where it has hooks.
-// ---------------------------------------------------------------------------
 
 /** The wide layout's section list; absent (display:none) in the stacked layout. */
 export const sectionNav = (page) => page.locator('main nav').first();

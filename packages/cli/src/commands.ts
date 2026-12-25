@@ -147,7 +147,7 @@ async function runPreflight(command: PreflightCommand, context: CommandContext, 
 
 async function runReplay(command: ReplayCommand, context: CommandContext, client: AdminClient): Promise<number> {
   // Prompt input is fully resolved (including stdin) before any request, so a
-  // stalled stdin never sends a preflight the old contract would not have sent.
+  // stalled stdin never sends a preflight.
   // A sliced replay missing --confirm-paid is already refused while parsing
   // arguments, so this path never reads stdin or reaches the preflight either.
   const body: Record<string, string> = replayModelFields(command);

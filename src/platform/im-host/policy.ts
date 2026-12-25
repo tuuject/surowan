@@ -1,8 +1,6 @@
 import type { ConversationScope, HostKind, ImConversationRef, SenderRefStyle } from './identity.ts';
 
-/* -------------------------------------------------------------------------- */
-/* Conversation policy                                                        */
-/* -------------------------------------------------------------------------- */
+// Conversation policy
 
 /** How a reply reference reaches the wire. */
 export type ReplyDelivery = 'inline' | 'unsupported';

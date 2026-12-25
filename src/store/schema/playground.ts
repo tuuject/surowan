@@ -11,7 +11,7 @@ import { sqliteBigInt, sqliteBigIntId } from './shared.ts';
  * local message sequence numbers and is never rewound, so a released batch can
  * always be ordered even after retention drops older rows. `image_enabled` is
  * the room's opt-in for the paid image pipeline; the operator columns record
- * who last decided it and when (T08).
+ * who last decided it and when.
  */
 export const rooms = sqliteTable('rooms', {
   chatId: sqliteBigIntId('chat_id')

@@ -59,8 +59,6 @@ export interface DictionaryConflict {
   readonly entryIds: readonly string[];
 }
 
-// ── Agent capability tools ─────────────────────────────────────────
-
 export const MAX_LOOKUP_TERMS = 8;
 /**
  * The page budget, measured on the JSON *as the `execute` envelope will carry

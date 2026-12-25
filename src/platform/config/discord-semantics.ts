@@ -5,9 +5,7 @@ import type { resolveDiscordSection } from './resolve.ts';
 
 /**
  * Cross-field rules of the `discord` section: ID range, channel uniqueness and
- * the per-channel participation, timezone and model overrides. Split out of
- * `semantics.ts`, which keeps the global and Telegram rules, so neither file
- * drifts toward the repository's per-file size ceiling.
+ * the per-channel participation, timezone and model overrides.
  */
 
 /**

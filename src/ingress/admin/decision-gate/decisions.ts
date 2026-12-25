@@ -14,13 +14,6 @@ import { bucketDecisions } from '../../../store/schema/index.ts';
 import type { Orm } from '../../../store/store.ts';
 import { INVOCATION_CHAT_COLUMNS, type InvocationChatColumns, invocationChat } from '../audit/invocations.ts';
 
-/**
- * The gate's decision rows as the Admin API lists them. This is the only way to
- * review `shadow` data, so the query is a plain read: `chat`, `limit`, `offset`
- * and `as_of` filter and page it exactly like the neighbouring audit lists, and
- * every value is bound rather than concatenated.
- */
-
 interface DecisionListRow extends InvocationChatColumns {
   readonly id: bigint;
   readonly bucket_id: bigint;

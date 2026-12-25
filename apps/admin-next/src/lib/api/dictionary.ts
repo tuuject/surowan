@@ -1,9 +1,7 @@
 import type { ChatHost, ChatRef } from '../host.ts';
 import { ApiError, call, postJson, writeHeaders } from './core.ts';
 
-// ---------------------------------------------------------------------------
 // Dictionary
-// ---------------------------------------------------------------------------
 /**
  * A dictionary entry. `id` and `chat_id` are opaque strings (bigint Telegram
  * IDs and Discord Snowflakes travel as strings); a group entry belongs to the

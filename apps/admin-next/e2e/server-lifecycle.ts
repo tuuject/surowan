@@ -24,43 +24,29 @@ export async function shutdown(): Promise<void> {
       }
       server.close();
     }
-  } catch {
-    // best effort
-  }
+  } catch {}
   try {
     await stopRoomScheduler();
-  } catch {
-    // best effort
-  }
+  } catch {}
   try {
     const upstream = state.upstream;
     if (upstream !== null) {
       await stopFixtureServer(upstream);
     }
-  } catch {
-    // best effort
-  }
+  } catch {}
   try {
     // Stops the stdio children before their store disappears.
     await state.mcpManager?.stop();
-  } catch {
-    // best effort
-  }
+  } catch {}
   try {
     // The image worker drains before the store it borrows closes.
     await state.imageService?.stop();
-  } catch {
-    // best effort
-  }
+  } catch {}
   try {
     state.store?.close();
-  } catch {
-    // best effort
-  }
+  } catch {}
   try {
     await rm(state.directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
-  } catch {
-    // best effort
-  }
+  } catch {}
   process.exit(0);
 }

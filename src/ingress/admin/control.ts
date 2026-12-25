@@ -129,8 +129,8 @@ export function createControlAdminHandler(deps: ControlAdminDeps) {
     if (switcher === undefined || reloader === undefined) {
       return json({ error: 'model_switch_unavailable', message: 'Runtime model switching is not wired' }, 503);
     }
-    // `GET /model` was removed with the Model page: the Models page reads the
-    // file view from `GET /providers` and gets the live model back from here.
+    // Switching the live model is this PUT; the Models page reads the file
+    // view from `GET /providers`.
     if (request.method === 'PUT') {
       const revision = requiredRevision(request);
       if (revision === null) {

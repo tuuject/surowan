@@ -11,7 +11,6 @@ import type { HostKind } from './im-host/identity.ts';
  */
 export type PerHost<T extends object> = T | ((host: HostKind) => T);
 
-/** The value for one host. */
 export function forHost<T extends object>(source: PerHost<T>, host: HostKind): T {
   return typeof source === 'function' ? source(host) : source;
 }

@@ -19,8 +19,8 @@ export interface PageSectionProps {
 
 /**
  * One titled part of a SectionedPage. It registers itself with the page outline and draws the same
- * Panel the rest of the settings pages use, so a migrated page keeps its current card look: the
- * section is the Panel (a `role="region"`), never a `<section>` wrapped around one.
+ * Panel the rest of the settings pages use: the section is the Panel (a `role="region"`), never a
+ * `<section>` wrapped around one.
  */
 export function PageSection({
   id,

@@ -87,7 +87,6 @@ export function createMcpCutover(deps: McpCutoverDeps): McpCutover {
   };
 }
 
-/** Resolves true when `promise` settles within `milliseconds`, false otherwise. */
 function settlesWithin(promise: Promise<unknown>, milliseconds: number): Promise<boolean> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(false), milliseconds);

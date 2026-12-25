@@ -3,7 +3,7 @@
  * (`telegram_updates`), admitted (allowlist, topics, migrations), checked for
  * control commands and ignored senders, normalized into `InboundMessage`, and
  * handed to the host-neutral intake path — all inside one synchronous
- * transaction, exactly as the storage and bucket append always were.
+ * transaction.
  */
 import type { Update } from 'grammy/types';
 import { botCommandEntry } from '../../orchestration/bot-commands/catalog.ts';

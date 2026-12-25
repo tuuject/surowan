@@ -128,9 +128,9 @@ export function configurationView(config: RawConfig) {
       admins: config.telegram.admins?.map((id) => BigInt(id).toString()),
       sticker_sets: config.telegram.sticker_sets,
     },
-    // Only a deployment that uses Discord has a section to show, so a Telegram-only
-    // deployment's view is exactly what it was. The token is a SecretRef: whether one
-    // is set is the panel's `/discord`, never this projection. Ids stay decimal strings.
+    // Only a deployment that uses Discord has a section to show. The token is a
+    // SecretRef: whether one is set is the panel's `/discord`, never this
+    // projection. Ids stay decimal strings.
     discord:
       config.discord.token === undefined && config.discord.chats.length === 0
         ? undefined

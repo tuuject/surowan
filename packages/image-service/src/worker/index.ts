@@ -256,8 +256,8 @@ export class GenerationWorker {
         void task.finally(() => {
           this.inFlight.delete(task);
         });
-        // Phase 1 throughput simplification: generations are drained one at a time;
-        // parallelism lives inside a round, where items share the bounded semaphore.
+        // Generations are drained one at a time; parallelism lives inside a round,
+        // where items share the bounded semaphore.
         await task;
       }
     } finally {

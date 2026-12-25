@@ -34,9 +34,7 @@ import type { HostKind, ImConversationRef } from './identity.ts';
 import { type ImConversationPolicy, type ImDeliveryTarget, resolveConversationPolicy } from './policy.ts';
 import type { ImMemberProfiles } from './profiles.ts';
 
-/* -------------------------------------------------------------------------- */
-/* Activity                                                                   */
-/* -------------------------------------------------------------------------- */
+// Activity
 
 /**
  * How long an activity round lives besides its cap. A status the runtime shows

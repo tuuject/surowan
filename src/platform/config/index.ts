@@ -281,7 +281,6 @@ export function configuredToolSchemaKeywords(
   return configuredModel(config, providerAlias, modelId)?.tool_schema_keywords;
 }
 
-// The projection lives in its own module but exports through the same barrel.
 export {
   allConfiguredChats,
   type ChatConfigRef,

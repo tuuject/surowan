@@ -32,9 +32,7 @@ export function logout(): Promise<{ status: string }> {
   return call('/auth/logout', { method: 'POST' });
 }
 
-// ---------------------------------------------------------------------------
 // Passkeys (frontend half of WebAuthn; the ceremony runs in the browser)
-// ---------------------------------------------------------------------------
 export interface PasskeyItem {
   readonly id: string;
   readonly name: string;

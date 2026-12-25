@@ -2,9 +2,7 @@ import { call, writeHeaders } from './core.ts';
 import type { ThinkingLevel } from './models.ts';
 import type { ProviderWriteResponse } from './providers.ts';
 
-// ---------------------------------------------------------------------------
 // Tool model (system-wide auxiliary model, dictionaries' merge first user)
-// ---------------------------------------------------------------------------
 export interface ToolModelView {
   readonly provider: string | null;
   readonly model: string | null;

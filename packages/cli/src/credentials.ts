@@ -18,9 +18,8 @@ import { type PrivateFileKind, readPrivateFile, writePrivateFile } from './priva
  *   `auth pair`. The matching private key lives in `client-key.pem`; this file
  *   is not a secret, the key is.
  *
- * Panel username/password login was removed: account and credential management
- * stay in the browser panel or the server CLI, and a credential's mode decides
- * what the CLI may do.
+ * Account and credential management stay in the browser panel or the server
+ * CLI, and a credential's mode decides what the CLI may do.
  */
 export interface ApiKeyCredentials {
   /** Normalized base URL, in the form `parseEndpoint` produces. */

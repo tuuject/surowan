@@ -4,10 +4,6 @@
  * reach are the sign-in and sign-out exchanges and the pairing claim, whose
  * whole point is obtaining (or dropping) a credential. Every other write
  * route, declared or session-only, answers 401 before its handler runs.
- *
- * Ways this can fail, each pinned below:
- * - a new session-only route is declared public without being one of the sign-in exchanges;
- * - a declared write route forgets the auth gate and runs its handler for an anonymous caller.
  */
 import { ADMIN_SURFACE_SPECS } from '@surowan/admin-surface';
 import { expect, test } from 'vitest';

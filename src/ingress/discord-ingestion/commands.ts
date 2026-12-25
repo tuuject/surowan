@@ -121,9 +121,9 @@ export class DiscordCommandEdge {
     if (interaction.guildId === undefined || interaction.channel === undefined) {
       return { kind: 'reject', reply: earlyMessages.notInServer };
     }
-    // Phase 1 has no threads. Discord says what the channel is, so a thread id an
-    // operator copied into the allowlist is refused here like any channel the
-    // bot was not told about, before the allowlist is even asked.
+    // Discord says what the channel is, so a thread id an operator copied into
+    // the allowlist is refused here like any channel the bot was not told
+    // about, before the allowlist is even asked.
     if (interaction.channel.type !== undefined && !isConversationChannelType(interaction.channel.type)) {
       return { kind: 'reject', reply: earlyMessages.threadNotSupported };
     }

@@ -286,7 +286,7 @@ function likePattern(keyword: string): string {
  * Telegram updates in update order (edits reuse the row), and Playground stores
  * room messages in room-sequence order, so this is the Chat's send order on
  * every normal path; a row stored later for an older message would be the one
- * exception, noted in the A3 report.
+ * exception.
  */
 export function loadMessagesBySender(orm: Orm, chatId: bigint, query: MemberMessageQuery): GroupMemoryMessageRow[] {
   const keywords =

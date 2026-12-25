@@ -87,8 +87,6 @@ test('image assets are verified, immutable and archived instead of deleted', asy
     run.core.images.update(uploaded.id, { name: '改名后的参考图', category: '角色' });
     assert.deepEqual(run.core.images.readContent(uploaded.id).bytes, bytes);
 
-    // Replacing bytes is not part of the contract: the file is immutable and the
-    // stored row keeps pointing at it (metadata edits never touch the bytes).
     assert.deepEqual(run.core.images.readContent(uploaded.id).bytes, bytes);
 
     const removed = run.core.images.remove(uploaded.id);

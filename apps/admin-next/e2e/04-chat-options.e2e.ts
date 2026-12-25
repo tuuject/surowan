@@ -76,7 +76,6 @@ test('one save on a group sends exactly one PATCH with only the edited sections'
   expect(body.participation).toEqual({ trigger_keywords: ['值班'] });
   expect(body.settings).toMatchObject({ thinking_level: 'high' });
 
-  // Reloading shows the stored values.
   await page.reload();
   await expect(page.locator('#chat-thinking')).toHaveValue('high');
   await expect(page.locator('[data-page-section="participation"] li:has-text("值班")')).toBeVisible();

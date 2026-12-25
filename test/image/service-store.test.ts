@@ -25,12 +25,10 @@ import { createImageService } from '../../src/image/service.ts';
 import type { RawConfig } from '../../src/platform/config/index.ts';
 import { writeTestConfig } from '../helpers.ts';
 
-// ---------------------------------------------------------------------------
-// M2 host-integration fixtures. Unlike the package-internal tests (which own
+// Host-integration fixtures. Unlike the package-internal tests (which own
 // their SQLite handles), these run the core against the real host connection:
 // `SqliteStore.open` applies the numbered migrations and enables
 // `defaultSafeIntegers(true)`, so every INTEGER column arrives as bigint.
-// ---------------------------------------------------------------------------
 
 const cleanup: Array<() => void | Promise<void>> = [];
 

@@ -20,7 +20,7 @@ export const DISCORD_INGESTION_HOST_KIND = 'discord' satisfies HostKind;
  * Discord's channel types that hold a conversation: a guild text channel and an
  * announcement channel (an ordinary text channel whose messages can be followed;
  * the bot posts and replies in it exactly as in a text channel). Threads, forum
- * posts, voice channels and the rest are not Phase 1 conversations.
+ * posts, voice channels and the rest are not supported conversations.
  */
 const GUILD_TEXT_CHANNEL = 0;
 const GUILD_ANNOUNCEMENT_CHANNEL = 5;

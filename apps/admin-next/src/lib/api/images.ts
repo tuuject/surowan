@@ -2,9 +2,7 @@ import { ApiError, call, writeHeaders } from './core.ts';
 import type { SecretInput, SecretSource } from './keychain.ts';
 import type { ModelApplySummary } from './models.ts';
 
-// ---------------------------------------------------------------------------
 // Image generation
-// ---------------------------------------------------------------------------
 export interface ImageModelInfo {
   readonly id: string;
   readonly name: string;
