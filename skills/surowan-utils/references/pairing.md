@@ -6,7 +6,7 @@
 
 - 可以运行 `auth init`、`auth pair`、`auth status`、`auth permissions`。配对码是一次性、短期（默认 300 秒）的 `pwp_` 码，不是长期凭据，可以出现在命令与结果里；仍不要主动把码写进报告正文，除首次配对需要传给本机 CLI 之外不复述。
 - 仍**不能**运行 `login`、不能索要或打印管理员密码 / API key / token，也不能读取、打印、复制或枚举 `~/.config/surowan-utils/credentials.json` 与 `client-key.pem`。`auth logout` 只删除本机文件，不是授权动作，但会打断后续命令，执行前先确认当前任务确实要更换凭据。
-- 选择 `--mode` 高于 `read` 需要用户明确授权：写操作要 `read_write`，计费操作要 `read_paid`，两者都要则是 `all`。不要为了“以后可能用到”直接创建 `all`。
+- 选择 `--mode` 高于 `read` 需要用户明确授权：写操作要 `read_write`，不改状态的计费操作（重放、健康检查等）要 `read_paid`，两者都要或要执行既改状态又计费的操作（生图、续跑、Playground 放行等）则是 `all`。不要为了“以后可能用到”直接创建 `all`。
 - 服务端命令只能通过用户已授权的 SSH 访问执行；不要猜测别的 endpoint，不要把配对码或私钥发送到用户未授权的主机。
 
 ## 前提检查

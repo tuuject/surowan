@@ -19,8 +19,8 @@ export const apiKeys = {
     read_write:
       'Read and change configuration, chats, prompts, memos, dictionary, group memory, warnings and Playground inputs. No billed calls.',
     read_paid:
-      'Read and run billed operations such as replay, health checks, image generation and dictionary merge preview. No configuration or state changes.',
-    all: 'Read, write and run billed operations. Playground releases need both write and paid.',
+      'Read and run billed operations such as replay, health checks and dictionary merge preview. No configuration or state changes. Image generation, Resume and Playground releases need All.',
+    all: 'Read, write and run billed operations. Only this mode can generate images, resume an invocation, release a Playground room, or create, edit and run recurring alarms.',
   },
   invalidPermissions: 'Invalid permissions',
   invalidPermissionsHint: 'This key has invalid permissions and cannot sign in. Save a mode to fix it.',

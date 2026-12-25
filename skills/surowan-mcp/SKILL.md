@@ -22,7 +22,7 @@ description: 通过 Surowan MCP Server 操作塑料碗 Admin Panel：先读取�
 1. 调用 `surowan_key_show`。它只读、免费，返回当前凭据（API key 或 MCP OAuth 授权）的 `mode` 与三项权限：
    - `read_all`：始终为 `true`，允许全部读取。
    - `write_all`：允许改配置、Chat、Prompt、Memo、辞典、群聊记忆、告警、Playground 输入等不消耗外部资源的写操作。
-   - `execute_paid_operations`：允许重放、Provider 健康检查、生图、辞典合并预览、Playground Release/Retry 等计费操作。
+   - `execute_paid_operations`：允许重放、Provider 健康检查、辞典合并预览等计费操作；生图、续跑、循环闹钟的新建/编辑/立即执行与 Playground Release/Retry 还需要 `write_all`。
 2. 把返回的 `mode` 原样告诉用户；不要假设 key 能写。`read` 模式只能读；`read_write` 能写但不能计费；`read_paid` 能计费但不能写；`all` 全部允许。
 3. 需要的能力不在当前权限里时立即停止，说明缺少 `write_all` 或 `execute_paid_operations`，请用户到 Admin Panel → API keys 修改这把 key 的模式，或撤销后用更宽的模式重新授权 OAuth 应用。不要换工具、换路径或尝试用读端点绕开。
 

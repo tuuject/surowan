@@ -52,6 +52,15 @@ export const SCENES = [
       await page.getByRole('main').waitFor();
     },
   },
+  // The permission text under the mode select changes with the mode, so each mode with a caveat gets a scene.
+  ...['read_paid', 'all'].map((mode) => ({
+    id: `api-keys-mode-${mode.replace('_', '-')}`,
+    async run(page) {
+      await page.goto('/api-keys');
+      await page.getByRole('button', { name: /创建 API 密钥|Create API key/ }).click();
+      await page.getByRole('dialog').getByRole('combobox').selectOption(mode);
+    },
+  })),
   {
     id: 'oauth-authorize-login',
     async run(page, ctx) {

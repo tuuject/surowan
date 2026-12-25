@@ -105,7 +105,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 | --- | --- | --- | --- | --- |
 | `read` | ✓ | | | 全部只读工具 |
 | `read_write` | ✓ | ✓ | | 只读 + 写工具 |
-| `read_paid` | ✓ | | ✓ | 只读 + 计费工具 |
+| `read_paid` | ✓ | | ✓ | 只读 + 不改状态的计费工具 |
 | `all` | ✓ | ✓ | ✓ | 全部，含同时改状态又计费的 `write+paid` 工具 |
 
 `read_all` 是鉴权前提，任何合法 key 都有。权限不足时工具返回 `isError` 与一句 `Permission denied`（带当前模式与缺少的权限），不会降级成别的路径。读完操作指南后，调用 `surowan_key_show`（`GET /api/key`）读取当前 `mode` 与三项权限，再决定能做什么。

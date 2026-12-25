@@ -13,8 +13,8 @@ Surowan Admin Panel 与 Admin API 的工具客户端，包内命令为 `surowan-
 | --- | --- |
 | 只读 | 全部审计读取、配置/Prompt 脱敏视图、模型列表、Invocation 查询/媒体导出/重放预检 |
 | 读 + 改 | 只读 + 配置、Chat、Prompt、Memo Pad、辞典、群聊记忆、告警、Playground 输入等写操作 |
-| 读 + 耗 | 只读 + 重放、Provider 健康检查、生图、辞典合并预览、Playground Release/Retry 等计费操作 |
-| 全部 | 以上全部；`write+paid` 操作需要这一档 |
+| 读 + 耗 | 只读 + 重放、Provider 健康检查、辞典合并预览、MCP 描述起草、嘴替起草等不改状态的计费操作 |
+| 全部 | 以上全部；`write+paid` 操作（生图、续跑、循环闹钟的新建/编辑/立即执行、Playground Release/Retry）需要这一档 |
 
 “面板里能做的事，`surowan-utils` 里也能做”（账号与 API key 管理除外）：`surowan-utils commands` 列出全部面板命令，`--help` 给出分组概览。第一类命令（Invocation 查询/媒体导出/重放、`config show`、`prompt get`、`models list`、`login`、`auth …`、`doctor`）保持原有行为不变。
 

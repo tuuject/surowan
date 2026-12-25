@@ -104,8 +104,8 @@ Every route declares one of four access requirements, and a key or paired client
 | --- | --- | --- | --- | --- |
 | `read` | yes | no | no | every audit read, redacted configuration and prompt views, model listing, invocation queries, media downloads, replay preflight |
 | `read_write` | yes | yes | no | reads plus configuration, Chat, prompt, memo, dictionary, group-memory, warning and Playground-input writes — no billed call |
-| `read_paid` | yes | no | yes | reads plus billed calls: invocation replay and resume, provider health check, image generation, dictionary merge preview, Playground release and retry |
-| `all` | yes | yes | yes | everything above, including the routes that both change state and spend money |
+| `read_paid` | yes | no | yes | reads plus the billed calls that change no state: invocation replay, provider health check, dictionary merge preview, MCP description draft, mouthpiece draft |
+| `all` | yes | yes | yes | everything above, plus the `write+paid` routes that need both permissions: invocation resume, image generation, retry and asset extract, recurring alarm create, update and run, Playground release and retry |
 
 A route whose access is `write+paid` needs `write_all` **and** `execute_paid_operations`; `read_write` alone or `read_paid` alone is refused with `403`. The generated catalogs print the requirement per route, so a refusal can be mapped onto a key mode without guessing.
 
@@ -240,7 +240,7 @@ A configuration write has two halves: the file changes, then the running process
 
 ## Paid calls and retries
 
-Billed routes (invocation replay and resume, model health check, dictionary merge preview, MCP description draft, image generation/retry/asset extract, Playground release and retry) are marked `paid` or `write+paid` in the catalogs. There is no confirmation field on the HTTP route: the operator's approval is a property of the caller, and the CLI `--yes` flag and the MCP `confirm` argument only encode that approval client-side.
+Billed routes (invocation replay and resume, model health check, dictionary merge preview, MCP description draft, mouthpiece draft, image generation/retry/asset extract, recurring alarm create/update/run, Playground release and retry) are marked `paid` or `write+paid` in the catalogs. There is no confirmation field on the HTTP route: the operator's approval is a property of the caller, and the CLI `--yes` flag and the MCP `confirm` argument only encode that approval client-side.
 
 Retry behaviour is per route, because "retry" means different things:
 
