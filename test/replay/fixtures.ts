@@ -20,6 +20,8 @@ import type { InvocationContext } from '../../src/platform/invocation-context.ts
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources, type SystemResources } from '../../src/platform/system-resources.ts';
 import { AlarmInputSchema, ListAlarmInputSchema } from '../../src/plugins/alarm/alarm.ts';
+import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';
+import { loadPlugins } from '../../src/plugins/plugin.ts';
 import { invocationMessages, media, messageRevisions, messages } from '../../src/store/schema/index.ts';
 import { seedAdminFixture } from '../fixtures/admin-seed.ts';
 import {
@@ -300,8 +302,13 @@ export async function fixture(options: FixtureOptions = {}) {
     modelGate: gate,
     shutdownSignal: shutdown.signal,
     ...(options.imageLoader === undefined ? {} : { imageLoader: options.imageLoader }),
-    ...(options.agentImageAssets === undefined ? {} : { agentImageAssets: options.agentImageAssets }),
-    ...(options.agentPromptAssets === undefined ? {} : { agentPromptAssets: options.agentPromptAssets }),
+    // The wiring `serve` uses, over the libraries this test supplies.
+    simulate: loadPlugins(BUILTIN_PLUGINS, {
+      imageLibraries: {
+        agentAssetLibrary: options.agentImageAssets ?? (() => []),
+        agentPromptLibrary: options.agentPromptAssets ?? (() => []),
+      },
+    }).simulate,
     ...(options.defaultRegistry === true ? {} : { toolDefinitions: options.definitions ?? (() => sceneRegistry()) }),
   });
   const run = (override: ReplayPromptOverrides = {}, signal: AbortSignal = new AbortController().signal) =>

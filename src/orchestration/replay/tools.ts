@@ -1,11 +1,11 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { ImageContent } from '@earendil-works/pi-ai';
-import type { AgentAssetSummary, AgentPromptAsset, PublicModel } from '@surowan/image-service';
 import { createExecuteTool } from '../../capabilities/execute-tool.ts';
 import type { EmptyTextSendStrategy } from '../../capabilities/send/support.ts';
 import { isMemoActive, searchMemoEntries } from '../../context/memo-pad/search.ts';
 import { SystemResourceError, type SystemResources } from '../../platform/system-resources.ts';
 import { ToolError } from '../../platform/tool-error.ts';
+import type { SimulatedTool } from '../../plugins/replay.ts';
 import type { ToolAudit } from '../../store/tool-audit.ts';
 import {
   checkedInput,
@@ -29,9 +29,9 @@ import {
  * (`synthetic`), served from readonly system resources or scene-authorized
  * image bytes (`live_read`), or refused (`blocked`). Production executors for
  * web fetching, sticker search, Vision, unknown capabilities, unknown
- * top-level tools, and MCP tools are all deny-by-default. The image model
- * directory and both asset searches page credential-free snapshots taken at
- * the start of the run. Only a bounded preview of each prompt reaches the model.
+ * top-level tools, and MCP tools are all deny-by-default. A plugin's capability
+ * is synthesized by the plugin itself (`simulate`), and refused when it has no
+ * simulation.
  */
 
 export type ReplayDispatchMode = 'synthetic' | 'live_read' | 'blocked';
@@ -48,12 +48,8 @@ export function toolDefinition(tool: ReplayToolDefinition): ReplayToolDefinition
 
 export interface ReplayToolOptions {
   readonly readImage?: (ref: string, signal: AbortSignal) => Promise<ImageContent>;
-  /** The current image model directory, credential-free; absent means an empty catalog. */
-  readonly imageModels?: readonly PublicModel[];
-  /** The current agent-visible asset library (text projection); absent means empty. */
-  readonly imageAssets?: readonly AgentAssetSummary[];
-  /** Shared prompt templates at replay start, including their text for matching. */
-  readonly promptAssets?: readonly AgentPromptAsset[];
+  /** The plugins' simulations for this run, by capability name. */
+  readonly simulations?: ReadonlyMap<string, SimulatedTool>;
   readonly maxTextLength?: number;
   readonly disallowBlankLines?: boolean;
   readonly allowReplyMessageMultipleTimes?: boolean;
@@ -108,25 +104,18 @@ interface MemoryEntry {
   readonly expiresAt: string | null;
 }
 
-interface AlarmEntry {
-  readonly scheduledAt: string;
-  readonly summary: string;
-}
-
 export interface ReplayState {
   readonly outputs: ReplayOutput[];
   readonly dispatches: ReplayDispatch[];
   readonly memories: Map<string, MemoryEntry>;
   /** Memo ids whose detail a scene tool has read. */
   readonly memoryReads: Set<string>;
-  readonly alarms: Map<string, AlarmEntry>;
   readonly imageResults: Map<string, ImageContent>;
   /** Saved bytes live only in this replay; these URIs never access production blobs. */
   readonly savedImages: Map<string, ImageContent>;
   /** Content the reply policy rejected in this scene; retargeting it is refused. */
   readonly burnedContentKeys: Set<string>;
   sends: number;
-  nextAlarmId: bigint;
   readonly options: ReplayToolOptions;
 }
 
@@ -140,12 +129,10 @@ export function createReplayTools(
     dispatches: [],
     memories: new Map(),
     memoryReads: new Set(),
-    alarms: new Map(),
     imageResults: new Map(),
     savedImages: new Map(),
     burnedContentKeys: new Set(),
     sends: 0,
-    nextAlarmId: 0n,
     options,
   };
   // The runner captures audit events from the tool results; replay only needs a

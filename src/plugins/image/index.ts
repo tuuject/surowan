@@ -7,6 +7,7 @@ import {
   createSearchImageAssetsTool,
   createSearchPromptAssetsTool,
 } from './image.ts';
+import { simulateImageTools } from './replay.ts';
 
 /**
  * Image generation. Contributes nothing unless the host wired an image bridge
@@ -31,4 +32,5 @@ export default definePlugin({
       capability(createSearchPromptAssetsTool(scope), false),
     ];
   },
+  simulate: simulateImageTools,
 });

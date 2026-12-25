@@ -20,6 +20,8 @@ import { KeyedSemaphore } from '../../src/platform/concurrency.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
 import { AlarmInputSchema, ListAlarmInputSchema } from '../../src/plugins/alarm/alarm.ts';
+import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';
+import { loadPlugins } from '../../src/plugins/plugin.ts';
 import { AdminQueryError } from '../../src/store/admin-query/common.ts';
 import { snapshotInvocation } from '../../src/store/invocation-snapshot.ts';
 import { bucketMessages, invocationMessages, messageRevisions, messages } from '../../src/store/schema/index.ts';
@@ -170,6 +172,7 @@ export async function fixture() {
     modelGate: gate,
     shutdownSignal: shutdown.signal,
     toolDefinitions: () => sceneRegistry(),
+    simulate: loadPlugins(BUILTIN_PLUGINS).simulate,
   });
   // Same wiring as `serve` in src/adapters/local-monolith/runtime/serve-run.ts:
   // ReplayError becomes an AdminQueryError with the engine's code and status,

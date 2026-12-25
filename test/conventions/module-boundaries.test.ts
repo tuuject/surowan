@@ -14,13 +14,6 @@ import {
 } from './module-boundaries.ts';
 import { listFiles, readRepoFile } from './shared.ts';
 
-/** Existing imports of a concrete plugin by the core, with the reason each stays. Do not add to this list. */
-const PLUGIN_IMPORTS_ALLOWED: Readonly<Record<string, string>> = {
-  'src/orchestration/replay/tools-spec.ts -> alarm': 'replay simulates the alarm tools',
-  'src/orchestration/replay/tools-spec.ts -> image': 'replay simulates the image tools',
-  'src/orchestration/replay/tools-capabilities.ts -> image': 'replay searches the image library',
-};
-
 const COMPOSITION_ROOTS = [
   'src/adapters/local-monolith/config/plugin-rules.ts',
   'src/adapters/local-monolith/runtime/serve.ts',
@@ -35,8 +28,8 @@ const SCHEMA_ALLOWED = [
   'src/plugins/dictionary/store.ts',
 ];
 
-/** Plugins the core still refers to by id, for receipts and replay. */
-const NAMED_IN_CORE: ReadonlySet<string> = new Set(['alarm', 'image']);
+/** Plugins the core still refers to by id: the image receipts. */
+const NAMED_IN_CORE: ReadonlySet<string> = new Set(['image']);
 
 /** Declarations stay in the core, and this configuration section is spelled like the plugin's id. */
 const NAMED_BY_A_DECLARATION = ['src/platform/config/diff-merge.ts names dictionary'];
@@ -47,10 +40,8 @@ const treeOf = (files: readonly string[]): SourceTree => new Map(files.map((file
 describe('backend plugins', () => {
   const tree = treeOf(listFiles('src'));
 
-  test('the core imports a concrete plugin only where it always did', () => {
-    expect(unique(pluginImports(tree)), 'use the contract in src/plugins/service.ts').toEqual(
-      Object.keys(PLUGIN_IMPORTS_ALLOWED).sort(),
-    );
+  test('the core never imports a concrete plugin', () => {
+    expect(unique(pluginImports(tree)), 'use the contracts directly under src/plugins/').toEqual([]);
   });
 
   test('only the composition roots load the built-in list', () => {

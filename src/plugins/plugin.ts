@@ -21,6 +21,7 @@ import {
   type ReadExtensions,
 } from './extension-points.ts';
 import { createPluginPanel, type PanelRoutes, type PluginPanel } from './panel.ts';
+import { collectSimulations, type ImageLibraries, type SimulatedTool, type SimulateTools } from './replay.ts';
 import type { StartPluginService } from './service.ts';
 import { PluginServices } from './services.ts';
 
@@ -182,6 +183,11 @@ export interface AgentPlugin {
   readonly skills?: readonly string[];
   /** Runtime-internal capabilities, dispatched and audited through `execute`. */
   readonly capabilities?: (scope: InvocationScope) => readonly ExecutableCapability[];
+  /**
+   * Answers the plugin's tools while a past scene is replayed; see `replay.ts`.
+   * A tool left out is refused there.
+   */
+  readonly simulate?: SimulateTools;
   /** Per-batch context injectors, run in plugin load order. */
   readonly contextInjectors?: readonly ContextInjector[];
   /** The plugin's own paths of the panel API; see `panel.ts`. */
@@ -201,6 +207,8 @@ export function definePlugin<const T extends AgentPlugin>(plugin: T): T {
 export interface LoadPluginsOptions {
   /** Image-generation bridge handed to plugins that opt in (`scope.image`). */
   readonly image?: ImagePluginBridge;
+  /** What a replay may read of the image libraries; live tools never get it. */
+  readonly imageLibraries?: ImageLibraries;
   /** Conversation media-reference resolver handed to plugins (`scope.resolveMedia`). */
   readonly resolveMedia?: (ref: string) => bigint | undefined;
 }
@@ -224,6 +232,8 @@ export interface LoadedPlugins {
   readonly services: PluginServices;
   /** Answers every panel request below a root some plugin owns. */
   readonly panel: PluginPanel;
+  /** Fresh simulations for one replay whose scene may call `tools`, by tool name. */
+  readonly simulate: (config: RawConfig, tools: ReadonlySet<string>) => ReadonlyMap<string, SimulatedTool>;
   capabilities(
     store: BusinessStore,
     config: RawConfig,
@@ -330,6 +340,12 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
     contextInjectors,
     services,
     panel: createPluginPanel(plugins, services, readExtensions),
+    simulate: (config, tools) =>
+      collectSimulations(plugins, {
+        config,
+        tools,
+        ...(options.imageLibraries === undefined ? {} : { imageLibraries: options.imageLibraries }),
+      }),
     capabilities: (store, config, context, deadline, suppliedTasks, resolveMedia, live) => {
       const audit = createToolAudit(store, context.invocationId);
       const service = suppliedTasks ?? new LongTaskService(store.orm);

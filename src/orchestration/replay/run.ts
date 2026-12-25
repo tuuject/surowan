@@ -6,12 +6,6 @@
 import { randomUUID } from 'node:crypto';
 import { Agent } from '@earendil-works/pi-agent-core';
 import {
-  type AgentAssetSummary,
-  type AgentPromptAsset,
-  modelDefinitionSchema,
-  type PublicModel,
-} from '@surowan/image-service';
-import {
   DUPLICATE_SEND_REJECTION_LIMIT,
   duplicateSendGuard,
   emptyTextHandling,
@@ -20,13 +14,14 @@ import {
 import { estimateMessageTokens } from '../../context/codec.ts';
 import { composeAgentPrompt, PromptOverrideError, preparePromptOverride } from '../../platform/agent-prompt.ts';
 import type { KeyedSemaphore } from '../../platform/concurrency.ts';
-import { configuredToolSchemaKeywords, type RawConfig } from '../../platform/config/index.ts';
+import { configuredToolSchemaKeywords } from '../../platform/config/index.ts';
 import { policyScopeChatId } from '../../platform/host-profile.ts';
 import { invocationGateKey } from '../../platform/invocation-policy.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import { estimateTextTokens } from '../../platform/token-estimate.ts';
 import { ToolError } from '../../platform/tool-error.ts';
 import { applyToolSchemaKeywords } from '../../platform/tool-schema.ts';
+import type { LoadedPlugins } from '../../plugins/plugin.ts';
 import { captureReplaySubject, recordReplayCharge } from '../../store/cost-ledger.ts';
 import { RepeatedToolFailure } from '../repeated-tool-failure.ts';
 import { RuntimeToolCallStream } from '../tool-call-stream.ts';
@@ -64,31 +59,8 @@ export interface ReplayRunDeps extends ReplayPrepareDeps {
   readonly modelGate: KeyedSemaphore;
   readonly shutdownSignal: AbortSignal;
   readonly busy: ReplayBusy;
-  /**
-   * The agent-visible asset library (text projection) at replay start; absent
-   * means the replay runs against an empty library. Promotion changes between
-   * runs are picked up the same way model-directory changes are: on the next
-   * run, never mid-run.
-   */
-  readonly agentImageAssets?: () => readonly AgentAssetSummary[];
-  readonly agentPromptAssets?: () => readonly AgentPromptAsset[];
-}
-
-/** Validate the core contract without resolving secrets or calling a provider. */
-function publicImageModels(config: RawConfig): PublicModel[] {
-  const parsed = modelDefinitionSchema.array().safeParse(config.image?.models ?? []);
-  if (!parsed.success) {
-    return [];
-  }
-  return parsed.data.map((model) => ({
-    id: model.id,
-    name: model.name,
-    provider: model.provider,
-    upstreamModel: model.upstreamModel,
-    providerTag: model.providerTag,
-    capabilities: model.capabilities,
-    ...(model.description === undefined ? {} : { description: model.description }),
-  }));
+  /** The plugins' simulations; absent means every plugin capability is refused. */
+  readonly simulate?: LoadedPlugins['simulate'];
 }
 
 export async function runReplay(
@@ -131,11 +103,8 @@ export async function runReplay(
   let duplicateSendRejections = 0;
   let consecutiveSilentSends = 0;
   const capture = createReplayTools(registry, systemResources, {
-    imageModels: publicImageModels(config),
-    imageAssets: deps.agentImageAssets?.() ?? [],
-    promptAssets: registry.capabilities.some((entry) => entry.name === 'search_prompt_assets')
-      ? (deps.agentPromptAssets?.() ?? [])
-      : [],
+    // Whatever a simulation reads is read here: a change made mid-run shows up in the next one.
+    simulations: deps.simulate?.(config, new Set(registry.capabilities.map((entry) => entry.name))) ?? new Map(),
     ...(config.agent.send_max_text_length === undefined ? {} : { maxTextLength: config.agent.send_max_text_length }),
     disallowBlankLines: config.agent.send_disallow_blank_lines === true,
     allowReplyMessageMultipleTimes: config.agent.allow_reply_message_multiple_times === true,
