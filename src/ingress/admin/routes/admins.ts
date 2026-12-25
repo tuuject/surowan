@@ -4,10 +4,10 @@ import type { ConfigController } from '../../../platform/config/write.ts';
 import { MAX_SQLITE_ROW_ID } from '../../../platform/host-profile.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
-import { json, readJsonObject, requiredRevision, revisionRequired } from '../http.ts';
+import { json, readJsonObject, requiredRevision, revisionRequired } from '../../../admin-api/http.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { DEFAULT_ADMIN_HOST, parseHostFilter } from '../../../store/admin-query/hosts.ts';
-import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
+import { CONFIG_WRITE_STATUS, readConfigFile } from '../../../admin-api/config-file.ts';
 
 export interface AdminsAdminDeps {
   readonly configReloader: ConfigController | undefined;

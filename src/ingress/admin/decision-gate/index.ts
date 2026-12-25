@@ -24,7 +24,7 @@ import {
   type SecretSourceView,
   sameSecretRef,
   secretSourceOf,
-} from '../secret-input.ts';
+} from '../../../admin-api/secret-input.ts';
 
 /**
  * The panel's view of `telegram.decision_gate` and the translation of one form

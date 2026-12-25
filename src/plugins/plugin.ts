@@ -19,6 +19,7 @@ import {
   type ExtensionPoint,
   type ExtensionPointLike,
 } from './extension-points.ts';
+import { createPluginPanel, type PanelRoutes, type PluginPanel } from './panel.ts';
 import type { StartPluginService } from './service.ts';
 import { PluginServices } from './services.ts';
 
@@ -176,6 +177,8 @@ export interface AgentPlugin {
   readonly capabilities?: (scope: InvocationScope) => readonly ExecutableCapability[];
   /** Per-batch context injectors, run in plugin load order. */
   readonly contextInjectors?: readonly ContextInjector[];
+  /** The plugin's own paths of the panel API; see `panel.ts`. */
+  readonly panel?: PanelRoutes;
   /**
    * Starts the plugin's background half; see `service.ts`. While it is not
    * running, the plugin contributes no capabilities and no skills.
@@ -208,6 +211,8 @@ export interface LoadedPlugins {
   readonly contextInjectors: readonly ContextInjector[];
   /** The plugins' background halves; the composition root starts and stops them. */
   readonly services: PluginServices;
+  /** Answers every panel request below a root some plugin owns. */
+  readonly panel: PluginPanel;
   capabilities(
     store: BusinessStore,
     config: RawConfig,
@@ -306,6 +311,7 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
     extensions: readExtensions,
     contextInjectors,
     services,
+    panel: createPluginPanel(plugins, services, readExtensions),
     capabilities: (store, config, context, deadline, suppliedTasks, resolveMedia, live) => {
       const audit = createToolAudit(store, context.invocationId);
       const service = suppliedTasks ?? new LongTaskService(store.orm);

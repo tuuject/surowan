@@ -38,7 +38,7 @@ import {
   type SecretInput,
   type SecretSlot,
   sameSecretRef,
-} from '../secret-input.ts';
+} from '../../../admin-api/secret-input.ts';
 import type {
   CreateProviderBody,
   DeleteModelsBody,

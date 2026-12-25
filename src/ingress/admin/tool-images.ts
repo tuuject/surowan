@@ -4,7 +4,7 @@ import { localImageAssets } from '../../capabilities/media/local-assets.ts';
 import { parseStoredToolContent, toolImageReferences } from '../../platform/tool-images.ts';
 import type { Orm } from '../../store/store.ts';
 import { AdminQueryError, parseId } from '../../store/admin-query/common.ts';
-import { SECURITY_HEADERS } from './http.ts';
+import { SECURITY_HEADERS } from '../../admin-api/http.ts';
 
 export type ToolContentView =
   | { type: 'text'; text: string }

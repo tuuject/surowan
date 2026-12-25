@@ -23,6 +23,8 @@ import { AgentModelSwitcher } from '../../../src/platform/models/switch.ts';
 import { buildModelRegistry } from '../../../src/platform/providers.ts';
 import { RuntimeConfigurationStore } from '../../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../../src/platform/secrets.ts';
+import { BUILTIN_PLUGINS } from '../../../src/plugins/builtin.ts';
+import { loadPlugins } from '../../../src/plugins/plugin.ts';
 import { LongTaskService } from '../../../src/store/long-tasks/index.ts';
 import { RecurringAlarmService } from '../../../src/store/recurring-alarms/index.ts';
 import { requestedDocsSeed } from './docs-locale.ts';
@@ -203,6 +205,7 @@ export async function main(): Promise<void> {
     configReloader,
     secrets,
     ...(imageService === null || imageBridge === null ? {} : { imageService, imageBridge }),
+    pluginPanel: loadPlugins(BUILTIN_PLUGINS).panel,
     playground: {
       store,
       rooms: playgroundStore,

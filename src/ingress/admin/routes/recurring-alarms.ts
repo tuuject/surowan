@@ -2,7 +2,7 @@ import type { RuntimeConfigurationStore } from '../../../platform/runtime-config
 import type { RecurringAlarmService } from '../../../store/recurring-alarms/index.ts';
 import type { RecurringAlarmRecord } from '../../../store/recurring-alarms/records.ts';
 import type { BusinessStore } from '../../../store/store.ts';
-import { json, readJsonObject, requiredRevision, revisionRequired } from '../http.ts';
+import { json, readJsonObject, requiredRevision, revisionRequired } from '../../../admin-api/http.ts';
 import {
   parseRecurringCreate,
   parseRecurringDraft,

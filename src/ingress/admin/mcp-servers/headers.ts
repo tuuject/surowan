@@ -5,8 +5,8 @@
  */
 import type { SecretRef } from '../../../platform/config/index.ts';
 import type { KeychainReplacement } from '../../../platform/config/write.ts';
-import type { CallerClass } from '../secret-input.ts';
-import { resolveSecretInput, type SecretAllocator } from '../secret-input.ts';
+import type { CallerClass } from '../../../admin-api/secret-input.ts';
+import { resolveSecretInput, type SecretAllocator } from '../../../admin-api/secret-input.ts';
 import { invalid, readSecretInput } from './shared.ts';
 
 /** Resolves one submitted header against what the file already carries. */

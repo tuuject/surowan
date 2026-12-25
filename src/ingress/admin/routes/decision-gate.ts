@@ -10,12 +10,19 @@ import {
   parseDecisionGateBody,
 } from '../decision-gate/index.ts';
 import { listBucketDecisions } from '../decision-gate/decisions.ts';
-import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
-import { json, listQuery, readJsonObject, redact, requiredRevision, revisionRequired } from '../http.ts';
+import { CONFIG_WRITE_STATUS, readConfigFile } from '../../../admin-api/config-file.ts';
+import {
+  json,
+  listQuery,
+  readJsonObject,
+  redact,
+  requiredRevision,
+  revisionRequired,
+} from '../../../admin-api/http.ts';
 import { redactInspection } from '../config-inspection.ts';
 import { keychainErrorStatus } from '../keychain-error.ts';
 import { KeychainError } from '../../../platform/keychain.ts';
-import type { CallerClass } from '../secret-input.ts';
+import type { CallerClass } from '../../../admin-api/secret-input.ts';
 
 export interface DecisionGateAdminDeps {
   readonly store: BusinessStore;

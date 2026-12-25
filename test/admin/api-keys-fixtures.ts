@@ -10,6 +10,7 @@ import { SecretStore } from '../../src/platform/secrets.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { builtinPluginPanel } from '../fixtures/plugin-panel.ts';
 import type { Orm } from '../../src/store/store.ts';
 
 const PASSWORD = 'correct-horse-battery';
@@ -41,7 +42,7 @@ export interface Fixture {
 
 export async function fixture(
   replay?: ReplayFn,
-  options: Pick<AdminServerOptions, 'pluginRequest'> = {},
+  options: Pick<AdminServerOptions, 'pluginPanel'> = {},
 ): Promise<Fixture> {
   const directory = await mkdtemp(join(tmpdir(), 'surowan-admin-api-keys-'));
   directories.push(directory);
@@ -70,6 +71,7 @@ export async function fixture(
     store,
     configStore,
     secrets,
+    pluginPanel: builtinPluginPanel,
     ...options,
     ...(replay === undefined ? {} : { replayInvocation: replay }),
   });

@@ -1,7 +1,7 @@
 import type { JSONPath } from 'jsonc-parser';
-import type { SecretRef } from '../../platform/config/index.ts';
-import { KEYCHAIN_NAME_PATTERN, nextEntryName, sanitizeEntryName } from '../../platform/keychain.ts';
-import { AdminQueryError } from '../../store/admin-query/common.ts';
+import type { SecretRef } from '../platform/config/index.ts';
+import { KEYCHAIN_NAME_PATTERN, nextEntryName, sanitizeEntryName } from '../platform/keychain.ts';
+import { AdminQueryError } from '../store/admin-query/common.ts';
 
 /**
  * The one shape every secret-accepting write endpoint takes:

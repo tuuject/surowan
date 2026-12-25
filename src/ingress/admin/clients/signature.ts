@@ -5,7 +5,7 @@ import {
   parseSignatureAuthorization,
 } from '@surowan/admin-surface';
 import type { Orm } from '../../../store/store.ts';
-import { json, readBoundedBytes } from '../http.ts';
+import { json, readBoundedBytes } from '../../../admin-api/http.ts';
 import { authenticateClient, type AuthenticatedClient, ensureInstanceId, recordNonce, touchClient } from './index.ts';
 import { bodyDigest, verifyEd25519 } from './keys.ts';
 

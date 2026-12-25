@@ -16,6 +16,7 @@ import { buildModelRegistry } from '../../src/platform/providers.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { builtinPluginPanel } from '../fixtures/plugin-panel.ts';
 import {
   type FixtureConfig,
   testConfigJsonc,
@@ -137,6 +138,7 @@ export async function adminFixture(options: FixtureOptions = {}): Promise<Fixtur
     modelSwitcher: switcher,
     configReloader: reloader,
     secrets,
+    pluginPanel: builtinPluginPanel,
     requestRestart: () => {
       restarts += 1;
       options.onRestart?.();

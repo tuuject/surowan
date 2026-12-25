@@ -3,8 +3,9 @@ import Type from 'typebox';
 import { Compile } from 'typebox/compile';
 import type { Orm } from '../../../store/store.ts';
 import { adminPairings } from '../../../store/schema/index.ts';
-import { type AdminAuth, AdminAuthError, hashToken } from '../auth.ts';
-import { readJsonObject } from '../http.ts';
+import { type AdminAuth, hashToken } from '../auth.ts';
+import { AdminAuthError } from '../../../admin-api/http.ts';
+import { readJsonObject } from '../../../admin-api/http.ts';
 
 const MAX_BODY_BYTES = 1_024;
 

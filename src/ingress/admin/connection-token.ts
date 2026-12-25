@@ -1,6 +1,6 @@
 import { KEYCHAIN_NAME_PATTERN } from '../../platform/keychain.ts';
 import { AdminQueryError } from '../../store/admin-query/common.ts';
-import type { SecretInput } from './secret-input.ts';
+import type { SecretInput } from '../../admin-api/secret-input.ts';
 
 /** Names that are keys of every object; a new entry is never filed under one, whatever the pattern allows. */
 const PROTOTYPE_KEY_NAMES: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);

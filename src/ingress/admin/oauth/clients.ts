@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { mcpOauthClients } from '../../../store/schema/index.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
-import { readJsonObject } from '../http.ts';
+import { readJsonObject } from '../../../admin-api/http.ts';
 import { fetchCimdClient, isCimdClientId } from './cimd.ts';
 import { readClientName } from './client-name.ts';
 import { CIMD_CACHE_MS, MAX_UNUSED_DCR_CLIENTS } from './constants.ts';

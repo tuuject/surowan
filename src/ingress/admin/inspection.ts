@@ -8,10 +8,9 @@ import type { ConfigController } from '../../platform/config/write.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { listActiveTextModels } from '../../platform/models/switch.ts';
 import { ThinkingLevelSchema } from '../../platform/config/schema-model.ts';
-import { listAlarms } from '../../plugins/alarm/admin.ts';
 import type { HostReadiness } from '../../orchestration/host-scope.ts';
 import { resumeBlockReason } from '../../orchestration/invocation-queue/resume.ts';
-import { REPLAY_BODY_MAX_BYTES, SECURITY_HEADERS, json, listQuery, readJsonObject } from './http.ts';
+import { REPLAY_BODY_MAX_BYTES, SECURITY_HEADERS, json, listQuery, readJsonObject } from '../../admin-api/http.ts';
 import { AdminQueryError, parseId } from '../../store/admin-query/common.ts';
 import { getConversationContext, listConversationContexts } from './audit/conversations.ts';
 import { getInvocation } from './audit/invocation-detail.ts';
@@ -279,9 +278,6 @@ export function createInspectionAdminHandler(deps: InspectionAdminDeps) {
     const query = listQuery(url);
     if (route === 'overview') {
       return json(overview(store.orm));
-    }
-    if (route === 'alarms') {
-      return json(listAlarms(store.orm, query));
     }
     if (route === 'usage') {
       const daysParam = url.searchParams.get('days');

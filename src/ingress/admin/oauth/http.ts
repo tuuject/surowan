@@ -1,4 +1,4 @@
-import { SECURITY_HEADERS } from '../http.ts';
+import { SECURITY_HEADERS } from '../../../admin-api/http.ts';
 
 const CORS_HEADERS = {
   'access-control-allow-origin': '*',

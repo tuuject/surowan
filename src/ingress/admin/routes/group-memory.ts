@@ -1,6 +1,6 @@
 import type { BusinessStore } from '../../../store/store.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
-import { json, listQuery, readJsonObject } from '../http.ts';
+import { json, listQuery, readJsonObject } from '../../../admin-api/http.ts';
 import {
   deleteGroupMemory,
   groupMemoryProgress,

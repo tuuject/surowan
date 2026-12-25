@@ -8,7 +8,7 @@ import type { ModelMetadataDraft } from '../../../platform/models/metadata.ts';
 import type { RuntimeConfiguration } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
-import type { CallerClass, KeychainUsageForInput, SecretSourceView } from '../secret-input.ts';
+import type { CallerClass, KeychainUsageForInput, SecretSourceView } from '../../../admin-api/secret-input.ts';
 
 /** Panel bodies carry whole model lists, so they are larger than audit filters. */
 export const PROVIDER_BODY_MAX_BYTES = 512 * 1024;

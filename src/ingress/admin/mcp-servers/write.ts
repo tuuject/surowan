@@ -17,8 +17,8 @@ import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import type { ConfigEdit, KeychainReplacement } from '../../../platform/config/write.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { redactedUrl } from './read.ts';
-import type { CallerClass, KeychainUsageForInput } from '../secret-input.ts';
-import { SecretAllocator } from '../secret-input.ts';
+import type { CallerClass, KeychainUsageForInput } from '../../../admin-api/secret-input.ts';
+import { SecretAllocator } from '../../../admin-api/secret-input.ts';
 import { readHeaderInputs, resolveHeaders } from './headers.ts';
 import {
   AliasBodySchema,

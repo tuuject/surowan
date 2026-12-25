@@ -7,8 +7,15 @@ import type { SecretStore } from '../../../platform/secrets.ts';
 import type { Orm } from '../../../store/store.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { listStickerSets } from '../audit/stickers.ts';
-import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
-import { decodeSegments, json, readJsonObject, redact, requiredRevision, revisionRequired } from '../http.ts';
+import { CONFIG_WRITE_STATUS, readConfigFile } from '../../../admin-api/config-file.ts';
+import {
+  decodeSegments,
+  json,
+  readJsonObject,
+  redact,
+  requiredRevision,
+  revisionRequired,
+} from '../../../admin-api/http.ts';
 
 export interface StickerSetsAdminDeps {
   readonly orm: Orm;

@@ -7,7 +7,6 @@ import { type DictionaryFormat, encodeDictionaryExport, exportFileName, parseDic
 import { suggestMerge } from './merge.ts';
 import { resolveDictionaryInjectionMode } from './injection.ts';
 import type { DictionaryInjectionMode } from '../../platform/config/index.ts';
-import { resolveToolModel } from '../../platform/tool-model.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import { asRunResult, type Orm } from '../../store/store.ts';
 import { chats, dictionaryEntries } from '../../store/schema/index.ts';
@@ -512,20 +511,4 @@ export function mergeDictionaryEntries(orm: Orm, body: DictionaryMergeConfirmBod
 /** Validates and returns an import batch before it reaches the transaction. */
 export function parseDictionaryImportBody(value: unknown): DictionaryImportBody {
   return parseShape<DictionaryImportBody>(importValidator, value);
-}
-
-/** The panel's view of the auxiliary model: the selection plus whether it inherits. */
-export function toolModelView(config: Parameters<typeof resolveToolModel>[0]): {
-  readonly provider: string | null;
-  readonly model: string | null;
-  readonly thinking_level: string | null;
-  readonly inherited: boolean;
-} {
-  const selection = resolveToolModel(config);
-  return {
-    provider: selection?.provider ?? null,
-    model: selection?.model ?? null,
-    thinking_level: selection?.thinkingLevel ?? null,
-    inherited: selection?.inherited ?? true,
-  };
 }

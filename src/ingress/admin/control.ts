@@ -6,14 +6,12 @@ import type { RawConfig } from '../../platform/config/index.ts';
 import type { AgentModelOption, AgentModelSwitcher } from '../../platform/models/switch.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { BucketScheduler } from '../../orchestration/scheduler/index.ts';
-import type { LongTaskService } from '../../store/long-tasks/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { isHostKind } from '../../platform/im-host/identity.ts';
 import { chats, conversations, invocations } from '../../store/schema/index.ts';
 import { wakeFromSleep } from '../../store/sleep.ts';
-import { cancelAlarm, parseAlarmId } from '../../plugins/alarm/admin.ts';
-import { json, readJsonObject, redact, requiredRevision, revisionRequired } from './http.ts';
+import { json, readJsonObject, redact, requiredRevision, revisionRequired } from '../../admin-api/http.ts';
 import {
   abortInvocationsLeavingModel,
   invocationsLeavingModel,
@@ -80,7 +78,6 @@ export interface ControlAdminDeps {
   readonly configReloader: ConfigController | undefined;
   readonly secrets: SecretStore | undefined;
   readonly scheduler: BucketScheduler | undefined;
-  readonly tasks: LongTaskService;
   readonly modelSwitcher: AgentModelSwitcher | undefined;
   readonly requestRestart: (() => void) | undefined;
   /** Live host readiness, the same question the Scheduler asks before launching. */
@@ -89,12 +86,11 @@ export interface ControlAdminDeps {
 
 /**
  * The runtime controls of `/api`: session cancellation and wake, resuming a
- * failed invocation, alarm cancellation, the live model switch, provider
- * presets, restart, and the configuration reload endpoints.
+ * failed invocation, the live model switch, provider presets, restart, and the
+ * configuration reload endpoints.
  */
 export function createControlAdminHandler(deps: ControlAdminDeps) {
-  const { store, configStore, configReloader, secrets, scheduler, tasks, modelSwitcher, requestRestart, isHostReady } =
-    deps;
+  const { store, configStore, configReloader, secrets, scheduler, modelSwitcher, requestRestart, isHostReady } = deps;
 
   const modelState = (
     switcher: AgentModelSwitcher,
@@ -300,11 +296,6 @@ export function createControlAdminHandler(deps: ControlAdminDeps) {
           scheduler?.wake();
         }
         return json({ status: 'awake', was_sleeping: wasSleeping });
-      }
-      if (segments[0] === 'alarms' && segments.length === 2 && request.method === 'DELETE') {
-        const id = parseAlarmId(segments[1] ?? '');
-        const result = cancelAlarm(tasks, store.orm, id, username);
-        return json(result);
       }
       if (route === 'model') {
         return await model(request);

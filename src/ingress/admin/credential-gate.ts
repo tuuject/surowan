@@ -1,6 +1,6 @@
 import { SIGNATURE_SCHEME, findSurfaceSpec, specAccess } from '@surowan/admin-surface';
 import { type ApiKeyMode, type ApiKeyPermissions, accessAllowed } from './api-keys.ts';
-import { json } from './http.ts';
+import { json } from '../../admin-api/http.ts';
 
 /**
  * The gate both programmatic credentials share: a bearer API key and a paired

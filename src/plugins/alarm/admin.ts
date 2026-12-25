@@ -11,8 +11,8 @@ import {
 } from '../../store/admin-query/listing.ts';
 import { parseChatFilter, parseHostFilter, telegramChatIdField } from '../../store/admin-query/hosts.ts';
 import type { Orm } from '../../store/store.ts';
-import type { LongTaskService } from '../../store/long-tasks/index.ts';
 import { longTasks } from '../../store/schema/index.ts';
+import type { PluginTasks } from '../service.ts';
 
 const ALARM_STATES = new Set(['pending', 'firing', 'fired', 'cancelled']);
 
@@ -137,7 +137,7 @@ export function listAlarms(orm: Orm, query: ListQuery): Page<AlarmAdminItem> {
 }
 
 export function cancelAlarm(
-  tasks: LongTaskService,
+  tasks: Pick<PluginTasks, 'inConversation'>,
   orm: Orm,
   id: bigint,
   adminUsername: string,
@@ -153,7 +153,7 @@ export function cancelAlarm(
   }
   if (
     !tasks
-      .scoped('alarm', row.conversation_id)
+      .inConversation(row.conversation_id)
       .cancel(id, { cancelledBy: adminUsername, adminCancelled: true, reason: 'admin_cancelled' }, now)
   ) {
     throw new AdminQueryError('alarm_not_pending', 'Only pending alarms can be cancelled', 409);

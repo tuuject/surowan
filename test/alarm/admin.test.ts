@@ -1,10 +1,12 @@
 import { afterAll, describe, expect, test } from 'vitest';
 import { cancelAlarm, listAlarms } from '../../src/plugins/alarm/admin.ts';
+import { pluginTasks } from '../../src/plugins/services.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import type { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { cleanupTestDirectories, ensureConversation, insertAlarm, setup, setupAdmin } from './fixtures.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { builtinPluginPanel } from '../fixtures/plugin-panel.ts';
 
 afterAll(async () => {
   await cleanupTestDirectories();
@@ -69,7 +71,9 @@ describe('alarm admin', () => {
     const { store } = await setup();
     const conversation = ensureConversation(store);
     const pending = insertAlarm(store, conversation, '2026-08-15T01:00:00.000Z');
-    expect(cancelAlarm(new LongTaskService(store.orm), store.orm, pending, 'owner')).toEqual({ status: 'cancelled' });
+    expect(cancelAlarm(pluginTasks(new LongTaskService(store.orm), 'alarm'), store.orm, pending, 'owner')).toEqual({
+      status: 'cancelled',
+    });
     const row = store.db
       .prepare<
         [bigint],
@@ -83,10 +87,12 @@ describe('alarm admin', () => {
       admin_cancelled: 1n,
       cancel_reason: 'admin_cancelled',
     });
-    expect(() => cancelAlarm(new LongTaskService(store.orm), store.orm, pending, 'owner')).toThrow(
-      'Only pending alarms can be cancelled',
-    );
-    expect(() => cancelAlarm(new LongTaskService(store.orm), store.orm, 999999n, 'owner')).toThrow('does not exist');
+    expect(() =>
+      cancelAlarm(pluginTasks(new LongTaskService(store.orm), 'alarm'), store.orm, pending, 'owner'),
+    ).toThrow('Only pending alarms can be cancelled');
+    expect(() =>
+      cancelAlarm(pluginTasks(new LongTaskService(store.orm), 'alarm'), store.orm, 999999n, 'owner'),
+    ).toThrow('does not exist');
     store.close();
   });
 });
@@ -106,6 +112,7 @@ describe('alarm admin HTTP', () => {
       store,
       configStore,
       scheduler: fakeScheduler as unknown as BucketScheduler,
+      pluginPanel: builtinPluginPanel,
     });
     try {
       expect((await server.handle(adminRequest('/api/alarms'))).status).toBe(401);

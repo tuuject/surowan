@@ -10,17 +10,11 @@ import type { ConfigController, ConfigEdit } from '../../../platform/config/writ
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
-import {
-  CHAT_PATCH_BODY_MAX_BYTES,
-  PARTICIPATION_BODY_MAX_BYTES,
-  json,
-  readJsonObject,
-  requiredRevision,
-  revisionRequired,
-} from '../http.ts';
+import { CHAT_PATCH_BODY_MAX_BYTES, PARTICIPATION_BODY_MAX_BYTES } from '../http.ts';
+import { json, readJsonObject, requiredRevision, revisionRequired } from '../../../admin-api/http.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../../../store/admin-query/hosts.ts';
-import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
+import { CONFIG_WRITE_STATUS, readConfigFile } from '../../../admin-api/config-file.ts';
 import {
   abortInvocationsLeavingModel,
   invocationsLeavingModel,
