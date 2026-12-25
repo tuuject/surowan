@@ -43,9 +43,7 @@ export async function startAdminServer(session: ServeContext, assembly: ServeAss
         const image = await media.prepareSceneImage(mediaId, signal);
         return { type: 'image', data: image.base64, mimeType: image.mime };
       },
-      // Each replay searches the libraries as they stood at the start of the run.
-      agentImageAssets: () => imageBridge.agentAssetLibrary(),
-      agentPromptAssets: () => imageBridge.agentPromptLibrary(),
+      simulate: plugins.simulate,
     });
     const adminServer = new AdminServer({
       store,

@@ -1,5 +1,4 @@
 import type { ImageContent, ModelThinkingLevel } from '@earendil-works/pi-ai';
-import type { AgentAssetSummary, AgentPromptAsset } from '@surowan/image-service';
 import type { KeyedSemaphore } from '../../platform/concurrency.ts';
 import type { RawConfig } from '../../platform/config/index.ts';
 import type { InvocationContext } from '../../platform/invocation-context.ts';
@@ -7,6 +6,7 @@ import type { PromptTemplateContext } from '../../platform/prompt/template.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import type { SkillVisibilityTarget, SystemResources, SystemSkill } from '../../platform/system-resources.ts';
+import type { LoadedPlugins } from '../../plugins/plugin.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { PREFLIGHT_FIDELITY, sceneMetadata } from './preflight.ts';
 import { prepareReplay } from './prepare.ts';
@@ -34,13 +34,8 @@ interface ReplayOptions {
   readonly toolDefinitions?: (context: InvocationContext, config: RawConfig) => ReplayToolRegistry;
   readonly skillVisibility?: (skill: SystemSkill, target: SkillVisibilityTarget) => boolean;
   readonly imageLoader?: (mediaId: bigint, signal: AbortSignal) => Promise<ImageContent>;
-  /**
-   * The agent-visible asset library (text projection) a scene pages; absent
-   * means the scene runs against an empty library. The snapshot is taken when
-   * the run starts, like every other replay input.
-   */
-  readonly agentImageAssets?: () => readonly AgentAssetSummary[];
-  readonly agentPromptAssets?: () => readonly AgentPromptAsset[];
+  /** The plugins' simulations; absent means every plugin capability is refused. */
+  readonly simulate?: LoadedPlugins['simulate'];
 }
 
 /** Prompt and model overrides for one scene test; absent means the current layer or Chat settings are kept. */

@@ -1,19 +1,22 @@
-import type { PublicModel } from '@surowan/image-service';
 import { expect, test } from 'vitest';
 import { AddMemoInputSchema, DeleteMemoInputSchema } from '../../src/context/memo-pad/index.ts';
 import { createReplayTools } from '../../src/orchestration/replay/tools.ts';
+import type { RawConfig } from '../../src/platform/config/index.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
 import { AlarmInputSchema, DeleteAlarmInputSchema, ListAlarmInputSchema } from '../../src/plugins/alarm/alarm.ts';
+import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';
 import { ListImageModelsInputSchema } from '../../src/plugins/image/image.ts';
+import { loadPlugins } from '../../src/plugins/plugin.ts';
 import { callCapability, definition, envelopeOf, replayInput } from './tools-fixtures.ts';
 
-/** A credential-free PublicModel directory entry; `description` is optional. */
-function imageModel(overrides: Partial<PublicModel> = {}): PublicModel {
+/** One configured model; `credentialRef` must never reach a scene. */
+function imageModel(id: string, description?: string) {
   return {
-    id: 'model-a',
-    name: 'Model A',
+    id,
+    name: id.toUpperCase(),
     provider: 'openrouter',
-    upstreamModel: 'org/model-a',
+    upstreamModel: `org/${id}`,
+    credentialRef: 'openrouter',
     providerTag: 'image',
     capabilities: {
       imageInput: false,
@@ -22,8 +25,13 @@ function imageModel(overrides: Partial<PublicModel> = {}): PublicModel {
       aspectRatios: ['1:1', '16:9'],
       resolutionClasses: ['auto', 'medium'],
     },
-    ...overrides,
+    ...(description === undefined ? {} : { description }),
   };
+}
+
+/** The built-in plugins' simulations, under a configuration with these image models. */
+function simulations(models: readonly ReturnType<typeof imageModel>[] = []) {
+  return loadPlugins(BUILTIN_PLUGINS).simulate({ image: { models } } as unknown as RawConfig, new Set());
 }
 
 test('memory capabilities use an in-memory map without a store', async () => {
@@ -69,6 +77,7 @@ test('alarm capabilities schedule, list, and delete in memory and start unseeded
       ],
     }),
     emptySystemResources(),
+    { simulations: simulations() },
   );
   const unseeded = envelopeOf(await callCapability(replay, 'alarm-list-1', 'list_alarm', {}));
   expect(JSON.parse(unseeded.text)).toEqual({ items: [] });
@@ -96,20 +105,21 @@ test('alarm capabilities schedule, list, and delete in memory and start unseeded
 });
 
 test('list_image_models pages the configured directory with descriptions and no credentials', async () => {
-  const models = [
-    imageModel({ id: 'line-art', name: 'Line Art', description: 'clean line art, good for stickers' }),
-    imageModel({ id: 'anime', name: 'Anime', description: 'anime style' }),
-    imageModel({ id: 'photo', name: 'Photo' }),
-    imageModel({ id: 'pixel', name: 'Pixel' }),
-    imageModel({ id: 'ink', name: 'Ink' }),
+  const configured = [
+    imageModel('line-art', 'clean line art, good for stickers'),
+    imageModel('anime', 'anime style'),
+    imageModel('photo'),
+    imageModel('pixel'),
+    imageModel('ink'),
   ];
+  const models = configured.map(({ credentialRef: _credentialRef, ...model }) => model);
   const replay = createReplayTools(
     replayInput({
       tools: [definition('execute')],
       capabilities: [definition('list_image_models', ListImageModelsInputSchema)],
     }),
     emptySystemResources(),
-    { imageModels: models },
+    { simulations: simulations(configured) },
   );
   const first = envelopeOf(await callCapability(replay, 'models-1', 'list_image_models', {}));
   expect(JSON.parse(first.text)).toEqual({ models: models.slice(0, 4), total: 5, next_offset: 4 });
@@ -141,6 +151,7 @@ test('list_image_models without a catalog is an explicit empty page and stays bl
       capabilities: [definition('list_image_models', ListImageModelsInputSchema)],
     }),
     emptySystemResources(),
+    { simulations: simulations() },
   );
   const empty = envelopeOf(await callCapability(replay, 'models-1', 'list_image_models', {}));
   expect(JSON.parse(empty.text)).toEqual({ models: [], total: 0, next_offset: null });
@@ -152,6 +163,7 @@ test('list_image_models without a catalog is an explicit empty page and stays bl
   const without = createReplayTools(
     replayInput({ tools: [definition('execute')], capabilities: [] }),
     emptySystemResources(),
+    { simulations: simulations() },
   );
   await expect(callCapability(without, 'models-2', 'list_image_models', {})).rejects.toThrow(
     'execute has no capability named list_image_models',

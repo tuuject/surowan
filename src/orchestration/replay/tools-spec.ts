@@ -18,12 +18,6 @@ import {
   SearchMemoryInputSchema,
   UpdateMemoInputSchema,
 } from '../../context/memo-pad/index.ts';
-import { AlarmInputSchema, DeleteAlarmInputSchema, ListAlarmInputSchema } from '../../plugins/alarm/alarm.ts';
-import {
-  ImageGenerateInputSchema,
-  ListImageModelsInputSchema,
-  SearchImageAssetsInputSchema,
-} from '../../plugins/image/image.ts';
 import type { ReplayToolDefinition } from './tools.ts';
 
 /** Current-schema guards: model-facing schemas come from the active tool registry. */
@@ -35,12 +29,6 @@ export const DeleteMemoInputValidator = Compile(DeleteMemoInputSchema);
 export const SearchMemoryInputValidator = Compile(SearchMemoryInputSchema);
 export const ReadMemoryInputValidator = Compile(ReadMemoryInputSchema);
 export const SaveMemoImageInputValidator = Compile(SaveMemoImageInputSchema);
-export const AlarmInputValidator = Compile(AlarmInputSchema);
-export const ListAlarmInputValidator = Compile(ListAlarmInputSchema);
-export const DeleteAlarmInputValidator = Compile(DeleteAlarmInputSchema);
-export const ImageGenerateInputValidator = Compile(ImageGenerateInputSchema);
-export const ListImageModelsInputValidator = Compile(ListImageModelsInputSchema);
-export const SearchImageAssetsInputValidator = Compile(SearchImageAssetsInputSchema);
 export const ZzzInputValidator = Compile(Type.Object({}, { additionalProperties: false }));
 export const EndInvocationInputValidator = Compile(EndInvocationInputSchema);
 /**
@@ -59,21 +47,12 @@ export const ReplayReadInputValidator = Compile(
 
 /** Mirrors store/sleep.ts; replay never writes the sleep state. */
 export const REPLAY_MINIMUM_SLEEP_MS = 8 * 60 * 60 * 1_000;
-export const REPLAY_IMAGE_MODEL_ID = 'replay';
-export const REPLAY_IMAGE_DEFAULT_OUTPUT_COUNT = 1;
 
-/** Capabilities that have a real in-memory implementation; everything else is blocked. */
+/** The core's own capabilities with an in-memory implementation; plugins simulate theirs. */
 export const SYNTHETIC_CAPABILITIES: ReadonlySet<string> = new Set([
   'add_memo',
   'update_memo',
   'delete_memo',
-  'alarm',
-  'list_alarm',
-  'delete_alarm',
-  'image_generate',
-  'list_image_models',
-  'search_image_assets',
-  'search_prompt_assets',
   'typing',
 ]);
 

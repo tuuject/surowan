@@ -301,6 +301,7 @@ export async function startServeServices(session: ServeContext, environment: Ser
   bridge.reconcile();
   const plugins = loadPlugins(BUILTIN_PLUGINS, {
     image: bridge,
+    imageLibraries: bridge,
   });
   state.plugins = plugins;
   await plugins.services.start({ orm: openedStore.orm, configStore, secrets, tasks, log: logEvent });
