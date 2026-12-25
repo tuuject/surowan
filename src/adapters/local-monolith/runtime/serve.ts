@@ -303,6 +303,8 @@ export async function startServeServices(session: ServeContext, environment: Ser
   const plugins = loadPlugins(BUILTIN_PLUGINS, {
     image: bridge,
   });
+  state.plugins = plugins;
+  await plugins.services.start({ orm: openedStore.orm, configStore, secrets, tasks, log: logEvent });
   const systemResources = await FileSystemResources.load(BUNDLED_SYSTEM_RESOURCES_DIR, plugins.skillDirectories);
   logEvent('system_skills_loaded', { skills: systemResources.skills.map((skill) => skill.name).join(',') });
   // Bundled documentation spaces: the user manual packed at build time. A

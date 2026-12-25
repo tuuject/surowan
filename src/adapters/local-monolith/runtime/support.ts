@@ -19,6 +19,7 @@ import {
 import type { ImHost } from '../../../platform/im-host/index.ts';
 import { hostExecutionProfile, policyScopeChatId } from '../../../platform/host-profile.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
+import type { LoadedPlugins } from '../../../plugins/plugin.ts';
 import { chats, conversations } from '../../../store/schema/index.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import type { LoadedConfig } from '../config/index.ts';
@@ -56,6 +57,7 @@ export interface ServeState {
   scheduler?: BucketScheduler | undefined;
   sleeping?: SleepingService | undefined;
   mcp?: McpManager | undefined;
+  plugins?: LoadedPlugins | undefined;
   host?: TelegramHost | undefined;
   roomHost?: ImHost | undefined;
   discordHost?: ImHost | undefined;

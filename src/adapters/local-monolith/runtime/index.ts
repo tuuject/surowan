@@ -134,6 +134,9 @@ export async function serve(configPath: string, options: ServeOptions = {}): Pro
       await stopServeConnections(state, secrets);
       await state.admin?.stop();
       await state.scheduler?.stop(30_000);
+      // No invocation is left to call a plugin tool, and the store is still open
+      // for whatever a service records on its way out.
+      await state.plugins?.services.stop(30_000);
       await state.sleeping?.stop();
       state.host?.activity.stopAll();
       state.roomHost?.activity.stopAll();

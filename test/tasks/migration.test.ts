@@ -9,6 +9,7 @@ describe('migration 020', () => {
     try {
       await run020(db);
       db.exec(await loadMigrationFile(22));
+      db.exec(await loadMigrationFile(78));
       const dialect = new SQLiteSyncDialect();
       const normalize = (text: string): string => text.replace(/["\s]/g, '').toLowerCase();
       for (const table of [longTasks, taskReceipts]) {

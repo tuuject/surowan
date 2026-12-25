@@ -60,6 +60,8 @@ const HOT_PATHS: ReadonlySet<string> = new Set([
   // running invocations from the composition root.
   'web_search',
   'tool_model',
+  // Opaque to the core; a plugin service reads its entry whenever it needs it.
+  'plugins',
   'telegram.admins',
   // Reconciled into the store when published; the live sticker worker fetches
   // added sets, and adding or removing a set aborts running Telegram
@@ -109,6 +111,7 @@ const HOT_PREFIXES: readonly string[] = [
   'dictionary.',
   'web_search.',
   'tool_model.',
+  'plugins.',
 ];
 
 /**

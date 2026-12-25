@@ -3,6 +3,7 @@ import { longTasks, taskReceipts } from '../schema/index.ts';
 import type { Orm } from '../store.ts';
 import type { CancelOptions, CompletionOptions } from './index.ts';
 import { MAX_ERROR, MAX_JSON, jsonText } from './json.ts';
+import { suppressPendingProgress } from './progress.ts';
 
 /**
  * The settling writes of the task service: a waiting task completes, fails or
@@ -55,6 +56,7 @@ export function finishTask(
           updatedAt: at,
         })
         .run();
+      suppressPendingProgress(orm, taskId, at);
       return true;
     },
     { behavior: 'immediate' },
@@ -105,6 +107,7 @@ export function cancelTask(
             cancelReason: options?.reason ?? null,
           })
           .run();
+        suppressPendingProgress(orm, taskId, at);
         return true;
       }
       const pending = orm
