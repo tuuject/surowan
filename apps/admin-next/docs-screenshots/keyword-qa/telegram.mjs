@@ -237,7 +237,7 @@ export const flows = {
     assert.deepStrictEqual(inherited, ['B保存']);
     mark('dialog inherited heading visible', await dialog.getByText(chats.keywordsInherited).isVisible());
     await still(page, flow, '10-inherited');
-    await closeDialog(page, dialog);
+    await closeDialog(page);
 
     await page.goto('/telegram');
     await expect(page.getByRole('main')).toBeVisible();

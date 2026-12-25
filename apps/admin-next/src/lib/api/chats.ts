@@ -1,7 +1,8 @@
 import type { ChatLanguage } from '../chat-language.ts';
 import type { ChatHost } from '../host.ts';
 import { call, writeHeaders } from './core.ts';
-import type { AbortRunningOption, ModelApplySummary, ThinkingLevel } from './models.ts';
+import type { ChatMcpWrite } from './mcp-servers.ts';
+import type { ModelApplySummary, ThinkingLevel } from './models.ts';
 import type { AgentModelReference, ProviderModelReference } from './providers.ts';
 
 export interface ParticipationWindow {
@@ -185,86 +186,39 @@ export function createChat(
   });
 }
 
-export function updateChat(
-  host: ChatHost,
-  id: string,
-  body: ChatSettings & AbortRunningOption,
-  revision: string,
-): Promise<ChatWriteResponse> {
-  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}${hostQuery(host)}`, {
-    method: 'PUT',
-    headers: writeHeaders(revision),
-    body: JSON.stringify(body),
-  });
-}
-
 /**
- * `active_windows: null` removes the chat's windows; an empty array keeps the gate with no schedule.
- * `trigger_keywords: null` or `[]` removes the chat's own keywords. Telegram takes `ask_only`,
- * Discord takes `at_only`; each host rejects the other's switch.
+ * The combined write the Chat options page sends: every part optional, at
+ * least one, and a top-level `abort_running` that only means something next to
+ * `settings`. The server parses each part with the single-route parser.
  */
-export function updateChatParticipation(
-  host: ChatHost,
-  id: string,
-  body: {
+export interface ChatPatchBody {
+  readonly settings?: ChatSettings;
+  readonly participation?: {
     readonly active_windows?: readonly ParticipationWindow[] | null;
     readonly trigger_keywords?: readonly string[] | null;
     readonly ask_only?: boolean | null;
     readonly at_only?: boolean | null;
-  },
-  revision: string,
-): Promise<ChatWriteResponse> {
-  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}/participation${hostQuery(host)}`, {
-    method: 'PUT',
-    headers: writeHeaders(revision),
-    body: JSON.stringify(body),
-  });
-}
-
-/**
- * Omit `idle_minutes` or `thirty_hour_clock` to keep the stored value;
- * `idle_minutes: null` and `thirty_hour_clock: 'off'` remove it.
- */
-export function updateChatGroupMemory(
-  host: ChatHost,
-  id: string,
-  body: {
+  };
+  readonly proactive_reply?: ProactiveReplyWrite;
+  readonly decision_gate?: DecisionGateChatPatch;
+  readonly group_memory?: {
     readonly enabled: boolean;
     readonly idle_minutes?: number | null;
     readonly thirty_hour_clock?: ThirtyHourClock;
-  },
-  revision: string,
-): Promise<ChatWriteResponse> {
-  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}/group-memory${hostQuery(host)}`, {
-    method: 'PUT',
-    headers: writeHeaders(revision),
-    body: JSON.stringify(body),
-  });
+  };
+  readonly mcp?: ChatMcpWrite;
+  readonly abort_running?: boolean;
 }
 
-export function updateChatProactiveReply(
+/** `PATCH /api/chats/:id` — several parts of one Chat in a single revision-checked write. */
+export function patchChat(
+  host: ChatHost,
   id: string,
-  body: ProactiveReplyWrite,
+  body: ChatPatchBody,
   revision: string,
 ): Promise<ChatWriteResponse> {
-  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}/proactive-reply`, {
-    method: 'PUT',
-    headers: writeHeaders(revision),
-    body: JSON.stringify(body),
-  });
-}
-
-/**
- * Per-field patch of the Chat's gate override: an omitted field is kept, and
- * `null` removes it (all six removed deletes the whole override).
- */
-export function updateChatDecisionGate(
-  id: string,
-  body: DecisionGateChatPatch,
-  revision: string,
-): Promise<ChatWriteResponse> {
-  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}/decision-gate`, {
-    method: 'PUT',
+  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(id)}${hostQuery(host)}`, {
+    method: 'PATCH',
     headers: writeHeaders(revision),
     body: JSON.stringify(body),
   });

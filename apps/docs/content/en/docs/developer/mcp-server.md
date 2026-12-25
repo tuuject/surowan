@@ -130,6 +130,7 @@ The catalog includes the packed Chinese and English manuals and the `surowan-mcp
 | Tool | Method / path | Permission | Notes |
 | --- | --- | --- | --- |
 | `surowan_decision_gate_show` / `_update` / `_decisions` | `GET`/`PUT /api/decision-gate`, `GET /api/decision-gate/decisions` | read / write | Global Decisions entry-gate settings and the shadow decision log |
+| `surowan_chat_patch` | `PATCH /api/chats/:id` | write | Several parts of one Chat in a single write |
 | `surowan_chat_decision_gate` | `PUT /api/chats/:id/decision-gate` | write | Per-chat gate override |
 | `surowan_recurring_alarm_list` / `_targets` / `_preview` | `GET /api/recurring-alarms`, `/targets`, `POST /preview` | read | Recurring alarms and the upcoming-fires preview |
 | `surowan_recurring_alarm_create` / `_update` / `_run` | `POST /api/recurring-alarms`, `PUT`/`POST /:id/run` | `write+paid` + `confirm` | Once saved it bypasses the daily budget and calls a model unattended |

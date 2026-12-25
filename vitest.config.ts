@@ -12,6 +12,7 @@ const TEST_GLOBS = [
 // factory only applies while the file that registered it is running, so these
 // keep per-file isolation — each gets its own worker, exactly as before.
 const ISOLATED_FILES = [
+  'test/admin/chats-fence.test.ts',
   'test/admin/invocation-media-failures.test.ts',
   'test/admin/invocation-media-read-window.test.ts',
   'test/image/startup.test.ts',

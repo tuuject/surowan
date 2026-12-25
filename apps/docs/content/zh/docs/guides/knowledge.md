@@ -92,7 +92,7 @@ description: 区分连续上下文、Memo Pad、群聊记忆与辞典，并维�
 
 群聊记忆默认关闭，按 Chat 开启。开启方式有两种，效果相同：
 
-- 在 **会话（Chats）** 页打开该群行的群聊记忆对话框，勾选「为这个会话开启群聊记忆」。
+- 在 **会话（Chats）** 页点该群行末的「编辑」，在选项页的「群聊记忆」分区勾选「为这个会话开启群聊记忆」并保存。
 - 在 `config.jsonc` 的 `telegram.chats[]` 条目里写 `group_memory`：
 
 ```jsonc
@@ -169,7 +169,7 @@ description: 区分连续上下文、Memo Pad、群聊记忆与辞典，并维�
 
 深夜群聊常常跨过零点，按自然日查「昨晚聊了什么」会被切成两半。可以给**按日期搜索**开启 30 小时制（默认关闭）。它沿用日本放送业的习惯，一个「放送日」到次日早上 6:00 才结束。
 
-在 **会话（Chats）** 页的群聊记忆对话框里设置，或写配置：
+在该群选项页的「群聊记忆」分区里设置，或写配置：
 
 ```jsonc
 {
@@ -181,7 +181,7 @@ description: 区分连续上下文、Memo Pad、群聊记忆与辞典，并维�
 }
 ```
 
-![群聊记忆对话框里的 30 小时制设置](__DOCS_BASE__/screenshots/knowledge/thirty-hour-clock.zh-CN.light.png)
+![选项页「群聊记忆」分区里的 30 小时制设置](__DOCS_BASE__/screenshots/knowledge/thirty-hour-clock.zh-CN.light.png)
 
 | 取值 | 搜索某个日期时返回 |
 | --- | --- |

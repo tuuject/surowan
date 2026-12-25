@@ -1,8 +1,7 @@
-import { call, writeHeaders } from './core.ts';
 import type { ChatHost } from '../host.ts';
-import type { ChatWriteResponse } from './chats.ts';
-import type { ModelApplySummary } from './models.ts';
+import { call, writeHeaders } from './core.ts';
 import type { SecretInput, SecretSource } from './keychain.ts';
+import type { ModelApplySummary } from './models.ts';
 
 /**
  * The outbound MCP servers surface (`mcp.servers[]` in `config.jsonc`): what
@@ -210,17 +209,3 @@ export type ChatMcpWrite =
         readonly tool_policies?: readonly McpToolPolicyView[];
       }[];
     };
-
-/** Sets one Chat's MCP bindings; the response is the refreshed Chats view. */
-export function updateMcpChatBinding(
-  host: ChatHost,
-  chatId: string,
-  body: ChatMcpWrite,
-  revision: string,
-): Promise<ChatWriteResponse> {
-  return call<ChatWriteResponse>(`/chats/${encodeURIComponent(chatId)}/mcp?host=${host}`, {
-    method: 'PUT',
-    headers: writeHeaders(revision),
-    body: JSON.stringify(body),
-  });
-}

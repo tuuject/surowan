@@ -223,7 +223,7 @@ With the defaults (`base_probability` 0.2, `increment` 0.1, `hard_pity` 8) that 
 - **Changing a parameter resets the counter**: when `base_probability`, `increment` or `hard_pity` changes, the next sample clears that chat's counter so old progress cannot trigger the guarantee immediately. Turning the feature off and on again, or restarting, does not.
 - **A missed batch** still stores its messages; it just ends as `proactive_reply_skipped` without an invocation.
 
-There are two places in the panel: global defaults in the *Proactive replies* group of **Harness tuning** (probabilities as 0–1), and per-chat overrides under *More actions* → *Edit proactive reply chance* on **Chats** (percentages). A chat can follow the global setting, turn proactive replies off, or use values of its own.
+There are two places in the panel: global defaults in the *Proactive replies* group of **Harness tuning** (probabilities as 0–1), and per-chat overrides in the **Proactive replies** section of the Chat options page (percentages). A chat can follow the global setting, turn proactive replies off, or use values of its own.
 
 ## Reviews: write down what went wrong
 

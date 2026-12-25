@@ -1,18 +1,19 @@
 /**
- * Chats-page screenshots: the four per-Chat dialogs a group Chat owns.
+ * Chats-page screenshots: the group Chat's options page sections.
  *
- * The dialogs exist only for groups, so every test drives the docs seed's group
+ * The sections exist only for groups, so every test drives the docs seed's group
  * Chat (store row plus allowlist entry, see `e2e/server-docs.ts`). Each state
- * is saved through the dialog, read back through `/api/chats`, and then opened
- * again for the shot: what the image shows is the stored value, not the draft.
+ * is saved through the options page, read back through `/api/chats`, and then
+ * opened again for the shot: what the image shows is the stored value, not the
+ * draft.
  */
-import type { Page } from '@playwright/test';
-import type { ChatEntry, ChatsView } from '../src/lib/api/chats.ts';
+import type { Locator, Page } from '@playwright/test';
 import { adminUrl } from '../e2e/helpers.ts';
 import { DOCS_IDS } from '../e2e/server-docs-ids.ts';
+import type { ChatEntry, ChatsView } from '../src/lib/api/chats.ts';
 import { captureScreenshot } from './capture.ts';
 import { apiJson, expect, test } from './fixtures.ts';
-import { docsLabels, type DocsLabels } from './labels.ts';
+import { type DocsLabels, docsLabels } from './labels.ts';
 
 const GROUP = DOCS_IDS.groupChatHostId.toString();
 
@@ -30,49 +31,51 @@ function groupRow(page: Page) {
   return page.locator('table tbody tr').filter({ hasText: GROUP });
 }
 
-async function openChatDialog(page: Page, labels: DocsLabels, action: string): Promise<void> {
+/** Opens the group Chat's options page and returns one section's region. */
+async function openChatOptions(page: Page, labels: DocsLabels, sectionId: string): Promise<Locator> {
+  await page.goto(await adminUrl('/chats'));
   const row = groupRow(page);
   await expect(row).toBeVisible();
-  await row.getByRole('button', { name: labels.chats.moreActions, exact: true }).click();
-  await page.getByRole('menuitem', { name: action, exact: true }).click();
+  await row.locator('[data-testid="chat-edit"]').click();
+  await expect(page).toHaveURL(new RegExp(`/chats/${GROUP}`));
+  await expect(page.getByRole('heading', { name: labels.chats.optionsTitle, exact: true })).toBeVisible();
+  const section = page.locator(`[data-page-section="${sectionId}"]`);
+  await expect(section).toBeVisible();
+  return section;
+}
+
+async function save(page: Page, labels: DocsLabels): Promise<void> {
+  await page.locator('button[type="submit"]').click();
+  await expect(page.locator('#chat-options-status')).toContainText(labels.chats.optionsUnchanged);
 }
 
 test('chats/active-hours-ask-only', async ({ page, docLocale }) => {
   const labels = docsLabels(docLocale);
-  await page.goto(await adminUrl('/chats'));
-  await expect(page.getByRole('heading', { name: labels.chats.title, exact: true })).toBeVisible();
-
-  await openChatDialog(page, labels, labels.chats.editActiveHours);
-  let dialog = page.getByRole('dialog', { name: labels.chats.activeHours.title, exact: true });
-  await expect(dialog.getByRole('radio', { name: labels.chats.activeHours.unrestricted })).toBeChecked();
-  await dialog.getByRole('radio', { name: labels.chats.activeHours.askOnly, exact: true }).click();
-  await dialog.getByRole('button', { name: labels.chats.dialogSave, exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  let section = await openChatOptions(page, labels, 'participation');
+  await expect(section.getByRole('radio', { name: labels.chats.activeHours.unrestricted })).toBeChecked();
+  await section.getByRole('radio', { name: labels.chats.activeHours.askOnly, exact: true }).click();
+  await save(page, labels);
 
   expect(savedChat(await chatsView(page))?.participation).toEqual({ ask_only: true });
+  await page.goto(await adminUrl('/chats'));
   await expect(groupRow(page)).toContainText(labels.chats.activeHours.askOnly);
 
   // Reopened: the radio shows the mode the server stored.
-  await openChatDialog(page, labels, labels.chats.editActiveHours);
-  dialog = page.getByRole('dialog', { name: labels.chats.activeHours.title, exact: true });
-  await expect(dialog.getByRole('radio', { name: labels.chats.activeHours.askOnly, exact: true })).toBeChecked();
+  section = await openChatOptions(page, labels, 'participation');
+  await expect(section.getByRole('radio', { name: labels.chats.activeHours.askOnly, exact: true })).toBeChecked();
   await expect(page.locator('[data-koi-toast]')).toHaveCount(0);
 
-  await captureScreenshot(page, docLocale, 'chats/active-hours-ask-only', dialog);
+  await captureScreenshot(page, docLocale, 'chats/active-hours-ask-only', section);
 });
 
 test('chats/proactive-reply', async ({ page, docLocale }) => {
   const labels = docsLabels(docLocale);
-  await page.goto(await adminUrl('/chats'));
-
-  await openChatDialog(page, labels, labels.chats.editProactiveReply);
-  let dialog = page.getByRole('dialog', { name: labels.chats.proactive.title, exact: true });
-  await dialog.getByRole('radio', { name: labels.chats.proactive.custom, exact: true }).click();
-  await dialog.getByLabel(labels.chats.proactive.base, { exact: true }).fill('25');
-  await dialog.getByLabel(labels.chats.proactive.increment, { exact: true }).fill('5');
-  await dialog.getByLabel(labels.chats.proactive.pity, { exact: true }).fill('4');
-  await dialog.getByRole('button', { name: labels.chats.dialogSave, exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  let section = await openChatOptions(page, labels, 'proactive');
+  await section.getByRole('radio', { name: labels.chats.proactive.custom, exact: true }).click();
+  await section.getByLabel(labels.chats.proactive.base, { exact: true }).fill('25');
+  await section.getByLabel(labels.chats.proactive.increment, { exact: true }).fill('5');
+  await section.getByLabel(labels.chats.proactive.pity, { exact: true }).fill('4');
+  await save(page, labels);
 
   expect(savedChat(await chatsView(page))?.proactive_reply).toEqual({
     enabled: true,
@@ -80,18 +83,18 @@ test('chats/proactive-reply', async ({ page, docLocale }) => {
     increment: 0.05,
     hard_pity: 4,
   });
-  // The row follows the same query the dialog reads: wait for the saved summary
+  // The row follows the same query the page reads: wait for the saved summary
   // so reopening cannot mount the form on the pre-save view.
+  await page.goto(await adminUrl('/chats'));
   await expect(groupRow(page)).toContainText(labels.chats.proactive.summary(25, 5, 4));
 
-  await openChatDialog(page, labels, labels.chats.editProactiveReply);
-  dialog = page.getByRole('dialog', { name: labels.chats.proactive.title, exact: true });
-  await expect(dialog.getByRole('radio', { name: labels.chats.proactive.custom, exact: true })).toBeChecked();
-  await expect(dialog.getByLabel(labels.chats.proactive.base, { exact: true })).toHaveValue('25');
-  await expect(dialog.getByLabel(labels.chats.proactive.pity, { exact: true })).toHaveValue('4');
+  section = await openChatOptions(page, labels, 'proactive');
+  await expect(section.getByRole('radio', { name: labels.chats.proactive.custom, exact: true })).toBeChecked();
+  await expect(section.getByLabel(labels.chats.proactive.base, { exact: true })).toHaveValue('25');
+  await expect(section.getByLabel(labels.chats.proactive.pity, { exact: true })).toHaveValue('4');
   await expect(page.locator('[data-koi-toast]')).toHaveCount(0);
 
-  await captureScreenshot(page, docLocale, 'chats/proactive-reply', dialog);
+  await captureScreenshot(page, docLocale, 'chats/proactive-reply', section);
 });
 
 test('chats/entry-gate-override', async ({ page, docLocale }) => {
@@ -111,21 +114,17 @@ test('chats/entry-gate-override', async ({ page, docLocale }) => {
       throw new Error(`Seeding the global gate key failed: ${response.status}`);
     }
   });
-  await page.goto(await adminUrl('/chats'));
-  await expect(groupRow(page)).toBeVisible();
 
-  await openChatDialog(page, labels, labels.chats.editEntryGate);
-  let dialog = page.getByRole('dialog', { name: labels.chats.entryGate.title, exact: true });
-  await dialog.getByRole('checkbox', { name: labels.chats.entryGate.setEnabled, exact: true }).check();
-  await dialog.getByRole('switch', { name: labels.tuning.gate.enabled, exact: true }).check();
-  await dialog.getByRole('checkbox', { name: labels.chats.entryGate.setMode, exact: true }).check();
-  await dialog.getByLabel(labels.chats.entryGate.mode, { exact: true }).selectOption('enforce');
-  await dialog.getByRole('checkbox', { name: labels.chats.entryGate.setThreshold, exact: true }).check();
-  await dialog.getByLabel(labels.chats.entryGate.threshold, { exact: true }).fill('0.8');
-  await dialog.getByRole('checkbox', { name: labels.chats.entryGate.setQuestion, exact: true }).check();
-  await dialog.getByLabel(labels.chats.entryGate.question, { exact: true }).fill(question);
-  await dialog.getByRole('button', { name: labels.chats.dialogSave, exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  let section = await openChatOptions(page, labels, 'decisionGate');
+  await section.getByRole('checkbox', { name: labels.chats.entryGate.setEnabled, exact: true }).check();
+  await section.getByRole('switch', { name: labels.tuning.gate.enabled, exact: true }).check();
+  await section.getByRole('checkbox', { name: labels.chats.entryGate.setMode, exact: true }).check();
+  await section.getByLabel(labels.chats.entryGate.mode, { exact: true }).selectOption('enforce');
+  await section.getByRole('checkbox', { name: labels.chats.entryGate.setThreshold, exact: true }).check();
+  await section.getByLabel(labels.chats.entryGate.threshold, { exact: true }).fill('0.8');
+  await section.getByRole('checkbox', { name: labels.chats.entryGate.setQuestion, exact: true }).check();
+  await section.getByLabel(labels.chats.entryGate.question, { exact: true }).fill(question);
+  await save(page, labels);
 
   expect(savedChat(await chatsView(page))?.decision_gate).toEqual({
     enabled: true,
@@ -133,13 +132,13 @@ test('chats/entry-gate-override', async ({ page, docLocale }) => {
     threshold: 0.8,
     instructions: question,
   });
+  await page.goto(await adminUrl('/chats'));
   await expect(groupRow(page)).toContainText(labels.chats.entryGate.enforceSummary);
 
-  await openChatDialog(page, labels, labels.chats.editEntryGate);
-  dialog = page.getByRole('dialog', { name: labels.chats.entryGate.title, exact: true });
-  await expect(dialog.getByLabel(labels.chats.entryGate.threshold, { exact: true })).toHaveValue('0.8');
-  await expect(dialog.getByLabel(labels.chats.entryGate.question, { exact: true })).toHaveValue(question);
+  section = await openChatOptions(page, labels, 'decisionGate');
+  await expect(section.getByLabel(labels.chats.entryGate.threshold, { exact: true })).toHaveValue('0.8');
+  await expect(section.getByLabel(labels.chats.entryGate.question, { exact: true })).toHaveValue(question);
   await expect(page.locator('[data-koi-toast]')).toHaveCount(0);
 
-  await captureScreenshot(page, docLocale, 'chats/entry-gate-override', dialog);
+  await captureScreenshot(page, docLocale, 'chats/entry-gate-override', section);
 });

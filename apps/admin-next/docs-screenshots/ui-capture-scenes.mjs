@@ -5,6 +5,8 @@
  */
 import { strict as assert } from 'node:assert';
 import { expect } from '@playwright/test';
+import { CHAT_OPTIONS_SCENES } from './ui-capture-chat-options.mjs';
+import { CHAT_OPTIONS_FLOWS } from './ui-capture-chat-options-flows.mjs';
 import { IMAGE_GENERATE_FLOWS, IMAGE_GENERATE_SCENES } from './ui-capture-image-generate.mjs';
 
 /**
@@ -121,6 +123,7 @@ export const SCENES = [
     },
   },
   ...IMAGE_GENERATE_SCENES,
+  ...CHAT_OPTIONS_SCENES,
 ];
 
 async function pause(page) {
@@ -422,4 +425,5 @@ export const RECORD_FLOWS = [
   },
   ...CONSENT_FLOWS,
   ...IMAGE_GENERATE_FLOWS,
+  ...CHAT_OPTIONS_FLOWS,
 ];

@@ -84,7 +84,7 @@ Bot 不逐条回复。一条能开批次的消息到达后先收集一小段时�
 
 继承规则：Chat 写了 `active_windows` 就整体替换全局，`trigger_keywords` 追加到全局列表，注意力窗口长度按 Chat 覆盖全局。私聊不受影响，在正数 Chat ID 上配置 `participation` 会被 `check-config` 拒绝。
 
-面板入口：**Telegram** 页（Discord 在 **Discord** 页）的「触发关键词」分区编辑全局 `participation.trigger_keywords`，同时显示保存值与运行值，随整页一起保存并热应用；**会话**页「更多操作」→「编辑活跃时间与关键词」编辑本群关键词并只读展示继承的全局关键词；`仅 /ask 唤起`（Discord 为 `仅 @机器人 唤起`）模式下隐藏关键词编辑区，保存时原样保留已有关键词。
+面板入口：**Telegram** 页（Discord 在 **Discord** 页）的「触发关键词」分区编辑全局 `participation.trigger_keywords`，同时显示保存值与运行值，随整页一起保存并热应用；**会话**页的「活跃时间与关键词」分区编辑本群关键词并只读展示继承的全局关键词；`仅 /ask 唤起`（Discord 为 `仅 @机器人 唤起`）模式下隐藏关键词编辑区，保存时原样保留已有关键词。
 
 ## 主动回复
 

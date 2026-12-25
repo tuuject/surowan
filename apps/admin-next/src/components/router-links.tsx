@@ -1,5 +1,5 @@
 import { createLink } from '@tanstack/react-router';
-import { Button, type ButtonProps } from '@tuuject/koi-react/button';
+import { Button, type ButtonProps, IconButton, type IconButtonProps } from '@tuuject/koi-react/button';
 import { Link, type LinkProps } from '@tuuject/koi-react/link';
 import type { ReactElement } from 'react';
 
@@ -14,5 +14,12 @@ export const AppLink = createLink((props: LinkProps): ReactElement => <Link {...
 export const ButtonLink = createLink(
   (props: Omit<Extract<ButtonProps, { href: string }>, 'href'> & { href?: string }): ReactElement => (
     <Button {...(props as Extract<ButtonProps, { href: string }>)} />
+  ),
+);
+
+/** A square icon-only action that is a real link, so a modified click opens a new tab. */
+export const IconButtonLink = createLink(
+  (props: Omit<Extract<IconButtonProps, { href: string }>, 'href'> & { href?: string }): ReactElement => (
+    <IconButton {...(props as Extract<IconButtonProps, { href: string }>)} />
   ),
 );

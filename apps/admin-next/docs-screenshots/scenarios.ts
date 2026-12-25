@@ -146,25 +146,25 @@ export const DOCS_SCENARIOS: readonly DocsScenario[] = [
   },
   {
     id: 'chats/active-hours-ask-only',
-    description: 'Active-hours dialog of a group Chat set to ask-only.',
-    target: 'Only /ask was chosen and saved for the group; the dialog shows the stored mode.',
+    description: 'Active hours section of the Group options page set to ask-only.',
+    target: 'Only /ask was chosen and saved for the group; the section shows the stored mode.',
     pages: ['guides/chats'],
   },
   {
     id: 'chats/proactive-reply',
-    description: 'Proactive-reply dialog of a group Chat with custom values.',
-    target: 'The group was given its own chance settings and saved; the dialog reads back the stored percentages.',
+    description: 'Proactive replies section of the Group options page with custom values.',
+    target: 'The group was given its own chance settings and saved; the section reads back the stored percentages.',
     pages: ['guides/chats'],
   },
   {
     id: 'chats/entry-gate-override',
-    description: 'Per-Chat entry gate dialog with four overrides saved.',
-    target: 'Enabled, mode, threshold and question are set for the group, and the dialog shows the saved overrides.',
+    description: 'Entry gate section of the Group options page with four overrides saved.',
+    target: 'Enabled, mode, threshold and question are set for the group, and the section shows the saved overrides.',
     pages: ['guides/chats'],
   },
   {
     id: 'chats/mcp-binding',
-    description: 'MCP-binding dialog of a group Chat with one bound server.',
+    description: 'MCP servers section of the Group options page with one bound server.',
     target: 'Explicit bindings with the stdio fixture bound and narrowed to its echo tool.',
     pages: ['guides/chats'],
   },
@@ -182,8 +182,8 @@ export const DOCS_SCENARIOS: readonly DocsScenario[] = [
   },
   {
     id: 'knowledge/thirty-hour-clock',
-    description: 'Group-memory dialog of a group Chat with the 30-hour clock chosen.',
-    target: 'Group memory is on, no overlap is selected and saved, and the dialog reads the choice back.',
+    description: 'Group memory section of the Group options page with the 30-hour clock chosen.',
+    target: 'Group memory is on, no overlap is selected and saved, and the section reads the choice back.',
     pages: ['guides/knowledge'],
   },
   {

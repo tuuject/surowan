@@ -9,11 +9,6 @@ import { ConfirmDialog, HostTabs, ListFooter, ListPageHeader, useClientPaginatio
 import { ChatCardList } from '@/components/chats/card-list';
 import { ChatDialog } from '@/components/chats/chat-dialog';
 import { ChatTable } from '@/components/chats/chat-table';
-import { DecisionGateDialog } from '@/components/chats/decision-gate-dialog';
-import { GroupMemoryDialog } from '@/components/chats/group-memory-dialog';
-import { McpBindingDialog } from '@/components/chats/mcp-binding-dialog';
-import { ParticipationDialog } from '@/components/chats/participation-dialog';
-import { ProactiveReplyDialog } from '@/components/chats/proactive-reply-dialog';
 import type { ChatRowHandlers } from '@/components/chats/row-parts';
 import { ChatsToolbar } from '@/components/chats/toolbar';
 import { RestartBanner } from '@/components/models/restart-banner';
@@ -53,45 +48,9 @@ export default function ChatsPage(): ReactElement {
   // A Discord channel has no entry gate.
   const gate = useQuery({ ...decisionGateQuery, enabled: host === 'telegram' });
   const write = useProviderWrite();
-  // Every editor stays mounted so its dialog can play the exit transition; `open`
-  // is separate state, and the captured target survives the close until the next open
-  // so the title and body stay put while the fade runs. `nonce` remounts the form.
-  const [editing, setEditing] = useState<{
-    readonly view: ChatsView;
-    readonly chat: ChatEntry | null;
-    readonly nonce: number;
-  } | null>(null);
-  const [chatOpen, setChatOpen] = useState(false);
-  const [scheduling, setScheduling] = useState<{
-    readonly view: ChatsView;
-    readonly chat: ChatEntry;
-    readonly nonce: number;
-  } | null>(null);
-  const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [proactive, setProactive] = useState<{
-    readonly view: ChatsView;
-    readonly chat: ChatEntry;
-    readonly nonce: number;
-  } | null>(null);
-  const [proactiveOpen, setProactiveOpen] = useState(false);
-  const [decisionGate, setDecisionGate] = useState<{
-    readonly view: ChatsView;
-    readonly chat: ChatEntry;
-    readonly nonce: number;
-  } | null>(null);
-  const [decisionGateOpen, setDecisionGateOpen] = useState(false);
-  const [groupMemory, setGroupMemory] = useState<{
-    readonly view: ChatsView;
-    readonly chat: ChatEntry;
-    readonly nonce: number;
-  } | null>(null);
-  const [groupMemoryOpen, setGroupMemoryOpen] = useState(false);
-  const [mcpBinding, setMcpBinding] = useState<{
-    readonly view: ChatsView;
-    readonly chat: ChatEntry;
-    readonly nonce: number;
-  } | null>(null);
-  const [mcpBindingOpen, setMcpBindingOpen] = useState(false);
+  // The add dialog stays mounted so it can play the exit transition; `nonce` remounts the form.
+  const [adding, setAdding] = useState<{ readonly view: ChatsView; readonly nonce: number } | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
   const [removing, setRemoving] = useState<{ readonly chat: ChatEntry; readonly revision: string } | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
   const remove = useMutation({
@@ -171,30 +130,6 @@ export default function ChatsPage(): ReactElement {
   }
   const view = query.data;
   const handlers: ChatRowHandlers = {
-    onEdit: (chat) => {
-      setEditing((previous) => ({ view, chat, nonce: (previous?.nonce ?? 0) + 1 }));
-      setChatOpen(true);
-    },
-    onSchedule: (chat) => {
-      setScheduling((previous) => ({ view, chat, nonce: (previous?.nonce ?? 0) + 1 }));
-      setScheduleOpen(true);
-    },
-    onProactive: (chat) => {
-      setProactive((previous) => ({ view, chat, nonce: (previous?.nonce ?? 0) + 1 }));
-      setProactiveOpen(true);
-    },
-    onDecisionGate: (chat) => {
-      setDecisionGate((previous) => ({ view, chat, nonce: (previous?.nonce ?? 0) + 1 }));
-      setDecisionGateOpen(true);
-    },
-    onGroupMemory: (chat) => {
-      setGroupMemory((previous) => ({ view, chat, nonce: (previous?.nonce ?? 0) + 1 }));
-      setGroupMemoryOpen(true);
-    },
-    onMcp: (chat) => {
-      setMcpBinding((previous) => ({ view, chat, nonce: (previous?.nonce ?? 0) + 1 }));
-      setMcpBindingOpen(true);
-    },
     onRemove: (chat) => {
       remove.reset();
       setRemoving({ chat, revision: view.revision });
@@ -215,8 +150,8 @@ export default function ChatsPage(): ReactElement {
         search={search}
         onSearch={(next) => listQuery.apply({ search: next, host: listQuery.value.host })}
         onAdd={() => {
-          setEditing((previous) => ({ view, chat: null, nonce: (previous?.nonce ?? 0) + 1 }));
-          setChatOpen(true);
+          setAdding((previous) => ({ view, nonce: (previous?.nonce ?? 0) + 1 }));
+          setAddOpen(true);
         }}
         onRefresh={() => {
           void query.refetch();
@@ -245,53 +180,7 @@ export default function ChatsPage(): ReactElement {
           />
         </div>
       </div>
-      <ChatDialog
-        open={chatOpen}
-        onOpenChange={setChatOpen}
-        view={editing?.view ?? view}
-        chat={editing?.chat ?? null}
-        formKey={editing?.nonce ?? 0}
-      />
-      <ParticipationDialog
-        open={scheduleOpen}
-        onOpenChange={setScheduleOpen}
-        view={scheduling?.view ?? view}
-        chat={scheduling?.chat ?? null}
-        formKey={scheduling?.nonce ?? 0}
-      />
-      {/* Proactive replies and the entry gate are Telegram's: a Discord channel has neither. */}
-      {host === 'telegram' ? (
-        <>
-          <ProactiveReplyDialog
-            open={proactiveOpen}
-            onOpenChange={setProactiveOpen}
-            view={proactive?.view ?? view}
-            chat={proactive?.chat ?? null}
-            formKey={proactive?.nonce ?? 0}
-          />
-          <DecisionGateDialog
-            open={decisionGateOpen}
-            onOpenChange={setDecisionGateOpen}
-            view={decisionGate?.view ?? view}
-            chat={decisionGate?.chat ?? null}
-            formKey={decisionGate?.nonce ?? 0}
-          />
-        </>
-      ) : null}
-      <GroupMemoryDialog
-        open={groupMemoryOpen}
-        onOpenChange={setGroupMemoryOpen}
-        view={groupMemory?.view ?? view}
-        chat={groupMemory?.chat ?? null}
-        formKey={groupMemory?.nonce ?? 0}
-      />
-      <McpBindingDialog
-        open={mcpBindingOpen}
-        onOpenChange={setMcpBindingOpen}
-        view={mcpBinding?.view ?? view}
-        chat={mcpBinding?.chat ?? null}
-        formKey={mcpBinding?.nonce ?? 0}
-      />
+      <ChatDialog open={addOpen} onOpenChange={setAddOpen} view={adding?.view ?? view} formKey={adding?.nonce ?? 0} />
       {/* `open` stays apart from the snapshot so the Chat id doesn't blank out while the exit fade plays. */}
       <ConfirmDialog
         open={removeOpen}

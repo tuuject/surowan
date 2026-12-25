@@ -35,10 +35,19 @@ export interface DetailErrorProps {
   readonly notFoundTitle: string;
   readonly failedTitle: string;
   readonly backTo: string;
+  /** Search parameters the back link keeps, e.g. the Discord host. */
+  readonly backSearch?: Record<string, string>;
   readonly backLabel: string;
 }
 
-export function DetailError({ error, notFoundTitle, failedTitle, backTo, backLabel }: DetailErrorProps): ReactElement {
+export function DetailError({
+  error,
+  notFoundTitle,
+  failedTitle,
+  backTo,
+  backSearch,
+  backLabel,
+}: DetailErrorProps): ReactElement {
   const apiError = error instanceof ApiError ? error : null;
   const notFound = apiError?.status === 404;
   return (
@@ -47,7 +56,12 @@ export function DetailError({ error, notFoundTitle, failedTitle, backTo, backLab
       title={notFound ? notFoundTitle : failedTitle}
       description={<span className={css({ overflowWrap: 'anywhere' })}>{errorMessage(error)}</span>}
       action={
-        <ButtonLink to={backTo} variant="outline" color="secondary">
+        <ButtonLink
+          to={backTo}
+          {...(backSearch === undefined ? {} : { search: backSearch })}
+          variant="outline"
+          color="secondary"
+        >
           {backLabel}
         </ButtonLink>
       }

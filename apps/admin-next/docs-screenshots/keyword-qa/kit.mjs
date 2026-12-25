@@ -3,7 +3,7 @@
  * Argument parsing, the output folder (`<output>/flows`), sign-in, stills and notes come from the
  * Discord flow kit next door so both scripts share the same command-line contract.
  */
-import { expect, GENERAL, observe, pause, settled, state, text } from '../discord-flows/kit.mjs';
+import { assert, expect, GENERAL, observe, pause, settled, state, text } from '../discord-flows/kit.mjs';
 
 export {
   assert,
@@ -53,23 +53,57 @@ export const chipTexts = async (container) =>
   (await editableChips(container).allInnerTexts()).map((value) => value.trim()).filter(Boolean);
 
 export async function openParticipation(page, path, needle) {
-  const chats = text.pages.chats;
   await page.goto(path);
   await expect(page.getByRole('main')).toBeVisible();
   await settled(page);
   const row = chatsRow(page, needle);
   await expect(row).toBeVisible();
-  await row.getByRole('button', { name: chats.moreActions }).click();
-  await page.getByRole('menuitem', { name: chats.editActiveHours }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
+  await row.locator('[data-testid="chat-edit"]').click();
+  await expect(page).toHaveURL(/\/chats\//);
+  const section = page.locator('[data-page-section="participation"]');
+  await expect(section).toBeVisible();
+  // The options page is one long scroll; bring the section into the still's frame.
+  await section.scrollIntoViewIfNeeded();
   await pause(page, 350);
-  return dialog;
+  return section;
 }
 
-export async function closeDialog(page, dialog) {
-  await dialog.getByRole('button', { name: text.common.cancel, exact: true }).click();
-  await expect(dialog).toBeHidden();
+/** The options page's action-bar status line. */
+export const optionsStatus = (page) => page.locator('#chat-options-status');
+
+/** Brings a section back into the still's frame after an edit scrolled it away. */
+export async function showSection(section) {
+  await section.scrollIntoViewIfNeeded();
+  await section.page().waitForTimeout(150);
+}
+
+/**
+ * Saves the options page through its floating bar (the bar sits outside the
+ * sections) and waits for the PATCH to land and the status to settle. With
+ * `changed: false` the bar must be disabled and no write may be sent.
+ */
+export async function saveOptionsPage(page, { changed = true } = {}) {
+  const save = page.getByRole('button', { name: text.pages.chats.options.save, exact: true });
+  if (!changed) {
+    await expect(save).toBeDisabled();
+    return null;
+  }
+  const response = page.waitForResponse(
+    (candidate) => candidate.request().method() === 'PATCH' && /\/api\/chats\/[^?]+\?/.test(candidate.url()),
+  );
+  await save.click();
+  const saved = await response;
+  assert(saved.ok(), `the Chat options save answered ${saved.status()}`);
+  await expect(optionsStatus(page)).toHaveText(text.pages.chats.options.unchanged);
+  return saved;
+}
+
+export async function closeDialog(page) {
+  // The options page is a route, not a dialog: leaving it returns to the list,
+  // on the host the page was opened under.
+  const host = new URL(page.url()).searchParams.get('host');
+  await page.goto(host === 'discord' ? '/chats?host=discord' : '/chats');
+  await expect(page.getByRole('main')).toBeVisible();
   await pause(page, 200);
 }
 
@@ -148,14 +182,11 @@ async function writeChatParticipation(page, host, id, body) {
     async ({ host, id, body }) => {
       const listPath = host === 'discord' ? '/api/chats?host=discord' : '/api/chats';
       const view = await (await fetch(listPath)).json();
-      const response = await fetch(
-        `/api/chats/${encodeURIComponent(id)}/participation${host === 'discord' ? '?host=discord' : ''}`,
-        {
-          method: 'PUT',
-          headers: { 'content-type': 'application/json', 'if-match': view.revision },
-          body: JSON.stringify(body),
-        },
-      );
+      const response = await fetch(`/api/chats/${encodeURIComponent(id)}${host === 'discord' ? '?host=discord' : ''}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', 'if-match': view.revision },
+        body: JSON.stringify({ participation: body }),
+      });
       return response.status;
     },
     { host, id, body },
@@ -188,14 +219,11 @@ async function restoreChat(page, host, id, target) {
       if (Object.keys(body).length === 0) {
         return { wrote: false };
       }
-      const response = await fetch(
-        `/api/chats/${encodeURIComponent(id)}/participation${host === 'discord' ? '?host=discord' : ''}`,
-        {
-          method: 'PUT',
-          headers: { 'content-type': 'application/json', 'if-match': view.revision },
-          body: JSON.stringify(body),
-        },
-      );
+      const response = await fetch(`/api/chats/${encodeURIComponent(id)}${host === 'discord' ? '?host=discord' : ''}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', 'if-match': view.revision },
+        body: JSON.stringify({ participation: body }),
+      });
       return { wrote: true, status: response.status, body };
     },
     { host, id, target },

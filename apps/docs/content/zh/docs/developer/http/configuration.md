@@ -100,6 +100,7 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 | --- | --- |
 | `POST /api/chats` | `{id, topic_ids, provider, model, thinking_level}` |
 | `PUT /api/chats/:id` | 同样字段，外加 `abort_running?` |
+| `PATCH /api/chats/:id` | `{settings?, participation?, proactive_reply?, decision_gate?, group_memory?, mcp?, abort_running?}`，每个键都可选，至少一个 |
 | `DELETE /api/chats/:id` | — |
 | `PUT /api/chats/:id/participation` | `{active_windows?, trigger_keywords?, ask_only?}`（Discord 用 `at_only?`） |
 | `PUT /api/chats/:id/decision-gate` | 闸门的六个行为字段 |
@@ -119,6 +120,7 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 - `proactive-reply` 的 `mode: "custom"` 必须给全三个数：`base_probability` 与 `increment` 在 0–1，`hard_pity` 是不小于 1 的整数。
 - `mcp` 的 `mode: "explicit"` 至少一条、最多 64 条绑定。整个候选文件都要通过校验，所以未知别名或服务器没有暴露的工具，会在这里按配置自己的规则被拒，而不是等到应用失败。
 - `group-memory` 接受 `enabled`、可选的 `idle_minutes`（1–1440，`null` 去掉）与可选的 `thirty_hour_clock`（`off`、`non_overlapping`、`overlapping`）。
+- `PATCH /api/chats/:id` 把多个部分合成一次带版本检查的写入：每个键就是对应单项路由的请求体（`settings` 是去掉 `abort_running` 的 `PUT` 请求体），所有部分先一起校验，再统一应用一次。任一部分不合法、版本冲突或 `model_in_use` 被拒时文件不动；写进去了但没应用成功时返回 `file_written: true`，面板据此重新读回。
 
 ## 入场闸门（Decisions）
 

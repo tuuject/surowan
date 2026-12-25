@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next';
-import { CHAT_LANGUAGE_LABELS } from '@/lib/chat-language';
-import type { ChatEntry, ChatSettingsView, ChatsView, ParticipationWindow } from '@/lib/api/chats.ts';
-import type { DecisionGateValues, DecisionGateView } from '@/lib/api/decision-gate.ts';
-import { thinkingLevelLabel } from '@/lib/format';
-import { summarizeWindows } from '@/lib/participation';
-import { mergeKeywords } from '@/lib/trigger-keywords';
+import { CHAT_LANGUAGE_LABELS } from '../../lib/chat-language.ts';
+import type { ChatEntry, ChatSettingsView, ChatsView, ParticipationWindow } from '../../lib/api/chats.ts';
+import type { DecisionGateValues, DecisionGateView } from '../../lib/api/decision-gate.ts';
+import type { ChatOptionsSectionId } from './chat-options-draft.ts';
+import { thinkingLevelLabel } from '../../lib/format.ts';
+import { summarizeWindows } from '../../lib/participation.ts';
+import { mergeKeywords } from '../../lib/trigger-keywords.ts';
 import { effectiveActiveHours } from './active-hours.ts';
 
 /**
@@ -80,6 +81,30 @@ export interface ModelFacts {
  */
 export function isGroupChat(row: ChatEntry): boolean {
   return row.host_kind === 'discord' || row.id.startsWith('-');
+}
+
+/** The sections the options page shows for one Chat; the render and the parse agree on this list. */
+export function chatOptionsSections(row: ChatEntry): readonly ChatOptionsSectionId[] {
+  const sections: ChatOptionsSectionId[] = ['basic'];
+  if (isGroupChat(row)) {
+    sections.push('participation');
+  }
+  if (isGroupChat(row) && row.host_kind === 'telegram') {
+    sections.push('proactive', 'decisionGate');
+  }
+  if (isGroupChat(row)) {
+    sections.push('groupMemory');
+  }
+  sections.push('mcp');
+  return sections;
+}
+
+/** The title the row's edit link and the options page share: Group / Channel / Chat options. */
+export function chatOptionsTitleKey(chat: ChatEntry): 'group' | 'channel' | 'chat' {
+  if (chat.host_kind === 'discord') {
+    return 'channel';
+  }
+  return isGroupChat(chat) ? 'group' : 'chat';
 }
 
 /** The file or the running process: a Chat's settings exist on both sides until a change needs a restart. */

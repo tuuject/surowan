@@ -1,16 +1,16 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { and, eq, ne } from 'drizzle-orm';
 import { expect, test, vi } from 'vitest';
-import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { createControlAdminHandler } from '../../src/ingress/admin/control.ts';
 import { createChatsAdminHandler } from '../../src/ingress/admin/routes/chats.ts';
-import { BUILTIN_SEARCH_PROVIDERS } from '../../src/platform/web-search.ts';
 import type { InvocationHandler } from '../../src/orchestration/scheduler/index.ts';
 import type { FileConfig } from '../../src/platform/config/index.ts';
 import { resolveAgentSettings } from '../../src/platform/config/resolve.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
+import { BUILTIN_SEARCH_PROVIDERS } from '../../src/platform/web-search.ts';
 import { buckets, invocationBuckets, invocations } from '../../src/store/schema/index.ts';
 import type { FixtureConfig } from '../helpers.ts';
 import { type MemoFixture, seedChat } from '../memo/fixtures.ts';
@@ -104,10 +104,14 @@ async function switchFixture(runs: ReturnType<typeof gatedRuns>) {
     requestRestart: undefined,
     isHostReady: () => true,
   });
-  const put = async (path: string, body: unknown): Promise<{ readonly status: number; readonly body: any }> => {
+  const send = async (
+    method: 'PUT' | 'PATCH',
+    path: string,
+    body: unknown,
+  ): Promise<{ readonly status: number; readonly body: any }> => {
     const segments = path.split('/').filter((segment) => segment.length > 0);
     const request = new Request(`http://localhost/api/${path}`, {
-      method: 'PUT',
+      method,
       headers: { 'content-type': 'application/json', 'if-match': await f.reloader.revision() },
       body: JSON.stringify(body),
     });
@@ -116,10 +120,12 @@ async function switchFixture(runs: ReturnType<typeof gatedRuns>) {
         ? await chatsRoute.handle(request, segments)
         : await control.handle(request, segments, 'owner');
     if (response === undefined) {
-      throw new Error(`PUT /api/${path} was not handled`);
+      throw new Error(`${method} /api/${path} was not handled`);
     }
     return { status: response.status, body: await response.json() };
   };
+  const put = (path: string, body: unknown) => send('PUT', path, body);
+  const patch = (path: string, body: unknown) => send('PATCH', path, body);
   const file = async (): Promise<FileConfig> => JSON.parse(await readFile(f.loaded.configPath, 'utf8')) as FileConfig;
   const seed = (telegramChatId: number) => {
     const chat = seedChat(f.store, BigInt(telegramChatId));
@@ -127,7 +133,7 @@ async function switchFixture(runs: ReturnType<typeof gatedRuns>) {
     return chat;
   };
   const state = (id: bigint) => f.store.orm.select().from(invocations).where(eq(invocations.id, id)).get();
-  return { ...f, put, file, seed, state };
+  return { ...f, put, patch, file, seed, state };
 }
 
 /** A batch that arrived during the run: attached to it, not yet injected. */
@@ -211,6 +217,56 @@ test('a Chat model switch asks before stopping the run on the old model, and the
   const retry = retryOf() ?? 0n;
   await runs.started(retry);
   expect(runs.models.get(retry)).toBe('vision/vision-model');
+});
+
+test('a combined PATCH refuses a model switch while a run uses the old model, and a confirmed one writes every part', async () => {
+  const runs = gatedRuns();
+  const f = await switchFixture(runs);
+  const chat = f.seed(PRIVATE_CHAT);
+  const id = queue(f, chat.conversationId);
+  f.scheduler.start();
+  await runs.started(id);
+
+  const switchPart = { topic_ids: null, provider: 'vision', model: 'vision-model', thinking_level: 'off' };
+  const refused = await f.patch(`chats/${PRIVATE_CHAT}`, { settings: switchPart });
+  expect(refused.status).toBe(409);
+  expect(refused.body).toMatchObject({ error: 'model_in_use', running_invocations: 1 });
+  // Nothing was written: neither the model nor the group memory that rode along.
+  const unchanged = (await f.file()).telegram?.chats.find((entry) => entry.id === PRIVATE_CHAT);
+  expect(unchanged?.provider).toBeUndefined();
+  expect(f.state(id)?.state).toBe('running');
+
+  const confirmed = await f.patch(`chats/${PRIVATE_CHAT}`, { settings: switchPart, abort_running: true });
+  expect(confirmed.status).toBe(200);
+  expect(confirmed.body.aborted_invocations).toBe(1);
+  expect(await runs.aborted(id)).toBe('model_switched');
+  expect((await f.file()).telegram?.chats.find((entry) => entry.id === PRIVATE_CHAT)).toMatchObject({
+    provider: 'vision',
+    model: 'vision-model',
+  });
+  runs.release.resolve();
+  await f.scheduler.waitForInvocations([id]);
+});
+
+test('a combined PATCH reports an invalid other part before a model_in_use refusal', async () => {
+  const runs = gatedRuns();
+  const f = await switchFixture(runs);
+  const chat = f.seed(PRIVATE_CHAT);
+  const id = queue(f, chat.conversationId);
+  f.scheduler.start();
+  await runs.started(id);
+  const switchPart = { topic_ids: null, provider: 'vision', model: 'vision-model', thinking_level: 'off' };
+  // A private chat cannot configure participation: this part is invalid, so the
+  // request is refused for that reason before the model-in-use check runs. The
+  // handler throws the query error; the AdminServer would answer it as a 400.
+  await expect(
+    f.patch(`chats/${PRIVATE_CHAT}`, {
+      settings: switchPart,
+      participation: { trigger_keywords: ['x'] },
+    }),
+  ).rejects.toMatchObject({ code: 'invalid_body' });
+  runs.release.resolve();
+  await f.scheduler.waitForInvocations([id]);
 });
 
 test('a global switch only stops runs that follow the global model', async () => {

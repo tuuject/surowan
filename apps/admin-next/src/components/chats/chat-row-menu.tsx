@@ -10,44 +10,25 @@ import {
   BookOpenIcon,
   BrainIcon,
   ChatTextIcon,
-  ClockIcon,
-  GateIcon,
   LibraryIcon,
   MoreIcon,
   PulseIcon,
-  PuzzleIcon,
   ScrollIcon,
-  SparklesIcon,
 } from '@/components/icons';
-import { isGroupChat } from '@/components/chats/facts';
 import type { ChatEntry } from '@/lib/api/chats.ts';
 
 export interface ChatRowMenuProps {
   readonly row: ChatEntry;
-  readonly onSchedule: (chat: ChatEntry) => void;
-  readonly onProactive: (chat: ChatEntry) => void;
-  readonly onDecisionGate: (chat: ChatEntry) => void;
-  readonly onGroupMemory: (chat: ChatEntry) => void;
-  readonly onMcp: (chat: ChatEntry) => void;
   readonly onRemove: (chat: ChatEntry) => void;
   readonly removeDisabled: boolean;
 }
 
 /**
- * The row's "More actions" menu: per-Chat settings (the group-only editors,
- * then the MCP binding every Chat has), dated quick links into the audit pages,
- * and removal last, apart from everything else and in the error color.
+ * The row's "More actions" menu: dated quick links into the audit pages, and
+ * removal last, apart from everything else and in the error color. The Chat's
+ * own settings live on the options page the row's edit link opens.
  */
-export function ChatRowMenu({
-  row,
-  onSchedule,
-  onProactive,
-  onDecisionGate,
-  onGroupMemory,
-  onMcp,
-  onRemove,
-  removeDisabled,
-}: ChatRowMenuProps): ReactElement {
+export function ChatRowMenu({ row, onRemove, removeDisabled }: ChatRowMenuProps): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
   // A chat id means nothing without its host: Telegram is the default the audit pages read, so only
@@ -85,51 +66,6 @@ export function ChatRowMenu({
         <IconButton variant="ghost" color="secondary" label={t('pages.chats.moreActions')} icon={<MoreIcon />} />
       }
       items={[
-        {
-          label: t('pages.chats.settingsGroup'),
-          items: [
-            ...(isGroupChat(row)
-              ? [
-                  {
-                    value: 'active-hours',
-                    label: t('pages.chats.editActiveHours'),
-                    icon: <ClockIcon />,
-                    onSelect: () => onSchedule(row),
-                  },
-                  // Proactive replies and the entry gate are Telegram's: the server answers `invalid_host` for a
-                  // Discord channel, so the panel does not offer them.
-                  ...(row.host_kind === 'telegram'
-                    ? [
-                        {
-                          value: 'proactive',
-                          label: t('pages.chats.editProactiveReply'),
-                          icon: <SparklesIcon />,
-                          onSelect: () => onProactive(row),
-                        },
-                        {
-                          value: 'decision-gate',
-                          label: t('pages.chats.editDecisionGate'),
-                          icon: <GateIcon />,
-                          onSelect: () => onDecisionGate(row),
-                        },
-                      ]
-                    : []),
-                  {
-                    value: 'group-memory',
-                    label: t('pages.chats.editGroupMemory'),
-                    icon: <LibraryIcon />,
-                    onSelect: () => onGroupMemory(row),
-                  },
-                ]
-              : []),
-            {
-              value: 'mcp',
-              label: t('pages.chats.editMcp'),
-              icon: <PuzzleIcon />,
-              onSelect: () => onMcp(row),
-            },
-          ],
-        },
         {
           label: t('pages.chats.quickLinks'),
           items: [

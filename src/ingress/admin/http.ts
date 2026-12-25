@@ -19,6 +19,12 @@ export const PARTICIPATION_BODY_MAX_BYTES = 64 * 1_024;
  * other fields without losing the bound.
  */
 export const CONNECTION_PATCH_BODY_MAX_BYTES = PARTICIPATION_BODY_MAX_BYTES + 32 * 1_024;
+/**
+ * The combined Chat PATCH carries the same keyword list plus the other parts
+ * (settings, MCP bindings, the entry gate) and is bounded the same way: the
+ * 64 KiB keyword limit plus room for the rest without losing the bound.
+ */
+export const CHAT_PATCH_BODY_MAX_BYTES = PARTICIPATION_BODY_MAX_BYTES + 32 * 1_024;
 /** Two prompt templates may each carry 64Ki characters, including JSON escaping overhead. */
 export const REPLAY_BODY_MAX_BYTES = 1_024 * 1_024;
 

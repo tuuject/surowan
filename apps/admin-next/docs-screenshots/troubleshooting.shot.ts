@@ -24,13 +24,15 @@ test('troubleshooting/config-drift', async ({ page, docLocale }) => {
   await expect(row).toBeVisible();
 
   // Topic IDs are read when the allowlist loads, so the write lands in the file
-  // and waits for the restart the page then warns about.
-  await row.getByRole('button', { name: labels.common.edit, exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  await dialog.getByLabel(labels.chats.topicIds, { exact: true }).fill('12, 34');
-  await dialog.getByRole('button', { name: labels.chats.saveChat, exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // and waits for the restart the page then warns about. The pencil opens the
+  // sectioned options page; the field lives in its Basics section.
+  await row.getByTestId('chat-edit').click();
+  await expect(page).toHaveURL(new RegExp(`/chats/${GROUP}`));
+  const basic = page.locator('[data-page-section="basic"]');
+  await expect(basic).toBeVisible();
+  await basic.getByLabel(labels.chats.topicIds, { exact: true }).fill('12, 34');
+  await page.locator('button[type="submit"]').click();
+  await expect(page.locator('#chat-options-status')).toContainText(labels.chats.optionsUnchanged);
 
   await page.goto(await adminUrl('/settings'));
   const card = page.getByRole('region', { name: labels.settings.configFile, exact: true });
