@@ -13,11 +13,10 @@ import tavily from './web-search/providers/tavily.ts';
 import youcom from './web-search/providers/youcom.ts';
 
 /**
- * Built-in agent plugins. Every composition root loads this same list. The
- * image plugin contributes nothing unless the host wired an image bridge and
- * generation is enabled, so runtimes without image configuration are
- * unaffected. Search providers declare `web-search` as a dependency, so the
- * core loads first; `loadPlugins` rejects any other order.
+ * Built-in agent plugins. Every composition root loads this same list. A plugin
+ * with a service contributes nothing to a root that never starts it. Search
+ * providers declare `web-search` as a dependency, so the core loads first;
+ * `loadPlugins` rejects any other order.
  */
 export const BUILTIN_PLUGINS: readonly AgentPlugin[] = [
   webSearch,

@@ -92,6 +92,15 @@ export function pluginNamesInCore(tree: SourceTree, exempt: ReadonlySet<string>)
   );
 }
 
+/** Core files that compare a plugin id with a literal, whatever word the id is. */
+export function pluginIdBranches(tree: SourceTree): string[] {
+  return [...tree].flatMap(([path, text]) =>
+    path.startsWith('src/') && !path.startsWith(PLUGINS) && /plugin_?id\b\s*(?:[!=]==?|,)\s*['"`]/i.test(text)
+      ? [path]
+      : [],
+  );
+}
+
 /**
  * `importer -> feature` for every import of an Admin feature module outside the
  * places that register one: its route files, the navigation and the locales.

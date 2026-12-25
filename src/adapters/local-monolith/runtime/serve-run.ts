@@ -5,7 +5,6 @@
 
 import { reconcileStickerSets } from '../../../capabilities/stickers/sets.ts';
 import { ConversationContextStore } from '../../../context/store/index.ts';
-import type { ImageService } from '../../../image/service.ts';
 import { DiscordIngestion } from '../../../ingress/discord-ingestion/index.ts';
 import { runRuntimeCatchUp } from '../../../ingress/telegram-ingestion/catch-up/runtime.ts';
 import { runStartupCatchUp } from '../../../ingress/telegram-ingestion/catch-up/startup.ts';
@@ -20,7 +19,6 @@ import { createDiscordHost } from '../discord/host.ts';
 import { DiscordConnectionIdentity } from '../discord/identity.ts';
 import { createDiscordProfiles } from '../discord/profiles.ts';
 import { createDiscordEventHandler } from '../discord/updates.ts';
-import { imageDeliveryResolver } from '../host-tooling.ts';
 import { createPlaygroundHost } from '../playground/index.ts';
 import { createRoomProfiles } from '../playground/profiles.ts';
 import { resolveTelegramTokenSource } from '../telegram/connection-token.ts';
@@ -152,8 +150,6 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
     telegramHost,
     playgroundHost,
     discordHost,
-    imageBridge,
-    imageService,
     modelGate,
     systemResources,
     plugins,
@@ -183,11 +179,9 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
     secrets,
     hosts: { telegram: telegramHost, playground: playgroundHost, discord: discordHost },
     conversation: (target) => resolveConversation(store, target),
-    ...(imageBridge === undefined
-      ? {}
-      : {
-          imageGeneration: imageDeliveryResolver(imageBridge),
-        }),
+    imageGeneration: {
+      resolve: (generationId, conversationId) => plugins.services.pictures(generationId, conversationId),
+    },
     // Each host speaks as its own account. A room shows the Telegram bot's
     // identity, so a mixed deployment reads as one bot.
     bot: botDirectory(new TelegramConnectionIdentity(telegram), new DiscordConnectionIdentity(discord)),
@@ -234,11 +228,7 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
     providerKeyDigests: assembly.providerKeyDigests,
     jarDigests: assembly.jarDigests,
     mcpServerKeyDigests: assembly.mcpServerKeyDigests,
-    imageConfig: {
-      prepare: (candidate) =>
-        imageService === undefined ? Promise.resolve(undefined) : imageService.prepareConfig(candidate, secrets),
-      publish: (snapshot) => imageService?.publishConfig(snapshot as Parameters<ImageService['publishConfig']>[0]),
-    },
+    pluginConfig: plugins.services,
     // A published token is the connection manager's to act on; reading it here
     // keeps a broken SecretRef a connection state instead of an apply failure.
     telegramConfig: {

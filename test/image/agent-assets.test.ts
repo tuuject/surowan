@@ -1,14 +1,16 @@
 import { type GenerationSnapshot, imageSchema } from '@surowan/image-service';
 import sharp from 'sharp';
 import { expect, test } from 'vitest';
-import { createExecuteTool } from '../../src/capabilities/execute-tool.ts';
-import { createImageBridge } from '../../src/image/bridge/index.ts';
-import { AgentAssetUnavailableError } from '../../src/image/bridge/submission.ts';
-import imagePlugin from '../../src/plugins/image/index.ts';
-import { LongTaskService } from '../../src/store/long-tasks/index.ts';
+import { AgentAssetUnavailableError } from '../../src/plugins/image/bridge/submission.ts';
 import { toolCalls } from '../../src/store/schema/index.ts';
-import { createToolAudit } from '../../src/store/tool-audit.ts';
-import { fakeScope, fixture, type ImageAgentFixture, installImageAgentHooks } from './agent-fixtures.ts';
+import {
+  fixture,
+  type ImageAgentFixture,
+  imageGateway,
+  inputPicture,
+  installImageAgentHooks,
+  submission,
+} from './agent-fixtures.ts';
 
 // ---------------------------------------------------------------------------
 // The agent-facing asset library: `search_image_assets` lists only assets an
@@ -58,12 +60,8 @@ async function promote(fixtureRef: ImageAgentFixture, id: string, patch: { keywo
   fixtureRef.service.core.images.update(id, { agentVisible: true, ...patch });
 }
 
-/** The plugin's capabilities behind the real execute gateway, with a real audit. */
 function scopedExecute(fixtureRef: ImageAgentFixture) {
-  const audit = createToolAudit(fixtureRef.store, 7n);
-  const scope = { ...fakeScope(fixtureRef.pluginBridge), audit };
-  const execute = createExecuteTool({ audit, capabilities: imagePlugin.capabilities?.(scope) ?? [] });
-  return { execute, audit };
+  return { execute: imageGateway(fixtureRef) };
 }
 
 function pageOf(result: { content: readonly { type: string; text?: string }[] }): {
@@ -208,48 +206,26 @@ test('a demotion during input preparation still refuses before anything is creat
   const fixtureRef = await fixture();
   const hero = await uploadAsset(fixtureRef, { name: '自设 小雨' });
   await promote(fixtureRef, hero.id);
-  const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#101010' } })
-    .png()
-    .toBuffer();
-  const tasks = new LongTaskService(fixtureRef.store.orm, () => undefined);
   // The conversation media is converted while an admin demotes the asset; the
   // submit must refuse at the creation gate, not queue a paid generation.
-  const raceBridge = createImageBridge({
-    service: fixtureRef.service,
-    store: fixtureRef.store,
-    tasks,
-    prepareInputImage: async () => {
-      fixtureRef.service.core.images.update(hero.id, { agentVisible: false });
-      return { base64: png.toString('base64'), mime: 'image/png' };
-    },
-    prepareToolImage: async () => {
-      throw new Error('unexpected tool image preparation');
-    },
-    authorizeToolImages: () => true,
-  });
-  try {
-    await expect(
-      raceBridge.submit({
-        conversationId: 42n,
-        invocationId: null,
+  const read = async () => {
+    fixtureRef.service.core.images.update(hero.id, { agentVisible: false });
+    return await inputPicture();
+  };
+  await expect(
+    fixtureRef.bridge.submit(
+      submission(fixtureRef, {
         toolCallId: 'call-mid-flight',
         authoredPrompt: '画我的自设',
-        modelId: undefined,
-        aspectRatio: undefined,
-        resolution: undefined,
-        outputSize: undefined,
         outputCount: 1,
-        inputImages: [{ kind: 'media', mediaId: 1n }],
+        inputImages: [{ kind: 'media', mediaId: 1n, read }],
         libraryAssetIds: [hero.id],
-        extendedData: undefined,
       }),
-    ).rejects.toThrow(AgentAssetUnavailableError);
-    expect(fixtureRef.store.orm.select().from(imageSchema.generations).all()).toHaveLength(0);
-    expect(tasks.scoped('image', 42n).list()).toHaveLength(0);
-    expect(fixtureRef.calls).toHaveLength(0);
-  } finally {
-    raceBridge.stop();
-  }
+    ),
+  ).rejects.toThrow(AgentAssetUnavailableError);
+  expect(fixtureRef.store.orm.select().from(imageSchema.generations).all()).toHaveLength(0);
+  expect(fixtureRef.tasks.scoped('image', 42n).list()).toHaveLength(0);
+  expect(fixtureRef.calls).toHaveLength(0);
 });
 
 test('search_image_assets accepts every offset its own pager advertises', async () => {
@@ -305,24 +281,18 @@ test('the bridge refuses a library asset demoted between the search and the subm
   await promote(fixtureRef, hero.id);
 
   // The search saw the asset, an admin demoted it, and only then the submit ran.
-  const visible = fixtureRef.pluginBridge.agentAsset(hero.id);
+  const visible = fixtureRef.bridge.agentAsset(hero.id);
   expect(visible?.id).toBe(hero.id);
   fixtureRef.service.core.images.update(hero.id, { agentVisible: false });
   await expect(
-    fixtureRef.bridge.submit({
-      conversationId: 42n,
-      invocationId: null,
-      toolCallId: 'call-race',
-      authoredPrompt: '画我的自设',
-      modelId: undefined,
-      aspectRatio: undefined,
-      resolution: undefined,
-      outputSize: undefined,
-      outputCount: 1,
-      inputImages: [],
-      libraryAssetIds: [hero.id],
-      extendedData: undefined,
-    }),
+    fixtureRef.bridge.submit(
+      submission(fixtureRef, {
+        toolCallId: 'call-race',
+        authoredPrompt: '画我的自设',
+        outputCount: 1,
+        libraryAssetIds: [hero.id],
+      }),
+    ),
   ).rejects.toThrow(AgentAssetUnavailableError);
   expect(fixtureRef.store.orm.select().from(imageSchema.generations).all()).toHaveLength(0);
   expect(fixtureRef.tasks.scoped('image', 42n).list()).toHaveLength(0);

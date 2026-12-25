@@ -1,13 +1,15 @@
 import { expandPrompt, type GenerationActor, generationCreateSchema, scanReferences } from '@surowan/image-service';
-import { eq } from 'drizzle-orm';
-import type { GenerationInputImage } from '../../platform/image-input.ts';
-import { ToolError } from '../../platform/tool-error.ts';
-import type { LongTaskService } from '../../store/long-tasks/index.ts';
-import { TaskQuotaError } from '../../store/long-tasks/quota.ts';
-import { conversations } from '../../store/schema/index.ts';
-import type { BusinessStore } from '../../store/store.ts';
+import { readToolImageAsBase64 } from '../../../capabilities/media/tool-images.ts';
+import { ToolError } from '../../../platform/tool-error.ts';
+import type { PluginTaskScope } from '../../../store/long-tasks/index.ts';
+import { TaskQuotaError } from '../../../store/long-tasks/quota.ts';
 import type { ImageCoreHandle } from './index.ts';
-import { IMAGE_INVOCATION_QUOTA, RECEIPT_PROMPT_PREVIEW_LENGTH } from './shared.ts';
+import {
+  type GenerationInputImage,
+  IMAGE_INVOCATION_QUOTA,
+  RECEIPT_PROMPT_PREVIEW_LENGTH,
+  type ToolImageAccess,
+} from './shared.ts';
 
 /**
  * The submission half of the image bridge: media-to-asset input translation,
@@ -23,8 +25,10 @@ const MAX_INPUT_REFS = 16;
 
 export interface SubmitParams {
   readonly conversationId: bigint;
-  /** Null outside a live invocation (tests, reconciliation): quota is skipped. */
-  readonly invocationId: bigint | null;
+  /** The Chat that owns the conversation; it scopes the tool-image assets. */
+  readonly chatId: bigint;
+  /** The submitting invocation's tasks: the receipt's task is created, and metered, there. */
+  readonly tasks: Pick<PluginTaskScope, 'create' | 'atInvocationQuota'>;
   readonly toolCallId: string;
   readonly authoredPrompt: string;
   readonly modelId: string | undefined;
@@ -104,56 +108,23 @@ function reachedLibraryAssets(authoredPrompt: string, libraryAssetIds: readonly 
 
 export interface SubmissionDeps {
   readonly core: ImageCoreHandle;
-  readonly tasks: LongTaskService;
-  /** Resolves a conversation's owning Chat; used to scope tool-image assets. */
-  readonly store: BusinessStore;
   /** Whether the conversation may submit new generations (host opt-in included). */
   readonly enabledFor: (conversationId: bigint) => boolean;
-  /** Prepares a stored media row (conversation media) as generation input. */
-  readonly prepareInputImage: (
-    mediaId: bigint,
-    signal: AbortSignal,
-  ) => Promise<{ readonly base64: string; readonly mime: string }>;
-  /** Re-authorizes and reads one retained tool-image asset as generation input. */
-  readonly prepareToolImage: (request: {
-    readonly conversationId: bigint;
-    readonly chatId: bigint;
-    readonly assetId: string;
-    readonly signal: AbortSignal;
-  }) => Promise<{ readonly base64: string; readonly mime: string }>;
-  /**
-   * Synchronous final authorization for every tool-image input of one submit.
-   * Unlike `prepareToolImage` it does not read bytes and is always called before
-   * the synchronous create, even when the conversion cache was hit.
-   */
-  readonly authorizeToolImages: (request: {
-    readonly conversationId: bigint;
-    readonly chatId: bigint;
-    readonly assetIds: readonly string[];
-  }) => boolean;
+  readonly toolImages: ToolImageAccess;
 }
 
 export function createSubmission(deps: SubmissionDeps) {
-  const { core, tasks, store, enabledFor, prepareInputImage, prepareToolImage, authorizeToolImages } = deps;
+  const { core, enabledFor, toolImages } = deps;
   // A media row re-used as input within this process resolves to the same
   // asset, so repeated generations do not copy the same source image again.
   const inputAssetCache = new Map<bigint, string>();
   const toolInputAssetCache = new Map<string, string>();
 
-  function conversationChatId(conversationId: bigint): bigint {
-    const row = store.orm
-      .select({ chatId: conversations.chatId })
-      .from(conversations)
-      .where(eq(conversations.id, conversationId))
-      .get();
-    if (row === undefined) {
-      throw new ToolError('Conversation is not available');
-    }
-    return row.chatId;
-  }
-
   /** Resolves one media row to a core input asset, reusing prior conversions. */
-  async function inputAssetId(mediaId: bigint, signal: AbortSignal): Promise<string> {
+  async function inputAssetId(
+    { mediaId, read }: Extract<GenerationInputImage, { kind: 'media' }>,
+    signal: AbortSignal,
+  ): Promise<string> {
     const cached = inputAssetCache.get(mediaId);
     if (cached !== undefined) {
       const existing = core.images.get(cached);
@@ -162,7 +133,7 @@ export function createSubmission(deps: SubmissionDeps) {
       }
       inputAssetCache.delete(mediaId);
     }
-    const { base64, mime } = await prepareInputImage(mediaId, signal);
+    const { base64, mime } = await read(signal);
     if (mime !== 'image/png' && mime !== 'image/jpeg' && mime !== 'image/webp') {
       throw new ToolError(`Media type ${mime} is not supported as generation input`);
     }
@@ -189,7 +160,11 @@ export function createSubmission(deps: SubmissionDeps) {
       }
       toolInputAssetCache.delete(key);
     }
-    const { base64, mime } = await prepareToolImage({ conversationId, chatId, assetId, signal });
+    const resolved = toolImages({ conversationId, chatId }).resolveAsset(assetId);
+    if (resolved === undefined) {
+      throw new AgentToolImageUnavailableError();
+    }
+    const { base64, mime } = await readToolImageAsBase64(resolved, signal);
     if (mime !== 'image/png' && mime !== 'image/jpeg' && mime !== 'image/webp') {
       throw new ToolError(`Media type ${mime} is not supported as generation input`);
     }
@@ -248,11 +223,7 @@ export function createSubmission(deps: SubmissionDeps) {
     // refused. Tools of one invocation run sequentially, so between this check
     // and that create the in-progress count can only fall as rounds settle.
     const replay = core.generations.createKeyUsed(actor, idempotencyKey);
-    if (
-      params.invocationId !== null &&
-      !replay &&
-      tasks.atInvocationQuota('image', params.invocationId, IMAGE_INVOCATION_QUOTA)
-    ) {
+    if (!replay && params.tasks.atInvocationQuota(IMAGE_INVOCATION_QUOTA)) {
       throw new TaskQuotaError();
     }
     if (!replay && params.inputImages.length > 0) {
@@ -260,14 +231,13 @@ export function createSubmission(deps: SubmissionDeps) {
       // check at create time because an admin can change a template while conversion awaits.
       expandPrompt(params.authoredPrompt, core.prompts);
     }
+    const { conversationId, chatId } = params;
     const inputAssetIds: string[] = [];
-    let chatId: bigint | undefined;
     for (const input of params.inputImages) {
       if (input.kind === 'media') {
-        inputAssetIds.push(await inputAssetId(input.mediaId, signal));
+        inputAssetIds.push(await inputAssetId(input, signal));
       } else {
-        chatId ??= conversationChatId(params.conversationId);
-        inputAssetIds.push(await toolInputAssetId(params.conversationId, chatId, input.assetId, signal));
+        inputAssetIds.push(await toolInputAssetId(conversationId, chatId, input.assetId, signal));
       }
     }
     // Preparing inputs awaits, and the switch may close meanwhile. Only a
@@ -285,8 +255,8 @@ export function createSubmission(deps: SubmissionDeps) {
     // Re-check every tool-image input against retained history and Chat
     // ownership right before the paid create, including cached ones.
     if (toolImageAssetIds.length > 0) {
-      chatId ??= conversationChatId(params.conversationId);
-      if (!authorizeToolImages({ conversationId: params.conversationId, chatId, assetIds: toolImageAssetIds })) {
+      const retained = toolImages({ conversationId, chatId });
+      if (!toolImageAssetIds.every((assetId) => retained.authorizeAsset(assetId))) {
         throw new AgentToolImageUnavailableError();
       }
     }
@@ -308,7 +278,7 @@ export function createSubmission(deps: SubmissionDeps) {
     const { generation, replayed } = core.generations.create(parsed.data, actor, idempotencyKey);
 
     if (!replayed) {
-      tasks.taskScope('image', params.conversationId, params.invocationId).create(
+      params.tasks.create(
         {
           payload: {
             generation_id: generation.id,
@@ -316,7 +286,7 @@ export function createSubmission(deps: SubmissionDeps) {
             prompt_preview: generation.snapshot.authored.authoredPrompt.slice(0, RECEIPT_PROMPT_PREVIEW_LENGTH),
             output_count: generation.snapshot.authored.outputCount,
           },
-          ...(params.invocationId === null ? {} : { invocationQuota: IMAGE_INVOCATION_QUOTA }),
+          invocationQuota: IMAGE_INVOCATION_QUOTA,
         },
         new Date(),
       );

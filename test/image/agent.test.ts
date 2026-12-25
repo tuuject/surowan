@@ -3,20 +3,21 @@ import { fauxAssistantMessage, fauxProvider, fauxToolCall, type ToolResultMessag
 import { imageSchema } from '@surowan/image-service';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { MediaTooLargeError } from '../../src/capabilities/media/download.ts';
 import { MediaService } from '../../src/capabilities/media/index.ts';
-import { createImageBridge } from '../../src/image/bridge/index.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { KeyedSemaphore } from '../../src/platform/concurrency.ts';
-import type { GenerationInputImage } from '../../src/platform/image-input.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
-import imagePlugin from '../../src/plugins/image/index.ts';
-import { type ImagePluginBridge, loadPlugins } from '../../src/plugins/plugin.ts';
+import { imageCapabilities } from '../../src/plugins/image/background.ts';
+import { createImageBridge, type ImageToolBridge } from '../../src/plugins/image/bridge/index.ts';
+import type { GenerationInputImage } from '../../src/plugins/image/bridge/shared.ts';
+import { pluginTasks } from '../../src/plugins/services.ts';
 import { longTasks, taskReceipts, toolCalls } from '../../src/store/schema/index.ts';
+import { fakeToolBridge, noToolImages, startImagePlugins, toolService } from '../fixtures/image-plugin.ts';
 import { fauxRegistry, testConfigStore, testTelegramRuntime } from '../helpers.ts';
 import {
   fakeScope,
@@ -94,11 +95,9 @@ test('reconcile() settles outstanding image tasks after a restart', async () => 
   // over the same store, and reconcile — the waiting task must complete.
   const secondBridge = createImageBridge({
     service: fixtureRef.service,
-    store: fixtureRef.store,
-    tasks: fixtureRef.tasks,
-    prepareInputImage: async () => ({ base64: '', mime: 'image/png' }),
-    prepareToolImage: async () => ({ base64: '', mime: 'image/png' }),
-    authorizeToolImages: () => true,
+    orm: fixtureRef.store.orm,
+    tasks: pluginTasks(fixtureRef.tasks, 'image'),
+    toolImages: noToolImages,
   });
   secondBridge.reconcile();
   const scope = fixtureRef.tasks.scoped('image', 42n);
@@ -109,43 +108,40 @@ test('reconcile() settles outstanding image tasks after a restart', async () => 
   secondBridge.stop();
 });
 
-test('the plugin contributes image_generate only when the bridge is enabled', () => {
-  const disabledScope = fakeScope({
-    enabled: () => false,
-    enabledFor: () => false,
-    submit: () => Promise.reject(new Error('no')),
-    modelList: () => [],
-    agentAssets: () => ({ items: [], total: 0, limit: 4, offset: 0 }),
-    agentAsset: () => null,
-    agentPromptAssets: () => ({ items: [], total: 0, limit: 4, offset: 0 }),
-    isAgentPromptVisible: () => false,
+test('the plugin contributes its tools and skill only to a conversation the bridge is enabled for', async () => {
+  const { store, loaded, tasks } = await fixture();
+  const configStore = await testConfigStore(loaded);
+  const contributions = async (enabled: boolean) => {
+    const plugins = await startImagePlugins(toolService(fakeToolBridge({ enabledFor: () => enabled })), {
+      store,
+      configStore,
+      tasks,
+    });
+    const context = { ...fakeScope().context, invocationId: 0n };
+    const names = ['image_generate', 'list_image_models', 'search_image_assets', 'search_prompt_assets'];
+    return {
+      tools: plugins
+        .capabilities(store, loaded.config, context, Date.now() + 60_000, tasks)
+        .filter(({ tool }) => names.includes(tool.name))
+        .map(({ tool, sideEffect }) => [tool.name, sideEffect]),
+      skill: plugins.skillAvailable('image-generation', loaded.config, 42n),
+    };
+  };
+  expect(await contributions(false)).toEqual({ tools: [], skill: false });
+  expect(await contributions(true)).toEqual({
+    tools: [
+      ['image_generate', true],
+      ['list_image_models', false],
+      ['search_image_assets', false],
+      ['search_prompt_assets', false],
+    ],
+    skill: true,
   });
-  expect(imagePlugin.capabilities?.(disabledScope) ?? []).toHaveLength(0);
-
-  const enabledScope = fakeScope({
-    enabled: () => true,
-    enabledFor: () => true,
-    submit: () => Promise.reject(new Error('no')),
-    modelList: () => [],
-    agentAssets: () => ({ items: [], total: 0, limit: 4, offset: 0 }),
-    agentAsset: () => null,
-    agentPromptAssets: () => ({ items: [], total: 0, limit: 4, offset: 0 }),
-    isAgentPromptVisible: () => false,
-  });
-  const enabled = imagePlugin.capabilities?.(enabledScope) ?? [];
-  expect(enabled.map((entry) => entry.tool.name)).toEqual([
-    'image_generate',
-    'list_image_models',
-    'search_image_assets',
-    'search_prompt_assets',
-  ]);
-  expect(enabled.map((entry) => entry.sideEffect)).toEqual([true, false, false, false]);
 });
 
 test('unauthorized input media references are rejected before any submission', async () => {
   const fixtureRef = await fixture();
-  const scope = fakeScope(fixtureRef.pluginBridge, () => undefined);
-  const [imageTool] = imagePlugin.capabilities?.(scope) ?? [];
+  const [imageTool] = imageCapabilities(fakeScope({ tasks: fixtureRef.tasks }), fixtureRef.bridge);
   expect(imageTool).toBeDefined();
   await expect(
     imageTool?.tool.execute?.(
@@ -206,18 +202,7 @@ test.each([
       downloaders: { telegram: { download } },
       modelGate: new KeyedSemaphore(),
     });
-    const bridge = createImageBridge({
-      service: f.service,
-      store: f.store,
-      tasks: f.tasks,
-      prepareInputImage: (mediaId, signal) => media.prepareInputImage(mediaId, signal),
-      prepareToolImage: async () => {
-        throw new Error('unexpected tool image preparation');
-      },
-      authorizeToolImages: () => true,
-    });
-    onTestFinished(() => bridge.stop());
-    const plugins = loadPlugins([imagePlugin], { image: bridge });
+    const plugins = await startImagePlugins(toolService(f.bridge), { store: f.store, configStore, tasks: f.tasks });
     const runtime = new AgentRuntime({
       store: f.store,
       configStore,
@@ -233,7 +218,12 @@ test.each([
       bot: { id: 999n, displayName: 'Surowan', username: null },
       systemResources: emptySystemResources(),
       capabilityTools: (context, deadline, capabilities) =>
-        plugins.capabilities(f.store, f.loaded.config, context, deadline, f.tasks, capabilities.resolveMedia),
+        plugins.capabilities(f.store, f.loaded.config, context, deadline, f.tasks, capabilities.resolveMedia, {
+          readImage: async (ref, signal) => {
+            const mediaId = capabilities.resolveMedia(ref);
+            return mediaId === undefined ? undefined : await media.prepareInputImage(mediaId, signal);
+          },
+        }),
     });
     const received = new Date();
     const sender = {
@@ -302,21 +292,23 @@ test('input media references become intent-level input images', async () => {
   const fixtureRef = await fixture();
   const calls: string[] = [];
   const submitted: { inputImages: GenerationInputImage[] }[] = [];
-  const probingBridge: ImagePluginBridge = {
-    ...fixtureRef.pluginBridge,
+  const probingBridge: ImageToolBridge = {
+    ...fixtureRef.bridge,
     submit: async (params) => {
       calls.push('submit');
       submitted.push({ inputImages: [...params.inputImages] });
       return { generationId: 'g', replayed: false, modelId: 'gpt-image-1', outputCount: 1 };
     },
   };
-  const [probedTool] =
-    imagePlugin.capabilities?.(fakeScope(probingBridge, (ref) => (ref === 'img_ok' ? 5n : undefined))) ?? [];
+  const [probedTool] = imageCapabilities(
+    fakeScope({ tasks: fixtureRef.tasks, resolveMedia: (ref) => (ref === 'img_ok' ? 5n : undefined) }),
+    probingBridge,
+  );
   await probedTool?.tool.execute?.(
     'call-refs',
     { prompt: 'p', input_image_refs: ['img_ok'] },
     new AbortController().signal,
   );
   expect(calls).toEqual(['submit']);
-  expect(submitted[0]?.inputImages).toEqual([{ kind: 'media', mediaId: 5n }]);
+  expect(submitted[0]?.inputImages).toEqual([{ kind: 'media', mediaId: 5n, read: expect.any(Function) }]);
 });

@@ -93,7 +93,7 @@ The plugin list is the compile-time constant `src/plugins/builtin.ts`, loaded id
 | `web-search` | telegram, playground | `web-search` | `web_search` | `web_search` is not disabled and at least one engine is enabled |
 | `tavily` / `brave` / `exa` / `firecrawl` / `deepseek` / `searxng` / `youcom` | — | — | — (contributes an engine to `web-search.providers`) | with `web-search` |
 | `web-fetch` | telegram, playground | `web-fetch` | `web_fetch` | always |
-| `image` | telegram, playground | `image-generation` | `image_generate`, `list_image_models`, `search_image_assets`, `search_prompt_assets` | the process wired an image bridge and this conversation enabled generation |
+| `image` | telegram, playground, discord | `image-generation` | `image_generate`, `list_image_models`, `search_image_assets`, `search_prompt_assets` | a usable `image` configuration, and generation is enabled for this conversation |
 | `alarm` | telegram | `alarms` | `alarm`, `list_alarm`, `delete_alarm` | always |
 | `dictionary` | telegram | `dictionary` | `lookup_dictionary`, `add_dictionary_entry`, `update_dictionary_entry` | always; it also injects dictionary context per batch |
 
@@ -107,7 +107,7 @@ The plugin list is the compile-time constant `src/plugins/builtin.ts`, loaded id
 - Extension point names look like `<owner>.<contract>` (one to three segments). A point may declare `identify`, and two plugins contributing the same identity is an error — which is how a name-resolved key such as a provider id stays unique.
 - Capability names and context-injector names must be unique; an injector inherits its plugin's host matrix.
 
-The `InvocationScope` a plugin receives holds this run's configuration, a reader for the currently published configuration, the invocation context, the deadline, the audit, storage, a **task scope bound to this plugin and conversation**, media-reference resolution, the image bridge, the tool-image store, the SecretStore and an out-of-band `steer`. Capabilities must use the objects in that scope rather than caching configuration.
+The `InvocationScope` a plugin receives holds this run's configuration, a reader for the currently published configuration, the invocation context, the deadline, the audit, storage, a **task scope bound to this plugin and conversation**, media-reference resolution, the tool-image store, the SecretStore and an out-of-band `steer`. Capabilities must use the objects in that scope rather than caching configuration.
 
 ### web_fetch and images
 

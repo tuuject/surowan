@@ -24,6 +24,7 @@ afterEach(() => {
 
 /** Stands in for the running services; `test/plugins/service.test.ts` covers the real ones. */
 const services = {
+  panel: () => undefined,
   handleRequest: async (pluginId: string, call: PluginRequest): Promise<Response | undefined> => {
     seen.push({ pluginId, call });
     if (pluginId !== 'worker') {
@@ -137,7 +138,7 @@ test('a panel root is well-formed and has exactly one owner', () => {
 
 test('every root a built-in plugin claims is published in the access table', () => {
   const roots = BUILTIN_PLUGINS.flatMap((plugin) => (plugin.panel === undefined ? [] : [plugin.panel.root]));
-  expect(roots.sort()).toEqual(['alarms', 'dictionary', 'search']);
+  expect(roots.sort()).toEqual(['alarms', 'dictionary', 'image', 'search']);
   const published = new Set(ADMIN_SURFACE_SPECS.map((spec) => spec.path.split('/')[0]));
   expect(roots.filter((root) => !published.has(root))).toEqual([]);
 });

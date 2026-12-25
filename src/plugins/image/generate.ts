@@ -3,11 +3,12 @@ import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { AppError, MAX_PROMPT_LENGTH, scanReferences } from '@surowan/image-service';
 import Type from 'typebox';
 import { Compile } from 'typebox/compile';
-import { createToolImageResolver } from '../../capabilities/media/tool-images.ts';
-import type { GenerationInputImage } from '../../platform/image-input.ts';
+import type { ToolImageResolver } from '../../capabilities/media/tool-images.ts';
 import { ToolError } from '../../platform/tool-error.ts';
 import { TOOL_IMAGE_REF_PREFIX } from '../../platform/tool-images.ts';
-import type { InvocationScope } from '../plugin.ts';
+import type { ServiceInvocationScope } from '../service.ts';
+import type { ImageToolBridge } from './bridge/index.ts';
+import type { GenerationInputImage } from './bridge/shared.ts';
 
 const IMAGE_GENERATE_MAX_IN_PROGRESS = 3;
 
@@ -60,12 +61,17 @@ export const ImageGenerateInputSchema = Type.Object(
 const inputValidator = Compile(ImageGenerateInputSchema);
 
 export function createImageGenerateTool(
-  scope: InvocationScope,
+  scope: ServiceInvocationScope,
+  bridge: ImageToolBridge,
 ): AgentTool<typeof ImageGenerateInputSchema, ImageGenerateDetails> {
-  const bridge = scope.image;
-  if (bridge === undefined) {
-    throw new Error('image_generate requires an image bridge');
-  }
+  /** Reads one conversation picture as generation input, under the host's own authorization. */
+  const readInput = async (ref: string, signal: AbortSignal) => {
+    const image = await scope.readImage?.(ref, signal);
+    if (image === undefined) {
+      throw new ToolError(`input image reference ${ref} cannot be read`);
+    }
+    return image;
+  };
   return {
     name: 'image_generate',
     label: 'Generate image',
@@ -78,17 +84,16 @@ export function createImageGenerateTool(
         scope.audit.reject(toolCallId, 'image_generate', argumentsJson, true, 'image_generate_input_invalid');
         throw new ToolError('image_generate input is invalid');
       }
-      if (bridge === undefined || !bridge.enabledFor(scope.context.conversationId)) {
+      if (!bridge.enabledFor(scope.context.conversationId)) {
         scope.audit.reject(toolCallId, 'image_generate', argumentsJson, true, 'image_generation_disabled');
         throw new ToolError('image generation is not enabled');
       }
       const inputImages: GenerationInputImage[] = [];
-      let toolImages: ReturnType<typeof createToolImageResolver> | undefined;
+      // One resolver per call: it reads the retained history once for all references.
+      let toolImages: ToolImageResolver | undefined;
       for (const ref of input.input_image_refs ?? []) {
         if (ref.startsWith(TOOL_IMAGE_REF_PREFIX)) {
-          toolImages ??= createToolImageResolver({
-            orm: scope.orm,
-            dataDir: scope.config.data_dir,
+          toolImages ??= bridge.toolImages({
             conversationId: scope.context.conversationId,
             chatId: scope.context.internalChatId,
           });
@@ -105,7 +110,7 @@ export function createImageGenerateTool(
           scope.audit.reject(toolCallId, 'image_generate', argumentsJson, true, 'image_input_ref_unauthorized');
           throw new ToolError(`input image reference ${ref} is not authorized in this conversation`);
         }
-        inputImages.push({ kind: 'media', mediaId });
+        inputImages.push({ kind: 'media', mediaId, read: (abort) => readInput(ref, abort) });
       }
       // Library assets are global, so every use re-checks promotion here; the
       // submit path checks again for the race where an admin demoted or
@@ -138,7 +143,8 @@ export function createImageGenerateTool(
         const result = await bridge.submit(
           {
             conversationId: scope.context.conversationId,
-            invocationId: scope.context.invocationId,
+            chatId: scope.context.internalChatId,
+            tasks: scope.tasks,
             toolCallId,
             authoredPrompt: input.prompt,
             modelId: input.model_id,

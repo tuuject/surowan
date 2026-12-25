@@ -3,19 +3,21 @@ import { createImageConfigSnapshot, imageSchema } from '@surowan/image-service';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import sharp from 'sharp';
 import { expect, test } from 'vitest';
-import { createExecuteTool } from '../../src/capabilities/execute-tool.ts';
 import { localImageAssets } from '../../src/capabilities/media/local-assets.ts';
 import { ingestToolImage } from '../../src/capabilities/media/tool-image-store.ts';
-import { createToolImageResolver, readToolImageAsBase64 } from '../../src/capabilities/media/tool-images.ts';
 import { encodeContextMessage } from '../../src/context/codec.ts';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
-import { createImageBridge } from '../../src/image/bridge/index.ts';
-import { AgentToolImageUnavailableError } from '../../src/image/bridge/submission.ts';
 import { toolImageMarker, toolImageRef } from '../../src/platform/tool-images.ts';
-import imagePlugin from '../../src/plugins/image/index.ts';
+import { AgentToolImageUnavailableError } from '../../src/plugins/image/bridge/submission.ts';
 import { toolCalls } from '../../src/store/schema/index.ts';
-import { createToolAudit } from '../../src/store/tool-audit.ts';
-import { fakeScope, fixture, type ImageAgentFixture, installImageAgentHooks } from './agent-fixtures.ts';
+import {
+  fixture,
+  type ImageAgentFixture,
+  imageGateway,
+  inputPicture,
+  installImageAgentHooks,
+  submission,
+} from './agent-fixtures.ts';
 
 installImageAgentHooks();
 
@@ -54,20 +56,7 @@ function scopeFor(
   resolveMedia: (ref: string) => bigint | undefined = () => undefined,
   invocationId = 7n,
 ) {
-  const audit = createToolAudit(f.store, invocationId);
-  const base = fakeScope(f.pluginBridge, resolveMedia);
-  const scope = {
-    ...base,
-    orm: f.store.orm,
-    config: f.loaded.config,
-    audit,
-    context: { ...base.context, invocationId },
-  };
-  const execute = createExecuteTool({
-    audit,
-    capabilities: imagePlugin.capabilities?.(scope) ?? [],
-  });
-  return { execute, audit };
+  return { execute: imageGateway(f, { resolveMedia, invocationId }) };
 }
 
 async function seedToolImage(
@@ -318,20 +307,14 @@ test('bridge re-authorizes cached tool images immediately before creating a gene
   const f = await fixture();
   const { assetId, header } = await seedToolImage(f);
   const submit = (toolCallId: string, prompt: string) =>
-    f.bridge.submit({
-      conversationId: 42n,
-      invocationId: null,
-      toolCallId,
-      authoredPrompt: prompt,
-      modelId: undefined,
-      aspectRatio: undefined,
-      resolution: undefined,
-      outputSize: undefined,
-      outputCount: 1,
-      inputImages: [{ kind: 'toolImage', assetId }],
-      libraryAssetIds: [],
-      extendedData: undefined,
-    });
+    f.bridge.submit(
+      submission(f, {
+        toolCallId,
+        authoredPrompt: prompt,
+        outputCount: 1,
+        inputImages: [{ kind: 'toolImage', assetId }],
+      }),
+    );
   await submit('cache-fill', 'first');
   expect(imageDb(f).select().from(imageSchema.generations).all()).toHaveLength(1);
   expect(f.tasks.scoped('image', 42n).list()).toHaveLength(1);
@@ -349,107 +332,47 @@ test('bridge re-authorizes cached tool images immediately before creating a gene
 test('the final gate rejects a tool image evicted while an earlier input converts', async () => {
   const f = await fixture();
   const { assetId, header } = await seedToolImage(f);
-  const resolver = (conversationId: bigint, chatId: bigint) =>
-    createToolImageResolver({
-      orm: f.store.orm,
-      dataDir: f.loaded.config.data_dir,
-      conversationId,
-      chatId,
-    });
-  const bridge = createImageBridge({
-    service: f.service,
-    store: f.store,
-    tasks: f.tasks,
-    prepareInputImage: async () => {
-      new ConversationContextStore(f.store).clear(header);
-      const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#010203' } })
-        .png()
-        .toBuffer();
-      return { base64: png.toString('base64'), mime: 'image/png' };
-    },
-    prepareToolImage: async ({ conversationId, chatId, assetId: id, signal }) => {
-      const resolved = resolver(conversationId, chatId).resolveAsset(id);
-      if (resolved === undefined) {
-        throw new AgentToolImageUnavailableError();
-      }
-      return await readToolImageAsBase64(resolved, signal);
-    },
-    authorizeToolImages: ({ conversationId, chatId, assetIds }) => {
-      const r = resolver(conversationId, chatId);
-      return assetIds.every((id) => r.authorizeAsset(id));
-    },
-  });
-  try {
-    await expect(
-      bridge.submit({
-        conversationId: 42n,
-        invocationId: null,
+  const read = async () => {
+    new ConversationContextStore(f.store).clear(header);
+    return await inputPicture();
+  };
+  await expect(
+    f.bridge.submit(
+      submission(f, {
         toolCallId: 'mid-conversion',
         authoredPrompt: 'p',
-        modelId: undefined,
-        aspectRatio: undefined,
-        resolution: undefined,
-        outputSize: undefined,
         outputCount: 1,
         inputImages: [
           { kind: 'toolImage', assetId },
-          { kind: 'media', mediaId: 1n },
+          { kind: 'media', mediaId: 1n, read },
         ],
-        libraryAssetIds: [],
-        extendedData: undefined,
       }),
-    ).rejects.toMatchObject({ code: 'image_tool_ref_unauthorized' });
-    expect(imageDb(f).select().from(imageSchema.generations).all()).toEqual([]);
-    expect(f.tasks.scoped('image', 42n).list()).toEqual([]);
-    expect(f.calls).toEqual([]);
-  } finally {
-    bridge.stop();
-  }
+    ),
+  ).rejects.toMatchObject({ code: 'image_tool_ref_unauthorized' });
+  expect(imageDb(f).select().from(imageSchema.generations).all()).toEqual([]);
+  expect(f.tasks.scoped('image', 42n).list()).toEqual([]);
+  expect(f.calls).toEqual([]);
 });
 
 test('aborting during input conversion stops before creating a generation or task', async () => {
   const f = await fixture();
   const controller = new AbortController();
-  const bridge = createImageBridge({
-    service: f.service,
-    store: f.store,
-    tasks: f.tasks,
-    prepareInputImage: async () => {
-      controller.abort();
-      const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#010203' } })
-        .png()
-        .toBuffer();
-      return { base64: png.toString('base64'), mime: 'image/png' };
-    },
-    authorizeToolImages: () => true,
-    prepareToolImage: async () => {
-      throw new Error('unexpected tool image preparation');
-    },
-  });
-  try {
-    await expect(
-      bridge.submit(
-        {
-          conversationId: 42n,
-          invocationId: null,
-          toolCallId: 'call-aborted-during-conversion',
-          authoredPrompt: 'p',
-          modelId: undefined,
-          aspectRatio: undefined,
-          resolution: undefined,
-          outputSize: undefined,
-          outputCount: 1,
-          inputImages: [{ kind: 'media', mediaId: 1n }],
-          libraryAssetIds: [],
-          extendedData: undefined,
-        },
-        controller.signal,
-      ),
-    ).rejects.toMatchObject({ name: 'AbortError' });
-    expect(imageDb(f).select().from(imageSchema.generations).all()).toEqual([]);
-    expect(f.tasks.scoped('image', 42n).list()).toEqual([]);
-    expect(f.calls).toEqual([]);
-  } finally {
-    bridge.stop();
-  }
+  const read = async () => {
+    controller.abort();
+    return await inputPicture();
+  };
+  await expect(
+    f.bridge.submit(
+      submission(f, {
+        toolCallId: 'call-aborted-during-conversion',
+        authoredPrompt: 'p',
+        outputCount: 1,
+        inputImages: [{ kind: 'media', mediaId: 1n, read }],
+      }),
+      controller.signal,
+    ),
+  ).rejects.toMatchObject({ name: 'AbortError' });
+  expect(imageDb(f).select().from(imageSchema.generations).all()).toEqual([]);
+  expect(f.tasks.scoped('image', 42n).list()).toEqual([]);
+  expect(f.calls).toEqual([]);
 });

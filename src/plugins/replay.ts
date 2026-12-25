@@ -1,7 +1,7 @@
-import type { AgentAssetSummary, AgentPromptAsset } from '@surowan/image-service';
 import type { Static, TSchema } from 'typebox';
 import type { RawConfig } from '../platform/config/index.ts';
 import type { AgentPlugin } from './plugin.ts';
+import type { PluginServices } from './services.ts';
 
 /**
  * How plugins answer their own tools while a past scene is replayed.
@@ -11,20 +11,11 @@ import type { AgentPlugin } from './plugin.ts';
  * answer; a plugin only supplies what its tool would have said.
  */
 
-/** The agent-visible image libraries in full, as they stand at the moment of the call. */
-export interface ImageLibraries {
-  readonly agentAssetLibrary: () => readonly AgentAssetSummary[];
-  /** Includes the prompt texts, which a search matches but only previews. */
-  readonly agentPromptLibrary: () => readonly AgentPromptAsset[];
-}
-
 export interface SimulationScope {
   /** The configuration the scene runs under. */
   readonly config: RawConfig;
   /** Every capability the scene may call. Load nothing for a tool that is not among them. */
   readonly tools: ReadonlySet<string>;
-  /** Absent when the host runs without image generation. */
-  readonly imageLibraries?: ImageLibraries;
 }
 
 export interface SimulatedResult {
@@ -56,11 +47,12 @@ export function simulated<T extends TSchema>(parameters: T, run: (input: Static<
 /** Joins the plugins' simulations by tool name; a name has exactly one owner. */
 export function collectSimulations(
   plugins: readonly AgentPlugin[],
+  services: Pick<PluginServices, 'simulate'>,
   scope: SimulationScope,
 ): ReadonlyMap<string, SimulatedTool> {
   const tools = new Map<string, SimulatedTool>();
   for (const plugin of plugins) {
-    for (const [name, tool] of Object.entries(plugin.simulate?.(scope) ?? {})) {
+    for (const [name, tool] of Object.entries((services.simulate(plugin.id) ?? plugin.simulate)?.(scope) ?? {})) {
       if (tools.has(name)) {
         throw new Error(`Plugin ${plugin.id} simulates ${name}, which another plugin already simulates`);
       }

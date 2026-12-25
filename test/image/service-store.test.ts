@@ -21,8 +21,8 @@ import sharp from 'sharp';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { backupDatabase, SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { createImageService } from '../../src/image/service.ts';
 import type { RawConfig } from '../../src/platform/config/index.ts';
+import { createImageService } from '../../src/plugins/image/service.ts';
 import { writeTestConfig } from '../helpers.ts';
 
 // Host-integration fixtures. Unlike the package-internal tests (which own

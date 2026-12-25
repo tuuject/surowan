@@ -49,6 +49,9 @@ test('the plugin contributes its capabilities with the pre-migration side-effect
         create: () => {
           throw new Error('not used');
         },
+        atInvocationQuota: () => {
+          throw new Error('not used');
+        },
         get: () => {
           throw new Error('not used');
         },

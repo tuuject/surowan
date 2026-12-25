@@ -9,8 +9,6 @@ import type { MediaDownloader } from '../../../capabilities/media/download.ts';
 import type { MediaService } from '../../../capabilities/media/index.ts';
 import type { PlaygroundAssetStore } from '../../../capabilities/media/local-assets.ts';
 import type { SleepingService } from '../../../context/group-memory/sleeping.ts';
-import type { ImageBridge } from '../../../image/bridge/index.ts';
-import type { ImageService } from '../../../image/service.ts';
 import type { PlaygroundIngress } from '../../../ingress/playground.ts';
 import type { ToolImageStore } from '../../../orchestration/agent-runtime/types.ts';
 import type { HostReadiness } from '../../../orchestration/host-scope.ts';
@@ -43,8 +41,6 @@ export interface ServeEnvironment {
 /** Every live object the running phases share, built once and passed by reference. */
 export interface ServeServices {
   readonly store: SqliteStore;
-  readonly imageService: ImageService;
-  readonly imageBridge: ImageBridge;
   readonly configStore: RuntimeConfigurationStore;
   /** SecretRef digests the startup registry was built from; seeds rotation detection. */
   readonly providerKeyDigests: Readonly<Record<string, string>>;

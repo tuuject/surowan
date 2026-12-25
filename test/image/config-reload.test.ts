@@ -14,11 +14,12 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { createImageService, type ImageService } from '../../src/image/service.ts';
 import type { FileConfig } from '../../src/platform/config/index.ts';
 import { keychainPath, updateKeychain } from '../../src/platform/keychain.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
+import { prepareImageConfig } from '../../src/plugins/image/background.ts';
+import { createImageService, type ImageService } from '../../src/plugins/image/service.ts';
 import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 // ---------------------------------------------------------------------------
@@ -179,10 +180,7 @@ async function fixture(providerFetch: typeof fetch): Promise<Fixture> {
     store: configStore,
     modelSwitcher: new AgentModelSwitcher(configStore),
     secrets,
-    imageConfig: {
-      prepare: (candidate) => service.prepareConfig(candidate, secrets),
-      publish: (snapshot) => service.publishConfig(snapshot as Parameters<ImageService['publishConfig']>[0]),
-    },
+    pluginConfig: { prepareConfig: (candidate) => prepareImageConfig(service, candidate, secrets) },
     validateAgentModel: () => undefined,
     onPublished: () => undefined,
   });
@@ -365,10 +363,7 @@ test('creating without a published snapshot fails loudly, then succeeds after th
     store: configStore,
     modelSwitcher: new AgentModelSwitcher(configStore),
     secrets,
-    imageConfig: {
-      prepare: (candidate) => service.prepareConfig(candidate, secrets),
-      publish: (snapshot) => service.publishConfig(snapshot as Parameters<ImageService['publishConfig']>[0]),
-    },
+    pluginConfig: { prepareConfig: (candidate) => prepareImageConfig(service, candidate, secrets) },
     validateAgentModel: () => undefined,
     onPublished: () => undefined,
   });

@@ -308,7 +308,6 @@ export class AdminServer {
     response ??= await routes.prompts.handle(request, url, segments, username);
     response ??= await routes.mouthpiece.handle(request, segments);
     response ??= await routes.playground.handle(request, url, segments, username);
-    response ??= await routes.image.handle(request, url, segments, username, caller);
     response ??= await routes.telegram.handle(request, segments, caller);
     response ??= await routes.discord.handle(request, segments, caller);
     response ??= await routes.keychain.handle(request, url, segments);

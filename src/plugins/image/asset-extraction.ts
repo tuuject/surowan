@@ -8,16 +8,16 @@ import {
   fitImage,
   type ImageFitLimits,
   MAX_FIT_INPUT_PIXELS,
-} from '../capabilities/media/fit-image.ts';
-import type { SecretStore } from '../platform/secrets.ts';
+} from '../../capabilities/media/fit-image.ts';
+import type { SecretStore } from '../../platform/secrets.ts';
 import {
   parseToolModelJson,
   requireToolModel,
   type ToolModelSelection,
   toolModelReasoningOption,
-} from '../platform/tool-model.ts';
-import { openAuxiliaryModelCall } from '../store/model-calls.ts';
-import type { Orm } from '../store/store.ts';
+} from '../../platform/tool-model.ts';
+import { openAuxiliaryModelCall } from '../../store/model-calls.ts';
+import type { Orm } from '../../store/store.ts';
 
 /**
  * The one-click asset metadata extraction: an auxiliary ("tool") model looks at

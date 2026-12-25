@@ -2,7 +2,7 @@
  * Fixtures shared by the `test/playground/image*.test.ts` suites.
  *
  * The acceptance chain runs through the real assembly the composition root
- * uses — `createImageService`, `createImageBridge`, `loadPlugins(BUILTIN_PLUGINS)`,
+ * uses — `createImageService`, `createImageBridge`, `imageGenerationService`,
  * `createHostTooling`, `createCoreRuntime`, `PlaygroundStore`, `PlaygroundIngress`,
  * `PlaygroundAssetStore` and the real system-skill tree. Only the image
  * provider's HTTP transport is a fake, and no Telegram transport exists at
@@ -21,7 +21,7 @@ import sharp from 'sharp';
 import { afterEach, expect } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { createHostTooling, imageDeliveryResolver } from '../../src/adapters/local-monolith/host-tooling.ts';
+import { createHostTooling } from '../../src/adapters/local-monolith/host-tooling.ts';
 import { createPlaygroundHost } from '../../src/adapters/local-monolith/playground/index.ts';
 import { resolveConversation } from '../../src/adapters/local-monolith/runtime/support.ts';
 import {
@@ -34,8 +34,6 @@ import { ContextBuilder } from '../../src/context/builder/index.ts';
 import { MemoBlobStore } from '../../src/context/memo-pad/blobs.ts';
 import { MemoPadStore } from '../../src/context/memo-pad/store.ts';
 import { ContextRefStore } from '../../src/context/refs.ts';
-import { createImageBridge } from '../../src/image/bridge/index.ts';
-import { createImageService } from '../../src/image/service.ts';
 import { PlaygroundIngress } from '../../src/ingress/playground.ts';
 import { createCoreRuntime } from '../../src/orchestration/runtime.ts';
 import { KeyedSemaphore } from '../../src/platform/concurrency.ts';
@@ -43,11 +41,15 @@ import { type InvocationContext, noMemoReads, unavailableCapabilities } from '..
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import type { SystemSkill } from '../../src/platform/system-resources.ts';
-import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';
-import { loadPlugins } from '../../src/plugins/plugin.ts';
+import { imageGenerationService } from '../../src/plugins/image/background.ts';
+import { createImageBridge } from '../../src/plugins/image/bridge/index.ts';
+import type { SubmitParams } from '../../src/plugins/image/bridge/submission.ts';
+import { createImageService } from '../../src/plugins/image/service.ts';
+import { pluginTasks } from '../../src/plugins/services.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { PlaygroundStore } from '../../src/store/playground/index.ts';
 import { imageGenerations, longTasks, messageRevisions, messages, taskReceipts } from '../../src/store/schema/index.ts';
+import { noToolImages, startImagePlugins } from '../fixtures/image-plugin.ts';
 import {
   afterThisTest,
   fauxRegistry,
@@ -138,8 +140,6 @@ export interface FixtureOptions {
   readonly beforeProvider?: () => Promise<void> | undefined;
   /** Overrides the agent concurrency so a test can fill the only slot. */
   readonly maxConcurrency?: number;
-  /** Runs while an input image is prepared, before its asset exists. */
-  readonly beforeInputImage?: () => Promise<void> | void;
   /** The picture the fake provider returns; a small PNG when absent. */
   readonly providerImage?: () => Promise<Buffer>;
 }
@@ -177,24 +177,15 @@ export async function playgroundImageFixture(options: FixtureOptions = {}) {
       cleanups.push(() => service.stop());
     },
   );
-  service.publishConfig(await service.prepareConfig(loaded.config, new SecretStore(keychainPath(configPath))));
+  const secrets = new SecretStore(keychainPath(configPath));
+  service.publishConfig(await service.prepareConfig(loaded.config, secrets));
   // A room-only runtime: its task service serves the same host set.
   const tasks = new LongTaskService(store.orm, undefined, ['playground']);
   const bridge = createImageBridge({
     service,
-    store,
-    tasks,
-    prepareInputImage: async () => {
-      await options.beforeInputImage?.();
-      const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: { r: 3, g: 3, b: 3 } } })
-        .png()
-        .toBuffer();
-      return { base64: png.toString('base64'), mime: 'image/png' };
-    },
-    prepareToolImage: async () => {
-      throw new Error('unexpected tool image preparation');
-    },
-    authorizeToolImages: () => true,
+    orm: store.orm,
+    tasks: pluginTasks(tasks, 'image'),
+    toolImages: noToolImages,
   });
   afterThisTest(
     () => bridge.stop(),
@@ -207,7 +198,11 @@ export async function playgroundImageFixture(options: FixtureOptions = {}) {
     orm: store.orm,
     root: join(loaded.config.data_dir, 'images', 'playground'),
   });
-  const plugins = loadPlugins(BUILTIN_PLUGINS, { image: bridge });
+  const plugins = await startImagePlugins(imageGenerationService({ service, bridge, secrets }), {
+    store,
+    configStore,
+    tasks,
+  });
   const resources = await FileSystemResources.load(BUNDLED_SYSTEM_RESOURCES_DIR, plugins.skillDirectories);
   const media = new MediaService({
     store,
@@ -225,7 +220,6 @@ export async function playgroundImageFixture(options: FixtureOptions = {}) {
     memoPad: new MemoPadStore(store.orm),
     memoBlobs: new MemoBlobStore({ orm: store.orm, root: join(loaded.config.data_dir, 'images', 'memo-blobs') }),
     tasks,
-    imageBridge: bridge,
   });
   const playground = new PlaygroundStore(store.orm);
   const room = playground.createRoom({ title: 'Room', members: [{ name: 'Ada', role: 'admin' }] });
@@ -247,7 +241,9 @@ export async function playgroundImageFixture(options: FixtureOptions = {}) {
     capabilityTools: tooling.capabilityTools,
     additionalTools: tooling.additionalTools,
     skillVisibility: tooling.skillVisible,
-    imageGeneration: imageDeliveryResolver(bridge),
+    imageGeneration: {
+      resolve: (generationId, conversationId) => plugins.services.pictures(generationId, conversationId),
+    },
     tasks,
   });
   return {
@@ -395,13 +391,16 @@ export async function pendingReceiptInvocation(f: Fixture): Promise<bigint> {
   return invocationId;
 }
 
-/** Submits one generation for the room conversation at a fixed invocation id. */
-export function submitGeneration(f: Fixture, invocationId: bigint | null, toolCallId: string) {
-  return f.bridge.submit({
+/** One submission from the room conversation, with nothing chosen but what the test names. */
+export function roomSubmission(
+  f: Fixture,
+  invocationId: bigint | null,
+  params: Pick<SubmitParams, 'toolCallId' | 'authoredPrompt'> & Partial<SubmitParams>,
+): SubmitParams {
+  return {
     conversationId: f.room.conversationId,
-    invocationId,
-    toolCallId,
-    authoredPrompt: `picture ${toolCallId}`,
+    chatId: f.room.chatId,
+    tasks: f.tasks.taskScope('image', f.room.conversationId, invocationId),
     modelId: undefined,
     aspectRatio: undefined,
     resolution: undefined,
@@ -410,7 +409,13 @@ export function submitGeneration(f: Fixture, invocationId: bigint | null, toolCa
     inputImages: [],
     libraryAssetIds: [],
     extendedData: undefined,
-  });
+    ...params,
+  };
+}
+
+/** Submits one generation for the room conversation at a fixed invocation id. */
+export function submitGeneration(f: Fixture, invocationId: bigint | null, toolCallId: string) {
+  return f.bridge.submit(roomSubmission(f, invocationId, { toolCallId, authoredPrompt: `picture ${toolCallId}` }));
 }
 
 /** Runs one released input through the model: submit a generation, then stop. */

@@ -117,16 +117,16 @@ test('all image model pages survive the execute byte budget, including long esca
 test('direct catalog calls audit invalid input and cancellation without reading models', async () => {
   const fixtureRef = await fixture();
   let reads = 0;
-  const tool = createListImageModelsTool({
-    ...fakeScope({
-      ...fixtureRef.pluginBridge,
+  const tool = createListImageModelsTool(
+    fakeScope({ tasks: fixtureRef.tasks, audit: createToolAudit(fixtureRef.store, 7n) }),
+    {
+      ...fixtureRef.bridge,
       modelList: () => {
         reads += 1;
         return fixtureRef.bridge.modelList();
       },
-    }),
-    audit: createToolAudit(fixtureRef.store, 7n),
-  });
+    },
+  );
   await expect(tool.execute('bad-direct', { offset: -1 })).rejects.toThrow(/input is invalid/);
   await expect(tool.execute('abort-direct', {}, AbortSignal.abort())).rejects.toThrow();
   expect(reads).toBe(0);

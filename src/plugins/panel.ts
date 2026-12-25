@@ -58,7 +58,9 @@ export interface PanelRoutes {
   readonly root: string;
   /**
    * Built once per panel. It answers even while the plugin contributes nothing
-   * to invocations, because its settings page is where it is turned on.
+   * to invocations, because its settings page is where it is turned on. A
+   * plugin whose service was running when the panel was built can answer from
+   * there instead (`PluginService.panel`).
    */
   readonly create: (host: PanelHost) => PanelHandler;
 }
@@ -72,7 +74,7 @@ const SERVICE_ROOT = 'plugins';
 /** Validates the claimed roots and joins every plugin's paths into one handler. */
 export function createPluginPanel(
   plugins: readonly AgentPlugin[],
-  services: Pick<PluginServices, 'handleRequest'>,
+  services: Pick<PluginServices, 'handleRequest' | 'panel'>,
   extensions: ReadExtensions,
 ): PluginPanel {
   const owners = new Map<string, string>();
@@ -91,11 +93,13 @@ export function createPluginPanel(
   }
   return (environment) => {
     const handlers = new Map(
-      plugins.flatMap(({ id, panel }) =>
-        panel === undefined
-          ? []
-          : [[panel.root, panel.create({ ...environment, tasks: pluginTasks(environment.tasks, id), extensions })]],
-      ),
+      plugins.flatMap(({ id, panel }) => {
+        if (panel === undefined) {
+          return [];
+        }
+        const create = services.panel(id) ?? panel.create;
+        return [[panel.root, create({ ...environment, tasks: pluginTasks(environment.tasks, id), extensions })]];
+      }),
     );
     return async (call) => {
       const [root = '', pluginId, ...path] = call.segments;

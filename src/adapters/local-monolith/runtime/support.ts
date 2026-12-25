@@ -5,8 +5,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { McpManager } from '../../../capabilities/mcp/index.ts';
 import type { SleepingService } from '../../../context/group-memory/sleeping.ts';
-import type { ImageBridge } from '../../../image/bridge/index.ts';
-import type { ImageService } from '../../../image/service.ts';
 import type { AdminServer } from '../../../ingress/admin/index.ts';
 import type { BucketScheduler } from '../../../orchestration/scheduler/index.ts';
 import { hostExecutionProfile, policyScopeChatId } from '../../../platform/host-profile.ts';
@@ -50,8 +48,6 @@ export interface ServeState {
   lock?: ServeLock | undefined;
   stopWatcher?: (() => void) | undefined;
   store?: SqliteStore | undefined;
-  imageService?: ImageService | undefined;
-  imageBridge?: ImageBridge | undefined;
   telegramConnection?: TelegramConnectionManager | undefined;
   discordConnection?: DiscordConnectionManager | undefined;
   scheduler?: BucketScheduler | undefined;

@@ -9,8 +9,8 @@ import {
 } from '@surowan/image-service';
 import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
-import { readBoundedText } from './provider-models.ts';
-import { versionUserAgent } from './version.ts';
+import { readBoundedText } from '../../../platform/provider-models.ts';
+import { versionUserAgent } from '../../../platform/version.ts';
 
 const CATALOG_URL = 'https://openrouter.ai/api/v1/images/models';
 const ModelId = Type.String({ pattern: '^[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*$', maxLength: 200 });

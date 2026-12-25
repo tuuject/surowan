@@ -4,8 +4,10 @@
  * the couplings that predate that goal and reject every new one.
  */
 import { describe, expect, test } from 'vitest';
+import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';
 import {
   featureImports,
+  pluginIdBranches,
   pluginImports,
   pluginListImporters,
   pluginNamesInCore,
@@ -26,10 +28,15 @@ const SCHEMA_ALLOWED = [
   'src/plugins/dictionary/admin.ts',
   'src/plugins/dictionary/index.ts',
   'src/plugins/dictionary/store.ts',
+  'src/plugins/image/conversations.ts',
+  'src/plugins/image/service.ts',
 ];
 
-/** Plugins the core still refers to by id: the image receipts. */
-const NAMED_IN_CORE: ReadonlySet<string> = new Set(['image']);
+/** Bundled plugins whose service works on what the core declares for them (`PluginHost.core`). */
+const CORE_DATA_ALLOWED = ['image'];
+
+/** Ids that are ordinary words too: a literal proves nothing, only branching on the id does. */
+const EVERYDAY_WORDS: ReadonlySet<string> = new Set(['image']);
 
 /** Declarations stay in the core, and this configuration section is spelled like the plugin's id. */
 const NAMED_BY_A_DECLARATION = ['src/platform/config/diff-merge.ts names dictionary'];
@@ -53,7 +60,13 @@ describe('backend plugins', () => {
   });
 
   test('the core never branches on the id of a new plugin', () => {
-    expect(pluginNamesInCore(tree, NAMED_IN_CORE)).toEqual(NAMED_BY_A_DECLARATION);
+    expect(pluginNamesInCore(tree, EVERYDAY_WORDS)).toEqual(NAMED_BY_A_DECLARATION);
+    expect(pluginIdBranches(tree)).toEqual([]);
+  });
+
+  test('no other plugin is handed the core data', () => {
+    const granted = BUILTIN_PLUGINS.filter(({ coreData }) => coreData === true).map(({ id }) => id);
+    expect(granted, 'a new plugin gets by with PluginHost').toEqual(CORE_DATA_ALLOWED);
   });
 });
 
@@ -74,6 +87,7 @@ test('the rules catch a module that is wired into the core', () => {
     ['src/orchestration/scheduler/loop.ts', "import { s } from '../../plugins/work/session.ts';"],
     ['src/context/builder/render.ts', "if (completion.pluginId === 'work') {}"],
     ['src/store/store.ts', "import { BUILTIN_PLUGINS } from '../plugins/builtin.ts';"],
+    ['src/store/receipts.ts', "const mine = eq(longTasks.pluginId, 'everyday');"],
     ['apps/admin-next/src/routes/work.tsx', "import { WorkPage } from '@/features/work/page.tsx';"],
     ['apps/admin-next/src/nav.ts', "import { icon } from './features/work/icon.ts';"],
     ['apps/admin-next/src/features/work/page.tsx', "import { api } from './api.ts';"],
@@ -88,6 +102,7 @@ test('the rules catch a module that is wired into the core', () => {
   expect(pluginListImporters(tree)).toEqual(['src/store/store.ts']);
   expect(pluginSchemaAccess(tree)).toEqual(['src/plugins/work/session.ts']);
   expect(pluginNamesInCore(tree, new Set())).toEqual(['src/context/builder/render.ts names work']);
+  expect(pluginIdBranches(tree)).toEqual(['src/context/builder/render.ts', 'src/store/receipts.ts']);
   expect(featureImports(tree)).toEqual([
     'apps/admin-next/src/stores/ui.ts -> work',
     'apps/admin-next/src/features/other/page.tsx -> work',

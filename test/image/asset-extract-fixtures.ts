@@ -7,14 +7,17 @@ import sharp from 'sharp';
 import { afterEach, beforeEach, expect } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { createImageBridge, type ImageBridge } from '../../src/image/bridge/index.ts';
-import { createImageService, type ImageService } from '../../src/image/service.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
+import { imageGenerationService } from '../../src/plugins/image/background.ts';
+import { createImageBridge, type ImageBridge } from '../../src/plugins/image/bridge/index.ts';
+import { createImageService, type ImageService } from '../../src/plugins/image/service.ts';
+import { pluginTasks } from '../../src/plugins/services.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import type { BusinessStore } from '../../src/store/store.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { noToolImages, startImagePlugins } from '../fixtures/image-plugin.ts';
 import { testConfigJsonc, testConfigStore, writeTestConfig, writeTestKeychain } from '../helpers.ts';
 
 // Shared by the `asset-extract*.test.ts` files: the real AdminServer over a real store, with Faux
@@ -164,16 +167,20 @@ export async function fixture(options: FixtureOptions): Promise<ExtractFixture> 
   const secrets = new SecretStore(keychainPath(configPath));
   // The full admin image surface: extraction plus the asset updates the panel
   // saves its suggestions through.
+  const tasks = new LongTaskService(store.orm, () => undefined);
   const bridge = createImageBridge({
     service,
-    store,
-    tasks: new LongTaskService(store.orm, () => undefined),
-    prepareInputImage: async () => ({ base64: '', mime: 'image/png' }),
-    prepareToolImage: async () => ({ base64: '', mime: 'image/png' }),
-    authorizeToolImages: () => true,
+    orm: store.orm,
+    tasks: pluginTasks(tasks, 'image'),
+    toolImages: noToolImages,
   });
   cleanup.push(() => bridge.stop());
-  const server = new AdminServer({ store, configStore, secrets, imageService: service, imageBridge: bridge });
+  const plugins = await startImagePlugins(imageGenerationService({ service, bridge, secrets }), {
+    store,
+    configStore,
+    tasks,
+  });
+  const server = new AdminServer({ store, configStore, secrets, pluginPanel: plugins.panel });
   await createAdminAccount(store.orm, { username: 'ops', password: PASSWORD });
   const setup = await server.handle(
     new Request('http://admin.test/api/auth/login', {

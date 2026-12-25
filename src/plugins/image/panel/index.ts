@@ -9,45 +9,43 @@ import {
   sameSecretRef,
   secretSourceOf,
 } from '../../../admin-api/secret-input.ts';
-import type { ImageBridge } from '../../../image/bridge/index.ts';
-import type { ImageService } from '../../../image/service.ts';
 import type { SecretRef } from '../../../platform/config/index.ts';
-import type { ConfigController, ConfigEdit, KeychainReplacement, SecretWrite } from '../../../platform/config/write.ts';
-import {
-  listOpenRouterImageEndpoints,
-  listOpenRouterImageModels,
-  validImageModelId,
-} from '../../../platform/image-models.ts';
-import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
-import type { SecretStore } from '../../../platform/secrets.ts';
+import type { ConfigEdit, KeychainReplacement, SecretWrite } from '../../../platform/config/write.ts';
 import { UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
-import type { BusinessStore } from '../../../store/store.ts';
-import type { createImageAdminHandler, ImageAdminResponse } from '../image.ts';
-import { createImageExtractHandler } from './image-extract.ts';
-
-export type ImageAdminHandler = ReturnType<typeof createImageAdminHandler>;
+import type { PanelHost, PanelRoutes } from '../../panel.ts';
+import type { ImageBridge } from '../bridge/index.ts';
+import type { ImageService } from '../service.ts';
+import { createImageExtractHandler } from './extract.ts';
+import { createImageAdminHandler, type ImageAdminResponse } from './handler.ts';
+import { listOpenRouterImageEndpoints, listOpenRouterImageModels, validImageModelId } from './model-discovery.ts';
 
 function previewCacheHeaders(etag: string): Record<string, string> {
   return { 'cache-control': 'private, no-cache', vary: 'Cookie, Authorization', etag };
 }
 
-export interface ImageAdminRoutesDeps {
-  /** The generation surface; absent when the host runs without image services. */
-  readonly image: ImageAdminHandler | undefined;
-  readonly bridge: ImageBridge | undefined;
-  /** The image core owner; the extraction preview reads the asset bytes from it. */
-  readonly service: ImageService | undefined;
-  /** The live model registry and configuration; the extraction resolves its model here. */
-  readonly configStore: RuntimeConfigurationStore | undefined;
-  /** Host store; the extraction audits its model call through `model_calls`. */
-  readonly store: BusinessStore | undefined;
-  readonly configReloader: ConfigController | undefined;
-  readonly secrets: SecretStore | undefined;
+/** The live halves behind the panel; absent in a process whose image service does not run. */
+export interface RunningImageGeneration {
+  readonly service: ImageService;
+  readonly bridge: ImageBridge;
 }
 
-/** `/api/image*` — generation, discovery and the image section of the config file. */
-export function createImageAdminRoutes(deps: ImageAdminRoutesDeps) {
-  const { image, bridge, service, configStore, store, configReloader, secrets } = deps;
+/**
+ * `/api/image*` — generation, discovery and the image section of the config
+ * file. Without a running service only the section and the model discovery
+ * answer; everything else is unavailable.
+ */
+export function imagePanel(running?: RunningImageGeneration): PanelRoutes['create'] {
+  return (host) => createImageRoutes(host, running);
+}
+
+function createImageRoutes(
+  { orm, configStore, configReloader, secrets }: PanelHost,
+  running: RunningImageGeneration | undefined,
+): ReturnType<PanelRoutes['create']> {
+  const image =
+    running === undefined
+      ? undefined
+      : createImageAdminHandler({ ...running, timezone: () => configStore.current().config.timezone });
 
   const imageConfigView = async (withSources: boolean): Promise<Response> => {
     const reloader = configReloader;
@@ -248,7 +246,7 @@ export function createImageAdminRoutes(deps: ImageAdminRoutesDeps) {
         : result.message;
       return { kind: 'json', status: CONFIG_WRITE_STATUS[result.code] ?? 409, body: { error: result.code, message } };
     }
-    const bridgeEnabled = bridge?.enabled() ?? false;
+    const bridgeEnabled = running?.bridge.enabled() ?? false;
     return {
       kind: 'json',
       status: 200,
@@ -259,79 +257,68 @@ export function createImageAdminRoutes(deps: ImageAdminRoutesDeps) {
     };
   };
 
-  return {
-    async handle(
-      request: Request,
-      url: URL,
-      segments: readonly string[],
-      username: string,
-      caller: CallerClass,
-    ): Promise<Response | undefined> {
-      if (segments[0] !== 'image') {
-        return undefined;
+  return async ({ request, url, segments, actor, caller }) => {
+    const route = segments.join('/');
+    if (route === 'image/config' && request.method === 'GET') {
+      return await imageConfigView(caller === 'session');
+    }
+    if (request.method === 'GET' && (route === 'image/models' || route === 'image/models/endpoints')) {
+      const model = url.searchParams.get('model');
+      if (route === 'image/models/endpoints' && !validImageModelId(model)) {
+        return json({ error: 'invalid_model', message: '图片模型 ID 不合法' }, 400);
       }
-      const route = segments.join('/');
-      if (route === 'image/config' && request.method === 'GET') {
-        return await imageConfigView(caller === 'session');
+      try {
+        return json(
+          route === 'image/models'
+            ? { models: await listOpenRouterImageModels() }
+            : { endpoints: await listOpenRouterImageEndpoints(model as string) },
+        );
+      } catch (error) {
+        return json({ error: 'image_discovery_failed', message: redact(secrets, error) }, UPSTREAM_FAILURE_STATUS);
       }
-      if (request.method === 'GET' && (route === 'image/models' || route === 'image/models/endpoints')) {
-        const model = url.searchParams.get('model');
-        if (route === 'image/models/endpoints' && !validImageModelId(model)) {
-          return json({ error: 'invalid_model', message: '图片模型 ID 不合法' }, 400);
-        }
-        try {
-          return json(
-            route === 'image/models'
-              ? { models: await listOpenRouterImageModels() }
-              : { endpoints: await listOpenRouterImageEndpoints(model as string) },
-          );
-        } catch (error) {
-          return json({ error: 'image_discovery_failed', message: redact(secrets, error) }, UPSTREAM_FAILURE_STATUS);
-        }
-      }
-      if (route === 'image/config' && request.method === 'PUT' && requiredRevision(request) === null) {
-        return revisionRequired();
-      }
-      // The two-step metadata extraction preview: paid, read-only, never persisted.
-      if (
-        request.method === 'POST' &&
-        segments[1] === 'images' &&
-        segments[3] === 'extract' &&
-        segments[2] !== undefined
-      ) {
-        if (service === undefined || configStore === undefined || store === undefined || secrets === undefined) {
-          return json({ error: 'image_unavailable', message: 'Image generation is not wired' }, 503);
-        }
-        const extract = createImageExtractHandler({ service, configStore, orm: store.orm, secrets });
-        return await extract(request, segments[2]);
-      }
-      if (image === undefined) {
+    }
+    if (route === 'image/config' && request.method === 'PUT' && requiredRevision(request) === null) {
+      return revisionRequired();
+    }
+    // The two-step metadata extraction preview: paid, read-only, never persisted.
+    if (
+      request.method === 'POST' &&
+      segments[1] === 'images' &&
+      segments[3] === 'extract' &&
+      segments[2] !== undefined
+    ) {
+      if (running === undefined || secrets === undefined) {
         return json({ error: 'image_unavailable', message: 'Image generation is not wired' }, 503);
       }
-      const response = await image(
-        request,
-        segments,
-        url,
-        { username },
-        (maxBytes) => readJsonObject(request, maxBytes),
-        async (body) => await applyImageConfig(body, requiredRevision(request) ?? '', caller),
-      );
-      if (response.kind === 'not-modified') {
-        return new Response(null, { status: response.status, headers: previewCacheHeaders(response.etag) });
-      }
-      if (response.kind === 'content') {
-        return new Response(new Uint8Array(response.bytes), {
-          status: response.status,
-          headers: {
-            'content-type': response.mime,
-            ...(response.etag === undefined
-              ? { 'cache-control': 'private, no-store' }
-              : previewCacheHeaders(response.etag)),
-          },
-        });
-      }
-      return json(response.body, response.status);
-    },
+      const extract = createImageExtractHandler({ service: running.service, configStore, orm, secrets });
+      return await extract(request, segments[2]);
+    }
+    if (image === undefined) {
+      return json({ error: 'image_unavailable', message: 'Image generation is not wired' }, 503);
+    }
+    const response = await image(
+      request,
+      segments,
+      url,
+      { username: actor },
+      (maxBytes) => readJsonObject(request, maxBytes),
+      async (body) => await applyImageConfig(body, requiredRevision(request) ?? '', caller),
+    );
+    if (response.kind === 'not-modified') {
+      return new Response(null, { status: response.status, headers: previewCacheHeaders(response.etag) });
+    }
+    if (response.kind === 'content') {
+      return new Response(new Uint8Array(response.bytes), {
+        status: response.status,
+        headers: {
+          'content-type': response.mime,
+          ...(response.etag === undefined
+            ? { 'cache-control': 'private, no-store' }
+            : previewCacheHeaders(response.etag)),
+        },
+      });
+    }
+    return json(response.body, response.status);
   };
 }
 

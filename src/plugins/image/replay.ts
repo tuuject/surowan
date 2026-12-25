@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { listSchema, modelDefinitionSchema, type PublicModel, toAgentPromptSummary } from '@surowan/image-service';
+import {
+  type AgentAssetSummary,
+  type AgentPromptAsset,
+  listSchema,
+  modelDefinitionSchema,
+  type PublicModel,
+  toAgentPromptSummary,
+} from '@surowan/image-service';
 import type { RawConfig } from '../../platform/config/index.ts';
 import { type SimulatedResult, type SimulateTools, simulated } from '../replay.ts';
 import {
@@ -15,15 +22,31 @@ import {
 const SIMULATED_MODEL_ID = 'replay';
 const DEFAULT_OUTPUT_COUNT = 1;
 
+/** The agent-visible libraries in full, as they stand at the moment of the call. */
+export interface ImageLibraries {
+  readonly agentAssetLibrary: () => readonly AgentAssetSummary[];
+  /** Includes the prompt texts, which a search matches but only previews. */
+  readonly agentPromptLibrary: () => readonly AgentPromptAsset[];
+}
+
 /**
  * The image tools without a bridge or a provider: a generation is only
  * acknowledged, and both searches page the libraries as they stood when the
- * replay started.
+ * replay started. Without `libraries` the searches find nothing.
  */
-export const simulateImageTools: SimulateTools = ({ config, tools, imageLibraries }) => {
-  const models = publicImageModels(config);
-  const images = tools.has('search_image_assets') ? (imageLibraries?.agentAssetLibrary() ?? []) : [];
-  const prompts = tools.has('search_prompt_assets') ? (imageLibraries?.agentPromptLibrary() ?? []) : [];
+export function simulateImageTools(libraries?: ImageLibraries): SimulateTools {
+  return ({ config, tools }) => {
+    const images = tools.has('search_image_assets') ? (libraries?.agentAssetLibrary() ?? []) : [];
+    const prompts = tools.has('search_prompt_assets') ? (libraries?.agentPromptLibrary() ?? []) : [];
+    return simulatedTools(publicImageModels(config), images, prompts);
+  };
+}
+
+function simulatedTools(
+  models: readonly PublicModel[],
+  images: readonly AgentAssetSummary[],
+  prompts: readonly AgentPromptAsset[],
+): ReturnType<SimulateTools> {
   return {
     image_generate: simulated(ImageGenerateInputSchema, (input) => {
       const generationId = randomUUID();
@@ -59,7 +82,7 @@ export const simulateImageTools: SimulateTools = ({ config, tools, imageLibrarie
       return asResult(agentAssetPage(pageOf(found, toAgentPromptSummary), offset, PROMPT_ASSET_OVERSIZED));
     }),
   };
-};
+}
 
 function asResult(page: object): SimulatedResult {
   return { text: JSON.stringify(page), details: page };

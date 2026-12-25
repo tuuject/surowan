@@ -4,10 +4,10 @@
  *
  * One environment assembles every tool an invocation may reach: the primitives
  * live in the runtime, everything else arrives through these factories. The
- * host profile decides what exists per host, the plugins decide what their
- * hosts mount, and the bridge decides per conversation whether an opt-in
- * capability (image generation) is on. Keeping that decision in one place is
- * what makes "the Playground never inherits Telegram-only tools" checkable.
+ * host profile decides what exists per host, and the plugins decide what their
+ * hosts mount and which conversations get it. Keeping that decision in one
+ * place is what makes "the Playground never inherits Telegram-only tools"
+ * checkable.
  */
 import { createDocumentTools } from '../../capabilities/document-tools.ts';
 import { capability, type ExecutableCapability } from '../../capabilities/execute-tool.ts';
@@ -23,9 +23,7 @@ import {
   createSaveMemoImageTool,
   type MemoToolEnvironment,
 } from '../../context/memo-pad/tools/index.ts';
-import type { ImageBridge } from '../../image/bridge/index.ts';
 import type {
-  AgentRuntimeOptions,
   CapabilityToolFactory,
   McpSkillSourceFactory,
   ToolFactory,
@@ -59,8 +57,6 @@ export interface HostToolingOptions {
   readonly tasks: LongTaskService;
   /** Absent when this process ships no documentation spaces at all. */
   readonly docSpaces?: DocSpaces;
-  /** Absent when the process runs without image generation. */
-  readonly imageBridge?: ImageBridge;
   /** Resolves capability credentials (web search) at call time. */
   readonly secrets?: SecretStore;
   /** Stores pictures a plugin capability obtained (web_fetch images); absent without a local asset store. */
@@ -90,7 +86,6 @@ export function createHostTooling(options: HostToolingOptions): HostTooling {
     mcp,
     tasks,
     docSpaces,
-    imageBridge,
     secrets,
     toolImageStore,
   } = options;
@@ -102,12 +97,10 @@ export function createHostTooling(options: HostToolingOptions): HostTooling {
     if (hosts !== undefined && !hosts.includes(target.hostKind)) {
       return false;
     }
-    // A plugin whose availability depends on configuration hides its skills in
-    // the same breath as its capabilities; the index is what the model reads.
-    if (!plugins.skillAvailable(skill.name, configStore.current().config)) {
-      return false;
-    }
-    return skill.name !== 'image-generation' || (imageBridge?.enabledFor(target.conversationId) ?? false);
+    // A plugin whose availability depends on configuration or on the
+    // conversation hides its skills in the same breath as its capabilities; the
+    // index is what the model reads.
+    return plugins.skillAvailable(skill.name, configStore.current().config, target.conversationId);
   };
   const capabilityTools: CapabilityToolFactory = (context, deadline, capabilities, live) => {
     const profile = hostExecutionProfile(context.hostKind);
@@ -187,34 +180,4 @@ export function createHostTooling(options: HostToolingOptions): HostTooling {
       ? undefined
       : mcp.createSkillSource(context, config);
   return { capabilityTools, additionalTools, mcpSkills, skillVisible };
-}
-
-/**
- * The send pipeline's view of generated pictures: authorized by the
- * generation's owning conversation, read from the archive with their real
- * media type. Hosts that store the bytes themselves need the type; a wire host
- * re-derives it from the payload.
- */
-export function imageDeliveryResolver(bridge: ImageBridge): NonNullable<AgentRuntimeOptions['imageGeneration']> {
-  return {
-    resolve: (generationId, conversationId) => {
-      const outputs = bridge.sendableOutputs(generationId, conversationId);
-      if (outputs === undefined) {
-        return undefined;
-      }
-      // Authorization and the recorded facts only: the files are read when a send needs them.
-      return outputs.map((output) => {
-        const info = bridge.assetInfo(output.asset_id);
-        return {
-          assetId: output.asset_id,
-          fileName: output.file_name,
-          mime: info.mime,
-          width: info.width,
-          height: info.height,
-          byteSize: info.bytes,
-          read: () => bridge.assetBytes(output.asset_id),
-        };
-      });
-    },
-  };
 }

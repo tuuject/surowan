@@ -13,9 +13,11 @@ import {
   enableRoomImage,
   generationRows,
   playgroundImageFixture,
+  providerPng,
   publishThroughReceipt,
   releaseRoomInput,
   roomMessages,
+  roomSubmission,
   settledTask,
   submitGeneration,
   submitThroughRun,
@@ -99,25 +101,20 @@ describe('playground image generation', () => {
   });
 
   test('closing the switch while inputs are prepared refuses the submission', async () => {
-    let close = (): void => {};
-    const f = await playgroundImageFixture({ beforeInputImage: () => close() });
+    const f = await playgroundImageFixture();
     enableRoomImage(f, true);
-    close = () => enableRoomImage(f, false);
+    const read = async () => {
+      enableRoomImage(f, false);
+      return { base64: (await providerPng()).toString('base64'), mime: 'image/png' };
+    };
     await expect(
-      f.bridge.submit({
-        conversationId: f.room.conversationId,
-        invocationId: null,
-        toolCallId: 'call-closing',
-        authoredPrompt: 'picture with an input',
-        modelId: undefined,
-        aspectRatio: undefined,
-        resolution: undefined,
-        outputSize: undefined,
-        outputCount: undefined,
-        inputImages: [{ kind: 'media', mediaId: 1n }],
-        libraryAssetIds: [],
-        extendedData: undefined,
-      }),
+      f.bridge.submit(
+        roomSubmission(f, null, {
+          toolCallId: 'call-closing',
+          authoredPrompt: 'picture with an input',
+          inputImages: [{ kind: 'media', mediaId: 1n, read }],
+        }),
+      ),
     ).rejects.toThrow('image generation is disabled');
     expect(generationRows(f)).toEqual([]);
     expect(taskRows(f)).toEqual([]);

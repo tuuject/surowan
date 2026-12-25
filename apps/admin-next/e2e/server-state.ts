@@ -9,9 +9,9 @@
 import type { ServerType } from '@hono/node-server';
 import type { SqliteStore } from '../../../src/adapters/local-monolith/database.ts';
 import type { McpManager } from '../../../src/capabilities/mcp/index.ts';
-import type { ImageService } from '../../../src/image/service.ts';
 import type { AdminServer } from '../../../src/ingress/admin/index.ts';
 import type { ImConnectionRegistry } from '../../../src/platform/im-connection.ts';
+import type { LoadedPlugins } from '../../../src/plugins/plugin.ts';
 
 export const state: {
   store: SqliteStore | null;
@@ -24,8 +24,8 @@ export const state: {
   connections: ImConnectionRegistry | null;
   /** The outbound MCP manager; stopped before the store closes on shutdown. */
   mcpManager: McpManager | null;
-  /** The image core, present only for the docs suite; its worker stops on shutdown. */
-  imageService: ImageService | null;
+  /** The plugins whose services run, only for the docs suite; their workers stop on shutdown. */
+  plugins: LoadedPlugins | null;
   /** Temp directory holding the config, key jar and SQLite file; removed on shutdown. */
   directory: string;
   shuttingDown: boolean;
@@ -38,7 +38,7 @@ export const state: {
   admin: null,
   connections: null,
   mcpManager: null,
-  imageService: null,
+  plugins: null,
   directory: '',
   shuttingDown: false,
   failNextConfigApply: false,

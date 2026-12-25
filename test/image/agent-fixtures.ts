@@ -8,16 +8,17 @@ import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { createExecuteTool } from '../../src/capabilities/execute-tool.ts';
-import { createToolImageResolver, readToolImageAsBase64 } from '../../src/capabilities/media/tool-images.ts';
-import { createImageBridge } from '../../src/image/bridge/index.ts';
-import { AgentToolImageUnavailableError } from '../../src/image/bridge/submission.ts';
-import { createImageService } from '../../src/image/service.ts';
+import { createToolImageResolver } from '../../src/capabilities/media/tool-images.ts';
 import { noMemoReads } from '../../src/platform/invocation-context.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import imagePlugin from '../../src/plugins/image/index.ts';
-import type { ImagePluginBridge, InvocationScope } from '../../src/plugins/plugin.ts';
+import { imageCapabilities, prepareImageConfig } from '../../src/plugins/image/background.ts';
+import { createImageBridge, type ImageToolBridge } from '../../src/plugins/image/bridge/index.ts';
+import type { SubmitParams } from '../../src/plugins/image/bridge/submission.ts';
+import { createImageService } from '../../src/plugins/image/service.ts';
+import type { ServiceInvocationScope } from '../../src/plugins/service.ts';
+import { pluginTasks } from '../../src/plugins/services.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { buckets, chats, conversations, invocations } from '../../src/store/schema/index.ts';
 import { createToolAudit } from '../../src/store/tool-audit.ts';
@@ -59,7 +60,6 @@ export type ImageAgentFixture = {
   store: SqliteStore;
   service: ReturnType<typeof createImageService>;
   bridge: ReturnType<typeof createImageBridge>;
-  pluginBridge: ImagePluginBridge;
   tasks: LongTaskService;
   calls: ProviderCall[];
 };
@@ -136,37 +136,9 @@ export async function fixture(plan: readonly boolean[] = [], hold?: ProviderHold
   const tasks = new LongTaskService(store.orm, () => undefined);
   const bridge = createImageBridge({
     service,
-    store,
-    tasks,
-    prepareInputImage: async () => {
-      const png = await sharp({
-        create: { width: 4, height: 4, channels: 3, background: { r: 9, g: 9, b: 9 } },
-      })
-        .png()
-        .toBuffer();
-      return { base64: png.toString('base64'), mime: 'image/png' };
-    },
-    authorizeToolImages: ({ conversationId, chatId, assetIds }) => {
-      const resolver = createToolImageResolver({
-        orm: store.orm,
-        dataDir: loaded.config.data_dir,
-        conversationId,
-        chatId,
-      });
-      return assetIds.every((assetId) => resolver.authorizeAsset(assetId));
-    },
-    prepareToolImage: async ({ conversationId, chatId, assetId, signal }) => {
-      const resolved = createToolImageResolver({
-        orm: store.orm,
-        dataDir: loaded.config.data_dir,
-        conversationId,
-        chatId,
-      }).resolveAsset(assetId);
-      if (resolved === undefined) {
-        throw new AgentToolImageUnavailableError();
-      }
-      return await readToolImageAsBase64(resolved, signal);
-    },
+    orm: store.orm,
+    tasks: pluginTasks(tasks, 'image'),
+    toolImages: (target) => createToolImageResolver({ orm: store.orm, dataDir: loaded.config.data_dir, ...target }),
   });
   cleanup.push(() => bridge.stop());
   // Task rows reference real conversations; seed chat 100 / conversation 42
@@ -223,26 +195,15 @@ export async function fixture(plan: readonly boolean[] = [], hold?: ProviderHold
     store: loadedForStore,
     modelSwitcher: new AgentModelSwitcher(loadedForStore),
     secrets: new SecretStore(keychainPath(configPath)),
-    imageConfig: {
-      prepare: (candidate) => service.prepareConfig(candidate, new SecretStore(keychainPath(configPath))),
-      publish: (snapshot) => service.publishConfig(snapshot as Parameters<typeof service.publishConfig>[0]),
+    pluginConfig: {
+      prepareConfig: (candidate) => prepareImageConfig(service, candidate, new SecretStore(keychainPath(configPath))),
     },
     validateAgentModel: () => undefined,
     onPublished: () => undefined,
   });
   const applied = await reloader.reloadFromFile();
   expect(applied.ok).toBe(true);
-  const pluginBridge: ImagePluginBridge = {
-    enabled: () => bridge.enabled(),
-    enabledFor: (conversationId) => bridge.enabledFor(conversationId),
-    submit: (params, signal) => bridge.submit(params, signal),
-    modelList: () => bridge.modelList(),
-    agentAssets: (query) => bridge.agentAssets(query),
-    agentAsset: (id) => bridge.agentAsset(id),
-    agentPromptAssets: (query) => bridge.agentPromptAssets(query),
-    isAgentPromptVisible: (id) => bridge.isAgentPromptVisible(id),
-  };
-  return { loaded, store, service, bridge, pluginBridge, tasks, calls };
+  return { loaded, store, service, bridge, tasks, calls };
 }
 
 export function generationIdOf(payload: unknown): string | undefined {
@@ -269,37 +230,61 @@ export async function waitFor<T>(check: () => T | null | undefined, timeoutMs = 
   }
 }
 
-export async function submitFixtureWork(
-  fixtureRef: ImageAgentFixture,
-  options: { conversationId?: bigint; prompt?: string; outputCount?: number } = {},
-): Promise<string> {
-  const result = await fixtureRef.bridge.submit({
-    conversationId: options.conversationId ?? 42n,
-    invocationId: null,
+/** One submission by the seeded invocation, with nothing chosen but what the test names. */
+export function submission(fixtureRef: ImageAgentFixture, params: Partial<SubmitParams> = {}): SubmitParams {
+  const conversationId = params.conversationId ?? 42n;
+  return {
+    conversationId,
+    chatId: 100n,
+    tasks: fixtureRef.tasks.taskScope('image', conversationId, 7n),
     toolCallId: 'call-1',
-    authoredPrompt: options.prompt ?? 'a quiet harbor at dusk',
+    authoredPrompt: 'a quiet harbor at dusk',
     modelId: undefined,
     aspectRatio: undefined,
     resolution: undefined,
     outputSize: undefined,
-    outputCount: options.outputCount,
+    outputCount: undefined,
     inputImages: [],
     libraryAssetIds: [],
     extendedData: undefined,
-  });
-  return result.generationId;
+    ...params,
+  };
 }
 
-export function fakeScope(
-  bridge: ImagePluginBridge,
-  resolveMedia: (ref: string) => bigint | undefined = () => undefined,
-): InvocationScope {
+export async function submitFixtureWork(
+  fixtureRef: ImageAgentFixture,
+  params: Partial<SubmitParams> = {},
+): Promise<string> {
+  return (await fixtureRef.bridge.submit(submission(fixtureRef, params))).generationId;
+}
+
+/** A small picture as the host prepares conversation media for generation input. */
+export async function inputPicture(): Promise<{ readonly base64: string; readonly mime: string }> {
+  const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: { r: 9, g: 9, b: 9 } } })
+    .png()
+    .toBuffer();
+  return { base64: png.toString('base64'), mime: 'image/png' };
+}
+
+export interface FakeScopeOptions {
+  readonly tasks?: LongTaskService;
+  readonly audit?: ServiceInvocationScope['audit'];
+  readonly invocationId?: bigint;
+  readonly resolveMedia?: (ref: string) => bigint | undefined;
+  /** What an authorized `img_` reference reads as; a small picture when absent. */
+  readonly readImage?: NonNullable<ServiceInvocationScope['readImage']>;
+}
+
+/** What one live invocation of the seeded conversation hands the image tools. */
+export function fakeScope(options: FakeScopeOptions = {}): ServiceInvocationScope {
+  const { tasks, invocationId = 7n, resolveMedia = () => undefined } = options;
   return {
-    config: {} as InvocationScope['config'],
     context: {
-      invocationId: 7n,
+      invocationId,
       conversationId: 42n,
-      chatId: 100n,
+      hostKind: 'telegram',
+      language: 'zh-CN',
+      hostChatId: 100n,
       internalChatId: 100n,
       threadId: 0n,
       systemPrompt: '',
@@ -312,14 +297,26 @@ export function fakeScope(
       memoReads: noMemoReads,
     },
     deadline: Date.now() + 60_000,
-    audit: {
+    audit: options.audit ?? {
       start: () => ({ succeed: () => undefined, fail: () => undefined }),
       reject: () => undefined,
     },
-    tasks: new LongTaskService({} as never),
+    tasks: (tasks ?? new LongTaskService({} as never)).taskScope('image', 42n, invocationId),
     resolveMedia,
-    image: bridge,
-  } as unknown as InvocationScope;
+    readImage:
+      options.readImage ?? (async (ref) => (resolveMedia(ref) === undefined ? undefined : await inputPicture())),
+  };
+}
+
+/** The image tools behind the real execute gateway, with a real audit. */
+export function imageGateway(
+  fixtureRef: ImageAgentFixture,
+  options: Omit<FakeScopeOptions, 'tasks' | 'audit'> & { readonly bridge?: ImageToolBridge } = {},
+) {
+  const { bridge = fixtureRef.bridge, ...scopeOptions } = options;
+  const audit = createToolAudit(fixtureRef.store, options.invocationId ?? 7n);
+  const scope = fakeScope({ ...scopeOptions, tasks: fixtureRef.tasks, audit });
+  return createExecuteTool({ audit, capabilities: imageCapabilities(scope, bridge) });
 }
 
 export function modelDirectoryFixture(fixtureRef: ImageAgentFixture) {
@@ -341,8 +338,5 @@ export function modelDirectoryFixture(fixtureRef: ImageAgentFixture) {
   const publish = (next: readonly ModelDefinition[]) =>
     fixtureRef.service.publishConfig(createImageConfigSnapshot({ version: 'directory', models: next, credentials }));
   publish(models);
-  const audit = createToolAudit(fixtureRef.store, 7n);
-  const scope = { ...fakeScope(fixtureRef.pluginBridge), audit };
-  const execute = createExecuteTool({ audit, capabilities: imagePlugin.capabilities?.(scope) ?? [] });
-  return { models, publish, execute };
+  return { models, publish, execute: imageGateway(fixtureRef) };
 }

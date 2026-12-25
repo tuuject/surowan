@@ -2,8 +2,6 @@ import type { ModelThinkingLevel } from '@earendil-works/pi-ai';
 import type { McpServerToolListing } from '../../capabilities/mcp/support.ts';
 import type { MediaDownloader } from '../../capabilities/media/download.ts';
 import type { MemoBlobStore } from '../../context/memo-pad/blobs.ts';
-import type { ImageBridge } from '../../image/bridge/index.ts';
-import type { ImageService } from '../../image/service.ts';
 import type { BucketScheduler } from '../../orchestration/scheduler/index.ts';
 import type { RawConfig } from '../../platform/config/index.ts';
 import type { ConfigController } from '../../platform/config/write.ts';
@@ -57,10 +55,6 @@ export interface AdminServerOptions {
   readonly memoBlobs?: MemoBlobStore;
   /** Registers panel-supplied plaintext secrets before they are written or sent. */
   readonly secrets?: SecretStore;
-  /** Image generation service; absent when the host runs without one. */
-  readonly imageService?: ImageService;
-  /** The image bridge; absent without image generation. */
-  readonly imageBridge?: ImageBridge;
   /** Playground rooms: store, write ingress and local picture store. */
   readonly playground?: PlaygroundAdminDeps;
   /** Starts the graceful shutdown that exits with the restart code. */

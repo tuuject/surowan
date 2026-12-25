@@ -15,10 +15,10 @@ import { eq, sql } from 'drizzle-orm';
 import { describe, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { generationEligibilityForHosts } from '../../src/image/host-eligibility.ts';
-import { createImageService } from '../../src/image/service.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
+import { generationEligibilityForHosts } from '../../src/plugins/image/conversations.ts';
+import { createImageService } from '../../src/plugins/image/service.ts';
 import { chats, conversations, imageGenerationAttempts, imageGenerations } from '../../src/store/schema/index.ts';
 import { afterThisTest, trackTempDirectory } from '../helpers.ts';
 import {
@@ -141,7 +141,7 @@ describe('playground image generation', () => {
       .run();
     store.orm.insert(conversations).values({ id: 43n, chatId: 200n, createdAt: now, updatedAt: now }).run();
 
-    const eligible = generationEligibilityForHosts(store, ['playground'], () => true);
+    const eligible = generationEligibilityForHosts(store.orm, ['playground'], () => true);
     expect(eligible({ id: 'x', actorId: 'agent:42' })).toBe(false);
     expect(eligible({ id: 'x', actorId: 'agent:43' })).toBe(true);
     // An actor that is not one conversation's agent belongs to no host, and a

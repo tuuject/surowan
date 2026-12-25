@@ -349,7 +349,9 @@ function completionReceipt(orm: Orm, completion: CompletionContext, conversation
   let imageDelivery:
     | { delivered_asset_ids: string[]; pending_asset_ids: string[]; unknown_asset_ids: string[] }
     | undefined;
-  if (completion.pluginId === 'image' && imageReceiptValidator.Check(result)) {
+  // Generated pictures are recognised by the receipt's shape, whichever plugin
+  // made them: `send` names them by these ids.
+  if (imageReceiptValidator.Check(result)) {
     const delivery = imageDeliveryState(orm, conversationId, result.generation_id);
     const assets = result.outputs.map((output) => output.asset_id);
     // An earlier success cannot resolve another pending/unknown attempt;

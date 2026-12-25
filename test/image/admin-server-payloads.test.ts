@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { expect, test } from 'vitest';
-import { IMAGE_RESPONSE_TEXT_LIMIT } from '../../src/image/payload-audit.ts';
+import { IMAGE_RESPONSE_TEXT_LIMIT } from '../../src/plugins/image/payload-audit.ts';
 import { imageGenerationAttempts } from '../../src/store/schema/index.ts';
 import { type Fixture, fixture, installAdminServerHooks } from './admin-server-fixtures.ts';
 

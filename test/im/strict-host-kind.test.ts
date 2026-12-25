@@ -21,11 +21,11 @@ import { prepareRowImage } from '../../src/capabilities/media/image-input.ts';
 import { readOriginalFile } from '../../src/capabilities/media/original-file.ts';
 import { ContextBuilder } from '../../src/context/builder/index.ts';
 import { ContextRefStore } from '../../src/context/refs.ts';
-import { generationEligibilityForHosts } from '../../src/image/host-eligibility.ts';
 import { InvocationQueueService } from '../../src/orchestration/invocation-queue/index.ts';
 import { invocationsLeavingModel, withAgentModel } from '../../src/orchestration/model-switch.ts';
 import { identityConversation, parseHostKind } from '../../src/platform/im-host/identity.ts';
 import { previewContext } from '../../src/platform/invocation-context.ts';
+import { generationEligibilityForHosts } from '../../src/plugins/image/conversations.ts';
 import { deliveryBlockReason } from '../../src/store/delivery-target.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { fauxRegistry, testConfigStore } from '../helpers.ts';
@@ -161,7 +161,7 @@ test('an unknown host kind is ineligible work for the image worker but never blo
   const valid = seedTelegramConversation(store);
   const corrupt = seedTelegramConversation(store, { chatId: 2n, conversationId: 300n, telegramChatId: 987654321n });
   corruptHostKind(store, corrupt.chatId);
-  const eligible = generationEligibilityForHosts(store, ['telegram', 'playground'], () => true);
+  const eligible = generationEligibilityForHosts(store.orm, ['telegram', 'playground'], () => true);
   // The worker asks this per generation while loading its queue and while
   // reconciling; one unknown row used to throw through the whole batch.
   expect(eligible({ id: 'gen-bad', actorId: `agent:${corrupt.conversationId.toString()}` })).toBe(false);

@@ -2,22 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { imageSchema } from '@surowan/image-service';
 import { eq } from 'drizzle-orm';
-import sharp from 'sharp';
 import { expect, test } from 'vitest';
-import { createExecuteTool } from '../../src/capabilities/execute-tool.ts';
-import { createImageBridge } from '../../src/image/bridge/index.ts';
-import imagePlugin from '../../src/plugins/image/index.ts';
 import { toolCalls } from '../../src/store/schema/index.ts';
-import { createToolAudit } from '../../src/store/tool-audit.ts';
-import { fakeScope, fixture, type ImageAgentFixture, installImageAgentHooks } from './agent-fixtures.ts';
+import {
+  fixture,
+  type ImageAgentFixture,
+  imageGateway,
+  inputPicture,
+  installImageAgentHooks,
+} from './agent-fixtures.ts';
 
 installImageAgentHooks();
-
-function gateway(f: ImageAgentFixture, bridge = f.pluginBridge, resolveMedia?: (ref: string) => bigint | undefined) {
-  const audit = createToolAudit(f.store, 7n);
-  const scope = { ...fakeScope(bridge, resolveMedia), audit };
-  return createExecuteTool({ audit, capabilities: imagePlugin.capabilities?.(scope) ?? [] });
-}
 
 function expectNoSubmission(f: ImageAgentFixture): void {
   expect(f.store.orm.select().from(imageSchema.generations).all()).toEqual([]);
@@ -43,7 +38,7 @@ function callsFor(f: ImageAgentFixture, toolName: string) {
     .filter((row) => row.toolName === toolName);
 }
 
-async function search(execute: ReturnType<typeof gateway>, id: string, input: { q?: string; offset?: number }) {
+async function search(execute: ReturnType<typeof imageGateway>, id: string, input: { q?: string; offset?: number }) {
   const result = await execute.execute(id, { action: 'call', tool: 'search_prompt_assets', input });
   const envelope = JSON.parse(result.content.find((entry) => entry.type === 'text')?.text ?? '{}');
   return JSON.parse(envelope.text) as {
@@ -63,7 +58,7 @@ async function search(execute: ReturnType<typeof gateway>, id: string, input: { 
 
 test('search_prompt_assets lists only visible, active prompts and matches the literal text of their bodies', async () => {
   const f = await fixture();
-  const execute = gateway(f);
+  const execute = imageGateway(f);
   const visible = ['山谷', '晴空', '远山', '树林', '晚霞'].map((name, index) =>
     addPrompt(f, name, index === 0 ? '100%_水彩\\纸' : '100XX水彩纸', true),
   );
@@ -101,7 +96,7 @@ test('search_prompt_assets lists only visible, active prompts and matches the li
 
 test('an oversized promoted prompt returns a preview and the next page stays reachable', async () => {
   const f = await fixture();
-  const execute = gateway(f);
+  const execute = imageGateway(f);
   const small = ['山谷', '树林', '晚霞', '晴空'].map((name) => addPrompt(f, name, '风景', true));
   const tail = '隐藏在末尾的风格';
   const body = '水'.repeat(32_000 - tail.length) + tail;
@@ -153,7 +148,7 @@ test('an oversized promoted prompt returns a preview and the next page stays rea
 
 test('image_generate refuses private, archived and unknown inline prompts before submission', async () => {
   const f = await fixture();
-  const execute = gateway(f);
+  const execute = imageGateway(f);
   const visible = addPrompt(f, '公开', '柔光', true);
   const privateAsset = addPrompt(f, '私有', '仅供管理员使用', false);
   const archived = addPrompt(f, '归档', '旧素材', true);
@@ -176,7 +171,7 @@ test('image_generate refuses private, archived and unknown inline prompts before
 
 test('image_generate rejects a repeated expansion past 32,000 characters and accepts the exact limit', async () => {
   const f = await fixture();
-  const execute = gateway(f, f.pluginBridge, () => 1n);
+  const execute = imageGateway(f, { resolveMedia: () => 1n });
   const style = addPrompt(f, '长模板', '水彩'.repeat(8_000), true);
   const prompt = `{{prompt:${style.id}}}`.repeat(2);
   const submit = (id: string, text: string) =>
@@ -203,44 +198,30 @@ test('image_generate rejects a repeated expansion past 32,000 characters and acc
 test('image_generate checks the length again when a template grows during media preparation', async () => {
   const f = await fixture();
   const style = addPrompt(f, '待修改的模板', '水彩', true);
-  const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#101010' } })
-    .png()
-    .toBuffer();
-  const bridge = createImageBridge({
-    service: f.service,
-    store: f.store,
-    tasks: f.tasks,
-    prepareInputImage: async () => {
+  const execute = imageGateway(f, {
+    resolveMedia: () => 1n,
+    readImage: async () => {
       f.service.core.prompts.update(style.id, { body: '水'.repeat(32_000) });
-      return { base64: png.toString('base64'), mime: 'image/png' };
+      return await inputPicture();
     },
-    prepareToolImage: async () => {
-      throw new Error('unexpected tool image preparation');
-    },
-    authorizeToolImages: () => true,
   });
-  try {
-    const execute = gateway(f, bridge, () => 1n);
-    await expect(
-      execute.execute('template-grew', {
-        action: 'call',
-        tool: 'image_generate',
-        input: {
-          prompt: `内容：{{prompt:${style.id}}}`,
-          input_image_refs: ['img_1234567890abcdef'],
-        },
-      }),
-    ).rejects.toThrow('展开后的提示词不能超过 32000 字符');
-    expectNoSubmission(f);
-    expect(callsFor(f, 'image_generate')).toMatchObject([{ state: 'error', errorCode: 'prompt_too_long' }]);
-  } finally {
-    bridge.stop();
-  }
+  await expect(
+    execute.execute('template-grew', {
+      action: 'call',
+      tool: 'image_generate',
+      input: {
+        prompt: `内容：{{prompt:${style.id}}}`,
+        input_image_refs: ['img_1234567890abcdef'],
+      },
+    }),
+  ).rejects.toThrow('展开后的提示词不能超过 32000 字符');
+  expectNoSubmission(f);
+  expect(callsFor(f, 'image_generate')).toMatchObject([{ state: 'error', errorCode: 'prompt_too_long' }]);
 });
 
 test('image_generate expands promoted prompt assets inline and freezes the body in the generation', async () => {
   const f = await fixture();
-  const execute = gateway(f);
+  const execute = imageGateway(f);
   const style = addPrompt(f, '风格', '柔和的插画', true);
   const colors = addPrompt(f, '色彩', '粉色与浅金色', true);
   const prompt = `画一座灯塔，风格为 {{prompt:${style.id}}}，配色用 {{prompt:${colors.id}}}。`;
@@ -263,45 +244,31 @@ test.each(['demote', 'archive'] as const)(
   async (change) => {
     const f = await fixture();
     const asset = addPrompt(f, '风格', '柔和的插画', true);
-    const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#101010' } })
-      .png()
-      .toBuffer();
-    const bridge = createImageBridge({
-      service: f.service,
-      store: f.store,
-      tasks: f.tasks,
-      prepareInputImage: async () => {
+    const execute = imageGateway(f, {
+      resolveMedia: () => 1n,
+      readImage: async () => {
         if (change === 'demote') {
           f.service.core.prompts.update(asset.id, { agentVisible: false });
         } else {
           f.service.core.prompts.remove(asset.id);
         }
-        return { base64: png.toString('base64'), mime: 'image/png' };
+        return await inputPicture();
       },
-      prepareToolImage: async () => {
-        throw new Error('unexpected tool image preparation');
-      },
-      authorizeToolImages: () => true,
     });
-    try {
-      const execute = gateway(f, bridge, () => 1n);
-      await expect(
-        execute.execute('race', {
-          action: 'call',
-          tool: 'image_generate',
-          input: {
-            prompt: `用这个风格修图 {{prompt:${asset.id}}}`,
-            input_image_refs: ['img_1234567890abcdef'],
-          },
-        }),
-      ).rejects.toThrow(/prompt asset .* is not available to the agent/);
-      expect(f.service.core.prompts.isAgentVisible(asset.id)).toBe(false);
-      expectNoSubmission(f);
-      expect(callsFor(f, 'image_generate')).toMatchObject([
-        { state: 'error', errorCode: 'prompt_asset_unauthorized', sideEffect: true },
-      ]);
-    } finally {
-      bridge.stop();
-    }
+    await expect(
+      execute.execute('race', {
+        action: 'call',
+        tool: 'image_generate',
+        input: {
+          prompt: `用这个风格修图 {{prompt:${asset.id}}}`,
+          input_image_refs: ['img_1234567890abcdef'],
+        },
+      }),
+    ).rejects.toThrow(/prompt asset .* is not available to the agent/);
+    expect(f.service.core.prompts.isAgentVisible(asset.id)).toBe(false);
+    expectNoSubmission(f);
+    expect(callsFor(f, 'image_generate')).toMatchObject([
+      { state: 'error', errorCode: 'prompt_asset_unauthorized', sideEffect: true },
+    ]);
   },
 );

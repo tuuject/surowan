@@ -1,11 +1,16 @@
 import { createImageConfigSnapshot, imageSchema, type ModelDefinition } from '@surowan/image-service';
 import { expect, test } from 'vitest';
-import { createExecuteTool } from '../../src/capabilities/execute-tool.ts';
 import { createImageGenerateTool } from '../../src/plugins/image/image.ts';
-import imagePlugin from '../../src/plugins/image/index.ts';
 import { toolCalls } from '../../src/store/schema/index.ts';
 import { createToolAudit } from '../../src/store/tool-audit.ts';
-import { fakeScope, fixture, type ImageAgentFixture, installImageAgentHooks, waitFor } from './agent-fixtures.ts';
+import {
+  fakeScope,
+  fixture,
+  type ImageAgentFixture,
+  imageGateway,
+  installImageAgentHooks,
+  waitFor,
+} from './agent-fixtures.ts';
 
 // ---------------------------------------------------------------------------
 // The agent-facing output size: `output_size` becomes the generation intent
@@ -83,10 +88,7 @@ function sizeDirectory(fixtureRef: ImageAgentFixture) {
       credentials: { openrouter: 'sk-image-v1' },
     }),
   );
-  const audit = createToolAudit(fixtureRef.store, 7n);
-  const scope = { ...fakeScope(fixtureRef.pluginBridge), audit };
-  const execute = createExecuteTool({ audit, capabilities: imagePlugin.capabilities?.(scope) ?? [] });
-  return { execute, audit };
+  return { execute: imageGateway(fixtureRef) };
 }
 
 /** The settled generation submitted with this prompt, once the worker finished. */
@@ -212,10 +214,10 @@ test('an unknown size literal never reaches the tool and is audited as invalid i
   });
 
   // The tool's own guard reports the same literal as its input rejection.
-  const tool = createImageGenerateTool({
-    ...fakeScope(fixtureRef.pluginBridge),
-    audit: createToolAudit(fixtureRef.store, 7n),
-  });
+  const tool = createImageGenerateTool(
+    fakeScope({ tasks: fixtureRef.tasks, audit: createToolAudit(fixtureRef.store, 7n) }),
+    fixtureRef.bridge,
+  );
   const directInput = { prompt: 'a lighthouse', output_size: '8K' };
   // @ts-expect-error -- '8K' is outside the output-size vocabulary, at both layers.
   await expect(tool.execute('direct-8k', directInput)).rejects.toThrow(/input is invalid/);

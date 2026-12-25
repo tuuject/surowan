@@ -88,7 +88,7 @@ curl -sS -X POST http://127.0.0.1:8787/api/playground/rooms/7/releases \
 - `{enabled: false}` 删掉整个 `image` 段，Keychain 条目留在原处，等待显式清理。
 - `{enabled: true, credentials: {"<名称>": <密钥输入>, …}, models: [...]}` 写入这一段。每个模型的 `credentialRef` 必须指向同一请求体里的凭据或已保存的凭据，模型 ID 不能重复，凭据传 `null` 表示保留已存的引用。明文密钥会变成 Keychain 条目，`{ "entry": "name" }` 复用已有条目。
 
-响应是 `{enabled, apply}`，其中 `enabled` 同时反映文件与实时 bridge，所以宿主没有图片 bridge 时，保存成功之后它仍可能是 `false`。
+响应是 `{enabled, apply}`，其中 `enabled` 同时反映文件与运行中的图片服务。图片服务启动失败的进程会改为返回 `503 image_unavailable`。
 
 `GET /api/image/models` 列出上游目录（`{models}`），`GET /api/image/models/endpoints?model=<id>` 列出某个模型的 Provider 端点（`{endpoints}`）。两者都代理 OpenRouter 图片目录，模型 ID 不合法是 `400 invalid_model`，上游失败是 `424 image_discovery_failed`。
 

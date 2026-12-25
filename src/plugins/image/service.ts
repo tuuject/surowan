@@ -14,9 +14,9 @@ import {
 } from '@surowan/image-service';
 import type Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
-import type { RawConfig } from '../platform/config/index.ts';
-import type { SecretStore } from '../platform/secrets.ts';
-import { versionUserAgent } from '../platform/version.ts';
+import type { RawConfig } from '../../platform/config/index.ts';
+import type { SecretStore } from '../../platform/secrets.ts';
+import { versionUserAgent } from '../../platform/version.ts';
 import { createImagePayloadAudit } from './payload-audit.ts';
 
 /**
@@ -34,13 +34,13 @@ export type ImageService = {
   imageDir: string;
   stop(): Promise<void>;
   /**
-   * Candidate preparation for `ConfigReloader`: resolves the image section's
-   * SecretRefs against the keychain and validates the models through the
-   * package contract. Returns undefined when no image section is configured.
-   * Throws `SecretResolutionError` or a zod error; the caller reports the
-   * failure and keeps the previously published snapshot.
+   * Candidate preparation: resolves the image section's SecretRefs against the
+   * keychain and validates the models through the package contract. Returns
+   * undefined when no image section is configured. Throws
+   * `SecretResolutionError` or a zod error; the caller reports the failure and
+   * keeps the previously published snapshot.
    */
-  prepareConfig(candidate: RawConfig, secrets: SecretStore): Promise<ImageConfigSnapshot | undefined>;
+  prepareConfig(candidate: RawConfig, secrets: Pick<SecretStore, 'resolve'>): Promise<ImageConfigSnapshot | undefined>;
   /**
    * Atomically republishes a prepared snapshot; queued work wakes on publish.
    * `undefined` reverts to the disabled state (callers fail config_unavailable).

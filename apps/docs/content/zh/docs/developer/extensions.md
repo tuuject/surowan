@@ -93,7 +93,7 @@ Skill 与能力的文案都只有英文源码，没有本地化版本，模型�
 | `web-search` | telegram, playground | `web-search` | `web_search` | `web_search` 未关闭，且至少有一个启用引擎 |
 | `tavily` / `brave` / `exa` / `firecrawl` / `deepseek` / `searxng` / `youcom` | — | — | —（向 `web-search.providers` 贡献引擎） | 随 `web-search` |
 | `web-fetch` | telegram, playground | `web-fetch` | `web_fetch` | 总是 |
-| `image` | telegram, playground | `image-generation` | `image_generate`、`list_image_models`、`search_image_assets`、`search_prompt_assets` | 进程接了生图桥，且该会话开了生图 |
+| `image` | telegram, playground, discord | `image-generation` | `image_generate`、`list_image_models`、`search_image_assets`、`search_prompt_assets` | `image` 配置可用，且该会话开了生图 |
 | `alarm` | telegram | `alarms` | `alarm`、`list_alarm`、`delete_alarm` | 总是 |
 | `dictionary` | telegram | `dictionary` | `lookup_dictionary`、`add_dictionary_entry`、`update_dictionary_entry` | 总是；另有每批注入的辞典上下文 |
 
@@ -107,7 +107,7 @@ Skill 与能力的文案都只有英文源码，没有本地化版本，模型�
 - 扩展点名形如 `<owner>.<contract>`（1–3 段）。点可以带 `identify`，同一个身份被两个插件贡献会报错，这是 provider id 之类「按名字解析的键」保持唯一的办法。
 - 能力名与上下文注入器名都不能重复，注入器继承所属插件的宿主矩阵。
 
-插件拿到的 `InvocationScope` 里有本轮配置、当前发布的配置读取器、Invocation Context、deadline、审计、存储、**按插件 + 会话绑定的任务作用域**、媒体引用解析、生图桥、工具图片存储、SecretStore 与 out-of-band `steer`。能力必须用作用域里的对象，不能自己缓存配置。
+插件拿到的 `InvocationScope` 里有本轮配置、当前发布的配置读取器、Invocation Context、deadline、审计、存储、**按插件 + 会话绑定的任务作用域**、媒体引用解析、工具图片存储、SecretStore 与 out-of-band `steer`。能力必须用作用域里的对象，不能自己缓存配置。
 
 ### `web_fetch` 看图片
 

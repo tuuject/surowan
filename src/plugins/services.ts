@@ -1,16 +1,28 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ExecutableCapability } from '../capabilities/execute-tool.ts';
+import type { GeneratedPictureRef } from '../capabilities/send/picture-types.ts';
+import type { RawConfig } from '../platform/config/index.ts';
 import type { RuntimeConfigurationStore } from '../platform/runtime-config.ts';
 import type { SecretStore } from '../platform/secrets.ts';
 import type { LongTaskService } from '../store/long-tasks/index.ts';
-import type { Orm } from '../store/store.ts';
 import { createPluginModels } from './models.ts';
+import type { PanelRoutes } from './panel.ts';
 import type { AgentPlugin, InvocationScope } from './plugin.ts';
-import type { PluginHost, PluginModels, PluginRequest, PluginService, PluginTasks } from './service.ts';
+import type { SimulateTools } from './replay.ts';
+import type {
+  CoreData,
+  PluginHost,
+  PluginModels,
+  PluginRequest,
+  PluginService,
+  PluginTasks,
+  PreparedConfig,
+} from './service.ts';
 
 export interface PluginServiceEnvironment {
-  readonly orm: Orm;
+  readonly store: Pick<CoreData, 'db' | 'orm'>;
+  readonly isHostReady: CoreData['isHostReady'];
   readonly configStore: RuntimeConfigurationStore;
   readonly secrets: SecretStore;
   readonly tasks: LongTaskService;
@@ -43,10 +55,11 @@ export class PluginServices {
     if (this.#plugins.length === 0) {
       return;
     }
-    const models = createPluginModels(environment);
+    const { configStore, store } = environment;
+    const models = createPluginModels({ configStore, secrets, orm: store.orm });
     for (const plugin of this.#plugins) {
       try {
-        const service = await plugin.service?.(await createPluginHost(plugin.id, environment, models));
+        const service = await plugin.service?.(await createPluginHost(plugin, environment, models));
         if (service !== undefined) {
           this.#running.set(plugin.id, service);
           log('plugin_service_started', { plugin_id: plugin.id });
@@ -80,6 +93,51 @@ export class PluginServices {
     });
   }
 
+  /** Whether one Conversation gets the plugin; a plugin without a running service is not limited here. */
+  enabledFor(pluginId: string, conversationId: bigint): boolean {
+    return this.#running.get(pluginId)?.enabledFor?.(conversationId) !== false;
+  }
+
+  /** The running service's replay answers, when it has its own. */
+  simulate(pluginId: string): SimulateTools | undefined {
+    return this.#running.get(pluginId)?.simulate;
+  }
+
+  /** The running service's handler for the root its plugin claimed, when it has its own. */
+  panel(pluginId: string): PanelRoutes['create'] | undefined {
+    return this.#running.get(pluginId)?.panel;
+  }
+
+  /** The pictures of one generation, from the service that made it. */
+  pictures(generationId: string, conversationId: bigint): readonly GeneratedPictureRef[] | undefined {
+    for (const service of this.#running.values()) {
+      const pictures = service.pictures?.(generationId, conversationId);
+      if (pictures !== undefined) {
+        return pictures;
+      }
+    }
+    return undefined;
+  }
+
+  /** Lets every running service check one candidate; the first that throws refuses it for all. */
+  async prepareConfig(candidate: RawConfig): Promise<PreparedConfig> {
+    const prepared: (readonly [pluginId: string, config: PreparedConfig])[] = [];
+    for (const [pluginId, service] of this.#running) {
+      const config = await service.prepareConfig?.(candidate);
+      if (config !== undefined) {
+        prepared.push([pluginId, config]);
+      }
+    }
+    return {
+      version: JSON.stringify(prepared.map(([pluginId, config]) => [pluginId, config.version])),
+      publish: () => {
+        for (const [, config] of prepared) {
+          config.publish();
+        }
+      },
+    };
+  }
+
   /** Undefined when no running service of that id answers the path. */
   async handleRequest(pluginId: string, request: PluginRequest): Promise<Response | undefined> {
     return await this.#running.get(pluginId)?.handleRequest?.(request);
@@ -111,11 +169,11 @@ export class PluginServices {
 }
 
 async function createPluginHost(
-  pluginId: string,
+  { id: pluginId, coreData }: AgentPlugin,
   environment: PluginServiceEnvironment,
   models: PluginModels,
 ): Promise<PluginHost> {
-  const { configStore, secrets, tasks, log } = environment;
+  const { store, configStore, secrets, tasks, isHostReady, log } = environment;
   const dataDir = join(configStore.current().config.data_dir, 'plugins', pluginId);
   await mkdir(dataDir, { recursive: true, mode: 0o700 });
   return {
@@ -129,6 +187,9 @@ async function createPluginHost(
       redactError: (error) => secrets.redactError(error),
     },
     log: (event, fields = {}) => log(event, { ...fields, plugin_id: pluginId }),
+    ...(coreData === true
+      ? { core: { db: store.db, orm: store.orm, config: () => configStore.current().config, isHostReady } }
+      : {}),
   };
 }
 

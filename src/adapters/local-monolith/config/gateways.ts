@@ -1,25 +1,17 @@
 import type { RawConfig } from '../../../platform/config/index.ts';
+import type { PreparedConfig } from '../../../plugins/service.ts';
 import type { DiscordTokenSource } from '../discord/connection-token.ts';
 import type { TelegramTokenSource } from '../telegram/connection-token.ts';
 
 /**
- * The image configuration gateway. The reloader prepares a candidate snapshot
- * (resolving SecretRefs) before anything is published and republishes it
- * together with the configuration; a failed prepare keeps the old snapshot.
- * Optional: absent when the process runs without the image service.
- *
- * A prepared snapshot's `version` is its identity: it must change whenever the
- * snapshot's content does, resolved credentials included, because the reloader
- * compares it instead of the snapshot to decide whether to republish.
+ * What the reloader asks the running plugin services. Their state derived from
+ * the configuration (resolved SecretRefs included) is prepared before anything
+ * is published and adopted together with the configuration; a failed prepare
+ * refuses the candidate and keeps everything as it was. Optional: absent when
+ * the process runs no plugin services.
  */
-export interface ImageConfigGateway {
-  prepare: (candidate: RawConfig) => Promise<PreparedImageConfig | undefined>;
-  publish: (snapshot: PreparedImageConfig | undefined) => void;
-}
-
-/** What the reloader needs to know about an image snapshot; the rest is the service's. */
-export interface PreparedImageConfig {
-  readonly version: string;
+export interface PluginConfigGateway {
+  prepareConfig: (candidate: RawConfig) => Promise<PreparedConfig>;
 }
 
 /**

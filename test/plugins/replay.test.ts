@@ -6,7 +6,7 @@ import type { RawConfig } from '../../src/platform/config/index.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
 import { AlarmInputSchema, ListAlarmInputSchema } from '../../src/plugins/alarm/alarm.ts';
 import alarm from '../../src/plugins/alarm/index.ts';
-import image from '../../src/plugins/image/index.ts';
+import { simulateImageTools } from '../../src/plugins/image/replay.ts';
 import { type AgentPlugin, definePlugin, loadPlugins } from '../../src/plugins/plugin.ts';
 import { simulated } from '../../src/plugins/replay.ts';
 import { callCapability, definition, envelopeOf, replayInput } from '../replay/tools-fixtures.ts';
@@ -92,10 +92,10 @@ test('every replay starts without the alarms of the one before', async () => {
 
 test('the prompt library, with its full texts, is read only for a scene that can search it', () => {
   const agentPromptLibrary = vi.fn((): readonly AgentPromptAsset[] => []);
-  const plugins = loadPlugins([image], { imageLibraries: { agentAssetLibrary: () => [], agentPromptLibrary } });
-  plugins.simulate(config, new Set(['search_image_assets']));
+  const simulate = simulateImageTools({ agentAssetLibrary: () => [], agentPromptLibrary });
+  simulate({ config, tools: new Set(['search_image_assets']) });
   expect(agentPromptLibrary).not.toHaveBeenCalled();
-  plugins.simulate(config, new Set(['search_prompt_assets']));
+  simulate({ config, tools: new Set(['search_prompt_assets']) });
   expect(agentPromptLibrary).toHaveBeenCalledTimes(1);
 });
 

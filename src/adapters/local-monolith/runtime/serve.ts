@@ -9,15 +9,10 @@ import type { MediaDownloader } from '../../../capabilities/media/download.ts';
 import { MediaService } from '../../../capabilities/media/index.ts';
 import { PlaygroundAssetStore } from '../../../capabilities/media/local-assets.ts';
 import { ingestToolImage } from '../../../capabilities/media/tool-image-store.ts';
-import { createToolImageResolver, readToolImageAsBase64 } from '../../../capabilities/media/tool-images.ts';
 import { StickerService } from '../../../capabilities/stickers/index.ts';
 import { SleepingService } from '../../../context/group-memory/sleeping.ts';
 import { MemoBlobStore } from '../../../context/memo-pad/blobs.ts';
 import { MemoPadStore } from '../../../context/memo-pad/store.ts';
-import { createImageBridge } from '../../../image/bridge/index.ts';
-import { AgentToolImageUnavailableError } from '../../../image/bridge/submission.ts';
-import { generationEligibilityForHosts } from '../../../image/host-eligibility.ts';
-import { createImageService } from '../../../image/service.ts';
 import { PlaygroundIngress } from '../../../ingress/playground.ts';
 import { TelegramIngestion } from '../../../ingress/telegram-ingestion/index.ts';
 import type { ToolImageStore } from '../../../orchestration/agent-runtime/types.ts';
@@ -31,7 +26,6 @@ import { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import { WARNING_READ_RETENTION_DAYS as DEFAULT_WARNING_READ_RETENTION_DAYS } from '../../../platform/warning-catalog.ts';
 import { BUILTIN_PLUGINS } from '../../../plugins/builtin.ts';
 import { loadPlugins } from '../../../plugins/plugin.ts';
-import { recordImageAttemptCharge } from '../../../store/cost-ledger.ts';
 import { LongTaskService } from '../../../store/long-tasks/index.ts';
 import { PlaygroundStore } from '../../../store/playground/index.ts';
 import { recordPromptVersionsFromConfig } from '../../../store/prompt-versions.ts';
@@ -88,9 +82,9 @@ export async function openServeEnvironment(session: ServeContext): Promise<Serve
 }
 
 /**
- * Builds everything that hangs off the store and the image service: the
- * Telegram bot, media, stickers, MCP, long tasks, the room write path, the
- * plugin set and the tool wiring the hosts share.
+ * Builds everything that hangs off the store: the Telegram bot, media,
+ * stickers, MCP, long tasks, the room write path, the plugin set with its
+ * services, and the tool wiring the hosts share.
  */
 export async function startServeServices(session: ServeContext, environment: ServeEnvironment): Promise<ServeServices> {
   const { loaded, secrets, state } = session;
@@ -99,7 +93,7 @@ export async function startServeServices(session: ServeContext, environment: Ser
   // Hosts are fixed for the process lifetime. Whether one may execute work is a
   // live question answered by `isHostReady`; a Telegram or Discord that is
   // disabled, still connecting or misconfigured keeps its work in place instead
-  // of having the whole host disappear from the Scheduler and the image worker.
+  // of having the whole host disappear from the Scheduler and the plugin workers.
   // The gate also covers the window in which an instance is being replaced.
   const servedHosts: readonly HostKind[] = ['telegram', 'playground', 'discord'];
   const telegramReadiness = new TelegramReadiness(connections);
@@ -123,30 +117,7 @@ export async function startServeServices(session: ServeContext, environment: Ser
   const registry = await buildModelRegistry(loaded.config, null, secrets);
   const jarDigests = await jarEntryDigests(loaded.config, secrets);
   const mcpDigests = await mcpServerKeyDigests(loaded.config, secrets);
-  // Built before the image worker starts: it reads the live payload switch.
   const configStore = new RuntimeConfigurationStore({ config: loaded.config, hash: loaded.hash, ...registry });
-  const imageEligible = generationEligibilityForHosts(openedStore, servedHosts, isHostReady);
-  const imageService = createImageService(openedStore, loaded.config, {
-    logger: { warn: (message) => logEvent('image_service_warning', { message }) },
-    executionEligibility: imageEligible,
-    recordPayloads: () => configStore.current().config.developer.record_model_payloads,
-    attemptSettled: (attemptId) => {
-      recordImageAttemptCharge(openedStore.orm, attemptId);
-    },
-  });
-  state.imageService = imageService;
-  try {
-    imageService.publishConfig(await imageService.prepareConfig(loaded.config, secrets));
-  } catch (error) {
-    // Image generation is optional; an unusable snapshot must not stop the bot.
-    logEvent('image_service_warning', {
-      message: secrets.redact(error instanceof Error ? error.message : String(error)),
-    });
-  }
-  logEvent('image_service_started', {
-    image_dir: imageService.imageDir,
-    enabled: imageService.core.config.hasValidConfig(),
-  });
   if (loaded.warnings.length > 0) {
     logEvent('config_warnings', { warnings: loaded.warnings.map((warning) => secrets.redact(warning)).join(' | ') });
   }
@@ -269,42 +240,9 @@ export async function startServeServices(session: ServeContext, environment: Ser
     assets: playgroundAssets,
     onQueued: () => state.scheduler?.wake(),
   });
-  const bridge = createImageBridge({
-    service: imageService,
-    store: openedStore,
-    tasks,
-    eligible: imageEligible,
-    prepareInputImage: (mediaId, signal) => media.prepareInputImage(mediaId, signal),
-    authorizeToolImages: ({ conversationId, chatId, assetIds }) => {
-      const resolver = createToolImageResolver({
-        orm: openedStore.orm,
-        dataDir: configStore.current().config.data_dir,
-        conversationId,
-        chatId,
-      });
-      return assetIds.every((assetId) => resolver.authorizeAsset(assetId));
-    },
-    prepareToolImage: async ({ conversationId, chatId, assetId, signal }) => {
-      const resolved = createToolImageResolver({
-        orm: openedStore.orm,
-        dataDir: configStore.current().config.data_dir,
-        conversationId,
-        chatId,
-      }).resolveAsset(assetId);
-      if (resolved === undefined) {
-        throw new AgentToolImageUnavailableError();
-      }
-      return await readToolImageAsBase64(resolved, signal);
-    },
-  });
-  state.imageBridge = bridge;
-  bridge.reconcile();
-  const plugins = loadPlugins(BUILTIN_PLUGINS, {
-    image: bridge,
-    imageLibraries: bridge,
-  });
+  const plugins = loadPlugins(BUILTIN_PLUGINS);
   state.plugins = plugins;
-  await plugins.services.start({ orm: openedStore.orm, configStore, secrets, tasks, log: logEvent });
+  await plugins.services.start({ store: openedStore, configStore, secrets, tasks, isHostReady, log: logEvent });
   const systemResources = await FileSystemResources.load(BUNDLED_SYSTEM_RESOURCES_DIR, plugins.skillDirectories);
   logEvent('system_skills_loaded', { skills: systemResources.skills.map((skill) => skill.name).join(',') });
   // Bundled documentation spaces: the user manual packed at build time. A
@@ -316,8 +254,8 @@ export async function startServeServices(session: ServeContext, environment: Ser
   if (docSpaces.missing.length > 0) {
     logEvent('doc_spaces_missing', { spaces: docSpaces.missing.join(',') });
   }
-  // The host profile, the plugins' host lists and the image bridge's
-  // per-conversation switch are decided in exactly one place.
+  // The host profile, the plugins' host lists and their per-conversation
+  // switches are decided in exactly one place.
   const tooling = createHostTooling({
     store: openedStore,
     configStore,
@@ -331,7 +269,6 @@ export async function startServeServices(session: ServeContext, environment: Ser
     tasks,
     docSpaces,
     toolImageStore,
-    imageBridge: bridge,
   });
   const skillVisibleForHost = tooling.skillVisible;
   // Runtime-internal capabilities: dispatched through the execute primitive.
@@ -342,8 +279,6 @@ export async function startServeServices(session: ServeContext, environment: Ser
   const additionalTools = tooling.additionalTools;
   return {
     store,
-    imageService,
-    imageBridge: bridge,
     configStore,
     providerKeyDigests: registry.keyDigests ?? {},
     jarDigests,
