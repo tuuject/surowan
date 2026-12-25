@@ -72,7 +72,10 @@ export function pluginSchemaAccess(tree: SourceTree): string[] {
     .map(({ from }) => from);
 }
 
-/** `file names plugin` for every core file that carries a plugin's id as a string literal. */
+/**
+ * `file names plugin` for every core file that carries a plugin's id as a string
+ * literal. The built-in list registers plugins, so it may name them.
+ */
 export function pluginNamesInCore(tree: SourceTree, exempt: ReadonlySet<string>): string[] {
   const plugins = new Set(
     [...tree.keys()].flatMap((path) => {
@@ -81,7 +84,7 @@ export function pluginNamesInCore(tree: SourceTree, exempt: ReadonlySet<string>)
     }),
   );
   return [...tree].flatMap(([path, text]) =>
-    path.startsWith('src/')
+    path.startsWith('src/') && path !== PLUGIN_LIST
       ? [...plugins]
           .filter((plugin) => ownerIn(PLUGINS, path) !== plugin && new RegExp(`['"\`]${plugin}['"\`]`).test(text))
           .map((plugin) => `${path} names ${plugin}`)

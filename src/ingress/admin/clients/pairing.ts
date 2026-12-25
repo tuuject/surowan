@@ -4,7 +4,7 @@ import { Compile } from 'typebox/compile';
 import { SIGNATURE_PATTERN } from '@surowan/admin-surface';
 import { asRunResult, type Orm } from '../../../store/store.ts';
 import { adminPairings } from '../../../store/schema/index.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { AdminAuthError, hashToken } from '../auth.ts';
 import { json, readJsonObject } from '../http.ts';
 import { ensureInstanceId, findActiveClientByPublicKey, insertClient } from './index.ts';

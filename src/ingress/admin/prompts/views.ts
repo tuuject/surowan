@@ -6,7 +6,7 @@ import {
   type PromptScope,
   type PromptVersionRecord,
 } from '../../../store/prompt-versions.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { unifiedPromptDiff } from './diff.ts';
 
 export function promptVersionView(row: PromptVersionRecord) {

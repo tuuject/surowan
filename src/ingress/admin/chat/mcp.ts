@@ -16,7 +16,7 @@ import type { HostKind } from '../../../platform/im-host/identity.ts';
 import { validateSemantics } from '../../../platform/config/semantics.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import type { ConfigEdit } from '../../../platform/config/write.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { invalid } from '../mcp-servers/shared.ts';
 import { type ConfiguredChatId, fileSection } from './index.ts';
 

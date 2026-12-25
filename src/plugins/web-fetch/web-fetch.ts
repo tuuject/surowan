@@ -1,20 +1,22 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import Type from 'typebox';
+import {
+  type AddressPolicy,
+  defaultResolveHostname,
+  PublicHttpError,
+  type ResolveHostname,
+} from '../../platform/public-http/address.ts';
+import {
+  defaultRequestResolved,
+  type RequestHeaders,
+  type RequestResolved,
+} from '../../platform/public-http/request.ts';
 import { INTERNAL_TOOL_ERROR_CODE, ToolError } from '../../platform/tool-error.ts';
 import { type ToolImageReference, toolImageMarker } from '../../platform/tool-images.ts';
 import type { ToolAudit } from '../../store/tool-audit.ts';
-import { type AddressPolicy, defaultResolveHostname, type ResolveHostname } from './address.ts';
 import { htmlToMarkdown, LINKED_IMAGE, storeFetchedImage, truncateUtf8 } from './content.ts';
 import { WebFetchError } from './shared.ts';
-import {
-  defaultRequestResolved,
-  fetchWithRedirects,
-  mediaTypeOf,
-  parseReferer,
-  type RequestHeaders,
-  type RequestResolved,
-  readTextBody,
-} from './transport.ts';
+import { fetchWithRedirects, mediaTypeOf, parseReferer, readTextBody } from './transport.ts';
 
 const Strict = { additionalProperties: false } as const;
 const WebFetchInputSchema = Type.Object(
@@ -214,8 +216,8 @@ function normalizeError(
   error: unknown,
   outerSignal: AbortSignal | undefined,
   timeoutSignal: AbortSignal,
-): WebFetchError | undefined {
-  if (error instanceof WebFetchError) {
+): PublicHttpError | undefined {
+  if (error instanceof PublicHttpError) {
     return error;
   }
   if (outerSignal?.aborted === true) {

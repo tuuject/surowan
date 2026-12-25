@@ -19,7 +19,7 @@ import {
   type PromptVersionRecord,
   recordPromptVersion,
 } from '../../../store/prompt-versions.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { affectedRunningInvocations } from './running.ts';
 
 export interface PromptSaveInput {

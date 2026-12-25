@@ -22,7 +22,7 @@ import {
 import { modelInUseBody } from './model-switch.ts';
 import type { HostReadiness } from '../../orchestration/host-scope.ts';
 import { type ResumeBlockReason, resumeInvocation } from '../../orchestration/invocation-queue/resume.ts';
-import { parseId } from './audit/shared.ts';
+import { parseId } from '../../store/admin-query/common.ts';
 import { cancelOngoingSessions } from './operations.ts';
 import { listProviderPresets, supervisedRestartEnabled } from './providers/read.ts';
 

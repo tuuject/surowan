@@ -22,7 +22,7 @@ import type { ImConnectionRegistry } from '../../platform/im-connection.ts';
 import { KeychainError } from '../../platform/keychain.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
-import { AdminQueryError } from './audit/shared.ts';
+import { AdminQueryError } from '../../store/admin-query/common.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from './config-file.ts';
 import { connectionPatchEdits, parseConnectionPatchBody, processBotMessagesEdits } from './connection/patch.ts';
 import { planTokenWrite } from './connection/token-write.ts';

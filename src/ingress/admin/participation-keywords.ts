@@ -1,6 +1,6 @@
 import type { FileConfig } from '../../platform/config/index.ts';
 import type { ConfigEdit } from '../../platform/config/write.ts';
-import { AdminQueryError } from './audit/shared.ts';
+import { AdminQueryError } from '../../store/admin-query/common.ts';
 
 /** The only body a global trigger-keyword write accepts. */
 const TRIGGER_KEYWORDS_BODY = 'Expected { trigger_keywords: string[] | null }';

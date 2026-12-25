@@ -5,7 +5,7 @@ import { STICKER_SET_NOTE_MAX_LENGTH } from '../../../platform/config/schema.ts'
 import type { ConfigController } from '../../../platform/config/write.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { Orm } from '../../../store/store.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { listStickerSets } from '../audit/stickers.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
 import { decodeSegments, json, readJsonObject, redact, requiredRevision, revisionRequired } from '../http.ts';

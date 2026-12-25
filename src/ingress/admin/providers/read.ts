@@ -18,7 +18,7 @@ import type {
 import { assertModelConfig, resolveBuiltinModelApi } from '../../../platform/config/semantics.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import { defaultVisionThinkingLevel, supportedThinkingLevels } from '../../../platform/thinking-levels.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { secretSourceOf } from '../secret-input.ts';
 import type { ProviderPresetView, ProvidersView, ProviderView } from './index.ts';
 

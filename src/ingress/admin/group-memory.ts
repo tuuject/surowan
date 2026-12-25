@@ -18,19 +18,17 @@ import { parseHostKind } from '../../platform/im-host/identity.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { Orm } from '../../store/store.ts';
 import { chats, groupMemories, groupMemoryLanes, groupMemoryRuns, messages } from '../../store/schema/index.ts';
+import { AdminQueryError } from '../../store/admin-query/common.ts';
 import {
-  AdminQueryError,
   escapeLike,
   idSnapshot,
   type Page,
-  parseChatFilter,
-  parseHostFilter,
   parseWindow,
-  telegramChatIdField,
   snapshotCounts,
   snapshotPage,
   timeSnapshot,
-} from './audit/shared.ts';
+} from '../../store/admin-query/listing.ts';
+import { parseChatFilter, parseHostFilter, telegramChatIdField } from '../../store/admin-query/hosts.ts';
 
 /**
  * Admin audit surface for group memory. It is deliberately separate from the

@@ -15,7 +15,7 @@ import {
   RecurringAlarmError,
   type RecurringAlarmErrorCode,
 } from '../../../store/recurring-alarms/records.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { json } from '../http.ts';
 
 const Strict = { additionalProperties: false } as const;

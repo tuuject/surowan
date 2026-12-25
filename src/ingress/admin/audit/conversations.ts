@@ -9,17 +9,16 @@ import {
 } from '../../../store/schema/index.ts';
 import type { Orm } from '../../../store/store.ts';
 import { toolContentView } from '../tool-images.ts';
+import { chatIdentityFields, parseNativeHostScope } from '../../../store/admin-query/hosts.ts';
 import {
-  chatIdentityFields,
   type ListQuery,
-  MAX_PAYLOAD_PREVIEW_LENGTH,
   type Page,
-  parseNativeHostScope,
   parseWindow,
   snapshotCounts,
   snapshotPage,
   timeSnapshot,
-} from './shared.ts';
+} from '../../../store/admin-query/listing.ts';
+import { MAX_PAYLOAD_PREVIEW_LENGTH } from '../../../store/admin-query/common.ts';
 
 interface ConversationContextRow {
   readonly id: bigint;

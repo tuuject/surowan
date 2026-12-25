@@ -19,7 +19,7 @@ import { resolveProactiveReply } from '../../../platform/proactive-reply.ts';
 import { supportedThinkingLevels } from '../../../platform/thinking-levels.ts';
 import { chatMigrations, chats } from '../../../store/schema/index.ts';
 import type { BusinessStore } from '../../../store/store.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { supervisedRestartEnabled } from '../providers/read.ts';
 
 /** The API spells a missing identity field as `null`, never as an absent key. */

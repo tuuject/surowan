@@ -8,7 +8,7 @@ import { type MediaDownloader, MediaTooLargeError } from '../../capabilities/med
 import { MAX_DOWNLOAD_BYTES, type MediaRow, prepareMediaImage } from '../../capabilities/media/image.ts';
 import { parseHostKind, type HostKind } from '../../platform/im-host/identity.ts';
 import type { Orm } from '../../store/store.ts';
-import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from './audit/shared.ts';
+import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../store/admin-query/common.ts';
 
 /**
  * Read-only Invocation media surface for the Admin panel.

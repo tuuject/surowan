@@ -1,25 +1,9 @@
-import { request as httpRequest } from 'node:http';
-import { request as httpsRequest } from 'node:https';
-import { isIP } from 'node:net';
-import { Readable } from 'node:stream';
-import { webFetchUserAgent } from '../../platform/version.ts';
-import { type AddressPolicy, type ResolveHostname, resolveAllowedAddress } from './address.ts';
+import { type AddressPolicy, type ResolveHostname, resolveAllowedAddress } from '../../platform/public-http/address.ts';
+import { type RequestHeaders, type RequestResolved, readBody } from '../../platform/public-http/request.ts';
 import { textEncodingOf } from './charset.ts';
 import { WebFetchError } from './shared.ts';
 
 const MAX_REDIRECTS = 3;
-
-export interface RequestHeaders {
-  readonly accept: string;
-  readonly referer?: string;
-}
-
-export type RequestResolved = (
-  url: URL,
-  address: string,
-  headers: RequestHeaders,
-  signal: AbortSignal,
-) => Promise<Response>;
 
 export async function fetchWithRedirects(
   input: string,
@@ -85,52 +69,6 @@ export function parseReferer(input: string): string {
   return url.href;
 }
 
-export function defaultRequestResolved(
-  url: URL,
-  address: string,
-  headers: RequestHeaders,
-  signal: AbortSignal,
-): Promise<Response> {
-  const { promise, resolve, reject } = Promise.withResolvers<Response>();
-  const hostname = url.hostname.startsWith('[') ? url.hostname.slice(1, -1) : url.hostname;
-  const request = (url.protocol === 'https:' ? httpsRequest : httpRequest)(
-    {
-      protocol: url.protocol,
-      hostname: address,
-      port: url.port.length === 0 ? undefined : url.port,
-      path: `${url.pathname}${url.search}`,
-      method: 'GET',
-      signal,
-      headers: {
-        accept: headers.accept,
-        'accept-encoding': 'identity',
-        connection: 'close',
-        host: url.host,
-        'user-agent': webFetchUserAgent(),
-        ...(headers.referer === undefined ? {} : { referer: headers.referer }),
-      },
-      ...(url.protocol === 'https:' && isIP(hostname) === 0 ? { servername: hostname } : {}),
-    },
-    (incoming) => {
-      const headers = new Headers();
-      for (let index = 0; index < incoming.rawHeaders.length; index += 2) {
-        const name = incoming.rawHeaders[index];
-        const value = incoming.rawHeaders[index + 1];
-        if (name !== undefined && value !== undefined) {
-          headers.append(name, value);
-        }
-      }
-      const status = incoming.statusCode ?? 500;
-      const hasBody = status !== 204 && status !== 205 && status !== 304;
-      const body = hasBody ? (Readable.toWeb(incoming) as ReadableStream<Uint8Array>) : null;
-      resolve(new Response(body, { status, statusText: incoming.statusMessage ?? '', headers }));
-    },
-  );
-  request.once('error', reject);
-  request.end();
-  return promise;
-}
-
 /**
  * Text is returned as text. An image is only accepted when the tool can store
  * one; SVG (`image/svg+xml`) stays text, like every other `+xml` type.
@@ -183,32 +121,4 @@ export async function readTextBody(
   } catch {
     throw new WebFetchError('invalid_text_encoding', 'Response is not valid UTF-8 and declares no charset');
   }
-}
-
-export async function readBody(response: Response, maxBytes: number): Promise<{ bytes: Buffer; truncated: boolean }> {
-  if (response.body === null) {
-    return { bytes: Buffer.alloc(0), truncated: false };
-  }
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  let truncated = false;
-  while (true) {
-    const next = await reader.read();
-    if (next.done) {
-      break;
-    }
-    const available = maxBytes - size;
-    if (next.value.byteLength > available) {
-      if (available > 0) {
-        chunks.push(next.value.subarray(0, available));
-      }
-      truncated = true;
-      await reader.cancel().catch(() => undefined);
-      break;
-    }
-    chunks.push(next.value);
-    size += next.value.byteLength;
-  }
-  return { bytes: Buffer.concat(chunks), truncated };
 }

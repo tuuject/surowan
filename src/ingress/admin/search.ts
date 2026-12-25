@@ -11,7 +11,7 @@ import {
   type WebSearchConfig,
   webSearchAvailable,
 } from '../../platform/web-search.ts';
-import { AdminQueryError } from './audit/shared.ts';
+import { AdminQueryError } from '../../store/admin-query/common.ts';
 import type { KeychainUsageForInput } from './secret-input.ts';
 import {
   type CallerClass,

@@ -1,6 +1,6 @@
 import type { ServerType } from '@hono/node-server';
 import type { SecretStore } from '../../platform/secrets.ts';
-import type { ListQuery } from './audit/shared.ts';
+import type { ListQuery } from '../../store/admin-query/listing.ts';
 import { AdminAuthError } from './auth.ts';
 
 export const MAX_BODY_BYTES = 8_192;

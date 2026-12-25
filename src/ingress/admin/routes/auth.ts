@@ -12,7 +12,7 @@ import {
   updateApiKeyMode,
 } from '../api-keys.ts';
 import { type AdminAuth, AdminAuthError, type AdminCredentials, type AdminSession } from '../auth.ts';
-import { parseId } from '../audit/shared.ts';
+import { parseId } from '../../../store/admin-query/common.ts';
 import { claimWebPairing } from '../clients/web-login.ts';
 import type { McpOAuth } from '../oauth/index.ts';
 import { oauthDisabled } from '../oauth/index.ts';

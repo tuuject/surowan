@@ -3,7 +3,7 @@ import { type ServerType, serve } from '@hono/node-server';
 import type { SecretStore } from '../../platform/secrets.ts';
 import { WarningService } from '../../store/warnings.ts';
 import { authenticateApiKey, invalidApiKeys } from './api-keys.ts';
-import { AdminQueryError, parseId } from './audit/shared.ts';
+import { AdminQueryError, parseId } from '../../store/admin-query/common.ts';
 import { AdminAuth, AdminAuthError } from './auth.ts';
 import { claimPairing } from './clients/pairing.ts';
 import { authenticateClientRequest } from './clients/signature.ts';

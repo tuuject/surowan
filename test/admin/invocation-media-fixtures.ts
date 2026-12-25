@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import { expect, vi } from 'vitest';
 import { TelegramMediaClient } from '../../src/adapters/local-monolith/telegram/media.ts';
 import type { MediaDownloader } from '../../src/capabilities/media/download.ts';
-import { AdminQueryError } from '../../src/ingress/admin/audit/shared.ts';
+import { AdminQueryError } from '../../src/store/admin-query/common.ts';
 import {
   createInvocationMediaReader,
   type InvocationMediaItem,

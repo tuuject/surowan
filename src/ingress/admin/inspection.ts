@@ -12,7 +12,7 @@ import { listAlarms } from '../../plugins/alarm/admin.ts';
 import type { HostReadiness } from '../../orchestration/host-scope.ts';
 import { resumeBlockReason } from '../../orchestration/invocation-queue/resume.ts';
 import { REPLAY_BODY_MAX_BYTES, SECURITY_HEADERS, json, listQuery, readJsonObject } from './http.ts';
-import { AdminQueryError, parseId } from './audit/shared.ts';
+import { AdminQueryError, parseId } from '../../store/admin-query/common.ts';
 import { getConversationContext, listConversationContexts } from './audit/conversations.ts';
 import { getInvocation } from './audit/invocation-detail.ts';
 import { costSummary, listCosts, parseCostSummaryQuery } from './audit/costs.ts';

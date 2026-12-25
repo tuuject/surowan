@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { AdminQueryError } from '../../src/ingress/admin/audit/shared.ts';
+import { AdminQueryError } from '../../src/store/admin-query/common.ts';
 import {
   type ReplayCall,
   bearer,

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { and, eq, gt, isNull, lte } from 'drizzle-orm';
 import { mcpOauthClients, mcpOauthCodes, mcpOauthGrants, mcpOauthTokens } from '../../../store/schema/index.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { hashToken } from '../auth.ts';
 import { readBoundedText } from '../http.ts';
 import {

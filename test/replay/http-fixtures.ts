@@ -12,7 +12,7 @@ import { SendInputSchema } from '../../src/capabilities/send/index.ts';
 import { ContextBuilder } from '../../src/context/builder/index.ts';
 import { ContextRefStore } from '../../src/context/refs.ts';
 import { AddMemoInputSchema } from '../../src/context/memo-pad/index.ts';
-import { AdminQueryError } from '../../src/ingress/admin/audit/shared.ts';
+import { AdminQueryError } from '../../src/store/admin-query/common.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { ReplayError, ReplayRunner } from '../../src/orchestration/replay/index.ts';
 import { KeyedSemaphore } from '../../src/platform/concurrency.ts';

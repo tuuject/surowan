@@ -1,10 +1,11 @@
 import { Defuddle } from 'defuddle/node';
 import { MAX_DOWNLOAD_BYTES } from '../../capabilities/media/image.ts';
 import { LocalAssetRejected } from '../../capabilities/media/local-assets.ts';
+import { readBody } from '../../platform/public-http/request.ts';
 import { ToolError } from '../../platform/tool-error.ts';
 import type { ToolImageReference } from '../../platform/tool-images.ts';
 import { WebFetchError } from './shared.ts';
-import { parseUrl, readBody } from './transport.ts';
+import { parseUrl } from './transport.ts';
 
 const TITLE_MAX_CHARS = 300;
 const DESCRIPTION_MAX_CHARS = 1_000;

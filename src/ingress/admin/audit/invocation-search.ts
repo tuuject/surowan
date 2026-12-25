@@ -9,15 +9,9 @@ import {
 import { type HostKind, parseHostKind } from '../../../platform/im-host/identity.ts';
 import { telegramHostSql } from '../../../store/host-scope.ts';
 import type { Orm } from '../../../store/store.ts';
-import {
-  AdminQueryError,
-  escapeLike,
-  type ListQuery,
-  MAX_PAYLOAD_PREVIEW_LENGTH,
-  MAX_SEARCH_LENGTH,
-  optionalFilter,
-  parseConfiguredChatFilter,
-} from './shared.ts';
+import { AdminQueryError, MAX_PAYLOAD_PREVIEW_LENGTH, optionalFilter } from '../../../store/admin-query/common.ts';
+import { escapeLike, type ListQuery, MAX_SEARCH_LENGTH } from '../../../store/admin-query/listing.ts';
+import { parseConfiguredChatFilter } from '../../../store/admin-query/hosts.ts';
 
 /** Keyword/time searches report only the first few matching messages per invocation. */
 const MAX_MATCHED_MESSAGES = 5;

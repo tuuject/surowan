@@ -29,7 +29,7 @@ import {
   secretEdit,
 } from '../../../platform/config/write.ts';
 import { supportedThinkingLevels } from '../../../platform/thinking-levels.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import {
   isSubmittedPlaintext,
   type ResolvedSecret,

@@ -9,7 +9,7 @@
  * refusal leaves the file untouched.
  */
 import type { HostKind } from '../../../platform/im-host/identity.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { type DecisionGateChatBody, parseChatDecisionGateBody } from '../decision-gate/index.ts';
 import {
   type AnyChatSettingsBody,

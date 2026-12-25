@@ -1,7 +1,7 @@
 import { access, writeFile } from 'node:fs/promises';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 import type { MediaDownloader } from '../../src/capabilities/media/download.ts';
-import { AdminQueryError } from '../../src/ingress/admin/audit/shared.ts';
+import { AdminQueryError } from '../../src/store/admin-query/common.ts';
 import { listInvocationMedia } from '../../src/ingress/admin/invocation-media.ts';
 import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import {

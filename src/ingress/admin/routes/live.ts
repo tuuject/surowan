@@ -4,7 +4,7 @@ import {
   invocationListLiveFingerprint,
   invocationLiveFingerprint,
 } from '../audit/invocation-live.ts';
-import { parseId } from '../audit/shared.ts';
+import { parseId } from '../../../store/admin-query/common.ts';
 import type { AdminAuth } from '../auth.ts';
 import { SECURITY_HEADERS, json, readCookie } from '../http.ts';
 import { SESSION_COOKIE } from './auth.ts';

@@ -14,7 +14,7 @@ import {
   type DecisionGateScope,
 } from '../../../platform/decision-gate.ts';
 import { KEYCHAIN_NAME_PATTERN } from '../../../platform/keychain.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import {
   type CallerClass,
   type KeychainUsageForInput,

@@ -1,6 +1,15 @@
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
-import { WebFetchError } from './shared.ts';
+
+/** A failed request to a public address, with a stable code a caller can record. */
+export class PublicHttpError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
 
 const blockedAddresses = new BlockList();
 for (const [address, prefix] of [
@@ -71,7 +80,7 @@ export async function resolveAllowedAddress(
   const addresses: readonly ResolvedAddress[] =
     family === 0 ? await resolver(hostname) : [{ address: hostname, family } as ResolvedAddress];
   if (addresses.length === 0) {
-    throw new WebFetchError('dns_error', 'Hostname resolved to no addresses');
+    throw new PublicHttpError('dns_error', 'Hostname resolved to no addresses');
   }
   if (
     !policy.allowAll &&
@@ -86,7 +95,7 @@ export async function resolveAllowedAddress(
         ),
     )
   ) {
-    throw new WebFetchError('blocked_address', 'Hostname resolves to a non-public address');
+    throw new PublicHttpError('blocked_address', 'Hostname resolves to a non-public address');
   }
   return addresses[0]?.address ?? '';
 }

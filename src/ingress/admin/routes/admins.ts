@@ -5,7 +5,8 @@ import { MAX_SQLITE_ROW_ID } from '../../../platform/host-profile.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import { json, readJsonObject, requiredRevision, revisionRequired } from '../http.ts';
-import { AdminQueryError, DEFAULT_ADMIN_HOST, parseHostFilter } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
+import { DEFAULT_ADMIN_HOST, parseHostFilter } from '../../../store/admin-query/hosts.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
 
 export interface AdminsAdminDeps {

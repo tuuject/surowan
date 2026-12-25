@@ -9,7 +9,7 @@ import { type DiscoveredProviderModel, fetchProviderModels } from '../../../plat
 import { sameConnection } from '../../../platform/providers.ts';
 import type { RuntimeConfiguration } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import type {
   DiscoverBody,
   DiscoverResponse,
