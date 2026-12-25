@@ -38,13 +38,8 @@ import {
   requiredRevision,
   revisionRequired,
 } from '../http.ts';
-import {
-  AdminQueryError,
-  DEFAULT_ADMIN_HOST,
-  UPSTREAM_FAILURE_STATUS,
-  parseHostChatIdOr,
-  parseHostFilter,
-} from '../audit/shared.ts';
+import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
+import { DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../../../store/admin-query/hosts.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
 
 /**

@@ -4,7 +4,7 @@
  */
 import Type, { type Static } from 'typebox';
 import { Compile } from 'typebox/compile';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 
 const CHAT_ID_PATTERN = '^-?[1-9][0-9]{0,18}$';
 const MAX_NOTE_CHARS = 200;

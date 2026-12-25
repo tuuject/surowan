@@ -5,7 +5,7 @@ import Compile from 'typebox/compile';
 import { imageGenerationAttempts, modelCalls } from '../../store/schema/index.ts';
 import type { Orm } from '../../store/store.ts';
 import type { ConfigEdit } from '../../platform/config/write.ts';
-import { AdminQueryError } from './audit/shared.ts';
+import { AdminQueryError } from '../../store/admin-query/common.ts';
 
 const settingsValidator = Compile(
   Type.Object(

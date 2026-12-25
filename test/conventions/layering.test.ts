@@ -27,8 +27,6 @@ const UPWARD_ALLOWED: Readonly<Record<string, string>> = {
   'src/ingress/admin/account.ts -> adapters': 'offline admin-account command opens config and database itself',
   'src/ingress/admin/clients/cli.ts -> adapters': 'offline clients command opens config and database itself',
   'src/ingress/admin/clients/cli.ts -> cli-options': 'shares the parsed credential command type with cli.ts',
-  'src/plugins/dictionary/admin.ts -> ingress': 'plugin admin routes reuse the audit query helpers',
-  'src/plugins/alarm/admin.ts -> ingress': 'plugin admin routes reuse the audit query helpers',
   'src/platform/config/projection.ts -> store': 'config projection resolves host chat identity rows',
   'src/platform/invocation-policy.ts -> store': 'type-only Orm import for the policy reader',
 };

@@ -15,7 +15,7 @@ import type { FileConfig, McpServerConfig, SecretRef } from '../../../platform/c
 import { validateSemantics } from '../../../platform/config/semantics.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import type { ConfigEdit, KeychainReplacement } from '../../../platform/config/write.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { redactedUrl } from './read.ts';
 import type { CallerClass, KeychainUsageForInput } from '../secret-input.ts';
 import { SecretAllocator } from '../secret-input.ts';

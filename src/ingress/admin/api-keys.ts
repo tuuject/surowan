@@ -5,7 +5,7 @@ import { Compile } from 'typebox/compile';
 import { asRunResult, type Orm } from '../../store/store.ts';
 import { adminApiKeys } from '../../store/schema/index.ts';
 import type { AdminAccess } from '@surowan/admin-surface';
-import { AdminQueryError } from './audit/shared.ts';
+import { AdminQueryError } from '../../store/admin-query/common.ts';
 import { hashToken } from './auth.ts';
 
 /**

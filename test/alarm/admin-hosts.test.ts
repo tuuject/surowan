@@ -10,7 +10,7 @@ import { listAlarms } from '../../src/plugins/alarm/admin.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { conversations } from '../../src/store/schema/index.ts';
 import { sql } from 'drizzle-orm';
-import { AdminQueryError } from '../../src/ingress/admin/audit/shared.ts';
+import { AdminQueryError } from '../../src/store/admin-query/common.ts';
 import {
   ALICE_ID,
   CHANNEL_ID,

@@ -3,8 +3,8 @@ import {
   defaultResolveHostname,
   type ResolveHostname,
   resolveAllowedAddress,
-} from '../../../plugins/web-fetch/address.ts';
-import { defaultRequestResolved, readBody, type RequestResolved } from '../../../plugins/web-fetch/transport.ts';
+} from '../../../platform/public-http/address.ts';
+import { defaultRequestResolved, readBody, type RequestResolved } from '../../../platform/public-http/request.ts';
 import { readClientName } from './client-name.ts';
 import { CIMD_MAX_BYTES, CIMD_TIMEOUT_MS } from './constants.ts';
 
@@ -39,10 +39,10 @@ export function isCimdClientId(clientId: string): boolean {
 
 /**
  * Fetches the metadata document a client names as its ID. The URL is chosen by
- * whoever built the authorization link, so this shares `web_fetch`'s transport:
- * the name is resolved once, every answer has to be public, and the connection
- * goes to that address instead of resolving again. Redirects are not followed
- * and one deadline covers the lookup, the request and the body.
+ * whoever built the authorization link, so the name is resolved once, every
+ * answer has to be public, and the connection goes to that address instead of
+ * resolving again. Redirects are not followed and one deadline covers the
+ * lookup, the request and the body.
  */
 export async function fetchCimdClient(
   clientId: string,

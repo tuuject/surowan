@@ -13,7 +13,7 @@ import { meteredTokens } from '../../../store/sleep.ts';
 import type { Orm } from '../../../store/store.ts';
 import { toolContentView } from '../tool-images.ts';
 import { INVOCATION_CHAT_COLUMNS, type InvocationListRow, invocationChat } from './invocations.ts';
-import { bit, num } from './shared.ts';
+import { bit, num } from '../../../store/admin-query/common.ts';
 
 interface InvocationDetailRow extends InvocationListRow {
   readonly prompt_version: bigint;

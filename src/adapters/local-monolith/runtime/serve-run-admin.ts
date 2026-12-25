@@ -1,4 +1,4 @@
-import { AdminQueryError } from '../../../ingress/admin/audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { AdminServer } from '../../../ingress/admin/index.ts';
 import { ReplayError, ReplayRunner } from '../../../orchestration/replay/index.ts';
 import { WEB_SEARCH_PROVIDERS } from '../../../plugins/web-search/extension.ts';

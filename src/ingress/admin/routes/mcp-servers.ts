@@ -16,7 +16,7 @@ import { resolveToolModel } from '../../../platform/tool-model.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import type { McpServerAvailability } from '../../../platform/warning-catalog.ts';
-import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../audit/shared.ts';
+import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
 import { json, readJsonObject, redact, requiredRevision, revisionRequired } from '../http.ts';
 import { mcpServersView } from '../mcp-servers/read.ts';

@@ -1,9 +1,4 @@
-/** A web_fetch failure with the stable code its audit row records. */
-export class WebFetchError extends Error {
-  readonly code: string;
+import { PublicHttpError } from '../../platform/public-http/address.ts';
 
-  constructor(code: string, message: string) {
-    super(message);
-    this.code = code;
-  }
-}
+/** A web_fetch failure; like the errors of the shared transport, its code is what the audit row records. */
+export class WebFetchError extends PublicHttpError {}

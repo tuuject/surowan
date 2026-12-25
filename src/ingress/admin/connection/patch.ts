@@ -1,6 +1,6 @@
 import type { FileConfig, RawConfig } from '../../../platform/config/index.ts';
 import type { ConfigEdit } from '../../../platform/config/write.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import {
   type BucketTimingField,
   type BucketTimingFields,

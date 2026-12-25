@@ -3,7 +3,7 @@
  * error mapping they share.
  */
 import { LocalAssetRejected } from '../../../capabilities/media/local-assets.ts';
-import { parsePageParam } from '../audit/shared.ts';
+import { parsePageParam } from '../../../store/admin-query/listing.ts';
 import type {
   ReleaseSend,
   RoomInvocationSummary,

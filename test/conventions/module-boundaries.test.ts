@@ -22,7 +22,6 @@ const PLUGIN_IMPORTS_ALLOWED: Readonly<Record<string, string>> = {
   'src/ingress/admin/control.ts -> alarm': 'the alarm page cancels alarms',
   'src/ingress/admin/inspection.ts -> alarm': 'the alarm page lists alarms',
   'src/ingress/admin/routes/dictionary.ts -> dictionary': 'the dictionary page edits entries',
-  'src/ingress/admin/oauth/cimd.ts -> web-fetch': 'client metadata is fetched through the pinned transport',
   'src/orchestration/replay/tools-spec.ts -> alarm': 'replay simulates the alarm tools',
   'src/orchestration/replay/tools-spec.ts -> image': 'replay simulates the image tools',
   'src/orchestration/replay/tools-capabilities.ts -> image': 'replay searches the image library',
@@ -42,8 +41,8 @@ const SCHEMA_ALLOWED = [
   'src/plugins/dictionary/store.ts',
 ];
 
-/** Plugins the core already refers to by id: receipts, replay, skill visibility, configuration sections. */
-const NAMED_IN_CORE: ReadonlySet<string> = new Set(['alarm', 'dictionary', 'image', 'web-fetch', 'web-search']);
+/** Plugins the core still refers to by id: receipts, replay, skill visibility, configuration sections. */
+const NAMED_IN_CORE: ReadonlySet<string> = new Set(['alarm', 'dictionary', 'image']);
 
 const unique = (values: readonly string[]): string[] => [...new Set(values)].sort();
 const treeOf = (files: readonly string[]): SourceTree => new Map(files.map((file) => [file, readRepoFile(file)]));

@@ -8,7 +8,7 @@ import { sameConnection } from '../../platform/providers.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { recordModelCallCharge } from '../../store/cost-ledger.ts';
 import { modelCalls } from '../../store/schema/index.ts';
-import { AdminQueryError } from './audit/shared.ts';
+import { AdminQueryError } from '../../store/admin-query/common.ts';
 import type { ProviderWriteContext } from './providers/index.ts';
 import { PROVIDER_ALIAS_PATTERN } from '../../platform/config/semantics.ts';
 

@@ -4,7 +4,7 @@ import { assertConfigPermissions, loadConfig } from '../../../adapters/local-mon
 import { SqliteStore } from '../../../adapters/local-monolith/database.ts';
 import { schemaMigrations } from '../../../store/schema/index.ts';
 import { eq } from 'drizzle-orm';
-import { parseId } from '../audit/shared.ts';
+import { parseId } from '../../../store/admin-query/common.ts';
 import {
   cancelPairing,
   createPairing,

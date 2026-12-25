@@ -3,7 +3,7 @@ import { KeychainError } from '../../../platform/keychain.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { BusinessStore } from '../../../store/store.ts';
-import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../audit/shared.ts';
+import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
 import { CONFIG_WRITE_STATUS } from '../config-file.ts';
 import { decodeSegments, json, readJsonObject, redact, requiredRevision, revisionRequired } from '../http.ts';
 import { keychainErrorStatus } from '../keychain-error.ts';

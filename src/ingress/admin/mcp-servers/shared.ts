@@ -14,7 +14,7 @@ import {
   McpServerDescriptionSchema,
   ToolPolicySchema,
 } from '../../../platform/config/schema-model.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import type { SecretInput } from '../secret-input.ts';
 
 /** `tools` as the file writes it: the wildcard or an explicit, unique list (which may be empty). */

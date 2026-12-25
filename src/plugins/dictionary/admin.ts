@@ -12,13 +12,13 @@ import type { SecretStore } from '../../platform/secrets.ts';
 import { asRunResult, type Orm } from '../../store/store.ts';
 import { chats, dictionaryEntries } from '../../store/schema/index.ts';
 import { type HostKind, HOST_KINDS } from '../../platform/im-host/identity.ts';
+import { AdminQueryError } from '../../store/admin-query/common.ts';
 import {
-  AdminQueryError,
   DEFAULT_ADMIN_HOST,
   parseHostChatId,
   parseHostChatIdOr,
   parseHostFilter,
-} from '../../ingress/admin/audit/shared.ts';
+} from '../../store/admin-query/hosts.ts';
 import { conflictGroupsFromValues, conflictsForScope } from './conflicts.ts';
 import {
   DICTIONARY_ALIAS_MAX_LENGTH,

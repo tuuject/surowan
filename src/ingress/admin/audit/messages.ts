@@ -3,22 +3,19 @@ import { hostsWhere } from '../../../platform/host-profile.ts';
 import { hostKindsSql } from '../../../store/host-scope.ts';
 import { media, mediaAnalyses, messageRevisions, messages, senders } from '../../../store/schema/index.ts';
 import type { Orm } from '../../../store/store.ts';
+import { AdminQueryError, bit, num } from '../../../store/admin-query/common.ts';
+import { chatIdentityFields, parseNativeHostScope } from '../../../store/admin-query/hosts.ts';
 import {
-  AdminQueryError,
-  bit,
-  chatIdentityFields,
   escapeLike,
   idSnapshot,
   type ListQuery,
   MAX_SEARCH_LENGTH,
-  num,
   type Page,
-  parseNativeHostScope,
   parseWindow,
   snapshotCounts,
   snapshotPage,
   whereSql,
-} from './shared.ts';
+} from '../../../store/admin-query/listing.ts';
 
 interface MessageListRow {
   readonly id: bigint;

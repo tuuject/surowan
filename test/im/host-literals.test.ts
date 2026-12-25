@@ -32,6 +32,7 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   'ingress/admin/': 'Admin routes and queries are the per-host HTTP surface',
   'store/playground/': 'the room store writes its own host kind',
   'store/host-scope.ts': 'the host-scope SQL helpers are the generator, not a call site',
+  'store/admin-query/hosts.ts': 'reads and writes chat ids in the per-host shapes of the panel API',
   'capabilities/media/local-assets.ts': 'the room-asset resolver owns the on-disk images/playground path',
   'capabilities/media/sticker-index.ts': "sticker media rows are Telegram's own subsystem",
   'context/builder/render.ts': 'exhaustive per-host switches render host-native history rows',

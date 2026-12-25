@@ -14,7 +14,7 @@ import { fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-work
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { createPlaygroundHost } from '../../src/adapters/local-monolith/playground/index.ts';
-import { AdminQueryError } from '../../src/ingress/admin/audit/shared.ts';
+import { AdminQueryError } from '../../src/store/admin-query/common.ts';
 import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
 import { identityConversation } from '../../src/platform/im-host/identity.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';

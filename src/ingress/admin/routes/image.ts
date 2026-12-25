@@ -12,7 +12,7 @@ import {
   validImageModelId,
 } from '../../../platform/image-models.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
-import { UPSTREAM_FAILURE_STATUS } from '../audit/shared.ts';
+import { UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
 import { CONFIG_WRITE_STATUS } from '../config-file.ts';
 import { json, readJsonObject, redact, requiredRevision, revisionRequired } from '../http.ts';
 import type { createImageAdminHandler, ImageAdminResponse } from '../image.ts';

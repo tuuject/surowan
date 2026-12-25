@@ -3,7 +3,7 @@ import Compile from 'typebox/compile';
 import type { FileConfig } from '../../../platform/config/index.ts';
 import type { ConfigEdit } from '../../../platform/config/write.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { parseTriggerKeywords } from '../participation-keywords.ts';
 import { type ConfiguredChatId, fileSection } from './index.ts';
 

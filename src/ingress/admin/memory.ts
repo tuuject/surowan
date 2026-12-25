@@ -14,20 +14,21 @@ import type { Orm } from '../../store/store.ts';
 import { chats, memoPadEntries } from '../../store/schema/index.ts';
 import { hostsWhere } from '../../platform/host-profile.ts';
 import { HOST_KINDS, type HostKind } from '../../platform/im-host/identity.ts';
+import { AdminQueryError, parseId } from '../../store/admin-query/common.ts';
 import {
-  AdminQueryError,
   chatIdentityFields,
   DEFAULT_ADMIN_HOST,
+  parseHostChatIdOr,
+  parseNativeHostScope,
+} from '../../store/admin-query/hosts.ts';
+import {
   type ListQuery,
   type Page,
-  parseHostChatIdOr,
-  parseId,
-  parseNativeHostScope,
   parseWindow,
   snapshotCounts,
   snapshotPage,
   timeSnapshot,
-} from './audit/shared.ts';
+} from '../../store/admin-query/listing.ts';
 
 export interface MemoryAdminItem {
   readonly id: string;

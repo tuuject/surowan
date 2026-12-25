@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { localImageAssets } from '../../capabilities/media/local-assets.ts';
 import { parseStoredToolContent, toolImageReferences } from '../../platform/tool-images.ts';
 import type { Orm } from '../../store/store.ts';
-import { AdminQueryError, parseId } from './audit/shared.ts';
+import { AdminQueryError, parseId } from '../../store/admin-query/common.ts';
 import { SECURITY_HEADERS } from './http.ts';
 
 export type ToolContentView =

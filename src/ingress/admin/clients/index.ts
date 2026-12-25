@@ -4,7 +4,7 @@ import { INSTANCE_ID_PATTERN, nonceExpiresAtSeconds } from '@surowan/admin-surfa
 import { asRunResult, type Orm } from '../../../store/store.ts';
 import { adminClientNonces, adminClients, adminPairings, adminUsers, appState } from '../../../store/schema/index.ts';
 import { type ApiKeyMode, type ApiKeyPermissions, modeFromPermissions, permissionsFromMode } from '../api-keys.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { hashToken } from '../auth.ts';
 import { generatePairingCode, publicKeyFingerprint } from './keys.ts';
 

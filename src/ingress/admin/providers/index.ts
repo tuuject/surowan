@@ -7,7 +7,7 @@ import type { ConfigEdit, SecretWrite } from '../../../platform/config/write.ts'
 import type { ModelMetadataDraft } from '../../../platform/models/metadata.ts';
 import type { RuntimeConfiguration } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
-import { AdminQueryError } from '../audit/shared.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import type { CallerClass, KeychainUsageForInput, SecretSourceView } from '../secret-input.ts';
 
 /** Panel bodies carry whole model lists, so they are larger than audit filters. */

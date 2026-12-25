@@ -4,21 +4,17 @@ import type { HostKind } from '../../../platform/im-host/identity.ts';
 import { telegramIdentity } from '../../../store/host-scope.ts';
 import { invocations } from '../../../store/schema/index.ts';
 import type { Orm } from '../../../store/store.ts';
+import { AdminQueryError, assertToken, bit, optionalFilter } from '../../../store/admin-query/common.ts';
 import {
-  AdminQueryError,
-  assertToken,
-  bit,
   idSnapshot,
   type ListQuery,
-  optionalFilter,
   type Page,
-  parseConfiguredChatFilter,
-  parseHostFilter,
   parseWindow,
   snapshotCounts,
   snapshotPage,
   whereSql,
-} from './shared.ts';
+} from '../../../store/admin-query/listing.ts';
+import { parseConfiguredChatFilter, parseHostFilter } from '../../../store/admin-query/hosts.ts';
 import { loadMatchedMessages, matchedMessagesExists, parseInvocationMessageFilter } from './invocation-search.ts';
 
 /**

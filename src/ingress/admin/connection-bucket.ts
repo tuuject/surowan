@@ -1,7 +1,7 @@
 import type Compile from 'typebox/compile';
 import type { FileConfig, RawConfig } from '../../platform/config/index.ts';
 import type { ConfigEdit } from '../../platform/config/write.ts';
-import { AdminQueryError } from './audit/shared.ts';
+import { AdminQueryError } from '../../store/admin-query/common.ts';
 
 export type BucketTimingField = 'bucket_window_seconds' | 'bucket_max_seconds' | 'bucket_bump_seconds';
 

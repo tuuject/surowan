@@ -18,7 +18,7 @@ import { z } from 'zod';
 import type { ImageBridge } from '../../image/bridge/index.ts';
 import type { ImageService } from '../../image/service.ts';
 import { AsyncSemaphore } from '../../platform/concurrency.ts';
-import { parseTimeRange } from './audit/shared.ts';
+import { parseTimeRange } from '../../store/admin-query/listing.ts';
 
 /**
  * The Admin panel's image API: workspace (submit/resolve with an admin actor),

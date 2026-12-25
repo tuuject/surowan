@@ -5,7 +5,7 @@ import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts
 import type { SecretStore } from '../../platform/secrets.ts';
 import type { Orm } from '../../store/store.ts';
 import { hashPromptContent } from '../../store/prompt-versions.ts';
-import { AdminQueryError } from './audit/shared.ts';
+import { AdminQueryError } from '../../store/admin-query/common.ts';
 import { listProviders } from './providers/read.ts';
 
 export type ConfigurationSource = 'active' | 'file';
