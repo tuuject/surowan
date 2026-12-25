@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import { and, eq, lte, sql } from 'drizzle-orm';
+import { AdminAuthError } from '../../admin-api/http.ts';
 import type { LoginWarningSink } from '../../store/warnings.ts';
 import { asRunResult, type Orm } from '../../store/store.ts';
 import { adminPasskeys, adminSessions, adminUsers } from '../../store/schema/index.ts';
@@ -51,17 +52,6 @@ export interface AdminSession {
   readonly userId: bigint;
   readonly username: string;
   readonly expiresAt: string;
-}
-
-export class AdminAuthError extends Error {
-  readonly status: number;
-  readonly code: string;
-
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
 }
 
 interface UserRow {

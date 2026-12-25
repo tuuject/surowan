@@ -1,5 +1,5 @@
 import type { BucketScheduler } from '../../../orchestration/scheduler/index.ts';
-import { MAX_BODY_BYTES, json, readJsonObject } from '../http.ts';
+import { MAX_BODY_BYTES, json, readJsonObject } from '../../../admin-api/http.ts';
 import type { createPlaygroundAdminHandler } from '../playground/index.ts';
 
 export type PlaygroundAdminHandler = ReturnType<typeof createPlaygroundAdminHandler>;

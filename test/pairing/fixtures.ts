@@ -14,6 +14,7 @@ import { SecretStore } from '../../src/platform/secrets.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { runCli } from '../../packages/cli/src/run.ts';
 import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
+import { builtinPluginPanel } from '../fixtures/plugin-panel.ts';
 
 export const SERVER_CLI = fileURLToPath(new URL('../../src/cli.ts', import.meta.url));
 const CLIENT_CLI = fileURLToPath(new URL('../../packages/cli/src/bin.ts', import.meta.url));
@@ -113,7 +114,7 @@ export async function pairingFixture(options: PairingFixtureOptions = {}): Promi
   admin.port = 0;
   const configStore = await testConfigStore(loaded);
   const store = await SqliteStore.open(loaded.config);
-  let server = new AdminServer({ store, configStore, secrets: new SecretStore() });
+  let server = new AdminServer({ store, configStore, secrets: new SecretStore(), pluginPanel: builtinPluginPanel });
   let baseUrl = await start(server);
   const fixture: PairingFixture = {
     directory,
@@ -126,7 +127,7 @@ export async function pairingFixture(options: PairingFixtureOptions = {}): Promi
     },
     restart: async () => {
       await server.stop();
-      server = new AdminServer({ store, configStore, secrets: new SecretStore() });
+      server = new AdminServer({ store, configStore, secrets: new SecretStore(), pluginPanel: builtinPluginPanel });
       baseUrl = await start(server);
       return baseUrl;
     },

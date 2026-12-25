@@ -4,8 +4,8 @@ import type { ConfigController, ConfigEdit, SecretWrite } from '../../../platfor
 import { secretEdit } from '../../../platform/config/write.ts';
 import type { ImConnectionRegistry } from '../../../platform/im-connection.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
-import type { CallerClass, SecretInput } from '../secret-input.ts';
-import { resolveSecretInput, SecretAllocator, sameSecretRef } from '../secret-input.ts';
+import type { CallerClass, SecretInput } from '../../../admin-api/secret-input.ts';
+import { resolveSecretInput, SecretAllocator, sameSecretRef } from '../../../admin-api/secret-input.ts';
 
 /**
  * What one token input turns into before the single reloader call. The token

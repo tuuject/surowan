@@ -6,7 +6,8 @@ import {
 } from '../audit/invocation-live.ts';
 import { parseId } from '../../../store/admin-query/common.ts';
 import type { AdminAuth } from '../auth.ts';
-import { SECURITY_HEADERS, json, readCookie } from '../http.ts';
+import { SECURITY_HEADERS, json } from '../../../admin-api/http.ts';
+import { readCookie } from '../http.ts';
 import { SESSION_COOKIE } from './auth.ts';
 
 /** One second is the shortest interval that keeps a watched run feeling live without tax on the store. */

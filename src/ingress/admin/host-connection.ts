@@ -23,7 +23,7 @@ import { KeychainError } from '../../platform/keychain.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import { AdminQueryError } from '../../store/admin-query/common.ts';
-import { CONFIG_WRITE_STATUS, readConfigFile } from './config-file.ts';
+import { CONFIG_WRITE_STATUS, readConfigFile } from '../../admin-api/config-file.ts';
 import { connectionPatchEdits, parseConnectionPatchBody, processBotMessagesEdits } from './connection/patch.ts';
 import { planTokenWrite } from './connection/token-write.ts';
 import {
@@ -33,18 +33,11 @@ import {
   parseBucketTiming,
 } from './connection-bucket.ts';
 import { parseToken } from './connection-token.ts';
-import {
-  CONNECTION_PATCH_BODY_MAX_BYTES,
-  json,
-  PARTICIPATION_BODY_MAX_BYTES,
-  readJsonObject,
-  redact,
-  requiredRevision,
-  revisionRequired,
-} from './http.ts';
+import { CONNECTION_PATCH_BODY_MAX_BYTES, PARTICIPATION_BODY_MAX_BYTES } from './http.ts';
+import { json, readJsonObject, redact, requiredRevision, revisionRequired } from '../../admin-api/http.ts';
 import { keychainErrorStatus } from './keychain-error.ts';
 import { globalTriggerKeywordsEdits, parseTriggerKeywordsBody } from './participation-keywords.ts';
-import { type CallerClass, secretSourceOf } from './secret-input.ts';
+import { type CallerClass, secretSourceOf } from '../../admin-api/secret-input.ts';
 
 export interface HostConnectionAdminDeps {
   readonly connections: Pick<ImConnectionRegistry, 'get'>;

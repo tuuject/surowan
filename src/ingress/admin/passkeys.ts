@@ -11,7 +11,8 @@ import { Compile } from 'typebox/compile';
 
 import { adminPasskeys, adminUsers } from '../../store/schema/index.ts';
 import { asRunResult, type Orm } from '../../store/store.ts';
-import { type AdminAuth, AdminAuthError, hashToken } from './auth.ts';
+import { type AdminAuth, hashToken } from './auth.ts';
+import { AdminAuthError } from '../../admin-api/http.ts';
 import { adminPublicOrigin } from '../../platform/config/semantics.ts';
 
 const CHALLENGE_MS = 5 * 60_000;

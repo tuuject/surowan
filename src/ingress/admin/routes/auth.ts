@@ -1,7 +1,8 @@
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { Orm } from '../../../store/store.ts';
-import { json, readCookie, readJsonObject } from '../http.ts';
+import { json, readJsonObject } from '../../../admin-api/http.ts';
+import { readCookie } from '../http.ts';
 import {
   createApiKey,
   listApiKeys,
@@ -11,7 +12,8 @@ import {
   rotateApiKey,
   updateApiKeyMode,
 } from '../api-keys.ts';
-import { type AdminAuth, AdminAuthError, type AdminCredentials, type AdminSession } from '../auth.ts';
+import type { AdminAuth, AdminCredentials, AdminSession } from '../auth.ts';
+import { AdminAuthError } from '../../../admin-api/http.ts';
 import { parseId } from '../../../store/admin-query/common.ts';
 import { claimWebPairing } from '../clients/web-login.ts';
 import type { McpOAuth } from '../oauth/index.ts';

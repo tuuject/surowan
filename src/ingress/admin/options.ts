@@ -18,7 +18,7 @@ import type { LongTaskService } from '../../store/long-tasks/index.ts';
 import type { RecurringAlarmService } from '../../store/recurring-alarms/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import type { WarningService } from '../../store/warnings.ts';
-import type { PluginRequest } from '../../plugins/service.ts';
+import type { PluginPanel } from '../../plugins/panel.ts';
 import type { CimdTransport } from './oauth/cimd.ts';
 import type { PlaygroundAdminDeps } from './playground/index.ts';
 import type { LiveStreamOptions } from './routes/live.ts';
@@ -76,8 +76,8 @@ export interface AdminServerOptions {
    * per host whose media rows are downloaded; the invocation media reader picks by the row's host.
    */
   readonly mediaDownloaders?: Readonly<Partial<Record<HostKind, MediaDownloader>>>;
-  /** Answers `/api/plugins/<id>/…`; undefined means no running plugin serves the path. */
-  readonly pluginRequest?: (pluginId: string, request: PluginRequest) => Promise<Response | undefined>;
+  /** The loaded plugins' own paths; absent in a panel without plugins. */
+  readonly pluginPanel?: PluginPanel;
   readonly shutdownSignal?: AbortSignal;
   /** Shared with the scheduler so invocations and login attempts feed the same warnings. */
   readonly warnings?: WarningService;

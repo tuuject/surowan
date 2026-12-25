@@ -4,7 +4,8 @@ import type { SecretStore } from '../../platform/secrets.ts';
 import { WarningService } from '../../store/warnings.ts';
 import { authenticateApiKey, invalidApiKeys } from './api-keys.ts';
 import { AdminQueryError, parseId } from '../../store/admin-query/common.ts';
-import { AdminAuth, AdminAuthError } from './auth.ts';
+import { AdminAuth } from './auth.ts';
+import { AdminAuthError } from '../../admin-api/http.ts';
 import { claimPairing } from './clients/pairing.ts';
 import { authenticateClientRequest } from './clients/signature.ts';
 import {
@@ -14,7 +15,8 @@ import {
   type ProgrammaticCredential,
 } from './credential-gate.ts';
 import type { PayloadClearResult } from './developer.ts';
-import { closeServer, json, parseOriginHost, redact } from './http.ts';
+import { closeServer, parseOriginHost } from './http.ts';
+import { json, redact } from '../../admin-api/http.ts';
 import { McpEndpoint, type McpEndpointDeps } from './mcp/index.ts';
 import type { AdminConfig, AdminServerOptions } from './options.ts';
 import { McpOAuth, oauthDisabled } from './oauth/index.ts';
@@ -292,8 +294,7 @@ export class AdminServer {
     const routes = this.#routes;
     let response = await routes.control.handle(request, segments, username);
     response ??= await routes.tuning.handle(request, segments);
-    response ??= await routes.dictionary.handle(request, url, segments);
-    response ??= await routes.search.handle(request, url, segments, caller);
+    response ??= await routes.toolModel.handle(request, segments);
     response ??= await routes.decisionGate.handle(request, url, segments, caller);
     response ??= await routes.mcpServers.handle(request, url, segments, caller);
     response ??= await routes.groupMemory.handle(request, url, segments);
@@ -314,7 +315,8 @@ export class AdminServer {
     response ??= await routes.keychain.handle(request, url, segments);
     response ??= await routes.warnings.handle(request, url, segments);
     response ??= await routes.live.handle(request, segments, caller);
-    response ??= await this.#pluginRequest(request, url, segments, username);
+    // After the core routes, so a plugin cannot take over one of theirs.
+    response ??= await routes.plugins?.({ request, url, segments, actor: username, caller });
     if (response !== undefined) {
       return response;
     }
@@ -324,25 +326,6 @@ export class AdminServer {
     response = await routes.inspection.inspect(request, url, segments, apiKey);
     response ??= await routes.inspection.list(url, segments, apiKey);
     return response;
-  }
-
-  /**
-   * Hands `/api/plugins/<id>/…` to the plugin that owns it. The panel's gates
-   * already ran; a programmatic credential never gets here, because the shared
-   * gate admits only routes with an access spec and a plugin path has none.
-   */
-  async #pluginRequest(
-    request: Request,
-    url: URL,
-    segments: readonly string[],
-    actor: string,
-  ): Promise<Response | undefined> {
-    const [group, pluginId, ...path] = segments;
-    if (group !== 'plugins' || pluginId === undefined) {
-      return undefined;
-    }
-    const response = await this.#options.pluginRequest?.(pluginId, { request, url, path, actor });
-    return response ?? json({ error: 'not_found', message: 'Unknown plugin route' }, 404);
   }
 
   /**

@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { capability } from '../../capabilities/execute-tool.ts';
 import { webSearchAvailable } from '../../platform/web-search.ts';
 import { definePlugin } from '../plugin.ts';
+import { webSearchPanel } from './panel.ts';
 import { WEB_SEARCH_PROVIDERS } from './extension.ts';
 import { createWebSearchTool } from './web-search.ts';
 
@@ -18,6 +19,7 @@ export default definePlugin({
   hosts: ['telegram', 'playground', 'discord'],
   extensionPoints: [WEB_SEARCH_PROVIDERS],
   skills: [join(import.meta.dirname, 'skills', 'web-search')],
+  panel: webSearchPanel,
   available: (config, extensions) =>
     webSearchAvailable(
       config,

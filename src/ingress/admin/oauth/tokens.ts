@@ -3,7 +3,7 @@ import { and, eq, gt, isNull, lte } from 'drizzle-orm';
 import { mcpOauthClients, mcpOauthCodes, mcpOauthGrants, mcpOauthTokens } from '../../../store/schema/index.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { hashToken } from '../auth.ts';
-import { readBoundedText } from '../http.ts';
+import { readBoundedText } from '../../../admin-api/http.ts';
 import {
   ACCESS_TOKEN_TTL_MS,
   OAUTH_ACCESS_PREFIX,

@@ -7,7 +7,7 @@ import type { LongTaskService } from '../store/long-tasks/index.ts';
 import type { Orm } from '../store/store.ts';
 import { createPluginModels } from './models.ts';
 import type { AgentPlugin, InvocationScope } from './plugin.ts';
-import type { PluginHost, PluginModels, PluginRequest, PluginService, PluginTaskSettlement } from './service.ts';
+import type { PluginHost, PluginModels, PluginRequest, PluginService, PluginTasks } from './service.ts';
 
 export interface PluginServiceEnvironment {
   readonly orm: Orm;
@@ -121,10 +121,7 @@ async function createPluginHost(
   return {
     dataDir,
     settings: () => configStore.current().config.plugins?.[pluginId],
-    tasks: {
-      waiting: () => tasks.waiting(pluginId),
-      inConversation: (conversationId) => settlement(tasks, pluginId, conversationId),
-    },
+    tasks: pluginTasks(tasks, pluginId),
     models,
     secrets: {
       resolve: (reference) => secrets.resolve(reference),
@@ -136,10 +133,16 @@ async function createPluginHost(
 }
 
 /**
- * A service settles work and never starts any: an event only reaches a
- * Conversation in which the agent delegated a task to this plugin.
+ * One plugin's tasks outside an invocation. They can be settled but not created:
+ * an event only reaches a Conversation in which the agent delegated a task to
+ * this plugin.
  */
-function settlement(tasks: LongTaskService, pluginId: string, conversationId: bigint): PluginTaskSettlement {
-  const { get, list, report, complete, fail, cancel } = tasks.scoped(pluginId, conversationId);
-  return { get, list, report, complete, fail, cancel };
+export function pluginTasks(tasks: LongTaskService, pluginId: string): PluginTasks {
+  return {
+    waiting: () => tasks.waiting(pluginId),
+    inConversation: (conversationId) => {
+      const { get, list, report, complete, fail, cancel } = tasks.scoped(pluginId, conversationId);
+      return { get, list, report, complete, fail, cancel };
+    },
+  };
 }

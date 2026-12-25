@@ -15,7 +15,7 @@ import {
   ToolPolicySchema,
 } from '../../../platform/config/schema-model.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
-import type { SecretInput } from '../secret-input.ts';
+import type { SecretInput } from '../../../admin-api/secret-input.ts';
 
 /** `tools` as the file writes it: the wildcard or an explicit, unique list (which may be empty). */
 export const McpToolsBodySchema = Type.Union([

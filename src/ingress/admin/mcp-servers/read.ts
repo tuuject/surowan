@@ -13,8 +13,8 @@ import { mcpExposure, mcpSkillsEnabled } from '../../../capabilities/mcp/binding
 import type { McpServerToolListing, McpSkillListing } from '../../../capabilities/mcp/support.ts';
 import type { FileConfig, McpServerConfig, SecretRef } from '../../../platform/config/index.ts';
 import type { McpServerAvailability } from '../../../platform/warning-catalog.ts';
-import type { SecretSourceView } from '../secret-input.ts';
-import { secretSourceOf } from '../secret-input.ts';
+import type { SecretSourceView } from '../../../admin-api/secret-input.ts';
+import { secretSourceOf } from '../../../admin-api/secret-input.ts';
 
 /** The live availability one server reports right now; `null` outside `serve`. */
 export interface McpServerStateView {

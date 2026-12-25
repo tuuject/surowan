@@ -7,12 +7,13 @@ import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
-import type { SearchConfigView } from '../../src/ingress/admin/search.ts';
+import type { SearchConfigView } from '../../src/plugins/web-search/settings.ts';
 import type { FileConfig } from '../../src/platform/config/index.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { builtinPluginPanel } from '../fixtures/plugin-panel.ts';
 import { testConfigJsonc, testConfigStore, writeTestConfig, writeTestKeychain } from '../helpers.ts';
 
 const cleanup: Array<() => Promise<void>> = [];
@@ -67,7 +68,13 @@ async function fixture(options: { readonly search?: FileConfig['web_search']; re
     modelSwitcher: new AgentModelSwitcher(configStore),
     onPublished: () => undefined,
   });
-  const server = new AdminServer({ store, configStore, configReloader: reloader, secrets });
+  const server = new AdminServer({
+    store,
+    configStore,
+    configReloader: reloader,
+    secrets,
+    pluginPanel: builtinPluginPanel,
+  });
   cleanup.push(async () => {
     await server.stop();
     store.close();

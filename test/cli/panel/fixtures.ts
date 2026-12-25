@@ -27,6 +27,7 @@ import { PlaygroundAssetStore } from '../../../src/capabilities/media/local-asse
 import { PlaygroundIngress } from '../../../src/ingress/playground.ts';
 import { PlaygroundStore } from '../../../src/store/playground/index.ts';
 import { testConfigJsonc, testConfigStore, trackTempDirectory, writeTestConfig } from '../../helpers.ts';
+import { builtinPluginPanel } from '../../fixtures/plugin-panel.ts';
 
 const BIN = fileURLToPath(new URL('../../../packages/cli/src/bin.ts', import.meta.url));
 
@@ -168,6 +169,7 @@ export async function panelFixture(options: PanelFixtureOptions = {}): Promise<P
     modelSwitcher: switcher,
     secrets,
     playground: { store, rooms, ingress, assets },
+    pluginPanel: builtinPluginPanel,
   });
   return {
     baseUrl,

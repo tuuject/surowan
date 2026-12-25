@@ -13,8 +13,8 @@ import {
 } from '../../../platform/image-models.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import { UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
-import { CONFIG_WRITE_STATUS } from '../config-file.ts';
-import { json, readJsonObject, redact, requiredRevision, revisionRequired } from '../http.ts';
+import { CONFIG_WRITE_STATUS } from '../../../admin-api/config-file.ts';
+import { json, readJsonObject, redact, requiredRevision, revisionRequired } from '../../../admin-api/http.ts';
 import type { createImageAdminHandler, ImageAdminResponse } from '../image.ts';
 import {
   type CallerClass,
@@ -23,7 +23,7 @@ import {
   type SecretInput,
   sameSecretRef,
   secretSourceOf,
-} from '../secret-input.ts';
+} from '../../../admin-api/secret-input.ts';
 
 export type ImageAdminHandler = ReturnType<typeof createImageAdminHandler>;
 

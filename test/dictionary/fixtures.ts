@@ -25,6 +25,7 @@ import { SecretStore } from '../../src/platform/secrets.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { testConfigJsonc, testConfigStore, trackTempDirectory, writeTestConfig } from '../helpers.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { builtinPluginPanel } from '../fixtures/plugin-panel.ts';
 
 export const directories: string[] = [];
 
@@ -115,6 +116,7 @@ export async function adminFixture(): Promise<{
     modelSwitcher: switcher,
     configReloader: reloader,
     secrets,
+    pluginPanel: builtinPluginPanel,
   });
   await createAdminAccount(store.orm, { username: 'owner', password: 'correct-horse-battery' });
   const setup = await server.handle(

@@ -24,6 +24,7 @@ import type {
   ChatConfigEntry,
   DecisionGateConfig,
   DiscordChatEntry,
+  FileConfig,
   HostParticipationConfig,
   ProactiveReplyConfig,
   RawConfig,
@@ -54,6 +55,37 @@ export function configuredChats(config: RawConfig, host: HostKind): readonly Cha
       return config.discord.chats;
     case 'playground':
       return [];
+    default: {
+      const unreachable: never = host;
+      return unreachable;
+    }
+  }
+}
+
+/**
+ * The section of the file that lists one host's chats, with the entries as the
+ * file writes them, for an edit that has to land in that host's own section.
+ * Undefined for a room host, whose chats are not configured.
+ */
+export function fileChatSection(
+  file: FileConfig,
+  host: HostKind,
+):
+  | {
+      readonly section: 'telegram' | 'discord';
+      readonly chats: readonly {
+        readonly id: number | string;
+        readonly dictionary_injection_mode?: string | undefined;
+      }[];
+    }
+  | undefined {
+  switch (host) {
+    case 'telegram':
+      return { section: 'telegram', chats: file.telegram?.chats ?? [] };
+    case 'discord':
+      return { section: 'discord', chats: file.discord?.chats ?? [] };
+    case 'playground':
+      return undefined;
     default: {
       const unreachable: never = host;
       return unreachable;

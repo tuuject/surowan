@@ -5,8 +5,9 @@ import { SIGNATURE_PATTERN } from '@surowan/admin-surface';
 import { asRunResult, type Orm } from '../../../store/store.ts';
 import { adminPairings } from '../../../store/schema/index.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
-import { AdminAuthError, hashToken } from '../auth.ts';
-import { json, readJsonObject } from '../http.ts';
+import { AdminAuthError } from '../../../admin-api/http.ts';
+import { hashToken } from '../auth.ts';
+import { json, readJsonObject } from '../../../admin-api/http.ts';
 import { ensureInstanceId, findActiveClientByPublicKey, insertClient } from './index.ts';
 import { buildPairingProof, isValidPublicKey, publicKeyFingerprint, verifyEd25519 } from './keys.ts';
 

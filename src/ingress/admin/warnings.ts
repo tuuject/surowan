@@ -13,7 +13,7 @@ import type { BusinessStore } from '../../store/store.ts';
 import { invalidApiKeys } from './api-keys.ts';
 import { AdminQueryError, optionalFilter, parseId } from '../../store/admin-query/common.ts';
 import { parseAsOfId, parseWindow } from '../../store/admin-query/listing.ts';
-import { json } from './http.ts';
+import { json } from '../../admin-api/http.ts';
 
 const LIST_PARAMS = new Set(['limit', 'offset', 'as_of', 'unread']);
 

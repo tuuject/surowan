@@ -1,7 +1,6 @@
 import type { FileConfig, RawConfig, SecretRef } from '../../platform/config/index.ts';
 import type { ConfigEdit, KeychainReplacement } from '../../platform/config/write.ts';
 import {
-  BUILTIN_SEARCH_PROVIDERS,
   compileUrlFilter,
   DEFAULT_SEARCH_RESULTS,
   DEFAULT_SEARCH_TIMEOUT_SECONDS,
@@ -12,7 +11,7 @@ import {
   webSearchAvailable,
 } from '../../platform/web-search.ts';
 import { AdminQueryError } from '../../store/admin-query/common.ts';
-import type { KeychainUsageForInput } from './secret-input.ts';
+import type { KeychainUsageForInput } from '../../admin-api/secret-input.ts';
 import {
   type CallerClass,
   resolveSecretInput,
@@ -20,7 +19,7 @@ import {
   type SecretInput,
   type SecretSourceView,
   secretSourceOf,
-} from './secret-input.ts';
+} from '../../admin-api/secret-input.ts';
 
 /**
  * The panel's view of the `web_search` section and the translation of one
@@ -69,7 +68,7 @@ export function searchConfigView(
   file: FileConfig,
   active: RawConfig,
   revision: string,
-  providers: readonly SearchProviderRule[] = BUILTIN_SEARCH_PROVIDERS,
+  providers: readonly SearchProviderRule[],
   /** Panel sessions see each key's origin; programmatic callers do not. */
   withSources = false,
 ): SearchConfigView {
@@ -136,7 +135,7 @@ export function parseSearchConfigBody(
   existing: WebSearchConfig | undefined,
   caller: CallerClass,
   keychain: KeychainUsageForInput,
-  providers: readonly SearchProviderRule[] = BUILTIN_SEARCH_PROVIDERS,
+  providers: readonly SearchProviderRule[],
 ): ParsedSearchConfig {
   if (typeof body.enabled !== 'boolean') {
     throw invalid('enabled must be a boolean');

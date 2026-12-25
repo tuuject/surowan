@@ -288,6 +288,7 @@ export {
   chatIdAliases,
   configuredChatPath,
   configuredChats,
+  fileChatSection,
   type HostIntakeSettings,
   hostConfigured,
   hostIntakeSettings,

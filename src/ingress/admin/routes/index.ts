@@ -27,7 +27,6 @@ import { createAdminsAdminHandler } from './admins.ts';
 import { createAdminAuthHandler } from './auth.ts';
 import { createChatsAdminHandler } from './chats.ts';
 import { createDecisionGateAdminHandler } from './decision-gate.ts';
-import { createDictionaryAdminHandler } from './dictionary.ts';
 import { createGroupMemoryAdminHandler } from './group-memory.ts';
 import { createImageAdminRoutes } from './image.ts';
 import { createKeychainAdminRoutes } from './keychain.ts';
@@ -39,8 +38,8 @@ import { createPlaygroundAdminRoutes } from './playground.ts';
 import { createPromptsAdminHandler } from './prompts.ts';
 import { createProvidersAdminHandler } from './providers.ts';
 import { createRecurringAlarmsAdminHandler } from './recurring-alarms.ts';
-import { createSearchAdminRoutes } from './search.ts';
 import { createStickerSetsAdminHandler } from './sticker-sets.ts';
+import { createToolModelAdminHandler } from './tool-model.ts';
 import { createTuningAdminHandler } from './tuning.ts';
 
 export interface AdminRoutesDeps {
@@ -134,7 +133,6 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       configReloader: reloader,
       secrets,
       scheduler,
-      tasks,
       modelSwitcher: options.modelSwitcher,
       requestRestart: options.requestRestart,
       isHostReady,
@@ -146,12 +144,17 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       secrets,
       payloadClear,
     }),
-    dictionary: createDictionaryAdminHandler({
-      store: options.store,
-      configStore: options.configStore,
+    toolModel: createToolModelAdminHandler({
       configReloader: reloader,
       secrets,
       modelSwitcher: options.modelSwitcher,
+    }),
+    plugins: options.pluginPanel?.({
+      orm: options.store.orm,
+      configStore: options.configStore,
+      configReloader: reloader,
+      secrets,
+      tasks,
     }),
     memory: createMemoryAdminHandler({
       store: options.store,
@@ -249,12 +252,6 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       connections,
       ...(options.mcpServerStates === undefined ? {} : { mcpServerStates: options.mcpServerStates }),
       ...(secrets === undefined ? {} : { secrets }),
-    }),
-    search: createSearchAdminRoutes({
-      configReloader: reloader,
-      secrets,
-      configStore: options.configStore,
-      searchProviders: options.searchProviders ?? BUILTIN_SEARCH_PROVIDERS,
     }),
     mcpServers: createMcpServersAdminRoutes({
       store: options.store,

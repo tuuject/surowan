@@ -12,7 +12,7 @@ import type { RuntimeConfigurationStore } from '../../../platform/runtime-config
 import { resolveToolModel, type ToolModelSelection } from '../../../platform/tool-model.ts';
 import type { Orm } from '../../../store/store.ts';
 import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
-import { json, MAX_BODY_BYTES, readBoundedText, redact } from '../http.ts';
+import { json, MAX_BODY_BYTES, readBoundedText, redact } from '../../../admin-api/http.ts';
 import type { ImageService } from '../../../image/service.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 

@@ -1,4 +1,8 @@
+import { ADMIN_SURFACE_SPECS } from '@surowan/admin-surface';
 import { afterEach, expect, test } from 'vitest';
+import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';
+import { createPluginPanel, type PanelHost, type PanelRequest } from '../../src/plugins/panel.ts';
+import { definePlugin, loadPlugins } from '../../src/plugins/plugin.ts';
 import type { PluginRequest } from '../../src/plugins/service.ts';
 import {
   bearer,
@@ -18,19 +22,23 @@ afterEach(() => {
   seen.length = 0;
 });
 
-const pluginRequest = async (pluginId: string, call: PluginRequest): Promise<Response | undefined> => {
-  seen.push({ pluginId, call });
-  if (pluginId !== 'worker') {
-    return undefined;
-  }
-  if (call.path[0] === 'boom') {
-    throw new Error('worker exploded');
-  }
-  return Response.json({ method: call.request.method, path: call.path, query: call.url.search });
+/** Stands in for the running services; `test/plugins/service.test.ts` covers the real ones. */
+const services = {
+  handleRequest: async (pluginId: string, call: PluginRequest): Promise<Response | undefined> => {
+    seen.push({ pluginId, call });
+    if (pluginId !== 'worker') {
+      return undefined;
+    }
+    if (call.path[0] === 'boom') {
+      throw new Error('worker exploded');
+    }
+    return Response.json({ method: call.request.method, path: call.path, query: call.url.search });
+  },
 };
+const pluginPanel = createPluginPanel([], services, () => []);
 
 test('the panel hands a signed-in request below /api/plugins/<id> to that plugin', async () => {
-  const { store, server } = await fixture(undefined, { pluginRequest });
+  const { store, server } = await fixture(undefined, { pluginPanel });
   try {
     const cookie = await setupAdmin(store, server);
     const read = await server.handle(request('/api/plugins/worker/jobs/7?state=open', { headers: { cookie } }));
@@ -52,7 +60,7 @@ test('the panel hands a signed-in request below /api/plugins/<id> to that plugin
 });
 
 test('no request reaches a plugin past the panel gates', async () => {
-  const { store, server } = await fixture(undefined, { pluginRequest });
+  const { store, server } = await fixture(undefined, { pluginPanel });
   try {
     const cookie = await setupAdmin(store, server);
     const key = await createKey(server, cookie, 'everything', 'all');
@@ -77,4 +85,59 @@ test('a panel without plugins answers 404', async () => {
   } finally {
     store.close();
   }
+});
+
+test('a plugin answers the root it claimed, even while it contributes nothing to invocations', async () => {
+  const calls: PanelRequest[] = [];
+  let host: PanelHost | undefined;
+  const reports = definePlugin({
+    id: 'reports',
+    hosts: ['telegram'],
+    available: () => false,
+    panel: {
+      root: 'reports',
+      create: (given) => {
+        host = given;
+        return async (call) => {
+          calls.push(call);
+          return call.request.method === 'GET' ? Response.json({ segments: call.segments }) : undefined;
+        };
+      },
+    },
+  });
+  const { store, server } = await fixture(undefined, { pluginPanel: loadPlugins([reports]).panel });
+  try {
+    const cookie = await setupAdmin(store, server);
+    const read = await server.handle(request('/api/reports/a%2Fb', { headers: { cookie } }));
+    expect(await readJson(read)).toEqual({ segments: ['reports', 'a%2Fb'] });
+    expect(calls[0]).toMatchObject({ actor: 'owner', caller: 'session' });
+    // A path the plugin does not know ends like any other unknown panel path.
+    expect((await server.handle(post('/api/reports', {}, { cookie }))).status).toBe(405);
+    // The task service arrives narrowed: it settles this plugin's tasks and creates none.
+    expect(Object.keys(host?.tasks ?? {})).toEqual(['waiting', 'inConversation']);
+    // Without a row in the access table no programmatic credential gets in.
+    const key = await createKey(server, cookie, 'everything', 'all');
+    expect((await server.handle(request('/api/reports', { headers: bearer(key.key) }))).status).toBe(403);
+    expect(calls).toHaveLength(2);
+  } finally {
+    store.close();
+  }
+});
+
+test('a panel root is well-formed and has exactly one owner', () => {
+  const claiming = (id: string, root: string) =>
+    definePlugin({ id, hosts: ['telegram'], panel: { root, create: () => async () => undefined } });
+  expect(() => loadPlugins([claiming('one', 'reports'), claiming('two', 'reports')])).toThrow(
+    'Duplicate panel root reports: claimed by one and two',
+  );
+  for (const root of ['plugins', 'a/b', '', 'Reports']) {
+    expect(() => loadPlugins([claiming('one', root)]), root).toThrow('invalid panel root');
+  }
+});
+
+test('every root a built-in plugin claims is published in the access table', () => {
+  const roots = BUILTIN_PLUGINS.flatMap((plugin) => (plugin.panel === undefined ? [] : [plugin.panel.root]));
+  expect(roots.sort()).toEqual(['alarms', 'dictionary', 'search']);
+  const published = new Set(ADMIN_SURFACE_SPECS.map((spec) => spec.path.split('/')[0]));
+  expect(roots.filter((root) => !published.has(root))).toEqual([]);
 });

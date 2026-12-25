@@ -4,8 +4,15 @@ import type { RuntimeConfigurationStore } from '../../../platform/runtime-config
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
-import { CONFIG_WRITE_STATUS } from '../config-file.ts';
-import { decodeSegments, json, readJsonObject, redact, requiredRevision, revisionRequired } from '../http.ts';
+import { CONFIG_WRITE_STATUS } from '../../../admin-api/config-file.ts';
+import {
+  decodeSegments,
+  json,
+  readJsonObject,
+  redact,
+  requiredRevision,
+  revisionRequired,
+} from '../../../admin-api/http.ts';
 import { keychainErrorStatus } from '../keychain-error.ts';
 import { checkModelHealth, parseHealthCheckBody } from '../model-health.ts';
 import { discover, lookupMetadata } from '../providers/discover.ts';
@@ -36,7 +43,7 @@ import {
   updateProvider,
   visionEdits,
 } from '../providers/write.ts';
-import type { CallerClass } from '../secret-input.ts';
+import type { CallerClass } from '../../../admin-api/secret-input.ts';
 
 export interface ProvidersAdminDeps {
   readonly store: BusinessStore;

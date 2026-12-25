@@ -5,10 +5,10 @@ import type { ConfigController } from '../../../platform/config/write.ts';
 import { resolveChatConfig } from '../../../platform/config/index.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import { getPromptVersion } from '../../../store/prompt-versions.ts';
-import { REPLAY_BODY_MAX_BYTES, json, readJsonObject, requiredRevision } from '../http.ts';
+import { REPLAY_BODY_MAX_BYTES, json, readJsonObject, requiredRevision } from '../../../admin-api/http.ts';
 import { parseId } from '../../../store/admin-query/common.ts';
 import { redactInspection } from '../config-inspection.ts';
-import { CONFIG_WRITE_STATUS } from '../config-file.ts';
+import { CONFIG_WRITE_STATUS } from '../../../admin-api/config-file.ts';
 import { type PromptSaveResult, restorePromptVersion, savePromptVersion } from '../prompts/index.ts';
 import {
   parsePromptCancelBody,

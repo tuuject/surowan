@@ -9,7 +9,7 @@ import {
 } from '../connection-bucket.ts';
 import { parseTokenValue } from '../connection-token.ts';
 import { globalTriggerKeywordsEdits, parseTriggerKeywords } from '../participation-keywords.ts';
-import type { SecretInput } from '../secret-input.ts';
+import type { SecretInput } from '../../../admin-api/secret-input.ts';
 
 /** One validated `PATCH /api/<host>` body: every listed piece is optional, at least one is present. */
 export interface ParsedConnectionPatch {

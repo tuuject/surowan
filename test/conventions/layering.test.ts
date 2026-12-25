@@ -18,6 +18,7 @@ const LAYERS: ReadonlyArray<readonly string[]> = [
   ['plugins'],
   ['capabilities'],
   ['context'],
+  ['admin-api'],
   ['store'],
   ['platform', 'system-resources'],
 ];

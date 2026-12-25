@@ -19,7 +19,7 @@ import { assertModelConfig, resolveBuiltinModelApi } from '../../../platform/con
 import type { SecretStore } from '../../../platform/secrets.ts';
 import { defaultVisionThinkingLevel, supportedThinkingLevels } from '../../../platform/thinking-levels.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
-import { secretSourceOf } from '../secret-input.ts';
+import { secretSourceOf } from '../../../admin-api/secret-input.ts';
 import type { ProviderPresetView, ProvidersView, ProviderView } from './index.ts';
 
 export function supervisedRestartEnabled(): boolean {

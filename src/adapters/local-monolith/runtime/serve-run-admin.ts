@@ -73,7 +73,7 @@ export async function startAdminServer(session: ServeContext, assembly: ServeAss
         assets: playgroundAssets,
       },
       mediaDownloaders: downloaders,
-      pluginRequest: (pluginId, request) => plugins.services.handleRequest(pluginId, request),
+      pluginPanel: plugins.panel,
       shutdownSignal: replayShutdown.signal,
       replayPreflight: (id, selection) => {
         try {

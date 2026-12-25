@@ -1,7 +1,7 @@
-import type { ConfigController, ConfigErrorCode } from '../../platform/config/write.ts';
-import type { SecretStore } from '../../platform/secrets.ts';
+import type { ConfigController, ConfigErrorCode } from '../platform/config/write.ts';
+import type { SecretStore } from '../platform/secrets.ts';
 import { redact } from './http.ts';
-import { AdminQueryError } from '../../store/admin-query/common.ts';
+import { AdminQueryError } from '../store/admin-query/common.ts';
 
 /** Write failures the panel can act on, versus the ones that need an operator. */
 export const CONFIG_WRITE_STATUS: Partial<Record<ConfigErrorCode, number>> = {

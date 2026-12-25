@@ -1,12 +1,8 @@
-import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
-import type { SecretStore } from '../../../platform/secrets.ts';
-import type { ConfigController, ConfigEdit } from '../../../platform/config/write.ts';
-import { configuredChats, type FileConfig } from '../../../platform/config/index.ts';
-import type { HostKind } from '../../../platform/im-host/identity.ts';
-import type { AgentModelSwitcher } from '../../../platform/models/switch.ts';
-import { resolveToolModel } from '../../../platform/tool-model.ts';
-import type { BusinessStore } from '../../../store/store.ts';
-import { DictionaryStore } from '../../../plugins/dictionary/store.ts';
+import type { ConfigEdit } from '../../platform/config/write.ts';
+import { configuredChats, fileChatSection } from '../../platform/config/index.ts';
+import { resolveToolModel } from '../../platform/tool-model.ts';
+import type { PanelHandler, PanelHost, PanelRoutes } from '../panel.ts';
+import { DictionaryStore } from './store.ts';
 import {
   createDictionaryEntry,
   deleteDictionaryEntry,
@@ -26,9 +22,8 @@ import {
   parseMergeConfirm,
   parseMergePreview,
   previewDictionaryImport,
-  toolModelView,
   updateDictionaryEntry,
-} from '../../../plugins/dictionary/admin.ts';
+} from './admin.ts';
 import {
   REPLAY_BODY_MAX_BYTES,
   SECURITY_HEADERS,
@@ -37,49 +32,15 @@ import {
   redact,
   requiredRevision,
   revisionRequired,
-} from '../http.ts';
-import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
-import { DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../../../store/admin-query/hosts.ts';
-import { CONFIG_WRITE_STATUS, readConfigFile } from '../config-file.ts';
+} from '../../admin-api/http.ts';
+import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../store/admin-query/common.ts';
+import { DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../../store/admin-query/hosts.ts';
+import { CONFIG_WRITE_STATUS, readConfigFile } from '../../admin-api/config-file.ts';
 
-/**
- * The file section that lists one host's configured chats, with the chats as the
- * file writes them. The injection-mode override lives on the chat entry, so the
- * edit has to land in the host's own section.
- */
-function fileChatSection(
-  file: FileConfig,
-  host: HostKind,
-): {
-  readonly section: 'telegram' | 'discord';
-  readonly chats: readonly { readonly id: number | string; readonly dictionary_injection_mode?: string | undefined }[];
-} {
-  switch (host) {
-    case 'telegram':
-      return { section: 'telegram', chats: file.telegram?.chats ?? [] };
-    case 'discord':
-      return { section: 'discord', chats: file.discord?.chats ?? [] };
-    case 'playground':
-      throw new AdminQueryError('invalid_host', 'A Playground room has no dictionary chat settings');
-    default: {
-      const unreachable: never = host;
-      return unreachable;
-    }
-  }
-}
+/** `/api/dictionary`: entries, import, export, merging and the injection settings. */
+export const dictionaryPanel: PanelRoutes = { root: 'dictionary', create: createDictionaryHandler };
 
-export interface DictionaryAdminDeps {
-  readonly store: BusinessStore;
-  readonly configStore: RuntimeConfigurationStore;
-  readonly configReloader: ConfigController | undefined;
-  readonly secrets: SecretStore | undefined;
-  readonly modelSwitcher: AgentModelSwitcher | undefined;
-}
-
-/** `/api/dictionary*` and the `/api/tool-model` write that feeds its merge preview. */
-export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
-  const { store, configStore, configReloader, secrets, modelSwitcher } = deps;
-
+function createDictionaryHandler({ orm, configStore, configReloader, secrets }: PanelHost): PanelHandler {
   /** The tool-model suggestion: one auxiliary model call, no write. */
   const dictionaryMergePreview = async (request: Request, dictionary: DictionaryStore): Promise<Response> => {
     if (secrets === undefined) {
@@ -96,7 +57,7 @@ export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
         await mergePreview(
           {
             store: dictionary,
-            orm: store.orm,
+            orm,
             models: snapshot.models,
             secrets,
             toolModel,
@@ -162,7 +123,11 @@ export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
           ? []
           : [{ path: ['dictionary', 'injection_mode'], value: mode }];
     } else {
-      const { section, chats } = fileChatSection(loaded.fileConfig, host);
+      const configured = fileChatSection(loaded.fileConfig, host);
+      if (configured === undefined) {
+        throw new AdminQueryError('invalid_host', 'A Playground room has no dictionary chat settings');
+      }
+      const { section, chats } = configured;
       const index = chats.findIndex((chat) => BigInt(chat.id) === chatId);
       if (index === -1) {
         return json({ error: 'chat_unconfigured', message: 'The requested chat is not configured' }, 404);
@@ -200,10 +165,10 @@ export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
    * optimistic lock. Import/merge are two-step: preview writes nothing.
    */
   const dictionary = async (request: Request, url: URL, segments: readonly string[]): Promise<Response> => {
-    const dictionaryStore = new DictionaryStore(store.orm);
+    const dictionaryStore = new DictionaryStore(orm);
     const route = segments.slice(1).join('/');
     if (route === 'chats' && request.method === 'GET') {
-      return json({ items: listDictionaryChatOptions(store.orm) });
+      return json({ items: listDictionaryChatOptions(orm) });
     }
     if (route === 'settings') {
       return await dictionarySettings(request, url);
@@ -214,7 +179,7 @@ export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
     }
     if (route === 'import' && request.method === 'POST') {
       const body = parseDictionaryImportBody(await readJsonObject(request, REPLAY_BODY_MAX_BYTES));
-      return json({ items: importDictionaryEntries(store.orm, body.entries) });
+      return json({ items: importDictionaryEntries(orm, body.entries) });
     }
     if (route === 'export' && request.method === 'GET') {
       const query = parseDictionaryQuery(url.searchParams);
@@ -235,14 +200,14 @@ export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
     }
     if (route === 'merge' && request.method === 'POST') {
       const body = parseMergeConfirm(await readJsonObject(request));
-      return json(mergeDictionaryEntries(store.orm, body));
+      return json(mergeDictionaryEntries(orm, body));
     }
     if (segments.length === 1 && request.method === 'GET') {
       return json(dictionaryView(dictionaryStore, parseDictionaryQuery(url.searchParams)));
     }
     if (segments.length === 1 && request.method === 'POST') {
       const body = parseDictionaryDraft(await readJsonObject(request));
-      return json(createDictionaryEntry(store.orm, body));
+      return json(createDictionaryEntry(orm, body));
     }
     if (segments.length === 2 && segments[1] !== undefined) {
       const id = segments[1];
@@ -252,90 +217,19 @@ export function createDictionaryAdminHandler(deps: DictionaryAdminDeps) {
           return revisionRequired();
         }
         const body = parseDictionaryDraft(await readJsonObject(request));
-        return json(updateDictionaryEntry(store.orm, id, body, revision));
+        return json(updateDictionaryEntry(orm, id, body, revision));
       }
       if (request.method === 'DELETE') {
         const revision = requiredRevision(request);
         if (revision === null) {
           return revisionRequired();
         }
-        deleteDictionaryEntry(store.orm, id, revision);
+        deleteDictionaryEntry(orm, id, revision);
         return json({ status: 'ok' });
       }
     }
     return json({ error: 'not_found', message: 'Unknown dictionary route' }, 404);
   };
 
-  /** The system-wide auxiliary model, written into `dictionary.tool_model`. */
-  const writeToolModel = async (request: Request): Promise<Response> => {
-    const reloader = configReloader;
-    if (reloader === undefined) {
-      return json({ error: 'tool_model_unavailable', message: 'Configuration reloading is not wired' }, 503);
-    }
-    const revision = requiredRevision(request);
-    if (revision === null) {
-      return revisionRequired();
-    }
-    const body = await readJsonObject(request);
-    const { loaded, revision: currentRevision } = await readConfigFile(reloader, secrets);
-    if (revision !== currentRevision) {
-      return json({ error: 'config_conflict', message: 'The configuration file changed; reload before editing' }, 409);
-    }
-    let edits: readonly ConfigEdit[];
-    if (body.inherit === true) {
-      edits = loaded.fileConfig.tool_model === undefined ? [] : [{ path: ['tool_model'], value: undefined }];
-    } else if (
-      typeof body.provider === 'string' &&
-      typeof body.model === 'string' &&
-      typeof body.thinking_level === 'string'
-    ) {
-      const switcher = modelSwitcher;
-      if (switcher === undefined) {
-        return json({ error: 'tool_model_unavailable', message: 'Model switching is not wired' }, 503);
-      }
-      try {
-        switcher.option(body.provider, body.model);
-      } catch (error) {
-        const code = error instanceof Error && error.name === 'ModelSwitchError' ? 'unknown_model' : 'invalid_body';
-        return json({ error: code, message: redact(secrets, error) }, 400);
-      }
-      edits = [
-        {
-          path: ['tool_model'],
-          value: { provider: body.provider, model: body.model, thinking_level: body.thinking_level },
-        },
-      ];
-    } else {
-      return json(
-        { error: 'invalid_body', message: 'Expected { inherit: true } or { provider, model, thinking_level }' },
-        400,
-      );
-    }
-    const result = await reloader.writeAndApply(edits, revision);
-    if (!result.ok) {
-      const message = result.fileWritten
-        ? `config.jsonc was updated but not applied: ${result.message}`
-        : result.message;
-      return json({ error: result.code, message }, CONFIG_WRITE_STATUS[result.code] ?? 409);
-    }
-    const view = await readConfigFile(reloader, secrets);
-    return json({
-      ...toolModelView(view.loaded.config),
-      revision: view.revision,
-      apply: { applied: result.applied, restart_required: result.restartRequired, outside_serve: result.outsideServe },
-    });
-  };
-
-  return {
-    async handle(request: Request, url: URL, segments: readonly string[]): Promise<Response | undefined> {
-      if (segments[0] === 'dictionary') {
-        return await dictionary(request, url, segments);
-      }
-      const route = segments.join('/');
-      if (route === 'tool-model' && request.method === 'PUT') {
-        return await writeToolModel(request);
-      }
-      return undefined;
-    },
-  };
+  return async ({ request, url, segments }) => await dictionary(request, url, segments);
 }

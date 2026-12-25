@@ -16,7 +16,7 @@ import {
   type RecurringAlarmErrorCode,
 } from '../../../store/recurring-alarms/records.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
-import { json } from '../http.ts';
+import { json } from '../../../admin-api/http.ts';
 
 const Strict = { additionalProperties: false } as const;
 const DECIMAL_ID = '^(0|[1-9][0-9]{0,18})$';
