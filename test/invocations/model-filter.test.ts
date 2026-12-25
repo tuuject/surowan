@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { listInvocations } from '../../src/ingress/admin/audit/invocations.ts';
-import { current, codeOf, ids, useInvocationSearchFixture } from './search-fixtures.ts';
+import { codeOf, current, ids, useInvocationSearchFixture } from './search-fixtures.ts';
 
 /**
  * `listInvocations` model filter: it matches the model recorded on the

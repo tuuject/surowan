@@ -1,19 +1,19 @@
-import { afterEach, expect, vi } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AdminServer } from '../../src/ingress/admin/index.ts';
+import { afterEach, expect, vi } from 'vitest';
+import type { ChatsView } from '../../apps/admin-next/src/lib/api/chats.ts';
 
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
-import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
-import { keychainPath } from '../../src/platform/keychain.ts';
-import { SecretStore } from '../../src/platform/secrets.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { afterThisTest, type FixtureConfig, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
-import type { ChatsView } from '../../apps/admin-next/src/lib/api/chats.ts';
+import { AdminServer } from '../../src/ingress/admin/index.ts';
+import { keychainPath } from '../../src/platform/keychain.ts';
+import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
+import { SecretStore } from '../../src/platform/secrets.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
 import { builtinPluginPanel } from '../fixtures/plugin-panel.ts';
+import { afterThisTest, type FixtureConfig, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 const cleanup: Array<() => Promise<void>> = [];
 export const inherited = { topic_ids: null, provider: null, model: null, thinking_level: null };

@@ -4,9 +4,9 @@ import { ConversationContextStore } from '../../src/context/store/index.ts';
 import {
   ALICE,
   BUCKET_WINDOW_MS,
-  FIRST_CHAT,
   cleanupCutTopicDirectories,
   commandUpdate,
+  FIRST_CHAT,
   groupUpdate,
   setup,
 } from './topic-fixtures.ts';

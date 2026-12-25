@@ -1,8 +1,8 @@
 import { getEventListeners } from 'node:events';
 import { afterEach, describe, expect, test } from 'vitest';
+import { resolveVerdict } from '../../src/orchestration/decision-gate/run.ts';
 import type { DecisionGateSettings } from '../../src/platform/decision-gate.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import { resolveVerdict } from '../../src/orchestration/decision-gate/run.ts';
 
 /**
  * The credential and the request share one `timeout_ms`. The timeout is a race

@@ -9,8 +9,8 @@ import type { ContextHeader, RetainedContextMessage } from '../../context/store/
 import type { ActiveAgentSettings, RawConfig } from '../../platform/config/index.ts';
 import { invocations } from '../../store/schema/index.ts';
 import type { CachedConversationAgent } from '../conversation-runtime.ts';
-import type { RoundControl, RuntimeServices } from './types.ts';
 import { logContextGc, logContextRealigned } from './observability.ts';
+import type { RoundControl, RuntimeServices } from './types.ts';
 
 /**
  * The retained window to seed from, repaired if it does not start on a turn

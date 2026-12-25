@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { mcpAdminFixture, revisionOf, type McpAdminFixture } from './mcp-servers-fixtures.ts';
 import type { FileChat } from '../../src/platform/config/index.ts';
+import { type McpAdminFixture, mcpAdminFixture, revisionOf } from './mcp-servers-fixtures.ts';
 
 async function putMcp(
   fixture: McpAdminFixture,

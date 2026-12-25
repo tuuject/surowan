@@ -1,6 +1,6 @@
-import type { DictionaryConflict, DictionaryEntryRecord } from './tools.ts';
 import { dictionaryTextMatches, normalizeDictionaryMatch } from './match.ts';
 import type { DictionaryListFilter, DictionaryStore } from './store.ts';
+import type { DictionaryConflict, DictionaryEntryRecord } from './tools.ts';
 
 /**
  * String matching over terms and aliases. Case-sensitive and literal by design:

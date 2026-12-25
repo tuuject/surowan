@@ -1,11 +1,10 @@
-import { expect, test } from 'vitest';
 import { copyFile, mkdtemp, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createModels, fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai';
 import type { Update } from 'grammy/types';
 import sharp from 'sharp';
-import { AsyncSemaphore, KeyedSemaphore } from '../../src/platform/concurrency.ts';
+import { expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import type { MediaDownloader } from '../../src/capabilities/media/download.ts';
@@ -15,9 +14,10 @@ import {
   type MediaVisionDeps,
   type VisionRun,
 } from '../../src/capabilities/media/vision-analysis.ts';
-import { SecretStore } from '../../src/platform/secrets.ts';
-import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import { AsyncSemaphore, KeyedSemaphore } from '../../src/platform/concurrency.ts';
+import { SecretStore } from '../../src/platform/secrets.ts';
 import {
   fauxRegistry,
   invocationCapabilities,

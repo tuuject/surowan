@@ -6,8 +6,8 @@
  * a host's `/status` would drift from the budget its invocations really draw on.
  */
 import { afterAll, expect, test } from 'vitest';
-import { FIXED_NOW, setup, ALICE, cleanupDirectories } from './fixtures.ts';
 import { TEST_DISCORD_CHANNEL_ID } from '../fixtures/discord-config.ts';
+import { ALICE, cleanupDirectories, FIXED_NOW, setup } from './fixtures.ts';
 
 afterAll(cleanupDirectories);
 

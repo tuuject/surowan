@@ -1,8 +1,8 @@
-import { expect, test } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { expect, test } from 'vitest';
 import { docsRoot } from '../../scripts/docs/prepare.ts';
 
 test('the pinned Rspress keyboard handler ignores closed, empty and non-input events', async () => {

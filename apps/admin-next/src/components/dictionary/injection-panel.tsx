@@ -6,8 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { Panel } from '@/components/layout/panel';
 import type { DictionaryInjectionMode } from '@/lib/api/dictionary.ts';
 import { DICTIONARY_INJECTION_MODES, getDictionarySettings, putDictionarySettings } from '@/lib/api/dictionary.ts';
-import type { ChatRef } from '@/lib/host.ts';
 import { dictionaryErrorMessage, injectionModeHint, injectionModeLabel } from '@/lib/dictionary.ts';
+import type { ChatRef } from '@/lib/host.ts';
 import { dictionarySettingsQuery } from '@/lib/queries.ts';
 import { toast } from '@/lib/toast.ts';
 

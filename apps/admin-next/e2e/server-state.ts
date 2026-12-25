@@ -7,10 +7,10 @@
  * module graph acyclic and the boot order in one readable place.
  */
 import type { ServerType } from '@hono/node-server';
-import type { McpManager } from '../../../src/capabilities/mcp/index.ts';
 import type { SqliteStore } from '../../../src/adapters/local-monolith/database.ts';
-import type { AdminServer } from '../../../src/ingress/admin/index.ts';
+import type { McpManager } from '../../../src/capabilities/mcp/index.ts';
 import type { ImageService } from '../../../src/image/service.ts';
+import type { AdminServer } from '../../../src/ingress/admin/index.ts';
 import type { ImConnectionRegistry } from '../../../src/platform/im-connection.ts';
 
 export const state: {

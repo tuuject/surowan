@@ -1,5 +1,5 @@
-import type { ModelsDevCatalog } from '../../src/platform/models-dev.ts';
 import type { ModelMetadataDraft } from '../../src/platform/models/metadata.ts';
+import type { ModelsDevCatalog } from '../../src/platform/models-dev.ts';
 import type { DiscoveredProviderModel } from '../../src/platform/provider-models.ts';
 
 /**

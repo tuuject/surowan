@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { listInvocations } from '../../src/ingress/admin/audit/invocations.ts';
-import { current, ids, list, matched, type Item, useInvocationSearchFixture } from './search-fixtures.ts';
+import { current, type Item, ids, list, matched, useInvocationSearchFixture } from './search-fixtures.ts';
 
 /**
  * Synthetic coverage for `listInvocations` keyword/time search: public-message

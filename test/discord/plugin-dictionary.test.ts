@@ -3,7 +3,7 @@
  * group entry for the channel it is in, and a batch that uses the term gets the
  * entry injected into its context.
  */
-import { fauxAssistantMessage, type FauxResponseFactory } from '@earendil-works/pi-ai';
+import { type FauxResponseFactory, fauxAssistantMessage } from '@earendil-works/pi-ai';
 import { eq } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
 import { DictionaryStore } from '../../src/plugins/dictionary/store.ts';

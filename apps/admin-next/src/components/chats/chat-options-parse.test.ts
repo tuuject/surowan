@@ -1,22 +1,22 @@
 import { describe, expect, test } from 'vitest';
 import type { ChatEntry } from '@/lib/api/chats.ts';
 import {
+  baselineSource,
   type ChatOptionsBaseline,
   type ChatOptionsEdits,
-  type DecisionGateDraft,
-  type McpDraft,
-  baselineSource,
   chatOptionsSource,
+  type DecisionGateDraft,
   emptyEdits,
   freshBasicDraft,
   freshDecisionGateDraft,
   freshMcpDraft,
   freshParticipationDraft,
   isSectionUnchanged,
+  type McpDraft,
   probabilityOf,
 } from './chat-options-draft.ts';
 import { parseChatOptions } from './chat-options-parse.ts';
-import { GLOBAL_GATE, baselineOf, chat, server, source } from './chat-options-test-fixtures.ts';
+import { baselineOf, chat, GLOBAL_GATE, server, source } from './chat-options-test-fixtures.ts';
 
 function parse(
   src: ReturnType<typeof source>,

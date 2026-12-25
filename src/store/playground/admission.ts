@@ -5,7 +5,6 @@
  */
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import type { SubmitInput, SubmitResult } from './index.ts';
 import {
   media,
   messageRevisions,
@@ -16,7 +15,8 @@ import {
   rooms,
   senders,
 } from '../schema/index.ts';
-import { PlaygroundError, type PlaygroundDeps, roomRow } from './shared.ts';
+import type { SubmitInput, SubmitResult } from './index.ts';
+import { type PlaygroundDeps, PlaygroundError, roomRow } from './shared.ts';
 
 export function replaySubmission(
   deps: PlaygroundDeps,

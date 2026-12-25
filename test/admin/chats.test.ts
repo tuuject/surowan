@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
 import { readFile, writeFile } from 'node:fs/promises';
+import { expect, test } from 'vitest';
 import type { FileConfig } from '../../src/platform/config/index.ts';
 import { fixture, inherited } from './chats-fixtures.ts';
 

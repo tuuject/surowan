@@ -1,4 +1,7 @@
 import { parseArgs } from 'node:util';
+import { parseEndpoint } from '../client.ts';
+import { type Credentials, hasApiKey, validateApiKey } from '../credentials.ts';
+import { usageError } from '../errors.ts';
 import { parseCommand, sanitizeArgumentMessage } from './commands.ts';
 import {
   DEFAULT_REPLAY_TIMEOUT_MS,
@@ -17,9 +20,6 @@ import type {
   ResolvedCredential,
   StringFlags,
 } from './types.ts';
-import { parseEndpoint } from '../client.ts';
-import { type Credentials, hasApiKey, validateApiKey } from '../credentials.ts';
-import { usageError } from '../errors.ts';
 
 export function parseCli(argv: readonly string[]): ParsedCli {
   const parsed = parseArgsStrict(argv);

@@ -19,8 +19,8 @@ import type {
   InvocationContext,
   InvocationContextState,
 } from '../../platform/invocation-context.ts';
-import type { InvocationConfigSnapshot, RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { PerHost } from '../../platform/per-host.ts';
+import type { InvocationConfigSnapshot, RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import type { SkillVisibilityTarget, SystemResources, SystemSkill } from '../../platform/system-resources.ts';
 import type { ToolImageReference } from '../../platform/tool-images.ts';

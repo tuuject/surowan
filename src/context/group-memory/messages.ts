@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import type { HostKind } from '../../platform/im-host/identity.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
+import type { HostKind } from '../../platform/im-host/identity.ts';
 import { escapeXml } from '../../platform/spoilers.ts';
 import type { Orm } from '../../store/store.ts';
 import { formatMessageTime } from '../builder/format.ts';

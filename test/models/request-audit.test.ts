@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
 import { createHash } from 'node:crypto';
+import { expect, test } from 'vitest';
 import { scrubModelRequestAuditJson } from '../../src/platform/models/request-audit.ts';
 
 test('scrubs every inline base64 image while preserving other request data', () => {

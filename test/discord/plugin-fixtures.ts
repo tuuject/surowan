@@ -13,9 +13,9 @@ import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
 import type { CapabilityToolFactory } from '../../src/orchestration/agent-runtime/types.ts';
 import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';
 import { type ImagePluginBridge, loadPlugins } from '../../src/plugins/plugin.ts';
-import type { FixtureOptions } from './connection-fixtures.ts';
 import { openChain } from './chain-fixtures.ts';
 import type { Chain } from './chain-types.ts';
+import type { FixtureOptions } from './connection-fixtures.ts';
 
 /** A model turn that calls one capability through `execute`. */
 export const callCapability = (tool: string, input: Record<string, string | number | boolean | string[]>) =>

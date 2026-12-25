@@ -1,7 +1,7 @@
 import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { TelegramRuntimeConfig } from '../../platform/config/index.ts';
-import type { BusinessStore } from '../../store/store.ts';
 import { stickerSets, stickers } from '../../store/schema/index.ts';
+import type { BusinessStore } from '../../store/store.ts';
 
 /** One `telegram.sticker_sets` entry: `name` is the identity, `alias` its nickname. */
 export type ConfiguredStickerSet = NonNullable<TelegramRuntimeConfig['sticker_sets']>[number];

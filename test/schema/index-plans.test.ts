@@ -1,7 +1,7 @@
-import { afterAll, expect, test } from 'vitest';
 import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { afterAll, expect, test } from 'vitest';
 
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
@@ -10,8 +10,8 @@ import {
   invocationLiveFingerprint,
 } from '../../src/ingress/admin/audit/invocation-live.ts';
 import { listInvocations } from '../../src/ingress/admin/audit/invocations.ts';
-import { adminPasskeys, adminSessions, adminUsers, hostSends, toolCalls } from '../../src/store/schema/index.ts';
 import * as schema from '../../src/store/schema/index.ts';
+import { adminPasskeys, adminSessions, adminUsers, hostSends, toolCalls } from '../../src/store/schema/index.ts';
 import { seedAdminFixture } from '../fixtures/admin-seed.ts';
 import { writeTestConfig } from '../helpers.ts';
 import {

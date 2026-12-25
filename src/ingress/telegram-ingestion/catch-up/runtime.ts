@@ -13,10 +13,10 @@
  */
 
 import type { Message, Update } from 'grammy/types';
-import type { TelegramIngestion } from '../index.ts';
-import { commandSender, parseBotCommand } from '../commands.ts';
 import type { BotCommandService } from '../../../orchestration/bot-commands/index.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
+import { commandSender, parseBotCommand } from '../commands.ts';
+import type { TelegramIngestion } from '../index.ts';
 import type { StartupCatchUpApi } from './startup.ts';
 
 /** How many messages of one chat a runtime pass keeps; older ones are dropped. */

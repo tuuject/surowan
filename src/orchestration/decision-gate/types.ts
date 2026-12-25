@@ -1,5 +1,5 @@
-import type { DecisionGateSettings } from '../../platform/decision-gate.ts';
 import type { DecisionGateChatOverride } from '../../platform/config/index.ts';
+import type { DecisionGateSettings } from '../../platform/decision-gate.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
 import type { PerHost } from '../../platform/per-host.ts';
 import type { SecretStore } from '../../platform/secrets.ts';

@@ -7,15 +7,15 @@ import { type Api, getSupportedThinkingLevels, type Model } from '@earendil-work
 import { eq } from 'drizzle-orm';
 import type { SceneContext } from '../../context/scene/index.ts';
 import type { ActiveAgentSettings, RawConfig } from '../../platform/config/index.ts';
+import { resolveChatConfig } from '../../platform/config/index.ts';
+import { completeAgentSettings, resolveAgentSettings } from '../../platform/config/resolve.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { type HostKind, isHostKind } from '../../platform/im-host/identity.ts';
 import type { InvocationConfigSnapshot, RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import { isThinkingLevel } from '../../platform/thinking-levels.ts';
-import { resolveChatConfig } from '../../platform/config/index.ts';
 import { chats, conversations, invocations } from '../../store/schema/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import type { ReplayError, ReplayModelSelection } from './index.ts';
-import { completeAgentSettings, resolveAgentSettings } from '../../platform/config/resolve.ts';
 
 /**
  * The live objects the guards read, plus `ReplayError` passed in rather than

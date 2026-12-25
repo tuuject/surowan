@@ -8,18 +8,14 @@ import { BasicSection } from '@/components/chats/chat-options-basic-section';
 import { DecisionGateSection } from '@/components/chats/chat-options-decision-gate-section';
 import {
   type BasicDraft,
+  baselineSource,
   type ChatOptionsBaseline,
   type ChatOptionsEdits,
   type ChatOptionsSectionId,
   type ChatOptionsSource,
   type ChatPatch,
-  type DecisionGateDraft,
-  type GroupMemoryDraft,
-  type McpDraft,
-  type ParticipationDraft,
-  type ProactiveDraft,
-  baselineSource,
   chatOptionsSource,
+  type DecisionGateDraft,
   emptyEdits,
   freshBasicDraft,
   freshDecisionGateDraft,
@@ -28,8 +24,12 @@ import {
   freshParticipationDraft,
   freshProactiveDraft,
   freshSectionDraft,
+  type GroupMemoryDraft,
   hasEdits,
   isSectionUnchanged,
+  type McpDraft,
+  type ParticipationDraft,
+  type ProactiveDraft,
 } from '@/components/chats/chat-options-draft.ts';
 import { GroupMemorySection } from '@/components/chats/chat-options-group-memory-section';
 import { McpSection } from '@/components/chats/chat-options-mcp-section';

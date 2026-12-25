@@ -5,8 +5,8 @@
  */
 import { eq } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
-import { DiscordPayloadError } from '../../src/adapters/local-monolith/discord/payloads.ts';
 import { classifyDiscordDeliveryError } from '../../src/adapters/local-monolith/discord/failures.ts';
+import { DiscordPayloadError } from '../../src/adapters/local-monolith/discord/payloads.ts';
 import { discordMessageNumbers, hostSends, messages } from '../../src/store/schema/index.ts';
 import {
   closeConnectionFixtures,

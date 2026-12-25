@@ -27,8 +27,8 @@ import { logEvent } from '../support.ts';
 import { finishCutover } from './continuation.ts';
 import {
   CUTOVER_WAIT_MILLISECONDS,
-  logCutover,
   type CutoverState,
+  logCutover,
   type McpConfigPublishResult,
   type McpCutover,
   type McpCutoverDeps,

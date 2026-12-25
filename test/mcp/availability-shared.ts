@@ -1,8 +1,8 @@
-import { afterAll } from 'vitest';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { afterAll } from 'vitest';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { McpManager } from '../../src/capabilities/mcp/index.ts';
@@ -10,8 +10,8 @@ import type { McpServerConfig } from '../../src/platform/config/index.ts';
 import { type InvocationContext, previewContext } from '../../src/platform/invocation-context.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
+import { type FixtureConfig, testConfigJsonc, trackTempDirectory, writeTestConfig } from '../helpers.ts';
 import { seedChat, seedInvocation } from '../memo/fixtures.ts';
-import { testConfigJsonc, trackTempDirectory, writeTestConfig, type FixtureConfig } from '../helpers.ts';
 
 /** Temp directories this suite's helpers created; cleaned up after the file. */
 export const directories: string[] = [];

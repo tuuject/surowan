@@ -1,6 +1,5 @@
-import { invocations, buckets } from '../../src/store/schema/index.ts';
-import { fauxProvider, fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
-import { sql, eq } from 'drizzle-orm';
+import { fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai';
+import { eq, sql } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
@@ -8,6 +7,7 @@ import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
+import { buckets, invocations } from '../../src/store/schema/index.ts';
 import { fauxRegistry, testConfigStore, testTelegramRuntime } from '../helpers.ts';
 import { imageFixture } from '../mcp/image-fixtures.ts';
 

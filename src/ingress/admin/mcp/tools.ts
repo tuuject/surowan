@@ -5,7 +5,7 @@ import { ADMIN_SURFACE_SPECS, specAccess, specIsMcpExposed } from '@surowan/admi
 import type { ApiKeyPermissions } from '../api-keys.ts';
 import { accessAllowed } from '../api-keys.ts';
 import type { DocsCatalog } from './docs/index.ts';
-import { DOCS_TOOLS, callDocsTool, isDocsTool, toolError } from './docs/tools.ts';
+import { callDocsTool, DOCS_TOOLS, isDocsTool, toolError } from './docs/tools.ts';
 import type { SkillCatalog } from './skills.ts';
 
 const MAX_BINARY_BYTES = 16 * 1024 * 1024;

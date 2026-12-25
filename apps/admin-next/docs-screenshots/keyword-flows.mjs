@@ -23,8 +23,8 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
-import { DOCS_IDS } from '../e2e/server-docs-ids.ts';
 import { DISCORD_RELEASES } from '../e2e/server-discord.ts';
+import { DOCS_IDS } from '../e2e/server-docs-ids.ts';
 import { assert, baseURL, settled, signIn, watch } from './discord-flows/kit.mjs';
 
 const [, , outputArg, ...wanted] = process.argv.slice(2);

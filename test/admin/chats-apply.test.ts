@@ -1,10 +1,9 @@
-import { expect, test, vi } from 'vitest';
 import { readFile, writeFile } from 'node:fs/promises';
+import { expect, test, vi } from 'vitest';
+import type { ChatWriteResponse } from '../../apps/admin-next/src/lib/api/chats.ts';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { chatMigrations, chats } from '../../src/store/schema/index.ts';
-
 import { fixture, inherited } from './chats-fixtures.ts';
-import type { ChatWriteResponse } from '../../apps/admin-next/src/lib/api/chats.ts';
 
 test('model changes apply hot while Topic scopes wait for restart, preserving other fields and JSONC comments', async () => {
   const f = await fixture();

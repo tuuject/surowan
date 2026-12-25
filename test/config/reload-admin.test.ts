@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
 import { chmod } from 'node:fs/promises';
+import { expect, test } from 'vitest';
 import { readConfigRevision } from '../../src/adapters/local-monolith/config/file.ts';
 import { setup } from './reload-fixtures.ts';
 

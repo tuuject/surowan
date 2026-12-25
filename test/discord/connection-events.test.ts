@@ -9,19 +9,19 @@
  */
 import { eq } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
+import type { DiscordEventHandler } from '../../src/adapters/local-monolith/discord/events.ts';
+import type { DiscordGatewayEvent } from '../../src/adapters/local-monolith/discord/transport.ts';
 import { discordGuildOf } from '../../src/store/discord-numbering.ts';
 import { chats, discordChatState } from '../../src/store/schema/index.ts';
 import { TEST_DISCORD_CHANNEL_ID } from '../fixtures/discord-config.ts';
 import {
   BOT_USER_ID,
+  type ConnectionFixture,
   closeConnectionFixtures,
   DISCORD_TOKEN,
-  type ConnectionFixture,
   openConnectionFixture,
   userOf,
 } from './connection-fixtures.ts';
-import type { DiscordGatewayEvent } from '../../src/adapters/local-monolith/discord/transport.ts';
-import type { DiscordEventHandler } from '../../src/adapters/local-monolith/discord/events.ts';
 
 afterEach(closeConnectionFixtures);
 

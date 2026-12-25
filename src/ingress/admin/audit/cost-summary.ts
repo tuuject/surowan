@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { RawConfig } from '../../../platform/config/index.ts';
-import type { Orm } from '../../../store/store.ts';
 import { AdminQueryError, optionalFilter } from '../../../store/admin-query/common.ts';
+import type { Orm } from '../../../store/store.ts';
 
 /**
  * The spending chart: the ledger over the last 24 hours (hourly buckets) or

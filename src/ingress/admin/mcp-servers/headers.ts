@@ -3,10 +3,11 @@
  * header name, resolved against what the file already carries into SecretRefs
  * plus the keychain entries to create, repair or rotate.
  */
-import type { SecretRef } from '../../../platform/config/index.ts';
-import type { KeychainReplacement } from '../../../platform/config/write.ts';
+
 import type { CallerClass } from '../../../admin-api/secret-input.ts';
 import { resolveSecretInput, type SecretAllocator } from '../../../admin-api/secret-input.ts';
+import type { SecretRef } from '../../../platform/config/index.ts';
+import type { KeychainReplacement } from '../../../platform/config/write.ts';
 import { invalid, readSecretInput } from './shared.ts';
 
 /** Resolves one submitted header against what the file already carries. */

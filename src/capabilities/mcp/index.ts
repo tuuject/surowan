@@ -8,7 +8,7 @@
  * model fit) and the public surface the composition root uses.
  */
 import type { AgentTool } from '@earendil-works/pi-agent-core';
-import { type ChatConfigRef, resolveChatConfig, type RawConfig } from '../../platform/config/index.ts';
+import { type ChatConfigRef, type RawConfig, resolveChatConfig } from '../../platform/config/index.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
 import { type InvocationContext, previewContext } from '../../platform/invocation-context.ts';
@@ -27,9 +27,9 @@ import {
   stopServer,
 } from './connection.ts';
 import { reconcile } from './reconcile.ts';
+import type { McpServerReconcileResult, McpState } from './shared.ts';
 import { createMcpSkillSource, type McpSkillSource, visibleSkills } from './skill-source.ts';
 import { mcpSkillUri } from './skills.ts';
-import type { McpServerReconcileResult, McpState } from './shared.ts';
 import type { ManagedServer, McpServerToolListing, RegistryValidator } from './support.ts';
 import {
   assertConfigBindings,

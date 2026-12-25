@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Update } from 'grammy/types';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import type { SceneContextOptions } from '../../src/context/scene/index.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import type { RawConfig } from '../../src/platform/config/index.ts';
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { messageRevisions, messages, senders } from '../../src/store/schema/index.ts';
 import { type FixtureConfig, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 

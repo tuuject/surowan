@@ -4,10 +4,10 @@
  * it, and a Discord conversation reads the same rules in its own words.
  */
 import { afterAll, expect, test } from 'vitest';
+import type { HostKind } from '../../src/platform/im-host/identity.ts';
+import { InvocationContextState } from '../../src/platform/invocation-context.ts';
 import alarmPlugin from '../../src/plugins/alarm/index.ts';
 import { loadPlugins } from '../../src/plugins/plugin.ts';
-import { InvocationContextState } from '../../src/platform/invocation-context.ts';
-import type { HostKind } from '../../src/platform/im-host/identity.ts';
 import { cleanupTestDirectories, setup } from './fixtures.ts';
 
 afterAll(async () => {

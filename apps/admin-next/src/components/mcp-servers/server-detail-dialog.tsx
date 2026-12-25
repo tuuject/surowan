@@ -12,8 +12,8 @@ import {
   ToneBadge,
 } from '@/components/business';
 import { AppLink } from '@/components/router-links';
-import type { McpAdvertisedToolView, McpServerView, McpSkillView } from '@/lib/api/mcp-servers.ts';
 import type { SecretSource } from '@/lib/api/keychain.ts';
+import type { McpAdvertisedToolView, McpServerView, McpSkillView } from '@/lib/api/mcp-servers.ts';
 
 function secretRow(row: { readonly name: string; readonly source?: SecretSource }): string {
   if (row.source?.kind === 'entry') {

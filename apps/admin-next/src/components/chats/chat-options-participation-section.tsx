@@ -11,8 +11,8 @@ import { PageSection } from '@/components/sectioned-page';
 import { TriggerKeywordsEditor, TriggerKeywordTags } from '@/components/trigger-keywords';
 import type { ChatEntry, ChatsView, ParticipationWindow } from '@/lib/api/chats.ts';
 import type { ChatHost } from '@/lib/host.ts';
-import { unrestrictedHintKind } from './active-hours.ts';
 import { summarizeWindows } from '@/lib/participation';
+import { unrestrictedHintKind } from './active-hours.ts';
 import {
   draftsFromWindows,
   nextWindowKey,

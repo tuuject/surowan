@@ -1,5 +1,4 @@
 import { eq } from 'drizzle-orm';
-import type { Orm } from '../../src/store/store.ts';
 import {
   contextMessages,
   contextRefs,
@@ -11,6 +10,7 @@ import {
   memoPadEntries,
   warnings,
 } from '../../src/store/schema/index.ts';
+import type { Orm } from '../../src/store/store.ts';
 import { AT, insertAlarmTask, LONG_CONTEXT_PAYLOAD_JSON, T } from './admin-seed-data.ts';
 
 /**

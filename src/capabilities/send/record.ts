@@ -8,12 +8,12 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { ImDeliveredMessage } from '../../platform/im-host/delivery.ts';
 import {
   chats,
+  hostSends,
   media,
   messageRevisions,
   messages,
   senders,
   stickers,
-  hostSends,
   toolCalls,
 } from '../../store/schema/index.ts';
 import { rejectToolCall } from '../../store/store.ts';

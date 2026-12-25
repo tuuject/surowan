@@ -1,20 +1,20 @@
-import { afterAll, expect, test } from 'vitest';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { Update } from 'grammy/types';
+import { afterAll, expect, test } from 'vitest';
 import { z } from 'zod';
 import { loadConfig } from '../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../src/adapters/local-monolith/database.ts';
 import { awaitServerAttempts } from '../src/capabilities/mcp/availability.ts';
 import { McpManager } from '../src/capabilities/mcp/index.ts';
+import { TelegramIngestion } from '../src/ingress/telegram-ingestion/index.ts';
 import { BucketScheduler } from '../src/orchestration/scheduler/index.ts';
 import { previewContext } from '../src/platform/invocation-context.ts';
 import { keychainPath } from '../src/platform/keychain.ts';
 import { SecretStore } from '../src/platform/secrets.ts';
-import { TelegramIngestion } from '../src/ingress/telegram-ingestion/index.ts';
 import {
   renderInvocationContext,
   sleep,

@@ -1,13 +1,13 @@
 import { Buffer } from 'node:buffer';
-import { expect, test } from 'vitest';
 import { rm } from 'node:fs/promises';
 import { eq } from 'drizzle-orm';
+import { expect, test } from 'vitest';
 import { createApiKey } from '../../src/ingress/admin/api-keys.ts';
 import { toolImageReferences } from '../../src/platform/tool-images.ts';
 import { toolCalls } from '../../src/store/schema/index.ts';
-import { appendImageResult, imageFixture } from '../mcp/image-fixtures.ts';
-import { request, post, sessionCookie } from './fixtures.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { appendImageResult, imageFixture } from '../mcp/image-fixtures.ts';
+import { post, request, sessionCookie } from './fixtures.ts';
 
 test('Admin serves real tool images only for the authenticated owning result and links Transcript/Context', async () => {
   const f = await imageFixture();

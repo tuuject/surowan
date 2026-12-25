@@ -3,17 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fauxProvider, type MutableModels } from '@earendil-works/pi-ai';
 import type { Update } from 'grammy/types';
-import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
-import type { FileConfig, RawConfig } from '../../src/platform/config/index.ts';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import type { RuntimeConfigurationStore, InvocationConfigSnapshot } from '../../src/platform/runtime-config.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import type { TelegramHost, TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
+import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
 import { ConversationRuntime } from '../../src/orchestration/conversation-runtime.ts';
+import type { FileConfig, RawConfig } from '../../src/platform/config/index.ts';
+import type { InvocationConfigSnapshot, RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
-import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
-import type { TelegramHost } from '../../src/adapters/local-monolith/telegram/host.ts';
 import {
   type FixtureConfig,
   fauxRegistry,

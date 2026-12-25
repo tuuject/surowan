@@ -1,11 +1,11 @@
 import { useIsFetching, useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { thinkingLevelLabel } from '@/lib/format';
 import type { ChatThinkingReset, ThinkingLevel } from '@/lib/api/models.ts';
 import { switchAgentModel, switchVisionModel } from '@/lib/api/models.ts';
 import type { ProviderModelConfig, ProvidersView } from '@/lib/api/providers.ts';
 import { putToolModel } from '@/lib/api/tools.ts';
+import { thinkingLevelLabel } from '@/lib/format';
 import { isConfigConflict, modelInUseCount, supportedThinkingLevels, writeErrorMessage } from '@/lib/model-manager.ts';
 import { providersQuery } from '@/lib/queries.ts';
 import { toast } from '@/lib/toast.ts';

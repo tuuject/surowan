@@ -5,30 +5,30 @@ import { Dialog } from '@tuuject/koi-react/dialog';
 import { Field } from '@tuuject/koi-react/field';
 import { Input } from '@tuuject/koi-react/input';
 import { RadioGroup } from '@tuuject/koi-react/radio-group';
+import { css } from '@tuuject/koi-react/styled-system/css';
 import { Switch } from '@tuuject/koi-react/switch';
 import { Textarea } from '@tuuject/koi-react/textarea';
-import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SettingRow } from '@/components/business';
-import { HeaderFields } from '@/components/models/header-fields';
 import { SkillsSwitch } from '@/components/mcp-servers/skills-switch.tsx';
+import { HeaderFields } from '@/components/models/header-fields';
+import type { SecretInput, SecretSource } from '@/lib/api/keychain.ts';
 import {
   createMcpServer,
   draftMcpServerDescription,
   type McpServerCreateInput,
   type McpServerInput,
-  type McpServerView,
   type McpServersView,
+  type McpServerView,
   updateMcpServer,
 } from '@/lib/api/mcp-servers.ts';
-import type { SecretInput, SecretSource } from '@/lib/api/keychain.ts';
 import { errorMessage } from '@/lib/errors';
 import {
+  type HeaderRow,
   headerPayload,
   headerRowsFromNames,
   headerValues,
-  type HeaderRow,
   removedHeaderNames,
 } from '@/lib/header-rows.ts';
 import { isConfigConflict } from '@/lib/model-manager';

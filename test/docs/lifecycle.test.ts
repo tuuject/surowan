@@ -4,9 +4,9 @@ import { expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { type ConfigChangeKind, diffConfig } from '../../src/platform/config/diff.ts';
 import type { FileConfig } from '../../src/platform/config/index.ts';
-import type { FixtureConfig } from '../helpers.ts';
 import { loadBoth, paths } from '../config/diff-fixtures.ts';
 import { TEST_DISCORD_CHANNEL_ID, withDiscordSection } from '../fixtures/discord-config.ts';
+import type { FixtureConfig } from '../helpers.ts';
 
 /**
  * `configuration/lifecycle.md` publishes a behaviour matrix. Each row is

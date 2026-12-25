@@ -1,8 +1,8 @@
-import { ToolError } from '../../../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
+import { ToolError } from '../../../platform/tool-error.ts';
 import { finishToolCall, rejectToolCall, startToolCall } from '../../../store/store.ts';
 import { AddMemoInputSchema, DeleteMemoInputSchema, UpdateMemoInputSchema } from '../index.ts';
-import { memoChatRemoved, type MemoToolEnvironment } from './shared.ts';
+import { type MemoToolEnvironment, memoChatRemoved } from './shared.ts';
 
 /**
  * Write capabilities reached through `execute`. Adding is free-standing;

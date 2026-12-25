@@ -1,4 +1,3 @@
-import { noMemoReads } from '../../src/platform/invocation-context.ts';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { imageSchema } from '@surowan/image-service';
@@ -6,12 +5,13 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import sharp from 'sharp';
 import { expect, test } from 'vitest';
-import { createSendTool } from '../../src/capabilities/send/index.ts';
 import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
-import { invocations, media, messages, hostSends, toolCalls } from '../../src/store/schema/index.ts';
+import { createSendTool } from '../../src/capabilities/send/index.ts';
+import { noMemoReads } from '../../src/platform/invocation-context.ts';
+import { hostSends, invocations, media, messages, toolCalls } from '../../src/store/schema/index.ts';
 import { pictureRef } from '../fixtures/generated-pictures.ts';
 import { testSendToolEnv } from '../helpers.ts';
-import { installImageAgentHooks, fixture, submitFixtureWork, waitFor } from './agent-fixtures.ts';
+import { fixture, installImageAgentHooks, submitFixtureWork, waitFor } from './agent-fixtures.ts';
 
 // ---------------------------------------------------------------------------
 // M4 (delivery): the send tool delivers the pictures of a generation that

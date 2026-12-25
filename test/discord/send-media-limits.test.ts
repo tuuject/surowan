@@ -12,18 +12,18 @@ import { eq } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
 import type { ImOutgoingPart } from '../../src/platform/im-host/delivery.ts';
 import { media, toolCalls } from '../../src/store/schema/index.ts';
+import { pictureRef } from '../fixtures/generated-pictures.ts';
 import { closeConnectionFixtures, finish, numbersOf, openChain, sendCall } from './chain-fixtures.ts';
+import { chainWithInvocation, deliveryTarget, toolAudit } from './send-fixtures.ts';
 import {
   attachmentIdOf,
-  generation,
   GENERATION,
+  generation,
   hostSendRows,
   pictureBytes,
   sendReplyCall,
   sendsUsedOf,
 } from './send-media-fixtures.ts';
-import { pictureRef } from '../fixtures/generated-pictures.ts';
-import { chainWithInvocation, deliveryTarget, toolAudit } from './send-fixtures.ts';
 
 afterEach(closeConnectionFixtures);
 

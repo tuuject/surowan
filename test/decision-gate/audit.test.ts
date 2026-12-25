@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { openDatabase } from '../../scripts/audit/database.ts';
 import { renderInvocation } from '../../scripts/audit/invocation.ts';
-import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import type { LoadedConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { openTestStore, seedTelegramConversation } from '../im/fixtures.ts';
 
 /**

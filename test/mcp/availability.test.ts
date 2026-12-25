@@ -1,8 +1,8 @@
-import { expect, test } from 'vitest';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { expect, test } from 'vitest';
 import { awaitServerAttempts } from '../../src/capabilities/mcp/availability.ts';
 import { ImConnectionRegistry } from '../../src/platform/im-connection.ts';
 import { standingWarnings } from '../../src/platform/warning-catalog.ts';

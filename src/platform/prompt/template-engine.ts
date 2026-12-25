@@ -1,5 +1,5 @@
-import Mustache from 'mustache';
 import type { TemplateSpans } from 'mustache';
+import Mustache from 'mustache';
 import type { PromptTemplateValues } from './template.ts';
 
 // Prompts are small to parse, and replay overrides can be up to 65,536 chars:

@@ -1,12 +1,12 @@
 import { afterAll, describe, expect, test } from 'vitest';
+import { AdminServer } from '../../src/ingress/admin/index.ts';
+import type { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { cancelAlarm, listAlarms } from '../../src/plugins/alarm/admin.ts';
 import { pluginTasks } from '../../src/plugins/services.ts';
-import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
-import type { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
-import { cleanupTestDirectories, ensureConversation, insertAlarm, setup, setupAdmin } from './fixtures.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
 import { builtinPluginPanel } from '../fixtures/plugin-panel.ts';
+import { cleanupTestDirectories, ensureConversation, insertAlarm, setup, setupAdmin } from './fixtures.ts';
 
 afterAll(async () => {
   await cleanupTestDirectories();

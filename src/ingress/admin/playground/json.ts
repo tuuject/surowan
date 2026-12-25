@@ -11,9 +11,9 @@ import type {
   RoomState,
   RoomStatus,
 } from '../../../store/playground/index.ts';
+import { PlaygroundError } from '../../../store/playground/shared.ts';
 import type { PlaygroundAdminResponse } from './index.ts';
 import { MAX_ID, PlaygroundAdminError, STATUS_BY_CODE } from './schemas.ts';
-import { PlaygroundError } from '../../../store/playground/shared.ts';
 
 /** Room state plus the counters a list row carries; both shapes are accepted. */
 type RoomJsonInput = RoomState & {

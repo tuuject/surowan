@@ -19,8 +19,8 @@ import {
   fieldSpec,
   parseDraft,
 } from '@/components/decision-gate/fields.ts';
-import { PageSection, SectionedPage } from '@/components/sectioned-page';
 import { SecretField } from '@/components/secret-input/secret-field.tsx';
+import { PageSection, SectionedPage } from '@/components/sectioned-page';
 import type { DecisionGatePatch, DecisionGateValues, DecisionGateView } from '@/lib/api/decision-gate.ts';
 import type { SecretInput, SecretSource } from '@/lib/api/keychain.ts';
 import { errorMessage } from '@/lib/errors';

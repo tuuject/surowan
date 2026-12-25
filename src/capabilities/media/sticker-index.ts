@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { dailyUsage, stickers } from '../../store/schema/index.ts';
-import type { StickerIndexAnalysis } from './index.ts';
 import { type MediaRow, stickerTelegramValidator } from './image.ts';
+import type { StickerIndexAnalysis } from './index.ts';
 import { analyzeDeduplicated, type MediaVisionDeps, stickerAnalysisValidator } from './vision-analysis.ts';
 
 /**

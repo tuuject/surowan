@@ -28,11 +28,9 @@
  */
 
 import { DiscordAPIError, HTTPError, RateLimitError } from '@discordjs/rest';
-import type { RunnableCommand } from '../../../ingress/discord-ingestion/commands.ts';
-import type { DiscordCommandEdge } from '../../../ingress/discord-ingestion/commands.ts';
+import type { DiscordCommandEdge, RunnableCommand } from '../../../ingress/discord-ingestion/commands.ts';
 import { type InteractionEnvelope, parseEnvelope } from '../../../ingress/discord-ingestion/interaction.ts';
-import type { CommandOutcome } from '../../../orchestration/bot-commands/index.ts';
-import type { BotCommandService } from '../../../orchestration/bot-commands/index.ts';
+import type { BotCommandService, CommandOutcome } from '../../../orchestration/bot-commands/index.ts';
 import { commandMessages } from '../../../orchestration/bot-commands/messages/index.ts';
 import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE } from '../../../platform/chat-language.ts';
 import { logEvent } from '../runtime/support.ts';

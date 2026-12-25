@@ -6,8 +6,8 @@
  */
 
 import type { Api, Bot, Context } from 'grammy';
-import type { ChatLanguage } from '../../../platform/chat-language.ts';
 import type { TelegramIngestion } from '../../../ingress/telegram-ingestion/index.ts';
+import type { ChatLanguage } from '../../../platform/chat-language.ts';
 import {
   type ImConnectionBot,
   ImConnectionReadiness,
@@ -17,9 +17,9 @@ import {
 } from '../../../platform/im-connection.ts';
 import { connectionStateOfSource } from '../../../platform/im-token.ts';
 import { messageOf, waitFor } from '../runtime/support.ts';
-import type { TelegramIdentity } from './instance.ts';
 import type { TelegramPoller } from './connection-polling.ts';
 import type { TelegramTokenSource } from './connection-token.ts';
+import type { TelegramIdentity } from './instance.ts';
 
 /**
  * Whether Telegram work may start right now: the registry's answer for a live

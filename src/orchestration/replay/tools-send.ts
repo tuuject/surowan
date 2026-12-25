@@ -3,12 +3,10 @@
  * configuration checks they run before recording a synthesized send.
  */
 
-import { ToolError } from '../../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { Static } from 'typebox';
+import { sendContentKey } from '../../capabilities/send/guards.ts';
 import { SEND_REPLY_MAX_PARTS, type SendInputSchema } from '../../capabilities/send/index.ts';
-import type { ReplayState, ReplayToolDefinition } from './tools.ts';
-import { SendInputValidator, SendReplyInputValidator, replayToolBase } from './tools-spec.ts';
 import {
   effectiveEmptyTextStrategy,
   fallbackSentText,
@@ -17,7 +15,9 @@ import {
   narrowSendInput,
   silentSendText,
 } from '../../capabilities/send/support.ts';
-import { sendContentKey } from '../../capabilities/send/guards.ts';
+import { ToolError } from '../../platform/tool-error.ts';
+import type { ReplayState, ReplayToolDefinition } from './tools.ts';
+import { replayToolBase, SendInputValidator, SendReplyInputValidator } from './tools-spec.ts';
 
 /** Replay reproduces Telegram invocations only (see `HostExecutionProfile.replay`), so its sends are worded as Telegram's. */
 const REPLAY_PLATFORM = 'Telegram';

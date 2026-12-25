@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { CHAT_ID, setup } from '../config/reload-fixtures.ts';
 import type { FixtureConfig } from '../helpers.ts';
+
 /**
  * A publish hook that fails after a rotation must not swallow the rotated
  * aliases: the retry apply passes the same alias to the hook again, so the

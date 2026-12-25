@@ -1,7 +1,7 @@
+import { json, readJsonObject, redact } from '../../../admin-api/http.ts';
 import type { ConfigController } from '../../../platform/config/write.ts';
 import { KEYCHAIN_NAME_PATTERN, KeychainError } from '../../../platform/keychain.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
-import { json, readJsonObject, redact } from '../../../admin-api/http.ts';
 import { keychainErrorStatus } from '../keychain-error.ts';
 
 export interface KeychainAdminRoutesDeps {

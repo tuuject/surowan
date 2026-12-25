@@ -1,3 +1,4 @@
+import type { AdminAccess, EndpointSpec } from '../types.ts';
 import { AUDIT_SPECS } from './audit.ts';
 import { AUTH_SPECS } from './auth.ts';
 import { CHAT_SPECS } from './chats.ts';
@@ -5,8 +6,8 @@ import { CONTROL_SPECS } from './control.ts';
 import { DECISION_GATE_SPECS } from './decision-gate.ts';
 import { DICTIONARY_SPECS } from './dictionary.ts';
 import { IMAGE_SPECS } from './image.ts';
-import { MEMORY_SPECS } from './memory.ts';
 import { MCP_SERVER_SPECS } from './mcp-servers.ts';
+import { MEMORY_SPECS } from './memory.ts';
 import { MOUTHPIECE_SPECS } from './mouthpiece.ts';
 import { PLAYGROUND_SPECS } from './playground.ts';
 import { PROMPT_SPECS } from './prompts.ts';
@@ -15,7 +16,6 @@ import { RECURRING_ALARM_SPECS } from './recurring-alarms.ts';
 import { SEARCH_SPECS } from './search.ts';
 import { ADMIN_SPECS, DISCORD_SPECS, STICKER_SET_SPECS, TELEGRAM_SPECS, WARNING_SPECS } from './settings.ts';
 import { TUNING_SPECS } from './tuning.ts';
-import type { AdminAccess, EndpointSpec } from '../types.ts';
 
 /**
  * Every Admin Panel operation, as data. The panel's `/api` dispatch is the

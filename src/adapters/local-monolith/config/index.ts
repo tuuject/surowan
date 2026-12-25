@@ -2,15 +2,15 @@ import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { type ParseError, parse as parseJsonc, printParseErrorCode } from 'jsonc-parser';
-import { type FileConfig, type RawConfig, assembleRawConfig } from '../../../platform/config/index.ts';
-import type { PersistedConfig } from '../../../platform/config/write.ts';
-import { stripHtmlComments } from '../../../platform/prompt/markdown.ts';
+import { assembleRawConfig, type FileConfig, type RawConfig } from '../../../platform/config/index.ts';
 import {
   configuredPromptTemplateUnknownVariables,
   promptTemplateUnknownVariableNotice,
 } from '../../../platform/config/prompt-template-warnings.ts';
-import { validatePromptTemplate } from '../../../platform/prompt/template.ts';
 import { validateFileConfig } from '../../../platform/config/validate.ts';
+import type { PersistedConfig } from '../../../platform/config/write.ts';
+import { stripHtmlComments } from '../../../platform/prompt/markdown.ts';
+import { validatePromptTemplate } from '../../../platform/prompt/template.ts';
 import type { SearchProviderRule } from '../../../platform/web-search.ts';
 
 export interface LoadConfigOptions {

@@ -26,10 +26,9 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { affectedMcpChats } from '../../src/capabilities/mcp/bindings.ts';
 import { createMcpSkillSource, MCP_SKILL_INDEX_MAX_CHARACTERS } from '../../src/capabilities/mcp/skill-source.ts';
-import type { McpServerConfig, RawConfig } from '../../src/platform/config/index.ts';
 import { createReadTool } from '../../src/capabilities/read-tool.ts';
 import { mcpServersView } from '../../src/ingress/admin/mcp-servers/read.ts';
-import type { FileConfig } from '../../src/platform/config/index.ts';
+import type { FileConfig, McpServerConfig, RawConfig } from '../../src/platform/config/index.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
 import { auditRows, progressiveFixture, text } from './progressive-fixtures.ts';
 

@@ -2,9 +2,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { dictionaryEntries } from '../../src/store/schema/index.ts';
 import { credentialsPath } from '../../packages/cli/src/credentials.ts';
 import { clientKeyPath, readClientIdentity } from '../../packages/cli/src/identity.ts';
+import { dictionaryEntries } from '../../src/store/schema/index.ts';
+import { createAdminAccount } from '../fixtures/admin-account.ts';
 import { testConfigJsonc, writeTestConfig } from '../helpers.ts';
 import {
   appStateValue,
@@ -22,7 +23,6 @@ import {
   runServerCli,
   sendSigned,
 } from './fixtures.ts';
-import { createAdminAccount } from '../fixtures/admin-account.ts';
 
 installPairingHooks();
 

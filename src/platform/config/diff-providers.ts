@@ -1,6 +1,6 @@
-import type { FileConfig } from './index.ts';
 import type { ConfigSource } from './diff.ts';
 import { type ChangeRecorder, deepEqual, mergeField, unionKeys } from './diff-merge.ts';
+import type { FileConfig } from './index.ts';
 
 /**
  * Provider and per-model merge: adding, removing or re-kinding a provider is

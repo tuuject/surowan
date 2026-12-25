@@ -5,26 +5,27 @@
  * so a check that only one branch of the runtime honours the host profile is
  * caught here rather than in a unit test of that branch.
  */
-import { afterAll, describe, expect, test } from 'vitest';
-import { eq } from 'drizzle-orm';
+
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai';
+import { eq } from 'drizzle-orm';
+import { afterAll, describe, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { createPlaygroundHost } from '../../src/adapters/local-monolith/playground/index.ts';
-import { AdminQueryError } from '../../src/store/admin-query/common.ts';
+import { getInvocation } from '../../src/ingress/admin/audit/invocation-detail.ts';
+import { listInvocations } from '../../src/ingress/admin/audit/invocations.ts';
 import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
 import { identityConversation } from '../../src/platform/im-host/identity.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
+import { AdminQueryError } from '../../src/store/admin-query/common.ts';
 import { PlaygroundStore } from '../../src/store/playground/index.ts';
 import { contextMessages, hostSends, toolCalls } from '../../src/store/schema/index.ts';
 import { activeSleepUntil, enterSleep } from '../../src/store/sleep.ts';
 import { fauxRegistry, testConfigStore, writeTestConfig } from '../helpers.ts';
-import { getInvocation } from '../../src/ingress/admin/audit/invocation-detail.ts';
-import { listInvocations } from '../../src/ingress/admin/audit/invocations.ts';
 
 const directories: string[] = [];
 

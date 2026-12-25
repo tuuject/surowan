@@ -1,7 +1,7 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
+import { afterAll, describe, expect, test } from 'vitest';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
-import { cleanupFixtureDirectories, fixture, fauxAgent, update, withoutIdleWait } from './hot-inject-fixtures.ts';
+import { cleanupFixtureDirectories, fauxAgent, fixture, update, withoutIdleWait } from './hot-inject-fixtures.ts';
 
 afterAll(cleanupFixtureDirectories);
 

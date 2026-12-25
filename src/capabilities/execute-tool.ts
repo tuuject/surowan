@@ -1,9 +1,9 @@
 import type { AgentTool, AgentToolResult } from '@earendil-works/pi-agent-core';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
+import { searchQuery, searchScore, spacedName } from '../platform/text-search.ts';
 import { INTERNAL_TOOL_ERROR_CODE, ToolError } from '../platform/tool-error.ts';
 import { type ToolImageReference, toolImageMarker, toolImageReferences } from '../platform/tool-images.ts';
-import { searchQuery, searchScore, spacedName } from '../platform/text-search.ts';
 import { safeJson, truncateUtf8 } from '../platform/truncate.ts';
 import type { ToolAudit } from '../store/tool-audit.ts';
 

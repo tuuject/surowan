@@ -21,12 +21,12 @@ import {
   CHANNEL_ID,
   closeConnectionFixtures,
   discordMessage,
+  GUILD_ID,
   MESSAGE_ID,
   numbersOf,
-  revisionsOf,
-  GUILD_ID,
-  openChain,
   OTHER_CHANNEL_ID,
+  openChain,
+  revisionsOf,
 } from './chain-fixtures.ts';
 
 afterEach(closeConnectionFixtures);

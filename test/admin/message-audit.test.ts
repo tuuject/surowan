@@ -3,8 +3,8 @@
  */
 import { expect, test } from 'vitest';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
-import { fixture, PASSWORD, post, readJson, request, sessionCookie, textUpdate } from './fixtures.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { fixture, PASSWORD, post, readJson, request, sessionCookie, textUpdate } from './fixtures.ts';
 
 test('message audit preserves Telegram sender IDs as strings and distinguishes user, channel and missing identity', async () => {
   const { store, server, configStore } = await fixture();

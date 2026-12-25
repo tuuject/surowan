@@ -4,12 +4,13 @@
  * purely from the neutral cues — the same shape stored-fragment cues produce
  * for proactive replies and catch-up.
  */
-import { describe, expect, test } from 'vitest';
+
 import type { Message } from 'grammy/types';
+import { describe, expect, test } from 'vitest';
 import { telegramMessageCues } from '../../src/ingress/telegram-ingestion/cues.ts';
+import type { MessageCues } from '../../src/platform/im-host/cues.ts';
 import { matchTriggerKind } from '../../src/platform/participation.ts';
 import { rawFragmentReader } from '../../src/platform/raw-fragments.ts';
-import type { MessageCues } from '../../src/platform/im-host/cues.ts';
 import { BOT_ID, BOT_IDENTITY, BOT_USERNAME, groupMessage, mentionText, replyFields } from './fixtures.ts';
 
 const cues = (...args: Parameters<typeof groupMessage>) =>

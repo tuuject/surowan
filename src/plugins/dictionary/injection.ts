@@ -1,10 +1,10 @@
-import { configuredChats, resolveChatConfig } from '../../platform/config/index.ts';
-import type { DictionaryInjectionMode } from '../../platform/config/index.ts';
-import { escapeXml } from '../../platform/spoilers.ts';
 import type { ContextInjector } from '../../context/injector.ts';
-import type { DictionaryEntryRecord } from './tools.ts';
-import { DictionaryStore } from './store.ts';
+import type { DictionaryInjectionMode } from '../../platform/config/index.ts';
+import { configuredChats, resolveChatConfig } from '../../platform/config/index.ts';
+import { escapeXml } from '../../platform/spoilers.ts';
 import { matchingEntries } from './conflicts.ts';
+import { DictionaryStore } from './store.ts';
+import type { DictionaryEntryRecord } from './tools.ts';
 
 /**
  * Rendering and de-duplication for automatic dictionary injection.

@@ -13,19 +13,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Update } from 'grammy/types';
 import { afterAll } from 'vitest';
+import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
-import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { testConfigJsonc, testConfigStore, trackTempDirectory, writeTestConfig } from '../helpers.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
 import { builtinPluginPanel } from '../fixtures/plugin-panel.ts';
+import { testConfigJsonc, testConfigStore, trackTempDirectory, writeTestConfig } from '../helpers.ts';
 
 export const directories: string[] = [];
 

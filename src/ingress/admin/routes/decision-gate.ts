@@ -1,15 +1,3 @@
-import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
-import type { ConfigController } from '../../../platform/config/write.ts';
-import type { SecretStore } from '../../../platform/secrets.ts';
-import type { BusinessStore } from '../../../store/store.ts';
-import {
-  decisionGateEdits,
-  decisionGatePlaintext,
-  decisionGateScope,
-  decisionGateView,
-  parseDecisionGateBody,
-} from '../decision-gate/index.ts';
-import { listBucketDecisions } from '../decision-gate/decisions.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../../../admin-api/config-file.ts';
 import {
   json,
@@ -19,10 +7,22 @@ import {
   requiredRevision,
   revisionRequired,
 } from '../../../admin-api/http.ts';
-import { redactInspection } from '../config-inspection.ts';
-import { keychainErrorStatus } from '../keychain-error.ts';
-import { KeychainError } from '../../../platform/keychain.ts';
 import type { CallerClass } from '../../../admin-api/secret-input.ts';
+import type { ConfigController } from '../../../platform/config/write.ts';
+import { KeychainError } from '../../../platform/keychain.ts';
+import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
+import type { SecretStore } from '../../../platform/secrets.ts';
+import type { BusinessStore } from '../../../store/store.ts';
+import { redactInspection } from '../config-inspection.ts';
+import { listBucketDecisions } from '../decision-gate/decisions.ts';
+import {
+  decisionGateEdits,
+  decisionGatePlaintext,
+  decisionGateScope,
+  decisionGateView,
+  parseDecisionGateBody,
+} from '../decision-gate/index.ts';
+import { keychainErrorStatus } from '../keychain-error.ts';
 
 export interface DecisionGateAdminDeps {
   readonly store: BusinessStore;

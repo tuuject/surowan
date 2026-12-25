@@ -1,9 +1,9 @@
 import { css, cx } from '@tuuject/koi-react/styled-system/css';
 import { Fragment, type ReactElement, useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { TechText } from '@/components/business/bidi-text';
 import type { ParticipationWindow } from '@/lib/api/chats.ts';
 import { daySegments, formatZonedTime, summarizeWindows, zonedClock } from '@/lib/participation';
-import { TechText } from '@/components/business/bidi-text';
 
 const HOUR_TICKS = [0, 6, 12, 18, 24];
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];

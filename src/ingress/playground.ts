@@ -9,7 +9,7 @@
  * Validation is deliberately small and strict. Callers speak in decimal ids
  * and request keys; a malformed value is refused before it reaches the store.
  */
-import type { Orm } from '../store/store.ts';
+
 import type { LocalAsset, LocalAssetInput, PlaygroundAssetStore } from '../capabilities/media/local-assets.ts';
 import {
   PlaygroundStore,
@@ -21,6 +21,7 @@ import {
   type SubmitResult,
 } from '../store/playground/index.ts';
 import { PlaygroundError } from '../store/playground/shared.ts';
+import type { Orm } from '../store/store.ts';
 
 export interface PlaygroundIngressOptions {
   /** Called after a release commit; the scheduler uses it to wake up. */

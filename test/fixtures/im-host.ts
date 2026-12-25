@@ -4,7 +4,7 @@
  * room.
  */
 
-import { toChatId, toConversationId, type ImConversationRef } from '../../src/platform/im-host/identity.ts';
+import { type ImConversationRef, toChatId, toConversationId } from '../../src/platform/im-host/identity.ts';
 
 /** A Telegram supergroup with forum topics enabled. */
 export const PINNED_TELEGRAM_GROUP: ImConversationRef = {

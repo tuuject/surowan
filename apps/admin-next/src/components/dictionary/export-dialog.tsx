@@ -8,9 +8,9 @@ import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DictionaryExportFormat, DictionaryScope } from '@/lib/api/dictionary.ts';
 import { fetchDictionaryExport } from '@/lib/api/dictionary.ts';
-import type { ChatRef } from '@/lib/host.ts';
 import { dictionaryErrorMessage } from '@/lib/dictionary.ts';
 import { downloadTextFile } from '@/lib/download.ts';
+import type { ChatRef } from '@/lib/host.ts';
 import { toast } from '@/lib/toast.ts';
 
 /**

@@ -1,3 +1,4 @@
+import { supportedThinkingLevels } from '../thinking-levels.ts';
 import type {
   AgentSettings,
   DiscordFileChat,
@@ -7,7 +8,6 @@ import type {
   ParticipationConfig,
 } from './index.ts';
 import { resolveAgentSettings } from './resolve.ts';
-import { supportedThinkingLevels } from '../thinking-levels.ts';
 
 /**
  * The field-level checks the semantic validators share: uniqueness, timezones,

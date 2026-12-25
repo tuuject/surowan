@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { resolveProactiveReply } from '../../src/platform/proactive-reply.ts';
 import {
-  PRIVATE,
-  START,
   attempt,
   bypassedEvents,
   enabled,
   groupMessage,
   invocationCount,
+  PRIVATE,
   resetHarness,
+  START,
   sampledEvents,
   setup,
   state,

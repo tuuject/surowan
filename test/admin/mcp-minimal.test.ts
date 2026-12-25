@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
 import { specAccess } from '@surowan/admin-surface';
+import { expect, test } from 'vitest';
 import { type ApiKeyMode, createApiKey, permissionsFromMode } from '../../src/ingress/admin/api-keys.ts';
 import { MINIMAL_CATALOG } from '../../src/ingress/admin/mcp/minimal.ts';
 import { MINIMAL_SKILL_ROOT } from '../../src/ingress/admin/mcp/skills.ts';

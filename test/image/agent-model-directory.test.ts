@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { createListImageModelsTool } from '../../src/plugins/image/image.ts';
 import { taskReceipts, toolCalls } from '../../src/store/schema/index.ts';
 import { createToolAudit } from '../../src/store/tool-audit.ts';
-import { installImageAgentHooks, fixture, waitFor, fakeScope, modelDirectoryFixture } from './agent-fixtures.ts';
+import { fakeScope, fixture, installImageAgentHooks, modelDirectoryFixture, waitFor } from './agent-fixtures.ts';
 
 // ---------------------------------------------------------------------------
 // M4 (model directory): list_image_models paging and live notes, plus

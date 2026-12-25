@@ -1,4 +1,3 @@
-import { afterAll, expect, test } from 'vitest';
 import { copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,15 +10,16 @@ import {
   getCurrentTools,
 } from '@earendil-works/pi-ai';
 import sharp from 'sharp';
-import { AgentRuntime } from '../src/orchestration/agent-runtime/index.ts';
-import { KeyedSemaphore } from '../src/platform/concurrency.ts';
+import { afterAll, expect, test } from 'vitest';
 import { capability } from '../src/capabilities/execute-tool.ts';
 import type { MediaDownloader } from '../src/capabilities/media/download.ts';
 import { MediaService } from '../src/capabilities/media/index.ts';
+import { StickerService } from '../src/capabilities/stickers/index.ts';
+import { AgentRuntime } from '../src/orchestration/agent-runtime/index.ts';
+import { KeyedSemaphore } from '../src/platform/concurrency.ts';
+import { SecretStore } from '../src/platform/secrets.ts';
 import { BUILTIN_PLUGINS } from '../src/plugins/builtin.ts';
 import { loadPlugins } from '../src/plugins/plugin.ts';
-import { SecretStore } from '../src/platform/secrets.ts';
-import { StickerService } from '../src/capabilities/stickers/index.ts';
 import { bundledSystemResources, fauxRegistry, testTelegramRuntime } from './helpers.ts';
 import {
   cleanupSkillDirectories,

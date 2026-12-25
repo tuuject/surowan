@@ -1,6 +1,6 @@
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactNode, useCallback, useState, useSyncExternalStore } from 'react';
-import { BAR_CLEARANCE, PageOutlineContext, STACKED_TOP, WIDE_TOP, ACTION_BAR_CLEARANCE_VAR } from './context';
+import { ACTION_BAR_CLEARANCE_VAR, BAR_CLEARANCE, PageOutlineContext, STACKED_TOP, WIDE_TOP } from './context';
 import { PageOutline } from './outline';
 import { SectionMenu, SectionNav } from './SectionNav';
 

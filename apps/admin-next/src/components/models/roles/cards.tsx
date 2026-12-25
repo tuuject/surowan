@@ -6,12 +6,12 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import { sizes } from '@tuuject/koi-tokens/dimensions';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { thinkingLevelLabel } from '@/lib/format';
 import { FormActionBar } from '@/components/business';
 import { Panel } from '@/components/layout/panel';
 import type { ChatThinkingReset, ThinkingLevel } from '@/lib/api/models.ts';
 import type { ProvidersView } from '@/lib/api/providers.ts';
 import { errorMessage } from '@/lib/errors.ts';
+import { thinkingLevelLabel } from '@/lib/format';
 import {
   applyFeedback,
   isThinkingLevel,
@@ -22,6 +22,7 @@ import {
 import { providersQuery } from '@/lib/queries.ts';
 import { toast } from '@/lib/toast.ts';
 import { useProviderWrite } from '@/lib/use-provider-write.ts';
+import { ModelSwitchConfirmDialog } from '../model-switch-confirm-dialog.tsx';
 import {
   changeCount,
   changedRoles,
@@ -34,7 +35,6 @@ import {
   type RoleEdits,
   type RolesDraft,
 } from './draft.ts';
-import { ModelSwitchConfirmDialog } from '../model-switch-confirm-dialog.tsx';
 import { configuredPlaceholder, ModelSelect } from './model-select.tsx';
 import { RolesSaveError, type RolesSaveResult, saveRoles } from './save.ts';
 import { ThinkingResetDialog } from './thinking-reset-dialog.tsx';

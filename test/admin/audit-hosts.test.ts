@@ -9,8 +9,8 @@
  */
 import { eq } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
-import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { MemoPadStore } from '../../src/context/memo-pad/store.ts';
+import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { chatPause, chats, invocations } from '../../src/store/schema/index.ts';
 import {
   ALICE_ID,
@@ -22,8 +22,8 @@ import {
   sendCall,
 } from '../discord/chain-fixtures.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
-import { seedChat } from '../memo/fixtures.ts';
 import { seedMessage } from '../group-memory/fixtures.ts';
+import { seedChat } from '../memo/fixtures.ts';
 import { PASSWORD, post, readJson, request, sessionCookie } from './fixtures.ts';
 
 afterEach(closeConnectionFixtures);

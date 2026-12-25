@@ -1,5 +1,5 @@
 import { contribute, definePlugin } from '../../plugin.ts';
-import { searchProviderRule, WEB_SEARCH_PROVIDERS, type SearchProviderSpec } from '../extension.ts';
+import { type SearchProviderSpec, searchProviderRule, WEB_SEARCH_PROVIDERS } from '../extension.ts';
 import { asRecord, mapHits, resultList } from './shared.ts';
 
 /**

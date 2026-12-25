@@ -15,9 +15,10 @@
  * room in the path or it reads as not found.
  */
 import type { PlaygroundAssetStore } from '../../../capabilities/media/local-assets.ts';
-import type { PlaygroundIngress } from '../../playground.ts';
 import type { PlaygroundStore, RoomSummary } from '../../../store/playground/index.ts';
+import { PlaygroundError } from '../../../store/playground/shared.ts';
 import type { BusinessStore } from '../../../store/store.ts';
+import type { PlaygroundIngress } from '../../playground.ts';
 import {
   canonicalId,
   invocationJson,
@@ -36,14 +37,13 @@ import {
   MAX_ROOM_BODY_BYTES,
   MAX_UPLOAD_TEXT_BYTES,
   messageValidator,
-  participantValidator,
   PlaygroundAdminError,
+  participantValidator,
   releaseValidator,
   requireValid,
   retryValidator,
   uploadValidator,
 } from './schemas.ts';
-import { PlaygroundError } from '../../../store/playground/shared.ts';
 
 export interface PlaygroundAdminDeps {
   readonly store: BusinessStore;

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import { logEvents, groupUpdate, setup } from './reload-fixtures.ts';
+import { groupUpdate, logEvents, setup } from './reload-fixtures.ts';
 
 test('addChat appends a bare allowlist entry and hot-applies it', async () => {
   const newChatId = -100999;

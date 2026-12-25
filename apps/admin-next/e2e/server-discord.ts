@@ -31,8 +31,8 @@ import {
   toolCalls,
 } from '../../../src/store/schema/index.ts';
 import { insertAlarmTask } from '../../../test/fixtures/admin-seed-data.ts';
-import { seedDiscordChat, seedDiscordMessage } from '../../../test/fixtures/discord-seed.ts';
 import { withDiscordSection } from '../../../test/fixtures/discord-config.ts';
+import { seedDiscordChat, seedDiscordMessage } from '../../../test/fixtures/discord-seed.ts';
 import type { FixtureConfig } from '../../../test/helpers.ts';
 
 export const DISCORD_KEYCHAIN_ENTRY = 'e2e-discord';

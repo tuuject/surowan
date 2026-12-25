@@ -2,8 +2,8 @@ import { resolveChatConfig } from '../../../platform/config/index.ts';
 import type { CapabilityRefResolver, InvocationContext } from '../../../platform/invocation-context.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { BusinessStore } from '../../../store/store.ts';
-import { renderGroupTranscript, type GroupMemoryMessageRow, type GroupTranscriptOptions } from '../messages.ts';
-import { GROUP_MEMORY_RECALL_IMAGE_REF_LIMIT, GROUP_MEMORY_READ_MAX_CHARACTERS } from '../index.ts';
+import { GROUP_MEMORY_READ_MAX_CHARACTERS, GROUP_MEMORY_RECALL_IMAGE_REF_LIMIT } from '../index.ts';
+import { type GroupMemoryMessageRow, type GroupTranscriptOptions, renderGroupTranscript } from '../messages.ts';
 
 /** What the group-memory primitives read; all fields are live invocation objects. */
 export interface GroupMemoryReadEnvironment {

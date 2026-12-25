@@ -1,12 +1,12 @@
 import { eq, type SQL, sql } from 'drizzle-orm';
+import { resolveChatConfig } from '../../platform/config/index.ts';
 import { hostExecutionProfile, hostsWhere } from '../../platform/host-profile.ts';
-import { isHostKind, type HostKind } from '../../platform/im-host/identity.ts';
-import { hostKindsSql } from '../../store/host-scope.ts';
+import { type HostKind, isHostKind } from '../../platform/im-host/identity.ts';
 import type { InvocationConfigSnapshot, RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
+import { hostKindsSql } from '../../store/host-scope.ts';
 import type { LongTaskService } from '../../store/long-tasks/index.ts';
 import { PlaygroundStore } from '../../store/playground/index.ts';
 import { buckets, invocations } from '../../store/schema/index.ts';
-import { resolveChatConfig } from '../../platform/config/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { activeHosts, conversationsOfHosts, type HostReadiness } from '../host-scope.ts';
 import type { InvocationQueueService } from '../invocation-queue/index.ts';

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { CHAT_LANGUAGES, CHAT_LANGUAGE_LABELS } from './chat-language.ts';
+import { CHAT_LANGUAGE_LABELS, CHAT_LANGUAGES } from './chat-language.ts';
 
 test('the Admin language list has the 11 supported codes with self-names', () => {
   expect(CHAT_LANGUAGES).toEqual(['ar', 'en-US', 'de', 'fr', 'es', 'ru', 'ko', 'ja', 'zh-CN', 'zh-HK', 'zh-TW']);

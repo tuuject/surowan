@@ -1,6 +1,6 @@
-import type { Stats } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { lstat, link, mkdir, open, readFile, rename, unlink } from 'node:fs/promises';
+import type { Stats } from 'node:fs';
+import { link, lstat, mkdir, open, readFile, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { CliError } from './errors.ts';
 

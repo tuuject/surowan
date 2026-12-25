@@ -15,20 +15,20 @@ import type { Bot } from 'grammy';
 import { vi } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { TelegramReadiness } from '../../src/adapters/local-monolith/telegram/connection-support.ts';
 import {
-  TelegramConnectionManager,
   type TelegramConnectionHooks,
+  TelegramConnectionManager,
   type TelegramConnectionManagerOptions,
 } from '../../src/adapters/local-monolith/telegram/index.ts';
-import { TelegramReadiness } from '../../src/adapters/local-monolith/telegram/connection-support.ts';
 import type { TelegramIdentity } from '../../src/adapters/local-monolith/telegram/instance.ts';
 import { TelegramInstanceHolder } from '../../src/adapters/local-monolith/telegram/instance.ts';
+import type { StickerService } from '../../src/capabilities/stickers/index.ts';
+import type { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { ImConnectionRegistry, type ImConnectionState } from '../../src/platform/im-connection.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
-import { SecretStore } from '../../src/platform/secrets.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
-import type { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
-import type { StickerService } from '../../src/capabilities/stickers/index.ts';
+import { SecretStore } from '../../src/platform/secrets.ts';
 import {
   buckets,
   chats,

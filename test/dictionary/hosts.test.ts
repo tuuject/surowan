@@ -5,8 +5,8 @@
  */
 import { eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
-import { createDictionaryTools, type DictionaryDraft } from '../../src/plugins/dictionary/tools.ts';
 import { DictionaryStore } from '../../src/plugins/dictionary/store.ts';
+import { createDictionaryTools, type DictionaryDraft } from '../../src/plugins/dictionary/tools.ts';
 import { dictionaryEntries, toolCalls } from '../../src/store/schema/index.ts';
 import { fixture } from './fixtures.ts';
 

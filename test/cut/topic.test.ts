@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, test } from 'vitest';
 import {
   ALICE,
-  FIRST_CHAT,
   cleanupCutTopicDirectories,
   commandUpdate,
+  FIRST_CHAT,
   groupUpdate,
   invocationHistory,
   setup,

@@ -1,20 +1,20 @@
-import { expect, test } from 'vitest';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
+import { expect, test } from 'vitest';
 import {
-  CHAT_ID,
   AGENT_MODEL,
-  logEvents,
-  textUpdate,
-  customProvider,
   builtinProvider,
-  model,
+  CHAT_ID,
   CountingSecrets,
+  customProvider,
   fauxAgent,
-  setup,
-  transcript,
+  logEvents,
+  model,
   runDirect,
+  setup,
+  textUpdate,
+  transcript,
 } from './reload-fixtures.ts';
 
 test('a connection change re-resolves exactly one provider secret', async () => {

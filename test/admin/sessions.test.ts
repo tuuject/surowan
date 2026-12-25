@@ -7,9 +7,9 @@ import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { attachBucketToInvocation } from '../../src/orchestration/invocation-queue/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import { createAdminAccount } from '../fixtures/admin-account.ts';
 import { sleep } from '../helpers.ts';
 import { fixture, PASSWORD, post, readJson, request, sessionCookie, textUpdate } from './fixtures.ts';
-import { createAdminAccount } from '../fixtures/admin-account.ts';
 
 test('admin can cancel all ongoing sessions', async () => {
   const { store, server, configStore } = await fixture();

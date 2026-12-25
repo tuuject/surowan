@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, test } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AssistantMessage } from '@earendil-works/pi-ai';
+import { afterEach, describe, expect, test } from 'vitest';
 import { loadConfig } from '../src/adapters/local-monolith/config/index.ts';
 import { keychainPath } from '../src/platform/keychain.ts';
 import { buildModelRegistry } from '../src/platform/providers.ts';

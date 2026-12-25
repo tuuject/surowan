@@ -18,9 +18,9 @@ import type {
   DictionaryScope,
 } from '@/lib/api/dictionary.ts';
 import { mergeDictionaryEntries, previewDictionaryMerge } from '@/lib/api/dictionary.ts';
+import { dictionaryErrorMessage } from '@/lib/dictionary.ts';
 import type { ChatRef } from '@/lib/host.ts';
 import { hostPrefix } from '@/lib/host.ts';
-import { dictionaryErrorMessage } from '@/lib/dictionary.ts';
 import { toast } from '@/lib/toast.ts';
 
 type MergeStep =

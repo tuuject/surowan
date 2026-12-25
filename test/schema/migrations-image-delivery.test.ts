@@ -1,8 +1,9 @@
-import { afterAll, expect, test } from 'vitest';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { afterAll, expect, test } from 'vitest';
 
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { imageDeliveryState } from '../../src/store/image-delivery.ts';
+import * as schema from '../../src/store/schema/index.ts';
 import {
   buckets,
   chats,
@@ -12,7 +13,6 @@ import {
   invocations,
   toolCalls,
 } from '../../src/store/schema/index.ts';
-import * as schema from '../../src/store/schema/index.ts';
 import { cleanupSchemaDirectories, openStore, rollbackHostSendsRename } from './fixtures.ts';
 
 afterAll(cleanupSchemaDirectories);

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, test } from 'vitest';
 import { writeFile } from 'node:fs/promises';
+import { afterEach, describe, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { testConfigJsonc, writeTestConfig } from '../helpers.ts';
 import { cleanupFixtureDirectories, fixture } from './fixtures.ts';

@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from 'vitest';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
 
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { type FixtureConfig, testConfigJsonc, writeTestConfig } from '../helpers.ts';

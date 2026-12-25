@@ -1,17 +1,17 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
 import type { Update } from 'grammy/types';
-import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import { afterAll, describe, expect, test } from 'vitest';
 import type { InvocationOutcome } from '../../src/orchestration/scheduler/index.ts';
-import { sleep } from '../helpers.ts';
+import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import {
   cleanupFixtureDirectories,
+  type Fixture,
   fauxAgent,
   fixture,
-  type Fixture,
   update,
   withoutIdleWait,
 } from '../context/hot-inject-fixtures.ts';
+import { sleep } from '../helpers.ts';
 
 afterAll(cleanupFixtureDirectories);
 

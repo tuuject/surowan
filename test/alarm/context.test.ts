@@ -1,12 +1,12 @@
-import { afterEach, describe, expect, test } from 'vitest';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fauxProvider } from '@earendil-works/pi-ai';
-import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
-import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { afterEach, describe, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import {
   fauxRegistry,
   renderInvocationContext,
@@ -14,8 +14,8 @@ import {
   testConfigStore,
   writeTestConfig,
 } from '../helpers.ts';
-import { alarmTools, getAlarmTask, insertAlarmTask } from './fixtures.ts';
 import { cleanupAlarmFixtures, directories, futureIso, stores, toolCallAudits, update } from './context-fixtures.ts';
+import { alarmTools, getAlarmTask, insertAlarmTask } from './fixtures.ts';
 
 afterEach(cleanupAlarmFixtures);
 

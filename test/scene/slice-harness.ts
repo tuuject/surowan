@@ -1,8 +1,8 @@
 import { expect } from 'vitest';
 import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { SceneSliceError } from '../../src/context/scene/rows.ts';
 import { buildSceneContext, type SceneContext, type SceneContextOptions } from '../../src/context/scene/index.ts';
-import { INVOCATION, SEND, type Fixture } from './slice-fixtures.ts';
+import { SceneSliceError } from '../../src/context/scene/rows.ts';
+import { type Fixture, INVOCATION, SEND } from './slice-fixtures.ts';
 
 export interface SliceOptions {
   readonly beforeSendId?: bigint;

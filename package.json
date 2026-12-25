@@ -33,8 +33,7 @@
     "postinstall": "node scripts/git-hooks.ts --postinstall && node scripts/skills-postinstall.ts",
     "skills:sync": "skills add ./skills -y -a universal claude-code && skills sync -y --agent claude-code --include .",
     "hooks:install": "node scripts/git-hooks.ts",
-    "lint": "biome lint . && biome format .",
-    "lint:fix": "biome lint --write --unsafe . && biome format --write ."
+    "lint": "biome check --write ."
   },
   "dependencies": {
     "@discordjs/rest": "^2.6.3",

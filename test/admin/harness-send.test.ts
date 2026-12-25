@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from 'vitest';
-
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import type { HarnessSettings } from '../../apps/admin-next/src/lib/api/config.ts';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { harnessFixture as fixture } from './harness-fixtures.ts';
 
 // Harness writes of the send-behaviour group: the empty-text strategy and its

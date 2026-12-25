@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { resetModelsDevCatalogCache, loadModelsDevCatalog } from '../../src/platform/models-dev.ts';
+import { loadModelsDevCatalog, resetModelsDevCatalogCache } from '../../src/platform/models-dev.ts';
 import { assertBaseUrl, fetchProviderModels, planModelsEndpoint } from '../../src/platform/provider-models.ts';
 import { startFixtureServer, stopFixtureServer } from '../helpers.ts';
 

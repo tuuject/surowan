@@ -1,5 +1,5 @@
-import { fauxAssistantMessage } from '@earendil-works/pi-ai';
 import { join } from 'node:path';
+import { fauxAssistantMessage } from '@earendil-works/pi-ai';
 import { expect, test } from 'vitest';
 import { createApiKey } from '../../src/ingress/admin/api-keys.ts';
 import { extractDirectory, extractRequest, fixture, useExtractFixtures } from './asset-extract-fixtures.ts';

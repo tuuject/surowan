@@ -3,26 +3,26 @@ import type { RawConfig } from '../../platform/config/index.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { type HostKind, unreachableHostKind } from '../../platform/im-host/identity.ts';
 import type { CompletionContext, VisibleSender } from '../../platform/invocation-context.ts';
-import { imageDeliveryState } from '../../store/image-delivery.ts';
 import { escapeXml } from '../../platform/spoilers.ts';
+import { imageDeliveryState } from '../../store/image-delivery.ts';
 import { LongTaskService } from '../../store/long-tasks/index.ts';
 import type { Orm } from '../../store/store.ts';
+import type { ContextInjector } from '../injector.ts';
+import { renderMemoInjection } from '../memo-pad/injection.ts';
+import type { MemoPadStore } from '../memo-pad/store.ts';
+import type { ContextRefStore } from '../refs.ts';
 import { ADMIN_SCHEDULED_TASK_STATE, adminScheduledTask } from './admin-task.ts';
-import { loadSenderIdentities } from './senders.ts';
-import { resumeRuntimeState } from './resume.ts';
 import { formatRoomSnapshot, formatSnapshot, renderCurrentTime } from './format.ts';
+import type { ContextInjectionContribution, Injection, InjectionInput } from './index.ts';
+import { resumeRuntimeState } from './resume.ts';
 import {
   imageReceiptValidator,
-  prepareSnapshot,
   type PreparedSnapshot,
+  prepareSnapshot,
   quotesUnnumberedReplies,
   usernamePatternFor,
 } from './schema.ts';
-import type { ContextInjectionContribution, Injection, InjectionInput } from './index.ts';
-import type { ContextInjector } from '../injector.ts';
-import type { ContextRefStore } from '../refs.ts';
-import type { MemoPadStore } from '../memo-pad/store.ts';
-import { renderMemoInjection } from '../memo-pad/injection.ts';
+import { loadSenderIdentities } from './senders.ts';
 
 interface InvocationMessageRow {
   readonly section: 'history' | 'new';

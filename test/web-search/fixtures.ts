@@ -1,5 +1,6 @@
 import type { RawConfig, SecretRef } from '../../src/platform/config/index.ts';
 import type { SecretStore } from '../../src/platform/secrets.ts';
+import type { SearchProviderSpec } from '../../src/plugins/web-search/extension.ts';
 import { brave } from '../../src/plugins/web-search/providers/brave.ts';
 import { deepseek } from '../../src/plugins/web-search/providers/deepseek.ts';
 import { exa } from '../../src/plugins/web-search/providers/exa.ts';
@@ -7,7 +8,6 @@ import { firecrawl } from '../../src/plugins/web-search/providers/firecrawl.ts';
 import { searxng } from '../../src/plugins/web-search/providers/searxng.ts';
 import { tavily } from '../../src/plugins/web-search/providers/tavily.ts';
 import { youcom } from '../../src/plugins/web-search/providers/youcom.ts';
-import type { SearchProviderSpec } from '../../src/plugins/web-search/extension.ts';
 import { createWebSearchTool, type WebSearchToolOptions } from '../../src/plugins/web-search/web-search.ts';
 import type { ToolAudit } from '../../src/store/tool-audit.ts';
 

@@ -5,17 +5,18 @@
  * the hot-reload cases also read the running `ParticipationRegistry`, the Chat
  * list view and the proactive direct-trigger path.
  */
-import { describe, expect, test, vi } from 'vitest';
+
 import type { Update } from 'grammy/types';
-import { ParticipationRegistry } from '../../src/store/participation.ts';
-import { compileParticipation } from '../../src/platform/participation.ts';
+import { describe, expect, test, vi } from 'vitest';
+import type { ChatWriteResponse } from '../../apps/admin-next/src/lib/api/chats.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { bucketDirectTriggerKind } from '../../src/orchestration/direct-trigger.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
-import { DISCORD_SECTION, fileDiscord, put, started } from './discord-fixtures.ts';
+import { compileParticipation } from '../../src/platform/participation.ts';
+import { ParticipationRegistry } from '../../src/store/participation.ts';
 import { fixture } from './chats-fixtures.ts';
+import { DISCORD_SECTION, fileDiscord, put, started } from './discord-fixtures.ts';
 import { readJson } from './fixtures.ts';
-import type { ChatWriteResponse } from '../../apps/admin-next/src/lib/api/chats.ts';
 
 describe('global trigger keywords', () => {
   test('GET views report saved and active keywords and PUT /telegram/trigger-keywords applies hot', async () => {

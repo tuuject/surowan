@@ -12,17 +12,17 @@ import { join } from 'node:path';
 import { fauxProvider } from '@earendil-works/pi-ai';
 import { and, eq } from 'drizzle-orm';
 import { afterEach } from 'vitest';
-import { createApiKey } from '../../src/ingress/admin/api-keys.ts';
-import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { createApiKey } from '../../src/ingress/admin/api-keys.ts';
+import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { invocationMessages, media } from '../../src/store/schema/index.ts';
+import { createAdminAccount } from '../fixtures/admin-account.ts';
 import { seedAdminFixture } from '../fixtures/admin-seed.ts';
 import { afterThisTest, fauxRegistry, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
-import { createAdminAccount } from '../fixtures/admin-account.ts';
 
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(async () => {

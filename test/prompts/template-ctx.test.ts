@@ -8,17 +8,17 @@ import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { ContextBuilder } from '../../src/context/builder/index.ts';
 import { ContextRefStore } from '../../src/context/refs.ts';
 import { renderDoctorAgentPrompt } from '../../src/doctor/index.ts';
-import { composeMouthpiecePrompt } from '../../src/platform/mouthpiece.ts';
 import type { RawConfig } from '../../src/platform/config/index.ts';
-import { ImConnectionRegistry } from '../../src/platform/im-connection.ts';
 import { configuredPromptTemplateUnknownVariables } from '../../src/platform/config/prompt-template-warnings.ts';
+import { ImConnectionRegistry } from '../../src/platform/im-connection.ts';
+import { composeMouthpiecePrompt } from '../../src/platform/mouthpiece.ts';
 import { standingWarnings } from '../../src/platform/warning-catalog.ts';
 import { chats } from '../../src/store/schema/index.ts';
-import { seedPlaygroundRoom } from '../fixtures/playground-room.ts';
 import { closeConnectionFixtures, openChain } from '../discord/chain-fixtures.ts';
 import { chainWithInvocation } from '../discord/send-fixtures.ts';
-import { fixture as replayFixture, stablePrompt } from '../replay/fixtures.ts';
+import { seedPlaygroundRoom } from '../fixtures/playground-room.ts';
 import { testConfigJsonc, writeTestConfig } from '../helpers.ts';
+import { fixture as replayFixture, stablePrompt } from '../replay/fixtures.ts';
 
 afterEach(closeConnectionFixtures);
 

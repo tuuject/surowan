@@ -22,8 +22,8 @@ import type {
   AgentRuntimeOptions,
   CapabilityToolFactory,
   DirectImageLoader,
-  RuntimeServices,
   McpSkillSourceFactory,
+  RuntimeServices,
   ToolFactory,
 } from './types.ts';
 

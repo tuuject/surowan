@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'vitest';
 import type { AgentMessage } from '@earendil-works/pi-agent-core';
+import { describe, expect, test } from 'vitest';
 import { decodeContextMessage, encodeContextMessage, estimateMessageTokens } from '../../src/context/codec.ts';
 import { assistantText } from './store-fixtures.ts';
 

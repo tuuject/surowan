@@ -9,7 +9,7 @@
  * listener that counts the connections made to it, so the proof is the number of
  * sockets the real SDK actually opened.
  */
-import { createServer, type Server as TcpServer, type Socket } from 'node:net';
+import { createServer, type Socket, type Server as TcpServer } from 'node:net';
 import { Hono } from 'hono';
 import { afterEach, expect, test } from 'vitest';
 import { createDiscordLink } from '../../src/adapters/local-monolith/discord/transport.ts';

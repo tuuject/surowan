@@ -1,18 +1,18 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
+import { afterAll, describe, expect, test } from 'vitest';
 import { buildSceneContext } from '../../src/context/scene/index.ts';
 import { attachBucketToInvocation } from '../../src/orchestration/invocation-queue/index.ts';
 import { messages } from '../../src/store/schema/index.ts';
 import {
-  BOB,
-  DEFAULT_OPTIONS,
-  GROUP_CHAT,
   at,
+  BOB,
   chatConfigOf,
   chatRowId,
   cleanupDirectories,
   conversationIdOf,
+  DEFAULT_OPTIONS,
   flush,
+  GROUP_CHAT,
   groupUpdate,
   insertRawMessage,
   invocationMessagesJson,

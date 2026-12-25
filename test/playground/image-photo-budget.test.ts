@@ -11,8 +11,7 @@
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { describe, expect, test } from 'vitest';
-import { media } from '../../src/store/schema/index.ts';
-import { hostSends } from '../../src/store/schema/index.ts';
+import { hostSends, media } from '../../src/store/schema/index.ts';
 import { FIT_TEST_TIMEOUT_MS, noisePng, solidPng } from '../fixtures/big-images.ts';
 import {
   enableRoomImage,

@@ -1,18 +1,18 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { afterAll, describe, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import type { ExecutableCapability } from '../../src/capabilities/execute-tool.ts';
+import type { ContextInjector } from '../../src/context/injector.ts';
 import {
-  PLAYGROUND_PROFILE,
-  TELEGRAM_PROFILE,
   hostExecutionProfile,
   hostsWhere,
+  PLAYGROUND_PROFILE,
   policyScopeChatId,
+  TELEGRAM_PROFILE,
 } from '../../src/platform/host-profile.ts';
-import type { ContextInjector } from '../../src/context/injector.ts';
 import type { HostKind } from '../../src/platform/im-host/identity.ts';
 import type { InvocationContext } from '../../src/platform/invocation-context.ts';
 import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';

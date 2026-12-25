@@ -8,8 +8,9 @@
  * This is not a test file: it is imported by the `media*.test.ts` suites, and
  * registers their shared temp-directory cleanup.
  */
-import { afterAll } from 'vitest';
+
 import { rm } from 'node:fs/promises';
+import { afterAll } from 'vitest';
 
 /** Temp directories created by the media suites; cleaned once per test file. */
 export const directories: string[] = [];

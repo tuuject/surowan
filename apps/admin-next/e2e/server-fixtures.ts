@@ -36,9 +36,9 @@ import { seedAdminToolImages } from '../../../test/fixtures/admin-tool-images.ts
 import { fauxRegistry } from '../../../test/helpers.ts';
 import { requestedDocsSeed } from './docs-locale.ts';
 import { localizeAdminSeed, normalizeDocsInstance } from './docs-locale-normalize.ts';
-import { seedDocsChat, seedDocsRuns } from './server-docs.ts';
 import { seedRecentCosts } from './server-costs.ts';
 import { discordFixtureRequested, seedDiscordRows } from './server-discord.ts';
+import { seedDocsChat, seedDocsRuns } from './server-docs.ts';
 import {
   nudgeRoomScheduler,
   setPlaygroundModel,

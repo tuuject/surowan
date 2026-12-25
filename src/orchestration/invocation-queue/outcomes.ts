@@ -1,6 +1,7 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { hostsWhere } from '../../platform/host-profile.ts';
 import { parseHostKind } from '../../platform/im-host/identity.ts';
+import { hostKindsSql } from '../../store/host-scope.ts';
 import {
   buckets,
   chats,
@@ -9,7 +10,6 @@ import {
   invocations,
   taskReceipts,
 } from '../../store/schema/index.ts';
-import { hostKindsSql } from '../../store/host-scope.ts';
 import { asRunResult } from '../../store/store.ts';
 import {
   enqueueBucketInvocation,

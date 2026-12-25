@@ -9,7 +9,7 @@ import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { SPOILER_TAG_CLOSE, SPOILER_TAG_OPEN } from '../../src/platform/spoilers.ts';
 import { richMessageMarkdown } from '../../src/platform/telegram-markdown/index.ts';
-import { renderInvocationContext, testConfigStore, writeTestConfig, type TestInvocationContext } from '../helpers.ts';
+import { renderInvocationContext, type TestInvocationContext, testConfigStore, writeTestConfig } from '../helpers.ts';
 import { entity, RICH_MEDIA } from './markdown-fixtures.ts';
 
 const OPEN = SPOILER_TAG_OPEN;

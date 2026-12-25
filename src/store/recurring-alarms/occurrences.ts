@@ -1,4 +1,4 @@
-import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, type SQL, sql } from 'drizzle-orm';
 import type { RawConfig } from '../../platform/config/index.ts';
 import { HOST_KINDS, type HostKind } from '../../platform/im-host/identity.ts';
 import {

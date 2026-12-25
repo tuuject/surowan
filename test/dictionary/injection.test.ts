@@ -4,15 +4,15 @@ import type { Update } from 'grammy/types';
 import { expect, test } from 'vitest';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import dictionaryPlugin from '../../src/plugins/dictionary/index.ts';
 import {
   collectInjectedDictionary,
   createDictionaryInjector,
   renderDictionaryInjection,
 } from '../../src/plugins/dictionary/injection.ts';
-import dictionaryPlugin from '../../src/plugins/dictionary/index.ts';
 import { DictionaryStore } from '../../src/plugins/dictionary/store.ts';
-import { fixture } from './fixtures.ts';
 import { renderInvocationContext } from '../helpers.ts';
+import { fixture } from './fixtures.ts';
 
 test('injection renders untrusted entries with id+revision tags and trims to budget', async () => {
   const { store } = await fixture();

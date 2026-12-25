@@ -5,19 +5,19 @@
  * delivers.
  */
 
-import { ToolError } from '../../platform/tool-error.ts';
 import type { Static } from 'typebox';
-import { sameConversation, toConversationId, type ImConversationRef } from '../../platform/im-host/identity.ts';
-import type { ImDeliveryTarget } from '../../platform/im-host/policy.ts';
 import type { ImMentionRequest, ImOutgoingPart } from '../../platform/im-host/delivery.ts';
+import { type ImConversationRef, sameConversation, toConversationId } from '../../platform/im-host/identity.ts';
+import type { ImDeliveryTarget } from '../../platform/im-host/policy.ts';
 import type { InvocationContext } from '../../platform/invocation-context.ts';
+import { ToolError } from '../../platform/tool-error.ts';
 import { imageDeliveryState } from '../../store/image-delivery.ts';
-import type { SendInputSchema, SendToolInput } from './index.ts';
 import { claimSend, rejectDuplicateReply } from './claim.ts';
 import { type FileSendSource, namedByType, resolveFileSource } from './files.ts';
 import { isDuplicateSend, repeatsLastSend, stopReason, wasRejectedByReplyPolicy } from './guards.ts';
-import type { GeneratedPicture, GeneratedPictureRef } from './picture-types.ts';
+import type { SendInputSchema, SendToolInput } from './index.ts';
 import { fitControl, type PictureCompression, planPictures, releasePictures } from './photos.ts';
+import type { GeneratedPicture, GeneratedPictureRef } from './picture-types.ts';
 import { recordRejectedSend, recordReplayedSend } from './record.ts';
 import {
   completionMention,
@@ -28,12 +28,12 @@ import {
   resolveOutgoingPart,
   SEND_BARRIER_TEXT,
   SEND_BYPASS_TEXT,
-  sendDuplicateText,
-  sendRepeatText,
-  sendPlatform,
-  sentDetails,
   type SendDetails,
   type SendToolEnvironment,
+  sendDuplicateText,
+  sendPlatform,
+  sendRepeatText,
+  sentDetails,
 } from './support.ts';
 
 /** Everything one claimed send needs to reach the host and be recorded. */

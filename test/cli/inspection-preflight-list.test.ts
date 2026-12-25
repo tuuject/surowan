@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_MODEL_LENGTH, MAX_SEARCH_LENGTH } from '../../packages/cli/src/args/spec.ts';
 import { jsonResponse, onlyRequest, requestPath, requestQuery, runCli, startServer } from './harness.ts';
-import { ENV, PREFLIGHT, LIST_ITEM } from './inspection-fixtures.ts';
+import { ENV, LIST_ITEM, PREFLIGHT } from './inspection-fixtures.ts';
 
 describe('surowan-utils inspection commands', () => {
   it('invocation preflight forwards --before-send as before_send_id without posting', async () => {

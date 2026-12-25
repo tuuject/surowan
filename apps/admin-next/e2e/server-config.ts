@@ -13,7 +13,6 @@ import type { AdminConfig } from '../../../src/ingress/admin/options.ts';
 import { loadModelsDevCatalog } from '../../../src/platform/models-dev.ts';
 import { TEST_KEYCHAIN, testConfigJsonc, writeTestConfig, writeTestKeychain } from '../../../test/helpers.ts';
 import { DOCS_KEYCHAIN, DOCS_MODELS, DOCS_PROVIDERS, requestedDocsSeed } from './docs-locale.ts';
-import { addDiscordSection, DISCORD_KEYCHAIN_ENTRY, DISCORD_TOKEN, discordFixtureRequested } from './server-discord.ts';
 import {
   E2E_BUILTIN_ALIAS,
   E2E_BUILTIN_PROVIDER,
@@ -23,6 +22,7 @@ import {
   E2E_RELAY_ALIAS,
   E2E_SECRETS,
 } from './models-fixture.ts';
+import { addDiscordSection, DISCORD_KEYCHAIN_ENTRY, DISCORD_TOKEN, discordFixtureRequested } from './server-discord.ts';
 
 export interface PreparedConfig {
   readonly loaded: LoadedConfig;

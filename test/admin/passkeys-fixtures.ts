@@ -4,11 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isoCBOR } from '@simplewebauthn/server/helpers';
 import { afterEach, expect, vi } from 'vitest';
-import { AdminAuth } from '../../src/ingress/admin/auth.ts';
-import { AdminServer } from '../../src/ingress/admin/index.ts';
-
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { AdminAuth } from '../../src/ingress/admin/auth.ts';
+import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 export const origin = 'https://example.com';

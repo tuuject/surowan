@@ -6,8 +6,8 @@
  */
 import { strict as assert } from 'node:assert';
 import { expect } from '@playwright/test';
-import { DOCS_IDS } from '../e2e/server-docs-ids.ts';
 import { DISCORD_GENERAL } from '../e2e/server-discord.ts';
+import { DOCS_IDS } from '../e2e/server-docs-ids.ts';
 import { skip } from './ui-capture-skip.mjs';
 
 /** The docs seed's group Chat (`E2E_SEED_LOCALE` adds it to the allowlist and the store). */

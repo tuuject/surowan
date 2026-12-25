@@ -1,16 +1,15 @@
 import type { Models } from '@earendil-works/pi-ai';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
+import type { SecretStore } from '../../platform/secrets.ts';
 import {
   parseToolModelJson,
   requireToolModel,
-  toolModelReasoningOption,
   type ToolModelSelection,
+  toolModelReasoningOption,
 } from '../../platform/tool-model.ts';
-import type { SecretStore } from '../../platform/secrets.ts';
-import type { Orm } from '../../store/store.ts';
 import { openAuxiliaryModelCall } from '../../store/model-calls.ts';
-import type { DictionaryEntryRecord } from './tools.ts';
+import type { Orm } from '../../store/store.ts';
 import {
   DICTIONARY_ALIAS_MAX_LENGTH,
   DICTIONARY_DEFINITION_MAX_LENGTH,
@@ -19,6 +18,7 @@ import {
   DictionaryError,
   normalizeAliases,
 } from './match.ts';
+import type { DictionaryEntryRecord } from './tools.ts';
 
 /**
  * The dictionary-merge suggestion, built on the system-wide auxiliary ("tool")

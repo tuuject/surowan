@@ -1,10 +1,10 @@
 import { eq, sql } from 'drizzle-orm';
+import { hostsWhere } from '../../../platform/host-profile.ts';
+import { chatIdentityFields } from '../../../store/admin-query/hosts.ts';
+import { hostKindsSql } from '../../../store/host-scope.ts';
 import { dailyUsage, mediaAnalyses, messages } from '../../../store/schema/index.ts';
 import { storedSleepUntil } from '../../../store/sleep.ts';
 import type { Orm } from '../../../store/store.ts';
-import { hostsWhere } from '../../../platform/host-profile.ts';
-import { hostKindsSql } from '../../../store/host-scope.ts';
-import { chatIdentityFields } from '../../../store/admin-query/hosts.ts';
 
 interface PausedChatRow {
   readonly host_kind: string;

@@ -12,7 +12,7 @@ import { errorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/format';
 import { costSummaryQuery } from '@/lib/queries';
 import { ModelBreakdown, RoleBreakdown } from './breakdown';
-import { bucketLabels, browserTimeZone, distinctModels, formatPercent, formatUsd, summarySpan } from './format';
+import { browserTimeZone, bucketLabels, distinctModels, formatPercent, formatUsd, summarySpan } from './format';
 import { SpendChart } from './spend-chart';
 
 const CHART_HEIGHT = 260;

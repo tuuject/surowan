@@ -1,21 +1,21 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { FixtureConfig } from '../helpers.ts';
 import {
-  GROUP_A,
-  GROUP_B,
-  START,
-  WINDOW_MS,
   attempt,
   bypassedEvents,
   commandUpdate,
   enabled,
+  GROUP_A,
+  GROUP_B,
   groupMessage,
+  type LooseFields,
   mentionFields,
   replyFields,
   resetHarness,
+  START,
   setup,
   state,
-  type LooseFields,
+  WINDOW_MS,
 } from './reply-harness.ts';
 
 afterEach(async () => {

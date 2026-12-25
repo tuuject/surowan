@@ -16,10 +16,10 @@ import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.
 import { createDiscordHost } from '../../src/adapters/local-monolith/discord/host.ts';
 import { createDiscordEventHandler } from '../../src/adapters/local-monolith/discord/updates.ts';
 import { resolveConversation } from '../../src/adapters/local-monolith/runtime/support.ts';
+import { capability } from '../../src/capabilities/execute-tool.ts';
 import { DiscordIngestion } from '../../src/ingress/discord-ingestion/index.ts';
 import type { AgentRuntimeOptions } from '../../src/orchestration/agent-runtime/types.ts';
 import { BotCommandService } from '../../src/orchestration/bot-commands/index.ts';
-import { capability } from '../../src/capabilities/execute-tool.ts';
 import { type CoreRuntimeOptions, createCoreRuntime } from '../../src/orchestration/runtime.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
@@ -33,6 +33,8 @@ import {
 } from '../../src/store/schema/index.ts';
 import { type DiscordOnlyFixtureConfig, TEST_DISCORD_CHANNEL_ID } from '../fixtures/discord-config.ts';
 import { fauxRegistry } from '../helpers.ts';
+import { chainMedia } from './chain-media.ts';
+import type { Chain } from './chain-types.ts';
 import {
   BOT_USER_ID,
   closeConnectionFixtures,
@@ -40,8 +42,6 @@ import {
   openConnectionFixture,
   waitUntil,
 } from './connection-fixtures.ts';
-import { chainMedia } from './chain-media.ts';
-import type { Chain } from './chain-types.ts';
 import { FakeDiscordRest } from './rest-fakes.ts';
 
 export { closeConnectionFixtures };

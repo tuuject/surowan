@@ -3,27 +3,27 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Update } from 'grammy/types';
 import { afterAll, expect } from 'vitest';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
 import { createSendTool } from '../../src/capabilities/send/index.ts';
+import type { SendToolEnvironment } from '../../src/capabilities/send/support.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
-import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
 import type { RawConfig } from '../../src/platform/config/index.ts';
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { pictureRef } from '../fixtures/generated-pictures.ts';
 import {
   invocationCapabilities,
   renderInvocationContext,
+  type TestContextOptions,
+  type TestInvocationContext,
   testConfigJsonc,
   testConfigStore,
   testSendToolEnv,
-  type TestContextOptions,
-  type TestInvocationContext,
   trackTempDirectory,
   writeTestConfig,
 } from '../helpers.ts';
-import type { SendToolEnvironment } from '../../src/capabilities/send/support.ts';
-import { pictureRef } from '../fixtures/generated-pictures.ts';
 
 /**
  * Shared fixtures, store helpers and the regression contract for the reply

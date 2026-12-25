@@ -6,8 +6,8 @@
  */
 
 import {
-  type ImConnectionRegistry,
   ImConnectionReadiness,
+  type ImConnectionRegistry,
   type ImConnectionState,
   sameConnectionState,
 } from '../../../platform/im-connection.ts';

@@ -19,10 +19,10 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import sharp from 'sharp';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { createImageService } from '../../src/image/service.ts';
-import type { RawConfig } from '../../src/platform/config/index.ts';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { backupDatabase, SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { createImageService } from '../../src/image/service.ts';
+import type { RawConfig } from '../../src/platform/config/index.ts';
 import { writeTestConfig } from '../helpers.ts';
 
 // ---------------------------------------------------------------------------

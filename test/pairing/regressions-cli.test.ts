@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import { credentialsPath } from '../../packages/cli/src/credentials.ts';
 import { clientKeyPath, ensureClientIdentity, readClientIdentity } from '../../packages/cli/src/identity.ts';
 import { runCli } from '../../packages/cli/src/run.ts';
+import { createAdminAccount } from '../fixtures/admin-account.ts';
 import {
   countRows,
   installPairingHooks,
@@ -16,7 +17,6 @@ import {
   runClientCli,
   runServerCli,
 } from './fixtures.ts';
-import { createAdminAccount } from '../fixtures/admin-account.ts';
 
 installPairingHooks();
 

@@ -3,21 +3,21 @@ import { resolveChatConfig } from '../../platform/config/index.ts';
 import { type HostKind, isHostKind } from '../../platform/im-host/identity.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { isChatPaused } from '../../store/store.ts';
-import { candidateChats, isChatBusy, type GroupMemoryChatRow } from './chats.ts';
+import { candidateChats, type GroupMemoryChatRow, isChatBusy } from './chats.ts';
 import { chatLocalDay, localDayWindow, previousDay } from './day.ts';
-import {
-  lastMessageIdBefore,
-  loadPendingMessages,
-  newestPendingMessage,
-  renderGroupTranscript,
-  type GroupMemoryMessageRow,
-} from './messages.ts';
-import type { GroupMemoryStore } from './store.ts';
 import {
   GROUP_MEMORY_BATCH_MAX_CHARACTERS,
   GROUP_MEMORY_DEFAULT_IDLE_MINUTES,
   type GroupMemoryLaneKind,
 } from './index.ts';
+import {
+  type GroupMemoryMessageRow,
+  lastMessageIdBefore,
+  loadPendingMessages,
+  newestPendingMessage,
+  renderGroupTranscript,
+} from './messages.ts';
+import type { GroupMemoryStore } from './store.ts';
 
 export interface LaneCandidate {
   readonly chat: GroupMemoryChatRow;

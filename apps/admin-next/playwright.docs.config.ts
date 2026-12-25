@@ -1,8 +1,8 @@
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
-import { DOCS_LOCALES } from './e2e/docs-locale.ts';
 import { DOCS_DEVICE_SCALE_FACTOR, DOCS_VIEWPORT } from './docs-screenshots/run-settings.ts';
+import { DOCS_LOCALES } from './e2e/docs-locale.ts';
 
 /**
  * The documentation screenshot suite. Separate from `playwright.config.ts` on

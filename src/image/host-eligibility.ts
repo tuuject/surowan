@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { HostReadiness } from '../orchestration/host-scope.ts';
-import { isHostKind, type HostKind } from '../platform/im-host/identity.ts';
+import { type HostKind, isHostKind } from '../platform/im-host/identity.ts';
 import { chats, conversations } from '../store/schema/index.ts';
 import type { BusinessStore } from '../store/store.ts';
 

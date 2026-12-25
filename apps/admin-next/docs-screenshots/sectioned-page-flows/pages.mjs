@@ -6,6 +6,7 @@ import {
   activeTitle,
   barBox,
   barText,
+  clippedText,
   expect,
   navButtons,
   navTitles,
@@ -15,7 +16,6 @@ import {
   saveAndWait,
   still,
   text,
-  clippedText,
 } from './kit.mjs';
 
 const { common, models, search } = text;

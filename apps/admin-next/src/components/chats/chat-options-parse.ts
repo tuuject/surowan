@@ -14,8 +14,6 @@ import type { ThinkingLevel } from '../../lib/api/models.ts';
 import type { ChatHost } from '../../lib/host.ts';
 import { keywordsWithPending } from '../../lib/trigger-keywords.ts';
 import { DECISION_GATE_BEHAVIOR_FIELDS, parseField } from '../decision-gate/fields.ts';
-import { type BindingDraft, type BindingMode, bindingWriteBody } from './mcp-binding-draft.ts';
-import { buildParticipationPatch, type ParticipationPatch } from './participation-patch.ts';
 import {
   type BasicDraft,
   type ChatOptionsEdits,
@@ -23,22 +21,24 @@ import {
   type ChatOptionsSource,
   type ChatPatch,
   type DecisionGateDraft,
-  type GroupMemoryDraft,
-  type ProactiveDraft,
   freshBasicDraft,
   freshDecisionGateDraft,
   freshGroupMemoryDraft,
   freshMcpDraft,
   freshParticipationDraft,
   freshProactiveDraft,
+  type GroupMemoryDraft,
   modelKey,
   onlySwitch,
-  probabilityOf,
+  type ProactiveDraft,
   proactiveSettings,
+  probabilityOf,
   validId,
   windowFromDraft,
   windowsFromDrafts,
 } from './chat-options-draft.ts';
+import { type BindingDraft, type BindingMode, bindingWriteBody } from './mcp-binding-draft.ts';
+import { buildParticipationPatch, type ParticipationPatch } from './participation-patch.ts';
 
 export type ChatOptionsErrorKey =
   | 'invalidTopicIds'

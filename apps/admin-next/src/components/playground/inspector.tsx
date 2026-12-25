@@ -14,8 +14,8 @@ import { ApiError } from '@/lib/api/core.ts';
 import type { PlaygroundInvocation, PlaygroundReleaseDetail, PlaygroundSend } from '@/lib/api/playground.ts';
 import { errorMessage } from '@/lib/errors';
 import { stateLabel } from '@/lib/format';
-import { formatClock } from './shared.tsx';
 import { RunDetails } from './run-details.tsx';
+import { formatClock } from './shared.tsx';
 
 interface InspectorProps {
   readonly roomId: string;

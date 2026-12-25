@@ -2,11 +2,11 @@
  * Admin audit routes: tool sessions, messages and the sticker cache.
  */
 import { expect, test } from 'vitest';
-import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { enterSleep } from '../../src/store/sleep.ts';
-import { fixture, PASSWORD, post, readJson, request, sessionCookie, textUpdate } from './fixtures.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { fixture, PASSWORD, post, readJson, request, sessionCookie, textUpdate } from './fixtures.ts';
 
 test('audit routes expose tool sessions, messages and sticker cache', async () => {
   const { store, server, configStore } = await fixture();

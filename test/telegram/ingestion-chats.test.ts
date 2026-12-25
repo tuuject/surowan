@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'vitest';
 import type { Update } from 'grammy/types';
+import { describe, expect, test } from 'vitest';
 import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { groupTextUpdate, setup, stickerUpdate, textUpdate } from './ingestion-fixtures.ts';
 

@@ -10,12 +10,13 @@
  * This is not a test file: it is imported by the `admin-playground*.test.ts`
  * suites, and registers their shared temp-directory cleanup.
  */
-import { afterAll, expect } from 'vitest';
+
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import sharp from 'sharp';
+import { afterAll, expect } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
@@ -24,13 +25,13 @@ import { PlaygroundAssetStore } from '../../src/capabilities/media/local-assets.
 import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { PlaygroundIngress } from '../../src/ingress/playground.ts';
 import { identityConversation } from '../../src/platform/im-host/identity.ts';
-import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
+import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { PlaygroundStore } from '../../src/store/playground/index.ts';
 import { conversations, hostSends, messages, toolCalls } from '../../src/store/schema/index.ts';
-import { testConfigJsonc, testConfigStore, trackTempDirectory, writeTestConfig } from '../helpers.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { testConfigJsonc, testConfigStore, trackTempDirectory, writeTestConfig } from '../helpers.ts';
 
 const PASSWORD = 'correct-horse-battery';
 const directories: string[] = [];

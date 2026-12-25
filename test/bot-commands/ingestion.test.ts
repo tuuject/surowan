@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'vitest';
-import { FIXED_NOW, cleanupDirectories, commandUpdate, setup } from './fixtures.ts';
+import { cleanupDirectories, commandUpdate, FIXED_NOW, setup } from './fixtures.ts';
 
 afterAll(cleanupDirectories);
 

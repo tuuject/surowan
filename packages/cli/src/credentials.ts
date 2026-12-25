@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
-import { join } from 'node:path';
 import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { CLIENT_ID_PATTERN, INSTANCE_ID_PATTERN } from '@surowan/admin-surface';
 import { isRecord, parseEndpoint } from './client.ts';
 import { CliError, usageError } from './errors.ts';

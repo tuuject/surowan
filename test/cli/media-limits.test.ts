@@ -3,7 +3,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { errorDocument, jsonResponse, requestPath, runCli, startServer } from './harness.ts';
-import { cleanup, ENV, mediaItem, mediaServer, type MediaManifest } from './media-fixtures.ts';
+import { cleanup, ENV, type MediaManifest, mediaItem, mediaServer } from './media-fixtures.ts';
 
 describe('surowan-utils invocation media', () => {
   it('fails fast on the item-count and declared-total limits before downloading', async () => {

@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { TechText } from '@/components/business';
 import type { CostModelTotal, CostRoleTotal } from '@/lib/api/costs.ts';
 import { formatNumber, roleLabel } from '@/lib/format';
-import { distinctModels, formatPercent, formatUsd } from './format';
 import { foldModelTotals } from './fold';
+import { distinctModels, formatPercent, formatUsd } from './format';
 
 /** Model rows past this fold into one "other models" row, so a long tail never outgrows the chart beside it. */
 const MODEL_ROWS = 6;

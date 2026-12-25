@@ -1,25 +1,25 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { chatPause } from '../../src/store/schema/index.ts';
 import {
-  BOT_ID,
-  GROUP_A,
-  BOT_USERNAME,
-  PRIVATE,
-  START,
-  WINDOW_MS,
   attempt,
+  BOT_ID,
+  BOT_USERNAME,
   enabled,
+  GROUP_A,
   groupMessage,
   invocationCount,
   mentionFields,
+  PRIVATE,
   privateMessage,
   resetHarness,
+  START,
   sampledEvents,
   setup,
   state,
+  WINDOW_MS,
 } from './reply-harness.ts';
 
 afterEach(async () => {

@@ -14,21 +14,22 @@
  *   or a rename/note edit stops them, or a Playground room run is stopped;
  * - a removed set's row (and index) is deleted instead of kept for a re-add.
  */
-import { expect, test } from 'vitest';
+
 import { join } from 'node:path';
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { expect, test } from 'vitest';
 import { readConfigRevision } from '../../src/adapters/local-monolith/config/file.ts';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { publishStickerSets } from '../../src/adapters/local-monolith/runtime/sticker-sets.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { buckets, invocations } from '../../src/store/schema/index.ts';
+import { createAdminAccount } from '../fixtures/admin-account.ts';
 import { seedAdminConversation } from '../fixtures/admin-seed-conversation.ts';
 import { T } from '../fixtures/admin-seed-data.ts';
 import { seedPlaygroundRoom } from '../fixtures/playground-room.ts';
 import { fixture, PASSWORD, post, readJson, request, sessionCookie } from './fixtures.ts';
-import { createAdminAccount } from '../fixtures/admin-account.ts';
 
 function runningTelegramInvocation(store: Awaited<ReturnType<typeof fixture>>['store']): bigint {
   const now = new Date().toISOString();

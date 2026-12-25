@@ -1,5 +1,5 @@
+import { fauxAssistantMessage, fauxProvider, fauxToolCall, getCurrentTools } from '@earendil-works/pi-ai';
 import { afterAll, describe, expect, test } from 'vitest';
-import { getCurrentTools, fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai';
 import { InvocationQueueService } from '../../src/orchestration/invocation-queue/index.ts';
 import { cleanupFixtureDirectories, fixture, update } from './hot-inject-fixtures.ts';
 

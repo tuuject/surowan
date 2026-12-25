@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3';
 import { AGENT_PROMPT_VERSION } from '../../src/platform/agent-protocol.ts';
-import { describeDecisions, type DecisionRow, loadInvocationDecisions, renderDecision } from './decisions.ts';
+import { type DecisionRow, describeDecisions, loadInvocationDecisions, renderDecision } from './decisions.ts';
 import { field, parseSnapshot, preview } from './support.ts';
 
 interface InvocationRow {

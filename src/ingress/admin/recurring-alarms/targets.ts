@@ -2,9 +2,9 @@ import { sql } from 'drizzle-orm';
 import { type RawConfig, resolveChatConfig } from '../../../platform/config/index.ts';
 import { hostExecutionProfile } from '../../../platform/host-profile.ts';
 import { parseHostKind } from '../../../platform/im-host/identity.ts';
+import { telegramChatIdField } from '../../../store/admin-query/hosts.ts';
 import { deliveryBlockReason } from '../../../store/delivery-target.ts';
 import type { Orm } from '../../../store/store.ts';
-import { telegramChatIdField } from '../../../store/admin-query/hosts.ts';
 
 /**
  * One Conversation a recurring alarm may target. `conversation_id` is null for

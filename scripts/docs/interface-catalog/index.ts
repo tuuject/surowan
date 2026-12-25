@@ -17,12 +17,12 @@
  */
 export {
   CATALOG_PAGE_MAX_BYTES,
-  CLI_CATALOG_PAGE,
-  HTTP_CATALOG_PATHS,
-  MCP_CATALOG_PAGE,
   type CatalogAssignment,
   type CatalogPageId,
+  CLI_CATALOG_PAGE,
   catalogAssignment,
+  HTTP_CATALOG_PATHS,
+  MCP_CATALOG_PAGE,
 } from './pages.ts';
 export {
   CATALOG_HAND_WRITTEN,

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import { logEvents, textUpdate, until, setup, settle } from './reload-fixtures.ts';
+import { logEvents, settle, setup, textUpdate, until } from './reload-fixtures.ts';
 
 test('invocations.config_hash records the hash that was active when the run started', async () => {
   const fixture = await setup();

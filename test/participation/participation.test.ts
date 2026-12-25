@@ -1,25 +1,25 @@
 import { afterEach, describe, expect, test } from 'vitest';
-import { ConversationContextStore } from '../../src/context/store/index.ts';
-import { ContextRefStore } from '../../src/context/refs.ts';
 import { ContextBuilder } from '../../src/context/builder/index.ts';
+import { ContextRefStore } from '../../src/context/refs.ts';
+import { ConversationContextStore } from '../../src/context/store/index.ts';
 import { resolveInvocationPolicy } from '../../src/platform/invocation-policy.ts';
 import { renderInvocationContext } from '../helpers.ts';
 import {
+  attention,
   BOT_ID,
   BOT_USERNAME,
-  DAY_WINDOW,
-  GROUP_CHAT_ID,
-  INSIDE_PERIOD,
-  type LooseFields,
-  OUTSIDE_PERIOD,
-  PRIVATE_CHAT_ID,
-  attention,
   bucketCount,
   bucketMessages,
   cleanupDirectories,
+  DAY_WINDOW,
   editedGroupMessage,
+  GROUP_CHAT_ID,
   groupMessage,
+  INSIDE_PERIOD,
+  type LooseFields,
   mentionText,
+  OUTSIDE_PERIOD,
+  PRIVATE_CHAT_ID,
   privateMessage,
   replyFields,
   setup,

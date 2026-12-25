@@ -15,13 +15,13 @@
  */
 import { eq } from 'drizzle-orm';
 import { expect, test, vi } from 'vitest';
+import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import {
   BOT_MESSAGES_CHANGED_REASON,
   publishBotMessagePolicy,
 } from '../../src/adapters/local-monolith/runtime/bot-messages.ts';
 import { BucketScheduler, type InvocationHandler } from '../../src/orchestration/scheduler/index.ts';
 import type { RawConfig } from '../../src/platform/config/index.ts';
-import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import {
   buckets,
   chats,

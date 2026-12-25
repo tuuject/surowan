@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { purgeExpiredData } from '../../src/store/store.ts';
 import {
-  DAY_WINDOW,
-  OUTSIDE_PERIOD,
   attention,
   cleanupDirectories,
+  DAY_WINDOW,
   groupMessage,
   mentionText,
+  OUTSIDE_PERIOD,
   setup,
 } from './fixtures.ts';
 

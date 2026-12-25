@@ -1,4 +1,4 @@
-import { PUBLIC_KEY_PATTERN, SIGNATURE_PATTERN, pairingProofString } from '@surowan/admin-surface';
+import { PUBLIC_KEY_PATTERN, pairingProofString, SIGNATURE_PATTERN } from '@surowan/admin-surface';
 
 /**
  * Ed25519 and SHA-256 primitives for paired clients, on WebCrypto only.

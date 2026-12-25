@@ -1,7 +1,7 @@
 import { fauxAssistantMessage } from '@earendil-works/pi-ai';
 import { expect, test } from 'vitest';
 import { consolidateDay, parseConsolidatedEvents } from '../../src/context/group-memory/consolidate.ts';
-import { loadPendingMessages, type GroupMemoryMessageRow } from '../../src/context/group-memory/messages.ts';
+import { type GroupMemoryMessageRow, loadPendingMessages } from '../../src/context/group-memory/messages.ts';
 import { modelCalls } from '../../src/store/schema/index.ts';
 import { groupMemoryFixture, seedMessage } from './fixtures.ts';
 

@@ -1,10 +1,10 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import { GrammyError, HttpError } from 'grammy';
+import { afterAll, describe, expect, test } from 'vitest';
 import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
 import { createSendTool } from '../../src/capabilities/send/index.ts';
+import { SEND_BARRIER_TEXT } from '../../src/capabilities/send/support.ts';
 import { invocationCapabilities, testSendToolEnv } from '../helpers.ts';
 import { cleanupFixtureDirectories, processOne, setup, update } from './send-fixtures.ts';
-import { SEND_BARRIER_TEXT } from '../../src/capabilities/send/support.ts';
 
 afterAll(cleanupFixtureDirectories);
 

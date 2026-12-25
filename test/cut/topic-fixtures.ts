@@ -2,12 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Update } from 'grammy/types';
-import { BotCommandService } from '../../src/orchestration/bot-commands/index.ts';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { BotCommandService } from '../../src/orchestration/bot-commands/index.ts';
+import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 /** Temp directories created by the cut_topic tests; cleaned once per test file. */

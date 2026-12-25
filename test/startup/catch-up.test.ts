@@ -1,16 +1,16 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import type { Update } from 'grammy/types';
-import { createSendTool } from '../../src/capabilities/send/index.ts';
-import { STARTUP_CATCH_UP_STATE_KEY } from '../../src/orchestration/scheduler/index.ts';
+import { afterAll, describe, expect, test } from 'vitest';
 import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
+import { createSendTool } from '../../src/capabilities/send/index.ts';
 import { runStartupCatchUp, type StartupCatchUpApi } from '../../src/ingress/telegram-ingestion/catch-up/startup.ts';
+import { STARTUP_CATCH_UP_STATE_KEY } from '../../src/orchestration/scheduler/index.ts';
 import { invocationCapabilities, sleep, testSendToolEnv } from '../helpers.ts';
 import {
-  FIRST_CHAT_ID,
-  SECOND_CHAT_ID,
   cleanupDirectories,
+  FIRST_CHAT_ID,
   fakeApi,
   fixedClock,
+  SECOND_CHAT_ID,
   setup,
   stickerUpdate,
   textUpdate,

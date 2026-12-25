@@ -15,8 +15,8 @@ import {
   defaultModel,
   fakeProvider,
   openTestDatabase,
-  parseInput,
   PROVIDER_KEY,
+  parseInput,
   publishDefaultConfig,
   waitFor,
 } from './helpers.ts';

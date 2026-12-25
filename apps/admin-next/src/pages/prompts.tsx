@@ -25,11 +25,11 @@ import {
 import { RefreshIcon } from '@/components/icons';
 import { Panel } from '@/components/layout/panel';
 import { DiffView } from '@/components/prompts/diff-view';
-import { type Notice, type PromptDraft, sourceLabelKey, sourceTone } from '@/components/prompts/prompt-draft';
 import type { MarkdownInsertHandle } from '@/components/prompts/markdown-input';
+import { type Notice, type PromptDraft, sourceLabelKey, sourceTone } from '@/components/prompts/prompt-draft';
 import { PromptEditor } from '@/components/prompts/prompt-editor';
 import { PromptScopeRail } from '@/components/prompts/prompt-scope-rail';
-import { TemplateVariableMenu, insertTemplateVariable } from '@/components/prompts/template-variable-menu';
+import { insertTemplateVariable, TemplateVariableMenu } from '@/components/prompts/template-variable-menu';
 import { ApiError } from '@/lib/api/core.ts';
 import type { PromptSaveResponse, PromptScopeRef, PromptVersionItem } from '@/lib/api/prompts.ts';
 import { cancelPromptRunning, failedPromptVersion, restorePromptVersion, savePrompt } from '@/lib/api/prompts.ts';

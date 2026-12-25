@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   decideSkip,
+  run,
   type SkipDecision,
+  VERIFIED_JOB,
   type WorkflowJob,
   type WorkflowRun,
-  run,
-  VERIFIED_JOB,
 } from '../../scripts/ci/skip-verify.ts';
 
 const SHA = 'a'.repeat(40);

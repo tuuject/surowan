@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from 'vitest';
 import { writeFile } from 'node:fs/promises';
-import { configuredToolSchemaKeywords } from '../../src/platform/config/index.ts';
+import { afterEach, describe, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { configuredToolSchemaKeywords } from '../../src/platform/config/index.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { buildModelRegistry, requireModel } from '../../src/platform/providers.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';

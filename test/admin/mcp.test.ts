@@ -1,12 +1,13 @@
 import { Buffer } from 'node:buffer';
-import { expect, test, vi } from 'vitest';
 import { ADMIN_SURFACE_SPECS, specAccess, specIsMcpExposed } from '@surowan/admin-surface';
+import { expect, test, vi } from 'vitest';
 import { permissionsFromMode } from '../../src/ingress/admin/api-keys.ts';
 import { MAX_MCP_BODY_BYTES } from '../../src/ingress/admin/mcp/index.ts';
 import { TOOL_CATALOG, type ToolContext } from '../../src/ingress/admin/mcp/tools.ts';
+import { login, fixture as reloadableFixture } from '../prompts/admin-fixtures.ts';
 import {
-  type Fixture,
   bearer,
+  type Fixture,
   fixture,
   installAdminApiKeyHooks,
   post,
@@ -14,7 +15,6 @@ import {
   request,
   setupAdmin,
 } from './api-keys-fixtures.ts';
-import { login, fixture as reloadableFixture } from '../prompts/admin-fixtures.ts';
 
 installAdminApiKeyHooks();
 

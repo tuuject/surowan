@@ -1,14 +1,14 @@
 import { chmodSync, lstatSync, renameSync, symlinkSync } from 'node:fs';
-import { dirname } from 'node:path';
 import { readFile, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { expect, test } from 'vitest';
 import { credentialsPath } from '../../packages/cli/src/credentials.ts';
 import { clientKeyPath, readClientIdentity } from '../../packages/cli/src/identity.ts';
 import {
   allRowsText,
   claimPairing,
-  cliOutput,
   clientRow,
+  cliOutput,
   countRows,
   installPairingHooks,
   json,

@@ -1,5 +1,5 @@
-import type { Update } from 'grammy/types';
 import { join } from 'node:path';
+import type { Update } from 'grammy/types';
 import { afterAll, describe, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
@@ -11,18 +11,18 @@ import { buildDatabaseBelow, cleanupSchemaDirectories, makeSchemaDirectory } fro
 import {
   ASSET_A,
   ASSET_B,
-  CHAT_ID,
-  GENERATION_ID,
-  START,
   buildTool,
-  fakeTelegram,
+  CHAT_ID,
   type Fixture,
+  fakeTelegram,
+  GENERATION_ID,
   openConversation,
-  trackStore,
   processOne,
+  START,
   sendRows,
   setup,
   toolCalls,
+  trackStore,
 } from './delivery-fixtures.ts';
 
 afterAll(cleanupSchemaDirectories);

@@ -4,7 +4,7 @@ import Type from 'typebox';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { invocationGateKey } from '../../src/platform/invocation-policy.ts';
 import { media } from '../../src/store/schema/index.ts';
-import { HISTORY_MEDIA, definition, fixture, messageText, sceneRegistry } from './fixtures.ts';
+import { definition, fixture, HISTORY_MEDIA, messageText, sceneRegistry } from './fixtures.ts';
 
 test('scene image reads and reply targets are isolated, with text-only and retention degradation', async () => {
   const loaded: bigint[] = [];

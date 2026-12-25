@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import type { ChildProcess } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { applyEdits, modify } from 'jsonc-parser';
 import { parseVersion } from '../../src/platform/version.ts';
 import {
+  type PublishManifest,
   probeAppliedMigrations,
   probeInstalledAssets,
   probeLottieRenderer,
   SMOKE_VERSION,
   validatePublishManifest,
-  type PublishManifest,
 } from './probes.ts';
 import { commandWorks, freePort, installSignalHandlers, killProcessGroup, pathExists, run } from './process.ts';
 import { probeAdminJavaScript, startServer, stopServer, waitForPanel, waitForServerReady } from './server.ts';

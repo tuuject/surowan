@@ -1,6 +1,6 @@
 import Mustache from 'mustache';
 import { expect, test } from 'vitest';
-import { composeAgentPrompt, preparePromptOverride, PromptOverrideError } from '../../src/platform/agent-prompt.ts';
+import { composeAgentPrompt, PromptOverrideError, preparePromptOverride } from '../../src/platform/agent-prompt.ts';
 import {
   type PromptTemplateValues,
   renderPromptTemplate,

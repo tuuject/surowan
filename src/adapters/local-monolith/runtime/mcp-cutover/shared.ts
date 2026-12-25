@@ -7,9 +7,9 @@
  */
 import type { McpManager } from '../../../../capabilities/mcp/index.ts';
 import type { McpServerReconcileResult } from '../../../../capabilities/mcp/shared.ts';
-import type { RawConfig } from '../../../../platform/config/index.ts';
 import type { HostReadiness } from '../../../../orchestration/host-scope.ts';
 import type { ResumeBlockReason } from '../../../../orchestration/invocation-queue/resume.ts';
+import type { RawConfig } from '../../../../platform/config/index.ts';
 import type { RuntimeConfigurationStore } from '../../../../platform/runtime-config.ts';
 import type { BusinessStore } from '../../../../store/store.ts';
 import type { ChatRef, InvocationStopper } from '../chat-lifecycle.ts';

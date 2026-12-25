@@ -16,7 +16,7 @@ import type { TelegramMessageOptions, TelegramTransport } from '../../src/adapte
 import { prepareSend } from '../../src/capabilities/send/deliver.ts';
 import { deliverSend } from '../../src/capabilities/send/publish.ts';
 import type { SendToolEnvironment } from '../../src/capabilities/send/support.ts';
-import { toChatId, toConversationId, type ImConversationRef } from '../../src/platform/im-host/identity.ts';
+import { type ImConversationRef, toChatId, toConversationId } from '../../src/platform/im-host/identity.ts';
 import { previewContext, unavailableCapabilities } from '../../src/platform/invocation-context.ts';
 import { testSendToolEnv, testTelegramHost } from '../helpers.ts';
 import { openTestStore, seedInvocation, seedTelegramConversation } from './fixtures.ts';

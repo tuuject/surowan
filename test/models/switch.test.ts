@@ -1,11 +1,11 @@
-import { afterAll, expect, test } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { afterAll, expect, test } from 'vitest';
 
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
+import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { type FixtureConfig, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 const directories: string[] = [];

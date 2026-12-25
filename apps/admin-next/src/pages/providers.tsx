@@ -8,6 +8,7 @@ import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListPageHeader } from '@/components/business';
 import { ModelList, type ModelRow } from '@/components/models/model-list';
+import { ModelSwitchConfirmDialog } from '@/components/models/model-switch-confirm-dialog';
 import {
   type DeletingModelTarget,
   type EditingTarget,
@@ -19,15 +20,14 @@ import { ProviderConnectionSection } from '@/components/models/provider-connecti
 import { ProviderDetailHeader } from '@/components/models/provider-detail-header';
 import { ProviderRail } from '@/components/models/provider-list';
 import { ProvidersRestartBanner } from '@/components/models/restart-banner';
-import { ModelSwitchConfirmDialog } from '@/components/models/model-switch-confirm-dialog';
 import { ThinkingResetDialog } from '@/components/models/roles/thinking-reset-dialog';
 import { modelRoles, useModelRoleWrites } from '@/components/models/roles/writes';
 import type { HealthCheckResult, ProviderModelConfig, ProviderView } from '@/lib/api/providers.ts';
 import {
   deleteProvider,
   deleteProviderModels,
-  MAX_MODELS_PER_DELETE,
   healthCheckProviderModel,
+  MAX_MODELS_PER_DELETE,
   replaceProviderModel,
 } from '@/lib/api/providers.ts';
 import { errorMessage } from '@/lib/errors.ts';

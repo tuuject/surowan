@@ -1,4 +1,4 @@
-import type { Orm } from '../../../store/store.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import {
   getPromptVersion,
   listPromptVersions,
@@ -6,7 +6,7 @@ import {
   type PromptScope,
   type PromptVersionRecord,
 } from '../../../store/prompt-versions.ts';
-import { AdminQueryError } from '../../../store/admin-query/common.ts';
+import type { Orm } from '../../../store/store.ts';
 import { unifiedPromptDiff } from './diff.ts';
 
 export function promptVersionView(row: PromptVersionRecord) {

@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
-import { cleanupDirectories, setup, groupMessage, editedGroupMessage, OUTSIDE_PERIOD } from './fixtures.ts';
+import { cleanupDirectories, editedGroupMessage, groupMessage, OUTSIDE_PERIOD, setup } from './fixtures.ts';
 
 afterEach(cleanupDirectories);
 const ask = { text: '/ask summarize the above', entities: [{ type: 'bot_command', offset: 0, length: 4 }] };

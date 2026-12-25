@@ -4,7 +4,7 @@ import { SendInputSchema } from '../../src/capabilities/send/index.ts';
 import { AddMemoInputSchema } from '../../src/context/memo-pad/index.ts';
 import { createReplayTools } from '../../src/orchestration/replay/tools.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
-import { ReadParameters, callCapability, definition, replayInput, textOf, toolOf } from './tools-fixtures.ts';
+import { callCapability, definition, ReadParameters, replayInput, textOf, toolOf } from './tools-fixtures.ts';
 
 test('unknown top-level tools and MCP tools are blocked', async () => {
   const replay = createReplayTools(

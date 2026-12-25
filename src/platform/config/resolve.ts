@@ -1,3 +1,4 @@
+import type { HostKind } from '../im-host/identity.ts';
 import type {
   ActiveAgentSettings,
   AgentRuntimeConfig,
@@ -13,7 +14,6 @@ import type {
   VisionRuntimeConfig,
   VisionSectionConfig,
 } from './index.ts';
-import type { HostKind } from '../im-host/identity.ts';
 
 /**
  * Turns the optional `agent` and `vision` sections into the runtime shape: every

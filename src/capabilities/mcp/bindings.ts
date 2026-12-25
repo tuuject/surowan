@@ -12,9 +12,9 @@
  * a different connection refers to another alias.
  */
 
-import { allConfiguredChats } from '../../platform/config/index.ts';
 import { deepEqual } from '../../platform/config/diff-merge.ts';
 import type { FileChat, McpServerConfig, RawConfig } from '../../platform/config/index.ts';
+import { allConfiguredChats } from '../../platform/config/index.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
 
 /** The policy one bound tool runs under, in the units the call path uses. */

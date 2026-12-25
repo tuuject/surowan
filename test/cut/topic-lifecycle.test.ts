@@ -5,9 +5,9 @@ import { sleep } from '../helpers.ts';
 import {
   ALICE,
   BUCKET_WINDOW_MS,
-  FIRST_CHAT,
   cleanupCutTopicDirectories,
   commandUpdate,
+  FIRST_CHAT,
   groupUpdate,
   invocationHistory,
   setup,

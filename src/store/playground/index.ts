@@ -13,6 +13,8 @@
  * The bodies live in ./playground/: this class is the public surface, and each
  * method delegates to the module that owns its operation.
  */
+
+import type { Orm } from '../store.ts';
 import { replaySubmission, submit } from './admission.ts';
 import { releaseDetail, roomInvocation, roomInvocations, timeline } from './queries.ts';
 import { release } from './release.ts';
@@ -20,7 +22,6 @@ import { retry } from './retry.ts';
 import { addParticipantWithKey, createRoom, createRoomWithKey, members } from './rooms.ts';
 import { type PlaygroundDeps, roomOf, roomSummaryOf } from './shared.ts';
 import { expireQueued, hold, listRooms, nextQueuedExpiry, setImageEnabled, stagedAssets, status } from './status.ts';
-import type { Orm } from '../store.ts';
 
 export interface RoomState {
   readonly chatId: bigint;

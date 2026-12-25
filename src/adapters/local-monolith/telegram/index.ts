@@ -29,7 +29,6 @@ import {
   TELEGRAM_STOPPED_REASON,
   waitForTelegramInvocations,
 } from './connection-stop.ts';
-import { resolveTelegramTokenSource, type TelegramTokenSource } from './connection-token.ts';
 import {
   messageOf,
   type RunningTelegram,
@@ -39,8 +38,8 @@ import {
   type TelegramReadiness,
   waitFor,
 } from './connection-support.ts';
-import type { TelegramIdentity } from './instance.ts';
-import type { TelegramInstanceHolder } from './instance.ts';
+import { resolveTelegramTokenSource, type TelegramTokenSource } from './connection-token.ts';
+import type { TelegramIdentity, TelegramInstanceHolder } from './instance.ts';
 
 export type { TelegramConnectionHooks } from './connection-support.ts';
 export { TelegramReadiness } from './connection-support.ts';

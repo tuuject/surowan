@@ -1,8 +1,8 @@
 import { eq, sql } from 'drizzle-orm';
 import type { BucketScheduler } from '../../../orchestration/scheduler/index.ts';
-import { asRunResult, type Orm } from '../../../store/store.ts';
 import type { PromptScope } from '../../../store/prompt-versions.ts';
 import { chatMigrations } from '../../../store/schema/index.ts';
+import { asRunResult, type Orm } from '../../../store/store.ts';
 
 export interface AffectedInvocation {
   readonly id: bigint;

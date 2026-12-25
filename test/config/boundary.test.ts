@@ -1,16 +1,15 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createHash } from 'node:crypto';
 import { parse } from 'jsonc-parser';
 import { afterEach, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { resolveAgentSection } from '../../src/platform/config/resolve.ts';
+import { validateFileConfig } from '../../src/platform/config/validate.ts';
 import { ImConnectionRegistry } from '../../src/platform/im-connection.ts';
 import { standingWarnings } from '../../src/platform/warning-catalog.ts';
-
 import { testConfigJsonc, writeTestConfig } from '../helpers.ts';
-import { validateFileConfig } from '../../src/platform/config/validate.ts';
 
 const dirs: string[] = [];
 afterEach(async () => {

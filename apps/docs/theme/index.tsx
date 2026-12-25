@@ -1,9 +1,9 @@
 import { useFrontmatter, useLang } from '@rspress/core/runtime';
 import {
   EditLink as DefaultEditLink,
+  HomeLayout as DefaultHomeLayout,
   LastUpdated as DefaultLastUpdated,
   Layout as DefaultLayout,
-  HomeLayout as DefaultHomeLayout,
 } from '@rspress/core/theme-original';
 import type { ComponentProps } from 'react';
 import { HomeIntro } from './HomeIntro';

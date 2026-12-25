@@ -6,13 +6,13 @@ import type { InvocationContext } from '../../src/platform/invocation-context.ts
 import { ListImageModelsInputSchema, SearchImageAssetsInputSchema } from '../../src/plugins/image/image.ts';
 import {
   CUTOFF_AT,
-  HISTORY_CAPTION,
-  LATE_TEXT,
-  OPENING_TEXT,
-  SCENE_FIDELITY,
   definition,
   fixture,
+  HISTORY_CAPTION,
+  LATE_TEXT,
   messageText,
+  OPENING_TEXT,
+  SCENE_FIDELITY,
   sceneRegistry,
   stablePrompt,
 } from './fixtures.ts';

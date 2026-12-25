@@ -1,7 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
+import type { ChatConfigRef, RawConfig } from '../platform/config/index.ts';
 import { allConfiguredChats, hostIntakeSettings, resolveChatConfig } from '../platform/config/index.ts';
-import type { RawConfig } from '../platform/config/index.ts';
-import type { ChatConfigRef } from '../platform/config/index.ts';
 import type { MessageCues } from '../platform/im-host/cues.ts';
 import type { HostKind } from '../platform/im-host/identity.ts';
 import {
@@ -12,8 +11,8 @@ import {
   type TriggerKind,
 } from '../platform/participation.ts';
 import type { RuntimeConfigurationStore } from '../platform/runtime-config.ts';
-import { isChatPaused, type Orm } from './store.ts';
 import { conversationAttention } from './schema/index.ts';
+import { isChatPaused, type Orm } from './store.ts';
 
 export interface ParticipationDecision {
   /** Whether this message may open a new bucket. */

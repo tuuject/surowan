@@ -4,7 +4,6 @@
  * alarm and image surface.
  */
 
-import { ToolError } from '../../platform/tool-error.ts';
 import { randomUUID } from 'node:crypto';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { listSchema, toAgentPromptSummary } from '@surowan/image-service';
@@ -12,6 +11,7 @@ import { END_INVOCATION_RESULT } from '../../capabilities/end-invocation-tool.ts
 import { capability, type ExecutableCapability } from '../../capabilities/execute-tool.ts';
 import { MEMO_WRITE_INPUT_MAX_BYTES, newMemoBlobId, newMemoId } from '../../context/memo-pad/index.ts';
 import { isMemoActive } from '../../context/memo-pad/search.ts';
+import { ToolError } from '../../platform/tool-error.ts';
 import { agentAssetPage, imageModelPage, PROMPT_ASSET_OVERSIZED } from '../../plugins/image/image.ts';
 import type { ReplayDispatch, ReplayState, ReplayToolDefinition } from './tools.ts';
 import {
@@ -24,14 +24,14 @@ import {
   ListAlarmInputValidator,
   ListImageModelsInputValidator,
   REPLAY_IMAGE_DEFAULT_OUTPUT_COUNT,
-  SearchImageAssetsInputValidator,
   REPLAY_IMAGE_MODEL_ID,
   REPLAY_MINIMUM_SLEEP_MS,
+  replayToolBase,
   SaveMemoImageInputValidator,
+  SearchImageAssetsInputValidator,
   SYNTHETIC_CAPABILITIES,
   UpdateMemoInputValidator,
   ZzzInputValidator,
-  replayToolBase,
 } from './tools-spec.ts';
 
 export function replayZzzTool(definition: ReplayToolDefinition, dispatches: ReplayDispatch[]): AgentTool {

@@ -5,12 +5,12 @@
  */
 import { DiscordMediaClient } from '../../src/adapters/local-monolith/discord/media.ts';
 import { createDiscordProfiles } from '../../src/adapters/local-monolith/discord/profiles.ts';
-import { localImageAssets } from '../../src/capabilities/media/local-assets.ts';
 import { MediaService } from '../../src/capabilities/media/index.ts';
+import { localImageAssets } from '../../src/capabilities/media/local-assets.ts';
 import { ingestToolImage } from '../../src/capabilities/media/tool-image-store.ts';
 import type { ToolImageStore } from '../../src/orchestration/agent-runtime/types.ts';
-import type { ImHost } from '../../src/platform/im-host/index.ts';
 import { KeyedSemaphore } from '../../src/platform/concurrency.ts';
+import type { ImHost } from '../../src/platform/im-host/index.ts';
 import type { ConnectionFixture } from './connection-fixtures.ts';
 import type { FakeDiscordRest } from './rest-fakes.ts';
 

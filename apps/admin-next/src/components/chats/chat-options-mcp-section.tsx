@@ -9,8 +9,8 @@ import { PageSection } from '@/components/sectioned-page';
 import type { McpServerView } from '@/lib/api/mcp-servers.ts';
 import { errorMessage } from '@/lib/errors';
 import type { McpDraft } from './chat-options-draft.ts';
-import { type BindingDraft, bindingChoices, reconcileBindingDrafts } from './mcp-binding-draft.ts';
 import { SectionError } from './chat-options-section-error.tsx';
+import { type BindingDraft, bindingChoices, reconcileBindingDrafts } from './mcp-binding-draft.ts';
 
 export function McpSection({
   servers,

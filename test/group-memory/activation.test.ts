@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { expect, test, vi } from 'vitest';
 import { publishGroupMemory } from '../../src/adapters/local-monolith/runtime/chat-lifecycle.ts';
+import { countPendingMessages } from '../../src/context/group-memory/messages.ts';
 import { SleepingService } from '../../src/context/group-memory/sleeping.ts';
 import { GroupMemoryStore } from '../../src/context/group-memory/store.ts';
-import { countPendingMessages } from '../../src/context/group-memory/messages.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { chats, groupMemoryRuns, invocations, telegramUpdates } from '../../src/store/schema/index.ts';
 import { seedInvocation } from '../memo/fixtures.ts';

@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
-import { sqliteBigInt, sqliteBigIntId } from './shared.ts';
 import { chats } from './core.ts';
-import { media, messageRevisions, messages, senders } from './messaging.ts';
 import { buckets, invocations } from './invocation.ts';
+import { media, messageRevisions, messages, senders } from './messaging.ts';
+import { sqliteBigInt, sqliteBigIntId } from './shared.ts';
 
 /**
  * Per-room state for virtual (playground) rooms. `revision` is the optimistic

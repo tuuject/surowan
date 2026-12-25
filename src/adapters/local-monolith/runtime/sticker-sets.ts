@@ -2,8 +2,8 @@ import { sql } from 'drizzle-orm';
 import type { StickerService } from '../../../capabilities/stickers/index.ts';
 import { type ConfiguredStickerSet, reconcileStickerSets } from '../../../capabilities/stickers/sets.ts';
 import type { RawConfig } from '../../../platform/config/index.ts';
-import type { BusinessStore } from '../../../store/store.ts';
 import { telegramHostSql } from '../../../store/host-scope.ts';
+import type { BusinessStore } from '../../../store/store.ts';
 
 /** The configured sticker sets; a Telegram-only section, read in the sticker module. */
 export function configuredStickerSets(config: RawConfig): readonly ConfiguredStickerSet[] {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { credentialsPath, writeCredentials } from '../../packages/cli/src/credentials.ts';
-import { KEY_INFO, cli, home, json, server } from './login-fixtures.ts';
+import { cli, home, json, KEY_INFO, server } from './login-fixtures.ts';
 
 describe('surowan-utils login and doctor', () => {
   it.each(['{', '42', '"', '\\'])(

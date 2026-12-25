@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorDocument, jsonResponse, requestPath, runCli, startServer } from './harness.ts';
-import { API_KEY, ENV, CONFIG_VIEW, PROMPT_GLOBAL, ACTIVE_PROMPTS, PREFLIGHT } from './inspection-fixtures.ts';
+import { ACTIVE_PROMPTS, API_KEY, CONFIG_VIEW, ENV, PREFLIGHT, PROMPT_GLOBAL } from './inspection-fixtures.ts';
 
 describe('surowan-utils inspection commands', () => {
   it('redacts the API key echoed by the new endpoints', async () => {

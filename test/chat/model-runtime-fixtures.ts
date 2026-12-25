@@ -1,30 +1,30 @@
-import { expect } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createModels, fauxProvider } from '@earendil-works/pi-ai';
-import type { Update } from 'grammy/types';
-import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
-import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
-import { ConversationRuntime } from '../../src/orchestration/conversation-runtime.ts';
-import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
-import type { AgentSettings, RawConfig } from '../../src/platform/config/index.ts';
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { eq } from 'drizzle-orm';
-import { buckets, chatMigrations, invocations } from '../../src/store/schema/index.ts';
-import { buildModelRegistry } from '../../src/platform/providers.ts';
-import { RuntimeConfigurationStore, type InvocationConfigSnapshot } from '../../src/platform/runtime-config.ts';
+import type { Update } from 'grammy/types';
+import { expect } from 'vitest';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
+import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
+import { ConversationRuntime } from '../../src/orchestration/conversation-runtime.ts';
+import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import type { AgentSettings, RawConfig } from '../../src/platform/config/index.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
+import { buildModelRegistry } from '../../src/platform/providers.ts';
+import { type InvocationConfigSnapshot, RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { buckets, chatMigrations, invocations } from '../../src/store/schema/index.ts';
 import {
   type FixtureConfig,
   sleep,
+  type TestRegistry,
   testConfigJsonc,
   testTelegramRuntime,
-  type TestRegistry,
   writeTestConfig,
 } from '../helpers.ts';
 

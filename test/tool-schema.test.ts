@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
+import { expect, test } from 'vitest';
 import { applyToolSchemaKeywords, minimalToolParameters } from '../src/platform/tool-schema.ts';
 
 /**

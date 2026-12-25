@@ -1,14 +1,14 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Update } from 'grammy/types';
 import { fauxAssistantMessage, fauxProvider, fauxToolCall, getCurrentSystemPrompt } from '@earendil-works/pi-ai';
+import type { Update } from 'grammy/types';
 import { afterAll, expect, test } from 'vitest';
-import { bundledManualSpace, FileSystemDocSpaces } from '../../src/adapters/local-monolith/doc-spaces.ts';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { capability } from '../../src/capabilities/execute-tool.ts';
+import { bundledManualSpace, FileSystemDocSpaces } from '../../src/adapters/local-monolith/doc-spaces.ts';
 import { createDocumentTools } from '../../src/capabilities/document-tools.ts';
+import { capability } from '../../src/capabilities/execute-tool.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';

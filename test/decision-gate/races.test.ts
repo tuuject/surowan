@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import type { RawConfig } from '../../src/platform/config/index.ts';
 import { attachBucketToInvocation } from '../../src/orchestration/invocation-queue/index.ts';
+import type { RawConfig } from '../../src/platform/config/index.ts';
 import {
   answer,
   bucketRow,
@@ -9,15 +9,15 @@ import {
   decisionRows,
   gate,
   groupMessage,
+  type Harness,
   internalChatId,
   invocationCount,
   resetHarness,
+  START,
   settle,
   setup,
-  START,
   until,
   WINDOW_MS,
-  type Harness,
 } from './fixtures.ts';
 
 afterEach(async () => {

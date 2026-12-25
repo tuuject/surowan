@@ -6,13 +6,13 @@ import { describe, expect, it } from 'vitest';
 import { errorDocument, runCli } from './harness.ts';
 import {
   API_KEY,
-  cleanup,
   type ContentEntry,
+  cleanup,
   ENV,
   JPEG_BYTES,
+  type MediaManifest,
   mediaItem,
   mediaServer,
-  type MediaManifest,
 } from './media-fixtures.ts';
 
 describe('surowan-utils invocation media', () => {

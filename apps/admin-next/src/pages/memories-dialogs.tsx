@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { ChatLabel, MonoValue, TimeText } from '@/components/business';
 import type { MemoryEntry } from '@/lib/api/memories.ts';
 import { errorMessage } from '@/lib/errors';
+import { chatLabelText, chatRefValue } from '@/lib/host';
 import {
   formatTtl,
   MEMORY_DETAIL_MAX_LENGTH,
@@ -18,7 +19,6 @@ import {
   TTL_MAX_DAYS,
   TTL_MIN_DAYS,
 } from '@/lib/memory-ttl';
-import { chatLabelText, chatRefValue } from '@/lib/host';
 import { memoryChatsQuery } from '@/lib/queries';
 import { useDiscordInUse } from '@/lib/use-hosts';
 import { MemoryDetail } from './memories-detail.tsx';

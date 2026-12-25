@@ -9,10 +9,10 @@ import {
 import { afterEach, expect, test } from 'vitest';
 import { composeAgentPrompt } from '../../src/platform/agent-prompt.ts';
 import {
-  OVERRIDE_PROMPT,
   apiKeyRow,
   cleanupFixtures,
   fixture,
+  OVERRIDE_PROMPT,
   productionTables,
   runCli,
   setupAdminSession,

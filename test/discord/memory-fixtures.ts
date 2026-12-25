@@ -5,8 +5,8 @@
  * edge allocated.
  */
 import { and, eq } from 'drizzle-orm';
-import { InvocationContextState, unavailableCapabilities } from '../../src/platform/invocation-context.ts';
 import type { GroupMemoryReadEnvironment } from '../../src/context/group-memory/tools/shared.ts';
+import { InvocationContextState, unavailableCapabilities } from '../../src/platform/invocation-context.ts';
 import { chats, conversations } from '../../src/store/schema/index.ts';
 import { seedInvocation } from '../memo/fixtures.ts';
 import {
@@ -15,11 +15,11 @@ import {
   CHANNEL_ID,
   discordMessage,
   MESSAGE_ID,
-  openChain,
   type MessageOptions,
+  openChain,
 } from './chain-fixtures.ts';
-import type { FixtureOptions } from './connection-fixtures.ts';
 import type { Chain } from './chain-types.ts';
+import type { FixtureOptions } from './connection-fixtures.ts';
 
 /** The people who talk in the fixture channel, by the id and name they carry on Discord. */
 export const PEOPLE = {

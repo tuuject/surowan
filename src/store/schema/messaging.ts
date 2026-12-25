@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { type AnySQLiteColumn, check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import type { HostKind } from '../../platform/im-host/identity.ts';
-import { sqliteBigInt, sqliteBigIntId } from './shared.ts';
 import { chats, conversations } from './core.ts';
+import { sqliteBigInt, sqliteBigIntId } from './shared.ts';
 
 export const senders = sqliteTable(
   'senders',

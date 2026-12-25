@@ -1,5 +1,5 @@
-import { allConfiguredChats, hostIntakeSettings } from '../platform/config/index.ts';
 import type { RawConfig } from '../platform/config/index.ts';
+import { allConfiguredChats, hostIntakeSettings } from '../platform/config/index.ts';
 import { type DecisionGateSettings, resolveDecisionGate } from '../platform/decision-gate.ts';
 import { requestDecision } from '../platform/decisions.ts';
 import { HOST_KINDS } from '../platform/im-host/identity.ts';

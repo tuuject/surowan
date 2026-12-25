@@ -1,6 +1,6 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
-import { type ChatLanguage, documentationLocale, type DocumentationLocale } from '../../platform/chat-language.ts';
+import { type ChatLanguage, type DocumentationLocale, documentationLocale } from '../../platform/chat-language.ts';
 import {
   DOC_INDEX_PATH,
   DOC_READ_MAX_BYTES,

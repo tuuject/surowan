@@ -2,10 +2,10 @@ import { writeFile } from 'node:fs/promises';
 import { expect, test, vi } from 'vitest';
 import { modelCalls } from '../../src/store/schema/index.ts';
 import {
-  HEALTH_PATH,
-  HEALTH_TARGET,
   adminFixture,
   call,
+  HEALTH_PATH,
+  HEALTH_TARGET,
   healthMessage,
   installAdminProviderHooks,
   readJson,

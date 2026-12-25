@@ -1,3 +1,12 @@
+import type { KeychainUsageForInput } from '../../admin-api/secret-input.ts';
+import {
+  type CallerClass,
+  resolveSecretInput,
+  SecretAllocator,
+  type SecretInput,
+  type SecretSourceView,
+  secretSourceOf,
+} from '../../admin-api/secret-input.ts';
 import type { FileConfig, RawConfig, SecretRef } from '../../platform/config/index.ts';
 import type { ConfigEdit, KeychainReplacement } from '../../platform/config/write.ts';
 import {
@@ -11,15 +20,6 @@ import {
   webSearchAvailable,
 } from '../../platform/web-search.ts';
 import { AdminQueryError } from '../../store/admin-query/common.ts';
-import type { KeychainUsageForInput } from '../../admin-api/secret-input.ts';
-import {
-  type CallerClass,
-  resolveSecretInput,
-  SecretAllocator,
-  type SecretInput,
-  type SecretSourceView,
-  secretSourceOf,
-} from '../../admin-api/secret-input.ts';
 
 /**
  * The panel's view of the `web_search` section and the translation of one

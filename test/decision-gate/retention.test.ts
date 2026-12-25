@@ -8,9 +8,9 @@ import {
   gate,
   groupMessage,
   resetHarness,
+  START,
   settle,
   setup,
-  START,
 } from './fixtures.ts';
 
 afterEach(async () => {

@@ -3,22 +3,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Message, ToolResultMessage } from '@earendil-works/pi-ai';
 import type { Update } from 'grammy/types';
-import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { SecretStore } from '../../src/platform/secrets.ts';
-import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
+import type { CapabilityToolFactory } from '../../src/orchestration/agent-runtime/types.ts';
+import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
+import { SecretStore } from '../../src/platform/secrets.ts';
 import {
   bundledSystemResources,
+  type TestRegistry,
   testConfigJsonc,
   testConfigStore,
   testTelegramRuntime,
-  type TestRegistry,
   writeTestConfig,
 } from '../helpers.ts';
-import type { CapabilityToolFactory } from '../../src/orchestration/agent-runtime/types.ts';
 
 const directories: string[] = [];
 

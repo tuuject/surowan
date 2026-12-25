@@ -1,6 +1,5 @@
 /** The Chats page on the Discord tab: adding, validating, editing and removing channels, and the platform tabs. */
 import {
-  SNOWFLAKE,
   addChannel,
   baseURL,
   chatRow,
@@ -9,6 +8,7 @@ import {
   expect,
   observe,
   pause,
+  SNOWFLAKE,
   still,
   takeWrites,
   text,

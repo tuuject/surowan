@@ -3,6 +3,7 @@ import { Alert } from '@tuuject/koi-react/alert';
 import { PlusIcon } from '@tuuject/koi-react/icons';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { useTranslation } from 'react-i18next';
+import { focusRing } from '@/components/app-shell/shared';
 import {
   type ColumnSpec,
   ListFooter,
@@ -13,7 +14,6 @@ import {
   TimeText,
   useOffsetPagination,
 } from '@/components/business';
-import { focusRing } from '@/components/app-shell/shared';
 import { GalleryImage, GalleryPlaceholder, ImageGrid } from '@/components/image-gallery/grid.tsx';
 import { GalleryViewSwitch, useGalleryView } from '@/components/image-gallery/view-switch.tsx';
 import { AppLink, ButtonLink } from '@/components/router-links';

@@ -4,16 +4,16 @@ import type { ImageConfigGateway } from '../../src/adapters/local-monolith/confi
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { applyGroupMemoryToggles, stopRemovedChats } from '../../src/adapters/local-monolith/runtime/chat-lifecycle.ts';
 import { createChatsAdminHandler } from '../../src/ingress/admin/routes/chats.ts';
-import { BUILTIN_SEARCH_PROVIDERS } from '../../src/platform/web-search.ts';
 import { BucketScheduler, type InvocationHandler } from '../../src/orchestration/scheduler/index.ts';
-import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
+import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
+import { BUILTIN_SEARCH_PROVIDERS } from '../../src/platform/web-search.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { buckets, invocationBuckets, invocations, toolCalls } from '../../src/store/schema/index.ts';
 import { finishToolCall, startToolCall } from '../../src/store/store.ts';
 import type { FixtureConfig } from '../helpers.ts';
-import { memoFixture, seedInvocation, type MemoFixture } from '../memo/fixtures.ts';
+import { type MemoFixture, memoFixture, seedInvocation } from '../memo/fixtures.ts';
 
 export const cleanup: Array<() => Promise<void>> = [];
 

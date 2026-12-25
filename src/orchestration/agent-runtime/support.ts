@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { Api, Model } from '@earendil-works/pi-ai';
 import { and, eq, sql } from 'drizzle-orm';
-import { capability, createExecuteTool, type ExecutableCapability } from '../../capabilities/execute-tool.ts';
 import { createEndInvocationTool } from '../../capabilities/end-invocation-tool.ts';
-import { createMemberProfileTool } from '../../capabilities/member-profile.ts';
+import { capability, createExecuteTool, type ExecutableCapability } from '../../capabilities/execute-tool.ts';
 import { MCP_SKILL_INDEX_MAX_CHARACTERS } from '../../capabilities/mcp/skill-source.ts';
+import { createMemberProfileTool } from '../../capabilities/member-profile.ts';
 import { createReadTool } from '../../capabilities/read-tool.ts';
 import { createSendTools } from '../../capabilities/send/index.ts';
+import { duplicateSendGuard, emptyTextHandling, type SendToolEnvironment } from '../../capabilities/send/support.ts';
 import { createTyping } from '../../capabilities/typing-tool.ts';
 import { createGroupMemoryReadTools, groupMemoryReadToolDefinitions } from '../../context/group-memory/tools/index.ts';
 import { MemoPadStore } from '../../context/memo-pad/store.ts';
@@ -16,6 +17,7 @@ import { createCapabilityResolver } from '../../context/refs.ts';
 import type { ContextHeader } from '../../context/store/types.ts';
 import type { RawConfig } from '../../platform/config/index.ts';
 import { hostExecutionProfile, policyScopeChatId } from '../../platform/host-profile.ts';
+import { hostSystemResources } from '../../platform/host-prompts.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
 import { type ImHost, unwiredImHost } from '../../platform/im-host/index.ts';
 import {
@@ -23,13 +25,11 @@ import {
   type InvocationContext,
   unavailableCapabilities,
 } from '../../platform/invocation-context.ts';
-import { estimateTextTokens } from '../../platform/token-estimate.ts';
-import { hostSystemResources } from '../../platform/host-prompts.ts';
 import { scopedSystemResources } from '../../platform/system-resources.ts';
+import { estimateTextTokens } from '../../platform/token-estimate.ts';
 import { agentMessages, buckets, invocations } from '../../store/schema/index.ts';
 import { createZzzTool, isLowDailyTokenBudget, readDailyTokenBudget } from '../../store/sleep.ts';
 import { createToolAudit } from '../../store/tool-audit.ts';
-import { duplicateSendGuard, emptyTextHandling, type SendToolEnvironment } from '../../capabilities/send/support.ts';
 import type { RuntimeServices } from './types.ts';
 
 /**

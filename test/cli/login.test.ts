@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { credentialsPath, writeCredentials } from '../../packages/cli/src/credentials.ts';
-import { KEY, KEY_INFO, cli, home, json, server } from './login-fixtures.ts';
+import { cli, home, json, KEY, KEY_INFO, server } from './login-fixtures.ts';
 
 describe('surowan-utils login and doctor', () => {
   it('saves a complete pair without networking, then doctor and list use the saved login', async () => {

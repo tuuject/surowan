@@ -5,6 +5,17 @@ import {
   isSupportedBuiltinPreset,
   SUPPORTED_PROVIDER_APIS,
 } from '../builtin-providers.ts';
+import { HOST_KINDS, type HostKind } from '../im-host/identity.ts';
+import { type SearchProviderRule, validateWebSearchSection } from '../web-search.ts';
+import {
+  assertUnique,
+  validateAgentThinkingLevel,
+  validateChatAgentOverrides,
+  validateModelReference,
+  validateParticipation,
+  validateTimezone,
+} from './checks.ts';
+import { validateDiscordSection } from './discord-semantics.ts';
 import type {
   AgentRuntimeConfig,
   DiscordFileChat,
@@ -22,17 +33,6 @@ import {
   resolveDiscordSection,
   resolveTelegramSection,
 } from './resolve.ts';
-import { HOST_KINDS, type HostKind } from '../im-host/identity.ts';
-import { validateWebSearchSection, type SearchProviderRule } from '../web-search.ts';
-import {
-  assertUnique,
-  validateAgentThinkingLevel,
-  validateChatAgentOverrides,
-  validateModelReference,
-  validateParticipation,
-  validateTimezone,
-} from './checks.ts';
-import { validateDiscordSection } from './discord-semantics.ts';
 import { validateDecisionGate, validateDecisionGateChat } from './semantics-decision-gate.ts';
 
 /**

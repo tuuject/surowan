@@ -1,12 +1,12 @@
 import { expect, test, vi } from 'vitest';
 import { AdminQueryError } from '../../src/store/admin-query/common.ts';
 import {
-  type ReplayCall,
   bearer,
   createKey,
   fixture,
   installAdminApiKeyHooks,
   post,
+  type ReplayCall,
   readJson,
   request,
   setupAdmin,

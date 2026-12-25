@@ -14,8 +14,8 @@ import { discordGuildOf } from '../../src/store/discord-numbering.ts';
 import { chats, discordChatState } from '../../src/store/schema/index.ts';
 import { TEST_DISCORD_CHANNEL_ID } from '../fixtures/discord-config.ts';
 import {
-  closeConnectionFixtures,
   type ConnectionFixture,
+  closeConnectionFixtures,
   openConnectionFixture,
   userOf,
 } from './connection-fixtures.ts';

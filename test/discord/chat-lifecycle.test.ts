@@ -12,8 +12,8 @@ import { afterEach, expect, test } from 'vitest';
 import {
   addedChatIds,
   applyGroupMemoryToggles,
-  conversationIdsForChats,
   conversationIdsForChatRefs,
+  conversationIdsForChats,
   type InvocationStopper,
   publishChatChanges,
   removedChatIds,

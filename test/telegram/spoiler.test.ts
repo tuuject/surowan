@@ -10,7 +10,7 @@ import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import type { RawConfig } from '../../src/platform/config/index.ts';
 import { renderSpoilers, SPOILER_TAG_CLOSE, SPOILER_TAG_OPEN, spoilerRanges } from '../../src/platform/spoilers.ts';
 import { bodyFromFragment } from '../../src/platform/telegram-markdown/index.ts';
-import { renderInvocationContext, testConfigStore, writeTestConfig, type TestInvocationContext } from '../helpers.ts';
+import { renderInvocationContext, type TestInvocationContext, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 const OPEN = SPOILER_TAG_OPEN;
 const CLOSE = SPOILER_TAG_CLOSE;

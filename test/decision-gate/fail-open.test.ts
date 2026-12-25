@@ -6,19 +6,19 @@ import {
   bucketRow,
   conversationIdOf,
   decisionRows,
-  gate,
-  gateEvents,
   GROUP_A,
   GROUP_B,
+  gate,
+  gateEvents,
   groupMessage,
+  type Harness,
   invocationCount,
   resetHarness,
+  START,
   settle,
   setup,
-  START,
   until,
   WINDOW_MS,
-  type Harness,
 } from './fixtures.ts';
 
 /**

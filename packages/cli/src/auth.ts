@@ -1,5 +1,5 @@
 import { CLIENT_ID_PATTERN, INSTANCE_ID_PATTERN, pairingProofString } from '@surowan/admin-surface';
-import { type ResolvedConnection, parseTimeout, resolveConnection } from './args/index.ts';
+import { parseTimeout, type ResolvedConnection, resolveConnection } from './args/index.ts';
 import type { AuthCommand, ParsedCli } from './args/types.ts';
 import { AdminClient, isRecord, parseEndpoint } from './client.ts';
 import type { CliIo } from './commands.ts';

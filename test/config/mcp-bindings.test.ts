@@ -1,9 +1,9 @@
-import { expect, test } from 'vitest';
 import { join } from 'node:path';
+import { expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { affectedMcpChats } from '../../src/capabilities/mcp/bindings.ts';
 import { diffConfig } from '../../src/platform/config/diff.ts';
-import { testConfigJsonc, writeTestConfig, type FixtureConfig } from '../helpers.ts';
+import { type FixtureConfig, testConfigJsonc, writeTestConfig } from '../helpers.ts';
 import { createDirectory, loadBoth, paths } from './diff-fixtures.ts';
 
 /** A stdio server with an explicit tool list, and a second one for bindings to point at. */

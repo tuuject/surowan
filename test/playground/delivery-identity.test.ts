@@ -5,8 +5,9 @@
  * retention, a reply names the room sequence it carries and links the stored
  * row, and a room never shows a chat action.
  */
-import { describe, expect, test } from 'vitest';
+
 import { eq } from 'drizzle-orm';
+import { describe, expect, test } from 'vitest';
 import { identityConversation } from '../../src/platform/im-host/identity.ts';
 import { PLAYGROUND_ACTIVITY_CAP_MS } from '../../src/platform/im-host/policy.ts';
 import { invocations, messageRevisions, roomParticipants, rooms, senders } from '../../src/store/schema/index.ts';

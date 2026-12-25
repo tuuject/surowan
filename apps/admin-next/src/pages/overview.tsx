@@ -19,9 +19,9 @@ import {
   TimeText,
   ToneBadge,
 } from '@/components/business';
+import { DiscordOverviewRow } from '@/components/discord/overview-row.tsx';
 import { ForwardIcon } from '@/components/icons';
 import { AppLink } from '@/components/router-links';
-import { DiscordOverviewRow } from '@/components/discord/overview-row.tsx';
 import { botLabel, ConnectionStatusBadge, TelegramStatusReason } from '@/components/telegram/telegram-status.tsx';
 import { WarningCard } from '@/components/warnings/warning-card';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';

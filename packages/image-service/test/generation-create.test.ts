@@ -2,16 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { GenerationInput } from '../src/contracts.ts';
 import { generationCreateSchema } from '../src/contracts.ts';
+import { waitForGeneration } from './generation-fixtures.ts';
 import {
   adminActor,
   createTestCore,
   fakeProvider,
+  PROVIDER_KEY,
   parseInput,
   pngBytes,
-  PROVIDER_KEY,
   publishDefaultConfig,
 } from './helpers.ts';
-import { waitForGeneration } from './generation-fixtures.ts';
 
 test('create persists a frozen snapshot, calls the image API once per item and stores outputs', async () => {
   const provider = fakeProvider();

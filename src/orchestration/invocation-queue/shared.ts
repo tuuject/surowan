@@ -2,8 +2,8 @@ import { eq, type SQL, sql } from 'drizzle-orm';
 import { AGENT_PROMPT_VERSION } from '../../platform/agent-protocol.ts';
 import type { ChatConfigEntry } from '../../platform/config/index.ts';
 import type { BotIdentity } from '../../platform/im-host/cues.ts';
-import type { PerHost } from '../../platform/per-host.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
+import type { PerHost } from '../../platform/per-host.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import { deliveryBlockReason } from '../../store/delivery-target.ts';
 import { enqueueInvocation } from '../../store/invocation-enqueue.ts';
@@ -13,10 +13,10 @@ import type { ParticipationRegistry } from '../../store/participation.ts';
 import { buckets } from '../../store/schema/index.ts';
 import { activeSleepUntil } from '../../store/sleep.ts';
 import type { BusinessStore } from '../../store/store.ts';
-import { activeHosts, conversationsOfHosts, everyHostReady, type HostReadiness } from '../host-scope.ts';
 import type { DecisionGate } from '../decision-gate/index.ts';
-import type { BucketAttachmentTarget } from './index.ts';
+import { activeHosts, conversationsOfHosts, everyHostReady, type HostReadiness } from '../host-scope.ts';
 import type { ProactiveReplyGate } from '../proactive-reply.ts';
+import type { BucketAttachmentTarget } from './index.ts';
 
 /**
  * Live dependencies of `InvocationQueueService`. Each field is the same object

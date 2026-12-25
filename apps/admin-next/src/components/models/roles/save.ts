@@ -1,8 +1,8 @@
 import type { ChatThinkingReset, ModelApplySummary } from '@/lib/api/models.ts';
 import { setAgentThinkingLevel, switchAgentModel, switchVisionModel } from '@/lib/api/models.ts';
 import type { ProvidersView } from '@/lib/api/providers.ts';
-import i18n from '@/lib/i18n.ts';
 import { putToolModel } from '@/lib/api/tools.ts';
+import i18n from '@/lib/i18n.ts';
 import { changedRoles, INHERIT, modelForKey, type RolesDraft, savedRoles } from './draft.ts';
 import type { ModelRole } from './writes.ts';
 

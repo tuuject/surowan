@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { completeAgentSettings, resolveAgentSettings } from '../../platform/config/resolve.ts';
 import { type ChatConfigEntry, resolveChatConfig } from '../../platform/config/index.ts';
-import { parseHostKind, type HostKind } from '../../platform/im-host/identity.ts';
+import { completeAgentSettings, resolveAgentSettings } from '../../platform/config/resolve.ts';
+import { type HostKind, parseHostKind } from '../../platform/im-host/identity.ts';
 import { buckets } from '../../store/schema/index.ts';
 import type { DecisionToken } from '../decision-gate/index.ts';
 import {

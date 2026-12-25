@@ -7,15 +7,14 @@ import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { awaitServerAttempts } from '../../src/capabilities/mcp/availability.ts';
-import type { RawConfig } from '../../src/platform/config/index.ts';
 import { McpManager } from '../../src/capabilities/mcp/index.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
-import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
+import type { McpServerConfig, RawConfig } from '../../src/platform/config/index.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
+import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import type { McpServerConfig } from '../../src/platform/config/index.ts';
-import { createAdminAccount } from '../fixtures/admin-account.ts';
 import type { SearchProviderRule } from '../../src/platform/web-search.ts';
+import { createAdminAccount } from '../fixtures/admin-account.ts';
 import {
   type FixtureConfig,
   type TestRegistry,

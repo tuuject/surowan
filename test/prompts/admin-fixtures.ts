@@ -14,15 +14,17 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll } from 'vitest';
-import { AdminServer } from '../../src/ingress/admin/index.ts';
-import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { recordPromptVersionsFromConfig } from '../../src/store/prompt-versions.ts';
+import type { Orm } from '../../src/store/store.ts';
+import { createAdminAccount } from '../fixtures/admin-account.ts';
 import {
   type FixtureConfig,
   testConfigJsonc,
@@ -30,8 +32,6 @@ import {
   trackTempDirectory,
   writeTestConfig,
 } from '../helpers.ts';
-import { createAdminAccount } from '../fixtures/admin-account.ts';
-import type { Orm } from '../../src/store/store.ts';
 
 const PASSWORD = 'correct-horse-battery';
 const directories: string[] = [];

@@ -4,8 +4,9 @@
  * `buckets[].injected_at`, so both must come out of the runtime as recorded,
  * and the live fingerprint must move when a batch is read.
  */
-import { afterAll, expect, test } from 'vitest';
+
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
+import { afterAll, expect, test } from 'vitest';
 import { getInvocation } from '../../src/ingress/admin/audit/invocation-detail.ts';
 import { invocationLiveFingerprint } from '../../src/ingress/admin/audit/invocation-live.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';

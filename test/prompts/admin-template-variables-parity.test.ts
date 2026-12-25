@@ -1,14 +1,14 @@
 import { expect, test } from 'vitest';
 import {
-  PROMPT_TEMPLATE_KEYS,
-  unknownPromptTemplateVariables,
-  validatePromptTemplate,
-} from '../../src/platform/prompt/template.ts';
-import {
   TEMPLATE_VARIABLES,
   templateVariableInsertion,
   templateVariableLabel,
 } from '../../apps/admin-next/src/components/prompts/template-variables.ts';
+import {
+  PROMPT_TEMPLATE_KEYS,
+  unknownPromptTemplateVariables,
+  validatePromptTemplate,
+} from '../../src/platform/prompt/template.ts';
 
 // The Admin panel keeps its own copy of the template variables it offers for
 // insertion (the panel bundle cannot import server code), so this test is the

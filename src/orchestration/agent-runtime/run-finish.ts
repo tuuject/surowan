@@ -1,9 +1,9 @@
 import { and, eq } from 'drizzle-orm';
 import { toolCalls as toolCallsTable } from '../../store/schema/index.ts';
-import { hostFor } from './support.ts';
-import type { AgentRun, RoundControl, RunScope } from './types.ts';
-import { openingBucketId } from './transcript.ts';
 import type { InvocationOutcome } from '../scheduler/index.ts';
+import { hostFor } from './support.ts';
+import { openingBucketId } from './transcript.ts';
+import type { AgentRun, RoundControl, RunScope } from './types.ts';
 
 /**
  * Drives the agent loop and always tears the run down: the transcript stays in

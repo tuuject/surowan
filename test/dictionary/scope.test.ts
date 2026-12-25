@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { createDictionaryTools } from '../../src/plugins/dictionary/tools.ts';
 import { conflictGroups } from '../../src/plugins/dictionary/conflicts.ts';
 import { DictionaryStore } from '../../src/plugins/dictionary/store.ts';
+import { createDictionaryTools } from '../../src/plugins/dictionary/tools.ts';
 import { fixture } from './fixtures.ts';
 
 test('conflicts computed for a group scope include global entries but not other groups', async () => {

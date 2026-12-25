@@ -1,23 +1,23 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Update } from 'grammy/types';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   answer,
   BOT_DISPLAY_NAME,
   BOT_ID,
   BOT_USERNAME,
   conversationIdOf,
+  type DecisionCall,
   decisionRows,
-  gate,
   GROUP_A,
   GROUP_B,
+  gate,
   groupMessage,
+  type Harness,
   resetHarness,
+  START,
   seedBotMessage,
   settle,
   setup,
-  START,
-  type DecisionCall,
-  type Harness,
 } from './fixtures.ts';
 
 afterEach(async () => {

@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { credentialsPath, writeCredentials } from '../../packages/cli/src/credentials.ts';
-import { KEY, child, cli, home, json, server } from './login-fixtures.ts';
+import { child, cli, home, json, KEY, server } from './login-fixtures.ts';
 
 describe('surowan-utils login and doctor', () => {
   it('never sends a saved key to a different endpoint override', async () => {

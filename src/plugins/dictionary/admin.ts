@@ -2,15 +2,9 @@ import type { Models } from '@earendil-works/pi-ai';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
-import type { DictionaryConflict, DictionaryDraft, DictionaryEntryRecord, DictionaryScope } from './tools.ts';
-import { type DictionaryFormat, encodeDictionaryExport, exportFileName, parseDictionaryImport } from './format.ts';
-import { suggestMerge } from './merge.ts';
-import { resolveDictionaryInjectionMode } from './injection.ts';
 import type { DictionaryInjectionMode } from '../../platform/config/index.ts';
+import { HOST_KINDS, type HostKind } from '../../platform/im-host/identity.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
-import { asRunResult, type Orm } from '../../store/store.ts';
-import { chats, dictionaryEntries } from '../../store/schema/index.ts';
-import { type HostKind, HOST_KINDS } from '../../platform/im-host/identity.ts';
 import { AdminQueryError } from '../../store/admin-query/common.ts';
 import {
   DEFAULT_ADMIN_HOST,
@@ -18,7 +12,11 @@ import {
   parseHostChatIdOr,
   parseHostFilter,
 } from '../../store/admin-query/hosts.ts';
+import { chats, dictionaryEntries } from '../../store/schema/index.ts';
+import { asRunResult, type Orm } from '../../store/store.ts';
 import { conflictGroupsFromValues, conflictsForScope } from './conflicts.ts';
+import { type DictionaryFormat, encodeDictionaryExport, exportFileName, parseDictionaryImport } from './format.ts';
+import { resolveDictionaryInjectionMode } from './injection.ts';
 import {
   DICTIONARY_ALIAS_MAX_LENGTH,
   DICTIONARY_DEFINITION_MAX_LENGTH,
@@ -26,7 +24,9 @@ import {
   DICTIONARY_TERM_MAX_LENGTH,
   DictionaryError,
 } from './match.ts';
+import { suggestMerge } from './merge.ts';
 import { DictionaryStore } from './store.ts';
+import type { DictionaryConflict, DictionaryDraft, DictionaryEntryRecord, DictionaryScope } from './tools.ts';
 
 /**
  * Admin-facing dictionary operations: CRUD with per-entry optimistic locking,

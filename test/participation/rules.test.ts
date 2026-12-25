@@ -1,12 +1,12 @@
-import { describe, expect, test } from 'vitest';
 import type { Message } from 'grammy/types';
+import { describe, expect, test } from 'vitest';
 import { telegramMessageCues } from '../../src/ingress/telegram-ingestion/cues.ts';
 import type { BotIdentity } from '../../src/platform/im-host/cues.ts';
 import {
-  type ParticipationRule,
   compileParticipation,
   isWithinActiveWindows,
   matchTriggerKind,
+  type ParticipationRule,
 } from '../../src/platform/participation.ts';
 import { mentionsBot } from '../../src/platform/telegram-markdown/cues.ts';
 import {
@@ -14,9 +14,9 @@ import {
   BOT_IDENTITY,
   BOT_USERNAME,
   DAY_WINDOW,
+  groupMessage,
   INSIDE_PERIOD,
   type LooseFields,
-  groupMessage,
   mentionText,
   replyFields,
 } from './fixtures.ts';

@@ -11,8 +11,6 @@ import { chatAttentionUntil, type ParticipationRegistry } from '../../store/part
 import { chats, dailyUsage } from '../../store/schema/index.ts';
 import { readDailyTokenBudget } from '../../store/sleep.ts';
 import { type BusinessStore, isChatPaused } from '../../store/store.ts';
-import { commandMessages } from './messages/index.ts';
-import type { BotCommandMessages } from './messages/index.ts';
 import {
   boundedModelLabel,
   commandReplyLimit,
@@ -21,6 +19,8 @@ import {
   formatCount,
   formatPercent,
 } from './format.ts';
+import type { BotCommandMessages } from './messages/index.ts';
+import { commandMessages } from './messages/index.ts';
 
 export interface BotCommandStatusDeps {
   readonly store: BusinessStore;

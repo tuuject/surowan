@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { purgeExpiredData } from '../../src/store/store.ts';
 import { RecurringAlarmError } from '../../src/store/recurring-alarms/records.ts';
+import { purgeExpiredData } from '../../src/store/store.ts';
 import { draft, firings, minuteNow, plus, setup, taskRows } from './fixtures.ts';
 
 const MINUTE = 60_000;

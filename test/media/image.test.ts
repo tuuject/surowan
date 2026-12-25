@@ -1,12 +1,12 @@
-import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { copyFile, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import sharp from 'sharp';
-import { type MediaRow, prepareMediaImage } from '../../src/capabilities/media/image.ts';
+import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import type { MediaDownloader } from '../../src/capabilities/media/download.ts';
+import { type MediaRow, prepareMediaImage } from '../../src/capabilities/media/image.ts';
 
 /**
  * `spawnProcess` is wrapped so the cancellation regressions below can observe

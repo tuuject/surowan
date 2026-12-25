@@ -1,10 +1,10 @@
-import sharp from 'sharp';
 import { eq } from 'drizzle-orm';
+import sharp from 'sharp';
 import { convertMcpResult } from '../../src/capabilities/mcp/content.ts';
 import { localImageAssets } from '../../src/capabilities/media/local-assets.ts';
 import { previewContext } from '../../src/platform/invocation-context.ts';
 import { agentMessages, contextMessages, conversationContexts } from '../../src/store/schema/index.ts';
-import { finishToolCall, startToolCall, type BusinessStore } from '../../src/store/store.ts';
+import { type BusinessStore, finishToolCall, startToolCall } from '../../src/store/store.ts';
 import type { AdminSeedResult } from './admin-seed.ts';
 
 /** Optional UI fixture; goes through the same native-image converter as MCP. */

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { diffConfig } from '../../src/platform/config/diff.ts';
-import type { FixtureConfig } from '../helpers.ts';
 import { collectSecretReferences } from '../../src/platform/keychain.ts';
+import type { FixtureConfig } from '../helpers.ts';
 import { loadBoth, paths } from './diff-fixtures.ts';
 
 const withPlugins =

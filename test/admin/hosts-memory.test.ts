@@ -8,10 +8,10 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from 'vitest';
 import { GroupMemoryStore } from '../../src/context/group-memory/store.ts';
 import { listRecurringTargets } from '../../src/ingress/admin/recurring-alarms/targets.ts';
-import { seedMessage } from '../group-memory/fixtures.ts';
-import { seedChat } from '../memo/fixtures.ts';
 import { TEST_DISCORD_CHANNEL_ID, withDiscordSection } from '../fixtures/discord-config.ts';
 import { seedDiscordChat, seedDiscordMessage } from '../fixtures/discord-seed.ts';
+import { seedMessage } from '../group-memory/fixtures.ts';
+import { seedChat } from '../memo/fixtures.ts';
 import { fixture } from './chats-fixtures.ts';
 
 const CHANNEL = BigInt(TEST_DISCORD_CHANNEL_ID);

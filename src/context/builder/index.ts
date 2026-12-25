@@ -3,27 +3,27 @@ import { sql } from 'drizzle-orm';
 import { type AgentPromptLayers, composeAgentPrompt } from '../../platform/agent-prompt.ts';
 import type { ChatLanguage } from '../../platform/chat-language.ts';
 import { configuredModel, type RawConfig } from '../../platform/config/index.ts';
+import { activeVisionModel } from '../../platform/config/resolve.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { hostPromptLayers, hostSkillIndex } from '../../platform/host-prompts.ts';
-import { hostKindFlags, parseHostKind, type HostKind } from '../../platform/im-host/identity.ts';
+import { type HostKind, hostKindFlags, parseHostKind } from '../../platform/im-host/identity.ts';
 import type { CompletionContext, DirectImage, VisibleSender } from '../../platform/invocation-context.ts';
-import { resolveInvocationPolicy, type InvocationPolicy } from '../../platform/invocation-policy.ts';
+import { type InvocationPolicy, resolveInvocationPolicy } from '../../platform/invocation-policy.ts';
 import type {
   PromptTemplateContext,
   PromptTemplateModel,
   PromptTemplateValues,
 } from '../../platform/prompt/template.ts';
 import { renderSkillIndexPrompt, type SystemSkill } from '../../platform/system-resources.ts';
-import type { BusinessStore } from '../../store/store.ts';
 import { LongTaskService } from '../../store/long-tasks/index.ts';
-import { parseSnapshotLines } from './format.ts';
-import { renderInjection, stickerCatalogFor } from './render.ts';
+import type { BusinessStore } from '../../store/store.ts';
 import type { ContextInjector } from '../injector.ts';
+import type { MemoStateUpdate } from '../memo-pad/index.ts';
+import { MemoPadStore } from '../memo-pad/store.ts';
 import type { ContextRefStore } from '../refs.ts';
 import type { ContextHeader } from '../store/types.ts';
-import { MemoPadStore } from '../memo-pad/store.ts';
-import type { MemoStateUpdate } from '../memo-pad/index.ts';
-import { activeVisionModel } from '../../platform/config/resolve.ts';
+import { parseSnapshotLines } from './format.ts';
+import { renderInjection, stickerCatalogFor } from './render.ts';
 
 /** Group titles come from group admins: keep them single-line, bounded and inert. */
 const GROUP_NAME_MAX_CHARS = 128;

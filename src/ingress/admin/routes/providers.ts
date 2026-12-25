@@ -1,9 +1,3 @@
-import type { ConfigController, ConfigEdit, PersistedConfig, SecretWrite } from '../../../platform/config/write.ts';
-import { KeychainError } from '../../../platform/keychain.ts';
-import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
-import type { SecretStore } from '../../../platform/secrets.ts';
-import type { BusinessStore } from '../../../store/store.ts';
-import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
 import { CONFIG_WRITE_STATUS } from '../../../admin-api/config-file.ts';
 import {
   decodeSegments,
@@ -13,6 +7,13 @@ import {
   requiredRevision,
   revisionRequired,
 } from '../../../admin-api/http.ts';
+import type { CallerClass } from '../../../admin-api/secret-input.ts';
+import type { ConfigController, ConfigEdit, PersistedConfig, SecretWrite } from '../../../platform/config/write.ts';
+import { KeychainError } from '../../../platform/keychain.ts';
+import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
+import type { SecretStore } from '../../../platform/secrets.ts';
+import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
+import type { BusinessStore } from '../../../store/store.ts';
 import { keychainErrorStatus } from '../keychain-error.ts';
 import { checkModelHealth, parseHealthCheckBody } from '../model-health.ts';
 import { discover, lookupMetadata } from '../providers/discover.ts';
@@ -43,7 +44,6 @@ import {
   updateProvider,
   visionEdits,
 } from '../providers/write.ts';
-import type { CallerClass } from '../../../admin-api/secret-input.ts';
 
 export interface ProvidersAdminDeps {
   readonly store: BusinessStore;

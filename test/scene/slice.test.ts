@@ -2,21 +2,21 @@ import { eq } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
 import { conversationContextCutoffs, invocationMessages, messageRevisions } from '../../src/store/schema/index.ts';
 import {
+  at,
   CONVERSATION,
+  cleanupFixtures,
+  fixture,
+  freeze,
   INVOCATION,
+  insertMessage,
+  insertOtherConversation,
+  insertSend,
   OPENING_BUCKET,
   OTHER_CONVERSATION,
   OTHER_INVOCATION,
   OTHER_SEND,
   OUTSIDE_QUOTE,
   TARGET_ANSWER,
-  at,
-  cleanupFixtures,
-  fixture,
-  freeze,
-  insertMessage,
-  insertOtherConversation,
-  insertSend,
 } from './slice-fixtures.ts';
 import { buildSlice, expectSliceError } from './slice-harness.ts';
 

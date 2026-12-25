@@ -4,12 +4,12 @@
  */
 
 import type { Static } from 'typebox';
+import type { AgentRuntimeConfig, EmptyTextSendStrategy } from '../../platform/config/index.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
-import { type ImConversationRef, toSenderId } from '../../platform/im-host/identity.ts';
 import type { ImDeliveryFailure, ImMentionRequest, ImOutgoingPart } from '../../platform/im-host/delivery.ts';
+import { type ImConversationRef, toSenderId } from '../../platform/im-host/identity.ts';
 import type { ImHost } from '../../platform/im-host/index.ts';
 import type { ImDeliveryPolicy } from '../../platform/im-host/policy.ts';
-import type { AgentRuntimeConfig, EmptyTextSendStrategy } from '../../platform/config/index.ts';
 import type { CapabilityRefResolver, InvocationContext } from '../../platform/invocation-context.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import type { SendInputSchema, SendToolInput } from './index.ts';

@@ -2,10 +2,10 @@ import { setImmediate } from 'node:timers/promises';
 import { and, asc, desc, gt, isNotNull, lte, or } from 'drizzle-orm';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
-import { imageGenerationAttempts, modelCalls } from '../../store/schema/index.ts';
-import type { Orm } from '../../store/store.ts';
 import type { ConfigEdit } from '../../platform/config/write.ts';
 import { AdminQueryError } from '../../store/admin-query/common.ts';
+import { imageGenerationAttempts, modelCalls } from '../../store/schema/index.ts';
+import type { Orm } from '../../store/store.ts';
 
 const settingsValidator = Compile(
   Type.Object(

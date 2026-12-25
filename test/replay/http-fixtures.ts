@@ -7,26 +7,26 @@ import { fauxProvider } from '@earendil-works/pi-ai';
 import { eq } from 'drizzle-orm';
 import Type from 'typebox';
 import { expect } from 'vitest';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { createExecuteTool } from '../../src/capabilities/execute-tool.ts';
 import { SendInputSchema } from '../../src/capabilities/send/index.ts';
 import { ContextBuilder } from '../../src/context/builder/index.ts';
-import { ContextRefStore } from '../../src/context/refs.ts';
 import { AddMemoInputSchema } from '../../src/context/memo-pad/index.ts';
-import { AdminQueryError } from '../../src/store/admin-query/common.ts';
+import { ContextRefStore } from '../../src/context/refs.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { ReplayError, ReplayRunner } from '../../src/orchestration/replay/index.ts';
 import { KeyedSemaphore } from '../../src/platform/concurrency.ts';
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
 import { AlarmInputSchema, ListAlarmInputSchema } from '../../src/plugins/alarm/alarm.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { AdminQueryError } from '../../src/store/admin-query/common.ts';
 import { snapshotInvocation } from '../../src/store/invocation-snapshot.ts';
 import { bucketMessages, invocationMessages, messageRevisions, messages } from '../../src/store/schema/index.ts';
+import type { Orm } from '../../src/store/store.ts';
+import { createAdminAccount } from '../fixtures/admin-account.ts';
 import { seedAdminFixture } from '../fixtures/admin-seed.ts';
 import { fauxRegistry, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
-import { createAdminAccount } from '../fixtures/admin-account.ts';
-import type { Orm } from '../../src/store/store.ts';
 
 /**
  * End-to-end CLI -> real HTTP AdminServer -> ReplayRunner integration.

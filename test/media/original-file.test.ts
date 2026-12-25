@@ -1,15 +1,15 @@
-import { expect, test } from 'vitest';
 import { mkdtemp, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Update } from 'grammy/types';
-import { KeyedSemaphore } from '../../src/platform/concurrency.ts';
+import { expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import type { MediaDownloader } from '../../src/capabilities/media/download.ts';
 import { MediaService } from '../../src/capabilities/media/index.ts';
-import { SecretStore } from '../../src/platform/secrets.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { KeyedSemaphore } from '../../src/platform/concurrency.ts';
+import { SecretStore } from '../../src/platform/secrets.ts';
 import { testConfigStore, trackTempDirectory, writeTestConfig } from '../helpers.ts';
 import { directories } from './fixtures.ts';
 

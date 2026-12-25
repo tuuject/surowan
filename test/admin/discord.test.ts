@@ -11,8 +11,8 @@ import { resolveDiscordTokenSource } from '../../src/adapters/local-monolith/dis
 import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { keychainPath, readKeychain, updateKeychain } from '../../src/platform/keychain.ts';
 import type { SecretStore } from '../../src/platform/secrets.ts';
-import { buildManagerHarness, type ManagerHarness } from '../discord/connection-fixtures.ts';
 import { logLines, setup } from '../config/reload-fixtures.ts';
+import { buildManagerHarness, type ManagerHarness } from '../discord/connection-fixtures.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
 import { DEFAULT_TIMING, DISCORD_SECTION, fileDiscord, put, putToken, started } from './discord-fixtures.ts';
 import { PASSWORD, post, readJson, request, sessionCookie } from './fixtures.ts';

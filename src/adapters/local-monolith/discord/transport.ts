@@ -9,11 +9,10 @@
  * constructs `@discordjs/rest` and `@discordjs/ws`.
  */
 
-import { DiscordAPIError, REST, type RawFile, type RESTOptions } from '@discordjs/rest';
+import { DiscordAPIError, type RawFile, REST, type RESTOptions } from '@discordjs/rest';
 import { type CreateWebSocketManagerOptions, WebSocketManager } from '@discordjs/ws';
 import type { GatewayDispatchPayload } from 'discord-api-types/v10';
 import { Routes } from 'discord-api-types/v10';
-import { sdkGateway } from './transport-gateway.ts';
 import {
   type DiscordCreatedAttachment,
   type DiscordFetchedMessage,
@@ -23,6 +22,7 @@ import {
   parseFetchedMessage,
   parseGuildMember,
 } from './payloads.ts';
+import { sdkGateway } from './transport-gateway.ts';
 
 export type { DiscordCreatedAttachment, DiscordFetchedMessage, DiscordGuildMember };
 

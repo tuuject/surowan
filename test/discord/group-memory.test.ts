@@ -3,7 +3,7 @@
  * member token is the user Snowflake, and the sleeping worker consolidates a
  * finished day of a Discord channel into events that cite those numbers.
  */
-import { fauxAssistantMessage, type FauxResponseFactory } from '@earendil-works/pi-ai';
+import { type FauxResponseFactory, fauxAssistantMessage } from '@earendil-works/pi-ai';
 import { eq } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
 import { SleepingService } from '../../src/context/group-memory/sleeping.ts';

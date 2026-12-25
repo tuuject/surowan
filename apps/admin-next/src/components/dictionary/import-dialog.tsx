@@ -18,8 +18,8 @@ import type {
   DictionaryScope,
 } from '@/lib/api/dictionary.ts';
 import { importDictionaryEntries, previewDictionaryImport } from '@/lib/api/dictionary.ts';
-import type { ChatRef } from '@/lib/host.ts';
 import { dictionaryErrorMessage } from '@/lib/dictionary.ts';
+import type { ChatRef } from '@/lib/host.ts';
 import { toast } from '@/lib/toast.ts';
 
 interface PreviewRequest {

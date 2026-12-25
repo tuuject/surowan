@@ -13,10 +13,9 @@ import type { RawConfig } from '../../platform/config/index.ts';
 import { rawFragmentReader } from '../../platform/raw-fragments.ts';
 import { media } from '../../store/schema/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
-
-import type { HistoryMediaRow, HistoryRow, SceneMessage, SceneSource } from './rows.ts';
-import { MessageSnapshotSchema } from '../builder/schema.ts';
 import type { PreparedSnapshot } from '../builder/schema.ts';
+import { MessageSnapshotSchema } from '../builder/schema.ts';
+import type { HistoryMediaRow, HistoryRow, SceneMessage, SceneSource } from './rows.ts';
 
 export const storedSnapshotValidator = Compile(MessageSnapshotSchema);
 export type StoredSnapshot = Static<typeof MessageSnapshotSchema>;

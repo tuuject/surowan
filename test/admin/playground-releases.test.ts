@@ -5,6 +5,7 @@
  * retry names one attempt of one Release.
  */
 import { expect, test } from 'vitest';
+import { invocations, rooms } from '../../src/store/schema/index.ts';
 import {
   addMember,
   createRoom,
@@ -18,7 +19,6 @@ import {
   roomState,
   sendMessage,
 } from './playground-fixtures.ts';
-import { invocations, rooms } from '../../src/store/schema/index.ts';
 
 test('holds, releases once per key and refuses a stale boundary', async () => {
   const f = await fixture();

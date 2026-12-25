@@ -5,10 +5,10 @@ import type { Update } from 'grammy/types';
 
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import type { BucketAttachmentTarget } from '../../src/orchestration/invocation-queue/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
-import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { type FixtureConfig, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 /** Temp directories created by the bucket-scheduler tests; cleaned once per test file. */

@@ -1,13 +1,12 @@
-import { vi, type Mock } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Update } from 'grammy/types';
-import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
-import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
-
+import { type Mock, vi } from 'vitest';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { type FixtureConfig, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 

@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { confirm, select } from '@inquirer/prompts';
-import type { FileConfig, ThinkingLevelConfig } from '../platform/config/index.ts';
-import { loadConfig } from '../adapters/local-monolith/config/index.ts';
 import { writeConfigEdits } from '../adapters/local-monolith/config/file.ts';
+import { loadConfig } from '../adapters/local-monolith/config/index.ts';
+import type { FileConfig, ThinkingLevelConfig } from '../platform/config/index.ts';
 import { keychainPath, migrateKeychain } from '../platform/keychain.ts';
 import { supportedThinkingLevels, THINKING_LEVELS } from '../platform/thinking-levels.ts';
 import { runProviderWizard } from './provider-wizard/index.ts';

@@ -5,9 +5,9 @@ import {
   INVOCATION_FAILURE_RATE_THRESHOLD,
   INVOCATION_FAILURE_SAMPLE_SIZE,
   LOGIN_FAILURE_THRESHOLD,
-  warningDefinition,
   type WarningCode,
   type WarningSeverity,
+  warningDefinition,
 } from '../platform/warning-catalog.ts';
 import { appState, invocations, warnings } from './schema/index.ts';
 import type { Orm } from './store.ts';

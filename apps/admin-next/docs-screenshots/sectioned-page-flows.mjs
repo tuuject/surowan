@@ -28,7 +28,6 @@
 import { mkdir, rename } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 import { flows as harnessFlows } from './sectioned-page-flows/harness.mjs';
-import { flows as layoutFlows } from './sectioned-page-flows/layout.mjs';
 import {
   assert,
   baseURL,
@@ -44,6 +43,7 @@ import {
   wanted,
   watch,
 } from './sectioned-page-flows/kit.mjs';
+import { flows as layoutFlows } from './sectioned-page-flows/layout.mjs';
 import { flows as pageFlows } from './sectioned-page-flows/pages.mjs';
 
 const FLOWS = { ...harnessFlows, ...layoutFlows, ...pageFlows };

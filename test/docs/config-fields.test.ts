@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { GROUP_MEMORY_DEFAULT_IDLE_MINUTES } from '../../src/context/group-memory/index.ts';
 import { renderConfigFieldPages } from '../../scripts/docs/config-fields/index.ts';
+import { GROUP_MEMORY_DEFAULT_IDLE_MINUTES } from '../../src/context/group-memory/index.ts';
 import { DEPRECATED_CONFIG_FIELDS } from '../../src/platform/config/deprecated.ts';
 import {
   AGENT_DEFAULTS,

@@ -1,10 +1,10 @@
 import { fauxAssistantMessage, fauxToolCall, normalizeContext } from '@earendil-works/pi-ai';
 import { expect, test } from 'vitest';
 import { loadToolImages, projectCompletionsToolImages } from '../../src/capabilities/media/tool-images.ts';
-import { buildModelRegistry } from '../../src/platform/providers.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
-import { SecretStore } from '../../src/platform/secrets.ts';
 import { scrubModelRequestAuditJson } from '../../src/platform/models/request-audit.ts';
+import { buildModelRegistry } from '../../src/platform/providers.ts';
+import { SecretStore } from '../../src/platform/secrets.ts';
 import { startFixtureServer, stopFixtureServer } from '../helpers.ts';
 import { appendImageResult, imageFixture } from './image-fixtures.ts';
 

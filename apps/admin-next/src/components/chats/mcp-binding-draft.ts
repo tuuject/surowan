@@ -5,8 +5,9 @@
  * (policy overrides survive a round trip, deselected tools lose theirs) are
  * unit-testable without React, like `header-rows.ts`.
  */
-import type { McpServerView } from '@/lib/api/mcp-servers.ts';
+
 import type { ChatEntry } from '@/lib/api/chats.ts';
+import type { McpServerView } from '@/lib/api/mcp-servers.ts';
 
 type BindingTools = '*' | readonly string[];
 

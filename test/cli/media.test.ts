@@ -4,13 +4,13 @@ import { isAbsolute, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { onlyRequest, requestPath, requestQuery, runCli } from './harness.ts';
 import {
-  cleanup,
   type ContentEntry,
+  cleanup,
   ENV,
   JPEG_BYTES,
+  type MediaManifest,
   mediaItem,
   mediaServer,
-  type MediaManifest,
   PDF_BYTES,
 } from './media-fixtures.ts';
 

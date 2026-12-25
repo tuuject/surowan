@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { z } from 'zod';
 import sharp from 'sharp';
+import { z } from 'zod';
 
 // Optional first argument: a file that receives this process's PID, so a test
 // can check whether the manager closed the server.

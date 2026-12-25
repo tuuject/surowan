@@ -9,26 +9,25 @@ import {
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import type { Orm } from '../../../store/store.ts';
+import { AdminAuthError, json, readBoundedText } from '../../../admin-api/http.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
+import type { Orm } from '../../../store/store.ts';
 import { authenticateApiKey } from '../api-keys.ts';
-import { AdminAuthError } from '../../../admin-api/http.ts';
-import { json, readBoundedText } from '../../../admin-api/http.ts';
 import type { McpOAuth } from '../oauth/index.ts';
-import { TOOL_CATALOG, type ToolCatalog, type ToolContext } from './tools.ts';
-import { MINIMAL_CATALOG, MINIMAL_INSTRUCTIONS } from './minimal.ts';
-import { loadDocsCatalog, type DocsCatalog } from './docs/index.ts';
+import { type DocsCatalog, loadDocsCatalog } from './docs/index.ts';
 import { SKILL_READ_TOOL_NAME } from './docs/tools.ts';
+import { MINIMAL_CATALOG, MINIMAL_INSTRUCTIONS } from './minimal.ts';
 import {
-  SKILL_ROOT,
-  MINIMAL_SKILL_NAME,
-  MINIMAL_SKILL_ROOT,
-  type SkillCatalog,
   directoryResources,
   loadSkillCatalog,
+  MINIMAL_SKILL_NAME,
+  MINIMAL_SKILL_ROOT,
+  SKILL_ROOT,
+  type SkillCatalog,
   skillEntry,
   skillFile,
 } from './skills.ts';
+import { TOOL_CATALOG, type ToolCatalog, type ToolContext } from './tools.ts';
 
 const SERVER_NAME = 'surowan';
 const SERVER_VERSION = '0.1.0';
@@ -36,6 +35,7 @@ const MODERN_PROTOCOL_VERSION = '2026-07-28';
 const LEGACY_PROTOCOL_VERSION = '2025-11-25';
 const SKILL_EXTENSION = 'io.modelcontextprotocol/skills';
 const CACHE_TTL_MS = 300_000;
+
 export { SKILL_ROOT };
 /**
  * The envelope wraps one Admin API body, and the largest of those is the 30 MB

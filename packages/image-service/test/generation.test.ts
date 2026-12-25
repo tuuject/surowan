@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { listSchema } from '../src/contracts.ts';
 import { assertIdempotencyKey, fingerprintOf } from '../src/generations.ts';
+import { waitForGeneration } from './generation-fixtures.ts';
 import {
   adminActor,
   createTestCore,
@@ -12,7 +13,6 @@ import {
   publishDefaultConfig,
   waitFor,
 } from './helpers.ts';
-import { waitForGeneration } from './generation-fixtures.ts';
 
 const baseInput = parseInput({ authoredPrompt: '一只猫', modelId: 'gpt-image-1' });
 

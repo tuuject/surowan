@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { resetModelsDevCatalogCache } from '../../src/platform/models-dev.ts';
+import { startFixtureServer, stopFixtureServer } from '../helpers.ts';
 import {
   adminFixture,
   call,
@@ -10,7 +11,6 @@ import {
   seedModelsDevCatalog,
   write,
 } from './providers-fixtures.ts';
-import { startFixtureServer, stopFixtureServer } from '../helpers.ts';
 
 installAdminProviderHooks();
 

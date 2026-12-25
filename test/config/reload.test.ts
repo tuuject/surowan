@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
 import { fauxProvider } from '@earendil-works/pi-ai';
-import { AGENT_MODEL, logEvents, builtinProvider, model, setup } from './reload-fixtures.ts';
+import { expect, test } from 'vitest';
+import { AGENT_MODEL, builtinProvider, logEvents, model, setup } from './reload-fixtures.ts';
 
 test('applies a hot field and reports both hashes', async () => {
   const fixture = await setup();

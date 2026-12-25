@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { AGENT_MODEL, customProvider, builtinProvider, model, CountingSecrets, setup } from './reload-fixtures.ts';
+import { AGENT_MODEL, builtinProvider, CountingSecrets, customProvider, model, setup } from './reload-fixtures.ts';
 
 test('a new model on an existing builtin provider is hot, rebuilds the registry, and re-resolves no secret', async () => {
   const fixture = await setup({ secrets: (keyJar) => new CountingSecrets(keyJar) });

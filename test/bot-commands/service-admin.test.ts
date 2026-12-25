@@ -1,13 +1,13 @@
 import { afterAll, describe, expect, test } from 'vitest';
-import { BotCommandService, type CommandSender } from '../../src/orchestration/bot-commands/index.ts';
-import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
+import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { BotCommandService, type CommandSender } from '../../src/orchestration/bot-commands/index.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
+import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { testConfigJsonc, writeTestConfig } from '../helpers.ts';
-import { ALICE, type ConfigTransform, FIXED_NOW, cleanupDirectories, setup, textUpdate } from './fixtures.ts';
+import { ALICE, type ConfigTransform, cleanupDirectories, FIXED_NOW, setup, textUpdate } from './fixtures.ts';
 
 afterAll(cleanupDirectories);
 

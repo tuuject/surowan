@@ -1,9 +1,9 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import { GrammyError } from 'grammy';
+import { afterAll, describe, expect, test } from 'vitest';
 import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
 import { createSendTool } from '../../src/capabilities/send/index.ts';
-import { cleanupTestDirectories, insertAlarm, setup, update } from './fixtures.ts';
 import { invocationCapabilities, testSendToolEnv } from '../helpers.ts';
+import { cleanupTestDirectories, insertAlarm, setup, update } from './fixtures.ts';
 
 afterAll(async () => {
   await cleanupTestDirectories();

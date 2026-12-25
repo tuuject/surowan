@@ -2,11 +2,11 @@ import { describe, expect, test } from 'vitest';
 import { ContextRefStore } from '../../src/context/refs.ts';
 import {
   ASSET_A,
-  GENERATION_ID,
-  START,
   buildTool,
   fakeTelegram,
+  GENERATION_ID,
   openConversation,
+  START,
   sendRows,
   setup,
   toolCalls,

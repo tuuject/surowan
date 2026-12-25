@@ -2,13 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Message, Update } from 'grammy/types';
-import { BotCommandService, type CommandSender } from '../../src/orchestration/bot-commands/index.ts';
-
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { BotCommandService, type CommandSender } from '../../src/orchestration/bot-commands/index.ts';
+import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { type FixtureConfig, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 const directories: string[] = [];

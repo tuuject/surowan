@@ -1,5 +1,5 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import type { Update } from 'grammy/types';
+import { afterAll, describe, expect, test } from 'vitest';
 import { AGENT_PROMPT_VERSION } from '../../src/platform/agent-protocol.ts';
 import { cleanupSchedulerDirectories, setup, textUpdate } from './fixtures.ts';
 

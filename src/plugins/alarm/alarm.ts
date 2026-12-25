@@ -1,9 +1,9 @@
-import { hostExecutionProfile } from '../../platform/host-profile.ts';
-import { ToolError } from '../../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import Type, { type Static } from 'typebox';
 import { Compile } from 'typebox/compile';
+import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import type { JsonValue } from '../../platform/invocation-context.ts';
+import { ToolError } from '../../platform/tool-error.ts';
 import type { InvocationScope } from '../plugin.ts';
 
 const ALARM_SUMMARY_MAX_LENGTH = 500;

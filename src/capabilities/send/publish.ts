@@ -10,19 +10,19 @@ import type { Static } from 'typebox';
 import type { ImDeliveredMessage } from '../../platform/im-host/delivery.ts';
 import { INTERNAL_TOOL_ERROR_CODE, INTERNAL_TOOL_ERROR_TEXT, ToolError } from '../../platform/tool-error.ts';
 import { hostSends, toolCalls } from '../../store/schema/index.ts';
-import { prepareSend, type PreparedSend } from './deliver.ts';
-import { markSendFailed, recordOutgoingMessage } from './record.ts';
+import { type PreparedSend, prepareSend } from './deliver.ts';
 import type { SendInputSchema } from './index.ts';
+import { markSendFailed, recordOutgoingMessage } from './record.ts';
 import {
   DeliveryRejected,
   reportsWireIds,
   resolveOutgoingPart,
   SEND_BARRIER_TEXT,
+  type SendDetails,
+  type SendToolEnvironment,
   sendPlatform,
   sentDetails,
   sentMessageResult,
-  type SendDetails,
-  type SendToolEnvironment,
 } from './support.ts';
 
 /** A 429 retry that the send barrier stopped before it reached Telegram. */

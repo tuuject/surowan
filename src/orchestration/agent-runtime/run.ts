@@ -1,27 +1,27 @@
-import { completeAgentSettings } from '../../platform/config/resolve.ts';
 import { configuredToolSchemaKeywords } from '../../platform/config/index.ts';
+import { completeAgentSettings } from '../../platform/config/resolve.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { InvocationContextState } from '../../platform/invocation-context.ts';
+import type { InvocationConfigSnapshot } from '../../platform/runtime-config.ts';
+import type { SystemSkill } from '../../platform/system-resources.ts';
+import { estimateTextTokens } from '../../platform/token-estimate.ts';
 import {
   createZzzTool,
   type DailyTokenBudget,
   isLowDailyTokenBudget,
   readDailyTokenBudget,
 } from '../../store/sleep.ts';
-import type { InvocationConfigSnapshot } from '../../platform/runtime-config.ts';
 import { withToolCallOrigins } from '../../store/tool-call-origin.ts';
-import { estimateTextTokens } from '../../platform/token-estimate.ts';
-import { capabilitiesFor } from './support.ts';
-import type { RunScope, RunState, RuntimeServices } from './types.ts';
+import { RepeatedToolFailure } from '../repeated-tool-failure.ts';
+import type { InvocationOutcome } from '../scheduler/index.ts';
 import { logContextRebuilt, logZzzExposure, scopeChatId } from './observability.ts';
 import { createAgentRun } from './run-agent.ts';
 import { executeRun } from './run-finish.ts';
 import { bindRequestHooks, subscribeRunEvents } from './run-hooks.ts';
 import { createRoundControl } from './run-round.ts';
 import { bindTurnHooks } from './run-turns.ts';
-import { RepeatedToolFailure } from '../repeated-tool-failure.ts';
-import type { InvocationOutcome } from '../scheduler/index.ts';
-import type { SystemSkill } from '../../platform/system-resources.ts';
+import { capabilitiesFor } from './support.ts';
+import type { RunScope, RunState, RuntimeServices } from './types.ts';
 
 /**
  * One invocation from snapshot to outcome. The phases run in this order and

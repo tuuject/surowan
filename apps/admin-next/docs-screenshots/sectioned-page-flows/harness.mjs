@@ -6,6 +6,7 @@
 import {
   activeTitle,
   barText,
+  clippedText,
   expect,
   heading,
   navButtons,
@@ -17,7 +18,6 @@ import {
   still,
   tabStep,
   text,
-  clippedText,
 } from './kit.mjs';
 
 const { harness, sectionedPage } = text;

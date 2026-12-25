@@ -14,8 +14,8 @@
  *   run instead of producing a screenshot that proves nothing.
  */
 import { expect, type Page } from '@playwright/test';
-import { isDocsLocale, type DocsLocale } from '../e2e/docs-locale.ts';
-import { prepareServer, test as e2eTest } from '../e2e/helpers.ts';
+import { type DocsLocale, isDocsLocale } from '../e2e/docs-locale.ts';
+import { test as e2eTest, prepareServer } from '../e2e/helpers.ts';
 
 /** Hosts the fixture server may legitimately bind (`localhost` in passkeys mode). */
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);

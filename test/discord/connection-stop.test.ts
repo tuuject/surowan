@@ -12,8 +12,8 @@ import { sql } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
 import { invocations, taskReceipts } from '../../src/store/schema/index.ts';
 import {
-  closeConnectionFixtures,
   type ConnectionFixture,
+  closeConnectionFixtures,
   openConnectionFixture,
   userOf,
 } from './connection-fixtures.ts';

@@ -1,13 +1,13 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fauxProvider, type FauxProviderHandle } from '@earendil-works/pi-ai';
+import { type FauxProviderHandle, fauxProvider } from '@earendil-works/pi-ai';
 import { and, eq, sql } from 'drizzle-orm';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import type { TelegramChatEntry } from '../../src/platform/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { GroupMemoryStore } from '../../src/context/group-memory/store.ts';
 import type { GroupMemoryReadEnvironment } from '../../src/context/group-memory/tools/shared.ts';
+import type { TelegramChatEntry } from '../../src/platform/config/index.ts';
 import { InvocationContextState, unavailableCapabilities } from '../../src/platform/invocation-context.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';

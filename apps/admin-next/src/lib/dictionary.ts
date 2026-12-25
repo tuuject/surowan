@@ -1,7 +1,7 @@
 import { ApiError } from './api/core.ts';
 import type { DictionaryDraft, DictionaryEntry, DictionaryInjectionMode } from './api/dictionary.ts';
-import type { ChatHost, ChatRef } from './host.ts';
 import { errorMessage } from './errors.ts';
+import type { ChatHost, ChatRef } from './host.ts';
 import i18n from './i18n.ts';
 
 /**

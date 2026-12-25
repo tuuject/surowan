@@ -8,7 +8,7 @@
  * is built per invocation from only the visible servers, so a guessed URI
  * resolves to `resource_not_found` like any other missing document.
  */
-import { resolveChatConfig, type RawConfig } from '../../platform/config/index.ts';
+import { type RawConfig, resolveChatConfig } from '../../platform/config/index.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import type { InvocationContext } from '../../platform/invocation-context.ts';
 import {
@@ -18,8 +18,8 @@ import {
 } from '../../platform/system-resources.ts';
 import { truncateUtf8 } from '../../platform/truncate.ts';
 import { boundChatServers, mcpSkillsEnabled } from './bindings.ts';
-import { MCP_SKILL_URI_MAX_LENGTH, MCP_SKILL_URI_PREFIX, mcpSkillUri, SKILL_SEGMENT_PATTERN } from './skills.ts';
 import type { McpState } from './shared.ts';
+import { MCP_SKILL_URI_MAX_LENGTH, MCP_SKILL_URI_PREFIX, mcpSkillUri, SKILL_SEGMENT_PATTERN } from './skills.ts';
 import type { McpSkill } from './support.ts';
 import { chatToolSet } from './tool-sets.ts';
 

@@ -8,8 +8,8 @@ import {
   fakeScope,
   fixture,
   generationIdOf,
-  installImageAgentHooks,
   type ImageAgentFixture,
+  installImageAgentHooks,
   waitFor,
 } from './agent-fixtures.ts';
 

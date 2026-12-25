@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorDocument, jsonResponse, onlyRequest, requestPath, requestQuery, runCli, startServer } from './harness.ts';
-import { ENV, CONFIG_VIEW, PROMPT_GLOBAL, PROMPT_GROUP, ACTIVE_PROMPTS } from './inspection-fixtures.ts';
+import { ACTIVE_PROMPTS, CONFIG_VIEW, ENV, PROMPT_GLOBAL, PROMPT_GROUP } from './inspection-fixtures.ts';
 
 describe('surowan-utils inspection commands', () => {
   it('config show defaults to the active source and prints pretty JSON without --json', async () => {

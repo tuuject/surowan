@@ -1,12 +1,12 @@
 import {
-  SIGNATURE_MAX_CLOCK_SKEW_SECONDS,
-  SIGNATURE_SCHEME,
   canonicalSignatureString,
   parseSignatureAuthorization,
+  SIGNATURE_MAX_CLOCK_SKEW_SECONDS,
+  SIGNATURE_SCHEME,
 } from '@surowan/admin-surface';
-import type { Orm } from '../../../store/store.ts';
 import { json, readBoundedBytes } from '../../../admin-api/http.ts';
-import { authenticateClient, type AuthenticatedClient, ensureInstanceId, recordNonce, touchClient } from './index.ts';
+import type { Orm } from '../../../store/store.ts';
+import { type AuthenticatedClient, authenticateClient, ensureInstanceId, recordNonce, touchClient } from './index.ts';
 import { bodyDigest, verifyEd25519 } from './keys.ts';
 
 /** The largest admin body is an MCP image upload; a signed request can carry any route's body. */

@@ -1,11 +1,11 @@
 import type { TSchema } from 'typebox';
 import Compile from 'typebox/compile';
-import type { ConfigEdit } from '../../platform/config/write.ts';
 import type { FileConfig, RawConfig } from '../../platform/config/index.ts';
-import { PROACTIVE_REPLY_DEFAULTS } from '../../platform/proactive-reply.ts';
-import { AdminQueryError } from '../../store/admin-query/common.ts';
 import { AGENT_DEFAULTS } from '../../platform/config/resolve.ts';
 import { AgentSectionSchema, ProactiveReplySchema } from '../../platform/config/schema-sections.ts';
+import type { ConfigEdit } from '../../platform/config/write.ts';
+import { PROACTIVE_REPLY_DEFAULTS } from '../../platform/proactive-reply.ts';
+import { AdminQueryError } from '../../store/admin-query/common.ts';
 
 /** A string list is a field edited one entry per line; a select is one enum string. */
 export type HarnessValue = number | boolean | string | readonly string[] | null;

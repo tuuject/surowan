@@ -1,7 +1,7 @@
 import {
   ADMIN_SURFACE_SPECS,
-  PANEL_SPECS,
   type EndpointSpec,
+  PANEL_SPECS,
   specAccess,
   specIsMcpExposed,
 } from '@surowan/admin-surface';
@@ -11,19 +11,19 @@ import { MINIMAL_CATALOG } from '../../../src/ingress/admin/mcp/minimal.ts';
 import { TOOL_CATALOG } from '../../../src/ingress/admin/mcp/tools.ts';
 import type { DocsLocale } from '../locales.ts';
 import {
+  asCatalogGroupId,
+  type CatalogGroupId,
+  CLI_CATALOG_PAGE,
+  catalogAssignment,
   HTTP_BODY_OVERRIDES,
   HTTP_CATALOG_PATHS,
   HTTP_PAGES,
-  MCP_CATALOG_PAGE,
-  CLI_CATALOG_PAGE,
-  PROGRAMMATIC_ONLY_COMMANDS,
-  asCatalogGroupId,
-  catalogAssignment,
-  specForCommand,
-  type CatalogGroupId,
   type HttpPage,
+  MCP_CATALOG_PAGE,
+  PROGRAMMATIC_ONLY_COMMANDS,
+  specForCommand,
 } from './pages.ts';
-import { type SessionRoute, SESSION_ROUTE_BY_KEY } from './session-routes.ts';
+import { SESSION_ROUTE_BY_KEY, type SessionRoute } from './session-routes.ts';
 import { CATALOG_TEXT } from './text.ts';
 import type { CatalogText } from './text-shape.ts';
 

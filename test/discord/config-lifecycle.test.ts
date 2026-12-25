@@ -14,10 +14,13 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { type ConfigChange, diffConfig } from '../../src/platform/config/diff.ts';
 import { classify } from '../../src/platform/config/diff-merge.ts';
-import { type DiscordOnlyFixtureConfig, TEST_DISCORD_CHANNEL_ID } from '../fixtures/discord-config.ts';
-import { testDiscordConfigJsonc } from '../fixtures/discord-config.ts';
-import { testConfigJsonc, writeTestConfig } from '../helpers.ts';
 import { SECOND_CHANNEL_ID } from '../config/discord-fixtures.ts';
+import {
+  type DiscordOnlyFixtureConfig,
+  TEST_DISCORD_CHANNEL_ID,
+  testDiscordConfigJsonc,
+} from '../fixtures/discord-config.ts';
+import { testConfigJsonc, writeTestConfig } from '../helpers.ts';
 
 const directories: string[] = [];
 afterAll(async () => {

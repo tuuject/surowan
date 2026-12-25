@@ -1,11 +1,11 @@
 import { join, resolve } from 'node:path';
 import { type ServerType, serve } from '@hono/node-server';
+import { AdminAuthError, json, redact } from '../../admin-api/http.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
+import { AdminQueryError, parseId } from '../../store/admin-query/common.ts';
 import { WarningService } from '../../store/warnings.ts';
 import { authenticateApiKey, invalidApiKeys } from './api-keys.ts';
-import { AdminQueryError, parseId } from '../../store/admin-query/common.ts';
 import { AdminAuth } from './auth.ts';
-import { AdminAuthError } from '../../admin-api/http.ts';
 import { claimPairing } from './clients/pairing.ts';
 import { authenticateClientRequest } from './clients/signature.ts';
 import {
@@ -16,10 +16,9 @@ import {
 } from './credential-gate.ts';
 import type { PayloadClearResult } from './developer.ts';
 import { closeServer, parseOriginHost } from './http.ts';
-import { json, redact } from '../../admin-api/http.ts';
 import { McpEndpoint, type McpEndpointDeps } from './mcp/index.ts';
-import type { AdminConfig, AdminServerOptions } from './options.ts';
 import { McpOAuth, oauthDisabled } from './oauth/index.ts';
+import type { AdminConfig, AdminServerOptions } from './options.ts';
 import { AdminPasskeys } from './passkeys.ts';
 import { type AdminRoutes, createAdminRoutes } from './routes/index.ts';
 

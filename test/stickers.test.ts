@@ -1,21 +1,21 @@
-import { afterAll, expect, test } from 'vitest';
 import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getCurrentTools, fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai';
+import { fauxAssistantMessage, fauxProvider, fauxToolCall, getCurrentTools } from '@earendil-works/pi-ai';
 import type { Update } from 'grammy/types';
 import sharp from 'sharp';
-import type { TelegramTransport } from '../src/adapters/local-monolith/telegram/host.ts';
-import { KeyedSemaphore } from '../src/platform/concurrency.ts';
+import { afterAll, expect, test } from 'vitest';
 import { loadConfig } from '../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../src/adapters/local-monolith/database.ts';
+import type { TelegramTransport } from '../src/adapters/local-monolith/telegram/host.ts';
 import type { MediaDownloader } from '../src/capabilities/media/download.ts';
 import { MediaService } from '../src/capabilities/media/index.ts';
-import { SecretStore } from '../src/platform/secrets.ts';
-import { BucketScheduler } from '../src/orchestration/scheduler/index.ts';
 import { createSendTool } from '../src/capabilities/send/index.ts';
 import { StickerService } from '../src/capabilities/stickers/index.ts';
 import { TelegramIngestion } from '../src/ingress/telegram-ingestion/index.ts';
+import { BucketScheduler } from '../src/orchestration/scheduler/index.ts';
+import { KeyedSemaphore } from '../src/platform/concurrency.ts';
+import { SecretStore } from '../src/platform/secrets.ts';
 import {
   fauxRegistry,
   invocationCapabilities,

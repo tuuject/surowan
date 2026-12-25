@@ -2,9 +2,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import type { InvocationContext } from '../../src/platform/invocation-context.ts';
 import { previewContext } from '../../src/platform/invocation-context.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { writeTestConfig } from '../helpers.ts';
 
 const stores: SqliteStore[] = [];

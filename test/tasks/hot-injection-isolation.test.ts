@@ -1,4 +1,4 @@
-import { getCurrentTools, fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
+import { fauxAssistantMessage, fauxToolCall, getCurrentTools } from '@earendil-works/pi-ai';
 import Type from 'typebox';
 import { afterEach, expect, test } from 'vitest';
 import { cancelOngoingSessions } from '../../src/ingress/admin/operations.ts';
@@ -8,8 +8,8 @@ import {
   checkpoints,
   cleanupFixtures,
   complete,
-  fixture,
   finished,
+  fixture,
   receipts,
   update,
 } from './hot-injection-fixtures.ts';

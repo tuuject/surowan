@@ -2,9 +2,9 @@ import { eq, sql } from 'drizzle-orm';
 import { hostExecutionProfile, hostsWhere } from '../platform/host-profile.ts';
 import type { HostKind } from '../platform/im-host/identity.ts';
 import { rawFragmentReader } from '../platform/raw-fragments.ts';
-import type { BusinessStore } from './store.ts';
-import { invocationMessages, media } from './schema/index.ts';
 import { hostKindsSql } from './host-scope.ts';
+import { invocationMessages, media } from './schema/index.ts';
+import type { BusinessStore } from './store.ts';
 
 export interface MessageSnapshotRow {
   readonly message_id: bigint;

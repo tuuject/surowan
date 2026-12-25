@@ -1,20 +1,20 @@
-import { expect, test } from 'vitest';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { getCurrentSystemPrompt, fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
+import { fauxAssistantMessage, fauxToolCall, getCurrentSystemPrompt } from '@earendil-works/pi-ai';
+import { expect, test } from 'vitest';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { sleep, startFixtureServer, stopFixtureServer } from '../helpers.ts';
 import {
   AGENT_MODEL,
+  customProvider,
+  type Fixture,
+  fauxAgent,
+  model,
+  runDirect,
   SECOND_MODEL,
+  setup,
   textUpdate,
   until,
-  customProvider,
-  model,
-  fauxAgent,
-  type Fixture,
-  setup,
-  runDirect,
 } from './reload-fixtures.ts';
 
 test('a reload during a run does not reach that run', async () => {

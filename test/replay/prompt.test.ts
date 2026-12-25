@@ -1,16 +1,16 @@
 import { fauxAssistantMessage, fauxToolCall, getCurrentSystemPrompt, getCurrentTools } from '@earendil-works/pi-ai';
 import { eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
-import { clearModelPayloads } from '../../src/ingress/admin/developer.ts';
-import type { ReplayPromptOverrides } from '../../src/orchestration/replay/index.ts';
-import { composeAgentPrompt } from '../../src/platform/agent-prompt.ts';
-import { CORE_AGENT_PROTOCOL } from '../../src/platform/agent-protocol.ts';
 import {
   BUNDLED_SYSTEM_RESOURCES_DIR,
   FileSystemResources,
 } from '../../src/adapters/local-monolith/system-resources.ts';
+import { clearModelPayloads } from '../../src/ingress/admin/developer.ts';
+import type { ReplayPromptOverrides } from '../../src/orchestration/replay/index.ts';
+import { composeAgentPrompt } from '../../src/platform/agent-prompt.ts';
+import { CORE_AGENT_PROTOCOL } from '../../src/platform/agent-protocol.ts';
 import { modelCalls } from '../../src/store/schema/index.ts';
-import { HISTORY_CAPTION, OPENING_TEXT, fixture, messageText, stablePrompt } from './fixtures.ts';
+import { fixture, HISTORY_CAPTION, messageText, OPENING_TEXT, stablePrompt } from './fixtures.ts';
 
 test('the scene prompt is the current config and an override replaces only its own layer', async () => {
   const f = await fixture();

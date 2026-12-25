@@ -29,7 +29,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import { fromMarkdown } from 'mdast-util-from-markdown';
-import { type ScreenshotLocale, SCREENSHOTS_DIRECTORY } from './screenshot-assets.ts';
+import { SCREENSHOTS_DIRECTORY, type ScreenshotLocale } from './screenshot-assets.ts';
 
 /** `apps/docs/content`: the tree that holds both locales and the shared public files. */
 export const DOCS_CONTENT_DIRECTORY = resolve(import.meta.dirname, '..', '..', 'apps', 'docs', 'content');

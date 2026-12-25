@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'vitest';
 import { STARTUP_CATCH_UP_STATE_KEY } from '../../src/orchestration/scheduler/index.ts';
 import { sleep } from '../helpers.ts';
-import { ALICE, FIXED_NOW, cleanupDirectories, setup, textUpdate } from './fixtures.ts';
+import { ALICE, cleanupDirectories, FIXED_NOW, setup, textUpdate } from './fixtures.ts';
 
 afterAll(cleanupDirectories);
 

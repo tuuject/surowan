@@ -7,8 +7,8 @@ import {
 } from './chat-language.ts';
 import type { HostKind } from './im-host/identity.ts';
 import { productKnowledgeFor } from './product-knowledge.ts';
-import { SYSTEM_URI_PREFIX, type SystemResources, type SystemSkill } from './system-resources.ts';
 import { DISCORD_PROMPT_VARIANT } from './prompts/discord-variant.ts';
+import { SYSTEM_URI_PREFIX, type SystemResources, type SystemSkill } from './system-resources.ts';
 
 /**
  * The shared prompt layers are written around Telegram, and a Playground room

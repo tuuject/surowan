@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from 'vitest';
-import { DECISION_GATE_DEFAULT_INSTRUCTIONS } from '../../src/platform/decision-gate.ts';
 import type { FileConfig } from '../../src/platform/config/index.ts';
+import { DECISION_GATE_DEFAULT_INSTRUCTIONS } from '../../src/platform/decision-gate.ts';
 import { fixture, GROUP } from './decision-gate-fixtures.ts';
 
 /**

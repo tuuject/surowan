@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorDocument, jsonResponse, onlyRequest, requestPath, requestQuery, runCli, startServer } from './harness.ts';
-import { API_KEY, ENV, PREFLIGHT, MODELS } from './inspection-fixtures.ts';
+import { API_KEY, ENV, MODELS, PREFLIGHT } from './inspection-fixtures.ts';
 
 describe('surowan-utils inspection commands', () => {
   it.each([[[]], [['--json']]])(

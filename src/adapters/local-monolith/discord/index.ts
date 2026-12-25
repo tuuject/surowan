@@ -25,6 +25,12 @@ import type { BusinessStore } from '../../../store/store.ts';
 import { logEvent } from '../runtime/support.ts';
 import { DiscordConnector } from './connection-connect.ts';
 import {
+  abandonDiscordWork,
+  DISCORD_STOPPED_REASON,
+  restoreAbandonedReceipts,
+  waitForDiscordInvocations,
+} from './connection-stop.ts';
+import {
   type DiscordConnectionHooks,
   type DiscordReadiness,
   messageOf,
@@ -33,12 +39,6 @@ import {
   stateOfSource,
   waitFor,
 } from './connection-support.ts';
-import {
-  abandonDiscordWork,
-  DISCORD_STOPPED_REASON,
-  restoreAbandonedReceipts,
-  waitForDiscordInvocations,
-} from './connection-stop.ts';
 import { type DiscordTokenSource, resolveDiscordTokenSource } from './connection-token.ts';
 import type { DiscordInstanceHolder } from './instance.ts';
 import { createDiscordLink, type DiscordLinkFactory } from './transport.ts';

@@ -1,8 +1,6 @@
 import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import {
-  type VitestFileResult,
-  type VitestJsonReport,
   deriveRoot,
   directoryKey,
   directorySummary,
@@ -12,6 +10,8 @@ import {
   summarize,
   topFiles,
   topFilesBreakdown,
+  type VitestFileResult,
+  type VitestJsonReport,
 } from '../../scripts/test-timing.ts';
 
 function file(name: string, startTime: number, endTime: number, status = 'passed'): VitestFileResult {

@@ -1,13 +1,12 @@
+import { SIGNATURE_PATTERN } from '@surowan/admin-surface';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import Type from 'typebox';
 import { Compile } from 'typebox/compile';
-import { SIGNATURE_PATTERN } from '@surowan/admin-surface';
-import { asRunResult, type Orm } from '../../../store/store.ts';
-import { adminPairings } from '../../../store/schema/index.ts';
+import { AdminAuthError, json, readJsonObject } from '../../../admin-api/http.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
-import { AdminAuthError } from '../../../admin-api/http.ts';
+import { adminPairings } from '../../../store/schema/index.ts';
+import { asRunResult, type Orm } from '../../../store/store.ts';
 import { hashToken } from '../auth.ts';
-import { json, readJsonObject } from '../../../admin-api/http.ts';
 import { ensureInstanceId, findActiveClientByPublicKey, insertClient } from './index.ts';
 import { buildPairingProof, isValidPublicKey, publicKeyFingerprint, verifyEd25519 } from './keys.ts';
 

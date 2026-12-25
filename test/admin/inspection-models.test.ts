@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createModels, fauxProvider } from '@earendil-works/pi-ai';
 import { expect, test } from 'vitest';
-import { createApiKey } from '../../src/ingress/admin/api-keys.ts';
-import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { createApiKey } from '../../src/ingress/admin/api-keys.ts';
+import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 import { auth, fixture, request } from './inspection-fixtures.ts';
 

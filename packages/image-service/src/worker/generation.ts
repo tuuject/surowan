@@ -8,6 +8,7 @@ import { AppError, storageFailure } from '../errors.ts';
 import { type AttemptRow, attemptColumns, type GenerationRow } from '../generations.ts';
 import type { AllowedMime } from '../image-store.ts';
 import { decodeBase64Image, type ImageStore } from '../image-store.ts';
+import { ProviderCallError } from '../openrouter.ts';
 import type {
   ImageProviderAdapter,
   ProviderExchangeCapture,
@@ -16,7 +17,6 @@ import type {
 } from '../provider.ts';
 import { type Redactor, redactWith } from '../redactor.ts';
 import { generationAttempts, generations } from '../schema.ts';
-import { ProviderCallError } from '../openrouter.ts';
 import {
   type AttemptSettled,
   type ItemOutcome,

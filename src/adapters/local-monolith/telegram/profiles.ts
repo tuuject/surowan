@@ -27,8 +27,8 @@ import type { ChatFullInfo, ChatMember, UserProfilePhotos } from 'grammy/types';
 import type { MediaDownloader } from '../../../capabilities/media/download.ts';
 import type { SenderId } from '../../../platform/im-host/identity.ts';
 import type { ImMemberProfile, ImMemberProfileRequest, ImMemberProfiles } from '../../../platform/im-host/profiles.ts';
-import type { BusinessStore } from '../../../store/store.ts';
 import { telegramHostSql } from '../../../store/host-scope.ts';
+import type { BusinessStore } from '../../../store/store.ts';
 
 /**
  * The subset of the Bot API this reader asks for, so a test can stand in for

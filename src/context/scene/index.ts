@@ -37,11 +37,10 @@ import type { RawConfig } from '../../platform/config/index.ts';
 import { resolveChatConfig } from '../../platform/config/index.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
 import type { BusinessStore } from '../../store/store.ts';
-
-import { MEDIA_MISSING, compareMessages, loadHistoryWindow } from './render.ts';
-import { loadBotSlice, loadOpeningBatch, loadSliceBatch, loadSource, type SceneMessage } from './rows.ts';
 import { formatSnapshot, renderCurrentTime } from '../builder/format.ts';
 import { quotesUnnumberedReplies, usernamePatternFor } from '../builder/schema.ts';
+import { compareMessages, loadHistoryWindow, MEDIA_MISSING } from './render.ts';
+import { loadBotSlice, loadOpeningBatch, loadSliceBatch, loadSource, type SceneMessage } from './rows.ts';
 
 export interface SceneContextOptions {
   /** Same three inputs `renderInjection` uses to size one batch. */

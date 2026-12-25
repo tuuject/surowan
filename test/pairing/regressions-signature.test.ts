@@ -1,23 +1,23 @@
-import { expect, test } from 'vitest';
 import { SIGNATURE_MAX_CLOCK_SKEW_SECONDS } from '@surowan/admin-surface';
+import { expect, test } from 'vitest';
 import { permissionsFromMode } from '../../src/ingress/admin/api-keys.ts';
 import { createPairing, ensureInstanceId, insertClient, revokeClient } from '../../src/ingress/admin/clients/index.ts';
 import { publicKeyFingerprint } from '../../src/ingress/admin/clients/keys.ts';
 import { claimPairing } from '../../src/ingress/admin/clients/pairing.ts';
 import { authenticateClientRequest } from '../../src/ingress/admin/clients/signature.ts';
 import {
-  type PairingFixture,
-  type TestIdentity,
   clientRow,
   countRows,
   installPairingHooks,
   json,
   newIdentity,
+  type PairingFixture,
   pairingFixture,
   pairingProof,
   pairingRow,
   sendSigned,
   signatureHeader,
+  type TestIdentity,
 } from './fixtures.ts';
 
 installPairingHooks();

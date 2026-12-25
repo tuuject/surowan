@@ -15,8 +15,8 @@ import type {
   DiscordTransport,
   DiscordUploadFile,
 } from '../../src/adapters/local-monolith/discord/transport.ts';
-import { FakeCdn } from './media-fakes.ts';
 import { assertLockedMentions, type InteractionCall } from './interaction-fakes.ts';
+import { FakeCdn } from './media-fakes.ts';
 
 /** One request the fake REST client was asked to make. */
 export interface SentRequest {

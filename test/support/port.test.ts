@@ -4,7 +4,7 @@
  * startup failure. These are the cases the source-scanning convention test
  * cannot see.
  */
-import { type Server, createServer } from 'node:net';
+import { createServer, type Server } from 'node:net';
 import { expect, test } from 'vitest';
 import { isPortTaken, reservePort, withPortRetry } from './port.ts';
 

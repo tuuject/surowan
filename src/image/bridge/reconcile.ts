@@ -1,9 +1,9 @@
 import type { GenerationStatus, ImageAsset } from '@surowan/image-service';
 import type { JsonValue } from '../../platform/invocation-context.ts';
 import type { LongTaskService } from '../../store/long-tasks/index.ts';
-import { agentActor } from './submission.ts';
-import { RECEIPT_PROMPT_PREVIEW_LENGTH, type GenerationDelivery, type SendableOutput } from './shared.ts';
 import type { ImageCoreHandle } from './index.ts';
+import { type GenerationDelivery, RECEIPT_PROMPT_PREVIEW_LENGTH, type SendableOutput } from './shared.ts';
+import { agentActor } from './submission.ts';
 
 /**
  * The reconciliation half of the image bridge: a generation settles → the

@@ -1,10 +1,10 @@
-import { getCurrentTools, fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai';
+import { fauxAssistantMessage, fauxProvider, fauxToolCall, getCurrentTools } from '@earendil-works/pi-ai';
 import { eq } from 'drizzle-orm';
 import { describe, expect, test } from 'vitest';
 import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
-import { invocations } from '../../src/store/schema/index.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
+import { invocations } from '../../src/store/schema/index.ts';
 import { fauxRegistry, testTelegramRuntime } from '../helpers.ts';
 import {
   conversationContext,
@@ -14,12 +14,12 @@ import {
   imageGeneration,
   makeTool,
   processOne,
+  type SendArgs,
   sendAudit,
   sendsUsed,
   setup,
   toolAudit,
   update,
-  type SendArgs,
 } from './fixtures.ts';
 
 describe('reply deduplication', () => {

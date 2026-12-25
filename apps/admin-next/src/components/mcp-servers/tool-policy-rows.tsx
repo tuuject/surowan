@@ -1,11 +1,11 @@
 import { Button, IconButton } from '@tuuject/koi-react/button';
-import { Input } from '@tuuject/koi-react/input';
 import { PlusIcon, TrashIcon } from '@tuuject/koi-react/icons';
-import { Switch } from '@tuuject/koi-react/switch';
+import { Input } from '@tuuject/koi-react/input';
 import { css } from '@tuuject/koi-react/styled-system/css';
+import { Switch } from '@tuuject/koi-react/switch';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type ToolPolicyDraft, newToolRow } from './draft.ts';
+import { newToolRow, type ToolPolicyDraft } from './draft.ts';
 
 /**
  * The per-tool policy rows the server editor uses in both modes: in "selected

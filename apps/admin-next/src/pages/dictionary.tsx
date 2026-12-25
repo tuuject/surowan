@@ -27,7 +27,6 @@ import { DictionaryScopePanel } from '@/components/dictionary/scope-panel.tsx';
 import { DownloadIcon, MergeIcon } from '@/components/icons';
 import type { DictionaryDraft, DictionaryEntry, DictionaryScope } from '@/lib/api/dictionary.ts';
 import { createDictionaryEntry, deleteDictionaryEntry, updateDictionaryEntry } from '@/lib/api/dictionary.ts';
-import { type ChatHost, type ChatRef, chatIdHostOf } from '@/lib/host.ts';
 import {
   conflictedEntryIds,
   type DictionaryDraftErrors,
@@ -37,6 +36,7 @@ import {
   normalizeDraft,
   validateDraft,
 } from '@/lib/dictionary.ts';
+import { type ChatHost, type ChatRef, chatIdHostOf } from '@/lib/host.ts';
 import { chatQuery, useListQuery } from '@/lib/list-query';
 import { dictionaryChatsQuery, dictionaryQuery } from '@/lib/queries.ts';
 import { toast } from '@/lib/toast.ts';

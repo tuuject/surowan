@@ -1,25 +1,25 @@
-import { runStartupCatchUp } from '../../src/ingress/telegram-ingestion/catch-up/startup.ts';
-import { ProactiveReplyGate } from '../../src/orchestration/proactive-reply.ts';
 import { afterEach, expect, test } from 'vitest';
+import { runStartupCatchUp } from '../../src/ingress/telegram-ingestion/catch-up/startup.ts';
 import { BOT_COMMANDS, parseBotCommand } from '../../src/ingress/telegram-ingestion/commands.ts';
 import { telegramMessageCues } from '../../src/ingress/telegram-ingestion/cues.ts';
+import { ProactiveReplyGate } from '../../src/orchestration/proactive-reply.ts';
 import { matchTriggerKind } from '../../src/platform/participation.ts';
 import {
-  BOT_IDENTITY,
+  attention,
   BOT_ID,
+  BOT_IDENTITY,
   BOT_USERNAME,
-  GROUP_CHAT_ID,
+  bucketMessages,
   cleanupDirectories,
-  PRIVATE_CHAT_ID,
-  privateMessage,
   editedGroupMessage,
-  setup,
+  GROUP_CHAT_ID,
   groupMessage,
   mentionText,
-  replyFields,
   OUTSIDE_PERIOD,
-  attention,
-  bucketMessages,
+  PRIVATE_CHAT_ID,
+  privateMessage,
+  replyFields,
+  setup,
 } from './fixtures.ts';
 
 // Failure contracts: command interception, foreign/bot identity, ignored users,

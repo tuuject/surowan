@@ -5,7 +5,7 @@
  * transport reading lives here; the intake path never sees a `Message`.
  */
 import type { Message, User } from 'grammy/types';
-import { EMPTY_MESSAGE_CUES, type BotIdentity } from '../../platform/im-host/cues.ts';
+import { type BotIdentity, EMPTY_MESSAGE_CUES } from '../../platform/im-host/cues.ts';
 import {
   type ImageDocument,
   isImageDocument,

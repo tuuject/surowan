@@ -2,7 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { longTasks, taskReceipts } from '../schema/index.ts';
 import type { Orm } from '../store.ts';
 import { deliveryText } from './delivery.ts';
-import { MAX_JSON, jsonText } from './json.ts';
+import { jsonText, MAX_JSON } from './json.ts';
 
 /**
  * Progress of a task that is still waiting. A report is a child row that is

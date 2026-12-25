@@ -8,8 +8,8 @@ import { fauxAssistantMessage } from '@earendil-works/pi-ai';
 import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { afterEach, expect, test } from 'vitest';
-import { dailyUsage, mediaAnalyses, modelCalls, toolCalls } from '../../src/store/schema/index.ts';
-import { media } from '../../src/store/schema/index.ts';
+import { dailyUsage, media, mediaAnalyses, modelCalls, toolCalls } from '../../src/store/schema/index.ts';
+import { generationResolver } from '../fixtures/generated-pictures.ts';
 import {
   CHANNEL_ID,
   closeConnectionFixtures,
@@ -20,7 +20,6 @@ import {
   sendCall,
 } from './chain-fixtures.ts';
 import { callCapability } from './plugin-fixtures.ts';
-import { generationResolver } from '../fixtures/generated-pictures.ts';
 import { chainWithInvocation, settleInvocation } from './send-fixtures.ts';
 
 afterEach(closeConnectionFixtures);

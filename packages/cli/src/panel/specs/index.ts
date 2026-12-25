@@ -3,7 +3,7 @@
  * tool catalog are the same Admin Panel surface.
  */
 export {
-  PANEL_SPECS,
   findPanelSpec,
+  PANEL_SPECS,
   panelCommandsStartingWith,
 } from '@surowan/admin-surface';

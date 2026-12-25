@@ -1,8 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import {
   AddMemoInputSchema,
-  ReadMemoryInputSchema,
   MEMO_DETAIL_MAX_LENGTH,
+  ReadMemoryInputSchema,
   SearchMemoryInputSchema,
   UpdateMemoInputSchema,
 } from '../../src/context/memo-pad/index.ts';

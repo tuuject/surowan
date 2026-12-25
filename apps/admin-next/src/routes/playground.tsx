@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import PlaygroundPage from '@/pages/playground';
 import { playgroundIdParam } from '@/lib/playground-id';
+import PlaygroundPage from '@/pages/playground';
 
 /** The selected room and the run pinned in the inspector live in the URL, so a reload or a deep link restores them. */
 export const Route = createFileRoute('/playground')({

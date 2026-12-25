@@ -14,13 +14,14 @@
  * debounce window itself is resolved in `config/resolve.ts`, because config
  * validation checks it per host before any policy exists.
  */
+
+import type { Orm } from '../store/store.ts';
 import { type ChatLanguage, resolveChatLanguage } from './chat-language.ts';
-import { resolveChatConfig } from './config/index.ts';
 import type { RawConfig } from './config/index.ts';
+import { resolveChatConfig } from './config/index.ts';
+import { resolveAgentSettings } from './config/resolve.ts';
 import { hostExecutionProfile, policyScopeChatId } from './host-profile.ts';
 import type { HostKind } from './im-host/identity.ts';
-import type { Orm } from '../store/store.ts';
-import { resolveAgentSettings } from './config/resolve.ts';
 
 /** The resolved agent settings for one scope. */
 export type InvocationAgentSettings = ReturnType<typeof resolveAgentSettings>;

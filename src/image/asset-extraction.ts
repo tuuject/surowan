@@ -1,5 +1,7 @@
-import { KEYWORDS_LINE_MAX } from '@surowan/image-service';
 import type { Models } from '@earendil-works/pi-ai';
+import { KEYWORDS_LINE_MAX } from '@surowan/image-service';
+import Type from 'typebox';
+import Compile from 'typebox/compile';
 import {
   FitCancelledError,
   FitImageError,
@@ -7,17 +9,15 @@ import {
   type ImageFitLimits,
   MAX_FIT_INPUT_PIXELS,
 } from '../capabilities/media/fit-image.ts';
-import Type from 'typebox';
-import Compile from 'typebox/compile';
+import type { SecretStore } from '../platform/secrets.ts';
 import {
   parseToolModelJson,
   requireToolModel,
-  toolModelReasoningOption,
   type ToolModelSelection,
+  toolModelReasoningOption,
 } from '../platform/tool-model.ts';
-import type { SecretStore } from '../platform/secrets.ts';
-import type { Orm } from '../store/store.ts';
 import { openAuxiliaryModelCall } from '../store/model-calls.ts';
+import type { Orm } from '../store/store.ts';
 
 /**
  * The one-click asset metadata extraction: an auxiliary ("tool") model looks at

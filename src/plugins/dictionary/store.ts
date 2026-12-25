@@ -4,8 +4,8 @@ import { chatIdAliases } from '../../platform/config/index.ts';
 import { type HostKind, parseHostKind } from '../../platform/im-host/identity.ts';
 import { dictionaryEntries } from '../../store/schema/index.ts';
 import { asRunResult, type Orm } from '../../store/store.ts';
-import type { DictionaryDraft, DictionaryEntryRecord, DictionaryScope } from './tools.ts';
 import { DictionaryError, dictionaryTextMatches, normalizeDraft } from './match.ts';
+import type { DictionaryDraft, DictionaryEntryRecord, DictionaryScope } from './tools.ts';
 
 export function newDictionaryId(): string {
   return `dic_${randomUUID().replaceAll('-', '')}`;

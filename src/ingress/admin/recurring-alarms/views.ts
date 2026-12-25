@@ -1,8 +1,6 @@
 import { type SQL, sql } from 'drizzle-orm';
-import type { RecurringAlarmRecord } from '../../../store/recurring-alarms/records.ts';
-import { recurringAlarms } from '../../../store/schema/index.ts';
-import type { Orm } from '../../../store/store.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
+import { parseChatFilter, parseHostFilter, telegramChatIdField } from '../../../store/admin-query/hosts.ts';
 import {
   idSnapshot,
   type Page,
@@ -11,7 +9,9 @@ import {
   snapshotPage,
   whereSql,
 } from '../../../store/admin-query/listing.ts';
-import { parseChatFilter, parseHostFilter, telegramChatIdField } from '../../../store/admin-query/hosts.ts';
+import type { RecurringAlarmRecord } from '../../../store/recurring-alarms/records.ts';
+import { recurringAlarms } from '../../../store/schema/index.ts';
+import type { Orm } from '../../../store/store.ts';
 
 /** How many firings the detail view carries, newest first. */
 export const RECURRING_DETAIL_FIRINGS = 50;

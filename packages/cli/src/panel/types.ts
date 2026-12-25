@@ -5,11 +5,11 @@
  */
 export type {
   AdminAccess,
+  ConfirmKind,
   EndpointSpec,
   HttpMethod,
   PanelCommand,
   PositionalArg,
   ResponseKind,
   RevisionKind,
-  ConfirmKind,
 } from '@surowan/admin-surface';

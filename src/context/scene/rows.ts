@@ -7,16 +7,15 @@ import { sql } from 'drizzle-orm';
 import type { HostKind } from '../../platform/im-host/identity.ts';
 import { parseHostKind } from '../../platform/im-host/identity.ts';
 import type { BusinessStore } from '../../store/store.ts';
-
+import type { PreparedSnapshot } from '../builder/schema.ts';
 import {
   MEDIA_MISSING,
   MEDIA_UNAVAILABLE,
   missingMediaIds,
   renderHistoryRows,
-  storedSnapshotValidator,
   type StoredSnapshot,
+  storedSnapshotValidator,
 } from './render.ts';
-import type { PreparedSnapshot } from '../builder/schema.ts';
 
 export class SceneSliceError extends Error {
   readonly code: string;

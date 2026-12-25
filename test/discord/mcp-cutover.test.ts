@@ -12,10 +12,10 @@ import { expect, test } from 'vitest';
 import { affectedMcpChats } from '../../src/capabilities/mcp/bindings.ts';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
 import { chats, conversations, invocations } from '../../src/store/schema/index.ts';
-import { seedChat } from '../memo/fixtures.ts';
-import { CHAT_A, fixture, queueInvocation, seedContext, withChangedAlpha } from '../cut/mcp-cutover/shared.ts';
 import { SECOND_CHANNEL_ID } from '../config/discord-fixtures.ts';
+import { CHAT_A, fixture, queueInvocation, seedContext, withChangedAlpha } from '../cut/mcp-cutover/shared.ts';
 import { TEST_DISCORD_CHANNEL_ID } from '../fixtures/discord-config.ts';
+import { seedChat } from '../memo/fixtures.ts';
 
 /** A Discord channel Chat with its Conversation, as ingestion would have created it. */
 function seedDiscordChat(store: Awaited<ReturnType<typeof fixture>>['store'], channelId: string) {

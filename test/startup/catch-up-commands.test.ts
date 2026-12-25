@@ -1,14 +1,14 @@
 import { afterAll, describe, expect, test, vi } from 'vitest';
+import { runStartupCatchUp } from '../../src/ingress/telegram-ingestion/catch-up/startup.ts';
 import type { CommandSender } from '../../src/orchestration/bot-commands/index.ts';
 import type { FixtureConfig } from '../helpers.ts';
-import { runStartupCatchUp } from '../../src/ingress/telegram-ingestion/catch-up/startup.ts';
 import {
-  FIRST_CHAT_ID,
-  SECOND_CHAT_ID,
   cleanupDirectories,
   commandUpdate,
+  FIRST_CHAT_ID,
   fakeApi,
   fixedClock,
+  SECOND_CHAT_ID,
   setup,
   textUpdate,
 } from './catch-up-fixtures.ts';

@@ -10,9 +10,9 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import Type, { type TUnsafe } from 'typebox';
 import Compile from 'typebox/compile';
+import type { FileChat, McpServerConfig, RawConfig } from '../../platform/config/index.ts';
 import { allConfiguredChats, resolveChatConfig } from '../../platform/config/index.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
-import type { FileChat, McpServerConfig, RawConfig } from '../../platform/config/index.ts';
 import { type InvocationContext, previewContext } from '../../platform/invocation-context.ts';
 import { boundChatServers, mcpExposure, sameMcpServerConfig, serverToolPolicy } from './bindings.ts';
 import { executeMcpTool, type McpCallDeps } from './calls.ts';

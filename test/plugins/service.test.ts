@@ -4,8 +4,8 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { definePlugin, loadPlugins } from '../../src/plugins/plugin.ts';
 import type { PluginHost, PluginService } from '../../src/plugins/service.ts';
-import { cleanupTaskRuntime, setup } from '../tasks/runtime-fixtures.ts';
 import { ctx } from '../tasks/fixtures.ts';
+import { cleanupTaskRuntime, setup } from '../tasks/runtime-fixtures.ts';
 import { createWorkerPlugin } from './worker-fixture.ts';
 
 afterEach(cleanupTaskRuntime);

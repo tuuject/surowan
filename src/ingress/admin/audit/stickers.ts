@@ -1,6 +1,4 @@
 import { type SQL, sql } from 'drizzle-orm';
-import { stickers } from '../../../store/schema/index.ts';
-import type { Orm } from '../../../store/store.ts';
 import { AdminQueryError, assertToken, bit, num } from '../../../store/admin-query/common.ts';
 import {
   escapeLike,
@@ -13,6 +11,8 @@ import {
   snapshotPage,
   whereSql,
 } from '../../../store/admin-query/listing.ts';
+import { stickers } from '../../../store/schema/index.ts';
+import type { Orm } from '../../../store/store.ts';
 
 interface StickerSetRow {
   readonly id: bigint;

@@ -1,11 +1,9 @@
-import { mkdir, mkdtemp, readFile, readdir, rm, unlink, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, unlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Update } from 'grammy/types';
 import { afterAll, expect, test } from 'vitest';
-import { TelegramIngestion } from '../src/ingress/telegram-ingestion/index.ts';
-import { BucketScheduler } from '../src/orchestration/scheduler/index.ts';
 import { loadConfig } from '../src/adapters/local-monolith/config/index.ts';
 import {
   backupDatabase,
@@ -14,6 +12,8 @@ import {
   stopRunningInstance,
   watchStopRequests,
 } from '../src/adapters/local-monolith/database.ts';
+import { TelegramIngestion } from '../src/ingress/telegram-ingestion/index.ts';
+import { BucketScheduler } from '../src/orchestration/scheduler/index.ts';
 import { purgeExpiredData } from '../src/store/store.ts';
 import { pathExists, sleep, testConfigJsonc, testConfigStore, writeTestConfig } from './helpers.ts';
 

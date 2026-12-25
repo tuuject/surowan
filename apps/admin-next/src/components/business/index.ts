@@ -6,15 +6,15 @@
  */
 
 export { TechText } from './bidi-text';
-export { ChatLabel } from './chat-label';
-export { HostTabs } from './host-tabs';
 export { type ChartDatum, ChartPanel, type ChartSeries, TimeSeriesChart } from './chart-card';
+export { ChatLabel } from './chat-label';
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog';
 export { CopyableIdentity, IdentityText } from './copyable-identity';
 export { CopyableValue } from './copyable-value';
 export { useCursorPages } from './cursor-pages';
 export { DetailError, type DetailErrorProps, DetailSkeleton } from './detail-state';
 export { FormActionBar } from './form-action-bar';
+export { HostTabs } from './host-tabs';
 export { JsonViewer, type JsonViewerProps } from './json-viewer';
 export { type KvItem, KvList, MonoValue, TextValue } from './kv-list';
 export { LazyDetails, type LazyDetailsProps } from './lazy-details';

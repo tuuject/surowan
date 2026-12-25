@@ -17,8 +17,8 @@ import type { SecretStore } from '../../platform/secrets.ts';
 import {
   parseToolModelJson,
   requireToolModel,
-  toolModelReasoningOption,
   type ToolModelSelection,
+  toolModelReasoningOption,
 } from '../../platform/tool-model.ts';
 import { openAuxiliaryModelCall } from '../../store/model-calls.ts';
 import type { Orm } from '../../store/store.ts';

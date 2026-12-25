@@ -14,8 +14,8 @@ import {
   messages,
   senders,
 } from '../../store/schema/index.ts';
-import type { InboundMessage } from './index.ts';
 import type { IntakeDeps } from './buckets.ts';
+import type { InboundMessage } from './index.ts';
 
 export interface StoredMessage {
   readonly id: bigint;

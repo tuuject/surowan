@@ -1,6 +1,6 @@
-import { afterAll, expect, test } from 'vitest';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
+import { afterAll, expect, test } from 'vitest';
 
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';

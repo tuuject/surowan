@@ -2,24 +2,24 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { ADMIN_SURFACE_SPECS, PANEL_SPECS, specAccess, specIsMcpExposed } from '@surowan/admin-surface';
 import { expect, test } from 'vitest';
-import { MINIMAL_CATALOG } from '../../src/ingress/admin/mcp/minimal.ts';
-import { TOOL_CATALOG } from '../../src/ingress/admin/mcp/tools.ts';
+import { isGeneratedPage, renderGeneratedPages } from '../../scripts/docs/generated-pages.ts';
 import {
   CATALOG_HAND_WRITTEN,
   CATALOG_PAGE_MAX_BYTES,
   CLI_CATALOG_PAGE,
+  catalogAssignment,
   HTTP_CATALOG_PATHS,
   INTERFACE_CATALOG_PAGES,
   MCP_CATALOG_PAGE,
-  SESSION_ONLY_ROUTES,
-  catalogAssignment,
   mcpCatalogRows,
   renderInterfaceCatalogPages,
+  SESSION_ONLY_ROUTES,
 } from '../../scripts/docs/interface-catalog/index.ts';
 import { HTTP_PAGES, validateManualRoutes } from '../../scripts/docs/interface-catalog/pages.ts';
-import { isGeneratedPage, renderGeneratedPages } from '../../scripts/docs/generated-pages.ts';
 import { type DocsLocale, docsLocales } from '../../scripts/docs/locales.ts';
 import { repositoryRoot } from '../../scripts/docs/prepare.ts';
+import { MINIMAL_CATALOG } from '../../src/ingress/admin/mcp/minimal.ts';
+import { TOOL_CATALOG } from '../../src/ingress/admin/mcp/tools.ts';
 import { pagesByLocale, rowPath, tableRows } from './interface-catalog-support.ts';
 
 test('every admin-surface command appears in exactly one catalog page', () => {

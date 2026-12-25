@@ -7,6 +7,7 @@
  * out here with the same limits the file accepts.
  */
 import Type, { type Static } from 'typebox';
+import type { SecretInput } from '../../../admin-api/secret-input.ts';
 import {
   DefaultToolPolicySchema,
   MCP_SERVER_ALIAS_PATTERN,
@@ -15,7 +16,6 @@ import {
   ToolPolicySchema,
 } from '../../../platform/config/schema-model.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
-import type { SecretInput } from '../../../admin-api/secret-input.ts';
 
 /** `tools` as the file writes it: the wildcard or an explicit, unique list (which may be empty). */
 export const McpToolsBodySchema = Type.Union([

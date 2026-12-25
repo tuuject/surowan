@@ -1,9 +1,9 @@
 import { SEND_TOOL_NAMES } from '../../capabilities/send/index.ts';
+import { DUPLICATE_SEND_REJECTION_LIMIT, SILENT_SEND_LIMIT } from '../../capabilities/send/support.ts';
 import { activeSleepUntil, isDailyTokenBudgetReached } from '../../store/sleep.ts';
 import { estimateToolRegistryTokens, recordAgentMessage } from './support.ts';
-import type { AgentRun, RoundControl, RunScope } from './types.ts';
 import { estimateInputTokens, maybeCollect } from './transcript.ts';
-import { DUPLICATE_SEND_REJECTION_LIMIT, SILENT_SEND_LIMIT } from '../../capabilities/send/support.ts';
+import type { AgentRun, RoundControl, RunScope } from './types.ts';
 
 /**
  * Safety net for models that draft a group-facing reply as ordinary assistant

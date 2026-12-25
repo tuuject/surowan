@@ -1,7 +1,7 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { createMemberMessagesTool } from './member.ts';
 import { createReadMessagesTool, createSearchTool } from './recall.ts';
-import { groupMemoryEnabled, type GroupMemoryReadEnvironment } from './shared.ts';
+import { type GroupMemoryReadEnvironment, groupMemoryEnabled } from './shared.ts';
 
 /**
  * The first disclosure layer, the raw replay, and one member's own messages.

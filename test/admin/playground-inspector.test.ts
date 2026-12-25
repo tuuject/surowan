@@ -6,8 +6,10 @@
  * sequence of the message it published. Bot output here is written by the real
  * Playground delivery host, so these tests read the same rows a real run does.
  */
-import { expect, test } from 'vitest';
+
 import { eq } from 'drizzle-orm';
+import { expect, test } from 'vitest';
+import { buckets, conversations, invocations } from '../../src/store/schema/index.ts';
 import {
   createRoom,
   fixture,
@@ -19,7 +21,6 @@ import {
   roomState,
   sendMessage,
 } from './playground-fixtures.ts';
-import { buckets, conversations, invocations } from '../../src/store/schema/index.ts';
 
 interface TimelineItem {
   readonly message_id: string;

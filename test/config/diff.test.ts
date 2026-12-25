@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
 import { join } from 'node:path';
+import { expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { diffConfig } from '../../src/platform/config/diff.ts';
 import { testConfigJsonc, writeTestConfig } from '../helpers.ts';

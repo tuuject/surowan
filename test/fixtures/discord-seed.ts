@@ -4,8 +4,8 @@
  * exact shape the ingestion edge leaves them.
  */
 import { eq } from 'drizzle-orm';
-import type { Orm } from '../../src/store/store.ts';
 import { chats, conversations, messageRevisions, messages, senders } from '../../src/store/schema/index.ts';
+import type { Orm } from '../../src/store/store.ts';
 
 export interface SeededDiscordChat {
   readonly chatId: bigint;

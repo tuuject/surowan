@@ -1,7 +1,7 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import { fauxAssistantMessage } from '@earendil-works/pi-ai';
+import { afterAll, describe, expect, test } from 'vitest';
 import { InvocationQueueService } from '../../src/orchestration/invocation-queue/index.ts';
-import { cleanupFixtureDirectories, fixture, fauxAgent, update } from './hot-inject-fixtures.ts';
+import { cleanupFixtureDirectories, fauxAgent, fixture, update } from './hot-inject-fixtures.ts';
 
 afterAll(cleanupFixtureDirectories);
 

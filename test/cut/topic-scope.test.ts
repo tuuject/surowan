@@ -2,14 +2,14 @@ import { afterAll, describe, expect, test } from 'vitest';
 import {
   ALICE,
   BUCKET_WINDOW_MS,
-  FIRST_CHAT,
-  SECOND_CHAT,
   cleanupCutTopicDirectories,
   commandUpdate,
   completeInvocation,
+  FIRST_CHAT,
   forumUpdate,
   groupUpdate,
   invocationHistory,
+  SECOND_CHAT,
   setup,
 } from './topic-fixtures.ts';
 

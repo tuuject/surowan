@@ -4,7 +4,7 @@ import {
   type ResolveHostname,
   resolveAllowedAddress,
 } from '../../../platform/public-http/address.ts';
-import { defaultRequestResolved, readBody, type RequestResolved } from '../../../platform/public-http/request.ts';
+import { defaultRequestResolved, type RequestResolved, readBody } from '../../../platform/public-http/request.ts';
 import { readClientName } from './client-name.ts';
 import { CIMD_MAX_BYTES, CIMD_TIMEOUT_MS } from './constants.ts';
 

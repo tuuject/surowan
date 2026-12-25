@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import type { CompletionContext } from '../../src/platform/invocation-context.ts';
 import {
-  GENERATION_ID,
-  OTHER_CHAT_ID,
-  START,
   buildTool,
   completeInvocation,
   fakeTelegram,
+  GENERATION_ID,
   imageRequests,
+  OTHER_CHAT_ID,
   openConversation,
+  START,
   sendRows,
   sendsUsed,
   setup,

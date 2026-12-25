@@ -1,5 +1,5 @@
-import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
 import type { Api, Model, Models, ModelThinkingLevel } from '@earendil-works/pi-ai';
+import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
 import type { RawConfig } from './config/index.ts';
 
 /**

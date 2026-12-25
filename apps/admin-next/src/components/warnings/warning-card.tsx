@@ -9,6 +9,7 @@ import { ButtonLink } from '@/components/router-links';
 import type { EventWarning, WarningItem, WarningSeverity } from '@/lib/api/warnings.ts';
 import { formatTime } from '@/lib/format';
 import { stringVariable, unknownTemplateEntries, WarningDetails } from './warning-details.tsx';
+
 function severityTone(severity: WarningSeverity): 'warning' | 'danger' {
   return severity === 'critical' ? 'danger' : 'warning';
 }

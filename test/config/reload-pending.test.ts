@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
 import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { expect, test } from 'vitest';
 import { resolveBucketTiming } from '../../src/platform/config/resolve.ts';
 import { CHAT_ID, setup } from './reload-fixtures.ts';
 

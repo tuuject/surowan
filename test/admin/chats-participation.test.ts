@@ -1,12 +1,11 @@
-import { updateChatParticipation } from '../../src/ingress/admin/chat/participation.ts';
-import { expect, test } from 'vitest';
 import { readFile, writeFile } from 'node:fs/promises';
-import type { FileConfig } from '../../src/platform/config/index.ts';
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import { compileParticipation } from '../../src/platform/participation.ts';
-
-import { fixture } from './chats-fixtures.ts';
+import { expect, test } from 'vitest';
 import type { ChatWriteResponse } from '../../apps/admin-next/src/lib/api/chats.ts';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { updateChatParticipation } from '../../src/ingress/admin/chat/participation.ts';
+import type { FileConfig } from '../../src/platform/config/index.ts';
+import { compileParticipation } from '../../src/platform/participation.ts';
+import { fixture } from './chats-fixtures.ts';
 
 test('removing active windows preserves other participation fields instead of faking an unrestricted chat', async () => {
   const f = await fixture();

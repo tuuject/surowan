@@ -1,14 +1,6 @@
 import { and, desc, eq, gte, inArray, type SQL, sql } from 'drizzle-orm';
 import { hostsWhere } from '../../../platform/host-profile.ts';
-import {
-  chats,
-  contextMessages,
-  contextRefs,
-  conversationContexts,
-  conversations,
-} from '../../../store/schema/index.ts';
-import type { Orm } from '../../../store/store.ts';
-import { toolContentView } from '../tool-images.ts';
+import { MAX_PAYLOAD_PREVIEW_LENGTH } from '../../../store/admin-query/common.ts';
 import { chatIdentityFields, parseNativeHostScope } from '../../../store/admin-query/hosts.ts';
 import {
   type ListQuery,
@@ -18,7 +10,15 @@ import {
   snapshotPage,
   timeSnapshot,
 } from '../../../store/admin-query/listing.ts';
-import { MAX_PAYLOAD_PREVIEW_LENGTH } from '../../../store/admin-query/common.ts';
+import {
+  chats,
+  contextMessages,
+  contextRefs,
+  conversationContexts,
+  conversations,
+} from '../../../store/schema/index.ts';
+import type { Orm } from '../../../store/store.ts';
+import { toolContentView } from '../tool-images.ts';
 
 interface ConversationContextRow {
   readonly id: bigint;

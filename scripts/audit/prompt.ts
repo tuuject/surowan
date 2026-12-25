@@ -1,5 +1,5 @@
-import type Database from 'better-sqlite3';
 import { writeFile } from 'node:fs/promises';
+import type Database from 'better-sqlite3';
 import { field } from './support.ts';
 
 export async function runPrompt(database: Database.Database, id: number, out: string | null): Promise<string> {

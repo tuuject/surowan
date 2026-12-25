@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest';
-import { createDictionaryTools } from '../../src/plugins/dictionary/tools.ts';
 import {
   decodeAliasCell,
   encodeAliasCell,
@@ -7,6 +6,7 @@ import {
   parseDictionaryImport,
 } from '../../src/plugins/dictionary/format.ts';
 import { DictionaryStore } from '../../src/plugins/dictionary/store.ts';
+import { createDictionaryTools } from '../../src/plugins/dictionary/tools.ts';
 import { fixture } from './fixtures.ts';
 
 test('entry writes are revision-checked and never move scope', async () => {

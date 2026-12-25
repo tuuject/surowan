@@ -4,13 +4,13 @@ import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
 
 import { deepEqual } from '../../platform/config/diff-merge.ts';
+import { PROVIDER_ALIAS_PATTERN } from '../../platform/config/semantics.ts';
 import { sameConnection } from '../../platform/providers.ts';
-import type { BusinessStore } from '../../store/store.ts';
+import { AdminQueryError } from '../../store/admin-query/common.ts';
 import { recordModelCallCharge } from '../../store/cost-ledger.ts';
 import { modelCalls } from '../../store/schema/index.ts';
-import { AdminQueryError } from '../../store/admin-query/common.ts';
+import type { BusinessStore } from '../../store/store.ts';
 import type { ProviderWriteContext } from './providers/index.ts';
-import { PROVIDER_ALIAS_PATTERN } from '../../platform/config/semantics.ts';
 
 const HEALTH_PROMPT = 'reply with extract content: ok';
 const TIMEOUT_MS = 30_000;

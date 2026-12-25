@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, test } from 'vitest';
 import { encodeContextMessage } from '../../src/context/codec.ts';
+import { ContextRefStore } from '../../src/context/refs.ts';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
 import { listConversationContexts } from '../../src/context/store/queries.ts';
 import { StaleContextError } from '../../src/context/store/types.ts';
-import { ContextRefStore } from '../../src/context/refs.ts';
 import { assistantText, cleanupContextStoreDirectories, conversationId, fixture, mediaId } from './store-fixtures.ts';
 
 afterAll(cleanupContextStoreDirectories);

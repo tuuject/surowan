@@ -3,8 +3,9 @@
  * keeps its Context, a publish behind a stuck cutover returns in bounded time,
  * and a forum topic created during the wait is fenced before the swap.
  */
-import { eq } from 'drizzle-orm';
+
 import { join } from 'node:path';
+import { eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import { ConversationContextStore } from '../../../src/context/store/index.ts';
 import { contextMessages, conversations, invocations } from '../../../src/store/schema/index.ts';

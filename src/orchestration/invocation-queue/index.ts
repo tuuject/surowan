@@ -7,8 +7,10 @@ import { LongTaskService } from '../../store/long-tasks/index.ts';
 import { ParticipationRegistry } from '../../store/participation.ts';
 import { buckets, invocationBuckets } from '../../store/schema/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
-import { everyHostReady, type HostReadiness } from '../host-scope.ts';
 import { DecisionGate, type DecisionGateOptions } from '../decision-gate/index.ts';
+import { everyHostReady, type HostReadiness } from '../host-scope.ts';
+import { ProactiveReplyGate, type ProactiveReplyGateOptions } from '../proactive-reply.ts';
+import { finishRuntimeCatchUpQueue } from './catch-up.ts';
 import { processDueBuckets } from './due.ts';
 import {
   releaseUninjectedBuckets as releaseUninjected,
@@ -16,10 +18,8 @@ import {
   suppressInvalidQueuedReceipts as suppressInvalidQueued,
 } from './outcomes.ts';
 import { processReceiptsDue } from './receipts.ts';
-import { finishRuntimeCatchUpQueue } from './catch-up.ts';
 import { finishStartupCatchUpQueue, recoverQueue } from './recovery.ts';
 import { type InvocationQueueDeps, sleepUntilFor } from './shared.ts';
-import { ProactiveReplyGate, type ProactiveReplyGateOptions } from '../proactive-reply.ts';
 
 export const RECOVERY_MAX_AGE_MS = 5 * 60_000;
 export const STARTUP_CATCH_UP_STATE_KEY = 'telegram_startup_catch_up';

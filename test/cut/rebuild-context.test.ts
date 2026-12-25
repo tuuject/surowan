@@ -1,21 +1,21 @@
 import type { Update } from 'grammy/types';
 import { afterAll, describe, expect, test } from 'vitest';
-import { BotCommandService } from '../../src/orchestration/bot-commands/index.ts';
-import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
 import { StaleContextError } from '../../src/context/store/types.ts';
+import { BotCommandService } from '../../src/orchestration/bot-commands/index.ts';
+import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { sleep } from '../helpers.ts';
 import {
   ALICE,
   BUCKET_WINDOW_MS,
-  FIRST_CHAT,
-  SECOND_CHAT,
   cleanupCutTopicDirectories,
   commandUpdate,
+  FIRST_CHAT,
   forumUpdate,
   groupUpdate,
   invocationHistory,
+  SECOND_CHAT,
   setup,
 } from './topic-fixtures.ts';
 

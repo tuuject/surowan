@@ -6,21 +6,21 @@ import { ToolError } from '../../../platform/tool-error.ts';
 import { senders } from '../../../store/schema/index.ts';
 import { finishToolCall, startToolCall } from '../../../store/store.ts';
 import { localDayWindow, parseDay } from '../day.ts';
+import { GROUP_MEMORY_MEMBER_SEARCH_DEFAULT_LIMIT, SearchMemberMessagesInputSchema } from '../index.ts';
 import {
-  loadMessagesBySender,
-  renderGroupTranscript,
   type GroupMemoryMessageRow,
   type GroupTranscriptOptions,
+  loadMessagesBySender,
+  renderGroupTranscript,
 } from '../messages.ts';
-import { GROUP_MEMORY_MEMBER_SEARCH_DEFAULT_LIMIT, SearchMemberMessagesInputSchema } from '../index.ts';
 import {
   authorizeRecallImages,
   chatSettings,
   fitCharacterBudget,
-  imageHint,
-  refsDetails,
   type GroupMemoryReadEnvironment,
+  imageHint,
   type RecallImages,
+  refsDetails,
 } from './shared.ts';
 
 export function createMemberMessagesTool(

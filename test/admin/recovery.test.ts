@@ -1,13 +1,13 @@
 import { spawn } from 'node:child_process';
-import { afterEach, describe, expect, test } from 'vitest';
 import { access, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verify } from '@node-rs/argon2';
-import { AdminAuth } from '../../src/ingress/admin/auth.ts';
+import { afterEach, describe, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ServeLock, SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { AdminAuth } from '../../src/ingress/admin/auth.ts';
 import { writeTestConfig } from '../helpers.ts';
 
 const BIN = fileURLToPath(new URL('../../src/cli.ts', import.meta.url));

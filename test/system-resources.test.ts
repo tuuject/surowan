@@ -1,14 +1,14 @@
-import { afterAll, expect, test } from 'vitest';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { afterAll, expect, test } from 'vitest';
+import { FileSystemResources } from '../src/adapters/local-monolith/system-resources.ts';
 import {
-  SYSTEM_RESOURCE_MAX_BYTES,
-  SystemResourceError,
   emptySystemResources,
   renderSkillIndexPrompt,
+  SYSTEM_RESOURCE_MAX_BYTES,
+  SystemResourceError,
 } from '../src/platform/system-resources.ts';
-import { FileSystemResources } from '../src/adapters/local-monolith/system-resources.ts';
 import { bundledSystemResources } from './helpers.ts';
 
 const directories: string[] = [];

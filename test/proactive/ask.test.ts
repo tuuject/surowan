@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
-import { groupMessage, resetHarness, setup, START, BOT_USERNAME } from './reply-harness.ts';
+import { BOT_USERNAME, groupMessage, resetHarness, START, setup } from './reply-harness.ts';
 
 afterEach(resetHarness);
 for (const askOnly of [false, true]) {

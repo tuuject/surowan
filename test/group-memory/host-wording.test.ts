@@ -5,8 +5,8 @@
  */
 import { fauxAssistantMessage } from '@earendil-works/pi-ai';
 import { expect, test } from 'vitest';
-import { SleepingService } from '../../src/context/group-memory/sleeping.ts';
 import { GROUP_MEMORY_SUMMARY_PROMPT_LENGTH } from '../../src/context/group-memory/index.ts';
+import { SleepingService } from '../../src/context/group-memory/sleeping.ts';
 import { groupMemoryFixture, seedMessage } from './fixtures.ts';
 
 const TELEGRAM_CONSOLIDATION_PROMPT = [

@@ -6,6 +6,10 @@ import { ContextBuilder } from '../../context/builder/index.ts';
 import type { InvocationContext, VisibleSender } from '../../platform/invocation-context.ts';
 import { applyToolSchemaKeywords } from '../../platform/tool-schema.ts';
 import { buckets } from '../../store/schema/index.ts';
+import type { CachedConversationAgent } from '../conversation-runtime.ts';
+import { attachBucketToInvocation } from '../invocation-queue/index.ts';
+import { guardToolExecution } from '../tool-execution.ts';
+import { scopeChatId } from './observability.ts';
 import {
   buildTools,
   estimateToolRegistryCharacters,
@@ -14,12 +18,8 @@ import {
   recordToolRegistry,
   validateToolRegistry,
 } from './support.ts';
-import type { AgentRun, RunScope } from './types.ts';
-import { scopeChatId } from './observability.ts';
 import { createCachedAgent, estimateInputTokens, lastStickerCatalog } from './transcript.ts';
-import type { CachedConversationAgent } from '../conversation-runtime.ts';
-import { attachBucketToInvocation } from '../invocation-queue/index.ts';
-import { guardToolExecution } from '../tool-execution.ts';
+import type { AgentRun, RunScope } from './types.ts';
 
 /**
  * Opens the run: binds the tool set, resolves the cached agent for this

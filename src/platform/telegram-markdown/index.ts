@@ -25,8 +25,8 @@ import { isRecord, type MarkdownBody } from './shared.ts';
 
 export { entitiesMarkdown } from './entities.ts';
 export { type RichMention, richMessageMentions, richMessagePlainText } from './matching.ts';
-export { type ImageDocument, isImageDocument, type RichMedia, type TelegramPhoto } from './rich-media.ts';
 export { type RichMarkdown, richMessageMarkdown } from './rich.ts';
+export { type ImageDocument, isImageDocument, type RichMedia, type TelegramPhoto } from './rich-media.ts';
 
 export interface RenderedBody {
   readonly text: string | null;

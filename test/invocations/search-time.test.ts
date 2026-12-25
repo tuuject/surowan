@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { listInvocations } from '../../src/ingress/admin/audit/invocations.ts';
-import { codeOf, current, ids, list, matched, type Item, useInvocationSearchFixture } from './search-fixtures.ts';
+import { codeOf, current, type Item, ids, list, matched, useInvocationSearchFixture } from './search-fixtures.ts';
 
 /**
  * Precision windows, timezone/DST resolution and parameter-level errors for

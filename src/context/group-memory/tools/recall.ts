@@ -5,28 +5,28 @@ import { ToolError } from '../../../platform/tool-error.ts';
 import { finishToolCall, startToolCall } from '../../../store/store.ts';
 import { nextDay, parseDay, previousDay, searchDayWindow } from '../day.ts';
 import {
-  loadMessagesInRange,
-  renderGroupTranscript,
-  type GroupMemoryMessageRow,
-  type GroupTranscriptOptions,
-} from '../messages.ts';
-import {
   GROUP_MEMORY_READ_MAX_MESSAGES,
   GROUP_MEMORY_READ_MAX_SPAN,
+  type GroupMemoryEntry,
   ReadGroupMessagesInputSchema,
   SearchGroupMemoryInputSchema,
   THIRTY_HOUR_DAY_START_HOUR,
-  type GroupMemoryEntry,
 } from '../index.ts';
+import {
+  type GroupMemoryMessageRow,
+  type GroupTranscriptOptions,
+  loadMessagesInRange,
+  renderGroupTranscript,
+} from '../messages.ts';
 import { GroupMemoryStore } from '../store.ts';
 import {
   authorizeRecallImages,
   chatSettings,
   fitCharacterBudget,
-  imageHint,
-  refsDetails,
   type GroupMemoryReadEnvironment,
+  imageHint,
   type RecallImages,
+  refsDetails,
 } from './shared.ts';
 
 export function createSearchTool(

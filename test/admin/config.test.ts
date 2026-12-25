@@ -2,16 +2,17 @@
  * Admin config surface: bind host loading, the admin whitelist and the
  * agent model switch, all hot-applied through the config file.
  */
-import { expect, test } from 'vitest';
+
 import { join } from 'node:path';
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { expect, test } from 'vitest';
 import { readConfigRevision } from '../../src/adapters/local-monolith/config/file.ts';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import { fixture, PASSWORD, post, readJson, request, sessionCookie } from './fixtures.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { fixture, PASSWORD, post, readJson, request, sessionCookie } from './fixtures.ts';
 
 test('admins API manages the config whitelist and hot-applies it', async () => {
   const { store, loaded, configStore, directory } = await fixture();

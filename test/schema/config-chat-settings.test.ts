@@ -1,5 +1,5 @@
-import { afterAll, expect, test } from 'vitest';
 import { join } from 'node:path';
+import { afterAll, expect, test } from 'vitest';
 
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import type { FileChat, FileConfig } from '../../src/platform/config/index.ts';

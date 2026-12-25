@@ -4,9 +4,9 @@
  */
 import { expect, test } from 'vitest';
 import { createApiKey } from '../../src/ingress/admin/api-keys.ts';
+import { createAdminAccount } from '../fixtures/admin-account.ts';
 import { seedAdminFixture } from '../fixtures/admin-seed.ts';
 import { T } from '../fixtures/admin-seed-data.ts';
-import { createAdminAccount } from '../fixtures/admin-account.ts';
 import { fixture, PASSWORD, post, readJson, request, sessionCookie } from './fixtures.ts';
 
 test('the cost listing pages the ledger newest first with filters, totals and link state', async () => {

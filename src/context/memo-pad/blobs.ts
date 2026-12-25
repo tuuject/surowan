@@ -4,7 +4,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import { memoBlobs } from '../../store/schema/index.ts';
 import { asRunResult, type Orm } from '../../store/store.ts';
-import { type MemoBlob, MEMO_BLOB_URI_PREFIX, memoBlobIdsIn, newMemoBlobId } from './index.ts';
+import { MEMO_BLOB_URI_PREFIX, type MemoBlob, memoBlobIdsIn, newMemoBlobId } from './index.ts';
 
 /** Matches the normalized image output cap; larger payloads are refused. */
 export const MEMO_BLOB_MAX_BYTES = 10 * 1024 * 1024;

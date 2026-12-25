@@ -5,16 +5,16 @@
  */
 import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import type { ChatLanguage } from '../../../platform/chat-language.ts';
-import { DEFAULT_CHAT_LANGUAGE, isChatLanguage, resolveChatLanguage } from '../../../platform/chat-language.ts';
-import { configuredChats, resolveChatConfig } from '../../../platform/config/index.ts';
-import type { RawConfig } from '../../../platform/config/index.ts';
-import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import {
   botCommandsFor,
   clearChatBotCommands,
   setChatBotCommands,
 } from '../../../ingress/telegram-ingestion/commands.ts';
+import type { ChatLanguage } from '../../../platform/chat-language.ts';
+import { DEFAULT_CHAT_LANGUAGE, isChatLanguage, resolveChatLanguage } from '../../../platform/chat-language.ts';
+import type { RawConfig } from '../../../platform/config/index.ts';
+import { configuredChats, resolveChatConfig } from '../../../platform/config/index.ts';
+import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import { liveTelegramChatId } from '../../../store/chat-identity.ts';
 import { appState } from '../../../store/schema/index.ts';
 import type { BusinessStore } from '../../../store/store.ts';

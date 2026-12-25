@@ -8,20 +8,20 @@
  * This is not a test file: it is imported by the `admin*.test.ts` suites, and
  * registers their shared temp-directory cleanup.
  */
-import { afterAll } from 'vitest';
-import { trackTempDirectory } from '../helpers.ts';
+
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Update } from 'grammy/types';
+import { afterAll } from 'vitest';
+import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
 import type { LiveStreamOptions } from '../../src/ingress/admin/routes/live.ts';
-import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import type { ImConnectionRegistry } from '../../src/platform/im-connection.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import type { McpServerAvailability } from '../../src/platform/warning-catalog.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
+import { testConfigJsonc, testConfigStore, trackTempDirectory, writeTestConfig } from '../helpers.ts';
 
 const PASSWORD = 'correct-horse-battery';
 export const directories: string[] = [];

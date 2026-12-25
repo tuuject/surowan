@@ -12,8 +12,8 @@ import {
   DiscordUnavailableError,
 } from '../../src/adapters/local-monolith/discord/failures.ts';
 import { discordMessageNumbers, hostSends } from '../../src/store/schema/index.ts';
-import { restRateLimited, restUnreachable } from './connection-fixtures.ts';
 import { closeConnectionFixtures, finish, openChain, sendCall } from './chain-fixtures.ts';
+import { restRateLimited, restUnreachable } from './connection-fixtures.ts';
 import { chainWithInvocation, deliveryTarget, toolAudit } from './send-fixtures.ts';
 
 afterEach(closeConnectionFixtures);

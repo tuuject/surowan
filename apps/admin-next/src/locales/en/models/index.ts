@@ -5,12 +5,12 @@
  * them into the tree every other locale mirrors.
  */
 
-import { picker, drafts, edit, compat, shared } from './catalog.ts';
-import { headers, connection, wizard } from './connection.ts';
+import { compat, drafts, edit, picker, shared } from './catalog.ts';
+import { connection, headers, wizard } from './connection.ts';
 import { developer } from './developer.ts';
 import { feedback, match, source, switchConfirm, validation } from './notes.ts';
 import { page, restart } from './page.ts';
-import { roles, kind, apiFormat, modality, toolModel } from './roles.ts';
+import { apiFormat, kind, modality, roles, toolModel } from './roles.ts';
 import { settings } from './settings.ts';
 
 export const models = {

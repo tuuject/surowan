@@ -1,3 +1,4 @@
+import type { HostKind } from '../../platform/im-host/identity.ts';
 import {
   DICTIONARY_ALIAS_MAX_LENGTH,
   DICTIONARY_DEFINITION_MAX_LENGTH,
@@ -6,7 +7,6 @@ import {
   DictionaryError,
   normalizeAliases,
 } from './match.ts';
-import type { HostKind } from '../../platform/im-host/identity.ts';
 import type { DictionaryDraft, DictionaryEntryRecord, DictionaryScope } from './tools.ts';
 
 /**

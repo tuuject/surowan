@@ -1,8 +1,19 @@
-import type { ConfigEdit } from '../../platform/config/write.ts';
+import { CONFIG_WRITE_STATUS, readConfigFile } from '../../admin-api/config-file.ts';
+import {
+  json,
+  REPLAY_BODY_MAX_BYTES,
+  readJsonObject,
+  redact,
+  requiredRevision,
+  revisionRequired,
+  SECURITY_HEADERS,
+} from '../../admin-api/http.ts';
 import { configuredChats, fileChatSection } from '../../platform/config/index.ts';
+import type { ConfigEdit } from '../../platform/config/write.ts';
 import { resolveToolModel } from '../../platform/tool-model.ts';
+import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../store/admin-query/common.ts';
+import { DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../../store/admin-query/hosts.ts';
 import type { PanelHandler, PanelHost, PanelRoutes } from '../panel.ts';
-import { DictionaryStore } from './store.ts';
 import {
   createDictionaryEntry,
   deleteDictionaryEntry,
@@ -24,18 +35,7 @@ import {
   previewDictionaryImport,
   updateDictionaryEntry,
 } from './admin.ts';
-import {
-  REPLAY_BODY_MAX_BYTES,
-  SECURITY_HEADERS,
-  json,
-  readJsonObject,
-  redact,
-  requiredRevision,
-  revisionRequired,
-} from '../../admin-api/http.ts';
-import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../store/admin-query/common.ts';
-import { DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../../store/admin-query/hosts.ts';
-import { CONFIG_WRITE_STATUS, readConfigFile } from '../../admin-api/config-file.ts';
+import { DictionaryStore } from './store.ts';
 
 /** `/api/dictionary`: entries, import, export, merging and the injection settings. */
 export const dictionaryPanel: PanelRoutes = { root: 'dictionary', create: createDictionaryHandler };

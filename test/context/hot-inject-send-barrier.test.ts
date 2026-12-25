@@ -1,12 +1,11 @@
-import { afterAll, describe, expect, test, vi } from 'vitest';
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
 import type { Update } from 'grammy/types';
+import { afterAll, describe, expect, test, vi } from 'vitest';
 import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
-
-import { cleanupFixtureDirectories, fixture, fauxAgent, update, type Fixture } from './hot-inject-fixtures.ts';
-import { sleep } from '../helpers.ts';
 import { SEND_BARRIER_TEXT } from '../../src/capabilities/send/support.ts';
+import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import { sleep } from '../helpers.ts';
+import { cleanupFixtureDirectories, type Fixture, fauxAgent, fixture, update } from './hot-inject-fixtures.ts';
 
 afterAll(cleanupFixtureDirectories);
 

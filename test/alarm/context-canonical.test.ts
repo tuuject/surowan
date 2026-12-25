@@ -1,8 +1,7 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
 import { fauxAssistantMessage, type ToolResultMessage } from '@earendil-works/pi-ai';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
 import { BotCommandService } from '../../src/orchestration/bot-commands/index.ts';
-import { completeAlarmTask, getAlarmTask, insertAlarmTask } from './fixtures.ts';
 import {
   CHAT_ID,
   call,
@@ -10,14 +9,15 @@ import {
   executeResults,
   futureIso,
   listItems,
-  retainedMessages,
   resultText,
+  retainedMessages,
   runBatch,
   runtimeFixture,
   send,
   toolCallAudits,
   update,
 } from './context-fixtures.ts';
+import { completeAlarmTask, getAlarmTask, insertAlarmTask } from './fixtures.ts';
 
 afterEach(cleanupAlarmFixtures);
 

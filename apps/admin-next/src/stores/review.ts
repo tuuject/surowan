@@ -5,9 +5,9 @@ import {
   REVIEW_TEXT_MAX_CHARS,
   type ReviewComment,
   type ReviewDraftData,
+  type ReviewEventKind,
   type ReviewedInvocation,
   type ReviewedInvocationMeta,
-  type ReviewEventKind,
   type ReviewPurpose,
   truncateExcerpt,
 } from '@/lib/review-export.ts';

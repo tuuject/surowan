@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
+import { fitReplyText, formatPercent } from '../../src/orchestration/bot-commands/format.ts';
 import { commandMessages } from '../../src/orchestration/bot-commands/messages/index.ts';
 import { CHAT_LANGUAGES } from '../../src/platform/chat-language.ts';
 import { hostExecutionProfile } from '../../src/platform/host-profile.ts';
-import { fitReplyText, formatPercent } from '../../src/orchestration/bot-commands/format.ts';
 
 test('non-Chinese locales separate model validation errors from the menu and keep zh-CN copied output', () => {
   expect(commandMessages('zh-CN').invalidPage).toBe('无效页码。');

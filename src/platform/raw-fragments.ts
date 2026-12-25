@@ -11,8 +11,8 @@
 import { cuesFromDiscordFragment } from './discord-fragment.ts';
 import { type BotIdentity, EMPTY_MESSAGE_CUES, type MessageCues } from './im-host/cues.ts';
 import type { HostKind } from './im-host/identity.ts';
-import { bodyFromFragment, type RenderedBody } from './telegram-markdown/index.ts';
 import { asksFromFragment, cuesFromFragment } from './telegram-markdown/cues.ts';
+import { bodyFromFragment, type RenderedBody } from './telegram-markdown/index.ts';
 
 /** The stored revision fields a body render may need besides the fragment. */
 export interface RawFragmentStoredBody {

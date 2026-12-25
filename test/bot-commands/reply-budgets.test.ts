@@ -5,7 +5,7 @@ import { commandMessages } from '../../src/orchestration/bot-commands/messages/i
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { TEST_DISCORD_CHANNEL_ID } from '../fixtures/discord-config.ts';
-import { ALICE, FIXED_NOW, cleanupDirectories, setup, textUpdate } from './fixtures.ts';
+import { ALICE, cleanupDirectories, FIXED_NOW, setup, textUpdate } from './fixtures.ts';
 
 afterAll(cleanupDirectories);
 

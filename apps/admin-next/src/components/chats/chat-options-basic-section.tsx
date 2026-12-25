@@ -6,9 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { PageSection } from '@/components/sectioned-page';
 import type { ChatsView } from '@/lib/api/chats.ts';
 import type { ChatHost } from '@/lib/host.ts';
-import { ChatSettingsFields } from './chat-settings-fields.tsx';
 import type { BasicDraft } from './chat-options-draft.ts';
 import { SectionError } from './chat-options-section-error.tsx';
+import { ChatSettingsFields } from './chat-settings-fields.tsx';
 
 export function BasicSection({
   host,

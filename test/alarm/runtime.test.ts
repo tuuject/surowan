@@ -1,11 +1,11 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import { fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai';
+import { afterAll, describe, expect, test } from 'vitest';
 import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
 import { KeyedSemaphore } from '../../src/platform/concurrency.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
-import { cleanupTestDirectories, insertAlarm, setup, update } from './fixtures.ts';
 import { fauxRegistry, testTelegramRuntime } from '../helpers.ts';
+import { cleanupTestDirectories, insertAlarm, setup, update } from './fixtures.ts';
 
 afterAll(async () => {
   await cleanupTestDirectories();

@@ -1,11 +1,11 @@
-import { afterAll } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { FileConfig } from '../../src/platform/config/index.ts';
+import { afterAll } from 'vitest';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import type { ConfigChange } from '../../src/platform/config/diff.ts';
-import { testConfigJsonc, trackTempDirectory, writeTestConfig, type FixtureConfig } from '../helpers.ts';
+import type { FileConfig } from '../../src/platform/config/index.ts';
+import { type FixtureConfig, testConfigJsonc, trackTempDirectory, writeTestConfig } from '../helpers.ts';
 
 const directories: string[] = [];
 

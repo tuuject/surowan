@@ -3,12 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Update } from 'grammy/types';
 import { expect, test } from 'vitest';
+import { loadConfig } from '../src/adapters/local-monolith/config/index.ts';
+import { SqliteStore } from '../src/adapters/local-monolith/database.ts';
 import type { ContextInjectionInput, ContextInjector } from '../src/context/injector.ts';
 import { TelegramIngestion } from '../src/ingress/telegram-ingestion/index.ts';
 import { BucketScheduler } from '../src/orchestration/scheduler/index.ts';
-import { loadConfig } from '../src/adapters/local-monolith/config/index.ts';
 import { contribute, defineExtensionPoint, definePlugin, loadPlugins } from '../src/plugins/plugin.ts';
-import { SqliteStore } from '../src/adapters/local-monolith/database.ts';
 import { renderInvocationContext, testConfigStore, writeTestConfig } from './helpers.ts';
 
 test('loadPlugins rejects invalid, duplicate and runtime-reserved plugin ids', () => {

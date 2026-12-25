@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 import { capability } from '../../capabilities/execute-tool.ts';
 import { definePlugin } from '../plugin.ts';
-import { alarmPanel } from './panel.ts';
 import { createAlarmTool, createDeleteAlarmTool, createListAlarmTool } from './alarm.ts';
+import { alarmPanel } from './panel.ts';
 
 export { createAlarmTool, createDeleteAlarmTool, createListAlarmTool } from './alarm.ts';
 

@@ -1,4 +1,4 @@
-import { fauxAssistantMessage, type FauxResponseFactory } from '@earendil-works/pi-ai';
+import { type FauxResponseFactory, fauxAssistantMessage } from '@earendil-works/pi-ai';
 import { eq } from 'drizzle-orm';
 import { expect, test } from 'vitest';
 import { SleepingService } from '../../src/context/group-memory/sleeping.ts';

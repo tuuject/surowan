@@ -1,6 +1,6 @@
-import { assembleRawConfig, type FileConfig, type RawConfig, type VisionSectionConfig } from './index.ts';
 import { ChangeRecorder, classify, deepEqual, mergeField, unionKeys } from './diff-merge.ts';
 import { mergeProviders } from './diff-providers.ts';
+import { assembleRawConfig, type FileConfig, type RawConfig, type VisionSectionConfig } from './index.ts';
 
 /**
  * How a changed configuration path can take effect.

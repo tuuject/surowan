@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from 'vitest';
 import type { Update } from 'grammy/types';
-import { type StartupCatchUpApi, runStartupCatchUp } from '../../src/ingress/telegram-ingestion/catch-up/startup.ts';
-import { DAY_WINDOW, attention, cleanupDirectories, groupMessage, mentionText, setup } from './fixtures.ts';
+import { afterEach, describe, expect, test } from 'vitest';
+import { runStartupCatchUp, type StartupCatchUpApi } from '../../src/ingress/telegram-ingestion/catch-up/startup.ts';
+import { attention, cleanupDirectories, DAY_WINDOW, groupMessage, mentionText, setup } from './fixtures.ts';
 
 afterEach(async () => {
   await cleanupDirectories();

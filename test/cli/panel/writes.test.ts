@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
+import { describe, expect, it } from 'vitest';
 import { errorCode, loginPanel, panelFixture, runCli, storedApiKey } from './fixtures.ts';
 
 describe('surowan-utils panel writes', () => {

@@ -1,7 +1,8 @@
 import type { AgentContext, AgentMessage } from '@earendil-works/pi-agent-core';
-import { isLowDailyTokenBudget } from '../../store/sleep.ts';
 import { estimateTextTokens } from '../../platform/token-estimate.ts';
+import { isLowDailyTokenBudget } from '../../store/sleep.ts';
 import { guardToolExecution } from '../tool-execution.ts';
+import { logContextInjected, logZzzExposure, scopeChatId } from './observability.ts';
 import {
   deferCollectingBucket,
   estimateToolDefinitionTokens,
@@ -9,9 +10,8 @@ import {
   recordToolRegistry,
   validateToolRegistry,
 } from './support.ts';
-import type { AgentRun, RoundControl, RunScope, StopReason } from './types.ts';
-import { logContextInjected, logZzzExposure, scopeChatId } from './observability.ts';
 import { collectTranscriptMessageIds, estimateMessagesTokens, estimateTranscriptCharacters } from './transcript.ts';
+import type { AgentRun, RoundControl, RunScope, StopReason } from './types.ts';
 
 /**
  * Round control: injecting user batches, freeing the agent at a round end, and

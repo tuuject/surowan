@@ -2,9 +2,9 @@ import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { type HostKind, unreachableHostKind } from '../../platform/im-host/identity.ts';
-import { DISCORD_USERNAME, TELEGRAM_USERNAME } from './format.ts';
 import type { ContextRefStore } from '../refs.ts';
 import type { ContextHeader } from '../store/types.ts';
+import { DISCORD_USERNAME, TELEGRAM_USERNAME } from './format.ts';
 
 const Strict = { additionalProperties: false } as const;
 const RangeArraySchema = Type.Array(

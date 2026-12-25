@@ -1,9 +1,9 @@
 import { and, eq } from 'drizzle-orm';
 import type { Message } from 'grammy/types';
 import { GroupMemoryStore } from '../../context/group-memory/store.ts';
+import { resolveChatConfig } from '../../platform/config/index.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import { chatMigrations, chats } from '../../store/schema/index.ts';
-import { resolveChatConfig } from '../../platform/config/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 
 /**

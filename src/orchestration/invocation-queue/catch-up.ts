@@ -1,15 +1,15 @@
 import { type SQL, sql } from 'drizzle-orm';
-import { completeAgentSettings, resolveAgentSettings } from '../../platform/config/resolve.ts';
 import { hostIntakeSettings, resolveChatConfig } from '../../platform/config/index.ts';
-import type { BotIdentity } from '../../platform/im-host/cues.ts';
-import { forHost, type PerHost } from '../../platform/per-host.ts';
-import { type HostKind, parseHostKind } from '../../platform/im-host/identity.ts';
+import { completeAgentSettings, resolveAgentSettings } from '../../platform/config/resolve.ts';
 import { hostExecutionProfile, hostsWhere } from '../../platform/host-profile.ts';
+import type { BotIdentity } from '../../platform/im-host/cues.ts';
+import { type HostKind, parseHostKind } from '../../platform/im-host/identity.ts';
 import { type ExplicitTrigger, matchTriggerKind } from '../../platform/participation.ts';
+import { forHost, type PerHost } from '../../platform/per-host.ts';
 import { rawFragmentReader } from '../../platform/raw-fragments.ts';
+import { hostKindsSql } from '../../store/host-scope.ts';
 import { isConversationActive } from '../../store/participation.ts';
 import { bucketMessages, buckets } from '../../store/schema/index.ts';
-import { hostKindsSql } from '../../store/host-scope.ts';
 import { isChatPaused } from '../../store/store.ts';
 import {
   enqueueBucketInvocation,

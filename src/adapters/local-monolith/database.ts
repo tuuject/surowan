@@ -3,10 +3,10 @@ import { dirname, join } from 'node:path';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { localImageAssets } from '../../capabilities/media/local-assets.ts';
-import type { RawConfig } from '../../platform/config/index.ts';
 import { MemoBlobStore } from '../../context/memo-pad/blobs.ts';
+import type { RawConfig } from '../../platform/config/index.ts';
 import * as schema from '../../store/schema/index.ts';
-import { purgeExpiredData, type BusinessStore, type Orm } from '../../store/store.ts';
+import { type BusinessStore, type Orm, purgeExpiredData } from '../../store/store.ts';
 
 interface Migration {
   readonly version: number;

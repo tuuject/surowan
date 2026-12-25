@@ -1,7 +1,7 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
-import { headingRanges, parseMarkdown } from './markdown.ts';
 import type { SkillCatalog } from '../skills.ts';
+import { headingRanges, parseMarkdown } from './markdown.ts';
 
 /** Packed bilingual manuals, same tree the bot document space reads. */
 const BUNDLED_MANUAL_DIR = join(import.meta.dirname, '../../../../manual');

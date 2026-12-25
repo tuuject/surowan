@@ -1,3 +1,4 @@
+import { parse } from 'jsonc-parser';
 import { expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import {
@@ -7,7 +8,6 @@ import {
   usesChineseDocumentation,
 } from '../../src/platform/chat-language.ts';
 import { validateFileConfig } from '../../src/platform/config/validate.ts';
-import { parse } from 'jsonc-parser';
 import { testConfigJsonc } from '../helpers.ts';
 
 function withLanguages(telegramLanguage?: unknown, discordLanguage?: unknown): unknown {

@@ -9,8 +9,6 @@
  */
 import type { Api, Model } from '@earendil-works/pi-ai';
 import type { McpManager } from '../../../capabilities/mcp/index.ts';
-import type { McpConfigPublishResult, McpCutover, McpCutoverDeps } from './mcp-cutover/shared.ts';
-import { createMcpCutover } from './mcp-cutover/index.ts';
 import type { AgentRuntime } from '../../../orchestration/agent-runtime/index.ts';
 import type { ConversationRuntime } from '../../../orchestration/conversation-runtime.ts';
 import type { HostReadiness } from '../../../orchestration/host-scope.ts';
@@ -22,6 +20,8 @@ import { configuredAgentModels, modelsForChats } from '../../../platform/provide
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { BusinessStore } from '../../../store/store.ts';
+import { createMcpCutover } from './mcp-cutover/index.ts';
+import type { McpConfigPublishResult, McpCutover, McpCutoverDeps } from './mcp-cutover/shared.ts';
 
 export interface McpPublicationOptions {
   readonly store: BusinessStore;

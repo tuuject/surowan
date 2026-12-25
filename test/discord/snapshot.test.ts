@@ -12,8 +12,8 @@ import {
   TELEGRAM_USERNAME,
 } from '../../src/context/builder/format.ts';
 import type { PreparedSnapshot } from '../../src/context/builder/schema.ts';
-import { DISCORD_SNAPSHOT_FORMAT } from '../../src/platform/host-profile.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { DISCORD_SNAPSHOT_FORMAT } from '../../src/platform/host-profile.ts';
 import { buckets, invocationMessages, invocations } from '../../src/store/schema/index.ts';
 import { renderInvocationContext } from '../helpers.ts';
 import {

@@ -35,17 +35,17 @@
 import { strict as assert } from 'node:assert';
 import { expect } from '@playwright/test';
 import {
-  CHANNEL,
-  GROUP,
-  MISSING,
-  PRIVATE,
   bindMcpNarrowed,
+  CHANNEL,
   editorScope,
   enableGroupMemory,
+  GROUP,
+  MISSING,
   openChats,
   openRowMenu,
   openSection,
   overrideGateThreshold,
+  PRIVATE,
   requireOptionsPage,
   setCustomParticipation,
   setCustomProactive,

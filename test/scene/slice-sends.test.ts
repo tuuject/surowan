@@ -2,8 +2,15 @@ import { eq } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
 import { invocationMessages } from '../../src/store/schema/index.ts';
 import {
+  at,
+  cleanupFixtures,
   FAILED_SEND,
+  fixture,
+  freeze,
   INVOCATION,
+  insertMessage,
+  insertOtherConversation,
+  insertSend,
   MESSAGE_HISTORY,
   NO_MESSAGE_SEND,
   OPENING_BUCKET,
@@ -12,15 +19,8 @@ import {
   OTHER_SEND,
   REVISION_A1,
   SECOND_SEND,
-  WRONG_CONVERSATION_SEND,
-  at,
-  cleanupFixtures,
-  fixture,
-  freeze,
-  insertMessage,
-  insertOtherConversation,
-  insertSend,
   setFrozenRevision,
+  WRONG_CONVERSATION_SEND,
 } from './slice-fixtures.ts';
 import { buildSlice, databaseRows, expectSliceError } from './slice-harness.ts';
 

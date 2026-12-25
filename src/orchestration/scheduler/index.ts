@@ -4,8 +4,8 @@ import type { InvocationConfigSnapshot, RuntimeConfigurationStore } from '../../
 import { LongTaskService } from '../../store/long-tasks/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import type { WarningService } from '../../store/warnings.ts';
-import { everyHostReady, type HostReadiness } from '../host-scope.ts';
 import type { DecisionGateOptions } from '../decision-gate/index.ts';
+import { everyHostReady, type HostReadiness } from '../host-scope.ts';
 import { type BucketAttachmentTarget, InvocationQueueService } from '../invocation-queue/index.ts';
 import type { ProactiveReplyGateOptions } from '../proactive-reply.ts';
 import { type ActiveInvocation, executeInvocation, type InvocationExecutionDeps } from './execution.ts';

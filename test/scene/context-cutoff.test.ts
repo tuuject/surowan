@@ -1,5 +1,5 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import { and, eq } from 'drizzle-orm';
+import { afterAll, describe, expect, test } from 'vitest';
 import { buildSceneContext } from '../../src/context/scene/index.ts';
 import {
   appState,
@@ -9,26 +9,26 @@ import {
   messages,
 } from '../../src/store/schema/index.ts';
 import {
-  DEFAULT_OPTIONS,
-  FORUM_CHAT,
-  GROUP_CHAT,
-  START,
-  TOPIC_A,
-  TOPIC_B,
   at,
   chatConfigOf,
   chatRowId,
   cleanupDirectories,
   conversationIdOf,
+  DEFAULT_OPTIONS,
   editUpdate,
+  FORUM_CHAT,
   flush,
   forumUpdate,
+  GROUP_CHAT,
   groupUpdate,
   insertRawMessage,
   invocationMessagesJson,
   latestInvocation,
+  START,
   sceneConfig,
   setup,
+  TOPIC_A,
+  TOPIC_B,
 } from './context-fixtures.ts';
 
 afterAll(cleanupDirectories);

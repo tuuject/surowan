@@ -3,12 +3,12 @@ import { ConfigSchema } from '../../../src/platform/config/schema.ts';
 import type { DocsLocale } from '../locales.ts';
 import { type RuntimeDefault, runtimeDefaults } from './defaults.ts';
 import {
-  type FieldEntry,
-  type SchemaNode,
   branchLimits,
   collectFields,
+  type FieldEntry,
   hasFields,
   limitLabels,
+  type SchemaNode,
   typeLabel,
 } from './schema.ts';
 import { FIELDS_TEXT, type FieldsText } from './text.ts';

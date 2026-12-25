@@ -1,22 +1,21 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import Type from 'typebox';
 import { Value } from 'typebox/value';
-
+import { DOCS_SCENARIOS } from '../../apps/admin-next/docs-screenshots/scenarios.ts';
+import { ConfigSchema } from '../../src/platform/config/schema.ts';
 import { isGeneratedPage } from './generated-pages.ts';
 import { type DocsLocale, docsLocales, localeText, provenanceText } from './locales.ts';
-import { verifyMarkdownNegotiation } from './markdown-negotiation.ts';
 import { CODE_BLOCK_PATTERN } from './markdown.ts';
+import { verifyMarkdownNegotiation } from './markdown-negotiation.ts';
 import { deploymentSettings, docsRoot, exampleNames, exampleSource, repositoryRoot } from './prepare.ts';
 import { redirectRules, renderRedirects } from './redirects.ts';
 import { checkPublishedScreenshots, checkScreenshotAssets } from './screenshot-assets.ts';
 import { checkScreenshotReferences } from './screenshot-references.ts';
-import { ConfigSchema } from '../../src/platform/config/schema.ts';
-import { DOCS_SCENARIOS } from '../../apps/admin-next/docs-screenshots/scenarios.ts';
 
 const dist = resolve(docsRoot, 'dist');
 const files = (await readdir(dist, { recursive: true, withFileTypes: true }))

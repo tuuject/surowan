@@ -1,11 +1,11 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { normalizeContext, type Api, getSupportedThinkingLevels, type Model } from '@earendil-works/pi-ai';
+import { type Api, getSupportedThinkingLevels, type Model, normalizeContext } from '@earendil-works/pi-ai';
 import { afterEach, describe, expect, test } from 'vitest';
+import { type LoadedConfig, loadConfig } from '../src/adapters/local-monolith/config/index.ts';
 import { findBuiltinProvider } from '../src/platform/builtin-providers.ts';
 import type { RawConfig } from '../src/platform/config/index.ts';
-import { type LoadedConfig, loadConfig } from '../src/adapters/local-monolith/config/index.ts';
 import { keychainPath } from '../src/platform/keychain.ts';
 import { buildModelRegistry, configuredAgentModels } from '../src/platform/providers.ts';
 import { SecretStore } from '../src/platform/secrets.ts';

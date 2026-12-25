@@ -15,10 +15,11 @@
  * - a note (or emoji) closes the catalog block, forges a tag line or breaks
  *   the carried-catalog detection, so a note edit is never re-rendered.
  */
-import { afterAll, expect, test } from 'vitest';
+
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { afterAll, expect, test } from 'vitest';
 import { loadConfig } from '../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../src/adapters/local-monolith/database.ts';
 import type { MediaDownloader } from '../src/capabilities/media/download.ts';

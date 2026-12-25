@@ -6,10 +6,13 @@ import { afterAll } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { createSendTools } from '../../src/capabilities/send/index.ts';
+import type { SendToolEnvironment } from '../../src/capabilities/send/support.ts';
+import { duplicateSendGuard } from '../../src/capabilities/send/support.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import type { RawConfig } from '../../src/platform/config/index.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
+import { pictureRef } from '../fixtures/generated-pictures.ts';
 import {
   invocationCapabilities,
   renderInvocationContext,
@@ -20,9 +23,6 @@ import {
   testSendToolEnv,
   writeTestConfig,
 } from '../helpers.ts';
-import { duplicateSendGuard } from '../../src/capabilities/send/support.ts';
-import type { SendToolEnvironment } from '../../src/capabilities/send/support.ts';
-import { pictureRef } from '../fixtures/generated-pictures.ts';
 
 /**
  * Fixtures for the reply-policy content burn contract: once a send is

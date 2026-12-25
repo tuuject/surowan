@@ -1,4 +1,14 @@
 import Compile from 'typebox/compile';
+import {
+  type CallerClass,
+  type KeychainUsageForInput,
+  resolveSecretInput,
+  SecretAllocator,
+  type SecretInput,
+  type SecretSourceView,
+  sameSecretRef,
+  secretSourceOf,
+} from '../../../admin-api/secret-input.ts';
 import type {
   DecisionGateChatConfig,
   DecisionGateConfig,
@@ -10,21 +20,11 @@ import { validateDecisionGate } from '../../../platform/config/semantics-decisio
 import type { ConfigEdit, KeychainReplacement, SecretWrite } from '../../../platform/config/write.ts';
 import {
   DECISION_GATE_DEFAULTS,
-  resolveDecisionGate,
   type DecisionGateScope,
+  resolveDecisionGate,
 } from '../../../platform/decision-gate.ts';
 import { KEYCHAIN_NAME_PATTERN } from '../../../platform/keychain.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
-import {
-  type CallerClass,
-  type KeychainUsageForInput,
-  resolveSecretInput,
-  SecretAllocator,
-  type SecretInput,
-  type SecretSourceView,
-  sameSecretRef,
-  secretSourceOf,
-} from '../../../admin-api/secret-input.ts';
 
 /**
  * The panel's view of `telegram.decision_gate` and the translation of one form

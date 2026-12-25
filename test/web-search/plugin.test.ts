@@ -1,14 +1,13 @@
 import { expect, test } from 'vitest';
-import { previewContext } from '../../src/platform/invocation-context.ts';
 import type { RawConfig } from '../../src/platform/config/index.ts';
+import { previewContext } from '../../src/platform/invocation-context.ts';
 import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';
 import { contribute, definePlugin, loadPlugins } from '../../src/plugins/plugin.ts';
 import { WEB_SEARCH_PROVIDERS } from '../../src/plugins/web-search/extension.ts';
 import webSearch from '../../src/plugins/web-search/index.ts';
-import tavilyPlugin from '../../src/plugins/web-search/providers/tavily.ts';
-import { tavily as tavilySpec } from '../../src/plugins/web-search/providers/tavily.ts';
-import type { BusinessStore } from '../../src/store/store.ts';
+import tavilyPlugin, { tavily as tavilySpec } from '../../src/plugins/web-search/providers/tavily.ts';
 import type { LongTaskService } from '../../src/store/long-tasks/index.ts';
+import type { BusinessStore } from '../../src/store/store.ts';
 
 const tasks = {
   create: () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { credentialsPath, writeCredentials } from '../../packages/cli/src/credentials.ts';
-import { KEY, cli, home, json, server } from './login-fixtures.ts';
+import { cli, home, json, KEY, server } from './login-fixtures.ts';
 
 describe('surowan-utils login and doctor', () => {
   it.each([401, 403])('doctor fails on HTTP %s and redacts a reflected saved key without retrying', async (status) => {

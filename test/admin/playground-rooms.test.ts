@@ -5,6 +5,7 @@
  * and timeline report the counters the store really holds.
  */
 import { expect, test } from 'vitest';
+import { playgroundInputs, playgroundMutations, rooms } from '../../src/store/schema/index.ts';
 import {
   addMember,
   createRoom,
@@ -18,7 +19,6 @@ import {
   roomState,
   sendMessage,
 } from './playground-fixtures.ts';
-import { playgroundInputs, playgroundMutations, rooms } from '../../src/store/schema/index.ts';
 
 test('creates rooms and identities under request keys', async () => {
   const f = await fixture();

@@ -1,6 +1,6 @@
+import { json } from '../../../admin-api/http.ts';
 import { adminPublicOrigin } from '../../../platform/config/semantics.ts';
 import type { Orm } from '../../../store/store.ts';
-import { json } from '../../../admin-api/http.ts';
 import { consentOauthRequest, pendingOauthRequest } from './authorize.ts';
 import { type CimdTransport, DEFAULT_CIMD_TRANSPORT } from './cimd.ts';
 import { registerOauthClient } from './clients.ts';

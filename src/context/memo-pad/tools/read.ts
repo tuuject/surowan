@@ -1,8 +1,8 @@
-import { ToolError } from '../../../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
+import { ToolError } from '../../../platform/tool-error.ts';
 import { finishToolCall, startToolCall } from '../../../store/store.ts';
 import { type MemoEntry, ReadMemoryInputSchema, SearchMemoryInputSchema } from '../index.ts';
-import { plainSummary, type MemoReadEnvironment } from './shared.ts';
+import { type MemoReadEnvironment, plainSummary } from './shared.ts';
 
 /**
  * The two read primitives. They are exposed directly, not through `execute`,

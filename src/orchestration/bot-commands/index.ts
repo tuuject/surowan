@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { ConversationContextStore } from '../../context/store/index.ts';
-import { resolveChatLanguage, type ChatLanguage, DEFAULT_CHAT_LANGUAGE } from '../../platform/chat-language.ts';
+import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE, resolveChatLanguage } from '../../platform/chat-language.ts';
 import type { ChatConfigEntry, ChatConfigRef } from '../../platform/config/index.ts';
 import { hostIntakeSettings, resolveChatConfig } from '../../platform/config/index.ts';
 import type { BotCommandConfigWriter } from '../../platform/config/write.ts';

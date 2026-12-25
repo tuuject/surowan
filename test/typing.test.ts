@@ -8,12 +8,11 @@
  */
 
 import { afterEach, expect, test, vi } from 'vitest';
-
+import { grammyTelegramTransport } from '../src/adapters/local-monolith/telegram/grammy-transport.ts';
 import { createTyping } from '../src/capabilities/typing-tool.ts';
 import { identityConversation } from '../src/platform/im-host/identity.ts';
 import type { ImDeliveryTarget } from '../src/platform/im-host/policy.ts';
-import { grammyTelegramTransport } from '../src/adapters/local-monolith/telegram/grammy-transport.ts';
-import { testTelegramHost, type TelegramHost, type TelegramTransport } from './helpers.ts';
+import { type TelegramHost, type TelegramTransport, testTelegramHost } from './helpers.ts';
 
 afterEach(() => {
   vi.useRealTimers();

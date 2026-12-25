@@ -1,5 +1,5 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import { fauxAssistantMessage, getCurrentSystemPrompt } from '@earendil-works/pi-ai';
+import { afterAll, describe, expect, test } from 'vitest';
 import type { RawConfig } from '../../src/platform/config/index.ts';
 import {
   CHAT_A,
@@ -9,8 +9,8 @@ import {
   contextIds,
   contextMessagesByChat,
   DEFAULT_MODEL,
-  fauxAgent,
   FORUM_TOPIC_ID,
+  fauxAgent,
   modelCalls,
   runOnce,
   setup,

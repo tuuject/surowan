@@ -11,8 +11,8 @@
 import type { ImDeliveryPolicy, ImPhotoBudget } from '../../platform/im-host/policy.ts';
 import { photoByteLimit, uploadsFit } from '../../platform/im-host/policy.ts';
 import {
-  type FitControl,
   FitCancelledError,
+  type FitControl,
   type FitFailureCode,
   FitImageError,
   type FitOutcome,

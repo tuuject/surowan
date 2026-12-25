@@ -1,21 +1,6 @@
 import { Compile } from 'typebox/compile';
-import type { ImageBridge } from '../../../image/bridge/index.ts';
-import type { ImageService } from '../../../image/service.ts';
-import type { BusinessStore } from '../../../store/store.ts';
-import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
-import { createImageExtractHandler } from './image-extract.ts';
-import type { SecretRef } from '../../../platform/config/index.ts';
-import type { ConfigController, ConfigEdit, KeychainReplacement, SecretWrite } from '../../../platform/config/write.ts';
-import {
-  listOpenRouterImageEndpoints,
-  listOpenRouterImageModels,
-  validImageModelId,
-} from '../../../platform/image-models.ts';
-import type { SecretStore } from '../../../platform/secrets.ts';
-import { UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
 import { CONFIG_WRITE_STATUS } from '../../../admin-api/config-file.ts';
 import { json, readJsonObject, redact, requiredRevision, revisionRequired } from '../../../admin-api/http.ts';
-import type { createImageAdminHandler, ImageAdminResponse } from '../image.ts';
 import {
   type CallerClass,
   resolveSecretInput,
@@ -24,6 +9,21 @@ import {
   sameSecretRef,
   secretSourceOf,
 } from '../../../admin-api/secret-input.ts';
+import type { ImageBridge } from '../../../image/bridge/index.ts';
+import type { ImageService } from '../../../image/service.ts';
+import type { SecretRef } from '../../../platform/config/index.ts';
+import type { ConfigController, ConfigEdit, KeychainReplacement, SecretWrite } from '../../../platform/config/write.ts';
+import {
+  listOpenRouterImageEndpoints,
+  listOpenRouterImageModels,
+  validImageModelId,
+} from '../../../platform/image-models.ts';
+import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
+import type { SecretStore } from '../../../platform/secrets.ts';
+import { UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
+import type { BusinessStore } from '../../../store/store.ts';
+import type { createImageAdminHandler, ImageAdminResponse } from '../image.ts';
+import { createImageExtractHandler } from './image-extract.ts';
 
 export type ImageAdminHandler = ReturnType<typeof createImageAdminHandler>;
 

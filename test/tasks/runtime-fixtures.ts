@@ -4,10 +4,10 @@ import { join } from 'node:path';
 
 import type { LoadedConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import type { InvocationHandler } from '../../src/orchestration/scheduler/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { type FixtureConfig, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 

@@ -1,19 +1,19 @@
 import type { Models } from '@earendil-works/pi-ai';
 import type { RawConfig } from '../../platform/config/index.ts';
+import { resolveChatConfig } from '../../platform/config/index.ts';
 import { type HostKind, isHostKind } from '../../platform/im-host/identity.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import { resolveToolModel, type ToolModelSelection } from '../../platform/tool-model.ts';
-import { resolveChatConfig } from '../../platform/config/index.ts';
+import { activeSleepUntil } from '../../store/sleep.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import { isChatPaused } from '../../store/store.ts';
-import { activeSleepUntil } from '../../store/sleep.ts';
 import { candidateChats, isChatBusy } from './chats.ts';
 import { consolidateDay } from './consolidate.ts';
+import { GROUP_MEMORY_MAX_BATCHES_PER_TICK, GROUP_MEMORY_MAX_IN_FLIGHT, GROUP_MEMORY_TICK_MS } from './index.ts';
 import { newestMessageId } from './messages.ts';
 import { type Batch, batchFor, laneCandidates, log } from './planning.ts';
 import { GroupMemoryStore } from './store.ts';
-import { GROUP_MEMORY_MAX_BATCHES_PER_TICK, GROUP_MEMORY_MAX_IN_FLIGHT, GROUP_MEMORY_TICK_MS } from './index.ts';
 
 export interface SleepingDependencies {
   readonly store: BusinessStore;

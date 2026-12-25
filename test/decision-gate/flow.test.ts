@@ -12,10 +12,10 @@ import {
   invocationBucketRows,
   invocationCount,
   resetHarness,
+  START,
   seedRunningInvocation,
   settle,
   setup,
-  START,
   until,
   WINDOW_MS,
 } from './fixtures.ts';

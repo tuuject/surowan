@@ -7,8 +7,8 @@ import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ConfirmDialog,
   type ColumnSpec,
+  ConfirmDialog,
   ListFooter,
   ListPageHeader,
   ListSearchForm,
@@ -23,14 +23,14 @@ import {
 import { EditIcon, EyeIcon } from '@/components/icons';
 import { ServerDetailDialog } from '@/components/mcp-servers/server-detail-dialog.tsx';
 import { ServerDialog, type ServerDialogTarget } from '@/components/mcp-servers/server-dialog.tsx';
-import { deleteMcpServer, type McpServerView, type McpServersView } from '@/lib/api/mcp-servers.ts';
+import { deleteMcpServer, type McpServersView, type McpServerView } from '@/lib/api/mcp-servers.ts';
 import { errorMessage } from '@/lib/errors';
 import { hostPrefix } from '@/lib/host';
 import { useListQuery } from '@/lib/list-query';
-import { useProviderWrite } from '@/lib/use-provider-write';
 import { isConfigConflict } from '@/lib/model-manager';
 import { configStatusQuery, mcpServersQuery } from '@/lib/queries';
 import { toast } from '@/lib/toast.ts';
+import { useProviderWrite } from '@/lib/use-provider-write';
 
 const EMPTY_FILTERS = { search: '' };
 

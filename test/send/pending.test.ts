@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, test } from 'vitest';
-import { InvocationQueueService } from '../../src/orchestration/invocation-queue/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { invocations, hostSends, toolCalls } from '../../src/store/schema/index.ts';
+import { InvocationQueueService } from '../../src/orchestration/invocation-queue/index.ts';
+import { hostSends, invocations, toolCalls } from '../../src/store/schema/index.ts';
 import { renderInvocationContext } from '../helpers.ts';
 import {
   conversationContext,

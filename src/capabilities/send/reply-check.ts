@@ -8,9 +8,9 @@ import type { ImOutgoingPart } from '../../platform/im-host/delivery.ts';
 import type { ImDeliveryPolicy } from '../../platform/im-host/policy.ts';
 import { imageDeliveryState } from '../../store/image-delivery.ts';
 import { heldFileSource } from './files.ts';
-import { fitControl, fitPictures } from './photos.ts';
-import type { SendReplyInputSchema, SendToolInput } from './index.ts';
 import { isDuplicateSend, repeatsLastSend, sendContentKey, stopReason, wasRejectedByReplyPolicy } from './guards.ts';
+import type { SendReplyInputSchema, SendToolInput } from './index.ts';
+import { fitControl, fitPictures } from './photos.ts';
 import type { GeneratedPictureRef } from './picture-types.ts';
 import { effectiveTextLimit, narrowSendInput, resolveOutgoingPart, type SendToolEnvironment } from './support.ts';
 

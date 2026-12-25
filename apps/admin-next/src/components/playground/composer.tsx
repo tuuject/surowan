@@ -8,7 +8,7 @@ import { Textarea } from '@tuuject/koi-react/textarea';
 import { type KeyboardEvent, type ReactElement, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SendIcon } from '@/components/icons';
-import { playgroundAssetUrl, type PlaygroundParticipant } from '@/lib/api/playground.ts';
+import { type PlaygroundParticipant, playgroundAssetUrl } from '@/lib/api/playground.ts';
 import { SUPPORTED_IMAGE_TYPES } from './shared.tsx';
 
 const ADD_MEMBER = 'add-member';

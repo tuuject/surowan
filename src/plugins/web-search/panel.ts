@@ -1,9 +1,9 @@
-import type { ConfigController, SecretWrite } from '../../platform/config/write.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../../admin-api/config-file.ts';
 import { json, readJsonObject, requiredRevision, revisionRequired } from '../../admin-api/http.ts';
-import { parseSearchConfigBody, searchConfigEdits, searchConfigView } from './settings.ts';
+import type { ConfigController, SecretWrite } from '../../platform/config/write.ts';
 import type { PanelHandler, PanelHost, PanelRoutes } from '../panel.ts';
 import { WEB_SEARCH_PROVIDERS } from './extension.ts';
+import { parseSearchConfigBody, searchConfigEdits, searchConfigView } from './settings.ts';
 
 /** A form with up to 32 engines, each with a note and an endpoint. */
 const SEARCH_BODY_MAX_BYTES = 64 * 1024;

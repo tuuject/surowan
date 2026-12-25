@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'vitest';
-import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { BotCommandService } from '../../src/orchestration/bot-commands/index.ts';
+import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { enterSleep } from '../../src/store/sleep.ts';
 import {
   cleanupTestDirectories,

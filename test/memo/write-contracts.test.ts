@@ -1,5 +1,5 @@
-import { afterEach, expect, test, vi } from 'vitest';
 import Type from 'typebox';
+import { afterEach, expect, test, vi } from 'vitest';
 import { capability, createExecuteTool } from '../../src/capabilities/execute-tool.ts';
 import {
   MEMO_DETAIL_MAX_LENGTH,

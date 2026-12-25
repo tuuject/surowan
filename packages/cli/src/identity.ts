@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { PUBLIC_KEY_PATTERN } from '@surowan/admin-surface';
 import { CliError } from './errors.ts';
-import { type PrivateFileKind, createPrivateFile, readPrivateFile, removePrivateFile } from './private-file.ts';
+import { createPrivateFile, type PrivateFileKind, readPrivateFile, removePrivateFile } from './private-file.ts';
 
 /**
  * The client half of the pairing identity: an Ed25519 private key that never

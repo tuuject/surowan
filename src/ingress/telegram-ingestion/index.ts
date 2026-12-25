@@ -8,13 +8,12 @@
 import type { Update } from 'grammy/types';
 import { botCommandEntry } from '../../orchestration/bot-commands/catalog.ts';
 import type { ParsedCommand } from '../../orchestration/bot-commands/index.ts';
-import { isAsk } from '../../platform/telegram-markdown/cues.ts';
-import { conversationThreadId, parseBotCommand } from './commands.ts';
-import { InboundIntake, type IntakeResult } from '../intake/index.ts';
-import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import { resolveChatConfig } from '../../platform/config/index.ts';
+import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
+import { isAsk } from '../../platform/telegram-markdown/cues.ts';
 import { telegramUpdates } from '../../store/schema/index.ts';
 import { asRunResult, type BusinessStore } from '../../store/store.ts';
+import { InboundIntake, type IntakeResult } from '../intake/index.ts';
 import {
   type AllowedChatsState,
   recordMigration,
@@ -23,6 +22,7 @@ import {
   topicsFor,
   upsertChat,
 } from './chats.ts';
+import { conversationThreadId, parseBotCommand } from './commands.ts';
 import { isIgnoredUser, toInboundMessage } from './messages.ts';
 
 export interface IngestResult extends IntakeResult {

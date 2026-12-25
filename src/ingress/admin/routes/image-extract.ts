@@ -1,20 +1,20 @@
 import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
 import Type, { type Static } from 'typebox';
 import { Compile } from 'typebox/compile';
+import { json, MAX_BODY_BYTES, readBoundedText, redact } from '../../../admin-api/http.ts';
 import {
   AssetExtractionUnavailableError,
   AssetImageNotPreparableError,
   extractAssetMetadata,
   ToolModelNoImageInputError,
 } from '../../../image/asset-extraction.ts';
+import type { ImageService } from '../../../image/service.ts';
 import { listActiveImageModels } from '../../../platform/models/switch.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
-import { resolveToolModel, type ToolModelSelection } from '../../../platform/tool-model.ts';
-import type { Orm } from '../../../store/store.ts';
-import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
-import { json, MAX_BODY_BYTES, readBoundedText, redact } from '../../../admin-api/http.ts';
-import type { ImageService } from '../../../image/service.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
+import { resolveToolModel, type ToolModelSelection } from '../../../platform/tool-model.ts';
+import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
+import type { Orm } from '../../../store/store.ts';
 
 /**
  * `POST /api/image/images/:id/extract` — the two-step metadata extraction

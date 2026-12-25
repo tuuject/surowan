@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
 import { readFile } from 'node:fs/promises';
+import { expect, test } from 'vitest';
 
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { fixture } from './chats-fixtures.ts';

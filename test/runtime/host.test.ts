@@ -1,22 +1,22 @@
-import { afterAll, expect, test } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Update } from 'grammy/types';
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai';
-import { createCoreRuntime } from '../../src/orchestration/runtime.ts';
+import type { Update } from 'grammy/types';
+import { afterAll, expect, test } from 'vitest';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { listConversationContexts } from '../../src/context/store/queries.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
+import { createCoreRuntime } from '../../src/orchestration/runtime.ts';
 import { assembleRawConfig } from '../../src/platform/config/index.ts';
+import { validateFileConfig } from '../../src/platform/config/validate.ts';
 import { HOST_KINDS } from '../../src/platform/im-host/identity.ts';
 import { previewContext } from '../../src/platform/invocation-context.ts';
 import { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { resolveSystemResource, type SystemResources } from '../../src/platform/system-resources.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import * as schema from '../../src/store/schema/index.ts';
 import { fauxRegistry, testConfigJsonc, testTelegramRuntime } from '../helpers.ts';
-import { validateFileConfig } from '../../src/platform/config/validate.ts';
 
 const directories: string[] = [];
 afterAll(async () => {

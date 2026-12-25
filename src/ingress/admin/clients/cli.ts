@@ -1,10 +1,10 @@
 import { access } from 'node:fs/promises';
-import type { AdminCredentialCommand } from '../../../cli-options.ts';
+import { eq } from 'drizzle-orm';
 import { assertConfigPermissions, loadConfig } from '../../../adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../../adapters/local-monolith/database.ts';
-import { schemaMigrations } from '../../../store/schema/index.ts';
-import { eq } from 'drizzle-orm';
+import type { AdminCredentialCommand } from '../../../cli-options.ts';
 import { parseId } from '../../../store/admin-query/common.ts';
+import { schemaMigrations } from '../../../store/schema/index.ts';
 import {
   cancelPairing,
   createPairing,

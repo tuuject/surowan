@@ -1,5 +1,5 @@
-import { afterAll, expect, test, vi } from 'vitest';
 import { fauxAssistantMessage } from '@earendil-works/pi-ai';
+import { afterAll, expect, test, vi } from 'vitest';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { ContextBuilder } from '../../src/context/builder/index.ts';
 import { MemoPadStore } from '../../src/context/memo-pad/store.ts';
@@ -9,7 +9,7 @@ import { InvocationQueueService } from '../../src/orchestration/invocation-queue
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
 import { testTelegramRuntime } from '../helpers.ts';
-import { cleanupFixtureDirectories, fixture, fauxAgent, update, withoutIdleWait } from './hot-inject-fixtures.ts';
+import { cleanupFixtureDirectories, fauxAgent, fixture, update, withoutIdleWait } from './hot-inject-fixtures.ts';
 
 afterAll(cleanupFixtureDirectories);
 

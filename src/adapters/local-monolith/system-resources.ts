@@ -3,16 +3,16 @@ import { readdir, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import Type from 'typebox';
 import Compile from 'typebox/compile';
-import { truncateUtf8 } from '../../platform/truncate.ts';
 import {
+  resolveSystemResource,
   SYSTEM_RESOURCE_MAX_BYTES,
   SYSTEM_URI_PREFIX,
   SystemResourceError,
-  resolveSystemResource,
   type SystemResources,
-  type SystemSkill,
   type SystemResourceText,
+  type SystemSkill,
 } from '../../platform/system-resources.ts';
+import { truncateUtf8 } from '../../platform/truncate.ts';
 
 /** Content root shipped inside the repository; Docker copies src/ verbatim. */
 export const BUNDLED_SYSTEM_RESOURCES_DIR = join(import.meta.dirname, '..', '..', 'system-resources');

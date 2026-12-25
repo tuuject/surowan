@@ -6,8 +6,9 @@
  * every recovery path see the same thing. The caller supplies the policy
  * values, because a room release leaves them frozen from its own config.
  */
-import type { Orm } from './store.ts';
+
 import { invocationBuckets, invocations } from './schema/index.ts';
+import type { Orm } from './store.ts';
 
 export interface QueuedInvocationInput {
   readonly bucketId: bigint;

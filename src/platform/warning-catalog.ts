@@ -1,13 +1,13 @@
-import { activeVisionModel } from './config/resolve.ts';
 import { hostConfigured, type RawConfig } from './config/index.ts';
 import {
   configuredPromptTemplateUnknownVariables,
   type PromptTemplateRedactor,
   type PromptTemplateUnknownVariableEntry,
 } from './config/prompt-template-warnings.ts';
+import { activeVisionModel } from './config/resolve.ts';
 import { hostsWhere } from './host-profile.ts';
-import type { HostKind } from './im-host/identity.ts';
 import type { ImConnectionRegistry } from './im-connection.ts';
+import type { HostKind } from './im-host/identity.ts';
 import { DISCORD_MAX_TEXT_LENGTH } from './im-host/policy.ts';
 
 /**

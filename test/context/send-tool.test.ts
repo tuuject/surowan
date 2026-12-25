@@ -1,5 +1,5 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import { Compile } from 'typebox/compile';
+import { afterAll, describe, expect, test } from 'vitest';
 import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
 import { createSendTool } from '../../src/capabilities/send/index.ts';
 import { invocationCapabilities, testSendToolEnv } from '../helpers.ts';

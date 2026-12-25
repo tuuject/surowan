@@ -13,8 +13,8 @@ import { afterEach, expect, test } from 'vitest';
 import { invocations, taskReceipts } from '../../src/store/schema/index.ts';
 import {
   bucketState,
-  closeConnectionFixtures,
   type ConnectionFixture,
+  closeConnectionFixtures,
   invocationState,
   openConnectionFixture,
   receiptState,

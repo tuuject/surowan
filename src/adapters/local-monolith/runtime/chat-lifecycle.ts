@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { ConversationContextStore } from '../../../context/store/index.ts';
-import { configuredChats, resolveChatConfig } from '../../../platform/config/index.ts';
 import type { RawConfig } from '../../../platform/config/index.ts';
+import { configuredChats, resolveChatConfig } from '../../../platform/config/index.ts';
 import { hostsWhere } from '../../../platform/host-profile.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
 import { telegramChatIdentity } from '../../../store/chat-identity.ts';

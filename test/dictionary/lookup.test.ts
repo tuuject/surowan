@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { capability, createExecuteTool } from '../../src/capabilities/execute-tool.ts';
+import { DictionaryStore } from '../../src/plugins/dictionary/store.ts';
 import { createDictionaryTools } from '../../src/plugins/dictionary/tools.ts';
 import { createToolAudit } from '../../src/store/tool-audit.ts';
-import { DictionaryStore } from '../../src/plugins/dictionary/store.ts';
 import { fixture } from './fixtures.ts';
 
 test('lookup paginates a large match set into complete JSON pages with a next_offset', async () => {

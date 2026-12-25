@@ -1,10 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from 'vitest';
-
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import { PROACTIVE_REPLY_DEFAULTS, resolveProactiveReply } from '../../src/platform/proactive-reply.ts';
-import { AGENT_DEFAULTS } from '../../src/platform/config/resolve.ts';
 import type { HarnessSettings } from '../../apps/admin-next/src/lib/api/config.ts';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { AGENT_DEFAULTS } from '../../src/platform/config/resolve.ts';
+import { PROACTIVE_REPLY_DEFAULTS, resolveProactiveReply } from '../../src/platform/proactive-reply.ts';
 import { seedAdminFixture } from '../fixtures/admin-seed.ts';
 import { harnessFixture as fixture } from './harness-fixtures.ts';
 

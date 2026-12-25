@@ -4,14 +4,14 @@ import { join } from 'node:path';
 import { afterEach, expect, type Mock, test, vi } from 'vitest';
 import { credentialsPath } from '../../packages/cli/src/credentials.ts';
 import { runCli } from '../../packages/cli/src/run.ts';
-import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import { SecretStore } from '../../src/platform/secrets.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { AdminServer } from '../../src/ingress/admin/index.ts';
+import { SecretStore } from '../../src/platform/secrets.ts';
+import type { Orm } from '../../src/store/store.ts';
+import { createAdminAccount } from '../fixtures/admin-account.ts';
 import { seedAdminFixture } from '../fixtures/admin-seed.ts';
 import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
-import { createAdminAccount } from '../fixtures/admin-account.ts';
-import type { Orm } from '../../src/store/store.ts';
 
 /**
  * End-to-end `surowan-utils login` / `doctor` against a real loopback

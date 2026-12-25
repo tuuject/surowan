@@ -4,10 +4,10 @@ import { capability } from '../../capabilities/execute-tool.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { chats } from '../../store/schema/index.ts';
 import { definePlugin } from '../plugin.ts';
-import { dictionaryPanel } from './panel.ts';
-import { createDictionaryTools } from './tools.ts';
 import { createDictionaryInjector } from './injection.ts';
+import { dictionaryPanel } from './panel.ts';
 import { DictionaryStore } from './store.ts';
+import { createDictionaryTools } from './tools.ts';
 
 /**
  * The chat dictionary: entries injected into context per batch, plus the three

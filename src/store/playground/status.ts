@@ -3,7 +3,6 @@
  * staged uploads, and the expiry clock of queued room runs.
  */
 import { and, asc, count, eq, lt, sql } from 'drizzle-orm';
-import type { RoomState, RoomStatus, RoomSummary, StagedAsset } from './index.ts';
 import {
   buckets,
   chats,
@@ -15,7 +14,8 @@ import {
   playgroundReleases,
   rooms,
 } from '../schema/index.ts';
-import { PlaygroundError, type PlaygroundDeps, roomOf, roomRow, roomSummariesOf } from './shared.ts';
+import type { RoomState, RoomStatus, RoomSummary, StagedAsset } from './index.ts';
+import { type PlaygroundDeps, PlaygroundError, roomOf, roomRow, roomSummariesOf } from './shared.ts';
 
 export function status(deps: PlaygroundDeps, chatId: bigint): RoomStatus {
   const room = roomOf(deps, chatId);

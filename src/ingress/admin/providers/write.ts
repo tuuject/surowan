@@ -5,6 +5,15 @@
 
 import type { JSONPath } from 'jsonc-parser';
 import {
+  isSubmittedPlaintext,
+  type ResolvedSecret,
+  resolveSecretInput,
+  SecretAllocator,
+  type SecretInput,
+  type SecretSlot,
+  sameSecretRef,
+} from '../../../admin-api/secret-input.ts';
+import {
   builtinModelApi,
   findBuiltinProvider,
   isSupportedBuiltinPreset,
@@ -20,7 +29,6 @@ import {
   type SecretRef,
   type ThinkingLevelConfig,
 } from '../../../platform/config/index.ts';
-
 import { resolveVisionSection } from '../../../platform/config/resolve.ts';
 import {
   type ConfigEdit,
@@ -30,15 +38,6 @@ import {
 } from '../../../platform/config/write.ts';
 import { supportedThinkingLevels } from '../../../platform/thinking-levels.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
-import {
-  isSubmittedPlaintext,
-  type ResolvedSecret,
-  resolveSecretInput,
-  SecretAllocator,
-  type SecretInput,
-  type SecretSlot,
-  sameSecretRef,
-} from '../../../admin-api/secret-input.ts';
 import type {
   CreateProviderBody,
   DeleteModelsBody,

@@ -1,7 +1,7 @@
 import { contribute, definePlugin } from '../../plugin.ts';
-import { searchProviderRule, WEB_SEARCH_PROVIDERS, type SearchProviderSpec } from '../extension.ts';
-import { asArray, asRecord, mapHits, resultList } from './shared.ts';
 import type { RawSearchHit } from '../extension.ts';
+import { type SearchProviderSpec, searchProviderRule, WEB_SEARCH_PROVIDERS } from '../extension.ts';
+import { asArray, asRecord, mapHits, resultList } from './shared.ts';
 
 /**
  * You.com's Web Search API sends the key in `X-API-Key` on every request.

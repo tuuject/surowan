@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'vitest';
-import { ConversationContextStore } from '../../src/context/store/index.ts';
 import { ContextRefStore, createCapabilityResolver } from '../../src/context/refs.ts';
+import { ConversationContextStore } from '../../src/context/store/index.ts';
 import { cleanupContextStoreDirectories, conversationId, fixture, mediaId } from './store-fixtures.ts';
 
 afterAll(cleanupContextStoreDirectories);

@@ -1,12 +1,5 @@
 import Type from 'typebox';
 import Compile from 'typebox/compile';
-import type { FileConfig } from '../../../platform/config/index.ts';
-import { STICKER_SET_NOTE_MAX_LENGTH } from '../../../platform/config/schema.ts';
-import type { ConfigController } from '../../../platform/config/write.ts';
-import type { SecretStore } from '../../../platform/secrets.ts';
-import type { Orm } from '../../../store/store.ts';
-import { AdminQueryError } from '../../../store/admin-query/common.ts';
-import { listStickerSets } from '../audit/stickers.ts';
 import { CONFIG_WRITE_STATUS, readConfigFile } from '../../../admin-api/config-file.ts';
 import {
   decodeSegments,
@@ -16,6 +9,13 @@ import {
   requiredRevision,
   revisionRequired,
 } from '../../../admin-api/http.ts';
+import type { FileConfig } from '../../../platform/config/index.ts';
+import { STICKER_SET_NOTE_MAX_LENGTH } from '../../../platform/config/schema.ts';
+import type { ConfigController } from '../../../platform/config/write.ts';
+import type { SecretStore } from '../../../platform/secrets.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
+import type { Orm } from '../../../store/store.ts';
+import { listStickerSets } from '../audit/stickers.ts';
 
 export interface StickerSetsAdminDeps {
   readonly orm: Orm;

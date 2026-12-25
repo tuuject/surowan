@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { CHAT_LANGUAGE_LABELS } from '../../lib/chat-language.ts';
 import type { ChatEntry, ChatSettingsView, ChatsView, ParticipationWindow } from '../../lib/api/chats.ts';
 import type { DecisionGateValues, DecisionGateView } from '../../lib/api/decision-gate.ts';
-import type { ChatOptionsSectionId } from './chat-options-draft.ts';
+import { CHAT_LANGUAGE_LABELS } from '../../lib/chat-language.ts';
 import { thinkingLevelLabel } from '../../lib/format.ts';
 import { summarizeWindows } from '../../lib/participation.ts';
 import { mergeKeywords } from '../../lib/trigger-keywords.ts';
 import { effectiveActiveHours } from './active-hours.ts';
+import type { ChatOptionsSectionId } from './chat-options-draft.ts';
 
 /**
  * What one allowlisted Chat actually runs with, worked out once for the table,

@@ -1,5 +1,5 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import { createModels, fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai';
+import { afterAll, describe, expect, test } from 'vitest';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import {
   CHAT_A,

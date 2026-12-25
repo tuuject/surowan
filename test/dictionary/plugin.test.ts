@@ -1,20 +1,20 @@
-import { noMemoReads } from '../../src/platform/invocation-context.ts';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createModels, fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai';
 import { expect, test } from 'vitest';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import type { InvocationContext } from '../../src/platform/invocation-context.ts';
+import { noMemoReads } from '../../src/platform/invocation-context.ts';
+import { SecretStore } from '../../src/platform/secrets.ts';
 import { resolveToolModel } from '../../src/platform/tool-model.ts';
 import { mergeDictionaryEntries, mergePreview } from '../../src/plugins/dictionary/admin.ts';
-import { resolveDictionaryInjectionMode } from '../../src/plugins/dictionary/injection.ts';
 import dictionaryPlugin from '../../src/plugins/dictionary/index.ts';
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import type { InvocationContext } from '../../src/platform/invocation-context.ts';
-import { SecretStore } from '../../src/platform/secrets.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { resolveDictionaryInjectionMode } from '../../src/plugins/dictionary/injection.ts';
+import { DictionaryStore } from '../../src/plugins/dictionary/store.ts';
 import { createToolAudit } from '../../src/store/tool-audit.ts';
 import { testConfigStore, trackTempDirectory, writeTestConfig } from '../helpers.ts';
-import { DictionaryStore } from '../../src/plugins/dictionary/store.ts';
 import { directories, fixture } from './fixtures.ts';
 
 test('the plugin contributes its capabilities with the pre-migration side-effect flags', async () => {

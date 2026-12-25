@@ -1,7 +1,7 @@
 import { basename } from 'node:path';
 import { expect, test } from 'vitest';
 import { withDiscordSection } from '../fixtures/discord-config.ts';
-import { bearerKey, mcpAdminFixture, type McpAdminFixture, revisionOf } from './mcp-servers-fixtures.ts';
+import { bearerKey, type McpAdminFixture, mcpAdminFixture, revisionOf } from './mcp-servers-fixtures.ts';
 
 interface AdvertisedTool {
   readonly name: string;

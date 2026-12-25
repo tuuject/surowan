@@ -8,20 +8,19 @@
  */
 import { eq } from 'drizzle-orm';
 import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-
+import { ROOM_SNAPSHOT_FORMAT } from '../../src/platform/host-profile.ts';
 import {
   buckets,
   chats,
   conversations,
   invocationMessages,
   invocations,
-  messages,
   messageRevisions,
+  messages,
   roomParticipants,
   rooms,
   senders,
 } from '../../src/store/schema/index.ts';
-import { ROOM_SNAPSHOT_FORMAT } from '../../src/platform/host-profile.ts';
 
 export interface SeededRoomMessage {
   readonly seq: number;

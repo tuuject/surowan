@@ -1,13 +1,13 @@
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import type { Update } from 'grammy/types';
+import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { resolveBucketTiming } from '../../src/platform/config/resolve.ts';
 import type { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import { resolveBucketTiming } from '../../src/platform/config/resolve.ts';
 import { type FixtureConfig, testConfigJsonc, writeTestConfig } from '../helpers.ts';
 import { cleanupSchedulerDirectories, directories, setup, textUpdate } from './fixtures.ts';
 

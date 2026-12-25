@@ -1,17 +1,17 @@
 import { join } from 'node:path';
-import { afterEach } from 'vitest';
 import type { ToolResultMessage } from '@earendil-works/pi-ai';
+import { afterEach } from 'vitest';
 import { awaitServerAttempts } from '../../src/capabilities/mcp/availability.ts';
-import { McpManager } from '../../src/capabilities/mcp/index.ts';
 import type { McpToolResult } from '../../src/capabilities/mcp/content.ts';
+import { McpManager } from '../../src/capabilities/mcp/index.ts';
 import { localImageAssets } from '../../src/capabilities/media/local-assets.ts';
-import { ConversationContextStore } from '../../src/context/store/index.ts';
 import { encodeContextMessage } from '../../src/context/codec.ts';
+import { ConversationContextStore } from '../../src/context/store/index.ts';
+import { previewContext } from '../../src/platform/invocation-context.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { fixture } from '../admin/fixtures.ts';
 import { seedAdminFixture } from '../fixtures/admin-seed.ts';
 import { afterThisTest } from '../helpers.ts';
-import { previewContext } from '../../src/platform/invocation-context.ts';
 
 const closes: (() => Promise<void>)[] = [];
 afterEach(async () => {

@@ -4,9 +4,11 @@
  * Content reads serve the stored bytes, the image switch is revisioned, and a
  * room never leaks into the Telegram-scoped admin lists.
  */
-import { expect, test } from 'vitest';
+
 import { readdir } from 'node:fs/promises';
 import sharp from 'sharp';
+import { expect, test } from 'vitest';
+import { invocations, messages, playgroundAssets } from '../../src/store/schema/index.ts';
 import {
   addMember,
   createRoom,
@@ -22,7 +24,6 @@ import {
   sendMessage,
   uploadPicture,
 } from './playground-fixtures.ts';
-import { invocations, messages, playgroundAssets } from '../../src/store/schema/index.ts';
 
 test('uploads a picture, serves its bytes and refuses what the store rejects', async () => {
   const f = await fixture();

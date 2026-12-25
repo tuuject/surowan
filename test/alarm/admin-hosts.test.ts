@@ -5,20 +5,21 @@
  * filter is the host's own chat id and names its host (Telegram by default, so
  * a client that never sends the host keeps its meaning).
  */
+
+import { sql } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
 import { listAlarms } from '../../src/plugins/alarm/admin.ts';
+import { AdminQueryError } from '../../src/store/admin-query/common.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { conversations } from '../../src/store/schema/index.ts';
-import { sql } from 'drizzle-orm';
-import { AdminQueryError } from '../../src/store/admin-query/common.ts';
 import {
   ALICE_ID,
   CHANNEL_ID,
   closeConnectionFixtures,
   discordMessage,
   MESSAGE_ID,
+  openChain,
 } from '../discord/chain-fixtures.ts';
-import { openChain } from '../discord/chain-fixtures.ts';
 
 afterEach(closeConnectionFixtures);
 

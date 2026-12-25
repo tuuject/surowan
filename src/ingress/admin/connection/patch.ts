@@ -1,3 +1,4 @@
+import type { SecretInput } from '../../../admin-api/secret-input.ts';
 import type { FileConfig, RawConfig } from '../../../platform/config/index.ts';
 import type { ConfigEdit } from '../../../platform/config/write.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
@@ -9,7 +10,6 @@ import {
 } from '../connection-bucket.ts';
 import { parseTokenValue } from '../connection-token.ts';
 import { globalTriggerKeywordsEdits, parseTriggerKeywords } from '../participation-keywords.ts';
-import type { SecretInput } from '../../../admin-api/secret-input.ts';
 
 /** One validated `PATCH /api/<host>` body: every listed piece is optional, at least one is present. */
 export interface ParsedConnectionPatch {

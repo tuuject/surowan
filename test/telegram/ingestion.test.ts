@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'vitest';
 import type { Update } from 'grammy/types';
+import { describe, expect, test } from 'vitest';
 import { groupTextUpdate, setup, textUpdate } from './ingestion-fixtures.ts';
 
 describe('Telegram ingestion', () => {

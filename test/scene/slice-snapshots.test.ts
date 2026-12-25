@@ -3,7 +3,14 @@ import { afterEach, expect, test } from 'vitest';
 import { contextRefs, invocationMessages, media, messageRevisions, messages } from '../../src/store/schema/index.ts';
 import {
   ALICE,
+  at,
+  attachBucket,
+  cleanupFixtures,
+  fixture,
+  freeze,
   INVOCATION,
+  insertBucket,
+  insertMessage,
   MEDIA_PHOTO,
   MESSAGE_HISTORY,
   MESSAGE_OPENING,
@@ -14,13 +21,6 @@ import {
   REVISION_B1,
   REVISION_B2,
   REVISION_REFRESH,
-  at,
-  attachBucket,
-  cleanupFixtures,
-  fixture,
-  freeze,
-  insertBucket,
-  insertMessage,
   setFrozenRevision,
 } from './slice-fixtures.ts';
 import { buildSlice } from './slice-harness.ts';

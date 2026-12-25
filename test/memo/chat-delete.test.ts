@@ -1,13 +1,13 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
-import { deleteChatData, runningInvocationIdsForChat } from '../../src/ingress/admin/chat/data.ts';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
+import { deleteChatData, runningInvocationIdsForChat } from '../../src/ingress/admin/chat/data.ts';
 import { diffConfig } from '../../src/platform/config/diff.ts';
 import {
   chatMigrations,
   chats,
-  conversations,
   contextMessages,
+  conversations,
   invocations,
   memoBlobs,
   memoPadEntries,

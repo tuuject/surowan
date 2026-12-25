@@ -1,9 +1,9 @@
-import { ToolError } from '../platform/tool-error.ts';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import Type from 'typebox';
+import type { ImActivity } from '../platform/im-host/index.ts';
 
 import type { ImDeliveryTarget } from '../platform/im-host/policy.ts';
-import type { ImActivity } from '../platform/im-host/index.ts';
+import { ToolError } from '../platform/tool-error.ts';
 
 /**
  * The `typing` capability: it decides *when* to ask for a chat action. Keeping

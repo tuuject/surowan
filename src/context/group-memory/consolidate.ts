@@ -1,17 +1,16 @@
 import type { Api, AssistantMessage, Message, Model, Models } from '@earendil-works/pi-ai';
 import Compile from 'typebox/compile';
+import { type HostWording, hostExecutionProfile } from '../../platform/host-profile.ts';
+import type { HostKind } from '../../platform/im-host/identity.ts';
+import type { SecretStore } from '../../platform/secrets.ts';
 import {
   parseToolModelJson,
   requireToolModel,
-  toolModelReasoningOption,
   type ToolModelSelection,
+  toolModelReasoningOption,
 } from '../../platform/tool-model.ts';
-import type { SecretStore } from '../../platform/secrets.ts';
-import { type HostWording, hostExecutionProfile } from '../../platform/host-profile.ts';
-import type { HostKind } from '../../platform/im-host/identity.ts';
-import type { Orm } from '../../store/store.ts';
 import { openAuxiliaryModelCall } from '../../store/model-calls.ts';
-import { renderGroupTranscript, type GroupMemoryMessageRow, type GroupTranscriptOptions } from './messages.ts';
+import type { Orm } from '../../store/store.ts';
 import {
   ConsolidatedEventsSchema,
   GROUP_MEMORY_BATCH_MAX_CHARACTERS,
@@ -21,6 +20,7 @@ import {
   GROUP_MEMORY_SUMMARY_PROMPT_LENGTH,
   type GroupMemoryEvent,
 } from './index.ts';
+import { type GroupMemoryMessageRow, type GroupTranscriptOptions, renderGroupTranscript } from './messages.ts';
 
 /**
  * The sleeping worker's consolidation call: one Chat-local day of raw messages in,

@@ -10,8 +10,9 @@
  * key without the paid permission; and the standing warning misses a
  * progressive server that has no description.
  */
-import { createModels, fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai';
+
 import { writeFile } from 'node:fs/promises';
+import { createModels, fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai';
 import { expect, test } from 'vitest';
 import { bearerKey, httpServer, mcpAdminFixture, write } from './mcp-servers-fixtures.ts';
 

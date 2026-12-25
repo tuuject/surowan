@@ -8,7 +8,7 @@ import {
   SearchMemoryInputSchema,
   UpdateMemoInputSchema,
 } from '../../src/context/memo-pad/index.ts';
-import { HISTORY_MEDIA, definition, fixture, messageText, sceneRegistry } from './fixtures.ts';
+import { definition, fixture, HISTORY_MEDIA, messageText, sceneRegistry } from './fixtures.ts';
 
 afterEach(() => vi.useRealTimers());
 

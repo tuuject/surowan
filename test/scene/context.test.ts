@@ -1,27 +1,27 @@
-import { afterAll, describe, expect, test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import type { Update } from 'grammy/types';
+import { afterAll, describe, expect, test } from 'vitest';
 import { buildSceneContext } from '../../src/context/scene/index.ts';
 import {
   ALICE,
-  BOB,
-  DEFAULT_OPTIONS,
-  FORUM_CHAT,
-  GROUP_CHAT,
-  TOPIC_A,
-  TOPIC_B,
   at,
+  BOB,
   chatRowId,
   cleanupDirectories,
   conversationIdOf,
+  DEFAULT_OPTIONS,
   editUpdate,
+  FORUM_CHAT,
   flush,
   forumUpdate,
+  GROUP_CHAT,
   groupUpdate,
   insertRawMessage,
   invocationBucket,
   latestInvocation,
   setup,
+  TOPIC_A,
+  TOPIC_B,
   telegramMessage,
 } from './context-fixtures.ts';
 

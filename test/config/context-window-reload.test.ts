@@ -1,7 +1,7 @@
 import { fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai';
 import { expect, test } from 'vitest';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
-import { AGENT_MODEL, SECOND_MODEL, contextRows, logEvents, runDirect, setup, textUpdate } from './reload-fixtures.ts';
+import { AGENT_MODEL, contextRows, logEvents, runDirect, SECOND_MODEL, setup, textUpdate } from './reload-fixtures.ts';
 
 /**
  * The reported production failure: lowering a model's `context_window` in the

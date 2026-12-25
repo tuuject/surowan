@@ -20,8 +20,8 @@ import {
 } from '../../src/store/schema/index.ts';
 import { TEST_DISCORD_CHANNEL_ID, withDiscordSection } from '../fixtures/discord-config.ts';
 import { seedDiscordChat, seedDiscordMessage } from '../fixtures/discord-seed.ts';
-import { seedChat } from '../memo/fixtures.ts';
 import { seedMessage } from '../group-memory/fixtures.ts';
+import { seedChat } from '../memo/fixtures.ts';
 import { fixture } from './chats-fixtures.ts';
 
 /** A second channel, and ids a number would round: the last digits would not survive a float. */

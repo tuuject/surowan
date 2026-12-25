@@ -2,7 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { longTasks, taskReceipts } from '../schema/index.ts';
 import type { Orm } from '../store.ts';
 import type { CancelOptions, CompletionOptions } from './index.ts';
-import { MAX_ERROR, MAX_JSON, jsonText } from './json.ts';
+import { jsonText, MAX_ERROR, MAX_JSON } from './json.ts';
 import { suppressPendingProgress } from './progress.ts';
 
 /**

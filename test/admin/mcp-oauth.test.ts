@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { bearer, post, readJson } from './api-keys-fixtures.ts';
 import {
   approve,
   authorizeQuery,
@@ -11,7 +12,6 @@ import {
   send,
   token,
 } from './mcp-oauth-fixtures.ts';
-import { bearer, post, readJson } from './api-keys-fixtures.ts';
 
 test('MCP OAuth stays closed until admin.public_url is set', async () => {
   const { server } = await fixture({ enabled: false });

@@ -2,15 +2,15 @@ import { randomBytes } from 'node:crypto';
 import { lstat, mkdir, open, rename, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { PromptOverrideError, preparePromptOverride } from '../../../platform/agent-prompt.ts';
-import { stripHtmlComments } from '../../../platform/prompt/markdown.ts';
+import { resolveChatConfig } from '../../../platform/config/index.ts';
 import type {
   ConfigApplyResult,
   ConfigController,
   ConfigErrorCode,
   PersistedConfig,
 } from '../../../platform/config/write.ts';
-import { resolveChatConfig } from '../../../platform/config/index.ts';
-import type { Orm } from '../../../store/store.ts';
+import { stripHtmlComments } from '../../../platform/prompt/markdown.ts';
+import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import {
   getPromptVersion,
   hashPromptContent,
@@ -19,7 +19,7 @@ import {
   type PromptVersionRecord,
   recordPromptVersion,
 } from '../../../store/prompt-versions.ts';
-import { AdminQueryError } from '../../../store/admin-query/common.ts';
+import type { Orm } from '../../../store/store.ts';
 import { affectedRunningInvocations } from './running.ts';
 
 export interface PromptSaveInput {

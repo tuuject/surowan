@@ -10,9 +10,9 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
-import { sqliteBigInt, sqliteBigIntId } from './shared.ts';
 import { conversations } from './core.ts';
 import { media, messageRevisions, messages } from './messaging.ts';
+import { sqliteBigInt, sqliteBigIntId } from './shared.ts';
 
 export const buckets = sqliteTable(
   'buckets',

@@ -1,29 +1,28 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, vi } from 'vitest';
 import type { AgentMessage } from '@earendil-works/pi-agent-core';
 import {
-  type JsonObject,
   fauxAssistantMessage,
   fauxProvider,
   fauxToolCall,
+  type JsonObject,
   type ToolResultMessage,
 } from '@earendil-works/pi-ai';
 import type { Update } from 'grammy/types';
-import alarmPlugin from '../../src/plugins/alarm/index.ts';
-import type { ListAlarmToolDetails } from '../../src/plugins/alarm/alarm.ts';
-import { loadPlugins } from '../../src/plugins/plugin.ts';
+import { expect, vi } from 'vitest';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
 import { ConversationRuntime } from '../../src/orchestration/conversation-runtime.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
-
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import type { ListAlarmToolDetails } from '../../src/plugins/alarm/alarm.ts';
+import alarmPlugin from '../../src/plugins/alarm/index.ts';
+import { loadPlugins } from '../../src/plugins/plugin.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import {
   type FixtureConfig,

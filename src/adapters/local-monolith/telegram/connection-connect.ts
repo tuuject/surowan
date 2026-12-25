@@ -11,8 +11,8 @@
 import { eq } from 'drizzle-orm';
 import type { Api, Bot } from 'grammy';
 import type { StickerService } from '../../../capabilities/stickers/index.ts';
-import type { TelegramIngestion } from '../../../ingress/telegram-ingestion/index.ts';
 import { BOT_COMMANDS, registerBotCommands } from '../../../ingress/telegram-ingestion/commands.ts';
+import type { TelegramIngestion } from '../../../ingress/telegram-ingestion/index.ts';
 import { STARTUP_CATCH_UP_STATE_KEY } from '../../../orchestration/invocation-queue/index.ts';
 import type { ImConnectionState } from '../../../platform/im-connection.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
@@ -23,8 +23,8 @@ import { logEvent } from '../runtime/support.ts';
 import { TelegramCommandScopeQueue } from './command-sync-queue.ts';
 import { TelegramPoller } from './connection-polling.ts';
 import { identityOf, messageOf, type RunningTelegram, type TelegramConnectionHooks } from './connection-support.ts';
-import type { TelegramIdentity, TelegramInstanceHolder } from './instance.ts';
 import { telegramConfigFailure, telegramRetryDelayMs } from './host-failures.ts';
+import type { TelegramIdentity, TelegramInstanceHolder } from './instance.ts';
 
 /** grammY still types its abort signal as the older abort-controller shim. */
 type GrammySignal = Parameters<Api['getMe']>[0];

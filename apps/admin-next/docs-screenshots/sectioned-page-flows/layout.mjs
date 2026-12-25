@@ -17,10 +17,10 @@ import {
   open,
   pause,
   saveAndWait,
-  takeWrites,
   setViewport,
   still,
   tabStep,
+  takeWrites,
   text,
 } from './kit.mjs';
 

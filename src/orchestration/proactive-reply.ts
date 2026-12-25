@@ -1,10 +1,10 @@
 import { eq } from 'drizzle-orm';
-import { hostIntakeSettings } from '../platform/config/index.ts';
 import type { ProactiveReplyChatOverride } from '../platform/config/index.ts';
+import { hostIntakeSettings } from '../platform/config/index.ts';
 import type { BotIdentity } from '../platform/im-host/cues.ts';
 import type { HostKind } from '../platform/im-host/identity.ts';
-import { forHost, type PerHost } from '../platform/per-host.ts';
 import type { TriggerKind } from '../platform/participation.ts';
+import { forHost, type PerHost } from '../platform/per-host.ts';
 import { proactiveReplyFingerprint, resolveProactiveReply, sampleProactiveReply } from '../platform/proactive-reply.ts';
 import type { RuntimeConfigurationStore } from '../platform/runtime-config.ts';
 import { proactiveReplyState } from '../store/schema/index.ts';

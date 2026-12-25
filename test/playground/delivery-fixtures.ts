@@ -13,8 +13,8 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { createPlaygroundHost } from '../../src/adapters/local-monolith/playground/index.ts';
 import { identityConversation } from '../../src/platform/im-host/identity.ts';
@@ -26,8 +26,8 @@ import {
   hostSends,
   invocations,
   messages,
-  rooms,
   roomParticipants,
+  rooms,
   senders,
   toolCalls,
 } from '../../src/store/schema/index.ts';

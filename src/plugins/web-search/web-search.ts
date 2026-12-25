@@ -3,7 +3,7 @@ import Type from 'typebox';
 import type { RawConfig } from '../../platform/config/index.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import { INTERNAL_TOOL_ERROR_CODE, ToolError } from '../../platform/tool-error.ts';
-import { resolveSearchEngines, type ResolvedSearchEngine, type SearchProviderRule } from '../../platform/web-search.ts';
+import { type ResolvedSearchEngine, resolveSearchEngines, type SearchProviderRule } from '../../platform/web-search.ts';
 import type { ToolAudit } from '../../store/tool-audit.ts';
 import { WebSearchError } from './errors.ts';
 import type { SearchProviderSpec } from './extension.ts';

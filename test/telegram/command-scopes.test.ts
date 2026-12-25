@@ -17,8 +17,8 @@ import type { RawConfig } from '../../src/platform/config/index.ts';
 import { chatMigrations } from '../../src/store/schema/index.ts';
 import {
   type ConnectionFixture,
-  type FakeCommandCall,
   closeConnectionFixtures,
+  type FakeCommandCall,
   openConnectionFixture,
   waitUntil,
 } from './connection-fixtures.ts';

@@ -4,30 +4,30 @@
  */
 import { and, eq } from 'drizzle-orm';
 import type { McpManager } from '../../../capabilities/mcp/index.ts';
+import type { SleepingService } from '../../../context/group-memory/sleeping.ts';
 import type { ImageBridge } from '../../../image/bridge/index.ts';
 import type { ImageService } from '../../../image/service.ts';
 import type { AdminServer } from '../../../ingress/admin/index.ts';
-import type { SleepingService } from '../../../context/group-memory/sleeping.ts';
 import type { BucketScheduler } from '../../../orchestration/scheduler/index.ts';
+import { hostExecutionProfile, policyScopeChatId } from '../../../platform/host-profile.ts';
 import {
+  type HostKind,
+  type ImConversationRef,
   parseHostKind,
   toChatId,
   toConversationId,
-  type HostKind,
-  type ImConversationRef,
 } from '../../../platform/im-host/identity.ts';
 import type { ImHost } from '../../../platform/im-host/index.ts';
-import { hostExecutionProfile, policyScopeChatId } from '../../../platform/host-profile.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { LoadedPlugins } from '../../../plugins/plugin.ts';
 import { chats, conversations } from '../../../store/schema/index.ts';
 import type { BusinessStore } from '../../../store/store.ts';
+import type { WarningService } from '../../../store/warnings.ts';
 import type { LoadedConfig } from '../config/index.ts';
 import type { ServeLock, SqliteStore } from '../database.ts';
 import type { DiscordConnectionManager } from '../discord/index.ts';
 import type { TelegramHost } from '../telegram/host.ts';
 import type { TelegramConnectionManager } from '../telegram/index.ts';
-import type { WarningService } from '../../../store/warnings.ts';
 import type { RetentionCleanup } from './retention.ts';
 
 export const ALLOWED_UPDATES = ['message', 'edited_message', 'my_chat_member'] as const;

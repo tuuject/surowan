@@ -5,9 +5,9 @@
  * that a Telegram fragment and a room row never cross-interpret each other.
  */
 import { describe, expect, test } from 'vitest';
-import { HOST_KINDS } from '../../src/platform/im-host/identity.ts';
-import { rawFragmentReader, RAW_FRAGMENT_READERS } from '../../src/platform/raw-fragments.ts';
 import type { BotIdentity } from '../../src/platform/im-host/cues.ts';
+import { HOST_KINDS } from '../../src/platform/im-host/identity.ts';
+import { RAW_FRAGMENT_READERS, rawFragmentReader } from '../../src/platform/raw-fragments.ts';
 import { bodyFromFragment } from '../../src/platform/telegram-markdown/index.ts';
 import { BOT_ID, BOT_IDENTITY, BOT_USERNAME } from '../participation/fixtures.ts';
 

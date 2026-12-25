@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { chatOptionsSections } from './facts.ts';
 import { type ChatOptionsEdits, chatOptionsSource, draftsFromWindows, emptyEdits } from './chat-options-draft.ts';
-import { GLOBAL_GATE, baselineOf, chat, server, source } from './chat-options-test-fixtures.ts';
+import { baselineOf, chat, GLOBAL_GATE, server, source } from './chat-options-test-fixtures.ts';
+import { chatOptionsSections } from './facts.ts';
 
 describe('chatOptionsSource', () => {
   test('with no baseline it follows the live snapshot', () => {

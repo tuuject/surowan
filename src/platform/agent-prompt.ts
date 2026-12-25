@@ -1,6 +1,6 @@
 import { PERSONA_PROMPT } from './agent-protocol.ts';
 import { stripHtmlComments } from './prompt/markdown.ts';
-import { renderPromptTemplate, type PromptTemplateValues, validatePromptTemplate } from './prompt/template.ts';
+import { type PromptTemplateValues, renderPromptTemplate, validatePromptTemplate } from './prompt/template.ts';
 
 /** One global/group replay override, bounded like the configuration prompt files. */
 export const MAX_PROMPT_OVERRIDE_CHARS = 65_536;

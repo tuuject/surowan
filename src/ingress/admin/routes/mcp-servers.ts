@@ -6,22 +6,23 @@
  * only as keychain entries. Live state and advertised tools come from the
  * process's `McpManager` when one runs; a standalone panel reports neither.
  */
+
+import { CONFIG_WRITE_STATUS, readConfigFile } from '../../../admin-api/config-file.ts';
+import { json, readJsonObject, redact, requiredRevision, revisionRequired } from '../../../admin-api/http.ts';
+import type { CallerClass } from '../../../admin-api/secret-input.ts';
 import { sameMcpServerConfig } from '../../../capabilities/mcp/bindings.ts';
 import { draftMcpServerDescription, McpDescriptionDraftError } from '../../../capabilities/mcp/describe.ts';
 import type { McpServerToolListing } from '../../../capabilities/mcp/support.ts';
-import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { ConfigApplyResult, ConfigController, SecretWrite } from '../../../platform/config/write.ts';
+import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import { resolveToolModel } from '../../../platform/tool-model.ts';
-import type { BusinessStore } from '../../../store/store.ts';
-import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import type { McpServerAvailability } from '../../../platform/warning-catalog.ts';
+import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
-import { CONFIG_WRITE_STATUS, readConfigFile } from '../../../admin-api/config-file.ts';
-import { json, readJsonObject, redact, requiredRevision, revisionRequired } from '../../../admin-api/http.ts';
+import type { BusinessStore } from '../../../store/store.ts';
 import { mcpServersView } from '../mcp-servers/read.ts';
 import { createMcpServer, deleteMcpServer, updateMcpServer } from '../mcp-servers/write.ts';
-import type { CallerClass } from '../../../admin-api/secret-input.ts';
 
 export interface McpServersAdminDeps {
   /** The tool-model description draft audits its call here. */

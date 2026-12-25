@@ -9,7 +9,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll } from 'vitest';
-import { loadConfig, type LoadedConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { afterThisTest, trackTempDirectory, writeTestConfig } from '../helpers.ts';
 

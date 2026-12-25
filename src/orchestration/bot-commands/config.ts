@@ -13,9 +13,6 @@ import type { BusinessStore } from '../../store/store.ts';
 import { abortInvocationsLeavingModel } from '../model-switch.ts';
 import type { BucketScheduler } from '../scheduler/index.ts';
 import { botCommandEntry, hostOffers } from './catalog.ts';
-import type { CommandSender, CommandTarget } from './index.ts';
-import { commandMessages } from './messages/index.ts';
-import { boundedModelLabel, commandReplyLimit, fitReplyText } from './format.ts';
 import {
   applyReport,
   fitReplyWithDetails,
@@ -24,6 +21,9 @@ import {
   otherChangesLine,
   switchPaths,
 } from './config-reply.ts';
+import { boundedModelLabel, commandReplyLimit, fitReplyText } from './format.ts';
+import type { CommandSender, CommandTarget } from './index.ts';
+import { commandMessages } from './messages/index.ts';
 
 export interface BotCommandConfigDeps {
   readonly store: BusinessStore;

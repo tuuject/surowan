@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import type { McpServerAvailability } from '../../src/platform/warning-catalog.ts';
 import { WarningService } from '../../src/store/warnings.ts';
-import { fixture, PASSWORD, post, readJson, request, sessionCookie } from './fixtures.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { fixture, PASSWORD, post, readJson, request, sessionCookie } from './fixtures.ts';
 
 test('warnings API lists standing and event warnings, marks read and clears history', async () => {
   const f = await fixture();

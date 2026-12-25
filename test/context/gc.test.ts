@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'vitest';
 import type { AgentMessage } from '@earendil-works/pi-agent-core';
+import { describe, expect, test } from 'vitest';
 import { type ContextWindowRow, planContextGc } from '../../src/context/gc.ts';
 
 /**

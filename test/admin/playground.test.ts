@@ -9,6 +9,13 @@
  */
 import { expect, test } from 'vitest';
 import {
+  hostSends,
+  invocations,
+  playgroundInputs,
+  playgroundMutations,
+  playgroundReleases,
+} from '../../src/store/schema/index.ts';
+import {
   addMember,
   createRoom,
   fixture,
@@ -22,13 +29,6 @@ import {
   roomState,
   sendMessage,
 } from './playground-fixtures.ts';
-import {
-  hostSends,
-  invocations,
-  playgroundInputs,
-  playgroundMutations,
-  playgroundReleases,
-} from '../../src/store/schema/index.ts';
 
 test('the invocation audit answers for a room under its own identity, for a session and an API key', async () => {
   const f = await fixture();

@@ -7,9 +7,9 @@ import {
   groupMessage,
   invocationCount,
   resetHarness,
+  START,
   settle,
   setup,
-  START,
   until,
   WINDOW_MS,
 } from './fixtures.ts';

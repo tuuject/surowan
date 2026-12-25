@@ -4,6 +4,7 @@
  * the context builder) reads, so it is pinned value by value.
  */
 import { describe, expect, test } from 'vitest';
+import type { RawConfig } from '../../src/platform/config/index.ts';
 import {
   DISCORD_PROFILE,
   DISCORD_SNAPSHOT_FORMAT,
@@ -15,12 +16,11 @@ import {
   TELEGRAM_PROFILE,
   TELEGRAM_SNAPSHOT_FORMAT,
 } from '../../src/platform/host-profile.ts';
+import { ImConnectionRegistry } from '../../src/platform/im-connection.ts';
 import { HOST_KINDS, identityConversation, isHostKind, parseHostKind } from '../../src/platform/im-host/identity.ts';
 import { unwiredImHost } from '../../src/platform/im-host/index.ts';
 import { resolveConversationPolicy } from '../../src/platform/im-host/policy.ts';
-import { ImConnectionRegistry } from '../../src/platform/im-connection.ts';
 import { standingWarnings, warningDefinition } from '../../src/platform/warning-catalog.ts';
-import type { RawConfig } from '../../src/platform/config/index.ts';
 
 const SNOWFLAKE = 1122334455667788990n;
 const RATE = { sendsPerWindow: 6, windowSeconds: 300 };

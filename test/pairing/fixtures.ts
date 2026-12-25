@@ -1,20 +1,20 @@
-import { spawn } from 'node:child_process';
 import { Buffer } from 'node:buffer';
+import { spawn } from 'node:child_process';
 import { createHash, createPublicKey, generateKeyPairSync, type KeyObject, randomBytes, sign } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, expect } from 'vitest';
 import { canonicalSignatureString, formatSignatureAuthorization, pairingProofString } from '@surowan/admin-surface';
-import { AdminServer } from '../../src/ingress/admin/index.ts';
+import { afterAll, expect } from 'vitest';
+import { runCli } from '../../packages/cli/src/run.ts';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { AdminServer } from '../../src/ingress/admin/index.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { runCli } from '../../packages/cli/src/run.ts';
-import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 import { builtinPluginPanel } from '../fixtures/plugin-panel.ts';
+import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 export const SERVER_CLI = fileURLToPath(new URL('../../src/cli.ts', import.meta.url));
 const CLIENT_CLI = fileURLToPath(new URL('../../packages/cli/src/bin.ts', import.meta.url));

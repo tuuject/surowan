@@ -8,6 +8,7 @@ import type { ImageContent } from '@earendil-works/pi-ai';
 import { createExecuteTool } from '../../capabilities/execute-tool.ts';
 import { createReadTool } from '../../capabilities/read-tool.ts';
 import { createSendTools } from '../../capabilities/send/index.ts';
+import { duplicateSendGuard } from '../../capabilities/send/support.ts';
 import { ContextBuilder, type StablePrompt } from '../../context/builder/index.ts';
 import { ContextRefStore } from '../../context/refs.ts';
 import { buildSceneContext, type SceneContext } from '../../context/scene/index.ts';
@@ -18,7 +19,6 @@ import { unwiredImHost } from '../../platform/im-host/index.ts';
 import { type InvocationContext, noMemoReads, unavailableCapabilities } from '../../platform/invocation-context.ts';
 import type { SkillVisibilityTarget, SystemResources, SystemSkill } from '../../platform/system-resources.ts';
 import type { ReplaySelection } from './index.ts';
-import { type ReplayToolRegistry, toolDefinition } from './tools.ts';
 import {
   checkReplayRuntime,
   checkReplaySource,
@@ -26,7 +26,7 @@ import {
   type ReplayRuntime,
   type ReplaySource,
 } from './preflight.ts';
-import { duplicateSendGuard } from '../../capabilities/send/support.ts';
+import { type ReplayToolRegistry, toolDefinition } from './tools.ts';
 
 /**
  * Live dependencies of a replay: the same store, config source and scene tools

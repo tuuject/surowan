@@ -9,12 +9,12 @@
  * this view and the panel renders them as plain text, never as markup.
  */
 import { basename } from 'node:path';
+import type { SecretSourceView } from '../../../admin-api/secret-input.ts';
+import { secretSourceOf } from '../../../admin-api/secret-input.ts';
 import { mcpExposure, mcpSkillsEnabled } from '../../../capabilities/mcp/bindings.ts';
 import type { McpServerToolListing, McpSkillListing } from '../../../capabilities/mcp/support.ts';
 import type { FileConfig, McpServerConfig, SecretRef } from '../../../platform/config/index.ts';
 import type { McpServerAvailability } from '../../../platform/warning-catalog.ts';
-import type { SecretSourceView } from '../../../admin-api/secret-input.ts';
-import { secretSourceOf } from '../../../admin-api/secret-input.ts';
 
 /** The live availability one server reports right now; `null` outside `serve`. */
 export interface McpServerStateView {

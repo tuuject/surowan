@@ -23,8 +23,8 @@ import type { RuntimeConfigurationStore } from '../../src/platform/runtime-confi
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
 import {
-  type FixtureConfig,
   afterThisTest,
+  type FixtureConfig,
   fauxRegistry,
   testConfigJsonc,
   testConfigStore,

@@ -3,15 +3,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, test } from 'vitest';
 import { packManual } from '../../scripts/manual-prepare.ts';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { docsIndex, loadDocsCatalog } from '../../src/ingress/admin/mcp/docs/index.ts';
 import { docsRead } from '../../src/ingress/admin/mcp/docs/read.ts';
 import { docsSearch } from '../../src/ingress/admin/mcp/docs/search.ts';
 import { EMPTY_SKILL_CATALOG, loadSkillCatalog, SKILL_ROOT } from '../../src/ingress/admin/mcp/skills.ts';
 import { TOOL_CATALOG, type ToolContext } from '../../src/ingress/admin/mcp/tools.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 import { bearer, installAdminApiKeyHooks, post, readJson, setupAdmin } from './api-keys-fixtures.ts';
 

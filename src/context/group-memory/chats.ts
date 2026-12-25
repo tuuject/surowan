@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { allConfiguredChats, storedChatsForConfig, type RawConfig } from '../../platform/config/index.ts';
+import { allConfiguredChats, type RawConfig, storedChatsForConfig } from '../../platform/config/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 
 export interface GroupMemoryChatRow {

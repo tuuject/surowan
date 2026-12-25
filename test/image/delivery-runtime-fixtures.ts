@@ -6,20 +6,20 @@ import { HttpError } from 'grammy';
 import type { Update } from 'grammy/types';
 import Type from 'typebox';
 import { afterEach, expect } from 'vitest';
+import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { AgentRuntime } from '../../src/orchestration/agent-runtime/index.ts';
+import type { ToolFactory } from '../../src/orchestration/agent-runtime/types.ts';
 import { ConversationRuntime } from '../../src/orchestration/conversation-runtime.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
-import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
-import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
-import { fauxRegistry, testConfigJsonc, testConfigStore, testTelegramRuntime, writeTestConfig } from '../helpers.ts';
-import type { ToolFactory } from '../../src/orchestration/agent-runtime/types.ts';
 import { pictureRef } from '../fixtures/generated-pictures.ts';
+import { fauxRegistry, testConfigJsonc, testConfigStore, testTelegramRuntime, writeTestConfig } from '../helpers.ts';
 
 /**
  * Shared fixture for the image delivery runtime regression (audit 3486).

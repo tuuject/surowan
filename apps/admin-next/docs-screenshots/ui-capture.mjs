@@ -22,15 +22,16 @@
  * and pass `UI_CAPTURE_ONLY` because the image-generation scenes match Chinese
  * labels.
  */
-import { createHash, randomBytes } from 'node:crypto';
+
 import { strict as assert } from 'node:assert';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, expect } from '@playwright/test';
-import { SceneSkipped } from './ui-capture-skip.mjs';
 import { RECORD_FLOWS, SCENES } from './ui-capture-scenes.mjs';
+import { SceneSkipped } from './ui-capture-skip.mjs';
 
 const DEFAULT_OUTPUT = join(tmpdir(), 'surowan-ui-capture');
 const VIEWPORTS = [

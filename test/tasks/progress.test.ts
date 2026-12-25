@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest';
-import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import type { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { cleanupTestDirectories, ctx, initDb, seedInvocation } from './fixtures.ts';
 
 afterEach(cleanupTestDirectories);

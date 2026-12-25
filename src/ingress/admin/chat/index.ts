@@ -1,12 +1,12 @@
 import Type, { type Static } from 'typebox';
 import Compile from 'typebox/compile';
 import type { DiscordFileChat, FileChat, FileConfig, TelegramSectionConfig } from '../../../platform/config/index.ts';
+import { ThinkingLevelSchema } from '../../../platform/config/schema-model.ts';
 import { ChatLanguageSchema, DISCORD_ID_PATTERN } from '../../../platform/config/schema-sections.ts';
 import type { ConfigEdit } from '../../../platform/config/write.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { parseSnowflake } from '../../../store/admin-query/hosts.ts';
-import { ThinkingLevelSchema } from '../../../platform/config/schema-model.ts';
 
 const ChatIdSchema = Type.String({ pattern: '^-?[1-9][0-9]{0,15}$' });
 const TopicIdSchema = Type.String({ pattern: '^[1-9][0-9]{0,15}$' });

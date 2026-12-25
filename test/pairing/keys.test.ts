@@ -1,11 +1,11 @@
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { expect, test } from 'vitest';
 import {
   canonicalSignatureString,
   formatSignatureAuthorization,
   parseSignatureAuthorization,
 } from '@surowan/admin-surface';
+import { expect, test } from 'vitest';
 import {
   bodyDigest,
   decodeBase64Url,

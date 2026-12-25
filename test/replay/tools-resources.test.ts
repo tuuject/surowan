@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
-import { createReplayTools } from '../../src/orchestration/replay/tools.ts';
 import {
   BUNDLED_SYSTEM_RESOURCES_DIR,
   FileSystemResources,
 } from '../../src/adapters/local-monolith/system-resources.ts';
-import { ReadParameters, definition, replayInput, textOf, toolOf } from './tools-fixtures.ts';
+import { createReplayTools } from '../../src/orchestration/replay/tools.ts';
+import { definition, ReadParameters, replayInput, textOf, toolOf } from './tools-fixtures.ts';
 
 test('read serves bundled system resources and refuses paths outside the tree', async () => {
   const resources = await FileSystemResources.load(BUNDLED_SYSTEM_RESOURCES_DIR);

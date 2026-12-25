@@ -10,8 +10,8 @@ import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { resolveBucketTiming } from '../../src/platform/config/resolve.ts';
 import { ImConnectionRegistry } from '../../src/platform/im-connection.ts';
 import { setup } from '../config/reload-fixtures.ts';
-import { PASSWORD, post, readJson, request, sessionCookie } from './fixtures.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { PASSWORD, post, readJson, request, sessionCookie } from './fixtures.ts';
 
 interface Panel {
   readonly fixture: Awaited<ReturnType<typeof setup>>;

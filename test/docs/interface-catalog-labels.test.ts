@@ -4,8 +4,8 @@ import {
   HTTP_CATALOG_PATHS,
   INTERFACE_CATALOG_PAGES,
   MCP_CATALOG_PAGE,
-  SESSION_ONLY_ROUTES,
   renderInterfaceCatalogPages,
+  SESSION_ONLY_ROUTES,
 } from '../../scripts/docs/interface-catalog/index.ts';
 import { HTTP_PAGES } from '../../scripts/docs/interface-catalog/pages.ts';
 import { CATALOG_TEXT } from '../../scripts/docs/interface-catalog/text.ts';
