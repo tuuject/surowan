@@ -120,6 +120,15 @@ export function createHostTooling(options: HostToolingOptions): HostTooling {
       tools.push(capability(currentStickers.createSearchTool(context, capabilities), false));
     }
     const dataDir = configStore.current().config.data_dir;
+    const resolveToolImage: MemoToolEnvironment['resolveToolImage'] = (ref) => {
+      const resolved = createToolImageResolver({
+        orm: store.orm,
+        dataDir,
+        conversationId: context.conversationId,
+        chatId: context.internalChatId,
+      }).resolveRef(ref);
+      return resolved === undefined ? undefined : { read: (signal) => readToolImageAsBase64(resolved, signal) };
+    };
     const memoEnvironment: MemoToolEnvironment = {
       store,
       memoPad,
@@ -128,18 +137,7 @@ export function createHostTooling(options: HostToolingOptions): HostTooling {
       configStore,
       capabilities,
       prepareImage: (mediaId, signal) => media.prepareSceneImage(mediaId, signal),
-      resolveToolImage: (ref) => {
-        const resolved = createToolImageResolver({
-          orm: store.orm,
-          dataDir,
-          conversationId: context.conversationId,
-          chatId: context.internalChatId,
-        }).resolveRef(ref);
-        if (resolved === undefined) {
-          return undefined;
-        }
-        return { read: (signal) => readToolImageAsBase64(resolved, signal) };
-      },
+      resolveToolImage,
     };
     tools.push(
       ...createMemoWriteTools(memoEnvironment).map((tool) =>
@@ -168,6 +166,12 @@ export function createHostTooling(options: HostToolingOptions): HostTooling {
           readConfig: () => configStore.current().config,
           ...(secrets === undefined ? {} : { secrets }),
           ...(live?.steer === undefined ? {} : { steer: live.steer }),
+          readImage: async (ref, signal) => {
+            const mediaId = capabilities.resolveMedia(ref);
+            return mediaId === undefined
+              ? await resolveToolImage(ref)?.read(signal)
+              : await media.prepareInputImage(mediaId, signal);
+          },
           ...(toolImageStore === undefined ? {} : { storeToolImage: toolImageStore }),
         },
       ),

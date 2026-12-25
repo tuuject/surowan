@@ -265,6 +265,10 @@ export const ConfigSchema = Type.Object(
     models_dev: Type.Optional(
       Type.Object({ api_url: Type.Optional(Type.String({ minLength: 1, maxLength: 2048 })) }, Strict),
     ),
+    // Settings of optional built-in modules, keyed by plugin id. The core never
+    // reads a value: each plugin validates its own entry, so an entry whose
+    // plugin was removed is ignored instead of failing startup.
+    plugins: Type.Optional(Type.Record(Type.String({ minLength: 1 }), Type.Object({}, { additionalProperties: true }))),
     web_fetch: Type.Optional(
       Type.Object(
         {

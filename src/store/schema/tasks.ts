@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { type AnySQLiteColumn, check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { sqliteBigInt, sqliteBigIntId } from './shared.ts';
 import { conversations } from './core.ts';
 import { buckets, invocations } from './invocation.ts';
@@ -24,6 +24,10 @@ export const longTasks = sqliteTable(
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
     finishedAt: text('finished_at'),
+    /** Set on a progress report only: the task it reports on. */
+    parentTaskId: sqliteBigInt('parent_task_id').references((): AnySQLiteColumn => longTasks.id, {
+      onDelete: 'cascade',
+    }),
   },
   (t) => [
     check('long_tasks_state_check', sql`state IN ('waiting', 'completed', 'failed', 'cancelled')`),
@@ -45,6 +49,7 @@ export const longTasks = sqliteTable(
       .where(sql`state = 'waiting' AND scheduled_at IS NOT NULL`),
     index('long_tasks_plugin_conversation_idx').on(t.pluginId, t.conversationId, t.createdAt, t.id),
     index('long_tasks_created_by_inv_idx').on(t.createdByInvocationId),
+    index('long_tasks_parent_idx').on(t.parentTaskId).where(sql`parent_task_id IS NOT NULL`),
   ],
 );
 

@@ -1,5 +1,4 @@
 import type { Api, AssistantMessage, Message, Model, Models } from '@earendil-works/pi-ai';
-import { eq } from 'drizzle-orm';
 import Compile from 'typebox/compile';
 import {
   parseToolModelJson,
@@ -11,8 +10,7 @@ import type { SecretStore } from '../../platform/secrets.ts';
 import { type HostWording, hostExecutionProfile } from '../../platform/host-profile.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
 import type { Orm } from '../../store/store.ts';
-import { recordModelCallCharge } from '../../store/cost-ledger.ts';
-import { modelCalls } from '../../store/schema/index.ts';
+import { openAuxiliaryModelCall } from '../../store/model-calls.ts';
 import { renderGroupTranscript, type GroupMemoryMessageRow, type GroupTranscriptOptions } from './messages.ts';
 import {
   ConsolidatedEventsSchema,
@@ -300,25 +298,15 @@ async function callOnce(
   attempt: number,
   now: Date,
 ): Promise<CallOutcome> {
-  const created = dependencies.orm.transaction(() => {
-    const row = dependencies.orm
-      .insert(modelCalls)
-      .values({
-        role: 'tool',
-        provider: options.selection.provider,
-        model: options.selection.model,
-        attempt: BigInt(attempt),
-        state: 'pending',
-        toolsJson: '[]',
-        createdAt: new Date(now.getTime() + (attempt - 1)).toISOString(),
-      })
-      .returning({ id: modelCalls.id })
-      .get();
-    if (row === undefined) {
-      throw new Error('model_calls insert returned no row');
-    }
+  const call = dependencies.orm.transaction(() => {
+    const opened = openAuxiliaryModelCall(dependencies.orm, {
+      provider: options.selection.provider,
+      model: options.selection.model,
+      attempt,
+      createdAt: new Date(now.getTime() + (attempt - 1)),
+    });
     options.onCall?.({ through: rows.at(-1)?.messageNo ?? 0n, messages: rows.length, modelCalls: attempt });
-    return row;
+    return opened;
   });
   const controller = new AbortController();
   const timer = setTimeout(
@@ -328,45 +316,6 @@ async function callOnce(
   const signal =
     options.signal === undefined ? controller.signal : AbortSignal.any([options.signal, controller.signal]);
   const reasoning = toolModelReasoningOption(options.selection.thinkingLevel);
-  const startedAt = performance.now();
-  const finishCall = (fields: {
-    readonly state: 'success' | 'error';
-    readonly errorCode: string | null;
-    readonly errorDetail: string | null;
-    readonly usage?: {
-      input: number;
-      output: number;
-      cacheRead: number;
-      cacheWrite: number;
-      totalTokens: number;
-      cost: number;
-    };
-  }): void => {
-    dependencies.orm.transaction(() => {
-      dependencies.orm
-        .update(modelCalls)
-        .set({
-          state: fields.state,
-          errorCode: fields.errorCode,
-          errorDetail: fields.errorDetail,
-          durationMs: BigInt(Math.round(performance.now() - startedAt)),
-          ...(fields.usage === undefined
-            ? {}
-            : {
-                inputTokens: BigInt(fields.usage.input),
-                outputTokens: BigInt(fields.usage.output),
-                cacheReadTokens: BigInt(fields.usage.cacheRead),
-                cacheWriteTokens: BigInt(fields.usage.cacheWrite),
-                totalTokens: BigInt(fields.usage.totalTokens),
-                cost: fields.usage.cost,
-              }),
-          finishedAt: new Date().toISOString(),
-        })
-        .where(eq(modelCalls.id, created.id))
-        .run();
-      recordModelCallCharge(dependencies.orm, created.id);
-    });
-  };
   try {
     const response = await options.models.completeSimple(
       model,
@@ -380,20 +329,13 @@ async function callOnce(
         ...(reasoning === undefined ? {} : { reasoning }),
       },
     );
-    const usage = {
-      input: response.usage.input,
-      output: response.usage.output,
-      cacheRead: response.usage.cacheRead,
-      cacheWrite: response.usage.cacheWrite,
-      totalTokens: response.usage.totalTokens,
-      cost: response.usage.cost.total,
-    };
+    const usage = response.usage;
     if (response.stopReason !== 'stop') {
       const errorCode = `group_memory_${response.stopReason}`;
       const errorDetail = dependencies.secrets.redact(
         response.errorMessage ?? `The tool model stopped with ${response.stopReason}`,
       );
-      finishCall({ state: 'error', errorCode, errorDetail, usage });
+      call.finish({ state: 'error', errorCode, errorDetail, usage });
       return { kind: 'failed', errorCode, errorDetail };
     }
     const text = response.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('');
@@ -404,14 +346,14 @@ async function callOnce(
       // The message alone: it goes back to the model and onto the panel, where a
       // stack trace is noise.
       const errorDetail = dependencies.secrets.redact(errorMessage(error));
-      finishCall({ state: 'error', errorCode: 'group_memory_invalid_output', errorDetail, usage });
+      call.finish({ state: 'error', errorCode: 'group_memory_invalid_output', errorDetail, usage });
       return { kind: 'invalid', errorCode: 'group_memory_invalid_output', errorDetail, response };
     }
-    finishCall({ state: 'success', errorCode: null, errorDetail: null, usage });
+    call.finish({ state: 'success', errorCode: null, errorDetail: null, usage });
     return { kind: 'events', events };
   } catch (error) {
     const errorCode = signal.aborted ? 'group_memory_aborted' : 'group_memory_error';
-    finishCall({ state: 'error', errorCode, errorDetail: dependencies.secrets.redactError(error) });
+    call.finish({ state: 'error', errorCode, errorDetail: dependencies.secrets.redactError(error) });
     return { kind: 'failed', errorCode, errorDetail: dependencies.secrets.redact(errorMessage(error)) };
   } finally {
     clearTimeout(timer);

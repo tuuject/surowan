@@ -1,13 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
-import {
-  type Api,
-  type AssistantMessage,
-  type AssistantMessageEventStream,
-  createAssistantMessageEventStream,
-  type Model,
-  type Usage,
-} from '@earendil-works/pi-ai';
+import type { Api, Model } from '@earendil-works/pi-ai';
 import { and, eq, sql } from 'drizzle-orm';
 import { capability, createExecuteTool, type ExecutableCapability } from '../../capabilities/execute-tool.ts';
 import { createEndInvocationTool } from '../../capabilities/end-invocation-tool.ts';
@@ -440,30 +433,4 @@ export function validateToolRegistry(tools: readonly AgentTool[], contextWindow:
     }
     names.add(tool.name);
   }
-}
-
-export function errorStream(model: Model<Api>, errorMessage: string): AssistantMessageEventStream {
-  const usage: Usage = {
-    input: 0,
-    output: 0,
-    cacheRead: 0,
-    cacheWrite: 0,
-    totalTokens: 0,
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-  };
-  const message: AssistantMessage = {
-    role: 'assistant',
-    content: [],
-    api: model.api,
-    provider: model.provider,
-    model: model.id,
-    usage,
-    stopReason: 'error',
-    errorMessage,
-    timestamp: Date.now(),
-  };
-  const stream = createAssistantMessageEventStream();
-  stream.push({ type: 'start', partial: message });
-  stream.push({ type: 'error', reason: 'error', error: message });
-  return stream;
 }

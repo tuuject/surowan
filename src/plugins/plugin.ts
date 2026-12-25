@@ -12,6 +12,24 @@ import { LongTaskService, type PluginTaskScope } from '../store/long-tasks/index
 import { RECURRING_ALARM_PLUGIN_ID } from '../store/recurring-alarms/payload.ts';
 import type { BusinessStore, Orm } from '../store/store.ts';
 import { createToolAudit, type ToolAudit } from '../store/tool-audit.ts';
+import {
+  collectExtensionPoints,
+  collectExtensions,
+  type ExtensionContributionLike,
+  type ExtensionPoint,
+  type ExtensionPointLike,
+} from './extension-points.ts';
+import type { StartPluginService } from './service.ts';
+import { PluginServices } from './services.ts';
+
+export {
+  contribute,
+  defineExtensionPoint,
+  type ExtensionContribution,
+  type ExtensionContributionLike,
+  type ExtensionPoint,
+  type ExtensionPointLike,
+} from './extension-points.ts';
 
 const PLUGIN_ID_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
 /**
@@ -20,61 +38,7 @@ const PLUGIN_ID_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
  * taking it would get its own task data rendered as an operator instruction.
  */
 const RESERVED_PLUGIN_IDS: ReadonlySet<string> = new Set([RECURRING_ALARM_PLUGIN_ID]);
-/** Dotted, lowercase: `<owner>.<contract>`, e.g. `web-search.providers`. */
-const EXTENSION_POINT_PATTERN = /^[a-z][a-z0-9-]{0,63}(\.[a-z][a-z0-9-]{0,63}){1,3}$/;
 
-/**
- * A typed extension contract one plugin publishes for the plugins that depend
- * on it. The type parameter is the value a contributor hands over; nothing is
- * shared at runtime beyond the point's name, so the contract stays explicit.
- */
-export interface ExtensionPoint<T> {
-  readonly name: string;
-  /**
-   * Identity of one contribution. When set, `loadPlugins` rejects a second
-   * contribution carrying the same identity, which is what keeps a provider id
-   * (or any other key the host resolves by name) unique across plugins.
-   */
-  readonly identify?: (value: T) => string;
-}
-
-/**
- * The erased shape a plugin list carries. Keeping it separate is what lets
- * `AgentPlugin` hold points of any value type: `identify` only ever runs on a
- * value the point itself produced, so `never` as its parameter is safe here.
- */
-export interface ExtensionPointLike {
-  readonly name: string;
-  readonly identify?: (value: never) => string;
-}
-
-/** Declares one extension point. Modules keep the returned value as the contract. */
-export function defineExtensionPoint<T>(name: string, identify?: (value: T) => string): ExtensionPoint<T> {
-  return identify === undefined ? { name } : { name, identify };
-}
-
-/** One value a plugin contributes to an extension point it declared a dependency on. */
-export interface ExtensionContribution<T> {
-  readonly point: ExtensionPoint<T>;
-  readonly value: T;
-}
-
-/** One contribution as the plugin list sees it, before its point is typed. */
-export interface ExtensionContributionLike {
-  readonly point: ExtensionPointLike;
-  readonly value: unknown;
-}
-
-/** Type helper for a plugin module's `extensions` list. */
-export function contribute<T>(point: ExtensionPoint<T>, value: T): ExtensionContribution<T> {
-  return { point, value };
-}
-
-/**
- * What the host hands a plugin when it assembles tools for one invocation.
- * `context` is the live invocation state, refreshed by hot injection, so tools
- * read it at call time instead of copying it.
- */
 /**
  * The image-generation bridge a plugin sees. `undefined` when the host has no
  * image service wired (the plugin then contributes nothing).
@@ -124,6 +88,11 @@ export interface ImagePluginBridge {
   isAgentPromptVisible(id: string): boolean;
 }
 
+/**
+ * What the host hands a plugin when it assembles tools for one invocation.
+ * `context` is the live invocation state, refreshed by hot injection, so tools
+ * read it at call time instead of copying it.
+ */
 export interface InvocationScope {
   readonly config: RawConfig;
   /**
@@ -144,6 +113,15 @@ export interface InvocationScope {
    * Absent when the host did not wire reference resolution.
    */
   readonly resolveMedia?: (ref: string) => bigint | undefined;
+  /**
+   * Reads one picture the current Conversation may see, by the reference the
+   * model was shown (`img_…` or `toolimg_…`). Undefined for a
+   * reference this Conversation is not authorized for; absent in previews.
+   */
+  readonly readImage?: (
+    ref: string,
+    signal: AbortSignal,
+  ) => Promise<{ readonly base64: string; readonly mime: string } | undefined>;
   /** Image-generation bridge; `undefined` = the host runs without one. */
   readonly image?: ImagePluginBridge;
   /**
@@ -167,7 +145,8 @@ export interface InvocationScope {
 
 /**
  * A built-in agent plugin. It only declares contributions; the host decides
- * when to assemble them. Lifecycle hooks are added once a plugin needs one.
+ * when to assemble them. A plugin that has to outlive an invocation adds a
+ * `service`; everything else stays declarative.
  */
 export interface AgentPlugin {
   readonly id: string;
@@ -197,6 +176,11 @@ export interface AgentPlugin {
   readonly capabilities?: (scope: InvocationScope) => readonly ExecutableCapability[];
   /** Per-batch context injectors, run in plugin load order. */
   readonly contextInjectors?: readonly ContextInjector[];
+  /**
+   * Starts the plugin's background half; see `service.ts`. While it is not
+   * running, the plugin contributes no capabilities and no skills.
+   */
+  readonly service?: StartPluginService;
 }
 
 /** Type helper for plugin modules. It validates nothing: `loadPlugins` does. */
@@ -222,6 +206,8 @@ export interface LoadedPlugins {
   readonly extensions: <T>(point: ExtensionPoint<T>) => readonly T[];
   /** All plugins' context injectors, in plugin load order. */
   readonly contextInjectors: readonly ContextInjector[];
+  /** The plugins' background halves; the composition root starts and stops them. */
+  readonly services: PluginServices;
   capabilities(
     store: BusinessStore,
     config: RawConfig,
@@ -233,6 +219,7 @@ export interface LoadedPlugins {
       readonly readConfig?: () => RawConfig;
       readonly secrets?: SecretStore;
       readonly steer?: (text: string) => void;
+      readonly readImage?: NonNullable<InvocationScope['readImage']>;
       readonly storeToolImage?: (chatId: bigint, bytes: Uint8Array, signal: AbortSignal) => Promise<ToolImageReference>;
     },
   ): readonly ExecutableCapability[];
@@ -256,11 +243,6 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
       throw new Error(`Plugin id is reserved by the runtime: ${plugin.id}`);
     }
     pluginHosts(plugin);
-    for (const point of plugin.extensionPoints ?? []) {
-      if (!EXTENSION_POINT_PATTERN.test(point.name)) {
-        throw new Error(`Plugin ${plugin.id} declares an invalid extension point: ${point.name}`);
-      }
-    }
     ids.add(plugin.id);
   }
   const indexById = new Map<string, number>(plugins.map((plugin, index) => [plugin.id, index]));
@@ -287,6 +269,9 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
     }
     return values as readonly T[];
   };
+  const services = new PluginServices(plugins);
+  const contributes = (plugin: AgentPlugin, config: RawConfig): boolean =>
+    services.ready(plugin) && plugin.available?.(config, readExtensions) !== false;
   const injectorNames = new Set<string>();
   // An injector runs only where its plugin runs: it inherits the plugin's
   // hosts, narrowed further by its own list. Without this an injector of a
@@ -316,10 +301,11 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
       const owner = plugins.find((plugin) =>
         (plugin.skills ?? []).some((directory) => basename(directory) === skillName),
       );
-      return owner === undefined || owner.available?.(config, readExtensions) !== false;
+      return owner === undefined || contributes(owner, config);
     },
     extensions: readExtensions,
     contextInjectors,
+    services,
     capabilities: (store, config, context, deadline, suppliedTasks, resolveMedia, live) => {
       const audit = createToolAudit(store, context.invocationId);
       const service = suppliedTasks ?? new LongTaskService(store.orm);
@@ -334,7 +320,7 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
         if (!hosts.includes(context.hostKind)) {
           return [];
         }
-        if (plugin.available?.(config, readExtensions) === false) {
+        if (!contributes(plugin, config)) {
           return [];
         }
         const scope: InvocationScope = {
@@ -351,78 +337,12 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
           ...(storeToolImage === undefined ? {} : { storeToolImage }),
           ...(live?.secrets === undefined ? {} : { secrets: live.secrets }),
           ...(live?.steer === undefined ? {} : { steer: live.steer }),
+          ...(live?.readImage === undefined ? {} : { readImage: live.readImage }),
         };
-        return plugin.capabilities?.(scope) ?? [];
+        return [...(plugin.capabilities?.(scope) ?? []), ...services.capabilities(plugin.id, scope)];
       });
     },
   };
-}
-
-interface DeclaredExtensionPoint {
-  readonly owner: string;
-  readonly point: ExtensionPointLike;
-}
-
-/** Extension point name → declaring plugin and its point. A name has exactly one owner. */
-function collectExtensionPoints(plugins: readonly AgentPlugin[]): ReadonlyMap<string, DeclaredExtensionPoint> {
-  const owners = new Map<string, DeclaredExtensionPoint>();
-  for (const plugin of plugins) {
-    for (const point of plugin.extensionPoints ?? []) {
-      const existing = owners.get(point.name);
-      if (existing !== undefined) {
-        throw new Error(`Duplicate extension point ${point.name}: declared by ${existing.owner} and ${plugin.id}`);
-      }
-      owners.set(point.name, { owner: plugin.id, point });
-    }
-  }
-  return owners;
-}
-
-/**
- * Resolves every contribution against the plugin that published its point.
- * A contribution is only legal from a plugin that declares that publisher as a
- * direct dependency, and any identity the point asks for stays unique.
- */
-function collectExtensions(
-  plugins: readonly AgentPlugin[],
-  owners: ReadonlyMap<string, DeclaredExtensionPoint>,
-): ReadonlyMap<string, readonly unknown[]> {
-  const values = new Map<string, unknown[]>();
-  for (const point of owners.keys()) {
-    values.set(point, []);
-  }
-  const identities = new Map<string, Map<string, string>>();
-  for (const plugin of plugins) {
-    const dependencies = new Set(plugin.dependencies ?? []);
-    for (const contribution of plugin.extensions ?? []) {
-      const declared = owners.get(contribution.point.name);
-      if (declared === undefined) {
-        throw new Error(`Plugin ${plugin.id} contributes to unknown extension point ${contribution.point.name}`);
-      }
-      if (!dependencies.has(declared.owner)) {
-        throw new Error(
-          `Plugin ${plugin.id} contributes to ${contribution.point.name} without depending on ${declared.owner}`,
-        );
-      }
-      // The owner's declaration is the contract: a contributor that builds its
-      // own point object by the same name cannot opt out of identity checks.
-      const identify = declared.point.identify;
-      if (identify !== undefined) {
-        const seen = identities.get(contribution.point.name) ?? new Map<string, string>();
-        identities.set(contribution.point.name, seen);
-        const identity = identify(contribution.value as never);
-        const previous = seen.get(identity);
-        if (previous !== undefined) {
-          throw new Error(
-            `Duplicate ${contribution.point.name} contribution ${identity}: ${previous} and ${plugin.id}`,
-          );
-        }
-        seen.set(identity, plugin.id);
-      }
-      values.get(contribution.point.name)?.push(contribution.value);
-    }
-  }
-  return values;
 }
 
 function withHosts(injector: ContextInjector, pluginHosts: readonly HostKind[]): ContextInjector {
@@ -456,6 +376,7 @@ function unavailableTasks(): PluginTaskScope {
     create: unavailable,
     get: unavailable,
     list: unavailable,
+    report: unavailable,
     complete: unavailable,
     fail: unavailable,
     cancel: unavailable,

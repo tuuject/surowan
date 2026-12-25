@@ -74,7 +74,8 @@ describe('migration 021', () => {
         JSON.stringify({ kind: 'observation', version: 1, observed_at: '2025-07-01T00:00:00.000Z', text: 'legacy' }),
       );
     }
-    let tasks = version === 20 ? db.prepare('SELECT * FROM long_tasks ORDER BY id').all() : undefined;
+    let tasks =
+      version === 20 ? db.prepare('SELECT *, NULL AS parent_task_id FROM long_tasks ORDER BY id').all() : undefined;
     let receipts =
       version === 20 ? db.prepare('SELECT *, 1 AS bucket_id FROM task_receipts ORDER BY task_id').all() : undefined;
     db.close();
@@ -97,7 +98,7 @@ describe('migration 021', () => {
         expect(actualReceipts).toEqual(receipts);
         expect(store.db.prepare("SELECT name FROM sqlite_master WHERE name = 'internal_contexts'").all()).toEqual([]);
         expect(store.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({
-          version: 77n,
+          version: 78n,
         });
         expect(store.db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
       } finally {
@@ -116,7 +117,7 @@ describe('migration 021', () => {
       const store = await SqliteStore.open(config);
       try {
         expect(store.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({
-          version: 77n,
+          version: 78n,
         });
         expect(store.db.prepare("SELECT name FROM sqlite_master WHERE name = 'internal_contexts'").all()).toEqual([]);
       } finally {

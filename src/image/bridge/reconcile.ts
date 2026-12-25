@@ -1,8 +1,6 @@
 import type { GenerationStatus, ImageAsset } from '@surowan/image-service';
-import { and, eq } from 'drizzle-orm';
-import type { BusinessStore } from '../../store/store.ts';
+import type { JsonValue } from '../../platform/invocation-context.ts';
 import type { LongTaskService } from '../../store/long-tasks/index.ts';
-import { longTasks } from '../../store/schema/index.ts';
 import { agentActor } from './submission.ts';
 import { RECEIPT_PROMPT_PREVIEW_LENGTH, type GenerationDelivery, type SendableOutput } from './shared.ts';
 import type { ImageCoreHandle } from './index.ts';
@@ -16,14 +14,13 @@ import type { ImageCoreHandle } from './index.ts';
 
 export interface ReconcileDeps {
   readonly core: ImageCoreHandle;
-  readonly store: BusinessStore;
   readonly tasks: LongTaskService;
   /** Whether this process may execute one generation (host execution gate). */
   readonly canExecute: (generation: { readonly id: string; readonly actorId: string }) => boolean;
 }
 
 export function createReconcile(deps: ReconcileDeps) {
-  const { core, store, tasks, canExecute } = deps;
+  const { core, tasks, canExecute } = deps;
 
   /**
    * Completion reconciliation for one generation: settles the long task that
@@ -32,12 +29,7 @@ export function createReconcile(deps: ReconcileDeps) {
    * listener).
    */
   function reconcileOne(generationId: string): void {
-    const rows = store.orm
-      .select({ id: longTasks.id, conversationId: longTasks.conversationId, payloadJson: longTasks.payloadJson })
-      .from(longTasks)
-      .where(and(eq(longTasks.pluginId, 'image'), eq(longTasks.state, 'waiting')))
-      .all();
-    const row = rows.find((candidate) => generationIdOfPayload(candidate.payloadJson) === generationId);
+    const row = tasks.waiting('image').find((candidate) => generationIdOfPayload(candidate.payload) === generationId);
     if (row === undefined) {
       return;
     }
@@ -148,13 +140,8 @@ export function createReconcile(deps: ReconcileDeps) {
 
   /** Reconciles every waiting image task after a restart. */
   function reconcile(): void {
-    const rows = store.orm
-      .select({ id: longTasks.id, conversationId: longTasks.conversationId, payloadJson: longTasks.payloadJson })
-      .from(longTasks)
-      .where(and(eq(longTasks.pluginId, 'image'), eq(longTasks.state, 'waiting')))
-      .all();
-    for (const row of rows) {
-      const generationId = generationIdOfPayload(row.payloadJson);
+    for (const row of tasks.waiting('image')) {
+      const generationId = generationIdOfPayload(row.payload);
       if (generationId === undefined) {
         tasks
           .scoped('image', row.conversationId)
@@ -169,16 +156,10 @@ export function createReconcile(deps: ReconcileDeps) {
 }
 
 /** The generation id a stored image-task payload names, when it is readable. */
-function generationIdOfPayload(payloadJson: string): string | undefined {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(payloadJson);
-  } catch {
+function generationIdOfPayload(payload: JsonValue): string | undefined {
+  if (payload === null || typeof payload !== 'object' || !('generation_id' in payload)) {
     return undefined;
   }
-  if (parsed === null || typeof parsed !== 'object' || !('generation_id' in parsed)) {
-    return undefined;
-  }
-  const value = parsed.generation_id;
+  const value = payload.generation_id;
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }

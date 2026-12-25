@@ -24,12 +24,16 @@ export interface DeliveryPolicy {
     | undefined;
 }
 
-/** Completion receipt currently being handled by the agent (one receipt per round). */
+/**
+ * Completion receipt currently being handled by the agent (one receipt per round).
+ * `progress` is a report on a task that has not delivered its result yet; the
+ * other statuses are final.
+ */
 export interface CompletionContext {
   readonly taskId: bigint;
   readonly pluginId: string;
   readonly payload: JsonValue;
-  readonly status: 'completed' | 'failed' | 'cancelled';
+  readonly status: 'completed' | 'failed' | 'cancelled' | 'progress';
   readonly resultJson?: JsonValue;
   readonly errorJson?: JsonValue;
   readonly delivery: DeliveryPolicy;

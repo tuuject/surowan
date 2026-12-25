@@ -126,7 +126,7 @@ export function createImageBridge(options: ImageBridgeOptions) {
     prepareToolImage: options.prepareToolImage,
     authorizeToolImages: options.authorizeToolImages,
   });
-  const reconcileHalf = createReconcile({ core, store, tasks, canExecute });
+  const reconcileHalf = createReconcile({ core, tasks, canExecute });
   const library = createLibrary({ core });
 
   const unsubscribe = service.core.onFinished((generationId) => {

@@ -55,6 +55,9 @@ test('the plugin contributes its capabilities with the pre-migration side-effect
         list: () => {
           throw new Error('not used');
         },
+        report: () => {
+          throw new Error('not used');
+        },
         complete: () => {
           throw new Error('not used');
         },

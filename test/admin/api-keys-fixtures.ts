@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect } from 'vitest';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
-import type { ReplayInvocationInput } from '../../src/ingress/admin/options.ts';
+import type { AdminServerOptions, ReplayInvocationInput } from '../../src/ingress/admin/options.ts';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
@@ -39,7 +39,10 @@ export interface Fixture {
   readonly calls: ReplayCall[];
 }
 
-export async function fixture(replay?: ReplayFn): Promise<Fixture> {
+export async function fixture(
+  replay?: ReplayFn,
+  options: Pick<AdminServerOptions, 'pluginRequest'> = {},
+): Promise<Fixture> {
   const directory = await mkdtemp(join(tmpdir(), 'surowan-admin-api-keys-'));
   directories.push(directory);
   const configPath = join(directory, 'config.jsonc');
@@ -63,10 +66,13 @@ export async function fixture(replay?: ReplayFn): Promise<Fixture> {
   const configStore: RuntimeConfigurationStore = await testConfigStore(loaded);
   const store = await SqliteStore.open(loaded.config);
   const secrets = new SecretStore();
-  const server =
-    replay === undefined
-      ? new AdminServer({ store, configStore, secrets })
-      : new AdminServer({ store, configStore, secrets, replayInvocation: replay });
+  const server = new AdminServer({
+    store,
+    configStore,
+    secrets,
+    ...options,
+    ...(replay === undefined ? {} : { replayInvocation: replay }),
+  });
   return { store, server, secrets, calls: [] };
 }
 

@@ -15,6 +15,7 @@ import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources } from '../../src/platform/system-resources.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import type { LoadedPlugins } from '../../src/plugins/plugin.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import {
   afterThisTest,
@@ -42,7 +43,7 @@ afterEach(async () => {
   await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
 });
 
-export async function fixture(transform?: (config: FixtureConfig) => void) {
+export async function fixture(transform?: (config: FixtureConfig) => void, plugins?: LoadedPlugins) {
   const directory = await mkdtemp(join(tmpdir(), 'surowan-task-context-'));
   trackTempDirectory(directories, directory);
   const configPath = join(directory, 'config.jsonc');
@@ -94,8 +95,14 @@ export async function fixture(transform?: (config: FixtureConfig) => void) {
     bot: { id: 999n, displayName: 'Surowan', username: 'surowan' },
     systemResources: emptySystemResources(),
     conversationRuntime,
+    ...(plugins === undefined
+      ? {}
+      : {
+          capabilityTools: (context, deadline) =>
+            plugins.capabilities(store, configStore.current().config, context, deadline, tasks),
+        }),
   });
-  const tasks = new LongTaskService(store.orm);
+  const tasks: LongTaskService = new LongTaskService(store.orm);
   const scheduler = new BucketScheduler(
     store,
     configStore,

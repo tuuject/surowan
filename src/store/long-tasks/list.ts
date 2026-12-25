@@ -1,5 +1,5 @@
-import { and, asc, eq, or } from 'drizzle-orm';
-import type { ListedTask } from './index.ts';
+import { and, asc, eq, isNull, or } from 'drizzle-orm';
+import type { ListedTask, WaitingTask } from './index.ts';
 import { parseJson } from './json.ts';
 import { longTasks, taskReceipts } from '../schema/index.ts';
 import type { Orm } from '../store.ts';
@@ -58,6 +58,7 @@ export function getTask(
         eq(longTasks.id, taskId),
         eq(longTasks.pluginId, pluginId),
         eq(longTasks.conversationId, conversationId),
+        isNull(longTasks.parentTaskId),
         owner,
       ),
     )
@@ -87,8 +88,38 @@ export function listTasks(
     })
     .from(longTasks)
     .leftJoin(taskReceipts, eq(taskReceipts.taskId, longTasks.id))
-    .where(and(eq(longTasks.pluginId, pluginId), eq(longTasks.conversationId, conversationId), owner, visible))
+    .where(
+      and(
+        eq(longTasks.pluginId, pluginId),
+        eq(longTasks.conversationId, conversationId),
+        isNull(longTasks.parentTaskId),
+        owner,
+        visible,
+      ),
+    )
     .orderBy(asc(longTasks.scheduledAt), asc(longTasks.id))
     .all()
     .map(listed);
+}
+
+/**
+ * Every unsettled task of one plugin, in any Conversation. A plugin that works
+ * in the background reads it after a restart to resume or fail what the
+ * previous process left behind.
+ */
+export function waitingTasks(orm: Orm, pluginId: string): WaitingTask[] {
+  return orm
+    .select({
+      id: longTasks.id,
+      conversationId: longTasks.conversationId,
+      payloadJson: longTasks.payloadJson,
+      state: longTasks.state,
+      scheduledAt: longTasks.scheduledAt,
+      createdAt: longTasks.createdAt,
+    })
+    .from(longTasks)
+    .where(and(eq(longTasks.pluginId, pluginId), eq(longTasks.state, 'waiting')))
+    .orderBy(asc(longTasks.id))
+    .all()
+    .map((row) => ({ ...listed(row), conversationId: row.conversationId }));
 }

@@ -314,6 +314,7 @@ export class AdminServer {
     response ??= await routes.keychain.handle(request, url, segments);
     response ??= await routes.warnings.handle(request, url, segments);
     response ??= await routes.live.handle(request, segments, caller);
+    response ??= await this.#pluginRequest(request, url, segments, username);
     if (response !== undefined) {
       return response;
     }
@@ -323,6 +324,25 @@ export class AdminServer {
     response = await routes.inspection.inspect(request, url, segments, apiKey);
     response ??= await routes.inspection.list(url, segments, apiKey);
     return response;
+  }
+
+  /**
+   * Hands `/api/plugins/<id>/…` to the plugin that owns it. The panel's gates
+   * already ran; a programmatic credential never gets here, because the shared
+   * gate admits only routes with an access spec and a plugin path has none.
+   */
+  async #pluginRequest(
+    request: Request,
+    url: URL,
+    segments: readonly string[],
+    actor: string,
+  ): Promise<Response | undefined> {
+    const [group, pluginId, ...path] = segments;
+    if (group !== 'plugins' || pluginId === undefined) {
+      return undefined;
+    }
+    const response = await this.#options.pluginRequest?.(pluginId, { request, url, path, actor });
+    return response ?? json({ error: 'not_found', message: 'Unknown plugin route' }, 404);
   }
 
   /**

@@ -10,7 +10,8 @@ import type { Orm } from '../store.ts';
 import { chats, conversations, longTasks, taskReceipts } from '../schema/index.ts';
 import { deliveryText, readDelivery } from './delivery.ts';
 import { MAX_JSON, jsonText, parseJson } from './json.ts';
-import { getTask, listTasks } from './list.ts';
+import { getTask, listTasks, waitingTasks } from './list.ts';
+import { reportProgress } from './progress.ts';
 import { assertInvocationQuota, type InvocationQuota, invocationAtQuota, TaskQuotaError } from './quota.ts';
 import { cancelTask, finishTask } from './settle.ts';
 
@@ -20,6 +21,11 @@ export interface ListedTask {
   readonly state: 'waiting' | 'completed' | 'failed' | 'cancelled';
   readonly scheduledAt: string | null;
   readonly createdAt: string;
+}
+
+/** A task of any Conversation, as the plugin that owns it sees it outside an invocation. */
+export interface WaitingTask extends ListedTask {
+  readonly conversationId: bigint;
 }
 
 export interface CreateTaskInput {
@@ -44,6 +50,13 @@ export interface PluginTaskScope {
   create(input: CreateTaskInput, now?: Date): { readonly taskId: bigint; readonly scheduledAt: string | null };
   get(taskId: bigint): ListedTask | undefined;
   list(): readonly ListedTask[];
+  /**
+   * Tells the Conversation how a waiting task is going. A delivered report wakes
+   * the agent and costs a model call, so report milestones, not ticks; a newer
+   * report replaces one that was not delivered yet. False when the task is no
+   * longer waiting, so a worker that was cancelled finds out here.
+   */
+  report(taskId: bigint, progress: unknown, now?: Date): boolean;
   complete(taskId: bigint, result?: unknown, options?: CompletionOptions, now?: Date): boolean;
   fail(taskId: bigint, error?: unknown, options?: CompletionOptions, now?: Date): boolean;
   cancel(taskId: bigint, options?: CancelOptions, now?: Date): boolean;
@@ -148,6 +161,11 @@ export class LongTaskService {
     );
   }
 
+  /** The plugin's unsettled tasks across Conversations; what a restart has to reconcile. */
+  waiting(pluginId: string): readonly WaitingTask[] {
+    return waitingTasks(this.#orm, pluginId);
+  }
+
   /**
    * Scope for a plugin acting inside a live invocation.
    *
@@ -196,6 +214,13 @@ export class LongTaskService {
       create: (input, now) => this.#create(pluginId, conversationId, invocation(), caller(), input, now),
       get: (taskId) => this.#get(pluginId, conversationId, taskId, caller(), restricted),
       list: () => this.#list(pluginId, conversationId, caller(), restricted),
+      report: (taskId, progress, now) => {
+        const changed = reportProgress(this.#orm, pluginId, conversationId, taskId, progress, now);
+        if (changed) {
+          this.#wake?.();
+        }
+        return changed;
+      },
       complete: (taskId, result, options, now) =>
         this.#finish(pluginId, conversationId, taskId, 'completed', result, options, now),
       fail: (taskId, error, options, now) =>
@@ -442,6 +467,7 @@ export class LongTaskService {
     const row = this.#orm
       .select({
         taskId: taskReceipts.taskId,
+        parentTaskId: longTasks.parentTaskId,
         pluginId: longTasks.pluginId,
         payloadJson: longTasks.payloadJson,
         status: taskReceipts.status,
@@ -460,10 +486,11 @@ export class LongTaskService {
       throw new Error('Invalid receipt status in database');
     }
     return {
-      taskId: row.taskId,
+      // A report is about its task, so it carries the id the agent was given.
+      taskId: row.parentTaskId ?? row.taskId,
       pluginId: row.pluginId,
       payload: parseJson(row.payloadJson, 'task payload'),
-      status: row.status,
+      status: row.parentTaskId === null ? row.status : 'progress',
       delivery: readDelivery(row.deliveryJson),
       ...(row.resultJson === null ? {} : { resultJson: parseJson(row.resultJson, 'receipt result') }),
       ...(row.errorJson === null ? {} : { errorJson: parseJson(row.errorJson, 'receipt error') }),
