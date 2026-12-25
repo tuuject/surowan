@@ -105,8 +105,8 @@ SUROWAN-SIGNATURE-V1
 | --- | --- | --- | --- | --- |
 | `read` | 是 | 否 | 否 | 全部审计读取、脱敏的配置与 Prompt 视图、模型列表、Invocation 查询、媒体下载、重放预检 |
 | `read_write` | 是 | 是 | 否 | 读取加配置、Chat、Prompt、Memo、辞典、群聊记忆、警告与虚拟群聊输入等写入，不含计费调用 |
-| `read_paid` | 是 | 否 | 是 | 读取加计费调用：Invocation 重放与续跑、Provider 健康检查、生图、辞典合并预览、虚拟群聊 Release 与重试 |
-| `all` | 是 | 是 | 是 | 以上全部，包括既改状态又花钱的路由 |
+| `read_paid` | 是 | 否 | 是 | 读取加不改状态的计费调用：Invocation 重放、Provider 健康检查、辞典合并预览、MCP 描述起草、嘴替起草 |
+| `all` | 是 | 是 | 是 | 以上全部，再加两种权限都要的 `write+paid` 路由：Invocation 续跑、生图与重试及素材提取、循环闹钟的新建、编辑与立即执行、虚拟群聊 Release 与重试 |
 
 访问要求为 `write+paid` 的路由需要同时具备 `write_all` 与 `execute_paid_operations`，只有 `read_write` 或只有 `read_paid` 都会被 `403` 拒绝。生成的接口目录逐条列出访问要求，被拒绝时不必猜自己缺哪一档。
 
@@ -241,7 +241,7 @@ API 自己从不返回 `502` 或 `504`，这样前面的反向代理就不会把
 
 ## 计费调用与重试
 
-计费路由（Invocation 重放与续跑、模型健康检查、辞典合并预览、MCP 描述起草、生图/重试/素材提取、虚拟群聊 Release 与 Retry）在接口目录里标为 `paid` 或 `write+paid`。HTTP 路由没有确认字段，操作者的同意是调用方自己的事，CLI 的 `--yes` 与 MCP 工具的 `confirm` 都只是在客户端表达这份同意。
+计费路由（Invocation 重放与续跑、模型健康检查、辞典合并预览、MCP 描述起草、嘴替起草、生图/重试/素材提取、循环闹钟的新建/编辑/立即执行、虚拟群聊 Release 与 Retry）在接口目录里标为 `paid` 或 `write+paid`。HTTP 路由没有确认字段，操作者的同意是调用方自己的事，CLI 的 `--yes` 与 MCP 工具的 `confirm` 都只是在客户端表达这份同意。
 
 重试语义按路由而定，因为「重试」在不同接口里不是一件事：
 

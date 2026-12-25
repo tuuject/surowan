@@ -105,7 +105,7 @@ Tool annotations are derived from the route: `readOnlyHint` only on reads, `dest
 | --- | --- | --- | --- | --- |
 | `read` | yes | | | Every read tool |
 | `read_write` | yes | yes | | Reads plus write tools |
-| `read_paid` | yes | | yes | Reads plus billed tools |
+| `read_paid` | yes | | yes | Reads plus billed tools that change no state |
 | `all` | yes | yes | yes | Everything, including `write+paid` tools that also change state |
 
 `read_all` is the authentication baseline, so every valid key has it. A denied call returns `isError` with a `Permission denied` message naming the current mode and the missing grant; it never falls back to another path. After reading the operating guide, call `surowan_key_show` (`GET /api/key`) to learn the current `mode` and its three grants.

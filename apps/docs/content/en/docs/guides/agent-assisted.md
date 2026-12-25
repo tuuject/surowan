@@ -119,8 +119,8 @@ Create keys on the **API keys** page (`/api-keys`), which requires an administra
 | --- | --- |
 | Read only (`read`) | All audit reads, redacted configuration and prompt views, model list, invocation queries, media export and replay preflight. No state changes, no external cost. |
 | Read + write (`read_write`) | Adds configuration, chats, prompts, memos, dictionary, group memory, alarms and Playground input writes. No billed operations. |
-| Read + paid (`read_paid`) | Adds replay, provider health checks, image generation, dictionary merge preview, Playground release and retry. No configuration or state changes. |
-| All (`all`) | Everything. Operations that change state *and* cost money (image generation, Playground release) need this mode. |
+| Read + paid (`read_paid`) | Adds the billed operations that change nothing: replay, provider health checks, dictionary merge preview, MCP description and mouthpiece drafts. No configuration or state changes. |
+| All (`all`) | Everything. Operations that change state *and* cost money (image generation, Resume, creating, editing or running a recurring alarm, Playground release) need this mode. |
 
 ![The API keys page holding keys in three permission modes](__DOCS_BASE__/screenshots/admin/api-keys.en.light.png)
 
