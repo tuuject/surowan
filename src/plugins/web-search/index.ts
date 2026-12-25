@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 import { capability } from '../../capabilities/execute-tool.ts';
-import { webSearchAvailable } from '../../platform/web-search.ts';
 import { definePlugin } from '../plugin.ts';
-import { WEB_SEARCH_PROVIDERS } from './extension.ts';
+import { validateWebSearchSection, webSearchAvailable } from './engines.ts';
+import { providerRules, WEB_SEARCH_PROVIDERS } from './extension.ts';
 import { webSearchPanel } from './panel.ts';
 import { createWebSearchTool } from './web-search.ts';
 
@@ -20,11 +20,8 @@ export default definePlugin({
   extensionPoints: [WEB_SEARCH_PROVIDERS],
   skills: [join(import.meta.dirname, 'skills', 'web-search')],
   panel: webSearchPanel,
-  available: (config, extensions) =>
-    webSearchAvailable(
-      config,
-      extensions(WEB_SEARCH_PROVIDERS).map((provider) => provider.rule),
-    ),
+  validateConfig: (config, extensions) => validateWebSearchSection(config.web_search, providerRules(extensions)),
+  available: (config, extensions) => webSearchAvailable(config, providerRules(extensions)),
   capabilities: (scope) => {
     const providers = [...scope.extensions(WEB_SEARCH_PROVIDERS)];
     if (providers.length === 0) {

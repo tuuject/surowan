@@ -5,7 +5,7 @@ import type { RuntimeConfigurationStore } from '../platform/runtime-config.ts';
 import type { SecretStore } from '../platform/secrets.ts';
 import type { LongTaskService } from '../store/long-tasks/index.ts';
 import type { Orm } from '../store/store.ts';
-import type { ExtensionPoint } from './extension-points.ts';
+import type { ReadExtensions } from './extension-points.ts';
 import type { AgentPlugin } from './plugin.ts';
 import type { PluginTasks } from './service.ts';
 import { type PluginServices, pluginTasks } from './services.ts';
@@ -50,7 +50,7 @@ export interface PanelEnvironment {
 export interface PanelHost extends Omit<PanelEnvironment, 'tasks'> {
   readonly tasks: PluginTasks;
   /** Values contributed to one extension point this plugin declared. */
-  readonly extensions: <T>(point: ExtensionPoint<T>) => readonly T[];
+  readonly extensions: ReadExtensions;
 }
 
 export interface PanelRoutes {
@@ -73,7 +73,7 @@ const SERVICE_ROOT = 'plugins';
 export function createPluginPanel(
   plugins: readonly AgentPlugin[],
   services: Pick<PluginServices, 'handleRequest'>,
-  extensions: PanelHost['extensions'],
+  extensions: ReadExtensions,
 ): PluginPanel {
   const owners = new Map<string, string>();
   for (const { id, panel } of plugins) {

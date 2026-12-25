@@ -1,5 +1,5 @@
 import { contribute, definePlugin } from '../../plugin.ts';
-import { type SearchProviderSpec, searchProviderRule, WEB_SEARCH_PROVIDERS } from '../extension.ts';
+import { type SearchProviderSpec, WEB_SEARCH_PROVIDERS } from '../extension.ts';
 import { mapHits, resultList } from './shared.ts';
 
 /**
@@ -8,7 +8,14 @@ import { mapHits, resultList } from './shared.ts';
  * URLs and short snippets, and asking for more would bill more.
  */
 export const tavily: SearchProviderSpec = {
-  rule: searchProviderRule('tavily'),
+  rule: {
+    id: 'tavily',
+    label: 'Tavily',
+    defaultEndpoint: 'https://api.tavily.com/search',
+    keyPolicy: 'required',
+    queryLimit: 400,
+    supportsResultCount: true,
+  },
   build: ({ query, count, endpoint, key }) => ({
     url: endpoint,
     method: 'POST',

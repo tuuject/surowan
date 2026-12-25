@@ -3,8 +3,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
-import { enabledSearchEngines, resolveSearchEngines, webSearchAvailable } from '../../src/platform/web-search.ts';
+import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';
+import { loadPlugins } from '../../src/plugins/plugin.ts';
+import {
+  enabledSearchEngines,
+  resolveSearchEngines,
+  webSearchAvailable,
+} from '../../src/plugins/web-search/engines.ts';
+import { providerRules } from '../../src/plugins/web-search/extension.ts';
+import webSearch from '../../src/plugins/web-search/index.ts';
+import brave from '../../src/plugins/web-search/providers/brave.ts';
 import { type FixtureConfig, testConfigJsonc, writeTestConfig } from '../helpers.ts';
+
+const providers = providerRules(loadPlugins(BUILTIN_PLUGINS).extensions);
 
 async function withConfig(
   transform: (file: FixtureConfig) => void,
@@ -44,8 +55,8 @@ test('a complete section loads and resolves defaults', async () => {
       file.web_search = { enabled: true, engines: [tavilyEngine] };
     },
     (loaded) => {
-      expect(webSearchAvailable(loaded.config)).toBe(true);
-      const [engine] = resolveSearchEngines(loaded.config);
+      expect(webSearchAvailable(loaded.config, providers)).toBe(true);
+      const [engine] = resolveSearchEngines(loaded.config, providers);
       expect(engine).toMatchObject({
         id: 'main',
         enabled: true,
@@ -64,8 +75,8 @@ test('an absent section, the switch off and every engine disabled are one state'
       // no web_search section at all
     },
     (loaded) => {
-      expect(webSearchAvailable(loaded.config)).toBe(false);
-      expect(resolveSearchEngines(loaded.config)).toEqual([]);
+      expect(webSearchAvailable(loaded.config, providers)).toBe(false);
+      expect(resolveSearchEngines(loaded.config, providers)).toEqual([]);
     },
   );
   await withConfig(
@@ -74,8 +85,8 @@ test('an absent section, the switch off and every engine disabled are one state'
     },
     (loaded) => {
       // The switch wins over individually enabled engines.
-      expect(webSearchAvailable(loaded.config)).toBe(false);
-      expect(enabledSearchEngines(loaded.config).map((engine) => engine.id)).toEqual(['main']);
+      expect(webSearchAvailable(loaded.config, providers)).toBe(false);
+      expect(enabledSearchEngines(loaded.config, providers).map((engine) => engine.id)).toEqual(['main']);
     },
   );
   await withConfig(
@@ -83,7 +94,7 @@ test('an absent section, the switch off and every engine disabled are one state'
       file.web_search = { engines: [{ ...tavilyEngine, enabled: false }] };
     },
     (loaded) => {
-      expect(webSearchAvailable(loaded.config)).toBe(false);
+      expect(webSearchAvailable(loaded.config, providers)).toBe(false);
     },
   );
 });
@@ -147,32 +158,16 @@ test('the schema bounds results and timeouts', async () => {
   }, 'Invalid config');
 });
 
-test('a provider registered by no plugin is rejected even when it is otherwise valid', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'surowan-web-search-config-'));
-  try {
-    const configPath = join(directory, 'config.jsonc');
-    await writeTestConfig(
-      directory,
-      configPath,
-      testConfigJsonc(directory, (file) => {
-        file.web_search = { engines: [{ id: 'x', provider: 'tavily', api_key: { jar: 'tavily' } }] };
-      }),
-    );
-    await expect(loadConfig(configPath, { searchProviders: [{ ...builtinTavily(), id: 'other' }] })).rejects.toThrow(
-      'references unknown provider tavily',
-    );
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+test('an engine is valid only while a loaded plugin registers its provider', async () => {
+  await withConfig(
+    (file) => {
+      file.web_search = { engines: [tavilyEngine] };
+    },
+    ({ fileConfig }) => {
+      expect(() => loadPlugins(BUILTIN_PLUGINS).validateConfig(fileConfig)).not.toThrow();
+      expect(() => loadPlugins([webSearch, brave]).validateConfig(fileConfig)).toThrow(
+        'references unknown provider tavily',
+      );
+    },
+  );
 });
-
-function builtinTavily() {
-  return {
-    id: 'tavily',
-    label: 'Tavily',
-    defaultEndpoint: 'https://api.tavily.com/search',
-    keyPolicy: 'required' as const,
-    queryLimit: 400,
-    supportsResultCount: true,
-  };
-}

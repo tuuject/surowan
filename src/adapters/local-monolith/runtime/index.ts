@@ -2,9 +2,6 @@
 
 import { keychainPath, migrateKeychain } from '../../../platform/keychain.ts';
 import { SecretStore } from '../../../platform/secrets.ts';
-import { BUILTIN_PLUGINS } from '../../../plugins/builtin.ts';
-import { loadPlugins } from '../../../plugins/plugin.ts';
-import { WEB_SEARCH_PROVIDERS } from '../../../plugins/web-search/extension.ts';
 import { assertConfigPermissions, loadConfig } from '../config/index.ts';
 import { resolveDiscordTokenSource } from '../discord/connection-token.ts';
 import { resolveTelegramTokenSource } from '../telegram/connection-token.ts';
@@ -20,13 +17,7 @@ export interface ServeOptions {
 
 export async function serve(configPath: string, options: ServeOptions = {}): Promise<void> {
   const takeover = options.takeover === true;
-  // Plugin definitions are static, so they can be inspected before the
-  // configuration is read: the search providers they register are part of the
-  // configuration's validation contract.
-  const pluginDefinitions = loadPlugins(BUILTIN_PLUGINS);
-  const loaded = await loadConfig(configPath, {
-    searchProviders: pluginDefinitions.extensions(WEB_SEARCH_PROVIDERS).map((provider) => provider.rule),
-  });
+  const loaded = await loadConfig(configPath);
   await assertConfigPermissions(loaded.configPath);
   // The one-time format migration: an old flat key jar becomes a keychain
   // before anything resolves a secret from it.

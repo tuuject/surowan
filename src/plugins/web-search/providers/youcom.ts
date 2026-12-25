@@ -1,6 +1,6 @@
 import { contribute, definePlugin } from '../../plugin.ts';
 import type { RawSearchHit } from '../extension.ts';
-import { type SearchProviderSpec, searchProviderRule, WEB_SEARCH_PROVIDERS } from '../extension.ts';
+import { type SearchProviderSpec, WEB_SEARCH_PROVIDERS } from '../extension.ts';
 import { asArray, asRecord, mapHits, resultList } from './shared.ts';
 
 /**
@@ -9,7 +9,14 @@ import { asArray, asRecord, mapHits, resultList } from './shared.ts';
  * excerpts are the useful part, with `description` as the fallback.
  */
 export const youcom: SearchProviderSpec = {
-  rule: searchProviderRule('youcom'),
+  rule: {
+    id: 'youcom',
+    label: 'You.com',
+    defaultEndpoint: 'https://ydc-index.io/v1/search',
+    keyPolicy: 'required',
+    queryLimit: 500,
+    supportsResultCount: true,
+  },
   build: ({ query, count, endpoint, key }) => {
     const url = new URL(endpoint);
     url.searchParams.set('query', query);

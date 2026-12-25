@@ -10,7 +10,6 @@ import type {
 import { hostExecutionProfile, MAX_SQLITE_ROW_ID } from '../../../platform/host-profile.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
-import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import { readConfigRevision } from './file.ts';
 import { type LoadedConfig, loadConfig } from './index.ts';
 import { messageOf } from './reload-apply.ts';
@@ -27,8 +26,6 @@ import { messageOf } from './reload-apply.ts';
 export interface ChatWriteContext {
   readonly configPath: string;
   readonly store: RuntimeConfigurationStore;
-  /** Options every read of the file shares; the provider set is part of validation. */
-  loadOptions(): { readonly searchProviders?: readonly SearchProviderRule[] };
   writeAndApply(
     edits: readonly ConfigEdit[],
     expectedRevision: string | undefined,
@@ -106,7 +103,7 @@ async function readChat(
   let loaded: LoadedConfig;
   try {
     revision = await readConfigRevision(ctx.configPath);
-    loaded = await loadConfig(ctx.configPath, ctx.loadOptions());
+    loaded = await loadConfig(ctx.configPath);
   } catch (error) {
     return ctx.reject('config_invalid', messageOf(error), rejectedEvent);
   }
@@ -132,7 +129,7 @@ export async function addChatToFile(ctx: ChatWriteContext, configuredChatId: num
   let loaded: LoadedConfig;
   try {
     revision = await readConfigRevision(ctx.configPath);
-    loaded = await loadConfig(ctx.configPath, ctx.loadOptions());
+    loaded = await loadConfig(ctx.configPath);
   } catch (error) {
     return ctx.reject('config_invalid', messageOf(error));
   }

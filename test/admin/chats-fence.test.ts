@@ -5,7 +5,6 @@
  */
 import { expect, test, vi } from 'vitest';
 import { createChatsAdminHandler } from '../../src/ingress/admin/routes/chats.ts';
-import { BUILTIN_SEARCH_PROVIDERS } from '../../src/platform/web-search.ts';
 import { fixture, useLifecycleCleanup } from './chats-lifecycle-fixtures.ts';
 
 vi.mock('../../src/orchestration/model-switch.ts', async (importOriginal) => {
@@ -25,7 +24,6 @@ test('a throwing preflight still releases the launch fence', async () => {
   const release = vi.fn();
   const fence = vi.spyOn(f.scheduler, 'fenceLaunches').mockReturnValue(release);
   const handler = createChatsAdminHandler({
-    searchProviders: BUILTIN_SEARCH_PROVIDERS,
     store: f.store,
     configStore: f.configStore,
     configReloader: f.reloader,

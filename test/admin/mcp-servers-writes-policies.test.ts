@@ -133,24 +133,3 @@ test('a header named __proto__ is refused instead of silently vanishing', async 
     await fixture.manager?.stop();
   }
 });
-
-test('MCP writes validate against the deployment registered search providers', async () => {
-  const fixture = await mcpAdminFixture({ customSearch: true });
-  try {
-    // The web_search section references a plugin-registered provider; the MCP
-    // candidate must validate with that provider, not the built-in catalog.
-    const edited = await write(fixture, '/mcp-servers/stdio-fixture', 'PUT', {
-      tools: ['echo', 'wait'],
-      payload_max_bytes: 32_768,
-      result_max_bytes: 32_768,
-      tool_policies: [
-        { name: 'echo', read_only: true, timeout_seconds: 20 },
-        { name: 'wait', read_only: false, timeout_seconds: 10 },
-      ],
-    });
-    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
-  } finally {
-    fixture.store.close();
-    await fixture.manager?.stop();
-  }
-});

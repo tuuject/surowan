@@ -16,7 +16,6 @@ import { SecretAllocator } from '../../../admin-api/secret-input.ts';
 import type { FileConfig, McpServerConfig, SecretRef } from '../../../platform/config/index.ts';
 import { validateSemantics } from '../../../platform/config/semantics.ts';
 import type { ConfigEdit, KeychainReplacement } from '../../../platform/config/write.ts';
-import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { readHeaderInputs, resolveHeaders } from './headers.ts';
 import { redactedUrl } from './read.ts';
@@ -103,20 +102,14 @@ function fileServers(file: FileConfig): readonly McpServerConfig[] {
   return file.mcp?.servers ?? [];
 }
 
-/** The deployment's registered search providers, as `validateSemantics` needs them. */
-export type SearchProviders = readonly SearchProviderRule[];
-
 /**
  * The candidate the write would publish, checked with the file's own semantics
- * so the panel answers 400 with the actual rule instead of a failed apply. The
- * deployment's own search providers take part: a `web_search` section that
- * references a plugin-registered provider is valid there and invalid under the
- * built-in catalog alone.
+ * so the panel answers 400 with the actual rule instead of a failed apply.
  */
-function assertCandidate(file: FileConfig, servers: readonly McpServerConfig[], providers: SearchProviders): void {
+function assertCandidate(file: FileConfig, servers: readonly McpServerConfig[]): void {
   const candidate: FileConfig = { ...file, mcp: { servers: [...servers] } };
   try {
-    validateSemantics(candidate, { searchProviders: providers });
+    validateSemantics(candidate);
   } catch (error) {
     throw invalid(error instanceof Error ? error.message : String(error));
   }
@@ -207,7 +200,6 @@ export function createMcpServer(
   body: Record<string, unknown>,
   caller: CallerClass,
   keychain: KeychainUsageForInput,
-  providers: SearchProviders,
 ): ParsedMcpServerWrite {
   if (body.transport === 'stdio') {
     throw invalid('stdio servers run a command on the host; add them in config.jsonc on the server instead');
@@ -253,7 +245,7 @@ export function createMcpServer(
     ...presentationFields(body, undefined),
     ...(Object.keys(headers).length === 0 ? {} : { headers }),
   };
-  assertCandidate(file, [...servers, server], providers);
+  assertCandidate(file, [...servers, server]);
   const edits: ConfigEdit[] =
     file.mcp === undefined
       ? [{ path: ['mcp'], value: { servers: [server] }, keys }]
@@ -272,7 +264,6 @@ export function updateMcpServer(
   body: Record<string, unknown>,
   caller: CallerClass,
   keychain: KeychainUsageForInput,
-  providers: SearchProviders,
 ): ParsedMcpServerWrite {
   const servers = [...fileServers(file)];
   const index = servers.findIndex((server) => server.alias === alias);
@@ -318,7 +309,7 @@ export function updateMcpServer(
       ...policyFields(body, current),
       ...presentationFields(body, current),
     };
-    return finishUpdate(file, servers, index, current, server, providers, Object.create(null), Object.create(null), []);
+    return finishUpdate(file, servers, index, current, server, Object.create(null), Object.create(null), []);
   }
   const allocator = new SecretAllocator(new Set(keychain.entries), keychain.usage);
   const keys: Record<string, string> = Object.create(null);
@@ -385,7 +376,7 @@ export function updateMcpServer(
         ? {}
         : { headers: merged }),
   };
-  return finishUpdate(file, servers, index, current, server, providers, keys, repairs, replacements);
+  return finishUpdate(file, servers, index, current, server, keys, repairs, replacements);
 }
 
 function finishUpdate(
@@ -394,7 +385,6 @@ function finishUpdate(
   index: number,
   current: McpServerConfig,
   server: McpServerConfig,
-  providers: SearchProviders,
   keys: Readonly<Record<string, string>>,
   repairs: Readonly<Record<string, string>>,
   replacements: readonly KeychainReplacement[],
@@ -409,7 +399,7 @@ function finishUpdate(
   }
   const next = [...servers];
   next[index] = server;
-  assertCandidate(file, next, providers);
+  assertCandidate(file, next);
   const ownedKeys = keys as Record<string, string>;
   return {
     edits: [

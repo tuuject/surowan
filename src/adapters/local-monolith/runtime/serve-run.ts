@@ -13,8 +13,6 @@ import { BotCommandService } from '../../../orchestration/bot-commands/index.ts'
 import { type CoreRuntime, createCoreRuntime } from '../../../orchestration/runtime.ts';
 import { type HostKind, unreachableHostKind } from '../../../platform/im-host/identity.ts';
 import type { ImHost } from '../../../platform/im-host/index.ts';
-import { webSearchAvailable } from '../../../platform/web-search.ts';
-import { WEB_SEARCH_PROVIDERS } from '../../../plugins/web-search/extension.ts';
 import { recordPromptVersionsFromConfig } from '../../../store/prompt-versions.ts';
 import { ConfigReloader } from '../config/reload.ts';
 import { resolveDiscordTokenSource } from '../discord/connection-token.ts';
@@ -33,10 +31,10 @@ import { createTelegramUpdateHandler } from '../telegram/updates.ts';
 import { publishBotMessagePolicy } from './bot-messages.ts';
 import { type ChatRef, conversationIdsForChatRefs, publishChatChanges, publishGroupMemory } from './chat-lifecycle.ts';
 import { createMcpPublication } from './mcp-publication.ts';
+import { publishPluginAvailability } from './plugin-availability.ts';
 import type { ServeAssembly, ServeHosts, ServeServices } from './serve-types.ts';
 import { configuredStickerSets, publishStickerSets } from './sticker-sets.ts';
 import { ALLOWED_UPDATES, logEvent, resolveConversation, type ServeContext } from './support.ts';
-import { abortRunningInvocationsOnSearchDisable } from './web-search-availability.ts';
 
 /** The wired runtime, its scheduler and the command path the panel shares. */
 export interface ServeCore {
@@ -208,14 +206,6 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
     skillVisibility: skillVisibleForHost,
   });
   state.scheduler = startedScheduler;
-  // The provider set is decided by the loaded plugins; every configuration read
-  // below (and in the panel's write path) validates engine ids against it.
-  const searchProviders = plugins.extensions(WEB_SEARCH_PROVIDERS).map((provider) => provider.rule);
-  // Availability is a capability-set change, not an ordinary setting: turning
-  // search off (or disabling the last engine) removes the tool and its skill,
-  // so every running invocation has to stop instead of continuing with a set
-  // the next invocation will not see.
-  let webSearchWasAvailable = webSearchAvailable(configStore.current().config, searchProviders);
   let publishedConfig = configStore.current().config;
   // The panel lists sticker sets from the store; mirror the started
   // configuration now instead of waiting for a Telegram connection to sync.
@@ -260,7 +250,6 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
       prepare: (candidate) => resolveDiscordTokenSource(candidate, secrets),
       publish: (source) => discordConnection.applyToken(source),
     },
-    searchProviders,
     validateAgentModel: (candidate, model) => mcpPublication.validateModel(candidate, model),
     // A raised max_concurrency only takes effect on the next scheduler tick.
     onPublished: async ({ rotatedMcpAliases }) => {
@@ -340,6 +329,15 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
         configStore.current().generation,
         new Set(rotatedMcpAliases),
       );
+      for (const change of publishPluginAvailability(
+        store.orm,
+        (ids, reason) => startedScheduler.abortInvocations(ids, reason),
+        plugins,
+        publishedConfig,
+        nextConfig,
+      )) {
+        logEvent(change.reason, { stopped: change.stoppedInvocations });
+      }
       publishedConfig = nextConfig;
       if (addedChats.length > 0) {
         // A Chat can be removed and added again while its stored Memo Pad
@@ -351,14 +349,6 @@ export async function startCoreRuntime(session: ServeContext, assembly: ServeAss
         // A channel added after the Gateway listed its guild has no title yet.
         discordConnection.syncChannels();
       }
-      const available = webSearchAvailable(nextConfig, searchProviders);
-      if (webSearchWasAvailable && !available) {
-        const stopped = abortRunningInvocationsOnSearchDisable(store.orm, (ids, reason) =>
-          startedScheduler.abortInvocations(ids, reason),
-        );
-        logEvent('web_search_disabled', { stopped });
-      }
-      webSearchWasAvailable = available;
       // Chat command language and per-chat menus follow the published config
       // in the background; failures are logged and never block the apply.
       void telegramConnection.syncCommands();

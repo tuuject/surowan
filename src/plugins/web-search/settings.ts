@@ -9,6 +9,7 @@ import {
 } from '../../admin-api/secret-input.ts';
 import type { FileConfig, RawConfig, SecretRef } from '../../platform/config/index.ts';
 import type { ConfigEdit, KeychainReplacement } from '../../platform/config/write.ts';
+import { AdminQueryError } from '../../store/admin-query/common.ts';
 import {
   compileUrlFilter,
   DEFAULT_SEARCH_RESULTS,
@@ -18,8 +19,7 @@ import {
   validateWebSearchSection,
   type WebSearchConfig,
   webSearchAvailable,
-} from '../../platform/web-search.ts';
-import { AdminQueryError } from '../../store/admin-query/common.ts';
+} from './engines.ts';
 
 /**
  * The panel's view of the `web_search` section and the translation of one

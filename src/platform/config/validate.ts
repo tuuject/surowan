@@ -1,7 +1,6 @@
 import type { JSONPath } from 'jsonc-parser';
 import Compile from 'typebox/compile';
 import type { TLocalizedValidationError } from 'typebox/error';
-import type { SearchProviderRule } from '../web-search.ts';
 import { deprecatedConfigFields } from './deprecated.ts';
 import type { FileConfig } from './index.ts';
 import { activeVisionModel, completeAgentSettings, resolveAgentSettings } from './resolve.ts';
@@ -18,10 +17,7 @@ import { validateSemantics } from './semantics.ts';
 export const KEY_JAR_FILE = 'key.json';
 
 /** Validate a parsed configuration independently of its source or location. */
-export function validateFileConfig(
-  parsed: unknown,
-  options: ValidateFileConfigOptions = {},
-): { fileConfig: FileConfig; warnings: readonly string[] } {
+export function validateFileConfig(parsed: unknown): { fileConfig: FileConfig; warnings: readonly string[] } {
   const plaintext = plaintextSecrets(parsed);
   if (plaintext.length > 0) {
     // The schema would only report a failed union at each of these paths.
@@ -52,7 +48,7 @@ export function validateFileConfig(
       .join('; ');
     throw new Error(`Invalid config: ${details}`);
   }
-  validateSemantics(parsed, options);
+  validateSemantics(parsed);
   if (completeAgentSettings(resolveAgentSettings(parsed)) === undefined) {
     warnings.push(
       'agent.provider, agent.model and agent.thinking_level are not all set: the bot will run without starting any invocation',
@@ -84,14 +80,6 @@ export function validateFileConfig(
     );
   }
   return { fileConfig: parsed, warnings };
-}
-
-export interface ValidateFileConfigOptions {
-  /**
-   * The search providers the loaded plugins register. Omitted falls back to the
-   * bundled provider set, which is what every path without plugin context uses.
-   */
-  readonly searchProviders?: readonly SearchProviderRule[];
 }
 
 const validator = Compile(ConfigSchema);

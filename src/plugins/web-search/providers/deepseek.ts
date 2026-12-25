@@ -1,5 +1,5 @@
 import { contribute, definePlugin } from '../../plugin.ts';
-import { type SearchProviderSpec, searchProviderRule, WEB_SEARCH_PROVIDERS } from '../extension.ts';
+import { type SearchProviderSpec, WEB_SEARCH_PROVIDERS } from '../extension.ts';
 import { mapHits, resultList } from './shared.ts';
 
 /**
@@ -9,7 +9,14 @@ import { mapHits, resultList } from './shared.ts';
  * overridable for a relay speaking the same shape.
  */
 export const deepseek: SearchProviderSpec = {
-  rule: searchProviderRule('deepseek'),
+  rule: {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    defaultEndpoint: 'https://api.deepseek.com/v1/tools/search',
+    keyPolicy: 'required',
+    queryLimit: 128,
+    supportsResultCount: true,
+  },
   build: ({ query, count, endpoint, key }) => ({
     url: endpoint,
     method: 'POST',

@@ -13,7 +13,6 @@ import type { McpServerConfig, RawConfig } from '../../src/platform/config/index
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import type { SearchProviderRule } from '../../src/platform/web-search.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
 import {
   type FixtureConfig,
@@ -72,36 +71,10 @@ const httpFixtureServer: McpServerConfig = {
   default_tool_policy: { read_only: true, timeout_seconds: 30 },
 };
 
-/** A plugin-style search provider the fixture can register, standing in for a deployment's own. */
-export const CUSTOM_SEARCH_PROVIDER: SearchProviderRule = {
-  id: 'custom-probe',
-  label: 'Custom Probe',
-  defaultEndpoint: 'https://probe.example.test/search',
-  keyPolicy: 'forbidden',
-  queryLimit: 100,
-  supportsResultCount: false,
-};
-
 /** -100777 binds the stdio fixture explicitly; -100888 opts out; 123456789 inherits everything. */
 function seedMcpSection(config: FixtureConfig): void {
   config.mcp = { servers: [stdioFixtureServer(), httpFixtureServer] };
   config.telegram.chats.push({ id: -100_777, mcp: [{ server: 'stdio-fixture' }] }, { id: -100_888, mcp: [] });
-}
-
-/** A `web_search` section that only the registered custom provider can validate. */
-function seedCustomSearch(config: FixtureConfig): void {
-  config.web_search = {
-    enabled: true,
-    engines: [
-      {
-        id: 'probe',
-        provider: CUSTOM_SEARCH_PROVIDER.id,
-        ...(CUSTOM_SEARCH_PROVIDER.defaultEndpoint === undefined
-          ? {}
-          : { endpoint: CUSTOM_SEARCH_PROVIDER.defaultEndpoint }),
-      },
-    ],
-  };
 }
 
 export interface McpAdminFixture {
@@ -130,7 +103,6 @@ export interface McpAdminFixture {
 export async function mcpAdminFixture(
   options: {
     readonly manager?: boolean;
-    readonly customSearch?: boolean;
     /** Model registry for the running configuration, e.g. a faux tool model. */
     readonly registry?: TestRegistry;
     /** Edits the seeded configuration before it is written, e.g. to add a second host. */
@@ -155,17 +127,11 @@ export async function mcpAdminFixture(
         static_dir: staticDir.replaceAll('\\', '/'),
       };
       seedMcpSection(config);
-      if (options.customSearch === true) {
-        seedCustomSearch(config);
-      }
       options.configure?.(config);
     }),
   );
   await writeTestKeychain(directory, { 'mcp-header': 'mcp-header-secret' });
-  const searchProviders = options.customSearch === true ? [CUSTOM_SEARCH_PROVIDER] : undefined;
-  const loaded: LoadedConfig = await loadConfig(configPath, {
-    ...(searchProviders === undefined ? {} : { searchProviders }),
-  });
+  const loaded: LoadedConfig = await loadConfig(configPath);
   const store = await SqliteStore.open(loaded.config);
   const secrets = new SecretStore(keychainPath(configPath));
   const configStore = await testConfigStore(loaded, options.registry);
@@ -175,7 +141,6 @@ export async function mcpAdminFixture(
     store: configStore,
     modelSwitcher: switcher,
     secrets,
-    ...(searchProviders === undefined ? {} : { searchProviders }),
     validateAgentModel: () => undefined,
     onPublished: () => undefined,
   });
@@ -186,7 +151,6 @@ export async function mcpAdminFixture(
     configStore,
     configReloader: reloader,
     secrets,
-    ...(options.customSearch === true ? { searchProviders: [CUSTOM_SEARCH_PROVIDER] } : {}),
     ...(manager === null
       ? {}
       : {

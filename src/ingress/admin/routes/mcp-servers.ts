@@ -18,7 +18,6 @@ import type { RuntimeConfigurationStore } from '../../../platform/runtime-config
 import type { SecretStore } from '../../../platform/secrets.ts';
 import { resolveToolModel } from '../../../platform/tool-model.ts';
 import type { McpServerAvailability } from '../../../platform/warning-catalog.ts';
-import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
 import type { BusinessStore } from '../../../store/store.ts';
 import { mcpServersView } from '../mcp-servers/read.ts';
@@ -36,8 +35,6 @@ export interface McpServersAdminDeps {
   readonly mcpServerStates?: (() => readonly McpServerAvailability[]) | undefined;
   /** Advertised tools per alias; absent alongside the states. */
   readonly mcpServerTools?: (() => readonly McpServerToolListing[]) | undefined;
-  /** The deployment's registered search providers, for candidate validation. */
-  readonly searchProviders: readonly SearchProviderRule[];
 }
 
 /** Policies for a server's whole tool list plus its headers stay well under this. */
@@ -229,8 +226,8 @@ export function createMcpServersAdminRoutes(deps: McpServersAdminDeps) {
         usage: snapshot.usage.file ?? {},
       };
       const parsed = isCreate
-        ? createMcpServer(loaded.fileConfig, body, caller, keychain, deps.searchProviders)
-        : updateMcpServer(loaded.fileConfig, alias, body, caller, keychain, deps.searchProviders);
+        ? createMcpServer(loaded.fileConfig, body, caller, keychain)
+        : updateMcpServer(loaded.fileConfig, alias, body, caller, keychain);
       for (const plaintext of Object.values(parsed.keys)) {
         deps.secrets?.remember(plaintext);
       }

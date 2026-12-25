@@ -10,7 +10,6 @@ import type { FileConfig } from '../../src/platform/config/index.ts';
 import { resolveAgentSettings } from '../../src/platform/config/resolve.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import { BUILTIN_SEARCH_PROVIDERS } from '../../src/platform/web-search.ts';
 import { buckets, invocationBuckets, invocations } from '../../src/store/schema/index.ts';
 import type { FixtureConfig } from '../helpers.ts';
 import { type MemoFixture, seedChat } from '../memo/fixtures.ts';
@@ -85,7 +84,6 @@ function withOverrideChat(config: FixtureConfig): void {
 async function switchFixture(runs: ReturnType<typeof gatedRuns>) {
   const f = await fixture(runs.handler, { transform: withOverrideChat });
   const chatsRoute = createChatsAdminHandler({
-    searchProviders: BUILTIN_SEARCH_PROVIDERS,
     store: f.store,
     configStore: f.configStore,
     configReloader: f.reloader,

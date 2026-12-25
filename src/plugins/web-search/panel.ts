@@ -2,7 +2,7 @@ import { CONFIG_WRITE_STATUS, readConfigFile } from '../../admin-api/config-file
 import { json, readJsonObject, requiredRevision, revisionRequired } from '../../admin-api/http.ts';
 import type { ConfigController, SecretWrite } from '../../platform/config/write.ts';
 import type { PanelHandler, PanelHost, PanelRoutes } from '../panel.ts';
-import { WEB_SEARCH_PROVIDERS } from './extension.ts';
+import { providerRules } from './extension.ts';
 import { parseSearchConfigBody, searchConfigEdits, searchConfigView } from './settings.ts';
 
 /** A form with up to 32 engines, each with a note and an endpoint. */
@@ -20,7 +20,7 @@ export const webSearchPanel: PanelRoutes = { root: 'search', create: createSearc
 
 function createSearchHandler(host: PanelHost): PanelHandler {
   // The panel never invents a provider: these are the ones the loaded plugins registered.
-  const searchProviders = host.extensions(WEB_SEARCH_PROVIDERS).map((provider) => provider.rule);
+  const searchProviders = providerRules(host.extensions);
   const searchConfigViewOf = async (reloader: ConfigController, withSources: boolean): Promise<Response> => {
     const { loaded, revision } = await readConfigFile(reloader, host.secrets);
     return json(

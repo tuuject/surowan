@@ -15,7 +15,6 @@ import { ChatMcpBindingSchema } from '../../../platform/config/schema-sections.t
 import { validateSemantics } from '../../../platform/config/semantics.ts';
 import type { ConfigEdit } from '../../../platform/config/write.ts';
 import type { HostKind } from '../../../platform/im-host/identity.ts';
-import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { invalid } from '../mcp-servers/shared.ts';
 import { type ConfiguredChatId, fileSection } from './index.ts';
@@ -43,14 +42,7 @@ export function parseChatMcpBody(value: unknown): ChatMcpBody {
 }
 
 /** `PUT /api/chats/:id/mcp` — replaces only this Chat's binding list. */
-export function updateChatMcp(
-  file: FileConfig,
-  host: HostKind,
-  id: ConfiguredChatId,
-  body: ChatMcpBody,
-  /** The deployment's registered search providers, as `validateSemantics` needs them. */
-  providers: readonly SearchProviderRule[],
-): ConfigEdit[] {
+export function updateChatMcp(file: FileConfig, host: HostKind, id: ConfiguredChatId, body: ChatMcpBody): ConfigEdit[] {
   const { section, chats } = fileSection(file, host);
   const index = chats.findIndex((chat) => chat.id === id);
   if (index < 0) {
@@ -82,7 +74,7 @@ export function updateChatMcp(
           telegram: { ...(file.telegram as NonNullable<FileConfig['telegram']>), chats: candidateChats as FileChat[] },
         };
   try {
-    validateSemantics(candidate, { searchProviders: providers });
+    validateSemantics(candidate);
   } catch (error) {
     throw invalid(error instanceof Error ? error.message : String(error));
   }

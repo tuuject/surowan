@@ -8,7 +8,6 @@ import type { HostKind } from '../../../platform/im-host/identity.ts';
 import { buildModelRegistry, configuredAgentModels } from '../../../platform/providers.ts';
 import type { ConfigurationModels, RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import { SecretResolutionError, type SecretStore } from '../../../platform/secrets.ts';
-import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import { type DiscordTokenSource, discordTokenIdentity } from '../discord/connection-token.ts';
 import { type TelegramTokenSource, telegramTokenIdentity } from '../telegram/connection-token.ts';
 import type {
@@ -18,6 +17,7 @@ import type {
   TelegramConfigGateway,
 } from './gateways.ts';
 import { assertConfigPermissions, type LoadedConfig, loadConfig } from './index.ts';
+import { validatePluginConfig } from './plugin-rules.ts';
 import { jarEntryDigests, mcpServerKeyDigests, rotatedAliases } from './reload-digests.ts';
 
 /** The mutable reload state the class owns and this module reads and writes. */
@@ -77,8 +77,6 @@ export type ConfigApplyDeps = {
   readonly imageConfig: ImageConfigGateway | undefined;
   readonly telegramConfig: TelegramConfigGateway | undefined;
   readonly discordConfig: DiscordConfigGateway | undefined;
-  /** Registered search providers; missing means the bundled set. */
-  readonly searchProviders?: readonly SearchProviderRule[];
   /**
    * Throws when the tool registry does not fit the model's context window.
    * `config` is the candidate, so per-Chat tool sets can be resolved for it.
@@ -115,19 +113,15 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
   }
   let file: LoadedConfig;
   try {
-    file = await loadConfig(configPath, {
-      ...(deps.searchProviders === undefined ? {} : { searchProviders: deps.searchProviders }),
-    });
+    file = await loadConfig(configPath);
   } catch (error) {
     return deps.failure('config_invalid', messageOf(error), false);
   }
   const fromFile: ConfigSource = { file: file.fileConfig, raw: file.config };
   const diff = diffConfig(active, fromFile);
   try {
-    validateSemantics(diff.candidate.file, {
-      ...(deps.searchProviders === undefined ? {} : { searchProviders: deps.searchProviders }),
-      absentSections: diff.absentSections,
-    });
+    validateSemantics(diff.candidate.file, { absentSections: diff.absentSections });
+    validatePluginConfig(diff.candidate.file);
   } catch (error) {
     // The file is valid on its own, so the next startup is fine; only this
     // process cannot adopt it while the restart-only fields are still pending.

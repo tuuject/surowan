@@ -1,18 +1,9 @@
 import { RE2JS } from 're2js';
-import type { RawConfig, SecretRef } from './config/index.ts';
-
-/**
- * The shared contract of the built-in web-search providers.
- *
- * The catalogue is plain data, so the configuration validator can reject an
- * unknown provider without importing any plugin module. Each provider plugin
- * contributes the same rule through the web-search plugin's extension point
- * and adds its own request construction and response parsing; the rule itself
- * stays the single source of truth for what the panel and the validator see.
- */
+import type { RawConfig, SecretRef } from '../../platform/config/index.ts';
 
 export type SearchKeyPolicy = 'required' | 'optional' | 'forbidden';
 
+/** What the panel, the validator and the tool need to know about one provider. */
 export interface SearchProviderRule {
   readonly id: string;
   readonly label: string;
@@ -27,65 +18,6 @@ export interface SearchProviderRule {
 
 export const DEFAULT_SEARCH_RESULTS = 5;
 export const DEFAULT_SEARCH_TIMEOUT_SECONDS = 15;
-
-export const BUILTIN_SEARCH_PROVIDERS: readonly SearchProviderRule[] = [
-  {
-    id: 'tavily',
-    label: 'Tavily',
-    defaultEndpoint: 'https://api.tavily.com/search',
-    keyPolicy: 'required',
-    queryLimit: 400,
-    supportsResultCount: true,
-  },
-  {
-    id: 'brave',
-    label: 'Brave Search',
-    defaultEndpoint: 'https://api.search.brave.com/res/v1/web/search',
-    keyPolicy: 'required',
-    queryLimit: 400,
-    supportsResultCount: true,
-  },
-  {
-    id: 'exa',
-    label: 'Exa',
-    defaultEndpoint: 'https://api.exa.ai/search',
-    keyPolicy: 'required',
-    queryLimit: 500,
-    supportsResultCount: true,
-  },
-  {
-    id: 'firecrawl',
-    label: 'Firecrawl',
-    defaultEndpoint: 'https://api.firecrawl.dev/v2/search',
-    keyPolicy: 'required',
-    queryLimit: 500,
-    supportsResultCount: true,
-  },
-  {
-    id: 'deepseek',
-    label: 'DeepSeek',
-    defaultEndpoint: 'https://api.deepseek.com/v1/tools/search',
-    keyPolicy: 'required',
-    queryLimit: 128,
-    supportsResultCount: true,
-  },
-  {
-    id: 'searxng',
-    label: 'SearXNG',
-    // Self-hosted instances have no shared address and need no credential.
-    keyPolicy: 'forbidden',
-    queryLimit: 500,
-    supportsResultCount: false,
-  },
-  {
-    id: 'youcom',
-    label: 'You.com',
-    defaultEndpoint: 'https://ydc-index.io/v1/search',
-    keyPolicy: 'required',
-    queryLimit: 500,
-    supportsResultCount: true,
-  },
-];
 
 export type SearchEngineConfig = NonNullable<NonNullable<RawConfig['web_search']>['engines']>[number];
 export type WebSearchConfig = NonNullable<RawConfig['web_search']>;
@@ -110,7 +42,7 @@ export interface ResolvedSearchEngine {
  */
 export function resolveSearchEngines(
   config: Pick<RawConfig, 'web_search'>,
-  providers: readonly SearchProviderRule[] = BUILTIN_SEARCH_PROVIDERS,
+  providers: readonly SearchProviderRule[],
 ): readonly ResolvedSearchEngine[] {
   const engines = config.web_search?.engines ?? [];
   const byId = new Map(providers.map((provider) => [provider.id, provider]));
@@ -137,7 +69,7 @@ export function resolveSearchEngines(
 /** Enabled engines only, in configuration order. */
 export function enabledSearchEngines(
   config: Pick<RawConfig, 'web_search'>,
-  providers: readonly SearchProviderRule[] = BUILTIN_SEARCH_PROVIDERS,
+  providers: readonly SearchProviderRule[],
 ): readonly ResolvedSearchEngine[] {
   return resolveSearchEngines(config, providers).filter((engine) => engine.enabled);
 }
@@ -149,14 +81,12 @@ export function enabledSearchEngines(
  */
 export function webSearchAvailable(
   config: Pick<RawConfig, 'web_search'>,
-  providers: readonly SearchProviderRule[] = BUILTIN_SEARCH_PROVIDERS,
+  providers: readonly SearchProviderRule[],
 ): boolean {
   return config.web_search?.enabled !== false && enabledSearchEngines(config, providers).length > 0;
 }
 
-export function searchProviderRules(
-  providers: readonly SearchProviderRule[] = BUILTIN_SEARCH_PROVIDERS,
-): ReadonlyMap<string, SearchProviderRule> {
+export function searchProviderRules(providers: readonly SearchProviderRule[]): ReadonlyMap<string, SearchProviderRule> {
   return new Map(providers.map((provider) => [provider.id, provider]));
 }
 
@@ -167,7 +97,7 @@ export function searchProviderRules(
  */
 export function validateWebSearchSection(
   section: WebSearchConfig | undefined,
-  providers: readonly SearchProviderRule[] = BUILTIN_SEARCH_PROVIDERS,
+  providers: readonly SearchProviderRule[],
 ): void {
   if (section === undefined) {
     return;
