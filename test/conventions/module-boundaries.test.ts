@@ -16,16 +16,13 @@ import { listFiles, readRepoFile } from './shared.ts';
 
 /** Existing imports of a concrete plugin by the core, with the reason each stays. Do not add to this list. */
 const PLUGIN_IMPORTS_ALLOWED: Readonly<Record<string, string>> = {
-  'src/adapters/local-monolith/runtime/index.ts -> web-search': 'search providers validate the configuration',
-  'src/adapters/local-monolith/runtime/serve-run.ts -> web-search': 'search availability aborts running invocations',
-  'src/adapters/local-monolith/runtime/serve-run-admin.ts -> web-search': 'the panel lists the search providers',
   'src/orchestration/replay/tools-spec.ts -> alarm': 'replay simulates the alarm tools',
   'src/orchestration/replay/tools-spec.ts -> image': 'replay simulates the image tools',
   'src/orchestration/replay/tools-capabilities.ts -> image': 'replay searches the image library',
 };
 
 const COMPOSITION_ROOTS = [
-  'src/adapters/local-monolith/runtime/index.ts',
+  'src/adapters/local-monolith/config/plugin-rules.ts',
   'src/adapters/local-monolith/runtime/serve.ts',
   'src/doctor/index.ts',
 ];
@@ -38,8 +35,11 @@ const SCHEMA_ALLOWED = [
   'src/plugins/dictionary/store.ts',
 ];
 
-/** Plugins the core still refers to by id: receipts, replay, skill visibility, configuration sections. */
-const NAMED_IN_CORE: ReadonlySet<string> = new Set(['alarm', 'dictionary', 'image']);
+/** Plugins the core still refers to by id, for receipts and replay. */
+const NAMED_IN_CORE: ReadonlySet<string> = new Set(['alarm', 'image']);
+
+/** Declarations stay in the core, and this configuration section is spelled like the plugin's id. */
+const NAMED_BY_A_DECLARATION = ['src/platform/config/diff-merge.ts names dictionary'];
 
 const unique = (values: readonly string[]): string[] => [...new Set(values)].sort();
 const treeOf = (files: readonly string[]): SourceTree => new Map(files.map((file) => [file, readRepoFile(file)]));
@@ -62,7 +62,7 @@ describe('backend plugins', () => {
   });
 
   test('the core never branches on the id of a new plugin', () => {
-    expect(pluginNamesInCore(tree, NAMED_IN_CORE)).toEqual([]);
+    expect(pluginNamesInCore(tree, NAMED_IN_CORE)).toEqual(NAMED_BY_A_DECLARATION);
   });
 });
 

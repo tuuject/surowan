@@ -298,7 +298,7 @@ export const DictionarySectionSchema = Type.Object(
 
 /**
  * One configured search engine. The provider id stays a plain string here: the
- * set of registered providers comes from plugins, so `validateWebSearchSection`
+ * set of registered providers comes from plugins, so the web-search plugin
  * checks membership while the schema only checks the shape.
  */
 export const SearchEngineSchema = Type.Object(

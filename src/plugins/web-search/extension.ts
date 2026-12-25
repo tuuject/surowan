@@ -1,5 +1,6 @@
-import { BUILTIN_SEARCH_PROVIDERS, type SearchProviderRule } from '../../platform/web-search.ts';
+import type { ReadExtensions } from '../extension-points.ts';
 import { defineExtensionPoint } from '../plugin.ts';
+import type { SearchProviderRule } from './engines.ts';
 
 /**
  * The extension contract a provider plugin contributes to. `web-search`
@@ -49,11 +50,7 @@ export const WEB_SEARCH_PROVIDERS = defineExtensionPoint<SearchProviderSpec>(
   (spec) => spec.rule.id,
 );
 
-/** The bundled rule for one provider id; a plugin cannot invent a provider. */
-export function searchProviderRule(id: string): SearchProviderRule {
-  const rule = BUILTIN_SEARCH_PROVIDERS.find((candidate) => candidate.id === id);
-  if (rule === undefined) {
-    throw new Error(`Unknown search provider rule: ${id}`);
-  }
-  return rule;
+/** The rules of the providers the loaded plugins contribute. */
+export function providerRules(extensions: ReadExtensions): readonly SearchProviderRule[] {
+  return extensions(WEB_SEARCH_PROVIDERS).map((provider) => provider.rule);
 }

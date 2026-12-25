@@ -31,6 +31,9 @@ export interface ExtensionPointLike {
   readonly identify?: (value: never) => string;
 }
 
+/** Reads the values contributed to one extension point, in plugin load order. */
+export type ReadExtensions = <T>(point: ExtensionPoint<T>) => readonly T[];
+
 /** Declares one extension point. Modules keep the returned value as the contract. */
 export function defineExtensionPoint<T>(name: string, identify?: (value: T) => string): ExtensionPoint<T> {
   return identify === undefined ? { name } : { name, identify };

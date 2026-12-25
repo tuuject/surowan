@@ -271,7 +271,7 @@ export const PLAYGROUND_PROFILE: HostExecutionProfile = {
   budgetBypass: false,
   // The image skill is not listed: a room sees it exactly when its image
   // switch is on, which the runtime decides per conversation.
-  hiddenSkills: ['alarms', 'dictionary', 'sticker-search'],
+  hiddenSkills: ['sticker-search'],
   chatSource: 'room',
   intake: 'release',
   deliveryRecord: 'sequence',

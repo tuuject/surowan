@@ -11,7 +11,6 @@ import type { ConfigController, ConfigEdit } from '../../../platform/config/writ
 import type { HostKind } from '../../../platform/im-host/identity.ts';
 import type { RuntimeConfiguration, RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
-import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import { DEFAULT_ADMIN_HOST, parseHostChatIdOr, parseHostFilter } from '../../../store/admin-query/hosts.ts';
 import type { BusinessStore } from '../../../store/store.ts';
@@ -45,8 +44,6 @@ export interface ChatsAdminDeps {
   readonly secrets: SecretStore | undefined;
   readonly memoBlobs: MemoBlobStore;
   readonly scheduler?: BucketScheduler;
-  /** The deployment's registered search providers, for MCP candidate validation. */
-  readonly searchProviders: readonly SearchProviderRule[];
 }
 
 /** `/api/chats*` — the Chat list and the per-Chat settings writes. */
@@ -156,7 +153,7 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
         );
       }
       if (patch.mcp !== undefined) {
-        collected.push(...updateChatMcp(loaded.fileConfig, host, id, patch.mcp, deps.searchProviders));
+        collected.push(...updateChatMcp(loaded.fileConfig, host, id, patch.mcp));
       }
       // Every part is valid now: a `model_in_use` refusal is only reported once
       // nothing else in the request is already rejected.
@@ -213,13 +210,7 @@ export function createChatsAdminHandler(deps: ChatsAdminDeps) {
           parseParticipation(await readJsonObject(request, PARTICIPATION_BODY_MAX_BYTES), host),
         );
       } else if (segments[2] === 'mcp') {
-        edits = updateChatMcp(
-          loaded.fileConfig,
-          host,
-          id,
-          parseChatMcpBody(await readJsonObject(request)),
-          deps.searchProviders,
-        );
+        edits = updateChatMcp(loaded.fileConfig, host, id, parseChatMcpBody(await readJsonObject(request)));
       } else {
         const body = parseChatSettings(await readJsonObject(request), host);
         edits = updateChat(loaded.fileConfig, host, id, body);

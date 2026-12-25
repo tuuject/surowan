@@ -1,6 +1,5 @@
 import { AdminServer } from '../../../ingress/admin/index.ts';
 import { ReplayError, ReplayRunner } from '../../../orchestration/replay/index.ts';
-import { WEB_SEARCH_PROVIDERS } from '../../../plugins/web-search/extension.ts';
 import { AdminQueryError } from '../../../store/admin-query/common.ts';
 import type { ServeCore } from './serve-run.ts';
 import type { ServeAssembly } from './serve-types.ts';
@@ -29,7 +28,6 @@ export async function startAdminServer(session: ServeContext, assembly: ServeAss
     connections,
     mcpManager,
   } = assembly;
-  const searchProviders = plugins.extensions(WEB_SEARCH_PROVIDERS).map((provider) => provider.rule);
   const { runtime, startedScheduler, configReloader } = core;
   if (loaded.config.admin.enabled) {
     const replay = new ReplayRunner({
@@ -59,7 +57,6 @@ export async function startAdminServer(session: ServeContext, assembly: ServeAss
       modelSwitcher,
       configReloader,
       secrets,
-      searchProviders,
       warnings,
       mcpServerStates: () => mcpManager.serverStates(),
       mcpServerTools: () => mcpManager.serverToolListings(),

@@ -1,4 +1,4 @@
-import type { ResolvedSearchEngine } from '../../platform/web-search.ts';
+import type { ResolvedSearchEngine } from './engines.ts';
 import type { RawSearchHit, SearchProviderSpec } from './extension.ts';
 
 /**

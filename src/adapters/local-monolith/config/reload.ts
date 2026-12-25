@@ -20,7 +20,6 @@ import { keychainPath } from '../../../platform/keychain.ts';
 import { type AgentModelSwitcher, ModelSwitchError } from '../../../platform/models/switch.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
-import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import { ConfigWriteError, readConfigRevision, writeConfigEdits } from './file.ts';
 import type { DiscordConfigGateway, ImageConfigGateway, TelegramConfigGateway } from './gateways.ts';
 import { assertConfigPermissions, type LoadedConfig, loadConfig } from './index.ts';
@@ -63,12 +62,6 @@ export interface ConfigReloaderOptions {
   readonly providerKeyDigests?: Readonly<Record<string, string>>;
   readonly jarDigests?: Readonly<Record<string, string>>;
   readonly mcpServerKeyDigests?: Readonly<Record<string, string>>;
-  /**
-   * Search providers registered by the loaded plugins. Every read of the file
-   * — reload, panel write, panel read — validates engine ids against this set,
-   * so an unregistered provider never reaches the running process.
-   */
-  readonly searchProviders?: readonly SearchProviderRule[];
 }
 
 /**
@@ -90,7 +83,6 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
   readonly #imageConfig: ImageConfigGateway | undefined;
   readonly #telegramConfig: TelegramConfigGateway | undefined;
   readonly #discordConfig: DiscordConfigGateway | undefined;
-  readonly #searchProviders: readonly SearchProviderRule[] | undefined;
   /** Mutable reload state, shared by reference with `reload-apply.ts`. */
   readonly #state: ConfigReloadState;
   /** Serializes reloads; a reload and a `/model` write never interleave. */
@@ -106,7 +98,6 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     this.#imageConfig = options.imageConfig;
     this.#telegramConfig = options.telegramConfig;
     this.#discordConfig = options.discordConfig;
-    this.#searchProviders = options.searchProviders;
     this.#state = {
       activeFile: structuredClone(options.loaded.fileConfig),
       fileHash: options.loaded.hash,
@@ -131,9 +122,6 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
       state: this.#state,
       withLock: (operation) => this.#withLock(operation),
       applyFile: () => this.#applyFile(),
-      // The keychain write validates the edited file before the rename; it must
-      // use the deployment's own search providers, like every other write path.
-      loadOptions: () => this.#loadOptions(),
     });
   }
 
@@ -199,11 +187,6 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
 
   readonly keychain: KeychainController;
 
-  /** Options every read of the file shares; the provider set is part of validation. */
-  #loadOptions(): { readonly searchProviders?: readonly SearchProviderRule[] } {
-    return this.#searchProviders === undefined ? {} : { searchProviders: this.#searchProviders };
-  }
-
   /** Revision of the file on disk, for the panel's optimistic concurrency. */
   revision(): Promise<string> {
     return readConfigRevision(this.#configPath);
@@ -214,7 +197,7 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     if (options.checkPermissions === true) {
       await assertConfigPermissions(this.#configPath);
     }
-    return await loadConfig(this.#configPath, this.#loadOptions());
+    return await loadConfig(this.#configPath);
   }
 
   /**
@@ -361,7 +344,6 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     return {
       configPath: this.#configPath,
       store: this.#store,
-      loadOptions: () => this.#loadOptions(),
       writeAndApply: (edits, expectedRevision, rejectedEvent) =>
         this.#writeAndApply(edits, expectedRevision, rejectedEvent),
       applyFile: () => this.#applyFile(),
@@ -375,7 +357,7 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     rejectedEvent = 'config_write_failed',
   ): Promise<ConfigApplyResult> {
     try {
-      await writeConfigEdits(this.#configPath, edits, expectedRevision, this.#loadOptions());
+      await writeConfigEdits(this.#configPath, edits, expectedRevision);
     } catch (error) {
       return error instanceof ConfigWriteError
         ? this.#rejected(error.code, error.message, rejectedEvent)
@@ -394,7 +376,6 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
       imageConfig: this.#imageConfig,
       telegramConfig: this.#telegramConfig,
       discordConfig: this.#discordConfig,
-      ...(this.#searchProviders === undefined ? {} : { searchProviders: this.#searchProviders }),
       validateAgentModel: (config, model) => this.#validateAgentModel(config, model),
       onPublished: (info) => this.#onPublished(info),
       failure: (code, message, fileWritten) => this.#failure(code, message, fileWritten),

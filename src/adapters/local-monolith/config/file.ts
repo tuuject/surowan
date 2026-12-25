@@ -5,7 +5,6 @@ import { applyEdits, findNodeAtLocation, type JSONPath, modify, parse, parseTree
 import { DISCORD_DEFAULTS, TELEGRAM_DEFAULTS } from '../../../platform/config/resolve.ts';
 import type { ConfigEdit } from '../../../platform/config/write.ts';
 import { keychainPath, updateKeychain } from '../../../platform/keychain.ts';
-import type { SearchProviderRule } from '../../../platform/web-search.ts';
 import { assertConfigPermissions, loadConfig } from './index.ts';
 
 export type ConfigWriteErrorCode =
@@ -77,7 +76,6 @@ export async function writeConfigEdits(
   configPath: string,
   edits: readonly ConfigEdit[],
   expectedRevision?: string,
-  options: { readonly searchProviders?: readonly SearchProviderRule[] } = {},
 ): Promise<void> {
   const target = resolve(configPath);
   await assertWritableTarget(target);
@@ -136,9 +134,7 @@ export async function writeConfigEdits(
   try {
     // Prompt paths resolve against the containing directory, so this is the same
     // validation the next `serve` would run.
-    await loadConfig(temporary, {
-      ...(options.searchProviders === undefined ? {} : { searchProviders: options.searchProviders }),
-    });
+    await loadConfig(temporary);
   } catch (error) {
     await removeQuietly(temporary);
     throw new ConfigWriteError('config_invalid', describe('Edited config is invalid', error));

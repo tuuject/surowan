@@ -1,7 +1,7 @@
 import type { SecretStore } from '../../platform/secrets.ts';
 import { versionUserAgent } from '../../platform/version.ts';
-import { type ResolvedSearchEngine, urlFilterMatcher } from '../../platform/web-search.ts';
 import type { ToolAudit } from '../../store/tool-audit.ts';
+import { type ResolvedSearchEngine, urlFilterMatcher } from './engines.ts';
 import { classifyStatus, networkError, WebSearchError } from './errors.ts';
 import type { RawSearchHit, SearchHttpRequest, SearchProviderSpec, SearchRequestInput } from './extension.ts';
 import { formatResults, normalizeHit, trimChars } from './format.ts';

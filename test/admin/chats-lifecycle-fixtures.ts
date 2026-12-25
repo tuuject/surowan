@@ -8,7 +8,6 @@ import { BucketScheduler, type InvocationHandler } from '../../src/orchestration
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
-import { BUILTIN_SEARCH_PROVIDERS } from '../../src/platform/web-search.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { buckets, invocationBuckets, invocations, toolCalls } from '../../src/store/schema/index.ts';
 import { finishToolCall, startToolCall } from '../../src/store/store.ts';
@@ -66,7 +65,6 @@ export async function fixture(
     },
   });
   const route = createChatsAdminHandler({
-    searchProviders: BUILTIN_SEARCH_PROVIDERS,
     store: f.store,
     configStore: f.configStore,
     configReloader: reloader,

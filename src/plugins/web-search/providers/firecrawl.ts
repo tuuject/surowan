@@ -1,5 +1,5 @@
 import { contribute, definePlugin } from '../../plugin.ts';
-import { type SearchProviderSpec, searchProviderRule, WEB_SEARCH_PROVIDERS } from '../extension.ts';
+import { type SearchProviderSpec, WEB_SEARCH_PROVIDERS } from '../extension.ts';
 import { asRecord, mapHits, resultList } from './shared.ts';
 
 /**
@@ -7,7 +7,14 @@ import { asRecord, mapHits, resultList } from './shared.ts';
  * deployments answer with a bare `data` array, so both shapes are read.
  */
 export const firecrawl: SearchProviderSpec = {
-  rule: searchProviderRule('firecrawl'),
+  rule: {
+    id: 'firecrawl',
+    label: 'Firecrawl',
+    defaultEndpoint: 'https://api.firecrawl.dev/v2/search',
+    keyPolicy: 'required',
+    queryLimit: 500,
+    supportsResultCount: true,
+  },
   build: ({ query, count, endpoint, key }) => ({
     url: endpoint,
     method: 'POST',

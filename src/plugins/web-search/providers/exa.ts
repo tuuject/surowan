@@ -1,5 +1,5 @@
 import { contribute, definePlugin } from '../../plugin.ts';
-import { type SearchProviderSpec, searchProviderRule, WEB_SEARCH_PROVIDERS } from '../extension.ts';
+import { type SearchProviderSpec, WEB_SEARCH_PROVIDERS } from '../extension.ts';
 import { mapHits, resultList } from './shared.ts';
 
 /**
@@ -7,7 +7,14 @@ import { mapHits, resultList } from './shared.ts';
  * should return; asking for a short `text` keeps the payload small.
  */
 export const exa: SearchProviderSpec = {
-  rule: searchProviderRule('exa'),
+  rule: {
+    id: 'exa',
+    label: 'Exa',
+    defaultEndpoint: 'https://api.exa.ai/search',
+    keyPolicy: 'required',
+    queryLimit: 500,
+    supportsResultCount: true,
+  },
   build: ({ query, count, endpoint, key }) => ({
     url: endpoint,
     method: 'POST',

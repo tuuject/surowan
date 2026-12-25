@@ -1,5 +1,5 @@
 import { contribute, definePlugin } from '../../plugin.ts';
-import { type SearchProviderSpec, searchProviderRule, WEB_SEARCH_PROVIDERS } from '../extension.ts';
+import { type SearchProviderSpec, WEB_SEARCH_PROVIDERS } from '../extension.ts';
 import { mapHits, resultList } from './shared.ts';
 
 /**
@@ -8,7 +8,14 @@ import { mapHits, resultList } from './shared.ts';
  * usually means the instance disabled that format, which the core reports.
  */
 export const searxng: SearchProviderSpec = {
-  rule: searchProviderRule('searxng'),
+  rule: {
+    id: 'searxng',
+    label: 'SearXNG',
+    // Self-hosted instances have no shared address and need no credential.
+    keyPolicy: 'forbidden',
+    queryLimit: 500,
+    supportsResultCount: false,
+  },
   build: ({ query, endpoint }) => {
     const url = new URL(endpoint);
     if (!url.pathname.replace(/\/+$/, '').endsWith('/search')) {

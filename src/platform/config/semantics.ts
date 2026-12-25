@@ -6,7 +6,6 @@ import {
   SUPPORTED_PROVIDER_APIS,
 } from '../builtin-providers.ts';
 import { HOST_KINDS, type HostKind } from '../im-host/identity.ts';
-import { type SearchProviderRule, validateWebSearchSection } from '../web-search.ts';
 import {
   assertUnique,
   validateAgentThinkingLevel,
@@ -86,8 +85,6 @@ export function adminPublicOrigin(value: string): string {
 }
 
 export interface ValidateSemanticsOptions {
-  /** Registered search providers; omitted uses the bundled ones. */
-  readonly searchProviders?: readonly SearchProviderRule[];
   /**
    * Host sections the operator's file does not carry although `config` still
    * has them: a hot reload keeps a removed section's restart-only values until
@@ -105,7 +102,6 @@ export function validateSemantics(config: FileConfig, options: ValidateSemantics
   if (config.models_dev?.api_url !== undefined) {
     validateEndpoint(config.models_dev.api_url, 'models_dev.api_url', { allowQuery: true });
   }
-  validateWebSearchSection(config.web_search, options.searchProviders);
   const telegram = resolveTelegramSection(config.telegram);
   const discord = resolveDiscordSection(config.discord);
   validateTimezone(config.timezone, 'timezone');

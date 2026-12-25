@@ -13,7 +13,6 @@ import type { AgentModelSwitcher } from '../../platform/models/switch.ts';
 import type { RuntimeConfigurationStore } from '../../platform/runtime-config.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import type { McpServerAvailability } from '../../platform/warning-catalog.ts';
-import type { SearchProviderRule } from '../../platform/web-search.ts';
 import type { PluginPanel } from '../../plugins/panel.ts';
 import type { LongTaskService } from '../../store/long-tasks/index.ts';
 import type { RecurringAlarmService } from '../../store/recurring-alarms/index.ts';
@@ -85,8 +84,6 @@ export interface AdminServerOptions {
   readonly mcpServerStates?: (() => readonly McpServerAvailability[]) | undefined;
   /** Advertised tools per MCP alias for the servers page; absent outside `serve`. */
   readonly mcpServerTools?: (() => readonly McpServerToolListing[]) | undefined;
-  /** Search providers registered by the loaded plugins; absent uses the bundled set. */
-  readonly searchProviders?: readonly SearchProviderRule[];
   /** Live stream timers and cap; tests shorten the intervals instead of waiting out seconds. */
   readonly liveStreams?: LiveStreamOptions;
   /** Override for the MCP skill directory; tests and packaged hosts may relocate it. */

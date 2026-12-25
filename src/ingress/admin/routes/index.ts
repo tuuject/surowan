@@ -6,7 +6,6 @@ import type { HostReadiness } from '../../../orchestration/host-scope.ts';
 import type { BucketScheduler } from '../../../orchestration/scheduler/index.ts';
 import { hostExecutionProfile } from '../../../platform/host-profile.ts';
 import { ImConnectionRegistry } from '../../../platform/im-connection.ts';
-import { BUILTIN_SEARCH_PROVIDERS } from '../../../platform/web-search.ts';
 import { LongTaskService } from '../../../store/long-tasks/index.ts';
 import type { WarningService } from '../../../store/warnings.ts';
 import type { AdminAuth } from '../auth.ts';
@@ -182,7 +181,6 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       configReloader: reloader,
       secrets,
       memoBlobs,
-      searchProviders: options.searchProviders ?? BUILTIN_SEARCH_PROVIDERS,
       ...(scheduler === undefined ? {} : { scheduler }),
     }),
     decisionGate: createDecisionGateAdminHandler({
@@ -258,7 +256,6 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       configStore: options.configStore,
       configReloader: reloader,
       secrets,
-      searchProviders: options.searchProviders ?? BUILTIN_SEARCH_PROVIDERS,
       ...(options.mcpServerStates === undefined ? {} : { mcpServerStates: options.mcpServerStates }),
       ...(options.mcpServerTools === undefined ? {} : { mcpServerTools: options.mcpServerTools }),
     }),

@@ -1,5 +1,5 @@
 import { contribute, definePlugin } from '../../plugin.ts';
-import { type SearchProviderSpec, searchProviderRule, WEB_SEARCH_PROVIDERS } from '../extension.ts';
+import { type SearchProviderSpec, WEB_SEARCH_PROVIDERS } from '../extension.ts';
 import { mapHits, resultList } from './shared.ts';
 
 /**
@@ -7,7 +7,14 @@ import { mapHits, resultList } from './shared.ts';
  * `{ web: { results: [{ title, url, description }] } }` in the body.
  */
 export const brave: SearchProviderSpec = {
-  rule: searchProviderRule('brave'),
+  rule: {
+    id: 'brave',
+    label: 'Brave Search',
+    defaultEndpoint: 'https://api.search.brave.com/res/v1/web/search',
+    keyPolicy: 'required',
+    queryLimit: 400,
+    supportsResultCount: true,
+  },
   build: ({ query, count, endpoint, key }) => {
     const url = new URL(endpoint);
     url.searchParams.set('q', query);

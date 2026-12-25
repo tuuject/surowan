@@ -98,18 +98,3 @@ test('unknown aliases and tools outside the server list are refused before the f
     await fixture.manager?.stop();
   }
 });
-
-test('binding writes validate against the deployment registered search providers', async () => {
-  const fixture = await mcpAdminFixture({ customSearch: true });
-  try {
-    const bound = await putMcp(fixture, '-100777', {
-      mode: 'explicit',
-      bindings: [{ server: 'stdio-fixture', tools: ['echo'] }],
-    });
-    expect(bound.status, JSON.stringify(bound.body)).toBe(200);
-    expect(chatOf(fixture, -100_777)?.mcp).toEqual([{ server: 'stdio-fixture', tools: ['echo'] }]);
-  } finally {
-    fixture.store.close();
-    await fixture.manager?.stop();
-  }
-});

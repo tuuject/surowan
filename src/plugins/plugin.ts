@@ -2,7 +2,7 @@ import { basename } from 'node:path';
 import type { AgentAssetSummary, AgentPromptSummary, Page, PublicModel } from '@surowan/image-service';
 import type { ExecutableCapability } from '../capabilities/execute-tool.ts';
 import type { ContextInjector } from '../context/injector.ts';
-import type { RawConfig } from '../platform/config/index.ts';
+import type { FileConfig, RawConfig } from '../platform/config/index.ts';
 import { HOST_KINDS, type HostKind } from '../platform/im-host/identity.ts';
 import type { GenerationInputImage } from '../platform/image-input.ts';
 import type { InvocationContext } from '../platform/invocation-context.ts';
@@ -18,6 +18,7 @@ import {
   type ExtensionContributionLike,
   type ExtensionPoint,
   type ExtensionPointLike,
+  type ReadExtensions,
 } from './extension-points.ts';
 import { createPluginPanel, type PanelRoutes, type PluginPanel } from './panel.ts';
 import type { StartPluginService } from './service.ts';
@@ -141,7 +142,7 @@ export interface InvocationScope {
    */
   readonly steer?: (text: string) => void;
   /** Values contributed to one extension point this plugin declared. */
-  readonly extensions: <T>(point: ExtensionPoint<T>) => readonly T[];
+  readonly extensions: ReadExtensions;
 }
 
 /**
@@ -170,7 +171,13 @@ export interface AgentPlugin {
    * its capabilities and its skills; a plugin that is conditionally available
    * must not list the condition anywhere else.
    */
-  readonly available?: (config: RawConfig, extensions: <T>(point: ExtensionPoint<T>) => readonly T[]) => boolean;
+  readonly available?: (config: RawConfig, extensions: ReadExtensions) => boolean;
+  /**
+   * Rules of the plugin's own configuration that the schema cannot express;
+   * throws with a message for the operator. A file that breaks them is refused
+   * as a whole, wherever it is loaded or written.
+   */
+  readonly validateConfig?: (config: FileConfig, extensions: ReadExtensions) => void;
   /** Absolute skill directories; each basename is the skill name and holds SKILL.md. */
   readonly skills?: readonly string[];
   /** Runtime-internal capabilities, dispatched and audited through `execute`. */
@@ -205,8 +212,12 @@ export interface LoadedPlugins {
   readonly skillHosts: ReadonlyMap<string, readonly HostKind[]>;
   /** Whether one skill's owning plugin is available under `config`. */
   readonly skillAvailable: (skillName: string, config: RawConfig) => boolean;
+  /** Runs every plugin's `validateConfig`; the first broken rule throws. */
+  readonly validateConfig: (config: FileConfig) => void;
+  /** Plugins that contribute under `previous` and no longer do under `next`. */
+  readonly withdrawn: (previous: RawConfig, next: RawConfig) => readonly Pick<AgentPlugin, 'id' | 'hosts'>[];
   /** Values contributed to one extension point, in plugin load order. */
-  readonly extensions: <T>(point: ExtensionPoint<T>) => readonly T[];
+  readonly extensions: ReadExtensions;
   /** All plugins' context injectors, in plugin load order. */
   readonly contextInjectors: readonly ContextInjector[];
   /** The plugins' background halves; the composition root starts and stops them. */
@@ -267,7 +278,7 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
   }
   const points = collectExtensionPoints(plugins);
   const extensions = collectExtensions(plugins, points);
-  const readExtensions = <T>(point: ExtensionPoint<T>): readonly T[] => {
+  const readExtensions: ReadExtensions = <T>(point: ExtensionPoint<T>): readonly T[] => {
     const values = extensions.get(point.name);
     if (values === undefined) {
       throw new Error(`Unknown extension point: ${point.name}`);
@@ -308,6 +319,13 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
       );
       return owner === undefined || contributes(owner, config);
     },
+    validateConfig: (config) => {
+      for (const plugin of plugins) {
+        plugin.validateConfig?.(config, readExtensions);
+      }
+    },
+    withdrawn: (previous, next) =>
+      plugins.filter((plugin) => contributes(plugin, previous) && !contributes(plugin, next)),
     extensions: readExtensions,
     contextInjectors,
     services,
