@@ -16,6 +16,7 @@ import {
   patchResponse,
   pause,
   settled,
+  showSection,
   still,
   TG_GROUP,
   takeWrites,
@@ -299,6 +300,7 @@ export const flows = {
     mark('phone dialog add button geometry', await buttonGeometry(phoneDialogAdd));
     mark('phone dialog add button rect', await locatorRect(phoneDialogAdd));
     mark('phone dialog page metrics', await pageMetrics(page));
+    await showSection(phoneDialog);
     await still(page, flow, '6-phone-dialog');
     await phoneDialogInput.fill('手机弹窗');
     await phoneDialogAdd.click();
@@ -334,8 +336,9 @@ export const flows = {
     const phoneDialogLongPage = await pageMetrics(page);
     mark('phone dialog page metrics with long chip', phoneDialogLongPage);
     assert.strictEqual(phoneDialogLongPage.horizontalOverflow, false);
+    await showSection(phoneDialog);
     await still(page, flow, '6-phone-dialog-long');
-    await closeDialog(page, phoneDialog);
+    await closeDialog(page);
 
     await page.setViewportSize({ width: 1280, height: 800 });
     const dialog = await openParticipation(page, '/chats', TG_GROUP);
@@ -344,9 +347,10 @@ export const flows = {
     await keywordInput.press('Enter');
     await pause(page, 250);
     mark('chips before cancel', await chipTexts(dialog));
-    await closeDialog(page, dialog);
+    await closeDialog(page);
     const dialog2 = await openParticipation(page, '/chats', TG_GROUP);
     mark('chips after cancel + reopen', await chipTexts(dialog2));
+    await showSection(dialog2);
     await still(page, flow, '7-cancel-discard');
 
     const doubleInput = dialog2.getByPlaceholder(chats.keywordsPlaceholder);
@@ -354,7 +358,7 @@ export const flows = {
     await doubleInput.press('Enter');
     await pause(page, 250);
     takeWrites();
-    const saveButton = dialog2.getByRole('button', { name: text.common.save, exact: true });
+    const saveButton = page.getByRole('button', { name: text.pages.chats.options.save, exact: true });
     let doubleClickError = null;
     try {
       await saveButton.dblclick();
@@ -364,9 +368,10 @@ export const flows = {
     await pause(page, 750);
     mark('double click save error', doubleClickError);
     mark('writes after double click save', takeWrites());
-    mark('dialog still visible after double click', await dialog2.isVisible().catch(() => false));
+    mark('options status after double click', await page.locator('#chat-options-status').innerText());
     mark('toasts after double click save', await toasts(page));
     mark('api after double click save', await apiState(page));
+    await showSection(dialog2);
     await still(page, flow, '8-double-save');
   },
 };

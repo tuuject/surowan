@@ -16,6 +16,32 @@ import {
   withChannels,
 } from './kit.mjs';
 
+/** Opens the sectioned Chat options page the row's pencil links to. */
+async function openOptions(page, needle) {
+  const row = chatRow(page, needle);
+  await expect(row).toBeVisible();
+  await row.getByTestId('chat-edit').click();
+  await expect(page).toHaveURL(/\/chats\//);
+  await expect(page.locator('[data-page-section="basic"]')).toBeVisible();
+}
+
+/** Saves through the floating bar and waits for the status to settle. */
+async function saveOptions(page) {
+  const response = page.waitForResponse(
+    (candidate) => candidate.request().method() === 'PATCH' && /\/api\/chats\/[^?]+\?/.test(candidate.url()),
+  );
+  await page.getByRole('button', { name: text.pages.chats.options.save, exact: true }).click();
+  const saved = await response;
+  expect(saved.ok()).toBe(true);
+  await expect(page.locator('#chat-options-status')).toHaveText(text.pages.chats.options.unchanged);
+}
+
+/** Back to the Discord allowlist. */
+async function backToList(page) {
+  await page.goto('/chats?host=discord');
+  await expect(page.getByRole('heading', { name: text.pages.chats.allowlistTitle })).toBeVisible();
+}
+
 export const flows = {
   async chats(page) {
     await withChannels(page, [SNOWFLAKE], async () => {
@@ -33,29 +59,28 @@ export const flows = {
       await pause(page, 1200);
       await still(page, 'chats', '3-added');
 
-      const row = chatRow(page, SNOWFLAKE);
-      // `at_only`: only an @mention opens a batch.
-      await row.getByRole('button', { name: chats.moreActions }).click();
-      await page.getByRole('menuitem', { name: chats.editActiveHours }).click();
-      await page.getByRole('radio', { name: chats.modeAtOnly }).check();
+      // The pencil opens the sectioned options page; `at_only` means only an @mention opens a batch.
+      await openOptions(page, SNOWFLAKE);
+      const participation = page.locator('[data-page-section="participation"]');
+      await participation.getByRole('radio', { name: chats.modeAtOnly }).check();
       await pause(page);
       await still(page, 'chats', '4-at-only');
-      await page.getByRole('button', { name: text.common.save, exact: true }).click();
-      await expect(page.getByRole('dialog')).toBeHidden();
-      await pause(page, 1200);
+      await saveOptions(page);
+      await pause(page, 600);
       await still(page, 'chats', '5-at-only-saved');
 
       // Group memory.
-      await row.getByRole('button', { name: chats.moreActions }).click();
-      await page.getByRole('menuitem', { name: chats.editGroupMemory }).click();
-      await page.getByLabel(chats.groupMemoryEnable).check();
+      const memory = page.locator('[data-page-section="groupMemory"]');
+      await memory.getByLabel(chats.groupMemoryEnable).check();
+      await memory.scrollIntoViewIfNeeded();
       await pause(page);
       await still(page, 'chats', '6-group-memory');
-      await page.getByRole('button', { name: text.common.save, exact: true }).click();
-      await expect(page.getByRole('dialog')).toBeHidden();
-      await pause(page, 1200);
+      await saveOptions(page);
+      await pause(page, 600);
 
-      // Remove it again.
+      // Remove it again from the list.
+      await backToList(page);
+      const row = chatRow(page, SNOWFLAKE);
       await row.getByRole('button', { name: chats.moreActions }).click();
       await page.getByRole('menuitem', { name: chats.remove }).click();
       await pause(page);
@@ -130,33 +155,43 @@ export const flows = {
       const row = chatRow(page, SNOWFLAKE);
       await expect(row).toBeVisible();
       await still(page, 'chat-hours', '1-added');
+      // The row menu no longer carries the per-Chat editors; the pencil opens the page.
       await row.getByRole('button', { name: chats.moreActions }).click();
       await pause(page);
       observe('row menu', await page.getByRole('menuitem').allInnerTexts());
       await still(page, 'chat-hours', '2-menu');
-      await page.getByRole('menuitem', { name: chats.editActiveHours }).click();
-      observe('radios', await page.getByRole('radio').count());
-      await page.getByRole('radio', { name: chats.modeAtOnly }).check();
+      await page.keyboard.press('Escape');
+      await openOptions(page, SNOWFLAKE);
+      const participation = page.locator('[data-page-section="participation"]');
+      observe('radios', await participation.getByRole('radio').count());
+      await participation.getByRole('radio', { name: chats.modeAtOnly }).check();
       await pause(page);
       await still(page, 'chat-hours', '3-at-only');
-      await page.getByRole('button', { name: text.common.save, exact: true }).click();
-      await expect(page.getByRole('dialog')).toBeHidden();
-      await pause(page, 900);
-      observe('row after at_only', (await row.innerText()).replace(/\s+/g, ' '));
+      await saveOptions(page);
+      await pause(page, 600);
+      await backToList(page);
+      observe('row after at_only', (await chatRow(page, SNOWFLAKE).innerText()).replace(/\s+/g, ' '));
       await still(page, 'chat-hours', '4-at-only-saved');
-      await row.getByRole('button', { name: chats.moreActions }).click();
-      await page.getByRole('menuitem', { name: chats.editActiveHours }).click();
+      // Reopen: the saved mode is still selected.
+      await backToList(page);
+      await openOptions(page, SNOWFLAKE);
       await pause(page);
       observe(
         'at_only still selected after reopening',
-        await page.getByRole('radio', { name: chats.modeAtOnly }).isChecked(),
+        await page
+          .locator('[data-page-section="participation"]')
+          .getByRole('radio', { name: chats.modeAtOnly })
+          .isChecked(),
       );
       await still(page, 'chat-hours', '5-reopened');
-      await page.getByRole('radio', { name: chats.modeUnrestricted }).check();
-      await page.getByRole('button', { name: text.common.save, exact: true }).click();
-      await expect(page.getByRole('dialog')).toBeHidden();
-      await pause(page, 900);
-      observe('row after switching it off', (await row.innerText()).replace(/\s+/g, ' '));
+      await page
+        .locator('[data-page-section="participation"]')
+        .getByRole('radio', { name: chats.modeUnrestricted })
+        .check();
+      await saveOptions(page);
+      await pause(page, 600);
+      await backToList(page);
+      observe('row after switching it off', (await chatRow(page, SNOWFLAKE).innerText()).replace(/\s+/g, ' '));
       await still(page, 'chat-hours', '6-off');
     } finally {
       observe('cleanup', await dropChannel(page, SNOWFLAKE));
@@ -172,77 +207,79 @@ export const flows = {
       await page.reload();
       const row = chatRow(page, SNOWFLAKE);
       await expect(row).toBeVisible();
-      const openMenu = async (item) => {
-        await row.getByRole('button', { name: chats.moreActions }).click();
-        await page.getByRole('menuitem', { name: item }).click();
-      };
-      const dialog = page.getByRole('dialog');
-      // Group memory on, then off.
-      await openMenu(chats.editGroupMemory);
-      await page.getByLabel(chats.groupMemoryEnable).check();
+      // Group memory on, then off, on the options page.
+      await openOptions(page, SNOWFLAKE);
+      const memory = page.locator('[data-page-section="groupMemory"]');
+      await memory.getByLabel(chats.groupMemoryEnable).check();
+      await memory.scrollIntoViewIfNeeded();
       await pause(page, 500);
       await still(page, 'chat-settings', '1-group-memory-on');
-      await page.getByRole('button', { name: text.common.save, exact: true }).click();
-      await expect(dialog).toBeHidden();
-      await pause(page, 800);
-      observe('row after group memory on', (await row.innerText()).replace(/\s+/g, ' '));
-      await openMenu(chats.editGroupMemory);
-      observe('group memory still on after reopening', await page.getByLabel(chats.groupMemoryEnable).isChecked());
-      await page.getByLabel(chats.groupMemoryEnable).uncheck();
-      await page.getByRole('button', { name: text.common.save, exact: true }).click();
-      await expect(dialog).toBeHidden();
-      await pause(page, 800);
-      observe('row after group memory off', (await row.innerText()).replace(/\s+/g, ' '));
+      await saveOptions(page);
+      await pause(page, 600);
+      await backToList(page);
+      observe('row after group memory on', (await chatRow(page, SNOWFLAKE).innerText()).replace(/\s+/g, ' '));
+      await openOptions(page, SNOWFLAKE);
+      observe('group memory still on after reopening', await memory.getByLabel(chats.groupMemoryEnable).isChecked());
+      await memory.getByLabel(chats.groupMemoryEnable).uncheck();
+      await saveOptions(page);
+      await pause(page, 600);
+      await backToList(page);
+      observe('row after group memory off', (await chatRow(page, SNOWFLAKE).innerText()).replace(/\s+/g, ' '));
       await still(page, 'chat-settings', '2-group-memory-off');
-      // The edit dialog: a Discord channel has no Topic field and its id is fixed.
-      await row.getByRole('button', { name: text.common.edit, exact: true }).click();
-      await expect(dialog).toBeVisible();
-      observe('topic field offered', await page.getByLabel(chats.topicIdsLabel).count());
-      observe('id read only', await page.getByLabel(chats.discordChatIdLabel).getAttribute('readonly'));
+
+      // The basic section: a Discord channel has no Topic field and its id is fixed.
+      await openOptions(page, SNOWFLAKE);
+      const basic = page.locator('[data-page-section="basic"]');
+      observe('topic field offered', await basic.getByLabel(chats.topicIdsLabel).count());
+      observe('id read only', await basic.getByLabel(chats.discordChatIdLabel).getAttribute('readonly'));
       await pause(page, 500);
-      await still(page, 'chat-settings', '3-edit-dialog');
-      await dialog.locator('select').nth(0).selectOption({ index: 2 });
+      await still(page, 'chat-settings', '3-basic-section');
+      await basic.locator('select').nth(1).selectOption({ index: 2 });
       await pause(page, 500);
       await still(page, 'chat-settings', '4-model-picked');
-      await page.getByRole('button', { name: chats.saveChat, exact: true }).click();
-      await expect(dialog).toBeHidden();
-      await pause(page, 800);
-      observe('row after a model override', (await row.innerText()).replace(/\s+/g, ' '));
+      await saveOptions(page);
+      await pause(page, 600);
+      await backToList(page);
+      observe('row after a model override', (await chatRow(page, SNOWFLAKE).innerText()).replace(/\s+/g, ' '));
       // The expanded row lists every setting; none of them is a Topic list, proactive reply or entry gate.
-      await row
+      const row2 = chatRow(page, SNOWFLAKE);
+      await row2
         .getByRole('button', { name: text.layout.business.toggleRowDetails })
-        .or(row.getByRole('button', { name: chats.showSettings }))
+        .or(row2.getByRole('button', { name: chats.showSettings }))
         .click();
       await pause(page, 700);
       await still(page, 'chat-settings', '5-expanded');
       // Back to the global model.
-      await row.getByRole('button', { name: text.common.edit, exact: true }).click();
-      await dialog.locator('select').nth(0).selectOption('inherit');
-      await page.getByRole('button', { name: chats.saveChat, exact: true }).click();
-      await expect(dialog).toBeHidden();
-      await pause(page, 800);
+      await openOptions(page, SNOWFLAKE);
+      await page.locator('[data-page-section="basic"]').locator('select').nth(1).selectOption('inherit');
+      await saveOptions(page);
+      await pause(page, 600);
       // An explicit MCP binding: refused with no server picked, saved with one, and still there on reopening.
-      await openMenu(chats.editMcp);
-      await dialog.getByRole('radio', { name: chats.mcpExplicit }).check();
+      const mcp = page.locator('[data-page-section="mcp"]');
+      await mcp.getByRole('radio', { name: chats.mcpExplicit }).check();
       await pause(page, 500);
-      await page.getByRole('button', { name: text.common.save, exact: true }).click();
-      await pause(page, 500);
-      observe('explicit binding with no server picked', await dialog.getByRole('alert').allInnerTexts());
+      // The bar disables Save while the binding is invalid; the section names the field.
+      observe('explicit binding with no server picked', await mcp.getByRole('alert').allInnerTexts());
+      observe(
+        'save disabled with no server picked',
+        await page.getByRole('button', { name: text.pages.chats.options.save, exact: true }).isDisabled(),
+      );
+      await mcp.scrollIntoViewIfNeeded();
       await still(page, 'chat-settings', '6-mcp-nothing-picked');
-      await dialog.getByRole('switch').last().click();
-      await page.getByRole('button', { name: text.common.save, exact: true }).click();
-      await expect(dialog).toBeHidden();
-      await pause(page, 800);
-      await openMenu(chats.editMcp);
+      await mcp.getByRole('switch').last().click();
+      await saveOptions(page);
+      await pause(page, 600);
+      await backToList(page);
+      await openOptions(page, SNOWFLAKE);
       observe(
         'explicit binding still chosen after reopening',
-        await dialog.getByRole('radio', { name: chats.mcpExplicit }).isChecked(),
+        await page.locator('[data-page-section="mcp"]').getByRole('radio', { name: chats.mcpExplicit }).isChecked(),
       );
+      await page.locator('[data-page-section="mcp"]').scrollIntoViewIfNeeded();
       await pause(page, 500);
       await still(page, 'chat-settings', '7-mcp-reopened');
-      await dialog.getByRole('radio', { name: chats.mcpInherit }).check();
-      await page.getByRole('button', { name: text.common.save, exact: true }).click();
-      await expect(dialog).toBeHidden();
+      await page.locator('[data-page-section="mcp"]').getByRole('radio', { name: chats.mcpInherit }).check();
+      await saveOptions(page);
       await pause(page, 600);
     } finally {
       observe('cleanup', await dropChannel(page, SNOWFLAKE));

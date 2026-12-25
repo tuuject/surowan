@@ -108,7 +108,8 @@ async function capture(phase, frontend, backend, output, languages) {
       });
       const languageControl = page.locator('#chat-language');
       if (phase === 'before') {
-        await expect(languageControl).toHaveCount(0);
+        // The older build keeps the language field inside the edit dialog.
+        await expect(page.getByRole('dialog').locator('#chat-language')).toBeVisible();
       } else {
         await expect(languageControl).toBeVisible();
       }

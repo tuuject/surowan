@@ -5,13 +5,16 @@ import {
   buttonGeometry,
   chatsRow,
   chipTexts,
+  closeDialog,
   editableChips,
   expect,
   mark,
   openParticipation,
   pause,
   readonlyTags,
+  saveOptionsPage,
   settled,
+  showSection,
   still,
   TG_GROUP,
   TG_PRIVATE,
@@ -54,6 +57,7 @@ export const flows = {
     mark('open dialog chips', await chipTexts(dialog));
     const add = dialog.getByRole('button', { name: chats.keywordsAdd, exact: true });
     mark('add button geometry in desktop dialog', await buttonGeometry(add));
+    await showSection(dialog);
     await still(page, flow, '1-open');
 
     const input = dialog.getByPlaceholder(chats.keywordsPlaceholder);
@@ -98,6 +102,7 @@ export const flows = {
       before: beforeInvalid,
       after: await editableChips(dialog).count(),
     });
+    await showSection(dialog);
     await still(page, flow, '2-added');
 
     await editableChips(dialog).filter({ hasText: '发布' }).getByRole('button').click();
@@ -108,45 +113,44 @@ export const flows = {
       chips: await chipTexts(dialog),
       draft: await input.inputValue(),
     });
+    await showSection(dialog);
     await still(page, flow, '3-chip-removed');
 
     takeWrites();
     const saveRequestPromise = page.waitForRequest(
-      (request) =>
-        request.method() === 'PUT' && new URL(request.url()).pathname === '/api/chats/-100555000111/participation',
+      (request) => request.method() === 'PATCH' && new URL(request.url()).pathname === '/api/chats/-100555000111',
     );
-    await dialog.getByRole('button', { name: text.common.save, exact: true }).click();
+    await saveOptionsPage(page);
     const saveRequest = await saveRequestPromise;
     const saveBody = saveRequest.postDataJSON();
     mark('keyword-only save request body', saveBody);
-    assert.deepStrictEqual(Object.keys(saveBody), ['trigger_keywords']);
-    assert.deepStrictEqual(saveBody.trigger_keywords, ['版本', 'Wan', '待存']);
-    await expect(dialog).toBeHidden();
+    assert.deepStrictEqual(Object.keys(saveBody), ['participation']);
+    assert.deepStrictEqual(saveBody.participation.trigger_keywords, ['版本', 'Wan', '待存']);
     await pause(page, 650);
     mark('writes on save', takeWrites());
     mark('toasts after save', await toasts(page));
     mark('api after save', await apiState(page));
     mark('visible restart wording on page', await page.getByText(/需要重启|重启后生效/).count());
+    await showSection(dialog);
     await still(page, flow, '4-saved');
 
     const dialog2 = await openParticipation(page, '/chats', TG_GROUP);
     mark('reopened chips', await chipTexts(dialog2));
     mark('reopened inherited global tags', await readonlyTags(dialog2).allInnerTexts());
+    await showSection(dialog2);
     await still(page, flow, '5-reopened');
-    // Saving an untouched dialog closes it without sending a request.
+    // Saving an untouched page sends no request: the bar is disabled.
     takeWrites();
-    await dialog2.getByRole('button', { name: text.common.save, exact: true }).click();
-    await expect(dialog2).toBeHidden();
+    await saveOptionsPage(page, { changed: false });
     await pause(page, 400);
     const unchangedWrites = takeWrites();
     mark('writes on unchanged save', unchangedWrites);
     assert.deepStrictEqual(unchangedWrites, []);
-    mark('unchanged save dialog hidden', await dialog2.isHidden());
-    assert.strictEqual(await dialog2.isHidden(), true);
     const unchangedApi = await apiState(page);
     mark('api after unchanged save', unchangedApi);
     assert.deepStrictEqual(unchangedApi.telegramGroup.saved.trigger_keywords, ['版本', 'Wan', '待存']);
 
+    await closeDialog(page);
     const groupRow = chatsRow(page, TG_GROUP);
     const toggle = groupRow
       .getByRole('button', { name: text.layout.business.toggleRowDetails })
@@ -178,6 +182,7 @@ export const flows = {
     });
     mark('initial api', await apiState(page));
     mark('initial chips', await chipTexts(dialog));
+    await showSection(dialog);
     await still(page, flow, '1-with-keywords');
 
     // Edit the chip list and leave a pending draft before switching to /ask only:
@@ -192,6 +197,7 @@ export const flows = {
       chips: await chipTexts(dialog),
       draft: await input.inputValue(),
     });
+    await showSection(dialog);
     await still(page, flow, '2-edited-before-ask');
 
     await dialog.getByRole('radio', { name: chats.modeAskOnly }).check();
@@ -205,15 +211,16 @@ export const flows = {
         ? await dialog.getByText(chats.keywordsInactive).innerText()
         : null,
     );
+    await showSection(dialog);
     await still(page, flow, '3-ask-only-hidden');
 
     takeWrites();
-    await dialog.getByRole('button', { name: text.common.save, exact: true }).click();
-    await expect(dialog).toBeHidden();
+    await saveOptionsPage(page);
     await pause(page, 650);
     mark('writes on ask-only save', takeWrites());
     mark('toasts after ask-only save', await toasts(page));
     mark('api after ask-only save', await apiState(page));
+    await showSection(dialog);
     await still(page, flow, '4-saved');
 
     const dialog2 = await openParticipation(page, '/chats', TG_GROUP);
@@ -226,6 +233,7 @@ export const flows = {
         .catch(() => false),
     );
     mark('reopened ask-only editor input count', await dialog2.getByPlaceholder(chats.keywordsPlaceholder).count());
+    await showSection(dialog2);
     await still(page, flow, '5-reopened');
 
     await dialog2.getByRole('radio', { name: chats.modeUnrestricted }).check();
@@ -243,15 +251,16 @@ export const flows = {
         .isVisible()
         .catch(() => false),
     });
+    await showSection(dialog2);
     await still(page, flow, '6-cleared');
 
     takeWrites();
-    await dialog2.getByRole('button', { name: text.common.save, exact: true }).click();
-    await expect(dialog2).toBeHidden();
+    await saveOptionsPage(page);
     await pause(page, 600);
     mark('writes on final clear', takeWrites());
     mark('toasts after final clear', await toasts(page));
     mark('api after final clear', await apiState(page));
+    await showSection(dialog2);
     await still(page, flow, '7-final');
   },
 };

@@ -136,9 +136,8 @@ test('chats/mcp-binding', async ({ page, docLocale }) => {
   };
   expect(file.telegram?.chats?.find((chat) => String(chat.id) === group)?.mcp).toEqual(expected);
 
-  // The section reopens on the Chats view; wait for the list so it cannot
-  // mount a stale pre-save snapshot while the page's own refetch is in flight.
-  await expect(row).toBeVisible();
+  // The section reopens on the Chats view; `openSection` waits for the list row
+  // so it cannot mount a stale pre-save snapshot while the page's refetch is in flight.
   await openSection();
   section = page.locator('[data-page-section="mcp"]');
   await expect(section.getByRole('switch', { name: labels.chats.mcp.bind(STDIO), exact: true })).toBeChecked();

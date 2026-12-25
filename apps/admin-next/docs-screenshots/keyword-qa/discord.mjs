@@ -14,7 +14,9 @@ import {
   patchResponse,
   pause,
   readonlyTags,
+  saveOptionsPage,
   settled,
+  showSection,
   still,
   takeWrites,
   text,
@@ -109,10 +111,10 @@ export const flows = {
     };
     mark('discord releases unrestricted hint', releasesHint);
     assert.deepStrictEqual(releasesHint, { globalGate: true, allDay: false });
+    await showSection(releasesDialog);
     await still(page, flow, '4-releases-initial');
     takeWrites();
-    await releasesDialog.getByRole('button', { name: text.common.save, exact: true }).click();
-    await expect(releasesDialog).toBeHidden();
+    await saveOptionsPage(page, { changed: false });
     await pause(page, 600);
     const releasesWrites = takeWrites();
     mark('writes on releases unrestricted save', releasesWrites);
@@ -132,8 +134,9 @@ export const flows = {
     };
     mark('discord releases reopened hint', releasesReopenedHint);
     assert.deepStrictEqual(releasesReopenedHint, { globalGate: true, allDay: false });
+    await showSection(releasesReopened);
     await still(page, flow, '5-releases-reopened');
-    await closeDialog(page, releasesReopened);
+    await closeDialog(page);
 
     const dialog = await openParticipation(page, '/chats?host=discord', DISCORD_GENERAL);
     mark('channel initial at-only checked', await dialog.getByRole('radio', { name: chats.modeAtOnly }).isChecked());
@@ -145,6 +148,7 @@ export const flows = {
         : null,
     );
     mark('channel at-only keyword section tag count', await readonlyTags(dialog).allInnerTexts());
+    await showSection(dialog);
     await still(page, flow, '6-at-only-initial');
 
     await dialog.getByRole('radio', { name: chats.modeUnrestricted }).check();
@@ -167,14 +171,15 @@ export const flows = {
     await editableChips(dialog).filter({ hasText: '报告' }).getByRole('button').click();
     await pause(page, 250);
     mark('channel chips before save', await chipTexts(dialog));
+    await showSection(dialog);
     await still(page, flow, '7-channel-edited');
     takeWrites();
-    await dialog.getByRole('button', { name: text.common.save, exact: true }).click();
-    await expect(dialog).toBeHidden();
+    await saveOptionsPage(page);
     await pause(page, 600);
     mark('channel writes on save', takeWrites());
     mark('channel toasts', await toasts(page));
     mark('api after channel save', await apiState(page));
+    await showSection(dialog);
     await still(page, flow, '8-channel-saved');
 
     const dialog2 = await openParticipation(page, '/chats?host=discord', DISCORD_GENERAL);
@@ -191,6 +196,7 @@ export const flows = {
     mark('reopened channel editor input count', await dialog2.getByPlaceholder(chats.keywordsPlaceholder).count());
     mark('reopened channel chips', await chipTexts(dialog2));
     assert.deepStrictEqual(await chipTexts(dialog2), ['版本']);
+    await showSection(dialog2);
     await still(page, flow, '9-channel-reopened');
 
     await dialog2.getByRole('radio', { name: chats.modeAtOnly }).check();
@@ -203,10 +209,10 @@ export const flows = {
         : null,
     );
     mark('at-only after switch readonly inherited tags', await readonlyTags(dialog2).allInnerTexts());
+    await showSection(dialog2);
     await still(page, flow, '10-at-only-hidden');
     takeWrites();
-    await dialog2.getByRole('button', { name: text.common.save, exact: true }).click();
-    await expect(dialog2).toBeHidden();
+    await saveOptionsPage(page);
     await pause(page, 600);
     mark('writes on at-only save', takeWrites());
     mark('toasts on at-only save', await toasts(page));
@@ -215,6 +221,7 @@ export const flows = {
     const dialog3 = await openParticipation(page, '/chats?host=discord', DISCORD_GENERAL);
     mark('reopened at-only checked', await dialog3.getByRole('radio', { name: chats.modeAtOnly }).isChecked());
     mark('reopened at-only editor input count', await dialog3.getByPlaceholder(chats.keywordsPlaceholder).count());
+    await showSection(dialog3);
     await still(page, flow, '11-at-only-reopened');
     await dialog3.getByRole('radio', { name: chats.modeUnrestricted }).check();
     await pause(page, 350);
@@ -224,17 +231,16 @@ export const flows = {
       await pause(page, 140);
     }
     await pause(page, 200);
-    await dialog3.getByRole('button', { name: text.common.save, exact: true }).click();
-    await expect(dialog3).toBeHidden();
+    await saveOptionsPage(page);
     await pause(page, 550);
     mark('api after clearing channel keywords', await apiState(page));
 
     const dialog4 = await openParticipation(page, '/chats?host=discord', DISCORD_GENERAL);
     await dialog4.getByRole('radio', { name: chats.modeAtOnly }).check();
-    await dialog4.getByRole('button', { name: text.common.save, exact: true }).click();
-    await expect(dialog4).toBeHidden();
+    await saveOptionsPage(page);
     await pause(page, 550);
     mark('api after restoring seeded at-only mode', await apiState(page));
+    await showSection(dialog4);
     await still(page, flow, '12-channel-restored');
 
     await page.goto('/discord');

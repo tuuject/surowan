@@ -95,13 +95,11 @@ test('knowledge/thirty-hour-clock', async ({ page, docLocale }) => {
   await page.locator('button[type="submit"]').click();
   await expect(page.locator('#chat-options-status')).toContainText(labels.chats.optionsUnchanged);
 
-  // Read the stored Chat back, then wait for the row to render it: the dialog
-  // reopens on the row's query, so mounting it earlier can show the old value.
+  // Read the stored Chat back; `openSection` waits for the list row so the page
+  // cannot mount a stale pre-save snapshot while its own refetch is in flight.
   const view = await apiJson<ChatsView>(page, await adminUrl('/api/chats'));
   const saved = view.items.find((item) => item.id === group)?.saved?.group_memory;
   expect(saved).toMatchObject({ enabled: true, thirty_hour_clock: 'non_overlapping' });
-  await page.goto(await adminUrl('/chats'));
-  await expect(row).toContainText(labels.chats.groupMemory.thirtyHourSummary);
 
   await openSection();
   section = page.locator('[data-page-section="groupMemory"]');

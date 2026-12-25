@@ -55,28 +55,17 @@ export interface DocsLabels {
   };
   readonly chats: {
     readonly title: string;
-    readonly chatColumn: string;
     readonly active: string;
-    readonly private: string;
     readonly moreActions: string;
     readonly topicIds: string;
     readonly saveChat: string;
-    readonly editActiveHours: string;
-    readonly editProactiveReply: string;
-    readonly editEntryGate: string;
-    readonly editMcp: string;
-    readonly editGroupMemory: string;
     readonly optionsTitle: string;
-    readonly optionsSave: string;
     readonly optionsUnchanged: string;
-    readonly dialogSave: string;
     readonly activeHours: {
-      readonly title: string;
       readonly askOnly: string;
       readonly unrestricted: string;
     };
     readonly proactive: {
-      readonly title: string;
       readonly custom: string;
       readonly base: string;
       readonly increment: string;
@@ -84,7 +73,6 @@ export interface DocsLabels {
       readonly summary: (base: number, increment: number, pity: number) => string;
     };
     readonly entryGate: {
-      readonly title: string;
       readonly setEnabled: string;
       readonly setMode: string;
       readonly setThreshold: string;
@@ -96,13 +84,11 @@ export interface DocsLabels {
       readonly enforceSummary: string;
     };
     readonly mcp: {
-      readonly title: string;
       readonly explicit: string;
       readonly bind: (alias: string) => string;
       readonly selectedTools: string;
     };
     readonly groupMemory: {
-      readonly title: string;
       readonly enable: string;
       readonly thirtyHour: string;
       readonly thirtyHourExclusive: string;

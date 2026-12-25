@@ -29,6 +29,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, expect } from '@playwright/test';
+import { SceneSkipped } from './ui-capture-skip.mjs';
 import { RECORD_FLOWS, SCENES } from './ui-capture-scenes.mjs';
 
 const DEFAULT_OUTPUT = join(tmpdir(), 'surowan-ui-capture');
@@ -174,9 +175,25 @@ async function capture(phase, origin, output) {
           if (scene.id === 'oauth-authorize-login') {
             await context.clearCookies();
           }
-          await scene.run(page, ctx);
+          try {
+            await scene.run(page, ctx);
+          } catch (error) {
+            // A scene that does not apply to this revision writes no file; it is not a failure.
+            if (error instanceof SceneSkipped) {
+              console.log(`skipped ${scene.id}: ${error.message}`);
+              await context.close();
+              continue;
+            }
+            throw error;
+          }
           await page.evaluate(async () => {
             await document.fonts.ready;
+          });
+          // A full-page capture renders sticky chrome at the current scroll offset, so a
+          // scene that scrolled to a section would paint the sidebar and the save bar
+          // mid-page. Return to the top first; they then sit where they are laid out.
+          await page.evaluate(() => {
+            window.scrollTo(0, 0);
           });
           const path = join(root, `${scene.id}.${viewport.id}.${colorScheme}.png`);
           await page.screenshot({ path, animations: 'disabled', caret: 'hide', fullPage: true });
