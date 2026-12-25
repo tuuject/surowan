@@ -25,7 +25,7 @@
     "README.md"
   ],
   "scripts": {
-    "prebuild": "pnpm --dir ../.. --filter @surowan/image-service run build && pnpm --dir ../.. --filter @surowan/admin-surface run build && pnpm --dir ../.. run admin:build && pnpm --dir ../.. run manual:prepare",
+    "prebuild": "pnpm --dir ../.. run admin:build && pnpm --dir ../.. run manual:prepare",
     "build": "rolldown -c && node scripts/copy-assets.ts && node scripts/write-version.ts",
     "prepack": "pnpm run build"
   },
