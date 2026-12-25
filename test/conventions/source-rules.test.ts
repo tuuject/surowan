@@ -18,7 +18,8 @@ describe('database access', () => {
   const RAW_HANDLE_ALLOWED: Readonly<Record<string, string>> = {
     'src/adapters/local-monolith/database.ts': 'opens the connection, sets pragmas and runs migrations',
     'src/doctor/index.ts': 'doctor probes the real database file',
-    'src/image/service.ts': 'the image core builds its own Drizzle instance over the shared connection',
+    'src/plugins/image/service.ts': 'the image core builds its own Drizzle instance over the shared connection',
+    'src/plugins/services.ts': 'lends the connection to a bundled plugin that sets coreData, and to no other',
   };
 
   test('the raw database handle stays in the connection layer and doctor', () => {

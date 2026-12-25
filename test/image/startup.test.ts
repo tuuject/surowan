@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { serve } from '../../src/adapters/local-monolith/runtime/index.ts';
-import * as imageService from '../../src/image/service.ts';
+import * as imageService from '../../src/plugins/image/service.ts';
 import { testConfigJsonc, writeTestConfig, writeTestKeychain } from '../helpers.ts';
 import { withPortRetry } from '../support/port.ts';
 

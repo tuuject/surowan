@@ -13,7 +13,6 @@ const LAYERS: ReadonlyArray<readonly string[]> = [
   ['adapters'],
   ['cli-options'],
   ['ingress'],
-  ['image'],
   ['orchestration'],
   ['plugins'],
   ['capabilities'],

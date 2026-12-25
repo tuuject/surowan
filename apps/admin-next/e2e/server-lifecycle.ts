@@ -40,7 +40,7 @@ export async function shutdown(): Promise<void> {
   } catch {}
   try {
     // The image worker drains before the store it borrows closes.
-    await state.imageService?.stop();
+    await state.plugins?.services.stop(40_000);
   } catch {}
   try {
     state.store?.close();

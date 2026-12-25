@@ -1,10 +1,12 @@
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
 import { imageSchema } from '@surowan/image-service';
 import { expect, test, vi } from 'vitest';
-import { createImageBridge } from '../../src/image/bridge/index.ts';
-import { createImageService } from '../../src/image/service.ts';
+import { createImageBridge } from '../../src/plugins/image/bridge/index.ts';
 import { SearchImageAssetsInputSchema } from '../../src/plugins/image/image.ts';
+import { createImageService } from '../../src/plugins/image/service.ts';
+import { pluginTasks } from '../../src/plugins/services.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
+import { noToolImages } from '../fixtures/image-plugin.ts';
 import { definition, fixture, sceneRegistry } from './fixtures.ts';
 
 test('replay does not load the prompt library when its registry omits prompt search', async () => {
@@ -63,15 +65,9 @@ test('scene replay searches the snapshotted prompt library and returns the same 
   const service = createImageService(f.store, f.loaded.config, { providerFetch });
   bridge = createImageBridge({
     service,
-    store: f.store,
-    tasks: new LongTaskService(f.store.orm, () => undefined),
-    prepareInputImage: async () => {
-      throw new Error('unexpected media preparation');
-    },
-    prepareToolImage: async () => {
-      throw new Error('unexpected tool image preparation');
-    },
-    authorizeToolImages: () => true,
+    orm: f.store.orm,
+    tasks: pluginTasks(new LongTaskService(f.store.orm), 'image'),
+    toolImages: noToolImages,
   });
   try {
     const prompts = service.core.prompts;

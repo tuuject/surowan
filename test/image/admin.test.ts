@@ -10,14 +10,17 @@ import { readConfigRevision, writeConfigEdits } from '../../src/adapters/local-m
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { createImageBridge } from '../../src/image/bridge/index.ts';
-import { createImageService } from '../../src/image/service.ts';
-import { createImageAdminHandler, type ImageAdminResponse } from '../../src/ingress/admin/image.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
+import { prepareImageConfig } from '../../src/plugins/image/background.ts';
+import { createImageBridge } from '../../src/plugins/image/bridge/index.ts';
+import { createImageAdminHandler, type ImageAdminResponse } from '../../src/plugins/image/panel/handler.ts';
+import { createImageService } from '../../src/plugins/image/service.ts';
+import { pluginTasks } from '../../src/plugins/services.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { chats, conversations } from '../../src/store/schema/index.ts';
+import { noToolImages } from '../fixtures/image-plugin.ts';
 import { testConfigJsonc, testConfigStore, writeTestConfig, writeTestKeychain } from '../helpers.ts';
 
 // ---------------------------------------------------------------------------
@@ -98,11 +101,9 @@ async function fixture(): Promise<{
   const tasks = new LongTaskService(store.orm, () => undefined);
   const bridge = createImageBridge({
     service,
-    store,
-    tasks,
-    prepareInputImage: async () => ({ base64: '', mime: 'image/png' }),
-    prepareToolImage: async () => ({ base64: '', mime: 'image/png' }),
-    authorizeToolImages: () => true,
+    orm: store.orm,
+    tasks: pluginTasks(tasks, 'image'),
+    toolImages: noToolImages,
   });
   cleanup.push(() => bridge.stop());
   const storeForConfig = await testConfigStore(loaded);
@@ -111,9 +112,8 @@ async function fixture(): Promise<{
     store: storeForConfig,
     modelSwitcher: new AgentModelSwitcher(storeForConfig),
     secrets: new SecretStore(keychainPath(configPath)),
-    imageConfig: {
-      prepare: (candidate) => service.prepareConfig(candidate, new SecretStore(keychainPath(configPath))),
-      publish: (snapshot) => service.publishConfig(snapshot as Parameters<typeof service.publishConfig>[0]),
+    pluginConfig: {
+      prepareConfig: (candidate) => prepareImageConfig(service, candidate, new SecretStore(keychainPath(configPath))),
     },
     validateAgentModel: () => undefined,
     onPublished: () => undefined,

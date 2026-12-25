@@ -16,10 +16,11 @@ async function workerRuntime() {
   const f = await fixture(undefined, plugins);
   const start = () =>
     plugins.services.start({
-      orm: f.store.orm,
+      store: f.store,
       configStore: f.configStore,
       secrets: new SecretStore(),
       tasks: f.tasks,
+      isHostReady: () => true,
       log: () => undefined,
     });
   return { ...f, plugin, probe, plugins, start };

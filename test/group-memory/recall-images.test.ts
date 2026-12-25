@@ -2,9 +2,10 @@ import { expect, test } from 'vitest';
 import { createGroupMemoryReadTools } from '../../src/context/group-memory/tools/index.ts';
 import { ContextRefStore } from '../../src/context/refs.ts';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
-import type { GenerationInputImage } from '../../src/platform/image-input.ts';
+import type { ImageToolBridge } from '../../src/plugins/image/bridge/index.ts';
+import type { GenerationInputImage } from '../../src/plugins/image/bridge/shared.ts';
 import { createImageGenerateTool } from '../../src/plugins/image/image.ts';
-import type { ImagePluginBridge } from '../../src/plugins/plugin.ts';
+import { fakeToolBridge } from '../fixtures/image-plugin.ts';
 import { invocationCapabilities } from '../helpers.ts';
 import { fakeScope } from '../image/agent-fixtures.ts';
 import { auditRows, runTool, seedInvocation, toolNamed } from '../memo/fixtures.ts';
@@ -19,20 +20,13 @@ import { groupMemoryFixture, groupMemoryReadEnvironment, seedMessage, seedMessag
 
 const HOUR = 3_600_000;
 
-function recordingBridge(submitted: GenerationInputImage[][]): ImagePluginBridge {
-  return {
-    enabled: () => true,
-    enabledFor: () => true,
+function recordingBridge(submitted: GenerationInputImage[][]): ImageToolBridge {
+  return fakeToolBridge({
     submit: async (params) => {
       submitted.push([...params.inputImages]);
       return { generationId: 'gen_recall', replayed: false, modelId: 'model', outputCount: 1 };
     },
-    modelList: () => [],
-    agentAssets: () => ({ items: [], total: 0, limit: 4, offset: 0 }),
-    agentAsset: () => null,
-    agentPromptAssets: () => ({ items: [], total: 0, limit: 4, offset: 0 }),
-    isAgentPromptVisible: () => false,
-  };
+  });
 }
 
 function refsIn(text: string): string[] {
@@ -132,13 +126,16 @@ test('a 31-hour-old picture recalled without its Context message resolves into i
     if (recentRef === undefined) {
       throw new Error('recall returned no image ref');
     }
-    const imageTool = createImageGenerateTool(fakeScope(recordingBridge(submitted), capabilities.resolveMedia));
+    const imageTool = createImageGenerateTool(
+      fakeScope({ resolveMedia: capabilities.resolveMedia }),
+      recordingBridge(submitted),
+    );
     await imageTool.execute?.(
       'call-generate',
       { prompt: 'revise the reference picture', input_image_refs: [recentRef] },
       new AbortController().signal,
     );
-    expect(submitted).toEqual([[{ kind: 'media', mediaId: recentMedia }]]);
+    expect(submitted).toEqual([[{ kind: 'media', mediaId: recentMedia, read: expect.any(Function) }]]);
 
     expect(auditRows(f.store, invocationId)).toEqual([
       { toolCallId: 'call-recall', toolName: 'read_group_messages', state: 'success', errorCode: null },

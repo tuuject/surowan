@@ -21,7 +21,7 @@ import { type AgentModelSwitcher, ModelSwitchError } from '../../../platform/mod
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import { ConfigWriteError, readConfigRevision, writeConfigEdits } from './file.ts';
-import type { DiscordConfigGateway, ImageConfigGateway, TelegramConfigGateway } from './gateways.ts';
+import type { DiscordConfigGateway, PluginConfigGateway, TelegramConfigGateway } from './gateways.ts';
 import { assertConfigPermissions, type LoadedConfig, loadConfig } from './index.ts';
 import { applyFile, type ConfigReloadState, messageOf } from './reload-apply.ts';
 import {
@@ -47,8 +47,8 @@ export interface ConfigReloaderOptions {
   readonly validateAgentModel: (config: RawConfig, model: Model<Api>) => void;
   /** Called after every successful publish; awaited so cutovers finish before apply returns. */
   readonly onPublished: (info: { readonly rotatedMcpAliases: readonly string[] }) => void | Promise<void>;
-  /** Optional image configuration gateway; present when the image service runs. */
-  readonly imageConfig?: ImageConfigGateway;
+  /** The running plugin services; absent in a process without them. */
+  readonly pluginConfig?: PluginConfigGateway;
   /** Optional Telegram token gateway; present when this process serves Telegram. */
   readonly telegramConfig?: TelegramConfigGateway;
   /** Optional Discord token gateway; present when this process serves Discord. */
@@ -80,7 +80,7 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
   readonly #secrets: SecretStore;
   readonly #validateAgentModel: (config: RawConfig, model: Model<Api>) => void;
   readonly #onPublished: (info: { readonly rotatedMcpAliases: readonly string[] }) => void | Promise<void>;
-  readonly #imageConfig: ImageConfigGateway | undefined;
+  readonly #pluginConfig: PluginConfigGateway | undefined;
   readonly #telegramConfig: TelegramConfigGateway | undefined;
   readonly #discordConfig: DiscordConfigGateway | undefined;
   /** Mutable reload state, shared by reference with `reload-apply.ts`. */
@@ -95,7 +95,7 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
     this.#secrets = options.secrets;
     this.#validateAgentModel = options.validateAgentModel;
     this.#onPublished = options.onPublished;
-    this.#imageConfig = options.imageConfig;
+    this.#pluginConfig = options.pluginConfig;
     this.#telegramConfig = options.telegramConfig;
     this.#discordConfig = options.discordConfig;
     this.#state = {
@@ -103,7 +103,7 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
       fileHash: options.loaded.hash,
       restartRequired: [],
       lastError: null,
-      imageSnapshotId: null,
+      pluginConfigVersion: null,
       telegramTokenId: null,
       discordTokenId: null,
       reconnect: new Set(),
@@ -373,7 +373,7 @@ export class ConfigReloader implements BotCommandConfigWriter, ConfigController 
       store: this.#store,
       state: this.#state,
       secrets: this.#secrets,
-      imageConfig: this.#imageConfig,
+      pluginConfig: this.#pluginConfig,
       telegramConfig: this.#telegramConfig,
       discordConfig: this.#discordConfig,
       validateAgentModel: (config, model) => this.#validateAgentModel(config, model),

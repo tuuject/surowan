@@ -1,24 +1,23 @@
 /**
  * The image plugin on Discord: it contributes its capabilities to a Discord
- * conversation exactly when the process has an image bridge that is switched on
- * for it, and nothing otherwise. The plugin and its capabilities are the real
+ * conversation exactly when its service runs and is switched on for it, and
+ * nothing otherwise. The plugin and its capabilities are the real
  * ones, mounted the way the composition root mounts them; the bridge is the one
  * fake, standing for the image service behind it.
  */
 import { eq } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
-import type { ImagePluginBridge } from '../../src/plugins/plugin.ts';
+import type { ImageToolBridge } from '../../src/plugins/image/bridge/index.ts';
 import { toolCalls } from '../../src/store/schema/index.ts';
+import { fakeToolBridge } from '../fixtures/image-plugin.ts';
 import { closeConnectionFixtures, discordMessage, finish, MESSAGE_ID, sendCall } from './chain-fixtures.ts';
 import { callCapability, openPluginChain } from './plugin-fixtures.ts';
 
 afterEach(closeConnectionFixtures);
 
-/** The part of the bridge listing models needs; anything else a test reaches for is a failure. */
-const bridge = (enabled: boolean): ImagePluginBridge =>
-  ({ enabled: () => enabled, enabledFor: () => enabled, modelList: () => [] }) as unknown as ImagePluginBridge;
+const bridge = (enabled: boolean): ImageToolBridge => fakeToolBridge({ enabledFor: () => enabled });
 
-async function runListModels(image: ImagePluginBridge | undefined) {
+async function runListModels(image: ImageToolBridge | undefined) {
   const chain = await openPluginChain({}, image);
   const received = new Date();
   await chain.create(discordMessage({ id: MESSAGE_ID(1), content: 'draw something', timestamp: received }));

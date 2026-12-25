@@ -113,7 +113,7 @@ describe('playground image generation', () => {
     ).toBe('running');
 
     // The room's generation settles into a receipt while the slot is taken.
-    await submitGeneration(f, null, 'call-busy');
+    await submitGeneration(f, otherRelease.invocationId, 'call-busy');
     await settledGeneration(f);
     await settledTask(f);
     const [receiptInvocationId] = f.scheduler.processTasksDue();

@@ -23,13 +23,12 @@ test('Admin delete waits for a run started during asynchronous configuration pre
   const preparing = Promise.withResolvers<void>();
   const prepared = Promise.withResolvers<void>();
   const f = await fixture(run.handler, {
-    imageConfig: {
-      prepare: async () => {
+    pluginConfig: {
+      prepareConfig: async () => {
         preparing.resolve();
         await prepared.promise;
-        return undefined;
+        return { version: 'prepared', publish: () => undefined };
       },
-      publish: () => undefined,
     },
   });
   const chat = seedChat(f.store, 123456789n);

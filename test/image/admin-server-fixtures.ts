@@ -6,14 +6,17 @@ import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { createImageBridge } from '../../src/image/bridge/index.ts';
-import { createImageService } from '../../src/image/service.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
 import { keychainPath } from '../../src/platform/keychain.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
+import { imageGenerationService, prepareImageConfig } from '../../src/plugins/image/background.ts';
+import { createImageBridge } from '../../src/plugins/image/bridge/index.ts';
+import { createImageService } from '../../src/plugins/image/service.ts';
+import { pluginTasks } from '../../src/plugins/services.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
+import { noToolImages, startImagePlugins } from '../fixtures/image-plugin.ts';
 import {
   type FixtureConfig,
   testConfigJsonc,
@@ -119,9 +122,8 @@ export async function fixture(
     store: storeForConfig,
     modelSwitcher: new AgentModelSwitcher(storeForConfig),
     secrets: new SecretStore(keychainPath(configPath)),
-    imageConfig: {
-      prepare: (candidate) => service.prepareConfig(candidate, new SecretStore(keychainPath(configPath))),
-      publish: (snapshot) => service.publishConfig(snapshot as Parameters<typeof service.publishConfig>[0]),
+    pluginConfig: {
+      prepareConfig: (candidate) => prepareImageConfig(service, candidate, new SecretStore(keychainPath(configPath))),
     },
     validateAgentModel: () => undefined,
     onPublished: () => undefined,
@@ -129,20 +131,21 @@ export async function fixture(
   const tasks = new LongTaskService(store.orm, () => undefined);
   const bridge = createImageBridge({
     service,
-    store,
-    tasks,
-    prepareInputImage: async () => ({ base64: '', mime: 'image/png' }),
-    prepareToolImage: async () => ({ base64: '', mime: 'image/png' }),
-    authorizeToolImages: () => true,
+    orm: store.orm,
+    tasks: pluginTasks(tasks, 'image'),
+    toolImages: noToolImages,
   });
   cleanup.push(() => bridge.stop());
+  const plugins = await startImagePlugins(
+    imageGenerationService({ service, bridge, secrets: new SecretStore(keychainPath(configPath)) }),
+    { store, configStore: storeForConfig, tasks },
+  );
   const server = new AdminServer({
     store,
     configStore: storeForConfig,
     configReloader: reloader,
     secrets: new SecretStore(keychainPath(configPath)),
-    imageService: service,
-    imageBridge: bridge,
+    pluginPanel: plugins.panel,
   });
   await createAdminAccount(store.orm, { username: 'ops', password: PASSWORD });
   const setup = await server.handle(

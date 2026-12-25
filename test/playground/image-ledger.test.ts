@@ -11,6 +11,7 @@ import {
   generationRows,
   playgroundImageFixture,
   releaseRoomInput,
+  roomSubmission,
   settledGeneration,
   submitGeneration,
   submitThroughRun,
@@ -33,20 +34,9 @@ describe('playground image generation', () => {
 
     // The same key with different content is a conflict, not a second bill.
     await expect(
-      f.bridge.submit({
-        conversationId: f.room.conversationId,
-        invocationId,
-        toolCallId: 'call-replay',
-        authoredPrompt: 'something else entirely',
-        modelId: undefined,
-        aspectRatio: undefined,
-        resolution: undefined,
-        outputSize: undefined,
-        outputCount: undefined,
-        inputImages: [],
-        libraryAssetIds: [],
-        extendedData: undefined,
-      }),
+      f.bridge.submit(
+        roomSubmission(f, invocationId, { toolCallId: 'call-replay', authoredPrompt: 'something else entirely' }),
+      ),
     ).rejects.toThrow(/Idempotency-Key/);
     expect(generationRows(f)).toHaveLength(1);
     expect(taskRows(f)).toHaveLength(1);

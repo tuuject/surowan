@@ -17,8 +17,6 @@ export async function startAdminServer(session: ServeContext, assembly: ServeAss
     downloaders,
     modelGate,
     systemResources,
-    imageService,
-    imageBridge,
     playgroundAssets,
     playgroundStore,
     playgroundIngress,
@@ -59,8 +57,6 @@ export async function startAdminServer(session: ServeContext, assembly: ServeAss
       mcpServerStates: () => mcpManager.serverStates(),
       mcpServerTools: () => mcpManager.serverToolListings(),
       requestRestart,
-      imageService,
-      imageBridge,
       playground: {
         store,
         rooms: playgroundStore,

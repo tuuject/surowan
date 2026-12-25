@@ -10,6 +10,13 @@ import { connectServeHosts, startCoreRuntime } from './serve-run.ts';
 import { runServeLoop, startAdminServer } from './serve-run-admin.ts';
 import { logEvent, RESTART_EXIT_CODE, type ServeContext, type ServeState, stopServeConnections } from './support.ts';
 
+/**
+ * How long shutdown waits for the plugin services together. The store closes
+ * right after, so this is longer than the 30 seconds image generation gives its
+ * aborted provider calls to be recorded.
+ */
+const PLUGIN_STOP_BUDGET_MS = 40_000;
+
 export interface ServeOptions {
   /** Ask a running instance on the same data directory to stop first. */
   readonly takeover?: boolean;
@@ -127,16 +134,11 @@ export async function serve(configPath: string, options: ServeOptions = {}): Pro
       await state.scheduler?.stop(30_000);
       // No invocation is left to call a plugin tool, and the store is still open
       // for whatever a service records on its way out.
-      await state.plugins?.services.stop(30_000);
+      await state.plugins?.services.stop(PLUGIN_STOP_BUDGET_MS);
       await state.sleeping?.stop();
       state.host?.activity.stopAll();
       state.roomHost?.activity.stopAll();
       state.discordHost?.activity.stopAll();
-      // The image worker borrows the SQLite connection; it must settle (marking
-      // late results interrupted if the shutdown budget expires) before the
-      // store closes underneath it.
-      state.imageBridge?.stop();
-      await state.imageService?.stop();
       await state.mcp?.stop();
       state.store?.close();
       await state.lock?.release();

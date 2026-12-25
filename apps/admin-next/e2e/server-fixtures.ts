@@ -136,7 +136,7 @@ export async function openFixtures(loaded: LoadedConfig, directory: string): Pro
     ...fauxRegistry(faux),
   });
   const runtimeSecrets = new SecretStore();
-  const runtimePlugins = loadPlugins(BUILTIN_PLUGINS, {});
+  const runtimePlugins = loadPlugins(BUILTIN_PLUGINS);
   const runtimeResources = await FileSystemResources.load(
     BUNDLED_SYSTEM_RESOURCES_DIR,
     runtimePlugins.skillDirectories,

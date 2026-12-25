@@ -1,6 +1,9 @@
 import { buildImageRequestBody, modelDefinitionSchema } from '@surowan/image-service';
 import { afterEach, expect, test, vi } from 'vitest';
-import { listOpenRouterImageEndpoints, listOpenRouterImageModels } from '../../src/platform/image-models.ts';
+import {
+  listOpenRouterImageEndpoints,
+  listOpenRouterImageModels,
+} from '../../src/plugins/image/panel/model-discovery.ts';
 
 const modelId = 'google/gemini-3.1-flash-image';
 const parameters = {

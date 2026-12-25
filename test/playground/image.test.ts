@@ -2,7 +2,7 @@
  * Room image generation: opt-in, receipts and virtual picture output.
  *
  * The acceptance chain runs through the real assembly the composition root
- * uses — `createImageService`, `createImageBridge`, `loadPlugins(BUILTIN_PLUGINS)`,
+ * uses — `createImageService`, `createImageBridge`, `imageGenerationService`,
  * `createHostTooling`, `createCoreRuntime`, `PlaygroundStore`, `PlaygroundIngress`,
  * `PlaygroundAssetStore` and the real system-skill tree. Only the image
  * provider's HTTP transport is a fake, and no Telegram transport exists at

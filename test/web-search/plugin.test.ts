@@ -60,8 +60,8 @@ test('the skill index and the capability follow availability together', () => {
   expect(on.map((entry) => entry.tool.name)).toContain('web_search');
   const offline = loaded.capabilities(store, config(false), context, deadline, tasks);
   expect(offline.map((entry) => entry.tool.name)).not.toContain('web_search');
-  expect(loaded.skillAvailable('web-search', config(true))).toBe(true);
-  expect(loaded.skillAvailable('web-search', config(false))).toBe(false);
+  expect(loaded.skillAvailable('web-search', config(true), 1n)).toBe(true);
+  expect(loaded.skillAvailable('web-search', config(false), 1n)).toBe(false);
 });
 
 test('the live steer sink reaches the capability that detects a changed engine list', async () => {

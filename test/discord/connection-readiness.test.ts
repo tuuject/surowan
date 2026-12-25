@@ -10,9 +10,9 @@
  */
 import { eq } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
-import { generationEligibilityForHosts } from '../../src/image/host-eligibility.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import type { HostKind } from '../../src/platform/im-host/identity.ts';
+import { generationEligibilityForHosts } from '../../src/plugins/image/conversations.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { PlaygroundStore } from '../../src/store/playground/index.ts';
 import { buckets, chats, conversations, invocations, longTasks, taskReceipts } from '../../src/store/schema/index.ts';
@@ -323,7 +323,11 @@ test('image work for the unready Discord host stays ineligible until it is ready
   const f = await openConnectionFixture({ token: 'absent' });
   seedDiscordChat(f);
   await f.manager.start(f.hooks);
-  const eligible = generationEligibilityForHosts(f.store, HOSTS, (host) => host !== 'discord' || f.readiness.isReady());
+  const eligible = generationEligibilityForHosts(
+    f.store.orm,
+    HOSTS,
+    (host) => host !== 'discord' || f.readiness.isReady(),
+  );
 
   expect(eligible({ id: 'g1', actorId: 'agent:900' })).toBe(false);
   expect(eligible({ id: 'g2', actorId: 'admin:root' })).toBe(true);

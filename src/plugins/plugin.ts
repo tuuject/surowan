@@ -1,10 +1,8 @@
 import { basename } from 'node:path';
-import type { AgentAssetSummary, AgentPromptSummary, Page, PublicModel } from '@surowan/image-service';
 import type { ExecutableCapability } from '../capabilities/execute-tool.ts';
 import type { ContextInjector } from '../context/injector.ts';
 import type { FileConfig, RawConfig } from '../platform/config/index.ts';
 import { HOST_KINDS, type HostKind } from '../platform/im-host/identity.ts';
-import type { GenerationInputImage } from '../platform/image-input.ts';
 import type { InvocationContext } from '../platform/invocation-context.ts';
 import type { SecretStore } from '../platform/secrets.ts';
 import type { ToolImageReference } from '../platform/tool-images.ts';
@@ -21,7 +19,7 @@ import {
   type ReadExtensions,
 } from './extension-points.ts';
 import { createPluginPanel, type PanelRoutes, type PluginPanel } from './panel.ts';
-import { collectSimulations, type ImageLibraries, type SimulatedTool, type SimulateTools } from './replay.ts';
+import { collectSimulations, type SimulatedTool, type SimulateTools } from './replay.ts';
 import type { StartPluginService } from './service.ts';
 import { PluginServices } from './services.ts';
 
@@ -41,55 +39,6 @@ const PLUGIN_ID_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
  * taking it would get its own task data rendered as an operator instruction.
  */
 const RESERVED_PLUGIN_IDS: ReadonlySet<string> = new Set([RECURRING_ALARM_PLUGIN_ID]);
-
-/**
- * The image-generation bridge a plugin sees. `undefined` when the host has no
- * image service wired (the plugin then contributes nothing).
- */
-export interface ImagePluginBridge {
-  /** The global image configuration is usable. */
-  enabled(): boolean;
-  /**
-   * The conversation may submit new generations. A Telegram chat follows the
-   * global switch; a Playground room is opt-in per room, so the same process
-   * can serve both. Turning the switch off only blocks new submissions.
-   */
-  enabledFor(conversationId: bigint): boolean;
-  submit(
-    params: {
-      conversationId: bigint;
-      invocationId: bigint | null;
-      toolCallId: string;
-      authoredPrompt: string;
-      modelId: string | undefined;
-      aspectRatio: string | undefined;
-      resolution: string | undefined;
-      outputSize: string | undefined;
-      outputCount: number | undefined;
-      inputImages: readonly GenerationInputImage[];
-      /** Library asset ids from `search_image_assets`; re-checked on every use. */
-      libraryAssetIds: readonly string[];
-      extendedData: Record<string, unknown> | undefined;
-    },
-    signal?: AbortSignal,
-  ): Promise<{
-    generationId: string;
-    replayed: boolean;
-    modelId: string;
-    outputCount: number;
-  }>;
-  modelList(): readonly PublicModel[];
-  /**
-   * The agent-facing asset library: only assets an administrator promoted
-   * (`agent_visible`) and did not archive, projected to text metadata. The
-   * library is global, so every use re-checks promotion through `agentAsset`.
-   */
-  agentAssets(query: { q: string; limit: number; offset: number }): Page<AgentAssetSummary>;
-  /** One agent-usable asset, or null when private, archived or unknown. */
-  agentAsset(id: string): AgentAssetSummary | null;
-  agentPromptAssets(query: { q: string; limit: number; offset: number }): Page<AgentPromptSummary>;
-  isAgentPromptVisible(id: string): boolean;
-}
 
 /**
  * What the host hands a plugin when it assembles tools for one invocation.
@@ -125,8 +74,6 @@ export interface InvocationScope {
     ref: string,
     signal: AbortSignal,
   ) => Promise<{ readonly base64: string; readonly mime: string } | undefined>;
-  /** Image-generation bridge; `undefined` = the host runs without one. */
-  readonly image?: ImagePluginBridge;
   /**
    * Normalizes and stores one picture as a tool image of this invocation's
    * Chat, the only Chat it can write to. Put the returned reference in the
@@ -197,6 +144,11 @@ export interface AgentPlugin {
    * running, the plugin contributes no capabilities and no skills.
    */
   readonly service?: StartPluginService;
+  /**
+   * The service works on tables and a configuration section the core declares,
+   * so its host carries `core`. Not for a new plugin: `PluginHost` is enough.
+   */
+  readonly coreData?: true;
 }
 
 /** Type helper for plugin modules. It validates nothing: `loadPlugins` does. */
@@ -204,22 +156,13 @@ export function definePlugin<const T extends AgentPlugin>(plugin: T): T {
   return plugin;
 }
 
-export interface LoadPluginsOptions {
-  /** Image-generation bridge handed to plugins that opt in (`scope.image`). */
-  readonly image?: ImagePluginBridge;
-  /** What a replay may read of the image libraries; live tools never get it. */
-  readonly imageLibraries?: ImageLibraries;
-  /** Conversation media-reference resolver handed to plugins (`scope.resolveMedia`). */
-  readonly resolveMedia?: (ref: string) => bigint | undefined;
-}
-
 export interface LoadedPlugins {
   /** Mounted under system:///skills/ next to the bundled tree, see `FileSystemResources.load`. */
   readonly skillDirectories: readonly string[];
   /** Skill name to the hosts that mount it. Unlisted skills are host-neutral. */
   readonly skillHosts: ReadonlyMap<string, readonly HostKind[]>;
-  /** Whether one skill's owning plugin is available under `config`. */
-  readonly skillAvailable: (skillName: string, config: RawConfig) => boolean;
+  /** Whether one skill's owning plugin contributes to one Conversation under `config`. */
+  readonly skillAvailable: (skillName: string, config: RawConfig, conversationId: bigint) => boolean;
   /** Runs every plugin's `validateConfig`; the first broken rule throws. */
   readonly validateConfig: (config: FileConfig) => void;
   /** Plugins that contribute under `previous` and no longer do under `next`. */
@@ -256,7 +199,7 @@ export interface LoadedPlugins {
  * conflicts surface when the skill directories are loaded, capability name
  * conflicts when the execute registry is built, injector name conflicts here.
  */
-export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPluginsOptions = {}): LoadedPlugins {
+export function loadPlugins(plugins: readonly AgentPlugin[]): LoadedPlugins {
   const ids = new Set<string>();
   for (const plugin of plugins) {
     if (!PLUGIN_ID_PATTERN.test(plugin.id)) {
@@ -298,6 +241,9 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
   const services = new PluginServices(plugins);
   const contributes = (plugin: AgentPlugin, config: RawConfig): boolean =>
     services.ready(plugin) && plugin.available?.(config, readExtensions) !== false;
+  // The tools and the skill index of one Conversation follow the same answer.
+  const contributesTo = (plugin: AgentPlugin, config: RawConfig, conversationId: bigint): boolean =>
+    contributes(plugin, config) && services.enabledFor(plugin.id, conversationId);
   const injectorNames = new Set<string>();
   // An injector runs only where its plugin runs: it inherits the plugin's
   // hosts, narrowed further by its own list. Without this an injector of a
@@ -323,11 +269,11 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
         (plugin.skills ?? []).map((directory) => [basename(directory), pluginHosts(plugin)] as const),
       ),
     ),
-    skillAvailable: (skillName, config) => {
+    skillAvailable: (skillName, config, conversationId) => {
       const owner = plugins.find((plugin) =>
         (plugin.skills ?? []).some((directory) => basename(directory) === skillName),
       );
-      return owner === undefined || contributes(owner, config);
+      return owner === undefined || contributesTo(owner, config, conversationId);
     },
     validateConfig: (config) => {
       for (const plugin of plugins) {
@@ -340,12 +286,7 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
     contextInjectors,
     services,
     panel: createPluginPanel(plugins, services, readExtensions),
-    simulate: (config, tools) =>
-      collectSimulations(plugins, {
-        config,
-        tools,
-        ...(options.imageLibraries === undefined ? {} : { imageLibraries: options.imageLibraries }),
-      }),
+    simulate: (config, tools) => collectSimulations(plugins, services, { config, tools }),
     capabilities: (store, config, context, deadline, suppliedTasks, resolveMedia, live) => {
       const audit = createToolAudit(store, context.invocationId);
       const service = suppliedTasks ?? new LongTaskService(store.orm);
@@ -360,7 +301,7 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
         if (!hosts.includes(context.hostKind)) {
           return [];
         }
-        if (!contributes(plugin, config)) {
+        if (!contributesTo(plugin, config, context.conversationId)) {
           return [];
         }
         const scope: InvocationScope = {
@@ -373,7 +314,6 @@ export function loadPlugins(plugins: readonly AgentPlugin[], options: LoadPlugin
           tasks: context.invocationId === 0n ? unavailableTasks() : service.invocationScope(plugin.id, context, hosts),
           extensions: readExtensions,
           ...(resolveMedia === undefined ? {} : { resolveMedia }),
-          ...(options.image === undefined ? {} : { image: options.image }),
           ...(storeToolImage === undefined ? {} : { storeToolImage }),
           ...(live?.secrets === undefined ? {} : { secrets: live.secrets }),
           ...(live?.steer === undefined ? {} : { steer: live.steer }),
@@ -414,6 +354,7 @@ function unavailableTasks(): PluginTaskScope {
   };
   return {
     create: unavailable,
+    atInvocationQuota: unavailable,
     get: unavailable,
     list: unavailable,
     report: unavailable,

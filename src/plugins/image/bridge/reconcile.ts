@@ -1,6 +1,6 @@
 import type { GenerationStatus, ImageAsset } from '@surowan/image-service';
-import type { JsonValue } from '../../platform/invocation-context.ts';
-import type { LongTaskService } from '../../store/long-tasks/index.ts';
+import type { JsonValue } from '../../../platform/invocation-context.ts';
+import type { PluginTasks } from '../../service.ts';
 import type { ImageCoreHandle } from './index.ts';
 import { type GenerationDelivery, RECEIPT_PROMPT_PREVIEW_LENGTH, type SendableOutput } from './shared.ts';
 import { agentActor } from './submission.ts';
@@ -14,7 +14,7 @@ import { agentActor } from './submission.ts';
 
 export interface ReconcileDeps {
   readonly core: ImageCoreHandle;
-  readonly tasks: LongTaskService;
+  readonly tasks: PluginTasks;
   /** Whether this process may execute one generation (host execution gate). */
   readonly canExecute: (generation: { readonly id: string; readonly actorId: string }) => boolean;
 }
@@ -29,7 +29,7 @@ export function createReconcile(deps: ReconcileDeps) {
    * listener).
    */
   function reconcileOne(generationId: string): void {
-    const row = tasks.waiting('image').find((candidate) => generationIdOfPayload(candidate.payload) === generationId);
+    const row = tasks.waiting().find((candidate) => generationIdOfPayload(candidate.payload) === generationId);
     if (row === undefined) {
       return;
     }
@@ -50,7 +50,7 @@ export function createReconcile(deps: ReconcileDeps) {
     }
     const generation = core.generations.get(generationId, agentActor(row.conversationId));
     const delivery = deliveryOf(generation);
-    const scope = tasks.scoped('image', row.conversationId);
+    const scope = tasks.inConversation(row.conversationId);
     if (delivery === null) {
       scope.fail(row.id, { generation_id: generationId, status: generation.status }, undefined, new Date());
       return;
@@ -140,11 +140,11 @@ export function createReconcile(deps: ReconcileDeps) {
 
   /** Reconciles every waiting image task after a restart. */
   function reconcile(): void {
-    for (const row of tasks.waiting('image')) {
+    for (const row of tasks.waiting()) {
       const generationId = generationIdOfPayload(row.payload);
       if (generationId === undefined) {
         tasks
-          .scoped('image', row.conversationId)
+          .inConversation(row.conversationId)
           .fail(row.id, { error: 'image task payload is unreadable' }, undefined, new Date());
         continue;
       }

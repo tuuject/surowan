@@ -15,10 +15,10 @@ import {
   promptUpdateSchema,
 } from '@surowan/image-service';
 import { z } from 'zod';
-import type { ImageBridge } from '../../image/bridge/index.ts';
-import type { ImageService } from '../../image/service.ts';
-import { AsyncSemaphore } from '../../platform/concurrency.ts';
-import { parseTimeRange } from '../../store/admin-query/listing.ts';
+import { AsyncSemaphore } from '../../../platform/concurrency.ts';
+import { parseTimeRange } from '../../../store/admin-query/listing.ts';
+import type { ImageBridge } from '../bridge/index.ts';
+import type { ImageService } from '../service.ts';
 
 /**
  * The Admin panel's image API: workspace (submit/resolve with an admin actor),
@@ -32,8 +32,8 @@ import { parseTimeRange } from '../../store/admin-query/listing.ts';
  */
 
 export interface ImageAdminDeps {
-  readonly service?: ImageService;
-  readonly bridge?: ImageBridge;
+  readonly service: ImageService;
+  readonly bridge: ImageBridge;
   /** The live global timezone; bare `from`/`to` timestamps read in it. */
   readonly timezone: () => string;
 }
@@ -231,7 +231,7 @@ function generationDetail(core: ImageService['core'], id: string, actor: Generat
 
 export function createImageAdminHandler(deps: ImageAdminDeps) {
   const { service, bridge } = deps;
-  const core = service?.core;
+  const core = service.core;
 
   /** Maps the panel's snake_case body onto the generation intent schema. */
   function parseGenerationBody(raw: Record<string, unknown>) {
@@ -269,13 +269,6 @@ export function createImageAdminHandler(deps: ImageAdminDeps) {
     readBody: (maxBytes?: number) => Promise<Record<string, unknown>>,
     applyImageConfig: (body: Record<string, unknown>) => Promise<ImageAdminResponse>,
   ): Promise<ImageAdminResponse> {
-    if (core === undefined || bridge === undefined) {
-      return {
-        kind: 'json',
-        status: 503,
-        body: { error: 'image_unavailable', message: 'Image generation is not wired' },
-      };
-    }
     const actor = adminActor(context.username);
     const method = request.method;
     const [, resource, id, action] = segments;

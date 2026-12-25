@@ -48,6 +48,11 @@ export interface CompletionOptions {
 
 export interface PluginTaskScope {
   create(input: CreateTaskInput, now?: Date): { readonly taskId: bigint; readonly scheduledAt: string | null };
+  /**
+   * Whether `create` with this quota would be refused now. For work that starts,
+   * and costs something, before its task exists.
+   */
+  atInvocationQuota(quota: InvocationQuota): boolean;
   get(taskId: bigint): ListedTask | undefined;
   list(): readonly ListedTask[];
   /**
@@ -212,6 +217,10 @@ export class LongTaskService {
   ): PluginTaskScope {
     return {
       create: (input, now) => this.#create(pluginId, conversationId, invocation(), caller(), input, now),
+      atInvocationQuota: (quota) => {
+        const invocationId = invocation();
+        return invocationId !== null && this.atInvocationQuota(pluginId, invocationId, quota);
+      },
       get: (taskId) => this.#get(pluginId, conversationId, taskId, caller(), restricted),
       list: () => this.#list(pluginId, conversationId, caller(), restricted),
       report: (taskId, progress, now) => {

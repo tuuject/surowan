@@ -1,7 +1,5 @@
 import { join } from 'node:path';
 import { MemoBlobStore } from '../../../context/memo-pad/blobs.ts';
-import type { ImageBridge } from '../../../image/bridge/index.ts';
-import type { ImageService } from '../../../image/service.ts';
 import type { HostReadiness } from '../../../orchestration/host-scope.ts';
 import type { BucketScheduler } from '../../../orchestration/scheduler/index.ts';
 import { hostExecutionProfile } from '../../../platform/host-profile.ts';
@@ -12,7 +10,6 @@ import type { AdminAuth } from '../auth.ts';
 import { createControlAdminHandler } from '../control.ts';
 import type { PayloadClearResult } from '../developer.ts';
 import { createDiscordAdminHandler } from '../discord.ts';
-import { createImageAdminHandler } from '../image.ts';
 import { createInspectionAdminHandler } from '../inspection.ts';
 import { createInvocationMediaReader } from '../invocation-media.ts';
 import type { AdminServerOptions } from '../options.ts';
@@ -27,7 +24,6 @@ import { createAdminAuthHandler } from './auth.ts';
 import { createChatsAdminHandler } from './chats.ts';
 import { createDecisionGateAdminHandler } from './decision-gate.ts';
 import { createGroupMemoryAdminHandler } from './group-memory.ts';
-import { createImageAdminRoutes } from './image.ts';
 import { createKeychainAdminRoutes } from './keychain.ts';
 import { createLiveAdminHandler } from './live.ts';
 import { createMcpServersAdminRoutes } from './mcp-servers.ts';
@@ -83,8 +79,6 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
   const reloader = options.configReloader;
   const secrets = options.secrets;
   const scheduler: BucketScheduler | undefined = options.scheduler;
-  const imageBridge: ImageBridge | undefined = options.imageBridge;
-  const imageService: ImageService | undefined = options.imageService;
   const playgroundDeps: PlaygroundAdminDeps | undefined = options.playground;
   // Tests and standalone panels may have no connection manager; a fresh registry
   // reports every namespace as disabled, which is the truthful default.
@@ -93,14 +87,6 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
   const isHostReady: HostReadiness = (host) =>
     hostExecutionProfile(host).connection === 'none' || connections.isReady(host);
   const tasks = options.tasks ?? new LongTaskService(options.store.orm, () => scheduler?.wake());
-  const image =
-    imageService === undefined || imageBridge === undefined
-      ? undefined
-      : createImageAdminHandler({
-          service: imageService,
-          bridge: imageBridge,
-          timezone: () => options.configStore.current().config.timezone,
-        });
   const playground = playgroundDeps === undefined ? undefined : createPlaygroundAdminHandler(playgroundDeps);
   const memoBlobs =
     options.memoBlobs ??
@@ -204,15 +190,6 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       drafts: mouthpieceDrafts,
     }),
     playground: createPlaygroundAdminRoutes({ playground, scheduler }),
-    image: createImageAdminRoutes({
-      image,
-      bridge: imageBridge,
-      service: imageService,
-      configStore: options.configStore,
-      store: options.store,
-      configReloader: reloader,
-      secrets,
-    }),
     telegram: createTelegramAdminHandler({
       connections,
       configStore: options.configStore,

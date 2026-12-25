@@ -23,7 +23,6 @@ import {
   TelegramConnectionIdentity,
   TelegramInstanceHolder,
 } from '../../src/adapters/local-monolith/telegram/instance.ts';
-import { generationEligibilityForHosts } from '../../src/image/host-eligibility.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { ImConnectionRegistry } from '../../src/platform/im-connection.ts';
 import { type HostKind, identityConversation } from '../../src/platform/im-host/identity.ts';
@@ -31,6 +30,7 @@ import { keychainPath } from '../../src/platform/keychain.ts';
 import { buildModelRegistry } from '../../src/platform/providers.ts';
 import { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
+import { generationEligibilityForHosts } from '../../src/plugins/image/conversations.ts';
 import { LongTaskService } from '../../src/store/long-tasks/index.ts';
 import { PlaygroundStore } from '../../src/store/playground/index.ts';
 import { buckets, chats, conversations, invocations, longTasks, taskReceipts } from '../../src/store/schema/index.ts';
@@ -320,7 +320,7 @@ describe('connection readiness', () => {
     const room = playground.createRoom({ title: 'Room', members: [{ name: 'Ada' }] });
     const roomConversation = playground.room(room.chatId).conversationId;
     const registry = new ImConnectionRegistry(() => new Date('2026-01-01T00:00:00.000Z'));
-    const eligible = generationEligibilityForHosts(store, ['telegram', 'playground'], readinessFor(registry));
+    const eligible = generationEligibilityForHosts(store.orm, ['telegram', 'playground'], readinessFor(registry));
 
     expect(eligible({ id: 'g1', actorId: 'agent:900' })).toBe(false);
     expect(eligible({ id: 'g2', actorId: `agent:${roomConversation.toString()}` })).toBe(true);

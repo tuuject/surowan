@@ -1,14 +1,11 @@
 import { imageSchema } from '@surowan/image-service';
 import { expect, test } from 'vitest';
-import { createExecuteTool } from '../../src/capabilities/execute-tool.ts';
-import imagePlugin from '../../src/plugins/image/index.ts';
 import { longTasks, toolCalls } from '../../src/store/schema/index.ts';
-import { createToolAudit } from '../../src/store/tool-audit.ts';
 import {
-  fakeScope,
   fixture,
   generationIdOf,
   type ImageAgentFixture,
+  imageGateway,
   installImageAgentHooks,
   waitFor,
 } from './agent-fixtures.ts';
@@ -24,13 +21,7 @@ import {
 
 installImageAgentHooks();
 
-function generateTool(fixtureRef: ImageAgentFixture) {
-  const audit = createToolAudit(fixtureRef.store, 7n);
-  const scope = { ...fakeScope(fixtureRef.pluginBridge), audit };
-  return createExecuteTool({ audit, capabilities: imagePlugin.capabilities?.(scope) ?? [] });
-}
-
-function submit(execute: ReturnType<typeof generateTool>, callId: string, prompt: string) {
+function submit(execute: ReturnType<typeof imageGateway>, callId: string, prompt: string) {
   return execute.execute(callId, { action: 'call', tool: 'image_generate', input: { prompt } });
 }
 
@@ -61,7 +52,7 @@ async function settled(fixtureRef: ImageAgentFixture, generationId: string) {
 
 test('one invocation can edit a picture round after round past the in-progress cap', async () => {
   const fixtureRef = await fixture();
-  const execute = generateTool(fixtureRef);
+  const execute = imageGateway(fixtureRef);
 
   // The incident: five revisions inside one long invocation; the 4th and 5th
   // used to be refused although every earlier generation had already finished.
@@ -91,7 +82,7 @@ test('a fourth parallel submit is refused as a concurrency limit and fits once o
         signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
       }),
   );
-  const execute = generateTool(fixtureRef);
+  const execute = imageGateway(fixtureRef);
 
   const accepted: string[] = [];
   for (let index = 1; index <= 3; index += 1) {

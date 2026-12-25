@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, vi } from 'vitest';
-import type { ImageConfigGateway } from '../../src/adapters/local-monolith/config/gateways.ts';
+import type { PluginConfigGateway } from '../../src/adapters/local-monolith/config/gateways.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { applyGroupMemoryToggles, stopRemovedChats } from '../../src/adapters/local-monolith/runtime/chat-lifecycle.ts';
 import { createChatsAdminHandler } from '../../src/ingress/admin/routes/chats.ts';
@@ -28,7 +28,7 @@ export function useLifecycleCleanup(): void {
 
 export async function fixture(
   handler: (f: MemoFixture) => InvocationHandler,
-  options: { transform?: (config: FixtureConfig) => void; imageConfig?: ImageConfigGateway } = {},
+  options: { transform?: (config: FixtureConfig) => void; pluginConfig?: PluginConfigGateway } = {},
 ) {
   const f = await memoFixture(options.transform);
   const tasks = new LongTaskService(f.store.orm);
@@ -45,7 +45,7 @@ export async function fixture(
     modelSwitcher: new AgentModelSwitcher(f.configStore),
     secrets: new SecretStore(keychainPath(f.loaded.configPath)),
     validateAgentModel: () => undefined,
-    ...(options.imageConfig === undefined ? {} : { imageConfig: options.imageConfig }),
+    ...(options.pluginConfig === undefined ? {} : { pluginConfig: options.pluginConfig }),
     onPublished: async () => {
       const next = f.configStore.current().config;
       const nextIds = new Set(next.telegram.chats.map((chat) => chat.id));

@@ -13,9 +13,8 @@ import { ConfigReloader } from '../../../src/adapters/local-monolith/config/relo
 import { jarEntryDigests, mcpServerKeyDigests } from '../../../src/adapters/local-monolith/config/reload-digests.ts';
 import { CronerScheduleEngine } from '../../../src/adapters/local-monolith/recurring-schedule.ts';
 import { publishStickerSets } from '../../../src/adapters/local-monolith/runtime/sticker-sets.ts';
+import { logEvent } from '../../../src/adapters/local-monolith/runtime/support.ts';
 import { McpManager } from '../../../src/capabilities/mcp/index.ts';
-import { createImageBridge } from '../../../src/image/bridge/index.ts';
-import { createImageService } from '../../../src/image/service.ts';
 import { AdminServer } from '../../../src/ingress/admin/index.ts';
 import { ImConnectionRegistry } from '../../../src/platform/im-connection.ts';
 import { keychainPath } from '../../../src/platform/keychain.ts';
@@ -59,14 +58,8 @@ export async function main(): Promise<void> {
   // image core with the vendor answered in-process (see `server-docs-image.ts`).
   // The shared E2E suites keep /api/image at 503.
   const docsSeed = requestedDocsSeed();
-  let imageService: ReturnType<typeof createImageService> | null = null;
   if (docsSeed !== null) {
     await installDocsImageUpstream();
-    imageService = createImageService(store, loaded.config, {});
-    // Published before the first await: a shutdown signal during boot must find
-    // the worker and drain it.
-    state.imageService = imageService;
-    imageService.publishConfig(await imageService.prepareConfig(loaded.config, secrets));
   }
   // The real outbound MCP manager, but only for the specs that assert on live
   // MCP state (`test.use({ mcpManager: true })`): the stdio fixture spawns a
@@ -120,6 +113,16 @@ export async function main(): Promise<void> {
   }
 
   const configStore = new RuntimeConfigurationStore({ config: loaded.config, hash: loaded.hash, ...registry });
+  // No Scheduler runs here: Run now records its firing and task, and the
+  // occurrence simply stays undelivered, which is all the panel can observe.
+  const tasks = new LongTaskService(store.orm);
+  const plugins = loadPlugins(BUILTIN_PLUGINS);
+  if (docsSeed !== null) {
+    // Published before the first await: a shutdown signal during boot must find
+    // the workers and drain them.
+    state.plugins = plugins;
+    await plugins.services.start({ store, configStore, secrets, tasks, isHostReady: () => true, log: logEvent });
+  }
   const modelSwitcher = new AgentModelSwitcher(configStore);
   let publishedConfig = configStore.current().config;
   const configReloader = new ConfigReloader({
@@ -142,16 +145,7 @@ export async function main(): Promise<void> {
     },
     // An image-settings save republishes the snapshot like `serve` does, so the
     // enable switch and the model list follow the file without a restart.
-    ...(imageService === null
-      ? {}
-      : {
-          imageConfig: {
-            prepare: (candidate: Parameters<typeof imageService.prepareConfig>[0]) =>
-              imageService.prepareConfig(candidate, secrets),
-            publish: (snapshot: unknown) =>
-              imageService.publishConfig(snapshot as Parameters<typeof imageService.publishConfig>[0]),
-          },
-        }),
+    pluginConfig: plugins.services,
     // The sticker-set publish path is the product's: the store follows the
     // file at once. No runtime runs here, so nothing is aborted or fetched.
     onPublished: async () => {
@@ -172,23 +166,6 @@ export async function main(): Promise<void> {
       }
     },
   });
-  // No Scheduler runs here: Run now records its firing and task, and the
-  // occurrence simply stays undelivered, which is all the panel can observe.
-  const tasks = new LongTaskService(store.orm);
-  // The admin image pages read `enabled`/`modelList` from the bridge; this
-  // process has no conversation media to translate into image input, so the
-  // agent-side input path stays closed.
-  const imageBridge =
-    imageService === null
-      ? null
-      : createImageBridge({
-          service: imageService,
-          store,
-          tasks,
-          prepareInputImage: () => Promise.reject(new Error('The E2E fixture translates no conversation media')),
-          prepareToolImage: () => Promise.reject(new Error('The E2E fixture translates no tool images')),
-          authorizeToolImages: () => false,
-        });
   const recurringAlarms = new RecurringAlarmService({
     store,
     engine: new CronerScheduleEngine(),
@@ -204,8 +181,7 @@ export async function main(): Promise<void> {
     modelSwitcher,
     configReloader,
     secrets,
-    ...(imageService === null || imageBridge === null ? {} : { imageService, imageBridge }),
-    pluginPanel: loadPlugins(BUILTIN_PLUGINS).panel,
+    pluginPanel: plugins.panel,
     playground: {
       store,
       rooms: playgroundStore,

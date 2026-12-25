@@ -1,36 +1,27 @@
 import { join } from 'node:path';
-import { capability } from '../../capabilities/execute-tool.ts';
 import { definePlugin } from '../plugin.ts';
-import {
-  createImageGenerateTool,
-  createListImageModelsTool,
-  createSearchImageAssetsTool,
-  createSearchPromptAssetsTool,
-} from './image.ts';
+import { startImageGeneration } from './background.ts';
+import { imagePanel } from './panel/index.ts';
 import { simulateImageTools } from './replay.ts';
 
 /**
- * Image generation. Contributes nothing unless the host wired an image bridge
- * and generation is enabled for the current invocation, so a runtime without
- * (or with a disabled) image configuration exposes neither the tool nor — via
- * the skill list staying empty — hints about it.
+ * Image generation. Everything it offers comes from its service, which runs in
+ * every `serve` process: without a usable image configuration it contributes
+ * neither tools nor skill, and the panel is where that changes.
+ *
+ * Its tables, the `image` configuration section and the access rules of
+ * `/api/image` are declared in the core; the behaviour behind them is all here.
  */
 export default definePlugin({
   id: 'image',
-  // Both hosts may run the tools, but a Playground room only contributes them
-  // once its administrator opted in.
+  // Every host may run the tools, but a Playground room only gets them once its
+  // administrator opted in.
   hosts: ['telegram', 'playground', 'discord'],
   skills: [join(import.meta.dirname, 'skills', 'image-generation')],
-  capabilities: (scope) => {
-    if (scope.image === undefined || !scope.image.enabledFor(scope.context.conversationId)) {
-      return [];
-    }
-    return [
-      capability(createImageGenerateTool(scope), true),
-      capability(createListImageModelsTool(scope), false),
-      capability(createSearchImageAssetsTool(scope), false),
-      capability(createSearchPromptAssetsTool(scope), false),
-    ];
-  },
-  simulate: simulateImageTools,
+  coreData: true,
+  service: startImageGeneration,
+  // What is left without the service: the configuration can still be read, and
+  // a replayed generation is still acknowledged.
+  panel: { root: 'image', create: imagePanel() },
+  simulate: simulateImageTools(),
 });

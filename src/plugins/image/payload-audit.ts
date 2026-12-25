@@ -1,5 +1,5 @@
 import type { ProviderPayloadAudit, ProviderResponseSnapshot } from '@surowan/image-service';
-import { serializeModelRequestForAudit } from '../platform/models/request-audit.ts';
+import { serializeModelRequestForAudit } from '../../platform/models/request-audit.ts';
 
 /** Bounds a response body that is not JSON, e.g. a proxy's HTML error page. */
 export const IMAGE_RESPONSE_TEXT_LIMIT = 64 * 1024;

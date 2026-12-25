@@ -8,14 +8,10 @@ import type { HostKind } from '../../../platform/im-host/identity.ts';
 import { buildModelRegistry, configuredAgentModels } from '../../../platform/providers.ts';
 import type { ConfigurationModels, RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import { SecretResolutionError, type SecretStore } from '../../../platform/secrets.ts';
+import type { PreparedConfig } from '../../../plugins/service.ts';
 import { type DiscordTokenSource, discordTokenIdentity } from '../discord/connection-token.ts';
 import { type TelegramTokenSource, telegramTokenIdentity } from '../telegram/connection-token.ts';
-import type {
-  DiscordConfigGateway,
-  ImageConfigGateway,
-  PreparedImageConfig,
-  TelegramConfigGateway,
-} from './gateways.ts';
+import type { DiscordConfigGateway, PluginConfigGateway, TelegramConfigGateway } from './gateways.ts';
 import { assertConfigPermissions, type LoadedConfig, loadConfig } from './index.ts';
 import { validatePluginConfig } from './plugin-rules.ts';
 import { jarEntryDigests, mcpServerKeyDigests, rotatedAliases } from './reload-digests.ts';
@@ -27,8 +23,8 @@ export type ConfigReloadState = {
   fileHash: string;
   restartRequired: readonly string[];
   lastError: ConfigErrorDetail | null;
-  /** Identity of the last published image snapshot; detects keychain-only rotations. */
-  imageSnapshotId: string | null;
+  /** Identity of what the plugin services last adopted; detects keychain-only rotations. */
+  pluginConfigVersion: string | null;
   /** Identity of the last published Telegram token source; null before the first apply. */
   telegramTokenId: string | null;
   /** Identity of the last published Discord token source; null before the first apply. */
@@ -74,7 +70,7 @@ export type ConfigApplyDeps = {
   readonly store: RuntimeConfigurationStore;
   readonly state: ConfigReloadState;
   readonly secrets: SecretStore;
-  readonly imageConfig: ImageConfigGateway | undefined;
+  readonly pluginConfig: PluginConfigGateway | undefined;
   readonly telegramConfig: TelegramConfigGateway | undefined;
   readonly discordConfig: DiscordConfigGateway | undefined;
   /**
@@ -147,7 +143,7 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
   const jarDigests = await jarEntryDigests(diff.candidate.raw, deps.secrets);
   const mcpDigests = await mcpServerKeyDigests(diff.candidate.raw, deps.secrets);
   // A keychain rotation changes the resolved value without touching the file,
-  // exactly as it does for image credentials, so the digests participate in
+  // exactly as it does for a plugin's credentials, so the digests participate in
   // "did anything change" as well: the rebuilt registry must be published.
   // A reloader that started without the startup digests seeds them here and
   // compares from the next apply on.
@@ -176,30 +172,22 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
   if (rotatedMcpAliases.length > 0) {
     deps.state.pendingMcpRotations = new Set([...deps.state.pendingMcpRotations, ...rotatedMcpAliases]);
   }
-  // The image candidate is prepared with every apply — including ones where
-  // the file is unchanged — so a keychain rotation is picked up by the next
-  // explicit reload even though the configuration file hash did not move.
-  let imageSnapshot: PreparedImageConfig | undefined;
-  let imageSnapshotId: string | null;
-  if (deps.imageConfig === undefined) {
-    imageSnapshot = undefined;
-    imageSnapshotId = null;
-  } else {
+  // The plugin services prepare the candidate with every apply — including ones
+  // where the file is unchanged — so a keychain rotation is picked up by the
+  // next explicit reload even though the configuration file hash did not move.
+  let pluginConfig: PreparedConfig | undefined;
+  if (deps.pluginConfig !== undefined) {
     try {
-      imageSnapshot = await deps.imageConfig.prepare(diff.candidate.raw);
+      pluginConfig = await deps.pluginConfig.prepareConfig(diff.candidate.raw);
     } catch (error) {
       const code = error instanceof SecretResolutionError ? 'secret_unresolved' : 'config_invalid';
       return deps.failure(code, messageOf(error), false);
     }
-    // `undefined` (no image section) is the disabled state with its own
-    // stable identity, so disabling and re-enabling each count as changes.
-    // A snapshot's version already digests its models and resolved
-    // credentials, so it is the identity as is.
-    imageSnapshotId = imageSnapshot === undefined ? 'disabled' : imageSnapshot.version;
   }
-  const imageChanged = imageSnapshotId !== state.imageSnapshotId;
+  const pluginConfigVersion = pluginConfig?.version ?? null;
+  const pluginConfigChanged = pluginConfigVersion !== state.pluginConfigVersion;
   // A keychain rotation changes the token without touching the file, exactly as
-  // it does for the image credentials, so the source identity participates in
+  // it does for a plugin's credentials, so the source identity participates in
   // "did anything change" as well.
   let telegramSource: TelegramTokenSource | undefined;
   let telegramTokenId: string | null = null;
@@ -224,7 +212,7 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
   const changed =
     applied.length > 0 ||
     outsideServe.length > 0 ||
-    imageChanged ||
+    pluginConfigChanged ||
     telegramChanged ||
     discordChanged ||
     keyRotated ||
@@ -287,14 +275,10 @@ export async function applyFile(deps: ConfigApplyDeps): Promise<ConfigApplyResul
   state.providerKeyDigests = rebuilt.registry.keyDigests ?? {};
   state.jarDigests = jarDigests;
   state.mcpServerKeyDigests = mcpDigests;
-  if (deps.imageConfig !== undefined) {
-    // Same synchronous section as the configuration publish: no run can
-    // observe a configuration whose image snapshot has not been swapped.
-    // `undefined` publishes the disabled state: a missing (or stripped)
-    // image section is a valid target state, not an error.
-    deps.imageConfig.publish(imageSnapshot);
-  }
-  state.imageSnapshotId = imageSnapshotId;
+  // Same synchronous section as the configuration publish: no run can observe
+  // a configuration the plugin services have not adopted yet.
+  pluginConfig?.publish();
+  state.pluginConfigVersion = pluginConfigVersion;
   if (deps.telegramConfig !== undefined && telegramSource !== undefined) {
     // Also synchronous: the manager may start a stop pass, but it never waits
     // for `getMe` before this apply returns.

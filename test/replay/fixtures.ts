@@ -21,6 +21,7 @@ import { SecretStore } from '../../src/platform/secrets.ts';
 import { emptySystemResources, type SystemResources } from '../../src/platform/system-resources.ts';
 import { AlarmInputSchema, ListAlarmInputSchema } from '../../src/plugins/alarm/alarm.ts';
 import { BUILTIN_PLUGINS } from '../../src/plugins/builtin.ts';
+import { simulateImageTools } from '../../src/plugins/image/replay.ts';
 import { loadPlugins } from '../../src/plugins/plugin.ts';
 import { invocationMessages, media, messageRevisions, messages } from '../../src/store/schema/index.ts';
 import { seedAdminFixture } from '../fixtures/admin-seed.ts';
@@ -303,12 +304,19 @@ export async function fixture(options: FixtureOptions = {}) {
     shutdownSignal: shutdown.signal,
     ...(options.imageLoader === undefined ? {} : { imageLoader: options.imageLoader }),
     // The wiring `serve` uses, over the libraries this test supplies.
-    simulate: loadPlugins(BUILTIN_PLUGINS, {
-      imageLibraries: {
-        agentAssetLibrary: options.agentImageAssets ?? (() => []),
-        agentPromptLibrary: options.agentPromptAssets ?? (() => []),
-      },
-    }).simulate,
+    simulate: loadPlugins(
+      BUILTIN_PLUGINS.map((plugin) =>
+        plugin.id === 'image'
+          ? {
+              ...plugin,
+              simulate: simulateImageTools({
+                agentAssetLibrary: options.agentImageAssets ?? (() => []),
+                agentPromptLibrary: options.agentPromptAssets ?? (() => []),
+              }),
+            }
+          : plugin,
+      ),
+    ).simulate,
     ...(options.defaultRegistry === true ? {} : { toolDefinitions: options.definitions ?? (() => sceneRegistry()) }),
   });
   const run = (override: ReplayPromptOverrides = {}, signal: AbortSignal = new AbortController().signal) =>

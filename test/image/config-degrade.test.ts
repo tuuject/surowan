@@ -1,17 +1,18 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createOpenRouterAdapter, generationCreateSchema, type ImageConfigSnapshot } from '@surowan/image-service';
+import { createOpenRouterAdapter, generationCreateSchema } from '@surowan/image-service';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { readConfigRevision, writeConfigEdits } from '../../src/adapters/local-monolith/config/file.ts';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
-import { createImageService, type ImageService } from '../../src/image/service.ts';
 import type { ConfigEdit } from '../../src/platform/config/write.ts';
 import { keychainPath, updateKeychain } from '../../src/platform/keychain.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
+import { prepareImageConfig } from '../../src/plugins/image/background.ts';
+import { createImageService, type ImageService } from '../../src/plugins/image/service.ts';
 import { testConfigJsonc, testConfigStore, writeTestConfig, writeTestKeychain } from '../helpers.ts';
 
 // ---------------------------------------------------------------------------
@@ -101,10 +102,7 @@ async function fixture(imageSection: unknown): Promise<Fixture> {
     store: configStore,
     modelSwitcher: new AgentModelSwitcher(configStore),
     secrets,
-    imageConfig: {
-      prepare: (candidate) => service.prepareConfig(candidate, secrets),
-      publish: (snapshot) => service.publishConfig(snapshot as ImageConfigSnapshot | undefined),
-    },
+    pluginConfig: { prepareConfig: (candidate) => prepareImageConfig(service, candidate, secrets) },
     validateAgentModel: () => undefined,
     onPublished: () => undefined,
   });
