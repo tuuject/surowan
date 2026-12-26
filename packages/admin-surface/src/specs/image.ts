@@ -82,7 +82,7 @@ export const IMAGE_SPECS: readonly EndpointSpec[] = [
     path: 'image/images',
     params: ['q', 'source', 'limit', 'offset'],
     paramDocs: {
-      q: 'Whitespace-separated terms. Each term is a literal substring of name, description, category or keywords. Assets matching every term are returned first; if none match, assets matching any term are returned, ranked by how many terms they match.',
+      q: 'Whitespace-separated terms. Each term is a literal substring of name, description, category or keywords. If any asset matches every term, only those assets are returned; otherwise assets matching any term are returned, ranked by how many terms they match.',
       source:
         'How the picture entered the library, one value or several separated by commas: upload (panel, API or MCP), chat (sent by a member), tool (returned by a tool, such as an avatar or a web page picture) or generation (made by a model).',
     },
