@@ -22,6 +22,8 @@ pnpm run docs:dev    # 文档站，127.0.0.1:5274
 
 `pnpm run skills:sync` 把仓库 Skill 装进 `.agents/skills/`、`.claude/skills/`，并同步锁定版本的外部 Skill。`pnpm install` 实际安装依赖时，root `postinstall` 会顺带运行它；CI 和没有 `.git` 的目录（Docker 构建上下文、源码包）会跳过，同步失败只警告。依赖已是最新时 pnpm 不跑 `postinstall`，所以改了 `skills/` 或 `package.json` 的 `skills` 字段之后，要手动运行一次 `pnpm run skills:sync`。
 
+`skills sync` 只凭锁里的 `ref` 和 Skill 目录是否存在判断外部 Skill 是否已装，不比对内容。所以 `skills:sync` 先运行 `scripts/skills-stale.ts --drop`，删掉锁定 commit 与上次同步时不同的外部 Skill 目录，让随后的同步重新下载；同步后 `--record` 把各外部 Skill 的 commit 记到 `.agents/skills/.synced-commits.json`（不入库）。没有这份记录的 checkout 第一次会把外部 Skill 全部重装一遍。
+
 ## 依赖版本
 
 依赖默认写 `^` 范围，实际安装的版本由 `pnpm-lock.yaml` 锁定（CI 与 Docker 都用 `--frozen-lockfile`）。Renovate 按 `renovate.jsonc` 每周一开 PR：范围内的更新只改锁文件，超出范围才改 `package.json`。下面这些依赖是例外：
