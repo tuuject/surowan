@@ -81,6 +81,16 @@ export const listSchema = z
   })
   .strict();
 export type ListQuery = z.infer<typeof listSchema>;
+/**
+ * How a picture entered the library: `upload` by an administrator (panel, API,
+ * CLI or MCP), `chat` as a member's picture handed to a generation, `tool` as a
+ * picture a tool returned (avatar, web page, MCP) handed to one, `generation`
+ * as model output, including one sent to a chat and handed back from there.
+ */
+export const imageAssetSources = ['upload', 'chat', 'tool', 'generation'] as const;
+export type ImageAssetSource = (typeof imageAssetSources)[number];
+/** `sources` keeps assets of any listed source; absent keeps every asset. */
+export type ImageListQuery = ListQuery & { sources?: readonly ImageAssetSource[] | undefined };
 export type Page<T> = { items: T[]; total: number; limit: number; offset: number };
 export type PromptAsset = {
   id: string;
@@ -106,7 +116,7 @@ export type ImageAsset = {
   keywords: string;
   /** Whether the agent may discover and use this asset; promotion is an admin action. */
   agentVisible: boolean;
-  source: 'upload' | 'generation';
+  source: ImageAssetSource;
   generationId: string | null;
   outputIndex: number | null;
   createdAt: string;

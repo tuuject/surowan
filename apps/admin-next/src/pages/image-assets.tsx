@@ -19,6 +19,7 @@ import {
 import { AssetEditDialog } from '@/components/image-assets/asset-edit-dialog.tsx';
 import { PromptCreateDialog, PromptEditDialog } from '@/components/image-assets/prompt-dialogs.tsx';
 import { GalleryImage, ImageGrid } from '@/components/image-gallery/grid.tsx';
+import { SourceFilter, type SourceFilterValue, useSourceLabels } from '@/components/image-gallery/source-filter.tsx';
 import { ImageThumbnail } from '@/components/image-gallery/thumbnail.tsx';
 import { GalleryViewSwitch, useGalleryView } from '@/components/image-gallery/view-switch.tsx';
 import { AppLink } from '@/components/router-links';
@@ -52,6 +53,8 @@ export default function ImageAssetsPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'prompts' | 'images'>('prompts');
+  const [source, setSource] = useState<SourceFilterValue>('');
+  const sourceLabels = useSourceLabels();
   const [creating, setCreating] = useState(false);
   const [editingPrompt, setEditingPrompt] = useState<ImagePromptAsset | null>(null);
   const [editing, setEditing] = useState<ImageAssetInfo | null>(null);
@@ -59,7 +62,7 @@ export default function ImageAssetsPage() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const promptPagination = useOffsetPagination('prompts');
-  const assetPagination = useOffsetPagination('images');
+  const assetPagination = useOffsetPagination(`images:${source}`);
   const { view, changeView } = useGalleryView('image-assets');
   // Keep the prompt name, sharing state and actions at hand on phones.
   const compact = !useMediaQuery('(min-width: 768px)');
@@ -70,10 +73,16 @@ export default function ImageAssetsPage() {
     placeholderData: (previous) => previous,
   });
   const assets = useQuery({
-    queryKey: ['image-assets', 'images', assetPagination.pageSize, assetPagination.offset],
-    queryFn: () => listImageAssets({ limit: assetPagination.pageSize, offset: assetPagination.offset }),
+    queryKey: ['image-assets', 'images', source, assetPagination.pageSize, assetPagination.offset],
+    queryFn: () =>
+      listImageAssets({
+        sources: source === '' ? [] : [source],
+        limit: assetPagination.pageSize,
+        offset: assetPagination.offset,
+      }),
     placeholderData: (previous) => previous,
   });
+  const emptyImages = t(source === '' ? 'image.assets.emptyImages' : 'image.gallery.noMatches');
   const promptPageCount = promptPagination.pageCount(prompts.data?.total);
   const assetPageCount = assetPagination.pageCount(assets.data?.total);
   if (prompts.data !== undefined && !prompts.isPlaceholderData && promptPagination.page > promptPageCount) {
@@ -116,6 +125,8 @@ export default function ImageAssetsPage() {
     },
     onSuccess: () => {
       toast.success(t('image.assets.uploadedToast'));
+      // A filter on another source would hide the picture that was just uploaded.
+      setSource((current) => (current === 'upload' ? current : ''));
       queryClient.invalidateQueries({ queryKey: ['image-assets'] });
     },
     onError: (error) => {
@@ -232,7 +243,7 @@ export default function ImageAssetsPage() {
       ),
     },
     visibilityColumn,
-    { key: 'source', title: t('image.assets.columnSource'), width: 112, render: (row) => row.source },
+    { key: 'source', title: t('image.assets.columnSource'), width: 128, render: (row) => sourceLabels[row.source] },
     {
       key: 'created',
       title: t('image.assets.columnCreated'),
@@ -265,7 +276,14 @@ export default function ImageAssetsPage() {
     <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '5' } })}>
       <ListPageHeader title={t('image.assets.title')} />
       <ListToolbar
-        trailing={tab === 'images' ? <GalleryViewSwitch view={view} onChange={changeView} /> : null}
+        trailing={
+          tab === 'images' ? (
+            <>
+              <SourceFilter className={css({ width: '144px' })} value={source} onChange={setSource} />
+              <GalleryViewSwitch view={view} onChange={changeView} />
+            </>
+          ) : null
+        }
         onRefresh={() => void (tab === 'prompts' ? prompts.refetch() : assets.refetch())}
         refreshing={tab === 'prompts' ? prompts.isRefetching : assets.isRefetching}
       >
@@ -386,7 +404,7 @@ export default function ImageAssetsPage() {
               <ImageGrid
                 items={assets.data?.items ?? []}
                 loading={assets.isPending || assets.isPlaceholderData}
-                emptyText={t('image.assets.emptyImages')}
+                emptyText={emptyImages}
                 renderItem={(row) => (
                   <>
                     <figure>
@@ -427,7 +445,7 @@ export default function ImageAssetsPage() {
                 rowKey={(row) => row.id}
                 loading={assets.isPending || assets.isPlaceholderData}
                 minWidth={880}
-                emptyText={t('image.assets.emptyImages')}
+                emptyText={emptyImages}
               />
             )}
             <ListFooter

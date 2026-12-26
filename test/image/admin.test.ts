@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createOpenRouterAdapter, imageSchema } from '@surowan/image-service';
+import { createOpenRouterAdapter, imageAssetSources, imageSchema } from '@surowan/image-service';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import sharp from 'sharp';
@@ -60,6 +60,7 @@ async function fixture(): Promise<{
   applyImageConfig: (body: Record<string, unknown>) => Promise<ImageAdminResponse>;
   configPath: string;
   store: SqliteStore;
+  service: ReturnType<typeof createImageService>;
 }> {
   const configPath = join(directory, 'config.jsonc');
   await writeTestConfig(
@@ -152,7 +153,7 @@ async function fixture(): Promise<{
     const applied = await reloader.reloadFromFile();
     return { kind: 'json', status: 200, body: { enabled: bridge.enabled(), applied: applied.ok } };
   };
-  return { handle, applyImageConfig, configPath, store };
+  return { handle, applyImageConfig, configPath, store, service };
 }
 
 function url(path: string): URL {
@@ -288,6 +289,43 @@ test('asset CRUD and binary content round-trip through the handler', async () =>
   expect(archived.body).toEqual({ status: 'archived' });
   const gone = await call(fixtureRef, 'GET', `image/prompts/${promptId}`);
   expect(gone.status).toBe(404);
+});
+
+test('the image list keeps only the requested sources', async () => {
+  const fixtureRef = await fixture();
+  const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#123456' } })
+    .png()
+    .toBuffer();
+  for (const source of imageAssetSources) {
+    await fixtureRef.service.core.images.create({
+      name: `${source} 图`,
+      base64: png.toString('base64'),
+      mime: 'image/png',
+      description: '',
+      category: '',
+      source,
+    });
+  }
+  const sources = async (query: string) => {
+    const { status, body } = await call(fixtureRef, 'GET', `image/images?${query}`);
+    expect(status, query).toBe(200);
+    const page = body as { items: { source: string }[]; total: number };
+    return { sources: page.items.map((item) => item.source).sort(), total: page.total };
+  };
+
+  expect(await sources('source=chat')).toEqual({ sources: ['chat'], total: 1 });
+  expect(await sources('source=upload,chat')).toEqual({ sources: ['chat', 'upload'], total: 2 });
+  expect(await sources('source=upload,chat&q=chat')).toEqual({ sources: ['chat'], total: 1 });
+  // The total counts matches, not the page.
+  expect((await sources('source=upload,chat&limit=1')).total).toBe(2);
+  // An empty filter means "no filter", as on the generation list.
+  expect((await sources('source=')).total).toBe(imageAssetSources.length);
+  expect((await sources('')).total).toBe(imageAssetSources.length);
+
+  for (const query of ['source=admin', 'source=upload,', 'source=upload,nope']) {
+    const refused = await call(fixtureRef, 'GET', `image/images?${query}`);
+    expect(refused, query).toMatchObject({ status: 400, body: { error: 'invalid_query' } });
+  }
 });
 
 test('admin submissions run under an admin actor and appear in the audit list', async () => {

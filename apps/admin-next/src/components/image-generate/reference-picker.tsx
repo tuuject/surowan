@@ -1,23 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@tuuject/koi-react/button';
 import { Dialog } from '@tuuject/koi-react/dialog';
+import { Empty } from '@tuuject/koi-react/empty';
 import { SearchIcon, UploadIcon } from '@tuuject/koi-react/icons';
 import { Input } from '@tuuject/koi-react/input';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListFooter, useOffsetPagination } from '@/components/business';
+import { SourceFilter, type SourceFilterValue } from '@/components/image-gallery/source-filter.tsx';
 import { ImageThumbnail } from '@/components/image-gallery/thumbnail.tsx';
-import type { ImageAssetInfo } from '@/lib/api/images.ts';
+import type { ImageAssetInfo, ImageAssetSource } from '@/lib/api/images.ts';
 import { listImageAssets, uploadImageAsset } from '@/lib/api/images.ts';
 import { errorMessage } from '@/lib/errors';
 import { toast } from '@/lib/toast.ts';
 
 /**
  * The reference-image picker of the generate page: a short strip of the newest
- * assets plus a "More" dialog that searches and pages the whole non-archived
- * library. Picking anywhere (strip, dialog, or a fresh upload) hands the asset
- * to the page, which inserts its token into the prompt at the caret.
+ * pictures people uploaded, in the panel or in a chat, plus a "More" dialog that
+ * searches, filters and pages the whole non-archived library. Picking anywhere
+ * (strip, dialog, or a fresh upload) hands the asset to the page, which inserts
+ * its token into the prompt at the caret.
  *
  * Every list reads the shared `['image-assets', …]` cache, so edits, archives
  * and uploads anywhere (this page or the assets page) refresh the strip and the
@@ -25,6 +28,8 @@ import { toast } from '@/lib/toast.ts';
  */
 
 const RECENT_COUNT = 8;
+/** Every run adds its outputs to the library; they would push the uploads out of the strip. */
+const RECENT_SOURCES: readonly ImageAssetSource[] = ['upload', 'chat'];
 const DIALOG_PAGE_SIZE = 12;
 
 export interface PickedAsset {
@@ -40,7 +45,7 @@ export function ReferencePicker({ onPick }: { readonly onPick: (asset: PickedAss
 
   const recent = useQuery({
     queryKey: ['image-assets', 'picker'],
-    queryFn: () => listImageAssets({ limit: RECENT_COUNT }),
+    queryFn: () => listImageAssets({ sources: RECENT_SOURCES, limit: RECENT_COUNT }),
   });
 
   const upload = useMutation({
@@ -189,6 +194,7 @@ function LibraryDialog({
   const { t } = useTranslation();
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
+  const [source, setSource] = useState<SourceFilterValue>('');
   const [wasOpen, setWasOpen] = useState(open);
   // Seeded on the open edge, kept through the exit fade: a reopening starts a
   // fresh search from page 1, never the page the last visit ended on.
@@ -198,19 +204,28 @@ function LibraryDialog({
     if (open) {
       setDraft('');
       setSearch('');
+      setSource('');
       pagination.onPageChange(1);
     }
   }
   // The library is only fetched while the dialog is actually open.
   const library = useQuery({
-    queryKey: ['image-assets', 'library', search, pagination.pageSize, pagination.offset],
-    queryFn: () => listImageAssets({ q: search, limit: pagination.pageSize, offset: pagination.offset }),
+    queryKey: ['image-assets', 'library', search, source, pagination.pageSize, pagination.offset],
+    queryFn: () =>
+      listImageAssets({
+        q: search,
+        sources: source === '' ? [] : [source],
+        limit: pagination.pageSize,
+        offset: pagination.offset,
+      }),
     placeholderData: (previous) => previous,
     enabled: open,
   });
   const pageCount = pagination.pageCount(library.data?.total);
-  const applySearch = () => {
+  /** The text in the box always applies with the filter, so the list never answers an older query. */
+  const applyQuery = (nextSource: SourceFilterValue) => {
     setSearch(draft.trim());
+    setSource(nextSource);
     pagination.onPageChange(1);
   };
   return (
@@ -227,24 +242,32 @@ function LibraryDialog({
       }
     >
       <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '3' } })}>
-        <form
-          className={css({ display: 'flex', gap: '2' })}
-          onSubmit={(event) => {
-            event.preventDefault();
-            applySearch();
-          }}
-        >
-          <Input
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder={t('image.generate.librarySearchPlaceholder')}
-            aria-label={t('image.generate.librarySearchPlaceholder')}
-            dir="auto"
+        <div className={css({ display: 'flex', flexDirection: { base: 'column', md: 'row' }, gap: '2' })}>
+          <form
+            className={css({ display: 'flex', flex: '1', gap: '2', minWidth: '0' })}
+            onSubmit={(event) => {
+              event.preventDefault();
+              applyQuery(source);
+            }}
+          >
+            <Input
+              className={css({ flex: '1', minWidth: '0' })}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder={t('image.generate.librarySearchPlaceholder')}
+              aria-label={t('image.generate.librarySearchPlaceholder')}
+              dir="auto"
+            />
+            <Button type="submit" iconStart={<SearchIcon />} className={css({ flexShrink: '0' })}>
+              {t('layout.koi.search')}
+            </Button>
+          </form>
+          <SourceFilter
+            className={css({ flexShrink: '0', width: { base: '100%', md: '160px' } })}
+            value={source}
+            onChange={applyQuery}
           />
-          <Button type="submit" iconStart={<SearchIcon />} className={css({ flexShrink: '0' })}>
-            {t('layout.koi.search')}
-          </Button>
-        </form>
+        </div>
         <div
           className={css({
             display: 'grid',
@@ -294,6 +317,12 @@ function LibraryDialog({
         </div>
         {library.isPending && library.data === undefined ? (
           <p className={css({ margin: '0', color: 'text-muted' })}>{t('image.generate.libraryLoading')}</p>
+        ) : null}
+        {library.data?.total === 0 ? (
+          <Empty
+            title={t(search === '' && source === '' ? 'image.assets.emptyImages' : 'image.gallery.noMatches')}
+            variant="plain"
+          />
         ) : null}
         {library.isError ? (
           <p role="alert" className={css({ margin: '0', color: 'error-text', overflowWrap: 'anywhere' })}>

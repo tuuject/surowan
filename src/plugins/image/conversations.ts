@@ -1,10 +1,13 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import { type HostKind, isHostKind } from '../../platform/im-host/identity.ts';
-import { chats, conversations, rooms } from '../../store/schema/index.ts';
+import { chats, conversations, media, rooms } from '../../store/schema/index.ts';
 import type { Orm } from '../../store/store.ts';
 
-/** What image generation reads from the host's own tables: who a Conversation belongs to. */
+/**
+ * What image generation reads from the host's own tables: who a Conversation
+ * belongs to, and which of its pictures the bot generated.
+ */
 
 /** The Chat of one Conversation, or undefined when it does not exist or names no known host. */
 function conversationChat(
@@ -43,6 +46,16 @@ export function conversationMaySubmit(orm: Orm, conversationId: bigint): boolean
           ?.imageEnabled === true
       );
   }
+}
+
+/** Whether a media row is a generated picture the bot sent; every host's delivery marks those `generated`. */
+export function isGeneratedMedia(orm: Orm, mediaId: bigint): boolean {
+  const row = orm
+    .select({ generated: sql<bigint | null>`json_extract(${media.telegramJson}, '$.generated')` })
+    .from(media)
+    .where(eq(media.id, mediaId))
+    .get();
+  return row !== undefined && Number(row.generated) === 1;
 }
 
 /**

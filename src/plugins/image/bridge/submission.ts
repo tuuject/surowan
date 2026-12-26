@@ -111,10 +111,12 @@ export interface SubmissionDeps {
   /** Whether the conversation may submit new generations (host opt-in included). */
   readonly enabledFor: (conversationId: bigint) => boolean;
   readonly toolImages: ToolImageAccess;
+  /** Whether a chat picture is one of the bot's own generated outputs. */
+  readonly isGeneratedMedia: (mediaId: bigint) => boolean;
 }
 
 export function createSubmission(deps: SubmissionDeps) {
-  const { core, enabledFor, toolImages } = deps;
+  const { core, enabledFor, toolImages, isGeneratedMedia } = deps;
   // A media row re-used as input within this process resolves to the same
   // asset, so repeated generations do not copy the same source image again.
   const inputAssetCache = new Map<bigint, string>();
@@ -143,7 +145,8 @@ export function createSubmission(deps: SubmissionDeps) {
       mime,
       description: '',
       category: '',
-      source: 'upload',
+      // Handing the bot's own picture back does not make it a member's upload.
+      source: isGeneratedMedia(mediaId) ? 'generation' : 'chat',
     });
     inputAssetCache.set(mediaId, asset.id);
     return asset.id;
@@ -174,7 +177,7 @@ export function createSubmission(deps: SubmissionDeps) {
       mime,
       description: '',
       category: '',
-      source: 'upload',
+      source: 'tool',
     });
     toolInputAssetCache.set(key, asset.id);
     return asset.id;

@@ -54,6 +54,19 @@ describe('surowan-utils panel spec table', () => {
     }
   }, 60_000);
 
+  it('forwards the image asset source filter', async () => {
+    const fixture = await panelFixture();
+    try {
+      await loginPanel(fixture);
+      const dry = await runCli(['image', 'asset', 'list', '--source', 'upload,chat', '--dry-run', '--json'], fixture);
+      expect(dry.code, dry.stderr).toBe(0);
+      const url = new URL((JSON.parse(dry.stdout) as { path: string }).path, 'http://admin.test');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ source: 'upload,chat' });
+    } finally {
+      await fixture.close();
+    }
+  }, 60_000);
+
   it('forwards --range, --timezone and --role to the cost routes', async () => {
     const fixture = await panelFixture();
     try {

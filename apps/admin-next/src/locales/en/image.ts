@@ -139,6 +139,13 @@ export const image = {
     listView: 'List view',
     gridView: 'Grid view',
     previewUnavailable: 'Preview unavailable',
+    source: 'Source',
+    allSources: 'All sources',
+    noMatches: 'No matching images',
+    sourceGeneration: 'AI generated',
+    sourceChat: 'Sent in chat',
+    sourceUpload: 'Panel upload',
+    sourceTool: 'From a tool',
   },
   assets: {
     title: 'Image assets',

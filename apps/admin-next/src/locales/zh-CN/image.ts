@@ -136,6 +136,13 @@ export const image: typeof imageEn = {
     listView: '列表视图',
     gridView: '网格视图',
     previewUnavailable: '图片无法预览',
+    source: '来源',
+    allSources: '全部来源',
+    noMatches: '没有符合条件的图片',
+    sourceGeneration: 'AI 生成',
+    sourceChat: '群友上传',
+    sourceUpload: '面板上传',
+    sourceTool: '工具获取',
   },
   assets: {
     title: '生图素材',

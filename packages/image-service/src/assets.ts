@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { and, count, desc, eq, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type {
   AgentAssetSummary,
   AgentPromptAsset,
   AgentPromptSummary,
   ImageAsset,
+  ImageAssetSource,
+  ImageListQuery,
   ListQuery,
   Page,
   PromptAsset,
@@ -278,7 +280,7 @@ export type CreateImageInput = {
   mime: AllowedMime;
   description: string;
   category: string;
-  source: 'upload' | 'generation';
+  source: ImageAssetSource;
   generationId?: string | null;
   outputIndex?: number | null;
 };
@@ -309,7 +311,7 @@ export function createImageService(deps: { db: ImageDatabase; store: ImageStore 
       name: string;
       description: string;
       category: string;
-      source: 'upload' | 'generation';
+      source: ImageAssetSource;
       generationId?: string | null;
       outputIndex?: number | null;
     },
@@ -339,10 +341,12 @@ export function createImageService(deps: { db: ImageDatabase; store: ImageStore 
     return toImageAsset(row);
   }
 
-  function list(query: ListQuery): Page<ImageAsset> {
-    const status = isNull(images.deletedAt);
-    const search: SQL | undefined = imageAssetSearch(query.q);
-    const where = search === undefined ? status : and(status, search);
+  function list(query: ImageListQuery): Page<ImageAsset> {
+    const where = and(
+      isNull(images.deletedAt),
+      query.sources === undefined ? undefined : inArray(images.source, [...query.sources]),
+      imageAssetSearch(query.q),
+    );
     const total = db.select({ value: count() }).from(images).where(where).get()?.value ?? 0;
     const rows = db
       .select()

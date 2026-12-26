@@ -103,7 +103,7 @@ curl -sS -X POST http://127.0.0.1:8787/api/playground/rooms/7/releases \
 | `POST /api/image/prompts` | `{name, body, description?, category?}` |
 | `PUT /api/image/prompts/:id` | `{name, body, description, category, agentVisible}` 中任意几项 |
 | `DELETE /api/image/prompts/:id` | —（归档） |
-| `GET /api/image/images?q=&limit=&offset=` | — |
+| `GET /api/image/images?q=&source=&limit=&offset=` | — |
 | `GET /api/image/images/:id` | — |
 | `GET /api/image/images/:id/content` | 可选查询参数 `variant=original` 或 `preview`（字节） |
 | `POST /api/image/images` | `{name, base64, mime, description?, category?}` |
@@ -113,6 +113,7 @@ curl -sS -X POST http://127.0.0.1:8787/api/playground/rooms/7/releases \
 
 - 提示词 `body` 为 1–32000 字符，且不能含 `{{…}}` 引用分隔符，素材之间不能递归引用。
 - `q` 按文本过滤，`limit` 默认 30（1–100），`offset` 默认 0，列表是 `{items, total, limit, offset}`。
+- 图片素材的 `source` 是它进入素材库的方式：`upload`（面板、API 或 MCP 上传）、`chat`（群友在聊天里发的图被用作参考图）、`tool`（工具返回的图被用作参考图，例如头像、网页图片）或 `generation`（模型生成，包括 Bot 发出后又被拿来当参考图的）。列表的 `source` 参数接受一个或多个值，用逗号分隔，空值等于不筛选，未知值返回 `400 invalid_query`。
 - 读取图片需认证。`variant=preview` 返回不超过 640 × 640 像素的 WebP，原图较小时不放大。响应带强 `ETag`、`Cache-Control: private, no-cache` 和 `Vary: Cookie, Authorization`。每次都需认证；`If-None-Match` 命中时返回 `304`，不做转换。原图缺失返回 `404`；转换失败或输入超过 4000 万像素返回 `500 image_preview_failed`。省略参数或传 `variant=original` 返回原图，响应带 `private, no-store`。参数值不合法或重复时返回 `400 invalid_query`。
 - 图片上传是 `{name, base64, mime}`，`mime` 取 `image/png`、`image/jpeg` 或 `image/webp`，解码后最多 20 MiB。
 - 两个更新端点都接受布尔值 `agentVisible`，默认关闭。打开后，聊天 Agent 能在各会话中查找并使用未归档的素材；管理员仍可提交包含私有提示词素材的生成。参考图更新也接受 `keywords`（单行文本）。

@@ -1,6 +1,6 @@
 import type { Orm } from '../../../store/store.ts';
 import type { PluginTasks } from '../../service.ts';
-import { conversationMaySubmit } from '../conversations.ts';
+import { conversationMaySubmit, isGeneratedMedia } from '../conversations.ts';
 import type { ImageService } from '../service.ts';
 import { createLibrary } from './library.ts';
 import { createReconcile } from './reconcile.ts';
@@ -60,7 +60,12 @@ export function createImageBridge(options: ImageBridgeOptions) {
     return options.eligible?.(generation) ?? true;
   }
 
-  const submission = createSubmission({ core, enabledFor, toolImages });
+  const submission = createSubmission({
+    core,
+    enabledFor,
+    toolImages,
+    isGeneratedMedia: (mediaId) => isGeneratedMedia(orm, mediaId),
+  });
   const reconcileHalf = createReconcile({ core, tasks, canExecute });
   const library = createLibrary({ core });
 

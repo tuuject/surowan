@@ -80,7 +80,11 @@ export const IMAGE_SPECS: readonly EndpointSpec[] = [
     command: 'image asset list',
     method: 'GET',
     path: 'image/images',
-    params: ['q', 'limit', 'offset'],
+    params: ['q', 'source', 'limit', 'offset'],
+    paramDocs: {
+      source:
+        'How the picture entered the library, one value or several separated by commas: upload (panel, API or MCP), chat (sent by a member), tool (returned by a tool, such as an avatar or a web page picture) or generation (made by a model).',
+    },
     summary: 'List reference and generated image assets',
   },
   {

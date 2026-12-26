@@ -25,6 +25,12 @@ export interface ImagePromptAsset {
   readonly updatedAt: string;
 }
 
+/**
+ * How a picture entered the library: uploaded by an administrator, sent by a
+ * member in a chat, returned by a tool, or generated.
+ */
+export type ImageAssetSource = 'upload' | 'chat' | 'tool' | 'generation';
+
 export interface ImageAssetInfo {
   readonly id: string;
   readonly name: string;
@@ -38,7 +44,7 @@ export interface ImageAssetInfo {
   readonly keywords: string;
   /** Whether the agent may discover and use this asset; promotion is an admin action. */
   readonly agentVisible: boolean;
-  readonly source: 'upload' | 'generation';
+  readonly source: ImageAssetSource;
   readonly generationId: string | null;
   readonly outputIndex: number | null;
   readonly createdAt: string;
@@ -224,11 +230,20 @@ export function archiveImagePrompt(id: string): Promise<{ status: string }> {
 }
 
 export function listImageAssets(
-  filters: { readonly q?: string; readonly limit?: number; readonly offset?: number } = {},
+  filters: {
+    readonly q?: string;
+    /** Any of these sources; empty lists every source. */
+    readonly sources?: readonly ImageAssetSource[];
+    readonly limit?: number;
+    readonly offset?: number;
+  } = {},
 ): Promise<ImageSimplePage<ImageAssetInfo>> {
   const params = new URLSearchParams();
   if (filters.q) {
     params.set('q', filters.q);
+  }
+  if (filters.sources !== undefined && filters.sources.length > 0) {
+    params.set('source', filters.sources.join(','));
   }
   if (filters.limit !== undefined) {
     params.set('limit', String(filters.limit));

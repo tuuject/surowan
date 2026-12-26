@@ -8,6 +8,7 @@ import {
   generationStatuses,
   IMAGE_PREVIEW_VERSION,
   idSchema,
+  imageAssetSources,
   imageCreateSchema,
   imageUpdateSchema,
   listSchema,
@@ -165,6 +166,15 @@ async function imagePreview(
 
 /** Prompt/generation bodies stay small; uploads carry a base64 payload. */
 const IMAGE_BODY_TEXT_LIMIT = 30_000_000;
+
+/** `GET image/images` on the wire: `source` is a comma-separated list, and an empty one filters nothing. */
+const imageListQuerySchema = listSchema.extend({
+  source: z
+    .string()
+    .transform((value) => (value === '' ? undefined : value.split(',')))
+    .pipe(z.array(z.enum(imageAssetSources)).optional())
+    .optional(),
+});
 
 /** `GET image/generations` on the wire; `from`/`to` are parsed separately because they need the timezone. */
 const generationListQuerySchema = listSchema.extend({
@@ -326,11 +336,12 @@ export function createImageAdminHandler(deps: ImageAdminDeps) {
 
     if (resource === 'images') {
       if (id === undefined && method === 'GET') {
-        const query = listSchema.safeParse(Object.fromEntries(url.searchParams));
+        const query = imageListQuerySchema.safeParse(Object.fromEntries(url.searchParams));
         if (!query.success) {
           return { kind: 'json', status: 400, body: { error: 'invalid_query', message: '查询参数不合法' } };
         }
-        return { kind: 'json', status: 200, body: core.images.list(query.data) };
+        const { source: sources, ...rest } = query.data;
+        return { kind: 'json', status: 200, body: core.images.list({ ...rest, sources }) };
       }
       if (id === undefined && method === 'POST') {
         try {
