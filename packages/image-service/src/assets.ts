@@ -34,16 +34,79 @@ export function likeLiteral(column: AnySQLiteColumn | SQL, q: string): SQL {
   return sql`${column} LIKE ${`%${escapeLike(q)}%`} ESCAPE '\\'`;
 }
 
-/** Search over the image asset's four text fields; empty queries match all. */
+/** Whitespace-separated terms of a list query; blank queries yield none. */
+function imageAssetSearchTerms(q: string): string[] {
+  return [...new Set(q.split(/\s+/u).filter((term) => term !== ''))];
+}
+
+/** One term against the image asset's four text fields. */
+function imageAssetTermMatch(term: string): SQL {
+  const match = or(
+    likeLiteral(images.name, term),
+    likeLiteral(images.description, term),
+    likeLiteral(images.category, term),
+    likeLiteral(images.keywords, term),
+  );
+  if (match === undefined) {
+    throw new Error('image asset term match is empty');
+  }
+  return match;
+}
+
+/**
+ * One already-split term against the four text fields. Generation list search
+ * splits `q` itself and ANDs these predicates, so this stays a single-term
+ * matcher. Empty queries match all.
+ */
 export function imageAssetSearch(q: string): SQL | undefined {
-  return q.length === 0
-    ? undefined
-    : or(
-        likeLiteral(images.name, q),
-        likeLiteral(images.description, q),
-        likeLiteral(images.category, q),
-        likeLiteral(images.keywords, q),
-      );
+  return q.length === 0 ? undefined : imageAssetTermMatch(q);
+}
+
+/** How many of `terms` hit any of the four text fields. */
+function imageAssetMatchScore(terms: readonly string[]): SQL {
+  return terms
+    .map((term) => sql`(CASE WHEN ${imageAssetTermMatch(term)} THEN 1 ELSE 0 END)`)
+    .reduce((left, right) => sql`${left} + ${right}`);
+}
+
+/**
+ * Image-asset list search: split `q` on whitespace, prefer rows that match every
+ * term, and when none do fall back to rows that match any term, ranked by how
+ * many terms they hit. A blank query matches all rows in recency order.
+ */
+function listImageAssetRows(
+  db: ImageDatabase,
+  query: ListQuery,
+  scope: SQL | undefined,
+): { rows: ImageRow[]; total: number } {
+  const terms = imageAssetSearchTerms(query.q);
+  const recency = [desc(images.createdAt), desc(images.id)] as const;
+  const page = (search: SQL | undefined, order: readonly SQL[]) => {
+    const where = search === undefined ? scope : scope === undefined ? search : and(scope, search);
+    const total = db.select({ value: count() }).from(images).where(where).get()?.value ?? 0;
+    const rows = db
+      .select()
+      .from(images)
+      .where(where)
+      .orderBy(...order)
+      .limit(query.limit)
+      .offset(query.offset)
+      .all();
+    return { rows, total };
+  };
+
+  if (terms.length === 0) {
+    return page(undefined, recency);
+  }
+
+  const allMatch = and(...terms.map(imageAssetTermMatch));
+  const andWhere = scope === undefined ? allMatch : and(scope, allMatch);
+  const andTotal = db.select({ value: count() }).from(images).where(andWhere).get()?.value ?? 0;
+  if (andTotal > 0 || terms.length === 1) {
+    return page(allMatch, recency);
+  }
+
+  return page(or(...terms.map(imageAssetTermMatch)), [sql`${imageAssetMatchScore(terms)} DESC`, ...recency]);
 }
 
 function promptAssetSearch(q: string, includeBody = false): SQL | undefined {
@@ -342,20 +405,11 @@ export function createImageService(deps: { db: ImageDatabase; store: ImageStore 
   }
 
   function list(query: ImageListQuery): Page<ImageAsset> {
-    const where = and(
+    const scope = and(
       isNull(images.deletedAt),
       query.sources === undefined ? undefined : inArray(images.source, [...query.sources]),
-      imageAssetSearch(query.q),
     );
-    const total = db.select({ value: count() }).from(images).where(where).get()?.value ?? 0;
-    const rows = db
-      .select()
-      .from(images)
-      .where(where)
-      .orderBy(desc(images.createdAt), desc(images.id))
-      .limit(query.limit)
-      .offset(query.offset)
-      .all();
+    const { rows, total } = listImageAssetRows(db, query, scope);
     return { items: rows.map(toImageAsset), total, limit: query.limit, offset: query.offset };
   }
 
@@ -450,17 +504,7 @@ export function createImageService(deps: { db: ImageDatabase; store: ImageStore 
   /** The agent-visible library: promoted, non-archived assets, text metadata only. */
   function listAgentVisible(query: ListQuery): Page<AgentAssetSummary> {
     const status = and(isNull(images.deletedAt), eq(images.agentVisible, true));
-    const search: SQL | undefined = imageAssetSearch(query.q);
-    const where = search === undefined ? status : and(status, search);
-    const total = db.select({ value: count() }).from(images).where(where).get()?.value ?? 0;
-    const rows = db
-      .select()
-      .from(images)
-      .where(where)
-      .orderBy(desc(images.createdAt), desc(images.id))
-      .limit(query.limit)
-      .offset(query.offset)
-      .all();
+    const { rows, total } = listImageAssetRows(db, query, status);
     return { items: rows.map(toAgentAssetSummary), total, limit: query.limit, offset: query.offset };
   }
 

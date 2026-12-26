@@ -59,12 +59,7 @@ function simulatedTools(
     }),
     list_image_models: simulated(ListImageModelsInputSchema, ({ offset }) => asResult(imageModelPage(models, offset))),
     search_image_assets: simulated(SearchImageAssetsInputSchema, (input) => {
-      const query = (input.q ?? '').trim().toLowerCase();
-      const found = images.filter((asset) =>
-        [asset.name, asset.description, asset.category, asset.keywords].some((field) =>
-          field.toLowerCase().includes(query),
-        ),
-      );
+      const found = searchReplayImageAssets(images, input.q ?? '');
       return asResult(
         agentAssetPage(
           pageOf(found, (asset) => asset),
@@ -99,6 +94,37 @@ function pageOf<T, Item>(found: readonly T[], project: (entry: T) => Item) {
 /** SQLite's LIKE, which the live prompt search uses, folds ASCII letters only. */
 function foldAscii(text: string): string {
   return text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+}
+
+/**
+ * Replay of the live image-asset list search: split on whitespace, prefer assets
+ * that match every term, otherwise keep assets that match any term and rank
+ * those by how many terms they hit. Library order is recency, matching the live
+ * tie-break.
+ */
+function searchReplayImageAssets(images: readonly AgentAssetSummary[], q: string): AgentAssetSummary[] {
+  const terms = [...new Set(q.split(/\s+/u).filter((term) => term !== ''))];
+  if (terms.length === 0) {
+    return [...images];
+  }
+  const scored = images.map((asset, index) => ({
+    asset,
+    index,
+    hits: terms.filter((term) => imageAssetTermHits(asset, term)).length,
+  }));
+  const all = scored.filter((row) => row.hits === terms.length);
+  const chosen = all.length > 0 ? all : scored.filter((row) => row.hits > 0);
+  if (all.length === 0) {
+    chosen.sort((left, right) => right.hits - left.hits || left.index - right.index);
+  }
+  return chosen.map((row) => row.asset);
+}
+
+function imageAssetTermHits(asset: AgentAssetSummary, term: string): boolean {
+  const needle = term.toLowerCase();
+  return [asset.name, asset.description, asset.category, asset.keywords].some((field) =>
+    field.toLowerCase().includes(needle),
+  );
 }
 
 /** The configured models without their credential references; an invalid list counts as empty. */
