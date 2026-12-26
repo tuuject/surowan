@@ -42,11 +42,18 @@
 ### 4. 面板
 
 - 参考图区固定请求 `source=upload,chat`。
-- 新组件 `apps/admin-next/src/components/image-gallery/source-filter.tsx`，「更多」弹窗与「生图素材」的图片页签共用，默认「全部来源」。
 - 列表视图的「来源」列从原始枚举值改为文案，列宽 112 改为 128，否则英文 “Panel upload” 会被截断。
-- 弹窗里换来源时，输入框里还没提交的搜索词一起生效。
-- 「生图素材」页筛着别的来源时上传图片，筛选回到「全部来源」，刚传的图看得到。
-- 顺带修复：手机宽度下，弹窗的「搜索」按钮原先被挤出弹窗。
+- 「更多」弹窗与「生图素材」的图片页签都用 `ImageAssetFilterForm`（`components/image-gallery/asset-filter.tsx`），里面就是其他列表页的 `ListSearchForm`：带标题的「筛选条件」卡片，文字与来源各有标签，点「搜索」或回车才生效，「重置」清空。
+
+第一版在弹窗里把来源下拉框紧挨在搜索框右边，页面则放在工具栏。用户反馈两个条件挤在一起、看不出用途，要求两处都用列表页的常规筛选组件，于是改成现在这样。随之有几处变化：
+
+- 「生图素材」页多了文字搜索（接口原本就支持 `q`）。
+- 筛选卡片只属于图片页签，所以页签从工具栏移到卡片上方，并从两个按钮换成 Koi `Tabs`，顺序与「Bot 管理员」页一致。
+- 页签与条件写进 URL（`tab`、`search`、`source`），刷新、后退和分享链接都保留；切换页签会清空条件。URL 里不认识的来源按「全部」处理。
+- 弹窗的条件只存在本地，每次打开都是空的。
+- 上传图片后，会挡住新图的条件被清掉（只留「面板上传」）。上传按钮拆成 `components/image-assets/upload-button.tsx`，只在图片页签里挂载：上传途中切走页签或离开页面，完成后不会改写当前 URL。
+- 手机上筛选卡片默认收起，与其他列表页相同。
+- `ListSearchForm` 去掉行间距：按钮折到输入框下一行时，原先空 50px，现在 26px。所有使用它的页面在窄屏下都会变紧凑，一行放得下时没有变化。
 
 ### 5. 截图场景
 
@@ -59,8 +66,8 @@ pnpm test
 # Test Files 704 passed (704)，Tests 3911 passed | 2 skipped (3913)
 pnpm run check
 # 退出码 0
-pnpm exec biome check .
-# Checked 2156 files，No fixes applied.
+pnpm run lint
+# Checked 2157 files，No fixes applied.
 pnpm run admin:test:e2e
 # 70 passed
 pnpm run docs:build && pnpm run docs:verify
@@ -69,17 +76,20 @@ git diff --check
 # 无输出
 ```
 
-独立 QA 在带真实图片服务（上游为假）的 fixture 上走了上传、生成、刷新、筛选，参考图区只剩上传的图，各来源的条数与接口一致。
+以上是改用列表页筛选组件之后的结果。另用浏览器脚本检查了筛选：没点「搜索」不发请求；文字与来源一起生效；「重置」、回车、回到第 1 页、重开弹窗清空；页面刷新与后退；未知来源；上传途中切页签或离开页面。在 1864、1440、768、390、320 宽、中英文下，卡片内没有溢出；只有 320 宽的英文标签折成两行。文档截图 `images/image-assets` 单独跑过，中英文都通过。
 
-QA 提出但没有改的两处：390×844 下弹窗多了一行筛选，翻页器要往下滚 36px 才完整露出；手机列表视图的空态文案居中在 880px 宽的表格里，落在屏幕外（表格布局原本如此）。
+第一版的独立 QA 在带真实图片服务（上游为假）的 fixture 上走了上传、生成、刷新、筛选，参考图区只剩上传的图，各来源的条数与接口一致。
+
+没有改的两处：筛选卡片比原来的一行搜索框高，1864×905 下弹窗要往下滚 167px 才看到翻页器；手机列表视图的空态文案居中在 880px 宽的表格里，落在屏幕外（表格布局原本如此）。
 
 未执行：线上数据库副本上的迁移 079；真实 Telegram / Discord 会话里的入库（来源判定由测试覆盖）；真机浏览器。
 
 ## 提交
 
-`1a2501d1` 的标题写的是 devlog，实际包含第 1–4 节的全部代码、测试、文档与本文：原定的代码提交因标题超过 72 字符被 `commit-msg` 钩子拒绝，已暂存的改动随 devlog 一起提交并推送了。
+`1a2501d1` 的标题写的是 devlog，实际包含第 1–4 节的全部代码、测试、文档与本文：原定的代码提交因标题超过 72 字符被 `commit-msg` 钩子拒绝，已暂存的改动随 devlog 一起提交并推送了。第 4 节的筛选卡片在 `b1fcb949`。
 
 ```txt
 1a2501d1 docs: add image asset source filter devlog
 8e626b3c Add image library scenes to the UI captures
+b1fcb949 Use the list search form to filter image assets
 ```
