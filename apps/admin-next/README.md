@@ -164,7 +164,7 @@ models.dev 目录缓存——`GET /providers/discover` 与 `lookup-metadata` 因
 ```ts
 import {
   ChartPanel, ConfirmDialog, CopyableValue, DetailError, DetailSkeleton,
-  FormActionBar, JsonViewer, KvList, LazyDetails, ListFilterCard, ListFooter,
+  FormActionBar, JsonViewer, KvList, LazyDetails, ListDialogFooter, ListFilterCard, ListFooter,
   ListPageHeader, ListSearchForm, ListToolbar, MonoValue, RowActions, SettingRow,
   SnapshotList, SnapshotNotice, StateBadge, TableShell, TextValue, ToneBadge,
   useClientPagination, useOffsetPagination, useSnapshotPages,
@@ -186,8 +186,9 @@ Models 页只给 Current models 摘要保留 Card，Provider 导航、Connection
   刷新）→ 直接放在页面上的 `TableShell` → `ListFooter`（真实计数与 Koi 分页）。
 - `ListSearchForm` 的输入只是草稿，点 Search 或回车才写进 URL；`ChatFilter` 的
   建议项也不会直接应用查询。
-- 弹窗里用 `ListSearchForm` 的 `compact`：没有标题，手机上不收起，`md` 以上 Search 与 Reset
-  变成第一行输入框右侧的图标按钮（带 Tooltip）。页面不用它。
+- 弹窗里用 `ListSearchForm` 的 `compact`：没有卡片和标题，手机上不收起，`md` 以上 Search 与 Reset
+  变成第一行输入框右侧的图标按钮（带 Tooltip）。弹窗的 `footer` 放 `ListDialogFooter`：计数与翻页
+  不随内容滚动，操作按钮作为 children 传入。页面不用这两个。
 - `RowActions` 是表格行操作：`sm ghost` 按钮或 `md` IconButton，无间距、靠右并向外
   拉 8px，危险操作用 `color="error"`。
 

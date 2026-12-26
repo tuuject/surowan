@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { Button, IconButton } from '@tuuject/koi-react/button';
-import { Card } from '@tuuject/koi-react/card';
 import { Field } from '@tuuject/koi-react/field';
 import { SearchIcon } from '@tuuject/koi-react/icons';
 import { Input } from '@tuuject/koi-react/input';
@@ -44,8 +43,8 @@ interface ListSearchFormProps<T extends QueryFormValues> {
   /** Settles what only the loaded data can decide (which platform a typed chat id is on) when the draft is submitted. */
   readonly resolve?: (draft: T) => T;
   /**
-   * For a dialog, where height is short: no title, never collapsed, and from `md` up the buttons are
-   * icons beside the first row of fields.
+   * For a dialog, where height is short: the bare fields with no card or title, never collapsed, and
+   * from `md` up the buttons are icons beside the first row of fields.
    */
   readonly compact?: boolean;
 }
@@ -104,6 +103,7 @@ export function ListSearchForm<T extends QueryFormValues>({
 
   const form = (
     <form
+      data-list-filter={compact ? 'true' : undefined}
       className={css(
         {
           display: 'flex',
@@ -193,11 +193,7 @@ export function ListSearchForm<T extends QueryFormValues>({
     </form>
   );
 
-  return compact ? (
-    <Card data-list-filter="true">{form}</Card>
-  ) : (
-    <ListFilterCard activeCount={count}>{form}</ListFilterCard>
-  );
+  return compact ? form : <ListFilterCard activeCount={count}>{form}</ListFilterCard>;
 }
 
 interface QueryTextFieldProps {

@@ -6,7 +6,7 @@ import { SearchIcon, UploadIcon } from '@tuuject/koi-react/icons';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListFooter, useOffsetPagination } from '@/components/business';
+import { ListDialogFooter, useOffsetPagination } from '@/components/business';
 import {
   EMPTY_ASSET_FILTER,
   type ImageAssetFilter,
@@ -221,6 +221,7 @@ function LibraryDialog({
     enabled: open,
   });
   const pageCount = pagination.pageCount(library.data?.total);
+  const content = useRef<HTMLDivElement>(null);
   return (
     <Dialog
       open={open}
@@ -229,12 +230,24 @@ function LibraryDialog({
       description={t('image.generate.libraryDescription')}
       size="lg"
       footer={
-        <Button variant="ghost" color="secondary" onClick={onDone}>
-          {t('common.cancel')}
-        </Button>
+        <ListDialogFooter
+          count={library.data?.total ?? 0}
+          page={pagination.page}
+          pageCount={pageCount}
+          busy={library.isPlaceholderData}
+          onPageChange={(next) => {
+            pagination.onPageChange(next);
+            // The pages sit outside the scrolling body, so a new page would open wherever the last one was left.
+            content.current?.scrollIntoView({ block: 'start' });
+          }}
+        >
+          <Button variant="ghost" color="secondary" onClick={onDone}>
+            {t('common.cancel')}
+          </Button>
+        </ListDialogFooter>
       }
     >
-      <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '3' } })}>
+      <div ref={content} className={css({ '& > :not(:last-child)': { marginBlockEnd: '4' } })}>
         <ImageAssetFilterForm
           compact
           value={filter}
@@ -306,13 +319,6 @@ function LibraryDialog({
             {errorMessage(library.error)}
           </p>
         ) : null}
-        <ListFooter
-          count={library.data?.total ?? 0}
-          page={pagination.page}
-          pageCount={pageCount}
-          busy={library.isPlaceholderData}
-          onPageChange={pagination.onPageChange}
-        />
       </div>
     </Dialog>
   );

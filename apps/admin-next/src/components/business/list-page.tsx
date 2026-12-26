@@ -152,6 +152,52 @@ export function ListToolbar({
   );
 }
 
+function ListCount({
+  count,
+  page,
+  cursor = false,
+}: {
+  readonly count: number;
+  readonly page: number;
+  readonly cursor?: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <span className={css({ textStyle: 'small', color: 'text-muted', fontVariantNumeric: 'tabular-nums' })}>
+      {t(cursor ? 'layout.business.cursorPageCount' : 'layout.business.totalCount', { count, page })}
+    </span>
+  );
+}
+
+function ListPages({
+  page,
+  pageCount,
+  onPageChange,
+  busy,
+  siblings = 1,
+}: {
+  readonly page: number;
+  readonly pageCount: number;
+  readonly onPageChange: (page: number) => void;
+  readonly busy: boolean;
+  readonly siblings?: number;
+}): ReactElement {
+  return (
+    <Pagination
+      variant="compact"
+      page={page}
+      pageCount={pageCount}
+      siblings={siblings}
+      aria-busy={busy || undefined}
+      onChange={(next) => {
+        if (!busy || next !== page + 1) {
+          onPageChange(next);
+        }
+      }}
+    />
+  );
+}
+
 /**
  * A truthful count and Koi page navigation. Snapshot, offset and whole-array
  * lists pass their real total. The Playground timeline is a keyset over a
@@ -178,7 +224,6 @@ export function ListFooter({
   readonly busy?: boolean;
   readonly children?: ReactNode;
 }): ReactElement {
-  const { t } = useTranslation();
   const paginated = pageCount !== undefined && onPageChange !== undefined;
   return (
     <div
@@ -193,25 +238,10 @@ export function ListFooter({
         inset ? { padding: '4' } : { paddingBlockStart: '4' },
       )}
     >
-      <span className={css({ textStyle: 'small', color: 'text-muted', fontVariantNumeric: 'tabular-nums' })}>
-        {t(cursor ? 'layout.business.cursorPageCount' : 'layout.business.totalCount', { count, page })}
-      </span>
+      <ListCount count={count} page={page} cursor={cursor} />
       <div className={css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3' })}>
         {children}
-        {paginated ? (
-          <Pagination
-            variant="compact"
-            page={page}
-            pageCount={pageCount}
-            siblings={1}
-            aria-busy={busy || undefined}
-            onChange={(next) => {
-              if (!busy || next !== page + 1) {
-                onPageChange(next);
-              }
-            }}
-          />
-        ) : null}
+        {paginated ? <ListPages page={page} pageCount={pageCount} onPageChange={onPageChange} busy={busy} /> : null}
       </div>
     </div>
   );
@@ -227,5 +257,53 @@ export function RowActions({ children }: { readonly children: ReactNode }): Reac
     <span className={css({ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginInlineEnd: '-2' })}>
       {children}
     </span>
+  );
+}
+
+/**
+ * A `Dialog` footer for a paged list in the dialog's body: the count and pages stay in view while the
+ * body scrolls. `children` are the dialog's actions. On a phone the pages take a row of their own.
+ */
+export function ListDialogFooter({
+  count,
+  page,
+  pageCount,
+  onPageChange,
+  busy,
+  children,
+}: {
+  readonly count: number;
+  readonly page: number;
+  readonly pageCount: number;
+  readonly onPageChange: (page: number) => void;
+  readonly busy: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
+  // A phone's dialog fits one row of pages only without the current page's neighbours.
+  const siblings = useMediaQuery('(min-width: 768px)') ? 1 : 0;
+  return (
+    <>
+      <div
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          marginInlineEnd: { base: 'auto', md: '2' },
+        })}
+      >
+        <ListCount count={count} page={page} />
+      </div>
+      <div
+        className={css({
+          display: 'flex',
+          justifyContent: 'center',
+          order: { base: '-1', md: '0' },
+          width: { base: '100%', md: 'auto' },
+          marginInlineEnd: { md: 'auto' },
+        })}
+      >
+        <ListPages page={page} pageCount={pageCount} onPageChange={onPageChange} busy={busy} siblings={siblings} />
+      </div>
+      {children}
+    </>
   );
 }
