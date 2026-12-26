@@ -236,6 +236,7 @@ function LibraryDialog({
     >
       <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '3' } })}>
         <ImageAssetFilterForm
+          compact
           value={filter}
           onSearch={(next) => {
             setFilter(next);

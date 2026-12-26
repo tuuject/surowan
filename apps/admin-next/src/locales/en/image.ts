@@ -138,7 +138,7 @@ export const image = {
     listView: 'List view',
     gridView: 'Grid view',
     previewUnavailable: 'Preview unavailable',
-    search: 'Search name, description or keywords',
+    search: 'Name, description or keywords',
     source: 'Source',
     noMatches: 'No matching images',
     sourceGeneration: 'AI generated',

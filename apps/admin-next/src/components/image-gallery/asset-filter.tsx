@@ -30,9 +30,11 @@ export function useSourceLabels(): Readonly<Record<ImageAssetSource, string>> {
 export function ImageAssetFilterForm({
   value,
   onSearch,
+  compact = false,
 }: {
   readonly value: ImageAssetFilter;
   readonly onSearch: (value: ImageAssetFilter) => void;
+  readonly compact?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const labels = useSourceLabels();
@@ -40,6 +42,7 @@ export function ImageAssetFilterForm({
     <ListSearchForm<Record<keyof ImageAssetFilter, string>>
       value={value}
       emptyValue={EMPTY_ASSET_FILTER}
+      compact={compact}
       onSearch={(next) => onSearch(toImageAssetFilter(next))}
     >
       {({ draft, change }) => (
