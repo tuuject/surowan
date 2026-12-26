@@ -77,7 +77,9 @@ QA 提出但没有改的两处：390×844 下弹窗多了一行筛选，翻页�
 
 ## 提交
 
+`1a2501d1` 的标题写的是 devlog，实际包含第 1–4 节的全部代码、测试、文档与本文：原定的代码提交因标题超过 72 字符被 `commit-msg` 钩子拒绝，已暂存的改动随 devlog 一起提交并推送了。
+
 ```txt
-b76bffbd Filter image assets by source and keep AI results out of the reference strip
-9f6d7471 Add image library scenes to the UI captures
+1a2501d1 docs: add image asset source filter devlog
+8e626b3c Add image library scenes to the UI captures
 ```
