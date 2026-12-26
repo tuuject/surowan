@@ -107,9 +107,27 @@ test('search_image_assets returns only promoted, non-archived assets and audits 
     await execute.execute('search-desc', { action: 'call', tool: 'search_image_assets', input: { q: '水彩' } }),
   );
   expect(byDescription.assets.map((asset) => asset.id)).toEqual([style.id]);
+  const byTerms = pageOf(
+    await execute.execute('search-terms', {
+      action: 'call',
+      tool: 'search_image_assets',
+      input: { q: '自设 三视图' },
+    }),
+  );
+  expect(byTerms.assets.map((asset) => asset.id)).toEqual([hero.id]);
+  const fallback = pageOf(
+    await execute.execute('search-fallback', {
+      action: 'call',
+      tool: 'search_image_assets',
+      input: { q: '自设 missing' },
+    }),
+  );
+  expect(fallback.assets.map((asset) => asset.id)).toEqual([hero.id]);
 
   const rows = fixtureRef.store.orm.select().from(toolCalls).all();
   expect(rows.filter((row) => row.toolName === 'search_image_assets').map((row) => row.state)).toEqual([
+    'success',
+    'success',
     'success',
     'success',
     'success',
