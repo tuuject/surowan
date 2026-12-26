@@ -144,6 +144,10 @@ models.dev 目录缓存——`GET /providers/discover` 与 `lookup-metadata` 因
 
 - Media 组的第三个图片页（`/image-assets`）：Prompt 素材与参考图库两个标签页，
   各自一份 `useOffsetPagination`，列表统一挂在 `['image-assets']` 查询键下。
+- 筛选是共用的 `ImageAssetFilterForm`（`components/image-gallery/asset-filter.tsx`，即列表页的
+  `ListSearchForm`），参考图库标签页与 `/image-generate` 的「更多」弹窗都用它。页面把标签页与条件
+  写进 URL（`tab`、`search`、`source`），弹窗只存在本地、每次打开清空；生成页的最近素材固定只取
+  `upload` 与 `chat`。
 - 行操作是 `RowActions` + `sm ghost` 按钮：改名走常驻 `RenameDialog`（`open` 驱动、
   打开边沿播种当前名），归档走 `ConfirmDialog`；写成功同时失效
   `image-assets-picker` 与 `image-prompts-picker`（`/image-generate` 的素材选择器）。
@@ -160,7 +164,7 @@ models.dev 目录缓存——`GET /providers/discover` 与 `lookup-metadata` 因
 ```ts
 import {
   ChartPanel, ConfirmDialog, CopyableValue, DetailError, DetailSkeleton,
-  FormActionBar, JsonViewer, KvList, LazyDetails, ListFilterCard, ListFooter,
+  FormActionBar, JsonViewer, KvList, LazyDetails, ListDialogFooter, ListFilterCard, ListFooter,
   ListPageHeader, ListSearchForm, ListToolbar, MonoValue, RowActions, SettingRow,
   SnapshotList, SnapshotNotice, StateBadge, TableShell, TextValue, ToneBadge,
   useClientPagination, useOffsetPagination, useSnapshotPages,
@@ -182,6 +186,9 @@ Models 页只给 Current models 摘要保留 Card，Provider 导航、Connection
   刷新）→ 直接放在页面上的 `TableShell` → `ListFooter`（真实计数与 Koi 分页）。
 - `ListSearchForm` 的输入只是草稿，点 Search 或回车才写进 URL；`ChatFilter` 的
   建议项也不会直接应用查询。
+- 弹窗里用 `ListSearchForm` 的 `compact`：没有卡片和标题，手机上不收起，`md` 以上 Search 与 Reset
+  变成第一行输入框右侧的图标按钮（带 Tooltip）。弹窗的 `footer` 放 `ListDialogFooter`：计数与翻页
+  不随内容滚动，操作按钮作为 children 传入。页面不用这两个。
 - `RowActions` 是表格行操作：`sm ghost` 按钮或 `md` IconButton，无间距、靠右并向外
   拉 8px，危险操作用 `color="error"`。
 

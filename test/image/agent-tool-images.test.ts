@@ -9,7 +9,7 @@ import { encodeContextMessage } from '../../src/context/codec.ts';
 import { ConversationContextStore } from '../../src/context/store/index.ts';
 import { toolImageMarker, toolImageRef } from '../../src/platform/tool-images.ts';
 import { AgentToolImageUnavailableError } from '../../src/plugins/image/bridge/submission.ts';
-import { toolCalls } from '../../src/store/schema/index.ts';
+import { media, messageRevisions, messages, toolCalls } from '../../src/store/schema/index.ts';
 import {
   fixture,
   type ImageAgentFixture,
@@ -137,10 +137,10 @@ test('a retained tool image becomes a core input asset for image_generate', asyn
   expect(generation?.snapshot.imageAssets.map((asset) => asset.id)).toEqual([coreId]);
   expect(generation?.snapshot.imageAssets[0]).toMatchObject({
     name: `输入图 tool-${assetId}`,
-    source: 'upload',
+    source: 'tool',
     mime: expect.stringMatching(/^image\/(png|jpeg)$/),
   });
-  expect(f.service.core.images.get(coreId ?? '')).toMatchObject({ id: coreId, source: 'upload' });
+  expect(f.service.core.images.get(coreId ?? '')).toMatchObject({ id: coreId, source: 'tool' });
   expect(
     f.store.orm
       .select({ toolName: toolCalls.toolName, state: toolCalls.state, errorCode: toolCalls.errorCode })
@@ -231,6 +231,56 @@ test('tool, img_ and library refs keep their order and count toward MAX_INPUT_RE
     `输入图 tool-${assetId}`,
     '输入图 media-6',
     '库图',
+  ]);
+});
+
+test('a chat picture enters the library as a member upload, unless the bot generated it', async () => {
+  const f = await fixture();
+  const now = new Date().toISOString();
+  const seedMedia = (id: bigint, sentByBot: boolean, telegramJson: string) => {
+    f.store.orm
+      .insert(messages)
+      .values({
+        id,
+        conversationId: 42n,
+        chatId: 100n,
+        hostKind: 'telegram',
+        messageNo: id,
+        sentByBot,
+        sentAt: now,
+        receivedAt: now,
+      })
+      .run();
+    f.store.orm
+      .insert(messageRevisions)
+      .values({ id, messageId: id, revisionNo: 1n, kind: 'photo', createdAt: now, rawFragmentJson: '{}' })
+      .run();
+    f.store.orm
+      .insert(media)
+      .values({
+        id,
+        revisionId: id,
+        kind: 'photo',
+        fileId: `file-${id}`,
+        fileUniqueId: `unique-${id}`,
+        telegramJson,
+        hostKind: 'telegram',
+      })
+      .run();
+  };
+  seedMedia(5n, false, JSON.stringify({ file_id: 'file-5', width: 8, height: 8 }));
+  seedMedia(6n, true, JSON.stringify({ sent: true, generated: true }));
+
+  const { execute } = scopeFor(f, (ref) => (ref === 'img_member' ? 5n : ref === 'img_bot' ? 6n : undefined));
+  await execute.execute('chat-pictures', {
+    action: 'call',
+    tool: 'image_generate',
+    input: { prompt: 'combine them', input_image_refs: ['img_member', 'img_bot'] },
+  });
+  const generation = imageDb(f).select().from(imageSchema.generations).get();
+  expect(generation?.snapshot.imageAssets.map(({ name, source }) => ({ name, source }))).toEqual([
+    { name: '输入图 media-5', source: 'chat' },
+    { name: '输入图 media-6', source: 'generation' },
   ]);
 });
 

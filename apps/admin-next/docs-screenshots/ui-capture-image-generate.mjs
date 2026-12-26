@@ -12,7 +12,7 @@ const COLORS = ['#7d97ab', '#c58fa3', '#8fae8b', '#b59a6a', '#8d86b8', '#6fa7a0'
 
 const assetId = (index) => `00000000-0000-4000-8000-00000000000${index}`;
 
-function picture(index) {
+export function picture(index) {
   const color = COLORS[index % COLORS.length];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
     <rect width="512" height="512" fill="#e9eef2"/><circle cx="${150 + index * 45}" cy="150" r="56" fill="#f2d8a8"/>
@@ -20,7 +20,7 @@ function picture(index) {
 }
 
 /** The status endpoint's one model; `maxOutputs` is what each scene varies. */
-function status(maxOutputs) {
+export function status(maxOutputs) {
   return {
     enabled: true,
     models: [

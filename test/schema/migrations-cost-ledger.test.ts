@@ -102,7 +102,7 @@ test('migration 076 keeps every ledger row and allows zero-cost bookings', async
   const reopened = await SqliteStore.open(loaded.config);
   try {
     expect(reopened.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({
-      version: 78n,
+      version: 79n,
     });
     expect(reopened.db.prepare(`SELECT ${COLUMNS} FROM cost_entries ORDER BY id`).all()).toEqual(before);
     expect(reopened.db.prepare("SELECT name FROM sqlite_master WHERE name = 'cost_entries_new'").get()).toBeUndefined();

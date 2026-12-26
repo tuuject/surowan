@@ -103,7 +103,7 @@ Both are catalog rows with a name, a description and a category; neither takes `
 | `POST /api/image/prompts` | `{name, body, description?, category?}` |
 | `PUT /api/image/prompts/:id` | any of `{name, body, description, category, agentVisible}` |
 | `DELETE /api/image/prompts/:id` | — (archives) |
-| `GET /api/image/images?q=&limit=&offset=` | — |
+| `GET /api/image/images?q=&source=&limit=&offset=` | — |
 | `GET /api/image/images/:id` | — |
 | `GET /api/image/images/:id/content` | Optional query parameter `variant=original` or `preview` (bytes) |
 | `POST /api/image/images` | `{name, base64, mime, description?, category?}` |
@@ -113,6 +113,7 @@ Both are catalog rows with a name, a description and a category; neither takes `
 
 - A prompt `body` is 1–32 000 characters and must not contain the `{{…}}` reference delimiters — a prompt asset cannot reference another asset.
 - `q` filters by text, `limit` defaults to 30 (1–100) and `offset` to 0; the listing is `{items, total, limit, offset}`.
+- An image asset's `source` is how it entered the library: `upload` (panel, API or MCP), `chat` (a member's chat picture used as a reference), `tool` (a picture returned by a tool and used as a reference, such as an avatar or a web page image) or `generation` (made by a model, including a picture the bot sent that was then used as a reference). The list's `source` parameter takes one or more values separated by commas; an empty value filters nothing and an unknown one is `400 invalid_query`.
 - The content endpoint requires authentication. With `variant=preview` it returns WebP scaled to fit within 640 × 640 pixels without enlarging the original. The response has a strong `ETag`, `Cache-Control: private, no-cache`, and `Vary: Cookie, Authorization`. Every revalidation requires authentication; a matching `If-None-Match` returns `304` without converting the original. Missing files return `404`; failed conversion or an input above 40 million pixels returns `500 image_preview_failed`. With no variant or `variant=original` the original is returned with `private, no-store`. Invalid or repeated variants return `400 invalid_query`.
 - An image upload is `{name, base64, mime}` with `mime` one of `image/png`, `image/jpeg` or `image/webp`; the decoded picture may be at most 20 MiB.
 - Both update endpoints accept the boolean `agentVisible`, off by default. Enabling it makes a non-archived asset available to the chat agent across conversations. Private prompt assets are still usable in administrator submissions. The image update also accepts `keywords` (a single line of text).

@@ -18,7 +18,7 @@ export { HostTabs } from './host-tabs';
 export { JsonViewer, type JsonViewerProps } from './json-viewer';
 export { type KvItem, KvList, MonoValue, TextValue } from './kv-list';
 export { LazyDetails, type LazyDetailsProps } from './lazy-details';
-export { ListFilterCard, ListFooter, ListPageHeader, ListToolbar, RowActions } from './list-page';
+export { ListDialogFooter, ListFilterCard, ListFooter, ListPageHeader, ListToolbar, RowActions } from './list-page';
 export {
   CLIENT_PAGE_SIZE,
   type ClientPagination,

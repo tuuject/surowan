@@ -1,15 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button } from '@tuuject/koi-react/button';
+import { Button, IconButton } from '@tuuject/koi-react/button';
 import { Field } from '@tuuject/koi-react/field';
 import { SearchIcon } from '@tuuject/koi-react/icons';
 import { Input } from '@tuuject/koi-react/input';
 import { Select } from '@tuuject/koi-react/select';
 import { css } from '@tuuject/koi-react/styled-system/css';
+import { Tooltip } from '@tuuject/koi-react/tooltip';
 import type { ReactElement, ReactNode } from 'react';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListFilterCard } from '@/components/business/list-page';
 import { ResetIcon } from '@/components/icons';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import type { MemoryChatOption } from '@/lib/api/memories';
 import {
   CHAT_HOSTS,
@@ -40,6 +42,11 @@ interface ListSearchFormProps<T extends QueryFormValues> {
   readonly renderSubmitAndResetButton?: ({ onReset }: { onReset: () => void }) => ReactNode;
   /** Settles what only the loaded data can decide (which platform a typed chat id is on) when the draft is submitted. */
   readonly resolve?: (draft: T) => T;
+  /**
+   * For a dialog, where height is short: the bare fields with no card or title, never collapsed, and
+   * from `md` up the buttons are icons beside the first row of fields.
+   */
+  readonly compact?: boolean;
 }
 
 function normalizeValues<T extends QueryFormValues>(value: T): T {
@@ -63,8 +70,10 @@ export function ListSearchForm<T extends QueryFormValues>({
   children,
   renderSubmitAndResetButton,
   resolve,
+  compact = false,
 }: ListSearchFormProps<T>): ReactElement {
   const { t } = useTranslation();
+  const iconButtons = useMediaQuery('(min-width: 768px)') && compact;
   const normalizedValue = normalizeValues(value);
   const [draft, setDraft] = useState<T>(normalizedValue);
   const pushedKey = useRef(valueKey(normalizedValue));
@@ -92,70 +101,99 @@ export function ListSearchForm<T extends QueryFormValues>({
 
   const onReset = () => apply(emptyValue);
 
-  return (
-    <ListFilterCard activeCount={count}>
-      <form
-        className={css({
+  const form = (
+    <form
+      data-list-filter={compact ? 'true' : undefined}
+      className={css(
+        {
           display: 'flex',
           flexWrap: 'wrap',
-          gap: '6',
-          paddingBlockStart: { base: '3', md: '0' },
-          paddingInline: { base: '5', md: '0' },
-          paddingBlockEnd: { base: '5', md: '0' },
+          // No row gap: when the buttons wrap under the fields, their label offset is the space between.
+          columnGap: '6',
+        },
+        compact
+          ? { md: { flexWrap: 'nowrap', columnGap: '4' } }
+          : {
+              paddingBlockStart: { base: '3', md: '0' },
+              paddingInline: { base: '5', md: '0' },
+              paddingBlockEnd: { base: '5', md: '0' },
+            },
+      )}
+      onSubmit={(event) => {
+        event.preventDefault();
+        apply(resolve === undefined ? draft : resolve(draft));
+      }}
+    >
+      <div
+        className={css({
+          containerType: 'inline-size',
+          flex: '1 1 480px',
+          minWidth: '0',
         })}
-        onSubmit={(event) => {
-          event.preventDefault();
-          apply(resolve === undefined ? draft : resolve(draft));
-        }}
       >
         <div
           className={css({
-            containerType: 'inline-size',
-            flex: '1 1 480px',
-            minWidth: '0',
+            display: 'grid',
+            gap: '4',
+            gridTemplateColumns: '1fr',
+            '@container (min-width: 480px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+            '@container (min-width: 720px)': { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
+            '@container (min-width: 1200px)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
           })}
         >
-          <div
-            className={css({
-              display: 'grid',
-              gap: '4',
-              gridTemplateColumns: '1fr',
-              '@container (min-width: 480px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
-              '@container (min-width: 720px)': { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
-              '@container (min-width: 1200px)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
-            })}
-          >
-            {children({
-              draft,
-              change: (patch) => setDraft((previous) => ({ ...previous, ...patch })),
-            })}
-          </div>
-        </div>
-        <div
-          className={css({
-            display: 'flex',
-            flex: 'none',
-            gap: '2',
-            marginInlineStart: 'auto',
-            paddingTop: '26px',
+          {children({
+            draft,
+            change: (patch) => setDraft((previous) => ({ ...previous, ...patch })),
           })}
-        >
-          {renderSubmitAndResetButton ? (
-            renderSubmitAndResetButton({ onReset })
-          ) : (
-            <>
-              <Button type="submit" iconStart={<SearchIcon />}>
-                {t('layout.koi.search')}
-              </Button>
-              <Button type="button" variant="ghost" color="secondary" iconStart={<ResetIcon />} onClick={onReset}>
-                {t('layout.business.reset')}
-              </Button>
-            </>
-          )}
         </div>
-      </form>
-    </ListFilterCard>
+      </div>
+      <div
+        className={css({
+          display: 'flex',
+          flex: 'none',
+          gap: '2',
+          marginInlineStart: 'auto',
+          paddingTop: '26px',
+        })}
+      >
+        {renderSubmitAndResetButton ? (
+          renderSubmitAndResetButton({ onReset })
+        ) : iconButtons ? (
+          <>
+            <Tooltip content={t('layout.koi.search')}>
+              <IconButton
+                type="submit"
+                variant="solid"
+                color="primary"
+                label={t('layout.koi.search')}
+                icon={<SearchIcon />}
+              />
+            </Tooltip>
+            <Tooltip content={t('layout.business.reset')}>
+              <IconButton
+                variant="outline"
+                color="secondary"
+                label={t('layout.business.reset')}
+                icon={<ResetIcon />}
+                onClick={onReset}
+              />
+            </Tooltip>
+          </>
+        ) : (
+          <>
+            <Button type="submit" iconStart={<SearchIcon />}>
+              {t('layout.koi.search')}
+            </Button>
+            <Button type="button" variant="ghost" color="secondary" iconStart={<ResetIcon />} onClick={onReset}>
+              {t('layout.business.reset')}
+            </Button>
+          </>
+        )}
+      </div>
+    </form>
   );
+
+  return compact ? form : <ListFilterCard activeCount={count}>{form}</ListFilterCard>;
 }
 
 interface QueryTextFieldProps {

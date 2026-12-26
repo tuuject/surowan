@@ -95,7 +95,7 @@
 | `surowan_image_model_list` / `surowan_image_model_endpoints` | read | 图片模型 |
 | `surowan_image_prompt_list` / `surowan_image_prompt_show` | read | 生图 Prompt |
 | `surowan_image_prompt_create` / `surowan_image_prompt_update` / `surowan_image_prompt_archive` | write | 生图 Prompt 管理 |
-| `surowan_image_asset_list` / `surowan_image_asset_show` / `surowan_image_asset_content` | read | 参考图 |
+| `surowan_image_asset_list` / `surowan_image_asset_show` / `surowan_image_asset_content` | read | 参考图；list 可用 `source` 按来源筛选，取 `upload`（面板上传）、`chat`（群友上传）、`tool`（工具获取）、`generation`（AI 生成），多个值用逗号分隔 |
 | `surowan_image_asset_upload` / `surowan_image_asset_update` / `surowan_image_asset_archive` | write | 参考图管理 |
 | `surowan_image_generation_resolve` | read | 免费解析生成请求 |
 | `surowan_image_generation_list` / `surowan_image_generation_show` | read | 生成记录；list 先用 `view: "summary"` 加 `q`/`status`/`source`/`model_id`/`input_asset_id`/`from`/`to` 定位，再用 show 读单条详情 |

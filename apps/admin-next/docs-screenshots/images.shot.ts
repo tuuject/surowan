@@ -183,7 +183,7 @@ test('images/image-assets', async ({ page, docLocale }) => {
 
   await page.goto(await adminUrl('/image-assets'));
   await expect(page.getByRole('heading', { name: labels.images.assetsTitle, level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: labels.images.tabImages, exact: true }).click();
+  await page.getByRole('tab', { name: labels.images.tabImages, exact: true }).click();
   const image = page.getByRole('main').getByRole('listitem').filter({ hasText: seed.images.referenceName });
   await expect(image).toBeVisible();
   await image.getByRole('button', { name: labels.common.edit, exact: true }).click();

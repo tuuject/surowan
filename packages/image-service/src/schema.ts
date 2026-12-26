@@ -1,5 +1,5 @@
 import { customType, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
-import type { GenerationSnapshot, SafeError } from './contracts.ts';
+import type { GenerationSnapshot, ImageAssetSource, SafeError } from './contracts.ts';
 
 /**
  * SQLite INTEGER column that maps to TypeScript `number`.
@@ -55,7 +55,7 @@ export const images = sqliteTable(
     category: text('category').notNull().default(''),
     keywords: text('keywords').notNull().default(''),
     agentVisible: integer('agent_visible', { mode: 'boolean' }).notNull().default(false),
-    source: text('source').$type<'upload' | 'generation'>().notNull(),
+    source: text('source').$type<ImageAssetSource>().notNull(),
     generationId: text('generation_id'),
     outputIndex: safeInteger('output_index'),
     createdAt: text('created_at').notNull(),
