@@ -98,7 +98,8 @@ export function ListSearchForm<T extends QueryFormValues>({
         className={css({
           display: 'flex',
           flexWrap: 'wrap',
-          gap: '6',
+          // No row gap: when the buttons wrap under the fields, their label offset is the space between.
+          columnGap: '6',
           paddingBlockStart: { base: '3', md: '0' },
           paddingInline: { base: '5', md: '0' },
           paddingBlockEnd: { base: '5', md: '0' },

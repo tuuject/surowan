@@ -144,8 +144,10 @@ models.dev 目录缓存——`GET /providers/discover` 与 `lookup-metadata` 因
 
 - Media 组的第三个图片页（`/image-assets`）：Prompt 素材与参考图库两个标签页，
   各自一份 `useOffsetPagination`，列表统一挂在 `['image-assets']` 查询键下。
-- 来源筛选是共用的 `SourceFilter`（`components/image-gallery/source-filter.tsx`），参考图库标签页与
-  `/image-generate` 的「更多」弹窗都用它；生成页的最近素材固定只取 `upload` 与 `chat`。
+- 筛选是共用的 `ImageAssetFilterForm`（`components/image-gallery/asset-filter.tsx`，即列表页的
+  `ListSearchForm`），参考图库标签页与 `/image-generate` 的「更多」弹窗都用它。页面把标签页与条件
+  写进 URL（`tab`、`search`、`source`），弹窗只存在本地、每次打开清空；生成页的最近素材固定只取
+  `upload` 与 `chat`。
 - 行操作是 `RowActions` + `sm ghost` 按钮：改名走常驻 `RenameDialog`（`open` 驱动、
   打开边沿播种当前名），归档走 `ConfirmDialog`；写成功同时失效
   `image-assets-picker` 与 `image-prompts-picker`（`/image-generate` 的素材选择器）。

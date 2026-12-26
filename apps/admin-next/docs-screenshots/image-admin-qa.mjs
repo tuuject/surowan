@@ -286,7 +286,7 @@ try {
       }
       // Use the exact output id; even fresh generations can share a display name.
       const outputThumb = thumbnail(generationOutput.id);
-      await page.getByRole('button', { name: labels.images, exact: true }).click();
+      await page.getByRole('tab', { name: labels.images, exact: true }).click();
       if (phase === 'after') {
         await expect(grid).toHaveAttribute('aria-selected', 'true');
         await shot('reference-library-grid', main.getByRole('listitem').filter({ has: outputThumb }), [
@@ -294,7 +294,7 @@ try {
         ]);
         await selectList();
         await page.reload();
-        await page.getByRole('button', { name: labels.images, exact: true }).click();
+        await page.getByRole('tab', { name: labels.images, exact: true }).click();
         await expect(list).toHaveAttribute('aria-selected', 'true');
       }
       await selectList();

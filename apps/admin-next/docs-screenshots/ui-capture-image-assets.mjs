@@ -108,11 +108,29 @@ async function openAssets(page, view) {
   await stubLibrary(page);
   await page.addInitScript((value) => localStorage.setItem('admin-image-assets-view', value), view);
   await page.goto('/image-assets');
-  await page.getByRole('button', { name: '图片', exact: true }).click();
+  // The tabs were plain buttons before the filter moved into a card.
+  const name = { name: '图片', exact: true };
+  await page.getByRole('tab', name).or(page.getByRole('button', name)).click();
   await picturesLoaded(page);
 }
 
-const sourceFilter = (scope) => scope.getByLabel('来源', { exact: true });
+/** Fills the filter card, expanding it first on a phone, and runs the search. `undefined` leaves a field alone. */
+async function applyFilter(scope, { source, search }, pause = async () => {}) {
+  const card = scope.locator('[data-list-filter]');
+  const collapsed = card.getByRole('button', { name: /筛选条件/, expanded: false });
+  if (await collapsed.isVisible()) {
+    await collapsed.click();
+    await pause();
+  }
+  if (source !== undefined) {
+    await card.getByLabel('来源', { exact: true }).selectOption({ label: source });
+  }
+  if (search !== undefined) {
+    await card.getByRole('textbox').fill(search);
+  }
+  await pause();
+  await card.getByRole('button', { name: '搜索', exact: true }).click();
+}
 
 export const IMAGE_ASSETS_SCENES = [
   { id: 'image-assets-recent-strip', run: openPicker },
@@ -122,7 +140,7 @@ export const IMAGE_ASSETS_SCENES = [
     afterOnly: true,
     async run(page) {
       const dialog = await openLibrary(page);
-      await sourceFilter(dialog).selectOption({ label: '群友上传' });
+      await applyFilter(dialog, { source: '群友上传' });
       await dialog.getByText('共 3 条').waitFor();
       await picturesLoaded(page);
     },
@@ -134,7 +152,7 @@ export const IMAGE_ASSETS_SCENES = [
     afterOnly: true,
     async run(page) {
       await openAssets(page, 'grid');
-      await sourceFilter(page).selectOption({ label: '面板上传' });
+      await applyFilter(page, { source: '面板上传' });
       await page.getByText('共 3 条').waitFor();
       await picturesLoaded(page);
     },
@@ -147,21 +165,20 @@ export const IMAGE_ASSETS_FLOWS = [
     id: 'image-assets-filter-library',
     async run(page) {
       const dialog = await openLibrary(page);
-      await page.waitForTimeout(900);
-      await sourceFilter(dialog).selectOption({ label: 'AI 生成' });
+      const pause = () => page.waitForTimeout(900);
+      await pause();
+      await applyFilter(dialog, { source: 'AI 生成' }, pause);
       await dialog.getByText('共 9 条').waitFor();
-      await page.waitForTimeout(900);
-      await sourceFilter(dialog).selectOption({ label: '群友上传' });
+      await pause();
+      await applyFilter(dialog, { source: '群友上传' }, pause);
       await dialog.getByText('共 3 条').waitFor();
-      await page.waitForTimeout(900);
-      await dialog.getByRole('textbox').fill('便利店');
-      await dialog.getByRole('button', { name: '搜索', exact: true }).click();
+      await pause();
+      await applyFilter(dialog, { search: '便利店' }, pause);
       await dialog.getByText('没有符合条件的图片').waitFor();
-      await page.waitForTimeout(900);
-      await dialog.getByRole('textbox').fill('5098');
-      await dialog.getByRole('button', { name: '搜索', exact: true }).click();
+      await pause();
+      await applyFilter(dialog, { search: '5098' }, pause);
       await dialog.getByText('共 1 条').waitFor();
-      await page.waitForTimeout(900);
+      await pause();
       await dialog.getByRole('button', { name: /media-5098/ }).click();
       await dialog.waitFor({ state: 'hidden' });
       await page.waitForTimeout(1_200);
@@ -171,17 +188,20 @@ export const IMAGE_ASSETS_FLOWS = [
     id: 'image-assets-filter-page',
     async run(page) {
       await openAssets(page, 'grid');
-      await page.waitForTimeout(900);
-      for (const [label, count] of [
+      const pause = () => page.waitForTimeout(900);
+      await pause();
+      for (const [source, count] of [
         ['AI 生成', 9],
         ['群友上传', 3],
         ['面板上传', 3],
-        ['全部来源', 16],
       ]) {
-        await sourceFilter(page).selectOption({ label });
+        await applyFilter(page, { source }, pause);
         await page.getByText(`共 ${count} 条`).waitFor();
-        await page.waitForTimeout(900);
+        await pause();
       }
+      await page.locator('[data-list-filter]').getByRole('button', { name: '重置', exact: true }).click();
+      await page.getByText('共 16 条').waitFor();
+      await pause();
     },
   },
 ];

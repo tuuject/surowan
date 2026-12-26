@@ -3,12 +3,15 @@ import { Button } from '@tuuject/koi-react/button';
 import { Dialog } from '@tuuject/koi-react/dialog';
 import { Empty } from '@tuuject/koi-react/empty';
 import { SearchIcon, UploadIcon } from '@tuuject/koi-react/icons';
-import { Input } from '@tuuject/koi-react/input';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListFooter, useOffsetPagination } from '@/components/business';
-import { SourceFilter, type SourceFilterValue } from '@/components/image-gallery/source-filter.tsx';
+import {
+  EMPTY_ASSET_FILTER,
+  type ImageAssetFilter,
+  ImageAssetFilterForm,
+} from '@/components/image-gallery/asset-filter.tsx';
 import { ImageThumbnail } from '@/components/image-gallery/thumbnail.tsx';
 import type { ImageAssetInfo, ImageAssetSource } from '@/lib/api/images.ts';
 import { listImageAssets, uploadImageAsset } from '@/lib/api/images.ts';
@@ -192,9 +195,7 @@ function LibraryDialog({
   readonly onPick: (asset: PickedAsset) => void;
 }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState('');
-  const [search, setSearch] = useState('');
-  const [source, setSource] = useState<SourceFilterValue>('');
+  const [filter, setFilter] = useState<ImageAssetFilter>(EMPTY_ASSET_FILTER);
   const [wasOpen, setWasOpen] = useState(open);
   // Seeded on the open edge, kept through the exit fade: a reopening starts a
   // fresh search from page 1, never the page the last visit ended on.
@@ -202,19 +203,17 @@ function LibraryDialog({
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {
-      setDraft('');
-      setSearch('');
-      setSource('');
+      setFilter(EMPTY_ASSET_FILTER);
       pagination.onPageChange(1);
     }
   }
   // The library is only fetched while the dialog is actually open.
   const library = useQuery({
-    queryKey: ['image-assets', 'library', search, source, pagination.pageSize, pagination.offset],
+    queryKey: ['image-assets', 'library', filter, pagination.pageSize, pagination.offset],
     queryFn: () =>
       listImageAssets({
-        q: search,
-        sources: source === '' ? [] : [source],
+        q: filter.search,
+        sources: filter.source === '' ? [] : [filter.source],
         limit: pagination.pageSize,
         offset: pagination.offset,
       }),
@@ -222,12 +221,6 @@ function LibraryDialog({
     enabled: open,
   });
   const pageCount = pagination.pageCount(library.data?.total);
-  /** The text in the box always applies with the filter, so the list never answers an older query. */
-  const applyQuery = (nextSource: SourceFilterValue) => {
-    setSearch(draft.trim());
-    setSource(nextSource);
-    pagination.onPageChange(1);
-  };
   return (
     <Dialog
       open={open}
@@ -242,32 +235,13 @@ function LibraryDialog({
       }
     >
       <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '3' } })}>
-        <div className={css({ display: 'flex', flexDirection: { base: 'column', md: 'row' }, gap: '2' })}>
-          <form
-            className={css({ display: 'flex', flex: '1', gap: '2', minWidth: '0' })}
-            onSubmit={(event) => {
-              event.preventDefault();
-              applyQuery(source);
-            }}
-          >
-            <Input
-              className={css({ flex: '1', minWidth: '0' })}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder={t('image.generate.librarySearchPlaceholder')}
-              aria-label={t('image.generate.librarySearchPlaceholder')}
-              dir="auto"
-            />
-            <Button type="submit" iconStart={<SearchIcon />} className={css({ flexShrink: '0' })}>
-              {t('layout.koi.search')}
-            </Button>
-          </form>
-          <SourceFilter
-            className={css({ flexShrink: '0', width: { base: '100%', md: '160px' } })}
-            value={source}
-            onChange={applyQuery}
-          />
-        </div>
+        <ImageAssetFilterForm
+          value={filter}
+          onSearch={(next) => {
+            setFilter(next);
+            pagination.onPageChange(1);
+          }}
+        />
         <div
           className={css({
             display: 'grid',
@@ -320,7 +294,9 @@ function LibraryDialog({
         ) : null}
         {library.data?.total === 0 ? (
           <Empty
-            title={t(search === '' && source === '' ? 'image.assets.emptyImages' : 'image.gallery.noMatches')}
+            title={t(
+              filter.search === '' && filter.source === '' ? 'image.assets.emptyImages' : 'image.gallery.noMatches',
+            )}
             variant="plain"
           />
         ) : null}
