@@ -11,6 +11,8 @@
       "!!**/routeTree.gen.ts",
       "!!apps/admin-next/styled-system",
       "!!dev-data",
+      "!!.agents",
+      "!!.claude",
       "!!skills/**/examples",
       "!!apps/docs/content/public/examples",
       "!!apps/docs/content/public/config.schema.json",
