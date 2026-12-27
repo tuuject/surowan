@@ -1,17 +1,14 @@
 import type { AgentContext, AgentMessage } from '@earendil-works/pi-agent-core';
+import { and, eq, sql } from 'drizzle-orm';
 import { estimateTextTokens } from '../../platform/token-estimate.ts';
+import { buckets } from '../../store/schema/index.ts';
 import { isLowDailyTokenBudget } from '../../store/sleep.ts';
 import { guardToolExecution } from '../tool-execution.ts';
 import { logContextInjected, logZzzExposure, scopeChatId } from './observability.ts';
-import {
-  deferCollectingBucket,
-  estimateToolDefinitionTokens,
-  hostFor,
-  recordToolRegistry,
-  validateToolRegistry,
-} from './support.ts';
+import { hostFor } from './services.ts';
+import { estimateToolDefinitionTokens, recordToolRegistry, validateToolRegistry } from './tool-registry.ts';
 import { collectTranscriptMessageIds, estimateMessagesTokens, estimateTranscriptCharacters } from './transcript.ts';
-import type { AgentRun, RoundControl, RunScope, StopReason } from './types.ts';
+import type { AgentRun, RoundControl, RunScope, RuntimeServices, StopReason } from './types.ts';
 
 /**
  * Round control: injecting user batches, freeing the agent at a round end, and
@@ -186,4 +183,34 @@ export function createRoundControl(scope: RunScope, run: AgentRun): RoundControl
   };
 
   return { pendingUserTags, injectBatch, injectPending, freeAgent, stop, refreshZzz };
+}
+
+/**
+ * Anchors the next batch's collection window at the moment the agent becomes
+ * free. A batch that collected while the model was working (its messages
+ * arrived mid-round) would otherwise be handed over the instant the round ends,
+ * having collected far less than its bucket window.
+ *
+ * The window is the batch's own, recorded when it opened, not this run's
+ * configuration snapshot: a reload after the run started still reaches a batch
+ * opened since, and never one opened before.
+ *
+ * Extension-only: a batch whose own deadline is already later — one whose first
+ * message arrived after this round ended — keeps it. The write is what also
+ * re-schedules the scheduler, which recomputes its next wake from deadlines.
+ */
+function deferCollectingBucket(services: RuntimeServices, conversationId: bigint, freeSince: number): void {
+  const bucket = services.store.orm
+    .select({ id: buckets.id, windowSeconds: buckets.windowSeconds })
+    .from(buckets)
+    .where(and(eq(buckets.conversationId, conversationId), eq(buckets.state, 'collecting')))
+    .get();
+  if (bucket === undefined) {
+    return;
+  }
+  const atLeast = new Date(freeSince + Number(bucket.windowSeconds) * 1_000).toISOString();
+  services.store.orm.run(
+    sql`UPDATE buckets SET deadline_at = ${atLeast}, updated_at = ${new Date(freeSince).toISOString()}
+       WHERE id = ${bucket.id} AND state = 'collecting' AND deadline_at < ${atLeast}`,
+  );
 }

@@ -1,9 +1,8 @@
-import type { AgentMessage, AgentTool } from '@earendil-works/pi-agent-core';
+import type { AgentMessage } from '@earendil-works/pi-agent-core';
 import { and, eq } from 'drizzle-orm';
 import { capability } from '../../capabilities/execute-tool.ts';
-import { createTyping } from '../../capabilities/typing-tool.ts';
 import { ContextBuilder } from '../../context/builder/index.ts';
-import type { InvocationContext, VisibleSender } from '../../platform/invocation-context.ts';
+import type { VisibleSender } from '../../platform/invocation-context.ts';
 import { applyToolSchemaKeywords } from '../../platform/tool-schema.ts';
 import { buckets } from '../../store/schema/index.ts';
 import type { CachedConversationAgent } from '../conversation-runtime.ts';
@@ -11,13 +10,12 @@ import { attachBucketToInvocation } from '../invocation-queue/index.ts';
 import { guardToolExecution } from '../tool-execution.ts';
 import { scopeChatId } from './observability.ts';
 import {
-  buildTools,
   estimateToolRegistryCharacters,
   estimateToolRegistryTokens,
-  hostFor,
   recordToolRegistry,
   validateToolRegistry,
-} from './support.ts';
+} from './tool-registry.ts';
+import { createRunTools, createRunTyping } from './toolset.ts';
 import { createCachedAgent, estimateInputTokens, lastStickerCatalog } from './transcript.ts';
 import type { AgentRun, RunScope } from './types.ts';
 
@@ -109,12 +107,7 @@ export function createAgentRun(scope: RunScope, zzzExposed: boolean): AgentRun {
     );
     return true;
   };
-  const typingConversation = services.conversation(identity);
-  const typing = createTyping(
-    hostFor(services, identity.hostKind).activity,
-    { conversation: typingConversation, policy: hostFor(services, identity.hostKind).policy(typingConversation) },
-    signal,
-  );
+  const typing = createRunTyping(services, contextState, signal);
   // A capability that detects a changed capability list (web search's engines)
   // has to say so mid-run; the sink exists before the agent does and is bound
   // once the agent is available.
@@ -125,28 +118,28 @@ export function createAgentRun(scope: RunScope, zzzExposed: boolean): AgentRun {
       steer: (text) => steerSink.deliver?.(text),
     }) ?? []),
   ];
-  const buildToolsFor = (target: InvocationContext, exposeZzz: boolean): readonly AgentTool[] =>
-    buildTools(
-      services,
-      target,
-      config,
-      deadline,
-      capabilities,
-      executableCapabilities,
-      exposeZzz ? zzz : undefined,
-      config.agent.send_barrier_enabled === true ? holdForNewMessages : undefined,
-      () => {
+  const runTools = createRunTools(services, {
+    context: contextState,
+    config,
+    deadline,
+    refs: capabilities,
+    executable: executableCapabilities,
+    zzz: zzzExposed ? zzz : undefined,
+    hooks: {
+      ...(config.agent.send_barrier_enabled === true ? { holdForNewMessages } : {}),
+      onDuplicateSend: () => {
         state.duplicateSendRejections += 1;
       },
-      (outcome) => {
+      onSendOutcome: (outcome) => {
         state.consecutiveSilentSends = outcome === 'silent' ? state.consecutiveSilentSends + 1 : 0;
       },
-      () => {
+      onEndInvocation: () => {
         state.endRequested = true;
       },
-    );
+    },
+  });
   const auditRun = { invocation_id: invocationId.toString() };
-  const tools = applyToolSchemaKeywords(buildToolsFor(contextState, zzzExposed), toolSchemaKeywords).map((tool) =>
+  const tools = applyToolSchemaKeywords(runTools, toolSchemaKeywords).map((tool) =>
     guardToolExecution(tool, services.secrets, auditRun),
   );
   validateToolRegistry(tools, model.contextWindow);

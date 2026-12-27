@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { toolCalls as toolCallsTable } from '../../store/schema/index.ts';
 import type { InvocationOutcome } from '../scheduler/index.ts';
-import { hostFor } from './support.ts';
+import { hostFor } from './services.ts';
 import { openingBucketId } from './transcript.ts';
 import type { AgentRun, RoundControl, RunScope } from './types.ts';
 

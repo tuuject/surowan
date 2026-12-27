@@ -5,12 +5,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { Agent } from '@earendil-works/pi-agent-core';
-import {
-  DUPLICATE_SEND_REJECTION_LIMIT,
-  duplicateSendGuard,
-  emptyTextHandling,
-  SILENT_SEND_LIMIT,
-} from '../../capabilities/send/support.ts';
+import { sendPolicy } from '../../capabilities/send/policy.ts';
+import { DUPLICATE_SEND_REJECTION_LIMIT, SILENT_SEND_LIMIT } from '../../capabilities/send/support.ts';
 import { estimateMessageTokens } from '../../context/codec.ts';
 import { composeAgentPrompt, PromptOverrideError, preparePromptOverride } from '../../platform/agent-prompt.ts';
 import type { KeyedSemaphore } from '../../platform/concurrency.ts';
@@ -105,13 +101,9 @@ export async function runReplay(
   const capture = createReplayTools(registry, systemResources, {
     // Whatever a simulation reads is read here: a change made mid-run shows up in the next one.
     simulations: deps.simulate?.(config, new Set(registry.capabilities.map((entry) => entry.name))) ?? new Map(),
-    ...(config.agent.send_max_text_length === undefined ? {} : { maxTextLength: config.agent.send_max_text_length }),
-    disallowBlankLines: config.agent.send_disallow_blank_lines === true,
-    allowReplyMessageMultipleTimes: config.agent.allow_reply_message_multiple_times === true,
-    ...duplicateSendGuard(config.agent.send_duplicate_guard_enabled, () => {
+    ...sendPolicy(config.agent, () => {
       duplicateSendRejections += 1;
     }),
-    ...emptyTextHandling(config.agent),
     onSendOutcome: (outcome) => {
       consecutiveSilentSends = outcome === 'silent' ? consecutiveSilentSends + 1 : 0;
     },

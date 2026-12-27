@@ -7,8 +7,8 @@ import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { Static } from 'typebox';
 import { sendContentKey } from '../../capabilities/send/guards.ts';
 import { SEND_REPLY_MAX_PARTS, type SendInputSchema } from '../../capabilities/send/index.ts';
+import { effectiveEmptyTextStrategy } from '../../capabilities/send/policy.ts';
 import {
-  effectiveEmptyTextStrategy,
   fallbackSentText,
   fillEmptyText,
   isMissingTextSend,

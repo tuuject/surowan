@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { TelegramTransport } from '../../src/adapters/local-monolith/telegram/host.ts';
 import { createSendTools } from '../../src/capabilities/send/index.ts';
-import { duplicateSendGuard } from '../../src/capabilities/send/support.ts';
+import { duplicateSendGuard } from '../../src/capabilities/send/policy.ts';
 import { invocationCapabilities, type TestInvocationContext, testSendToolEnv } from '../helpers.ts';
 import { conversationContext, type Fixture, sendAudit, sendsUsed, setup, toolAudit } from './fixtures.ts';
 

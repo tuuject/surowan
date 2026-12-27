@@ -285,3 +285,45 @@ test('a model that declares minimal tool-schema keywords is sent reduced tool de
   expect(snapshot?.request_json).not.toContain('minLength');
   store.close();
 });
+
+test('the registry preflight counts every tool a scene of the same configuration registers', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'surowan-agent-tool-preflight-all-'));
+  directories.push(directory);
+  const configPath = join(directory, 'config.jsonc');
+  await writeTestConfig(
+    directory,
+    configPath,
+    testConfigJsonc(directory, (config) => {
+      Object.assign(config.agent, { end_invocation_enabled: true });
+    }),
+  );
+  const loaded = await loadConfig(configPath);
+  const faux = fauxProvider({
+    provider: 'agent',
+    models: [{ id: 'agent-model', input: ['text'], contextWindow: 1_000_000, maxTokens: 100 }],
+  });
+  const configStore = await testConfigStore(loaded, fauxRegistry(faux));
+  const store = await SqliteStore.open(loaded.config);
+  const runtime = new AgentRuntime({
+    store,
+    configStore,
+    secrets: new SecretStore(),
+    ...testTelegramRuntime({
+      sendMessage: async () => ({ message_id: 1, date: 1, chat: { id: 123456789 } }),
+      sendSticker: async () => ({ message_id: 1, date: 1, chat: { id: 123456789 } }),
+    }),
+    bot: { id: 999n, displayName: 'Surowan', username: 'surowan' },
+    systemResources: emptySystemResources(),
+  });
+  const context = previewContext('telegram');
+  const { tools } = runtime.sceneToolDefinitions(context, loaded.config);
+
+  expect(tools.map((tool) => tool.name)).toContain('end_invocation');
+  // A second tool of the same name is refused exactly when the first is counted.
+  for (const tool of tools) {
+    expect(() => runtime.validateAdditionalTools(context, [tool], faux.getModel())).toThrow(
+      `Duplicate tool name: ${tool.name}`,
+    );
+  }
+  store.close();
+});

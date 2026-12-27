@@ -8,7 +8,7 @@ import type { ImageContent } from '@earendil-works/pi-ai';
 import { createExecuteTool } from '../../capabilities/execute-tool.ts';
 import { createReadTool } from '../../capabilities/read-tool.ts';
 import { createSendTools } from '../../capabilities/send/index.ts';
-import { duplicateSendGuard } from '../../capabilities/send/support.ts';
+import { sendPolicy } from '../../capabilities/send/policy.ts';
 import { ContextBuilder, type StablePrompt } from '../../context/builder/index.ts';
 import { ContextRefStore } from '../../context/refs.ts';
 import { buildSceneContext, type SceneContext } from '../../context/scene/index.ts';
@@ -143,11 +143,7 @@ function defaultRegistry(deps: ReplayPrepareDeps, context: InvocationContext, co
       'private',
     ),
     capabilities: unavailableCapabilities(),
-    sendRateLimit: { sendsPerWindow: 1, windowSeconds: 1 },
-    maxTextLength: config.agent.send_max_text_length,
-    disallowBlankLines: config.agent.send_disallow_blank_lines === true,
-    allowReplyMessageMultipleTimes: config.agent.allow_reply_message_multiple_times === true,
-    ...duplicateSendGuard(config.agent.send_duplicate_guard_enabled),
+    ...sendPolicy(config.agent),
     deadline: Number.MAX_SAFE_INTEGER,
     bot: { id: 0n, displayName: '', username: null },
   });

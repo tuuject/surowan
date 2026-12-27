@@ -25,6 +25,7 @@ import { TelegramMediaClient } from '../adapters/local-monolith/telegram/media.t
 import { awaitServerAttempts } from '../capabilities/mcp/availability.ts';
 import { McpManager } from '../capabilities/mcp/index.ts';
 import { MediaService } from '../capabilities/media/index.ts';
+import { sendRateLimit } from '../capabilities/send/policy.ts';
 import { AgentRuntime } from '../orchestration/agent-runtime/index.ts';
 import { renderOperatorPrompt } from '../platform/agent-prompt.ts';
 import { KeyedSemaphore } from '../platform/concurrency.ts';
@@ -227,10 +228,7 @@ async function runDoctorChecks(
           : {
               telegram: createTelegramHost({
                 transport: grammyTelegramTransport(telegramBot.bot.api),
-                sendRate: () => ({
-                  sendsPerWindow: config.agent.rate_limits.sends_per_window,
-                  windowSeconds: config.agent.rate_limits.window_seconds,
-                }),
+                sendRate: () => sendRateLimit(config.agent),
               }),
               discord: unwiredImHost('discord', 'The doctor does not connect Discord'),
             },

@@ -2,7 +2,7 @@ import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai';
 import Type from 'typebox';
 import { afterAll, describe, expect, test, vi } from 'vitest';
-import { validateToolRegistry } from '../../src/orchestration/agent-runtime/support.ts';
+import { validateToolRegistry } from '../../src/orchestration/agent-runtime/tool-registry.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
 import { estimateTextTokens } from '../../src/platform/token-estimate.ts';
 import { cleanupFixtureDirectories, fixture, update, withoutIdleWait } from './hot-inject-fixtures.ts';
