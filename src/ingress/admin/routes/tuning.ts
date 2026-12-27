@@ -5,24 +5,22 @@ import { MODELS_DEV_URL } from '../../../platform/models-dev.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { BusinessStore } from '../../../store/store.ts';
-import { clearDebugPayloads, modelsDevUrlEdit, type PayloadClearResult, parseDeveloperSettings } from '../developer.ts';
+import { clearDebugPayloads, modelsDevUrlEdit, parseDeveloperSettings } from '../developer.ts';
 import { harnessEdits, harnessView, parseHarnessBody } from '../harness.ts';
+import type { InFlightWork } from '../in-flight.ts';
 
 export interface TuningAdminDeps {
   readonly store: BusinessStore;
   readonly configStore: RuntimeConfigurationStore;
   readonly configReloader: ConfigController | undefined;
   readonly secrets: SecretStore | undefined;
-  /** The in-flight debug payload cleanup, shared with `stop()`. */
-  readonly payloadClear: {
-    current(): Promise<PayloadClearResult> | undefined;
-    set(value: Promise<PayloadClearResult> | undefined): void;
-  };
+  readonly inFlight: InFlightWork;
 }
 
 /** `/api/developer*` and `/api/harness*` — the tuning fields of the config file. */
 export function createTuningAdminHandler(deps: TuningAdminDeps) {
-  const { store, configStore, configReloader, secrets, payloadClear } = deps;
+  const { store, configStore, configReloader, secrets, inFlight } = deps;
+  let clearingPayloads = false;
 
   const developerView = async (reloader: ConfigController) => {
     const { loaded, revision } = await readConfigFile(reloader, secrets);
@@ -137,16 +135,15 @@ export function createTuningAdminHandler(deps: TuningAdminDeps) {
     async handle(request: Request, segments: readonly string[]): Promise<Response | undefined> {
       const route = segments.join('/');
       if (route === 'developer/model-payloads' && request.method === 'DELETE') {
-        if (payloadClear.current() !== undefined) {
+        if (clearingPayloads) {
           return json({ error: 'clear_in_progress', message: 'Model payload cleanup is already running' }, 409);
         }
-        const running = clearDebugPayloads(store.orm);
-        payloadClear.set(running);
+        clearingPayloads = true;
         try {
-          const cleared = await running;
+          const cleared = await inFlight.track(clearDebugPayloads(store.orm));
           return json({ cleared_model_calls: cleared.modelCalls, cleared_image_attempts: cleared.imageAttempts });
         } finally {
-          payloadClear.set(undefined);
+          clearingPayloads = false;
         }
       }
       if (route === 'developer') {
