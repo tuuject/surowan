@@ -4,7 +4,6 @@
  */
 
 import type { Static } from 'typebox';
-import type { AgentRuntimeConfig, EmptyTextSendStrategy } from '../../platform/config/index.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
 import type { ImDeliveryFailure, ImMentionRequest, ImOutgoingPart } from '../../platform/im-host/delivery.ts';
 import { type ImConversationRef, toSenderId } from '../../platform/im-host/identity.ts';
@@ -14,8 +13,7 @@ import type { CapabilityRefResolver, InvocationContext } from '../../platform/in
 import type { BusinessStore } from '../../store/store.ts';
 import type { SendInputSchema, SendToolInput } from './index.ts';
 import type { GeneratedPicture, GeneratedPictureRef } from './picture-types.ts';
-
-export type { EmptyTextSendStrategy };
+import type { SendPolicy } from './policy.ts';
 
 /**
  * Tool error for a send held back by the barrier. The new batch is injected at
@@ -26,14 +24,6 @@ export const SEND_BARRIER_TEXT =
 
 /** Duplicate rejections an invocation may collect; one more ends the run. */
 export const DUPLICATE_SEND_REJECTION_LIMIT = 3;
-
-/** The guard option for `agent.send_duplicate_guard_enabled`; only an explicit `false` turns it off. */
-export function duplicateSendGuard(
-  enabled: boolean | undefined,
-  onRejected: () => void = () => {},
-): Pick<SendToolEnvironment, 'duplicateSendGuard'> {
-  return enabled === false ? {} : { duplicateSendGuard: { onRejected } };
-}
 
 export const sendDuplicateText = (platform: string): string =>
   `Not sent: send_duplicate. This exact message was already published in this run and ${platform} accepted it. Do not send it again; if nothing else needs saying, stop without calling send.`;
@@ -68,28 +58,6 @@ export const silentSendText = (platform: string, part?: number): string =>
   part === undefined
     ? `Handled without sending: the call had no text, and the silent-success empty-text strategy processed it. No ${platform} message was published, so this is a successful fallback rather than a delivery. Do not retry the same empty call.`
     : `Part ${part} was handled without sending: it had no text, and the silent-success empty-text strategy processed it. No ${platform} message was published for that part.`;
-
-/**
- * The strategy in force for one tool environment. A fallback list without an
- * explicit strategy keeps the pre-strategy behavior (random text).
- */
-export function effectiveEmptyTextStrategy(
-  environment: Pick<SendToolEnvironment, 'emptyTextStrategy' | 'emptyTextFallback'>,
-): EmptyTextSendStrategy {
-  return environment.emptyTextStrategy ?? (environment.emptyTextFallback === undefined ? 'reject' : 'random_text');
-}
-
-/** The environment option for the resolved `agent.send_empty_text_strategy`. */
-export function emptyTextHandling(
-  agent: Pick<AgentRuntimeConfig, 'send_empty_text_strategy' | 'send_empty_text_fallback_texts'>,
-): Pick<SendToolEnvironment, 'emptyTextStrategy' | 'emptyTextFallback'> {
-  return {
-    emptyTextStrategy: agent.send_empty_text_strategy,
-    ...(agent.send_empty_text_strategy === 'random_text'
-      ? { emptyTextFallback: agent.send_empty_text_fallback_texts }
-      : {}),
-  };
-}
 
 /**
  * Gives a text message the model left without text one of the configured
@@ -184,7 +152,8 @@ export function isMissingTextSend(input: Static<typeof SendInputSchema>): boolea
   return 'problem' in narrowed && narrowed.missingText === true;
 }
 
-export interface SendToolEnvironment {
+/** Everything one invocation's send tools work with: the configured policy plus this run's wiring. */
+export interface SendToolEnvironment extends SendPolicy {
   readonly store: BusinessStore;
   /** The host that carries this conversation; the only thing that speaks Telegram. */
   readonly host: ImHost;
@@ -192,33 +161,6 @@ export interface SendToolEnvironment {
   readonly conversation: ImConversationRef;
   readonly context: InvocationContext;
   readonly capabilities: CapabilityRefResolver;
-  /**
-   * Sliding-window send rate limit, applied per chat: a long-lived
-   * invocation may legitimately send many times, but a loop must never flood
-   * one group.
-   */
-  readonly sendRateLimit: { readonly sendsPerWindow: number; readonly windowSeconds: number };
-  readonly maxTextLength: number | undefined;
-  readonly disallowBlankLines: boolean;
-  readonly allowReplyMessageMultipleTimes?: boolean;
-  /**
-   * Duplicate send guard: rejects a text or sticker identical to one this
-   * invocation already published, or repeating its last message's content
-   * under another reply target, and reports each rejection so the run can
-   * stop a model that keeps repeating itself. Reply-policy bypass rejections
-   * (`send_bypass`) report through the same hook. Absent when the guard is off.
-   */
-  readonly duplicateSendGuard?: { readonly onRejected: () => void };
-  /**
-   * What a text message without `text` does. Absent means `reject`; a
-   * fallback list without a strategy keeps the pre-strategy random behavior.
-   */
-  readonly emptyTextStrategy?: EmptyTextSendStrategy;
-  /**
-   * Texts a text message without `text` is sent with under `random_text`,
-   * one picked at random per message. Absent when no fallback texts apply.
-   */
-  readonly emptyTextFallback?: readonly string[];
   /**
    * Reports what a send tool really did: `published` for a message the host
    * accepted, `silent` for a handled empty-text call that published nothing.

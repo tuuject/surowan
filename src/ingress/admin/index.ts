@@ -14,7 +14,6 @@ import {
   isSignatureAuthorization,
   type ProgrammaticCredential,
 } from './credential-gate.ts';
-import type { PayloadClearResult } from './developer.ts';
 import { closeServer, parseOriginHost } from './http.ts';
 import { McpEndpoint, type McpEndpointDeps } from './mcp/index.ts';
 import { McpOAuth, oauthDisabled } from './oauth/index.ts';
@@ -29,14 +28,10 @@ export class AdminServer {
   readonly #passkeys: AdminPasskeys | undefined;
   readonly #oauth: McpOAuth | undefined;
   readonly #secrets: SecretStore | undefined;
-  readonly #healthAbort = new AbortController();
-  readonly #healthChecks = new Set<Promise<unknown>>();
-  readonly #mouthpieceDrafts = new Set<Promise<unknown>>();
   readonly #routes: AdminRoutes;
   readonly #mcp: McpEndpoint;
   readonly #minimalMcp: McpEndpoint;
   #server: ServerType | undefined;
-  #payloadClear: Promise<PayloadClearResult> | undefined;
 
   constructor(options: AdminServerOptions) {
     this.#options = options;
@@ -61,19 +56,7 @@ export class AdminServer {
       auth: this.#auth,
       passkeys: this.#passkeys,
       oauth: this.#oauth,
-      healthSignal: AbortSignal.any([
-        this.#healthAbort.signal,
-        ...(options.shutdownSignal === undefined ? [] : [options.shutdownSignal]),
-      ]),
-      healthChecks: this.#healthChecks,
-      mouthpieceDrafts: this.#mouthpieceDrafts,
       warnings,
-      payloadClear: {
-        current: () => this.#payloadClear,
-        set: (value) => {
-          this.#payloadClear = value;
-        },
-      },
     });
     const mcpDeps: McpEndpointDeps = {
       orm: options.store.orm,
@@ -142,9 +125,7 @@ export class AdminServer {
   async stop(): Promise<void> {
     const server = this.#server;
     this.#server = undefined;
-    this.#healthAbort.abort(new Error('Admin server is stopping'));
-    await Promise.allSettled([...this.#healthChecks, ...this.#mouthpieceDrafts]);
-    await this.#payloadClear?.catch(() => undefined);
+    await this.#routes.stop();
     if (server === undefined) {
       return;
     }

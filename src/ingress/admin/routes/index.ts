@@ -8,8 +8,8 @@ import { LongTaskService } from '../../../store/long-tasks/index.ts';
 import type { WarningService } from '../../../store/warnings.ts';
 import type { AdminAuth } from '../auth.ts';
 import { createControlAdminHandler } from '../control.ts';
-import type { PayloadClearResult } from '../developer.ts';
 import { createDiscordAdminHandler } from '../discord.ts';
+import { InFlightWork } from '../in-flight.ts';
 import { createInspectionAdminHandler } from '../inspection.ts';
 import { createInvocationMediaReader } from '../invocation-media.ts';
 import type { AdminServerOptions } from '../options.ts';
@@ -44,18 +44,8 @@ export interface AdminRoutesDeps {
   readonly auth: AdminAuth;
   readonly passkeys: AdminPasskeys | undefined;
   readonly oauth: import('../oauth/index.ts').McpOAuth | undefined;
-  /** Aborted when admin stops; joined with the host's shutdown signal. */
-  readonly healthSignal: AbortSignal;
-  readonly healthChecks: Set<Promise<unknown>>;
-  /** Live in-flight mouthpiece drafts; `stop()` awaits them like the health checks. */
-  readonly mouthpieceDrafts: Set<Promise<unknown>>;
   /** Shared with the scheduler and login path; the panel may fall back to its own instance. */
   readonly warnings: WarningService;
-  /** The in-flight debug payload cleanup, shared with `stop()`. */
-  readonly payloadClear: {
-    current(): Promise<PayloadClearResult> | undefined;
-    set(value: Promise<PayloadClearResult> | undefined): void;
-  };
 }
 
 /**
@@ -64,18 +54,8 @@ export interface AdminRoutesDeps {
  * back into `AdminServer`.
  */
 export function createAdminRoutes(deps: AdminRoutesDeps) {
-  const {
-    options,
-    auth,
-    passkeys,
-    oauth,
-    healthSignal,
-    healthChecks,
-    mouthpieceDrafts,
-    payloadClear,
-    staticDir,
-    warnings,
-  } = deps;
+  const { options, auth, passkeys, oauth, staticDir, warnings } = deps;
+  const inFlight = new InFlightWork(options.shutdownSignal);
   const reloader = options.configReloader;
   const secrets = options.secrets;
   const scheduler: BucketScheduler | undefined = options.scheduler;
@@ -127,7 +107,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       configStore: options.configStore,
       configReloader: reloader,
       secrets,
-      payloadClear,
+      inFlight,
     }),
     toolModel: createToolModelAdminHandler({
       configReloader: reloader,
@@ -158,8 +138,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       configStore: options.configStore,
       configReloader: reloader,
       secrets,
-      healthSignal,
-      healthChecks,
+      inFlight,
     }),
     chats: createChatsAdminHandler({
       store: options.store,
@@ -186,8 +165,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       store: options.store,
       configStore: options.configStore,
       secrets,
-      stopSignal: healthSignal,
-      drafts: mouthpieceDrafts,
+      inFlight,
     }),
     playground: createPlaygroundAdminRoutes({ playground, scheduler }),
     telegram: createTelegramAdminHandler({
@@ -206,7 +184,7 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
     live: createLiveAdminHandler({
       orm: options.store.orm,
       auth,
-      stopSignal: healthSignal,
+      stopSignal: inFlight.signal,
       ...(options.liveStreams === undefined ? {} : { options: options.liveStreams }),
     }),
     inspection: createInspectionAdminHandler({
@@ -237,6 +215,8 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       ...(options.mcpServerTools === undefined ? {} : { mcpServerTools: options.mcpServerTools }),
     }),
     static: createStaticAssetHandler({ staticDir }),
+    /** Ends the live streams and waits for the slow work requests started. */
+    stop: () => inFlight.stop(),
   };
 }
 

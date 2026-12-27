@@ -14,6 +14,7 @@ import type { RuntimeConfigurationStore } from '../../../platform/runtime-config
 import type { SecretStore } from '../../../platform/secrets.ts';
 import { AdminQueryError, UPSTREAM_FAILURE_STATUS } from '../../../store/admin-query/common.ts';
 import type { BusinessStore } from '../../../store/store.ts';
+import type { InFlightWork } from '../in-flight.ts';
 import { keychainErrorStatus } from '../keychain-error.ts';
 import { checkModelHealth, parseHealthCheckBody } from '../model-health.ts';
 import { discover, lookupMetadata } from '../providers/discover.ts';
@@ -45,15 +46,15 @@ import {
   visionEdits,
 } from '../providers/write.ts';
 
+/** Each check is a billed model call. */
+const MAX_CONCURRENT_HEALTH_CHECKS = 3;
+
 export interface ProvidersAdminDeps {
   readonly store: BusinessStore;
   readonly configStore: RuntimeConfigurationStore;
   readonly configReloader: ConfigController | undefined;
   readonly secrets: SecretStore | undefined;
-  /** Aborted when admin stops; joins every health check's own request signal. */
-  readonly healthSignal: AbortSignal;
-  /** Live in-flight health checks; `stop()` awaits this same set. */
-  readonly healthChecks: Set<Promise<unknown>>;
+  readonly inFlight: InFlightWork;
 }
 
 /** What one provider write does: file edits plus in-place value rotations. */
@@ -71,7 +72,8 @@ function asWritePlan(build: ConfigEdit[] | WritePlan): WritePlan {
  * on the same write path (`/api/vision`, `/api/thinking-level`).
  */
 export function createProvidersAdminHandler(deps: ProvidersAdminDeps) {
-  const { store, configStore, configReloader, secrets, healthSignal, healthChecks } = deps;
+  const { store, configStore, configReloader, secrets, inFlight } = deps;
+  let runningHealthChecks = 0;
 
   /**
    * A write endpoint: the file is read for the prechecks, the edits are applied
@@ -222,18 +224,18 @@ export function createProvidersAdminHandler(deps: ProvidersAdminDeps) {
       } catch (error) {
         return json({ error: 'config_invalid', message: redact(secrets, error) }, 422);
       }
-      if (healthSignal.aborted) {
+      if (inFlight.signal.aborted) {
         return json({ error: 'server_stopping', message: 'Admin server is stopping' }, 503);
       }
-      if (healthChecks.size >= 3) {
+      if (runningHealthChecks >= MAX_CONCURRENT_HEALTH_CHECKS) {
         return json({ error: 'health_check_busy', message: 'Three model health checks are already running' }, 429);
       }
-      const check = checkModelHealth(store, context, body, AbortSignal.any([request.signal, healthSignal]));
-      healthChecks.add(check);
+      const check = checkModelHealth(store, context, body, AbortSignal.any([request.signal, inFlight.signal]));
+      runningHealthChecks += 1;
       try {
-        return json(await check);
+        return json(await inFlight.track(check));
       } finally {
-        healthChecks.delete(check);
+        runningHealthChecks -= 1;
       }
     }
     // Checked before the body is parsed, so a missing revision is reported as

@@ -10,12 +10,12 @@ import { modelToolError } from '../tool-execution.ts';
 import {
   failModelCall,
   finishModelCall,
+  recordAgentMessage,
   recordModelCallRequest,
   recordModelCallResponse,
   scopeChatId,
   startModelCall,
 } from './observability.ts';
-import { recordAgentMessage } from './support.ts';
 import { markBucketInjected, persistMessage } from './transcript.ts';
 import type { AgentRun, RoundControl, RunScope } from './types.ts';
 

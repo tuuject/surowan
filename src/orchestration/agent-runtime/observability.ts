@@ -6,7 +6,7 @@ import type { ContextHeader } from '../../context/store/types.ts';
 import { type BudgetScope, policyScopeChatId } from '../../platform/host-profile.ts';
 import { serializeModelRequestForAudit } from '../../platform/models/request-audit.ts';
 import { recordModelCallCharge } from '../../store/cost-ledger.ts';
-import { dailyUsage, modelCalls } from '../../store/schema/index.ts';
+import { agentMessages, dailyUsage, modelCalls } from '../../store/schema/index.ts';
 import { type DailyTokenBudget, meteredTokens } from '../../store/sleep.ts';
 import type { RuntimeServices } from './types.ts';
 
@@ -253,4 +253,37 @@ export function failModelCall(services: RuntimeServices, callId: bigint, errorCo
     })
     .where(and(eq(modelCalls.id, callId), eq(modelCalls.state, 'pending')))
     .run();
+}
+
+export function recordAgentMessage(
+  services: RuntimeServices,
+  invocationId: bigint,
+  role: 'assistant' | 'tool_result' | 'harness_nudge',
+  text: string,
+  thinking = '',
+  toolCallId?: string,
+): bigint {
+  const sequence =
+    services.store.orm
+      .all<{ value: bigint }>(
+        sql`SELECT COALESCE(MAX(sequence_no), 0) + 1 AS value FROM agent_messages WHERE invocation_id = ${invocationId}`,
+      )
+      .at(0)?.value ?? 1n;
+  const created = services.store.orm
+    .insert(agentMessages)
+    .values({
+      invocationId,
+      sequenceNo: sequence,
+      role,
+      text,
+      thinkingText: thinking,
+      toolCallId,
+      createdAt: new Date().toISOString(),
+    })
+    .returning({ id: agentMessages.id })
+    .get();
+  if (created === undefined) {
+    throw new Error('agent_messages insert returned no row');
+  }
+  return created.id;
 }

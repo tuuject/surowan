@@ -73,9 +73,9 @@ export function appendToBucket(
     // instant reply. Treating "an invocation is queued or running" as
     // immediately due would make every message its own zero-length bucket now
     // that attach exists, and anchoring here alone would hand over a
-    // barely-collected batch the moment a long round ends —
-    // `AgentRuntime#deferCollectingBucket` therefore only ever pushes this
-    // deadline later, to `round end + window`.
+    // barely-collected batch the moment a long round ends — the round control
+    // (`agent-runtime/run-round.ts`) therefore only ever pushes this deadline
+    // later, to `round end + window`.
     //
     // The timing is read once, here, and stored with the batch: a reload of
     // the intake timing fields reaches the next batch, while this one keeps

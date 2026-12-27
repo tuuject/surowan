@@ -7,13 +7,13 @@ import { toolCalls } from '../../store/schema/index.ts';
 import { finishToolCall, startToolCall } from '../../store/store.ts';
 import { recentSendCount } from './guards.ts';
 import { releasePictures } from './photos.ts';
+import { effectiveEmptyTextStrategy } from './policy.ts';
 import { replyPolicyText, textConstraintsText } from './prompts.ts';
 import { deliverSend } from './publish.ts';
 import { recordRejectedSend, recordSilentSend } from './record.ts';
 import { checkReplyParts } from './reply-check.ts';
 import {
   type Deliver,
-  effectiveEmptyTextStrategy,
   FULL_SURFACE_TEXT_LENGTH,
   fallbackSentText,
   fillEmptyText,

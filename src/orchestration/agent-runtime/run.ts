@@ -1,3 +1,4 @@
+import { createCapabilityResolver } from '../../context/refs.ts';
 import { configuredToolSchemaKeywords } from '../../platform/config/index.ts';
 import { completeAgentSettings } from '../../platform/config/resolve.ts';
 import { hostExecutionProfile } from '../../platform/host-profile.ts';
@@ -20,7 +21,7 @@ import { executeRun } from './run-finish.ts';
 import { bindRequestHooks, subscribeRunEvents } from './run-hooks.ts';
 import { createRoundControl } from './run-round.ts';
 import { bindTurnHooks } from './run-turns.ts';
-import { capabilitiesFor } from './support.ts';
+import { toolRegistryTokenLimit } from './tool-registry.ts';
 import type { RunScope, RunState, RuntimeServices } from './types.ts';
 
 /**
@@ -78,13 +79,13 @@ export async function runInvocation(
             }) ?? true,
         },
   );
-  // The retained transcript must fit this run's model window. The tool registry
-  // is capped at 10% of the window by `validateToolRegistry`, so reserve that
-  // much alongside the stable prompt and the output budget; a hot reload that
-  // lowers either model limit then rebuilds an oversized Context on this run's
-  // first open instead of seeding a transcript the provider would reject.
+  // The retained transcript must fit this run's model window, so reserve the
+  // most the tool registry may take alongside the stable prompt and the output
+  // budget; a hot reload that lowers either model limit then rebuilds an
+  // oversized Context on this run's first open instead of seeding a transcript
+  // the provider would reject.
   const promptTokens = estimateTextTokens(stable.systemPrompt);
-  const toolReserveTokens = Math.ceil(model.contextWindow * 0.1);
+  const toolReserveTokens = Math.ceil(toolRegistryTokenLimit(model.contextWindow));
   const maxRetainedTokens = Math.max(
     0,
     Math.floor(model.contextWindow * config.agent.context_stop_ratio) -
@@ -131,7 +132,7 @@ export async function runInvocation(
       scope: profile.budgetScope,
     });
   contextState.setSystemPrompt(stable.systemPrompt);
-  const capabilities = capabilitiesFor(services, header);
+  const capabilities = createCapabilityResolver(services.refs, header);
   const state: RunState = {
     turns: 0,
     turnsSinceInjection: 0,

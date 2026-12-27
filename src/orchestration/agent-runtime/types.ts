@@ -170,34 +170,22 @@ export interface RunState {
   stopReason: StopReason;
 }
 
+/** Options the runtime falls back to its own instance for. */
+type DefaultedOptions = 'contextInjectors' | 'modelGate' | 'conversationRuntime';
+
 /**
- * Everything the runtime was assembled with, held by reference. Modules outside
- * the class take this instead of the class instance, so the canonical context
+ * Everything the runtime works with: what its host supplied, with the defaults
+ * filled in, plus the context stores it builds itself. Modules outside the
+ * class take this instead of the class instance, so the canonical context
  * store, the live header objects and the per-Conversation caches stay shared
  * rather than copied.
  */
-export interface RuntimeServices {
-  readonly store: BusinessStore;
-  readonly configStore: RuntimeConfigurationStore;
-  readonly secrets: SecretStore;
-  readonly hosts: Readonly<Partial<Record<HostKind, ImHost>>>;
-  readonly conversation: AgentRuntimeOptions['conversation'];
-  readonly bot: AgentRuntimeOptions['bot'];
-  readonly systemResources: SystemResources;
-  readonly capabilityTools: CapabilityToolFactory | undefined;
-  readonly skillVisibility: ((skill: SystemSkill, target: SkillVisibilityTarget) => boolean) | undefined;
-  readonly additionalTools: ToolFactory | undefined;
-  readonly mcpSkills: McpSkillSourceFactory | undefined;
-  readonly directImageLoader: DirectImageLoader | undefined;
-  readonly toolImageStore: ToolImageStore | undefined;
-  readonly modelGate: KeyedSemaphore;
+export interface RuntimeServices
+  extends Omit<AgentRuntimeOptions, DefaultedOptions>,
+    Required<Pick<AgentRuntimeOptions, DefaultedOptions>> {
   readonly contextBuilder: ContextBuilder;
   readonly contexts: ConversationContextStore;
   readonly refs: ContextRefStore;
-  readonly imageGeneration: AgentRuntimeOptions['imageGeneration'];
-  readonly mediaFiles: AgentRuntimeOptions['mediaFiles'];
-  readonly conversationRuntime: ConversationRuntime;
-  readonly contextInjectors: readonly ContextInjector[];
 }
 
 /** The typing indicator a run keeps alive until the agent is free again. */

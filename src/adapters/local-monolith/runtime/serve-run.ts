@@ -3,6 +3,7 @@
  * the loops that keep the process alive until the shutdown path resolves.
  */
 
+import { sendRateLimit } from '../../../capabilities/send/policy.ts';
 import { reconcileStickerSets } from '../../../capabilities/stickers/sets.ts';
 import { ConversationContextStore } from '../../../context/store/index.ts';
 import { DiscordIngestion } from '../../../ingress/discord-ingestion/index.ts';
@@ -51,6 +52,7 @@ export interface ServeCore {
  */
 export function connectServeHosts(session: ServeContext, services: ServeServices): ServeHosts {
   const { state } = session;
+  const sendRate = () => sendRateLimit(services.configStore.current().config.agent);
   // One host for both delivery and chat action: its per-conversation activity
   // bookkeeping is what keeps the ingestion status and the model's own
   // `typing` call from doubling up requests. With no instance it refuses every
@@ -71,10 +73,7 @@ export function connectServeHosts(session: ServeContext, services: ServeServices
             mediaCache: () => services.configStore.current().config.paths.media_cache,
           });
     },
-    sendRate: () => ({
-      sendsPerWindow: services.configStore.current().config.agent.rate_limits.sends_per_window,
-      windowSeconds: services.configStore.current().config.agent.rate_limits.window_seconds,
-    }),
+    sendRate,
   });
   state.host = telegramHost;
   // Rooms show the same identity the Telegram bot has, so a mixed deployment
@@ -90,10 +89,7 @@ export function connectServeHosts(session: ServeContext, services: ServeServices
     self: new TelegramConnectionIdentity(services.telegram),
     pictures: services.playgroundAssets,
     profiles: () => roomProfiles,
-    sendRate: () => ({
-      sendsPerWindow: services.configStore.current().config.agent.rate_limits.sends_per_window,
-      windowSeconds: services.configStore.current().config.agent.rate_limits.window_seconds,
-    }),
+    sendRate,
   });
   state.roomHost = playgroundHost;
   // Discord is the same shape: whichever Gateway connection is current carries
@@ -108,10 +104,7 @@ export function connectServeHosts(session: ServeContext, services: ServeServices
       services.discord.current === undefined
         ? undefined
         : createDiscordProfiles({ store: services.store, transport: () => services.discord.transport() }),
-    sendRate: () => ({
-      sendsPerWindow: services.configStore.current().config.agent.rate_limits.sends_per_window,
-      windowSeconds: services.configStore.current().config.agent.rate_limits.window_seconds,
-    }),
+    sendRate,
   });
   state.discordHost = discordHost;
   return { telegramHost, playgroundHost, discordHost };

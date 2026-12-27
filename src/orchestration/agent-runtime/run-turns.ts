@@ -1,7 +1,8 @@
 import { SEND_TOOL_NAMES } from '../../capabilities/send/index.ts';
 import { DUPLICATE_SEND_REJECTION_LIMIT, SILENT_SEND_LIMIT } from '../../capabilities/send/support.ts';
 import { activeSleepUntil, isDailyTokenBudgetReached } from '../../store/sleep.ts';
-import { estimateToolRegistryTokens, recordAgentMessage } from './support.ts';
+import { recordAgentMessage } from './observability.ts';
+import { estimateToolRegistryTokens } from './tool-registry.ts';
 import { estimateInputTokens, maybeCollect } from './transcript.ts';
 import type { AgentRun, RoundControl, RunScope } from './types.ts';
 

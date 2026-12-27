@@ -1,7 +1,7 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { ImageContent } from '@earendil-works/pi-ai';
 import { createExecuteTool } from '../../capabilities/execute-tool.ts';
-import type { EmptyTextSendStrategy } from '../../capabilities/send/support.ts';
+import type { SendPolicy } from '../../capabilities/send/policy.ts';
 import { isMemoActive, searchMemoEntries } from '../../context/memo-pad/search.ts';
 import { SystemResourceError, type SystemResources } from '../../platform/system-resources.ts';
 import { ToolError } from '../../platform/tool-error.ts';
@@ -46,19 +46,14 @@ export function toolDefinition(tool: ReplayToolDefinition): ReplayToolDefinition
   return { name: tool.name, label: tool.label, description: tool.description, parameters: tool.parameters };
 }
 
-export interface ReplayToolOptions {
+/**
+ * The configured send policy, mirrored within one scene, plus what the run
+ * supplies. The rate limit counts real deliveries, so a scene has none.
+ */
+export interface ReplayToolOptions extends Partial<Omit<SendPolicy, 'sendRateLimit'>> {
   readonly readImage?: (ref: string, signal: AbortSignal) => Promise<ImageContent>;
   /** The plugins' simulations for this run, by capability name. */
   readonly simulations?: ReadonlyMap<string, SimulatedTool>;
-  readonly maxTextLength?: number;
-  readonly disallowBlankLines?: boolean;
-  readonly allowReplyMessageMultipleTimes?: boolean;
-  /** Mirrors the production duplicate send guard within one replay scene. */
-  readonly duplicateSendGuard?: { readonly onRejected: () => void };
-  /** Mirrors the production empty-text strategy for a text message sent without text. */
-  readonly emptyTextStrategy?: EmptyTextSendStrategy;
-  /** Mirrors the production fallback texts under `random_text`. */
-  readonly emptyTextFallback?: readonly string[];
   /** Mirrors the production outcome hook, for the consecutive-silent breaker. */
   readonly onSendOutcome?: (outcome: 'published' | 'silent') => void;
   readonly replyMessageIds?: ReadonlySet<string>;
