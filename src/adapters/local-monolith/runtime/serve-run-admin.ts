@@ -66,40 +66,26 @@ export async function startAdminServer(session: ServeContext, assembly: ServeAss
       mediaDownloaders: downloaders,
       pluginPanel: plugins.panel,
       shutdownSignal: replayShutdown.signal,
-      replayPreflight: (id, selection) => {
-        try {
-          return replay.inspect(id, selection);
-        } catch (error) {
-          if (error instanceof ReplayError) {
-            throw new AdminQueryError(error.code, error.message, error.status);
-          }
-          throw error;
-        }
-      },
-      invocationPrompts: (id) => {
-        try {
-          return replay.prompts(id);
-        } catch (error) {
-          if (error instanceof ReplayError) {
-            throw new AdminQueryError(error.code, error.message, error.status);
-          }
-          throw error;
-        }
-      },
-      replayInvocation: async (id, input, signal) => {
-        try {
-          return await replay.run(id, input, signal);
-        } catch (error) {
-          if (error instanceof ReplayError) {
-            throw new AdminQueryError(error.code, error.message, error.status);
-          }
-          throw error;
-        }
-      },
+      replayPreflight: (id, selection) => asAdminError(() => replay.inspect(id, selection)),
+      invocationPrompts: (id) => asAdminError(() => replay.prompts(id)),
+      replayInvocation: (id, input, signal) => asAdminError(() => replay.run(id, input, signal)),
     });
     state.admin = adminServer;
     const listening = await adminServer.start();
     logEvent('admin_started', { host: listening.hostname, port: listening.port });
+  }
+}
+
+/** Runs one replay operation so that its domain failures, thrown or rejected, answer as admin errors. */
+function asAdminError<T>(operation: () => T): T {
+  const translate = (error: unknown): never => {
+    throw error instanceof ReplayError ? new AdminQueryError(error.code, error.message, error.status) : error;
+  };
+  try {
+    const result = operation();
+    return result instanceof Promise ? (result.catch(translate) as T) : result;
+  } catch (error) {
+    return translate(error);
   }
 }
 
