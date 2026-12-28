@@ -347,7 +347,7 @@ describe('configuration snapshots', () => {
     }
   }, 30_000);
 
-  test('a snapshot with a different system prompt rebuilds the Conversation Context', async () => {
+  test('a snapshot with a different system prompt keeps the Conversation Context', async () => {
     const fixture = await setup();
     const faux = fauxAgent();
     faux.setResponses([() => fauxAssistantMessage('first answer')]);
@@ -373,12 +373,9 @@ describe('configuration snapshots', () => {
         'second',
       );
       const after = contextRows(fixture.store);
-      // The rebuild drops everything written under the old prompt and restarts
-      // the sequence at 1, so the first run's assistant turn is gone while the
-      // second run's own turn is there.
-      expect(assistantTranscript(after)).not.toContain('first answer');
-      expect(assistantTranscript(after)).toContain('second answer');
-      expect(Math.min(...after.map((row) => Number(row.seq)))).toBe(1);
+      // The second run continues the transcript written under the old prompt.
+      expect(after.slice(0, before.length)).toEqual(before);
+      expect(assistantTranscript(after.slice(before.length))).toContain('second answer');
       expect(contextHash(fixture.store)).not.toBe(hashBefore);
     } finally {
       fixture.store.close();

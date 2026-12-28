@@ -140,6 +140,7 @@ export interface InvocationBucketEntry {
 export interface InvocationDetail extends InvocationListItem {
   readonly bucket_id: string;
   readonly prompt_version: number;
+  readonly system_prompt_hash: string | null;
   readonly tool_registry_hash: string | null;
   readonly tool_registry: readonly ToolRegistryEntry[] | null;
   readonly tool_calls: readonly ToolCallEntry[];

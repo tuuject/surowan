@@ -15,7 +15,13 @@ import {
 import { withToolCallOrigins } from '../../store/tool-call-origin.ts';
 import { RepeatedToolFailure } from '../repeated-tool-failure.ts';
 import type { InvocationOutcome } from '../scheduler/index.ts';
-import { logContextRebuilt, logZzzExposure, scopeChatId } from './observability.ts';
+import {
+  logContextPromptChanged,
+  logContextRebuilt,
+  logZzzExposure,
+  recordSystemPrompt,
+  scopeChatId,
+} from './observability.ts';
 import { createAgentRun } from './run-agent.ts';
 import { executeRun } from './run-finish.ts';
 import { bindRequestHooks, subscribeRunEvents } from './run-hooks.ts';
@@ -81,9 +87,9 @@ export async function runInvocation(
   );
   // The retained transcript must fit this run's model window, so reserve the
   // most the tool registry may take alongside the stable prompt and the output
-  // budget; a hot reload that lowers either model limit then rebuilds an
-  // oversized Context on this run's first open instead of seeding a transcript
-  // the provider would reject.
+  // budget; a hot reload that lowers either model limit or lengthens the prompt
+  // then rebuilds an oversized Context on this run's first open instead of
+  // seeding a transcript the provider would reject.
   const promptTokens = estimateTextTokens(stable.systemPrompt);
   const toolReserveTokens = Math.ceil(toolRegistryTokenLimit(model.contextWindow));
   const maxRetainedTokens = Math.max(
@@ -101,13 +107,14 @@ export async function runInvocation(
     },
   });
   const header = opened.header;
-  if (opened.rebuilt) {
-    // A changed stable system prompt or an oversized Context restarts the
-    // Conversation Context: the same conversation under two different prompts,
-    // or under a window its retained transcript cannot fit, is not replayable.
+  if (opened.rebuilt !== null) {
     services.conversationRuntime.forget(identity.conversationId);
-    logContextRebuilt(identity, stable.systemPromptHash, opened.reason ?? 'system_prompt');
+    logContextRebuilt(identity, stable.systemPromptHash, opened.rebuilt);
+  } else if (opened.replacedPromptHash !== null) {
+    // `createAgentRun` replaces an Agent cached under the old prompt.
+    logContextPromptChanged(identity, opened.replacedPromptHash, stable.systemPromptHash);
   }
+  recordSystemPrompt(services, invocationId, stable);
   const startedAt = Date.now();
   const deadline = startedAt + config.agent.context.max_wall_clock_seconds * 1_000;
   const timeoutSignal = AbortSignal.timeout(Math.max(1, deadline - Date.now()));

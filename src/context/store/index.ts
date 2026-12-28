@@ -1,15 +1,15 @@
 import { and, eq, gte, isNull, lt, type SQL, sql } from 'drizzle-orm';
 import { contextMessages, contextRefs, conversationContexts } from '../../store/schema/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
-import { decodeContextMessage } from '../codec.ts';
+import { CONTEXT_FORMAT_VERSION, decodeContextMessage } from '../codec.ts';
 import {
-  type ContextBudget,
   type ContextHeader,
   type ContextMessageInput,
   type ContextRebuildReason,
   type ContextStats,
   type ContextWindowRow,
   type OpenContextOptions,
+  type OpenedContext,
   type RetainedContextMessage,
   StaleContextError,
 } from './types.ts';
@@ -32,97 +32,65 @@ export class ConversationContextStore {
   /**
    * Returns the Conversation Context, creating it on first use.
    *
-   * A different `systemPromptHash` means the stable system prompt changed,
-   * which the design treats as "rebuild the context": continuity across two
-   * different prompts is not something the model can be trusted to reconcile.
-   *
-   * A changed model budget (hot-reloaded `context_window` / `max_tokens`) only
-   * rebuilds when the retained transcript no longer fits it. The persisted chat
-   * history is untouched either way, so the next injection renders the recent
-   * messages again under the new budget.
+   * A different `systemPromptHash` keeps the transcript: the prompt and the tool
+   * definitions are never part of it, so the next Agent is seeded with the new
+   * prompt in front of the same history. Only a transcript that cannot be used
+   * is discarded: one in another format, or one that no longer fits the budget
+   * (a hot-reloaded `context_window` / `max_tokens`, or a longer prompt). The
+   * persisted chat history is untouched either way, so the next injection
+   * renders the recent messages again.
    */
-  open(
-    conversationId: bigint,
-    systemPromptHash: string,
-    options: OpenContextOptions = {},
-  ): { header: ContextHeader; rebuilt: boolean; reason: ContextRebuildReason | null } {
+  open(conversationId: bigint, systemPromptHash: string, options: OpenContextOptions = {}): OpenedContext {
     const timestamp = (options.now ?? new Date()).toISOString();
     const budget = options.budget;
+    const current = {
+      systemPromptHash,
+      ...(budget === undefined
+        ? {}
+        : { contextWindow: BigInt(budget.contextWindow), maxOutputTokens: BigInt(budget.maxOutputTokens) }),
+    };
     const existing = this.#selectHeader(conversationId);
     if (existing === undefined) {
-      const created = this.#store.orm
+      this.#store.orm
         .insert(conversationContexts)
         .values({
           conversationId,
-          systemPromptHash,
-          ...(budget === undefined
-            ? {}
-            : {
-                contextWindow: BigInt(budget.contextWindow),
-                maxOutputTokens: BigInt(budget.maxOutputTokens),
-              }),
+          ...current,
+          formatVersion: CONTEXT_FORMAT_VERSION,
           lastActiveAt: timestamp,
           createdAt: timestamp,
           updatedAt: timestamp,
         })
-        .returning({ id: conversationContexts.id })
-        .get();
-      if (created === undefined) {
-        throw new Error('conversation_contexts insert returned no row');
-      }
-      return { header: this.#requireHeader(conversationId), rebuilt: false, reason: null };
-    }
-    if (existing.systemPromptHash !== systemPromptHash) {
-      this.#reset(existing, timestamp, { systemPromptHash, ...(budget === undefined ? {} : { budget }) });
-      return { header: this.#requireHeader(conversationId), rebuilt: true, reason: 'system_prompt' };
-    }
-    if (budget === undefined) {
-      return { header: existing, rebuilt: false, reason: null };
-    }
-    const storedWindow = existing.contextWindow;
-    const storedMaxOutput = existing.maxOutputTokens;
-    if (storedWindow === null || storedMaxOutput === null) {
-      // A Context written before 052 has no recorded budget. Adopt the current
-      // one without discarding continuity, unless the retained transcript
-      // already exceeds it (for example a window lowered before the upgrade).
-      if (this.stats(existing).retainedTokens > budget.maxRetainedTokens) {
-        this.#reset(existing, timestamp, { budget });
-        return { header: this.#requireHeader(conversationId), rebuilt: true, reason: 'context_window' };
-      }
-      this.#store.orm
-        .update(conversationContexts)
-        .set({
-          contextWindow: BigInt(budget.contextWindow),
-          maxOutputTokens: BigInt(budget.maxOutputTokens),
-          updatedAt: timestamp,
-        })
-        .where(eq(conversationContexts.id, existing.id))
         .run();
-      existing.contextWindow = BigInt(budget.contextWindow);
-      existing.maxOutputTokens = BigInt(budget.maxOutputTokens);
-      return { header: existing, rebuilt: false, reason: null };
+      return { header: this.#requireHeader(conversationId), rebuilt: null, replacedPromptHash: null };
     }
-    if (storedWindow === BigInt(budget.contextWindow) && storedMaxOutput === BigInt(budget.maxOutputTokens)) {
-      return { header: existing, rebuilt: false, reason: null };
+    const rebuild = (reason: ContextRebuildReason): OpenedContext => {
+      this.#reset(existing.id, timestamp, current);
+      return { header: this.#requireHeader(conversationId), rebuilt: reason, replacedPromptHash: null };
+    };
+    if (this.#formatVersion(existing.id) !== CONTEXT_FORMAT_VERSION) {
+      return rebuild('context_format');
     }
-    if (this.stats(existing).retainedTokens > budget.maxRetainedTokens) {
-      this.#reset(existing, timestamp, { budget });
-      return { header: this.#requireHeader(conversationId), rebuilt: true, reason: 'context_window' };
+    const replacedPromptHash = existing.systemPromptHash === systemPromptHash ? null : existing.systemPromptHash;
+    // A Context written before 052 has no recorded budget and counts as changed.
+    const budgetChanged =
+      budget !== undefined &&
+      (existing.contextWindow !== current.contextWindow || existing.maxOutputTokens !== current.maxOutputTokens);
+    if (replacedPromptHash === null && !budgetChanged) {
+      return { header: existing, rebuilt: null, replacedPromptHash: null };
     }
-    // The retained transcript still fits; keep continuity and remember the
-    // budget it now runs under so the next open does not re-check.
+    if (budget !== undefined && this.stats(existing).retainedTokens > budget.maxRetainedTokens) {
+      return rebuild('context_window');
+    }
+    // The transcript still fits; remember what it now runs under so the next
+    // open does not check again.
     this.#store.orm
       .update(conversationContexts)
-      .set({
-        contextWindow: BigInt(budget.contextWindow),
-        maxOutputTokens: BigInt(budget.maxOutputTokens),
-        updatedAt: timestamp,
-      })
+      .set({ ...current, updatedAt: timestamp })
       .where(eq(conversationContexts.id, existing.id))
       .run();
-    existing.contextWindow = BigInt(budget.contextWindow);
-    existing.maxOutputTokens = BigInt(budget.maxOutputTokens);
-    return { header: existing, rebuilt: false, reason: null };
+    Object.assign(existing, current);
+    return { header: existing, rebuilt: null, replacedPromptHash };
   }
 
   /**
@@ -130,27 +98,21 @@ export class ConversationContextStore {
    * generation bump fences every writer that still holds the old header.
    */
   #reset(
-    header: ContextHeader,
+    contextId: bigint,
     timestamp: string,
-    values: { readonly systemPromptHash?: string; readonly budget?: ContextBudget },
+    values: Partial<Pick<ContextHeader, 'systemPromptHash' | 'contextWindow' | 'maxOutputTokens'>> = {},
   ): void {
-    const budget = values.budget;
     this.#store.transaction(() => {
-      this.#store.orm.delete(contextMessages).where(eq(contextMessages.contextId, header.id)).run();
-      this.#store.orm.delete(contextRefs).where(eq(contextRefs.contextId, header.id)).run();
+      this.#store.orm.delete(contextMessages).where(eq(contextMessages.contextId, contextId)).run();
+      this.#store.orm.delete(contextRefs).where(eq(contextRefs.contextId, contextId)).run();
       this.#store.orm
         .update(conversationContexts)
         .set({
+          ...values,
+          formatVersion: CONTEXT_FORMAT_VERSION,
           headSeq: 1n,
           nextSeq: 1n,
           sendCountTotal: 0n,
-          ...(values.systemPromptHash === undefined ? {} : { systemPromptHash: values.systemPromptHash }),
-          ...(budget === undefined
-            ? {}
-            : {
-                contextWindow: BigInt(budget.contextWindow),
-                maxOutputTokens: BigInt(budget.maxOutputTokens),
-              }),
           activeInvocationId: null,
           lastGcAt: null,
           memoRefreshSeq: null,
@@ -159,7 +121,7 @@ export class ConversationContextStore {
           generation: sql`${conversationContexts.generation} + 1`,
           updatedAt: timestamp,
         })
-        .where(eq(conversationContexts.id, header.id))
+        .where(eq(conversationContexts.id, contextId))
         .run();
     });
   }
@@ -343,10 +305,9 @@ export class ConversationContextStore {
 
   /**
    * Drops the canonical transcript and resets the sequence counters for the
-   * listed Conversations. The next run opens the same header (same stable prompt
-   * hash) but starts from a clean context; the caller must have aborted and
-   * forgotten every in-memory run first, otherwise a stale Agent could append on
-   * top of the reset.
+   * listed Conversations. The next run opens the same header but starts from a
+   * clean context; the caller must have aborted and forgotten every in-memory
+   * run first, otherwise a stale Agent could append on top of the reset.
    */
   rebuildForConversations(conversationIds: readonly bigint[], now = new Date()): number {
     if (conversationIds.length === 0) {
@@ -360,24 +321,7 @@ export class ConversationContextStore {
         if (header === undefined) {
           continue;
         }
-        this.#store.orm.delete(contextMessages).where(eq(contextMessages.contextId, header.id)).run();
-        this.#store.orm.delete(contextRefs).where(eq(contextRefs.contextId, header.id)).run();
-        this.#store.orm
-          .update(conversationContexts)
-          .set({
-            headSeq: 1n,
-            nextSeq: 1n,
-            sendCountTotal: 0n,
-            activeInvocationId: null,
-            lastGcAt: null,
-            memoRefreshSeq: null,
-            memoStateJson: null,
-            memoRefreshPending: true,
-            generation: sql`${conversationContexts.generation} + 1`,
-            updatedAt: timestamp,
-          })
-          .where(eq(conversationContexts.id, header.id))
-          .run();
+        this.#reset(header.id, timestamp);
         rebuilt += 1;
       }
       return rebuilt;
@@ -435,6 +379,14 @@ export class ConversationContextStore {
     if (current === undefined || current.generation !== header.generation) {
       throw new StaleContextError(header.id);
     }
+  }
+
+  #formatVersion(contextId: bigint): bigint | undefined {
+    return this.#store.orm
+      .select({ formatVersion: conversationContexts.formatVersion })
+      .from(conversationContexts)
+      .where(eq(conversationContexts.id, contextId))
+      .get()?.formatVersion;
   }
 
   #selectHeader(conversationId: bigint): ContextHeader | undefined {

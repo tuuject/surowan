@@ -193,6 +193,10 @@ export function DetailHeader({ invocation }: { readonly invocation: InvocationDe
             },
             { label: t('invocations.invocationDetail.kv.promptVersion'), value: String(invocation.prompt_version) },
             {
+              label: t('invocations.invocationDetail.kv.systemPromptHash'),
+              value: <TextValue value={invocation.system_prompt_hash} />,
+            },
+            {
               label: t('invocations.invocationDetail.kv.toolRegistryHash'),
               value: <TextValue value={invocation.tool_registry_hash} />,
             },

@@ -147,7 +147,7 @@ test('telegram.admins hot-applies and gates bot commands without a restart', asy
   }
 });
 
-test('a prompt change rebuilds the Conversation Context on the next run', async () => {
+test('a prompt change applies on the next run and keeps the Conversation Context', async () => {
   const fixture = await setup();
   try {
     const faux = fauxAgent();
@@ -177,9 +177,12 @@ test('a prompt change rebuilds the Conversation Context on the next run', async 
     }
     await runDirect(fixture, runtime, second);
     const rows = transcript(fixture.store);
-    expect(rows).not.toContain('first answer');
+    expect(rows).toContain('first answer');
     expect(rows).toContain('second answer');
-    expect(logEvents('context_rebuilt').length).toBeGreaterThan(0);
+    expect(logEvents('context_rebuilt')).toEqual([]);
+    const [changed, ...more] = logEvents('context_prompt_changed');
+    expect(more).toEqual([]);
+    expect(changed?.system_prompt_hash).not.toBe(changed?.previous_system_prompt_hash);
   } finally {
     fixture.store.close();
   }

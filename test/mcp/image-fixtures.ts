@@ -61,6 +61,8 @@ export async function imageFixture(payloadMaxBytes = 1_048_576) {
   await manager.start();
   await awaitServerAttempts(manager);
   const contexts = new ConversationContextStore(f.store);
+  // The seeded rows are panel display data that the codec cannot decode.
+  contexts.rebuildForConversations([seed.conversationId]);
   const { header } = contexts.open(seed.conversationId, 'mcp-test');
   const context = {
     ...previewContext('telegram'),

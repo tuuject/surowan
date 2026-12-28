@@ -88,7 +88,7 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 | `POST /api/prompts/versions/:id/restore` | `{note?}` | 作为新的回滚版本恢复 |
 | `POST /api/prompts/cancel-running` | `{scope, chat_id?}` | 只取消仍在旧 Prompt 上跑的运行 |
 
-保存返回 `{status: "saved"｜"unchanged", version, applied, restart_required, affected_running, context_rebuild: true, active_hash, file_hash}`。`affected_running` 是仍在旧 Prompt 上跑的 Invocation 数，需要你自己显式取消。`context_rebuild` 是一项行为承诺（区别于统计值），稳定 Prompt 变化后，受影响的会话 Context 会在下一次运行时重建。
+保存返回 `{status: "saved"｜"unchanged", version, applied, restart_required, affected_running, active_hash, file_hash}`。`affected_running` 是仍在旧 Prompt 上跑的 Invocation 数，需要你自己显式取消。受影响的会话从下一次运行起换用新 Prompt，保留连续 Context。
 
 值得处理的拒绝：`409 prompt_conflict`（别人先保存了）、`400 prompt_empty`（群指令会被创建成空文件）、`409 prompt_file_exists`（约定路径被一个配置没引用的文件占了）。
 

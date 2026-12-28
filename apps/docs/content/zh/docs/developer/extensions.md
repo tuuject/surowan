@@ -27,7 +27,7 @@ System Skills 是随 runtime 发布的只读文档包，由两处来源合并：
 2. 插件声明的 `hosts`：只挂该插件服务的宿主。
 3. 插件 `available()` 为假时，它的能力与它的 Skill 一起消失（搜索关闭时 `web-search` 技能也不该出现）。`image-generation` 另外要求这个具体会话开过生图。
 
-因为索引进 system prompt 参与哈希，Skill 清单变化会让相关 Conversation 在下次运行时重建 Context。
+索引是 system prompt 的一部分：Skill 清单变化后，相关 Conversation 下次运行换用新 Prompt，保留连续 Context。
 
 ## MCP Skills
 

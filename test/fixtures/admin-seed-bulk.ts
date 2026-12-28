@@ -13,6 +13,7 @@ import {
   stickers,
 } from '../../src/store/schema/index.ts';
 import { AT, insertAlarmTask, T } from './admin-seed-data.ts';
+import { SYSTEM_PROMPT_HASH } from './admin-seed-invocation.ts';
 
 /**
  * Bulk rows for the Playwright E2E suite. Every cursor list needs more
@@ -119,6 +120,7 @@ export function seedAdminBulkRows(store: SqliteStore): AdminBulkSeedIds {
         state: failed ? 'failed' : 'completed',
         configHash: `seed-e2e-config-hash-${index}`,
         promptVersion: 7n,
+        systemPromptHash: SYSTEM_PROMPT_HASH,
         toolRegistryHash: null,
         toolRegistryJson: null,
         startedAt: iso(offset + 1),

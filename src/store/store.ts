@@ -56,6 +56,10 @@ export function purgeExpiredData(orm: Orm, config: RawConfig, now = new Date()):
           WHERE r.resumed_from_invocation_id = invocations.id AND r.state IN ('queued', 'running'))
     `);
       orm.run(sql`
+      DELETE FROM system_prompt_texts
+      WHERE hash NOT IN (SELECT system_prompt_hash FROM invocations WHERE system_prompt_hash IS NOT NULL)
+    `);
+      orm.run(sql`
       UPDATE buckets
       SET merged_into_bucket_id = NULL
       WHERE merged_into_bucket_id IN (

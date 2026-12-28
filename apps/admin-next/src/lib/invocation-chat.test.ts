@@ -140,6 +140,7 @@ function invocation(overrides: Partial<InvocationDetail> = {}): InvocationDetail
     total_cost: null,
     bucket_id: '42',
     prompt_version: 7,
+    system_prompt_hash: null,
     tool_registry_hash: null,
     tool_registry: null,
     tool_calls: [],

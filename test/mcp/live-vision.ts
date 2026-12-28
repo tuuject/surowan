@@ -229,6 +229,8 @@ async function main(): Promise<void> {
     try {
       const seed = seedAdminFixture(store);
       const contexts = new ConversationContextStore(store);
+      // The seeded rows are panel display data that the codec cannot decode.
+      contexts.rebuildForConversations([seed.conversationId]);
       const { header } = contexts.open(seed.conversationId, 'live-image-verification');
       await manager.start();
       await awaitServerAttempts(manager);

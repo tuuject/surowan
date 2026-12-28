@@ -86,14 +86,14 @@ description: 缺省与 null、全局到 Chat 的继承、文件与运行快照�
 | `telegram.chats[].topic_ids` | restart | Topic 范围变更需要重启；未重启时新 Topic 的消息仍按旧范围处理。 |
 | `telegram.chats[].timezone`、`discord.chats[].timezone` | restart | 时段按 Chat 时区解析，时区本身要重启才换。 |
 | `telegram.chats[]` 与 `discord.chats[]` 的 `provider` / `model` / `thinking_level` | hot | 按群模型覆盖；下一次 Invocation 用新值。 |
-| `telegram.chats[]` 与 `discord.chats[]` 的 `language` | hot | 下一条命令回复与 `/help` 使用新语言；Telegram 的 chat 级菜单会重新同步；稳定系统提示哈希变化，该 Conversation 的 Context 在下次 Invocation 重建。 |
-| `telegram.chats[]` 与 `discord.chats[]` 的 `instructions_file`（路径或文件内容） | hot | 内容变化会改变稳定系统提示的哈希，该 Conversation 的 Context 在下次运行时重建。 |
+| `telegram.chats[]` 与 `discord.chats[]` 的 `language` | hot | 下一条命令回复与 `/help` 使用新语言；Telegram 的 chat 级菜单会重新同步；下次 Invocation 换用新语言的系统提示，保留连续 Context。 |
+| `telegram.chats[]` 与 `discord.chats[]` 的 `instructions_file`（路径或文件内容） | hot | 该 Conversation 下次运行换用新 Prompt，保留连续 Context。 |
 | `telegram.chats[]` 与 `discord.chats[]` 的 `ignored_user_ids` | hot | 下一条实时或追赶的 Update 使用新名单，不追溯删除已有消息与 Context。 |
 | `telegram.chats[].participation` / `proactive_reply` / `decision_gate`，`discord.chats[].participation`（含 `at_only`） | hot | 每次判定/抽样/决策都从已发布配置重新解析。 |
 | `telegram.chats[]` 与 `discord.chats[]` 的 `group_memory` | hot | 下一次 sleeping 扫描使用新值；开关状态变化会中止该 Chat 的运行并重建 Context。 |
 | `telegram.chats[]` 与 `discord.chats[]` 的 `mcp` | hot | 绑定收窄会停跑该 Chat、重建 Context 再续跑；纯增宽不打断运行。 |
 | `telegram.chats[]` 与 `discord.chats[]` 的 `dictionary_injection_mode` | hot | 下一次 Invocation 生效。 |
-| `agent.system_prompt_file`（路径或文件内容） | hot | 影响所有 Conversation 的稳定系统提示，相关 Context 在下次运行时重建。 |
+| `agent.system_prompt_file`（路径或文件内容） | hot | 影响所有 Conversation 的稳定系统提示；下次运行换用新 Prompt，保留连续 Context。 |
 | 其余 `agent.*` | hot | 下一次 Invocation 使用新值；`daily_budget.max_tokens` 调低后下一次模型调用即被拦截。 |
 | `providers.*` | hot | 连接字段变化的 Provider 重新解析 SecretRef；只改模型列表则沿用已有连接。文件里引用的模型必须仍然有效。 |
 | `mcp.servers` | hot | 后台建连，失败发布为 `degraded` 并按退避重试；受影响的 Chat 停跑、重建 Context 后续跑。 |

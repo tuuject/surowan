@@ -62,9 +62,6 @@ export function createPromptsAdminHandler(deps: PromptsAdminDeps) {
       file_hash: outcome.result.status.fileHash,
       // Running invocations still on the old prompt; cancel them explicitly.
       affected_running: outcome.affectedRunning,
-      // A changed agent prompt rebuilds the affected Conversation Contexts on
-      // their next run; a comment-only edit leaves the composed prompt as is.
-      context_rebuild: outcome.agentPromptChanged,
     });
   };
 

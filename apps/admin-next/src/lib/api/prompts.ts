@@ -74,7 +74,6 @@ export interface PromptSaveSummary {
   readonly active_hash: string;
   readonly file_hash: string;
   readonly affected_running: number;
-  readonly context_rebuild: boolean;
 }
 
 /**

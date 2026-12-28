@@ -24,7 +24,7 @@ Open **Bot → Web search**:
 
 ![Web search with a configured engine and URL filters](__DOCS_BASE__/screenshots/tools/search-settings.en.light.png)
 
-- **Enable web search** controls the whole feature. Turning it off — or disabling every engine — has the same effect: the model loses search at once, **running invocations stop**, and the next message starts on a rebuilt Context.
+- **Enable web search** controls the whole feature. Turning it off — or disabling every engine — has the same effect: the model loses search at once, **running invocations stop**, and from the next message on there is no search tool while the Context is kept.
 - **Search engines** holds any number of engines. Each one needs a provider, a model-visible **Engine id** (lowercase letters, digits, dashes), an **Endpoint** (empty means the provider default; SearXNG requires one), **Results** (1–10), **Timeout (s)** (5–30) and a **Note for the model**. The note appears in the tool description and the engine list to say which sites or material that engine suits; the model picks engines by it.
 - **Credential** chooses where the key comes from: keep the configured key, enter a new one, or use an existing Keychain entry. A new key is stored in `key.json` next to the configuration under the engine id, and the panel and the configuration only ever show whether it is configured. Removing an engine does **not** clean up its credential; unused entries are removed on the **Keychain** page.
 - **URL filters** drop results you do not want. One regular expression per line (**RE2 syntax**: no lookarounds such as `(?=…)` and no backreferences), for example `csdn` to drop every `blog.csdn.net` result. **Test URLs** previews which rules match a pasted URL and sends no request at all.

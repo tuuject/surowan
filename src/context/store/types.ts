@@ -13,6 +13,7 @@ export interface ContextHeader {
   headSeq: bigint;
   nextSeq: bigint;
   sendCountTotal: bigint;
+  /** The prompt of the latest run, not of every retained message. */
   systemPromptHash: string;
   /**
    * Canonical-reset generation. A writer holding a header from before a reset
@@ -33,11 +34,10 @@ export interface ContextHeader {
 }
 
 /**
- * The model budget one run's retained transcript must fit. The store compares
- * it with the budget recorded when the Context was built: when `context_window`
- * or `max_tokens` changed and the retained tokens no longer fit
- * `maxRetainedTokens`, the canonical history is rebuilt from chat history on
- * this run's first open.
+ * The model budget one run's retained transcript must fit. The store checks it
+ * when `context_window`, `max_tokens` or the system prompt differs from the last
+ * run: a transcript over `maxRetainedTokens` is discarded on this run's first
+ * open and started again from chat history.
  */
 export interface ContextBudget {
   readonly contextWindow: number;
@@ -46,11 +46,23 @@ export interface ContextBudget {
   readonly maxRetainedTokens: number;
 }
 
-export type ContextRebuildReason = 'system_prompt' | 'context_window';
+/**
+ * Why `open` emptied a Context: the stored transcript is in a format this build
+ * cannot replay, or it no longer fits beside the current prompt and budget.
+ */
+export type ContextRebuildReason = 'context_format' | 'context_window';
 
 export interface OpenContextOptions {
   readonly budget?: ContextBudget;
   readonly now?: Date;
+}
+
+export interface OpenedContext {
+  readonly header: ContextHeader;
+  /** Set when the retained transcript was discarded. */
+  readonly rebuilt: ContextRebuildReason | null;
+  /** The prompt the kept transcript last ran under, when this open replaced it. */
+  readonly replacedPromptHash: string | null;
 }
 
 /** A writer tried to use a header from before a canonical reset. */

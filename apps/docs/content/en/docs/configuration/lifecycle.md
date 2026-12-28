@@ -86,14 +86,14 @@ The table lists representative changes. `hot` means the next explicit apply is e
 | `telegram.chats[].topic_ids` | restart | Topic ranges need a restart; until then new Topics are still judged by the old range. |
 | `telegram.chats[].timezone`, `discord.chats[].timezone` | restart | Participation windows are resolved in the Chat's timezone, so the timezone itself needs a restart. |
 | `provider` / `model` / `thinking_level` of `telegram.chats[]` and `discord.chats[]` | hot | Per-Chat model override; the next invocation uses it. |
-| `language` of `telegram.chats[]` and `discord.chats[]` | hot | The next command reply and `/help` use it; the Telegram per-chat menu is resynchronized; the stable system prompt hash changes, so the Conversation Context is rebuilt on the next invocation. |
-| `instructions_file` of `telegram.chats[]` and `discord.chats[]` (path or content) | hot | A content change moves the stable system prompt hash, so that Conversation's Context is rebuilt on its next run. |
+| `language` of `telegram.chats[]` and `discord.chats[]` | hot | The next command reply and `/help` use it; the Telegram per-chat menu is resynchronized; the next invocation uses the system prompt in the new language and keeps the Conversation Context. |
+| `instructions_file` of `telegram.chats[]` and `discord.chats[]` (path or content) | hot | That Conversation uses the new prompt from its next run and keeps its Context. |
 | `ignored_user_ids` of `telegram.chats[]` and `discord.chats[]` | hot | The next live or catch-up update uses the new list; existing messages and Context are not rewritten. |
 | `telegram.chats[].participation` / `proactive_reply` / `decision_gate`, and `discord.chats[].participation` (including `at_only`) | hot | Each judgement, sample and decision re-reads the published configuration. |
 | `group_memory` of `telegram.chats[]` and `discord.chats[]` | hot | The next sleeping scan uses the new value; toggling it stops that Chat's runs and rebuilds their Context. |
 | `mcp` of `telegram.chats[]` and `discord.chats[]` | hot | Narrowing stops the Chat, rebuilds Context and resumes; widening alone does not interrupt a run. |
 | `dictionary_injection_mode` of `telegram.chats[]` and `discord.chats[]` | hot | Applies to the next invocation. |
-| `agent.system_prompt_file` (path or content) | hot | Affects every Conversation's stable system prompt; their Contexts are rebuilt on the next run. |
+| `agent.system_prompt_file` (path or content) | hot | Affects every Conversation's stable system prompt; the next run uses the new prompt and keeps the Context. |
 | Any other `agent.*` field | hot | The next invocation uses it; lowering `daily_budget.max_tokens` blocks the next model call. |
 | `providers.*` | hot | A provider whose connection fields changed re-resolves its SecretRef; a model-list-only change keeps the existing connection. Models the file references must stay valid. |
 | `mcp.servers` | hot | Servers connect in the background, a failure is published as `degraded` and retried with backoff; affected Chats are stopped, rebuilt and resumed. |
