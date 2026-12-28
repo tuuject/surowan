@@ -84,7 +84,7 @@ pnpm exec playwright test   # apps/admin-next
 # 70 passed
 ```
 
-界面：`audit-invocation-overview` 与 `audit-context-detail` 两个截图场景，桌面和手机、浅色和深色都生成了改前改后对比图；人工看过其中三张。
+界面：`audit-invocation-overview` 与 `audit-context-detail` 两个截图场景，桌面和手机、浅色和深色都生成了改前改后对比图；由 AI 看过其中三张，还没有人看过。
 
 未运行：真实 Telegram 与 Discord、直连供应商、`openai-responses`、需要真实模型的 `test/mcp/live-vision.ts`。
 
