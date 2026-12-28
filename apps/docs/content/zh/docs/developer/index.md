@@ -85,7 +85,7 @@ HTTP 接口是最大的面，面板上的每一个动作都是 `/api` 下的一�
 - [HTTP 公共约定](http/index.md)：基路径、鉴权、权限、分页、错误与计费调用。
 - [审计、续跑与导出接口](http/audit.md)：读取运行、续跑失败运行、下载媒体。
 - [配置、闸门与工具管理接口](http/configuration.md)：所有会写 `config.jsonc` 的接口。
-- [知识与闹钟数据接口](http/data.md)：Memo、辞典、群聊记忆、提醒与循环闹钟。
+- [知识与闹钟数据接口](http/data.md)：Memo、辞典、群聊记忆、提醒与定时任务。
 - [虚拟群聊与图片接口](http/playground-images.md)：虚拟房间与生图工作台。
 - [MCP Server](mcp-server.md)：反向 MCP 端点、协议与资源。
 - [服务端 CLI](service-cli.md) 与[客户端 CLI](client-cli.md)：两套命令行。

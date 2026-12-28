@@ -30,7 +30,7 @@ description: data_dir、timezone、数据库/缓存/备份路径，retention 三
 | --- | --- |
 | `version` | 必填，当前只能是 `1`。 |
 | `data_dir` | 必填。图片归档与素材数据的基础目录：`<data_dir>/images` 下是生图原图，另有 `playground/`（虚拟群聊素材）与 `memo-blobs/`（Memo 图片）。 |
-| `timezone` | 必填，IANA 时区名（如 `Asia/Shanghai`），加载时用 `Intl` 校验。Chat 没写自己的 `timezone` 时用它，影响活跃时段、群聊记忆的日期边界、循环闹钟的默认时区、提示词里的时区变量与面板的时间显示。 |
+| `timezone` | 必填，IANA 时区名（如 `Asia/Shanghai`），加载时用 `Intl` 校验。Chat 没写自己的 `timezone` 时用它，影响活跃时段、群聊记忆的日期边界、定时任务的默认时区、提示词里的时区变量与面板的时间显示。 |
 
 路径按**进程工作目录**解析，不是按配置文件所在目录解析。容器里通常写 `/data` 这种绝对路径，相对路径可行但容易踩到启动目录，不建议。
 
@@ -77,7 +77,7 @@ Prompt 文件（`agent.system_prompt_file`、`chats[].instructions_file`）是�
 - 已经结束的 Invocation（`completed`、`failed`、`aborted`、`outcome_unknown`、`skipped_budget`）及其级联的 Agent transcript、模型调用、工具调用与发送记录，正在运行的、排队中的、以及被别的运行续跑的行不动。
 - Bucket（含被合并或过期的），以及不再被引用的发送者行。
 - 后台图片分析的缓存、没有挂到 Invocation 上的模型调用、群聊记忆的整理批次。
-- 已结束且回执已处理的长任务、循环闹钟的历史触发记录、`daily_usage` 的旧日期。
+- 已结束且回执已处理的长任务、定时任务的历史触发记录、`daily_usage` 的旧日期。
 
 还有一些行按各自的期限或窗口单独清理：
 

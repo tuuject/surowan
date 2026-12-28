@@ -106,7 +106,7 @@ SUROWAN-SIGNATURE-V1
 | `read` | 是 | 否 | 否 | 全部审计读取、脱敏的配置与 Prompt 视图、模型列表、Invocation 查询、媒体下载、重放预检 |
 | `read_write` | 是 | 是 | 否 | 读取加配置、Chat、Prompt、Memo、辞典、群聊记忆、警告与虚拟群聊输入等写入，不含计费调用 |
 | `read_paid` | 是 | 否 | 是 | 读取加不改状态的计费调用：Invocation 重放、Provider 健康检查、辞典合并预览、MCP 描述起草、嘴替起草 |
-| `all` | 是 | 是 | 是 | 以上全部，再加两种权限都要的 `write+paid` 路由：Invocation 续跑、生图与重试及素材提取、循环闹钟的新建、编辑与立即执行、虚拟群聊 Release 与重试 |
+| `all` | 是 | 是 | 是 | 以上全部，再加两种权限都要的 `write+paid` 路由：Invocation 续跑、生图与重试及素材提取、定时任务的新建、编辑与立即执行、虚拟群聊 Release 与重试 |
 
 访问要求为 `write+paid` 的路由需要同时具备 `write_all` 与 `execute_paid_operations`，只有 `read_write` 或只有 `read_paid` 都会被 `403` 拒绝。生成的接口目录逐条列出访问要求，被拒绝时不必猜自己缺哪一档。
 
@@ -140,7 +140,7 @@ SUROWAN-SIGNATURE-V1
 
 ## 标识符与编码
 
-- **数字 ID 是十进制字符串**，不是 JSON 数字。Telegram ID 与 SQLite 的 `bigint` 都会超过安全整数范围，所以一次运行是 `"id": "8163920421"`。运行、消息、Context、提醒、循环闹钟、房间 Release 等自增行都属于这一类。
+- **数字 ID 是十进制字符串**，不是 JSON 数字。Telegram ID 与 SQLite 的 `bigint` 都会超过安全整数范围，所以一次运行是 `"id": "8163920421"`。运行、消息、Context、提醒、定时任务、房间 Release 等自增行都属于这一类。
 - **其余 ID 是不透明字符串**，必须原样复用接口返回的值。Memo 是 `mem_<32 位十六进制>`，群聊记忆事件是 `gmem_<32 位十六进制>`，Memo Blob 是 `blb_<32 位十六进制>`，辞典条目是 `dic_<32 位十六进制>`，生图素材与生图记录是 UUID，虚拟群聊素材是 32 位十六进制。
 - 路径里的数字 ID 按有符号 64 位十进制校验，格式不对或超范围是 `400 invalid_<name>`，不是 `500`。不透明 ID 按自己的格式校验（`400 invalid_id`）。
 - 路径段只做一次百分号解码。模型 ID 里可能有 `/`，所以 `PUT /api/providers/:alias/models/:id` 只在 ID 编码后才匹配（`anthropic%2Fclaude…`），解不开的路径段返回 `400 invalid_path`。
@@ -166,7 +166,7 @@ SUROWAN-SIGNATURE-V1
 - 翻页期间新写入的行计入 `new_count`，不会插进你正在翻的页里，所以翻页不会因为插入而重复或漏行。快照内行的编辑和删除是实时的，你看到的始终是该行的当前内容。
 - 令牌不合法是 `400 invalid_as_of`。不要自己造令牌，有的表用最大行 ID，有的用 ISO 时间戳。
 - 过滤条件每页都会重新应用，所以翻到一半改过滤条件，等于在同一个令牌下换了一个结果集。改过滤条件时重新取快照（去掉 `as_of`）。
-- 有些列表不是快照分页，比如虚拟群聊的时间线用 `before` + `limit`，循环闹钟目标与图片服务的列表只用自己的 `limit`/`offset`，各自的页面会写明。
+- 有些列表不是快照分页，比如虚拟群聊的时间线用 `before` + `limit`，定时任务目标与图片服务的列表只用自己的 `limit`/`offset`，各自的页面会写明。
 
 ## 并发版本
 
@@ -175,7 +175,7 @@ SUROWAN-SIGNATURE-V1
 - `If-Match: <revision>`。首尾双引号与弱前缀（`W/"…"`）会被去掉，所以 ETag 形状的头也能用。
 - **config** 版本是 `GET /api/providers` 返回的 `revision`，由 `config.jsonc` 算出。所有编辑该文件的路由都要带，缺少头是 `400 revision_required`，过期是 `409 config_conflict`，消息会要求先重新读取再编辑。
 - **prompt** 版本是 Prompt 内容哈希，从你要编辑的那个作用域的 Prompt 视图里读。哈希过期是 `409 prompt_conflict`。
-- **entry** 版本属于某一行（辞典条目、循环闹钟）。服务器无法替你读取，所以必须由调用方带回自己读到的值，过期分别是 `409 dictionary_conflict` / `409 revision_conflict`。
+- **entry** 版本属于某一行（辞典条目、定时任务）。服务器无法替你读取，所以必须由调用方带回自己读到的值，过期分别是 `409 dictionary_conflict` / `409 revision_conflict`。
 
 成功的写入返回新状态，通常带新的 `revision`，下一次写可以直接接着用，不必再多读一次。
 
@@ -241,7 +241,7 @@ API 自己从不返回 `502` 或 `504`，这样前面的反向代理就不会把
 
 ## 计费调用与重试
 
-计费路由（Invocation 重放与续跑、模型健康检查、辞典合并预览、MCP 描述起草、嘴替起草、生图/重试/素材提取、循环闹钟的新建/编辑/立即执行、虚拟群聊 Release 与 Retry）在接口目录里标为 `paid` 或 `write+paid`。HTTP 路由没有确认字段，操作者的同意是调用方自己的事，CLI 的 `--yes` 与 MCP 工具的 `confirm` 都只是在客户端表达这份同意。
+计费路由（Invocation 重放与续跑、模型健康检查、辞典合并预览、MCP 描述起草、嘴替起草、生图/重试/素材提取、定时任务的新建/编辑/立即执行、虚拟群聊 Release 与 Retry）在接口目录里标为 `paid` 或 `write+paid`。HTTP 路由没有确认字段，操作者的同意是调用方自己的事，CLI 的 `--yes` 与 MCP 工具的 `confirm` 都只是在客户端表达这份同意。
 
 重试语义按路由而定，因为「重试」在不同接口里不是一件事：
 

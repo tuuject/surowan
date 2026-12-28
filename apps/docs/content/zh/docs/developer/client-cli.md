@@ -124,7 +124,7 @@ surowan-utils commands --json
 
 ### revision
 
-写入默认在发请求前读当前 revision，配置写入读 `GET /api/providers` 的 `revision`，Prompt 写入读该 scope 的 `content_hash`，所以不必手工搬运。条目类写入（辞典词条、Memo、群聊记忆、循环闹钟 `update`）的 revision 只有调用方知道，必须用 `--if-match` 显式给出，否则以 `if_match_required`（退出码 2）拒绝。
+写入默认在发请求前读当前 revision，配置写入读 `GET /api/providers` 的 `revision`，Prompt 写入读该 scope 的 `content_hash`，所以不必手工搬运。条目类写入（辞典词条、Memo、群聊记忆、定时任务 `update`）的 revision 只有调用方知道，必须用 `--if-match` 显式给出，否则以 `if_match_required`（退出码 2）拒绝。
 
 被别处改过时服务端返回 `config_conflict` / `prompt_conflict`，不会覆盖。`--if-match` 也可以用来钉住一份旧快照做受控重试。
 
@@ -147,7 +147,7 @@ surowan-utils decision-gate update --set-json mode=shadow --set-json threshold=0
 surowan-utils decision-gate decisions --chat -1001234567890 --limit 20 --json
 surowan-utils chat decision-gate -1001234567890 --set-json mode=shadow --json
 
-# 循环闹钟（新建/改/立即执行需要 --yes：保存后会在无人值守时绕过日预算调用模型）
+# 定时任务（新建/改/立即执行需要 --yes：保存后会在无人值守时绕过日预算调用模型）
 surowan-utils recurring-alarm list --json
 surowan-utils recurring-alarm preview --set-json 'rules=["0 9 * * 1-5"]' --set time_zone=Asia/Shanghai --json
 surowan-utils recurring-alarm run 3 --yes --json

@@ -15,17 +15,17 @@
 
 - Discord（`discord.*`）：ID 是字符串；需要打开 Message Content Intent 且 Interactions Endpoint URL 为空；只服务列入 `chats` 的文字频道与公告频道，不支持子区、私信、贴纸、离线补拉、主动回复与入场闸门；单条消息最多 2000 字符，独立每日预算；同一 Token 开两个实例不会被检测。[Discord](configuration/discord.md)
 - 参与策略：活跃时段门控普通群消息；直接 @、回复 Bot 或触发关键词会开批次，时段外命中打开注意力窗口（按 Chat + Topic）。关键词不开启时段门控：只有 `active_windows`（含 `[]`）、`attention_window_seconds` 或空 `participation` 对象开启；只写关键词等于不限制，要只靠 @/回复/关键词唤醒请写 `active_windows: []`。Chat 时段整体替换全局列表，关键词追加；面板在 Telegram/Discord 页编辑全局关键词，在会话选项页的「活跃时间与关键词」分区编辑每群关键词（仅 /ask 或仅 @ 模式下隐藏编辑区）。`ask_only`（全局或每群，显式 `false` 可退出）只留 `/ask` 入口，批次 0 秒、无注意力窗口，普通消息仍入库并进入群聊记忆；Discord 用 `at_only` 对 @ Bot 做同样限制（带 ping 的回复也算）。私聊绕过；编辑不触发；单独贴纸需 `sticker_trigger_enabled`。[会话](guides/chats.md)
-- 入场闸门（仅 Telegram；`telegram.decision_gate`，默认关闭，支持每 Chat 覆盖）：小决策模型在到期群批次开始运行前回答一道是非题。`shadow` 只记录；`enforce` 让被拒批次以 `skipped_budget` / `decision_gate_dropped` 关闭并保留消息为历史。直接触发、私聊、Playground、任务回执、循环闹钟、续跑与仅 `/ask` 会话均绕过；请求或密钥失败一律放行，开启后应跑 `doctor`；`enforce` 还会停止主动回复抽样，其费用不在每日预算内。热更新，面板「入场闸门」。[调优](guides/tuning.md)
+- 入场闸门（仅 Telegram；`telegram.decision_gate`，默认关闭，支持每 Chat 覆盖）：小决策模型在到期群批次开始运行前回答一道是非题。`shadow` 只记录；`enforce` 让被拒批次以 `skipped_budget` / `decision_gate_dropped` 关闭并保留消息为历史。直接触发、私聊、Playground、任务回执、定时任务、续跑与仅 `/ask` 会话均绕过；请求或密钥失败一律放行，开启后应跑 `doctor`；`enforce` 还会停止主动回复抽样，其费用不在每日预算内。热更新，面板「入场闸门」。[调优](guides/tuning.md)
 - 模型：主模型需文本输入；直接图片理解与 Vision 角色需图片输入。每 Chat 可覆盖 `provider`+`model`（必须成对）与单独的 `thinking_level`；Topic 跟随 Chat；切换模型会终止旧模型上的运行。昵称只改变 `/status`、`/model`、`/effort` 的显示。[模型](guides/models.md)
 - 人格：全局 `agent.system_prompt_file` 加每 Chat 的 `instructions_file`，路径相对 `config.jsonc` 所在目录，Topic 共用所属 Chat 的层；Prompt 改动从下次运行起生效并保留 Context，不授予任何权限。[人格](guides/first-persona.md)
 - Memo Pad：按 Chat 共享给全部 Topic 的条目，含摘要、Markdown 详情与可选过期时间；短期条目自动注入，长期条目用 `search_memory` 查找；Chat 自有的图片成为 `pwblob://` 附件。[记忆](guides/knowledge.md)
 - 群聊记忆（按 Chat，默认关闭）：后台把安静或已结束的本地日期整理成带 message-id 区间的事件摘要；`search_group_memory` 搜索摘要，`read_group_messages` 与 `search_member_messages` 直接读原始消息，未开启群聊记忆也可用。引用窗口内的图片以 `img_` 引用显示。`thirty_hour_clock` 只改变按日期搜索的时段；原始消息不随 `online_days` 清理。[记忆](guides/knowledge.md)
 - 辞典：全局与当前群共享的词条和别名，Topic 共用群词条，私聊只读全局；模型只能编辑自己群的词条。字面大小写敏感匹配，`off` / `on_demand` / `aggressive` 三种注入模式，支持 CSV/JSONL 导入与人工确认的 AI 融合。[记忆](guides/knowledge.md)
 - 图片：图片理解与可选图片生成是两件事；配置 `image` 段后面板出现工作台、记录与素材库，素材逐个设为 Agent 可用（按文本匹配），AI 提取只填表单，是一次计费的工具模型调用。[图片理解](guides/vision.md)、[贴纸](guides/stickers.md)、[图片生成](guides/image-generation.md)、[Vision 配置](configuration/vision.md)
-- 提醒：`alarm`、`list_alarm`、`delete_alarm` 管理一次性提醒；到点注入回执，由模型决定是否跟进。循环闹钟是管理员定义的计划（规则或 5 段 Cron、自己的时区、立即执行、未来触发预览），可信的 `<admin_scheduled_task>` Prompt 不占每日预算且不受睡眠限制。`web_fetch` 保留页面图片链接，并为具备图片输入能力的模型打开最大 20 MiB 的 JPEG/PNG/WebP（可选 `referer`）；不支持登录、Cookie 或 JavaScript。[定时任务](guides/recurring-alarms.md)、[网络搜索](guides/web-search.md)
+- 提醒：`alarm`、`list_alarm`、`delete_alarm` 管理一次性提醒；到点注入回执，由模型决定是否跟进。定时任务是管理员定义的计划（规则或 5 段 Cron、自己的时区、立即执行、未来触发预览），可信的 `<admin_scheduled_task>` Prompt 不占每日预算且不受睡眠限制。`web_fetch` 保留页面图片链接，并为具备图片输入能力的模型打开最大 20 MiB 的 JPEG/PNG/WebP（可选 `referer`）；不支持登录、Cookie 或 JavaScript。[提醒与定时任务](guides/recurring-alarms.md)、[网络搜索](guides/web-search.md)
 - 出站 MCP：服务器由管理员配置（stdio 只能写在 `config.jsonc`，HTTP 可在面板管理），后台连接、各自降级。`exposure: progressive` 把工具收进唯一的 `mcp` 搜索/帮助/调用网关；`skills` 把校验过的 `mcp-skill://` 文档提供给 `read`；每 Chat 绑定只收窄工具。[接入 MCP](guides/mcp.md)、[MCP 配置](configuration/mcp.md)
 - System Skills 是 `system:///skills/` 下的只读 Markdown；模型用 `read` 读取，用 `execute` 调用内部能力。没有 Skill 上传、插件市场或可插拔 IM 宿主。[扩展](developer/extensions.md)
-- 预算：`agent.daily_budget.max_tokens` 是 Chat 与会话内 `read_image` 的 Token 上限，按平台分别计量；后台 Vision 有自己的限额，入场闸门请求不计入每日预算。它是熔断器，不是金额上限。预算睡眠关闭新批次且不补发；提醒与循环闹钟回执豁免。[预算](guides/tuning.md)
+- 预算：`agent.daily_budget.max_tokens` 是 Chat 与会话内 `read_image` 的 Token 上限，按平台分别计量；后台 Vision 有自己的限额，入场闸门请求不计入每日预算。它是熔断器，不是金额上限。预算睡眠关闭新批次且不补发；提醒与定时任务回执豁免。[预算](guides/tuning.md)
 - 发送：每个目标默认只允许一次显式回复；同一次运行内相同文本或贴纸、以及把先前内容改发给别处会被拦截。`agent.allow_reply_message_multiple_times` 与 `agent.send_duplicate_guard_enabled` 是两个独立保护；都不会取消图片结果未知时的保护。[发送](configuration/agent.md)
 
 ## 配置与运维路由

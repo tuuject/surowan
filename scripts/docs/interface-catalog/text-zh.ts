@@ -48,7 +48,7 @@ export const textZh: CatalogText = {
     },
     data: {
       title: 'HTTP 接口目录：知识与闹钟',
-      description: '从当前源码的 Admin 接口表生成的 Memo、群聊记忆、辞典、一次性提醒与循环闹钟接口清单。',
+      description: '从当前源码的 Admin 接口表生成的 Memo、群聊记忆、辞典、一次性提醒与定时任务接口清单。',
       intro: '本页由同一提交的 Admin 接口表自动生成，覆盖数据库里人工可编辑的数据。',
     },
     playground: {
@@ -88,7 +88,7 @@ export const textZh: CatalogText = {
     'group-memory': '群聊记忆',
     dictionary: '辞典与 Tool Model',
     alarms: '一次性提醒（Alarm）',
-    recurring: '循环闹钟',
+    recurring: '定时任务',
     playground: '虚拟房间',
     'image-config': '图片设置与模型',
     'image-assets': '提示词素材与生图素材',

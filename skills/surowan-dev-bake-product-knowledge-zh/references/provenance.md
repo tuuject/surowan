@@ -20,7 +20,7 @@
 | `guides/chats.md` | 全文 | 白名单范围、Topic、每群模型与思考强度、**`language` 设置及其影响**、附加指令、时区、忽略名单、自助命令与管理员的 `/ignorethem` / `/unignorethem`、活跃时段、注意力窗口、`ask_only`、主动回复、入场闸门覆盖、MCP 绑定、移除与删除的区别。 |
 | `guides/tuning.md` | 全文 | 证据面、入场闸门、批次时间与跨字段规则、Harness 运行参数、主动回复公式、批改导出、续跑条件。 |
 | `guides/knowledge.md` | 全文 | Context / Memo Pad / 群聊记忆 / 辞典四层区别、Memo 短期与长期、群聊记忆整理通道与 30 小时制、成员消息检索、辞典作用域/匹配/注入/导入/融合。 |
-| `guides/recurring-alarms.md`、`guides/web-search.md`、`guides/mcp.md`、`guides/image-generation.md`、`guides/vision.md`、`guides/stickers.md` | 全文 | 提醒与循环闹钟、搜索与网页读取/看图、MCP 配置与渐进式暴露及 Skill、生图工作台/素材/预算、直接看图与 Vision、贴纸集与视觉索引。 |
+| `guides/recurring-alarms.md`、`guides/web-search.md`、`guides/mcp.md`、`guides/image-generation.md`、`guides/vision.md`、`guides/stickers.md` | 全文 | 提醒与定时任务、搜索与网页读取/看图、MCP 配置与渐进式暴露及 Skill、生图工作台/素材/预算、直接看图与 Vision、贴纸集与视觉索引。 |
 | `guides/maintenance.md` | 全文 | 镜像标签、升级步骤、自动迁移、废弃字段、保留清理、备份内容与恢复清单。 |
 | `guides/troubleshooting.md` | 全文 | `check-config` 错误、权限、密钥故障、配对/签名错误码、模型与图片故障、Discord 连接状态、入场闸门与 MCP 排查、群聊记忆失败、配置漂移与续跑错误码。 |
 | `guides/ai-deploy.md` | 全文 | AI 辅助部署流程与安全边界（不单独进入索引，归入安装/恢复路由）。 |
