@@ -133,6 +133,22 @@ export const SCENES = [
         .waitFor();
     },
   },
+  // Both labels so a baseline taken before the rename still reaches the same page.
+  {
+    id: 'recurring-alarms-page',
+    async run(page) {
+      await page.goto('/recurring-alarms');
+      await page.getByRole('heading', { name: /循环闹钟|定时任务/, level: 1 }).waitFor();
+    },
+  },
+  {
+    id: 'recurring-alarms-new-dialog',
+    async run(page) {
+      await page.goto('/recurring-alarms');
+      await page.getByRole('button', { name: /新建循环闹钟|新建定时任务/ }).click();
+      await page.getByRole('dialog', { name: /新建循环闹钟|新建定时任务/ }).waitFor();
+    },
+  },
   ...IMAGE_GENERATE_SCENES,
   ...IMAGE_ASSETS_SCENES,
   ...CHAT_OPTIONS_SCENES,
