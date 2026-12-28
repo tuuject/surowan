@@ -14,7 +14,7 @@ describe('conversation context store', () => {
     const contexts = new ConversationContextStore(store);
     const conversation = conversationId(store);
     const { header, rebuilt } = contexts.open(conversation, 'hash-a');
-    expect(rebuilt).toBe(false);
+    expect(rebuilt).toBeNull();
     expect(header.headSeq).toBe(1n);
 
     const userSeq = contexts.append(header, {
@@ -108,7 +108,7 @@ describe('conversation context store', () => {
     }
   });
 
-  test('rebuilds the history when the stable system prompt changes', async () => {
+  test('keeps the history when the stable system prompt changes', async () => {
     const { store } = await fixture();
     const contexts = new ConversationContextStore(store);
     const conversation = conversationId(store);
@@ -121,11 +121,10 @@ describe('conversation context store', () => {
       role: 'user',
     });
     const second = contexts.open(conversation, 'hash-b');
-    expect(second.rebuilt).toBe(true);
-    expect(second.header.headSeq).toBe(1n);
-    expect(second.header.nextSeq).toBe(1n);
-    expect(contexts.retained(second.header)).toEqual([]);
-    expect(second.header.sendCountTotal).toBe(0n);
+    expect(second.rebuilt).toBeNull();
+    expect(second.replacedPromptHash).toBe('hash-a');
+    expect(second.header.systemPromptHash).toBe('hash-b');
+    expect(contexts.retained(second.header)).toHaveLength(1);
     store.close();
   });
 
@@ -265,7 +264,7 @@ describe('conversation context store', () => {
     const first = contexts.open(conversation, 'hash-a', {
       budget: { contextWindow: 1_048_576, maxOutputTokens: 32_768, maxRetainedTokens: 700_000 },
     });
-    expect(first.rebuilt).toBe(false);
+    expect(first.rebuilt).toBeNull();
     contexts.append(first.header, {
       invocationId: null,
       isCheckpoint: true,
@@ -279,8 +278,7 @@ describe('conversation context store', () => {
     const lowered = contexts.open(conversation, 'hash-a', {
       budget: { contextWindow: 262_144, maxOutputTokens: 32_768, maxRetainedTokens: 100_000 },
     });
-    expect(lowered.rebuilt).toBe(true);
-    expect(lowered.reason).toBe('context_window');
+    expect(lowered.rebuilt).toBe('context_window');
     expect(lowered.header.headSeq).toBe(1n);
     expect(lowered.header.nextSeq).toBe(1n);
     expect(lowered.header.contextWindow).toBe(262_144n);
@@ -300,8 +298,7 @@ describe('conversation context store', () => {
     const raised = contexts.open(conversation, 'hash-a', {
       budget: { contextWindow: 300_000, maxOutputTokens: 16_384, maxRetainedTokens: 200_000 },
     });
-    expect(raised.rebuilt).toBe(false);
-    expect(raised.reason).toBeNull();
+    expect(raised.rebuilt).toBeNull();
     expect(raised.header.contextWindow).toBe(300_000n);
     expect(raised.header.maxOutputTokens).toBe(16_384n);
     expect(contexts.retained(raised.header)).toHaveLength(1);
@@ -326,7 +323,7 @@ describe('conversation context store', () => {
     const adopted = contexts.open(conversation, 'hash-a', {
       budget: { contextWindow: 262_144, maxOutputTokens: 32_768, maxRetainedTokens: 100_000 },
     });
-    expect(adopted.rebuilt).toBe(false);
+    expect(adopted.rebuilt).toBeNull();
     expect(adopted.header.contextWindow).toBe(262_144n);
     expect(adopted.header.maxOutputTokens).toBe(32_768n);
     expect(contexts.retained(adopted.header)).toHaveLength(1);
@@ -344,8 +341,7 @@ describe('conversation context store', () => {
     const oversized = contexts.open(conversation, 'hash-a', {
       budget: { contextWindow: 262_144, maxOutputTokens: 32_768, maxRetainedTokens: 100_000 },
     });
-    expect(oversized.rebuilt).toBe(true);
-    expect(oversized.reason).toBe('context_window');
+    expect(oversized.rebuilt).toBe('context_window');
     expect(contexts.retained(oversized.header)).toEqual([]);
     store.close();
   });

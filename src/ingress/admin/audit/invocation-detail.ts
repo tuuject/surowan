@@ -17,6 +17,7 @@ import { INVOCATION_CHAT_COLUMNS, type InvocationListRow, invocationChat } from 
 
 interface InvocationDetailRow extends InvocationListRow {
   readonly prompt_version: bigint;
+  readonly system_prompt_hash: string | null;
   readonly tool_registry_hash: string | null;
   readonly tool_registry_json: string | null;
   readonly bucket_id: bigint;
@@ -28,7 +29,7 @@ export function getInvocation(orm: Orm, id: bigint): Record<string, unknown> | n
   const invocation = orm
     .all<InvocationDetailRow>(sql`SELECT i.id, i.state, i.created_at, i.started_at, i.finished_at, i.completion_reason, i.error_code,
               i.sends_used, i.tool_calls_used, i.turns_used, i.side_effect_started, i.config_hash,
-              i.prompt_version, i.tool_registry_hash, i.tool_registry_json, i.bucket_id,
+              i.prompt_version, i.system_prompt_hash, i.tool_registry_hash, i.tool_registry_json, i.bucket_id,
               i.resumed_from_invocation_id,
               (SELECT MAX(r.id) FROM invocations r WHERE r.resumed_from_invocation_id = i.id) AS resumed_by_invocation_id,
               ${INVOCATION_CHAT_COLUMNS},
@@ -168,6 +169,7 @@ export function getInvocation(orm: Orm, id: bigint): Record<string, unknown> | n
     side_effect_started: bit(invocation.side_effect_started),
     config_hash: invocation.config_hash,
     prompt_version: Number(invocation.prompt_version),
+    system_prompt_hash: invocation.system_prompt_hash,
     tool_registry_hash: invocation.tool_registry_hash,
     tool_registry: parseToolRegistry(invocation.tool_registry_json),
     resumed_from_invocation_id: invocation.resumed_from_invocation_id?.toString() ?? null,

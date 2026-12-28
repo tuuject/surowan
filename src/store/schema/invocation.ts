@@ -113,6 +113,13 @@ export const bucketDecisions = sqliteTable(
   ],
 );
 
+/** Every system prompt a stored run used, by the hash of its text. */
+export const systemPromptTexts = sqliteTable('system_prompt_texts', {
+  hash: text('hash').primaryKey(),
+  text: text('text').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
 export const invocations = sqliteTable(
   'invocations',
   {
@@ -126,6 +133,8 @@ export const invocations = sqliteTable(
     state: text('state').notNull(),
     configHash: text('config_hash').notNull(),
     promptVersion: sqliteBigInt('prompt_version').notNull(),
+    /** The prompt this run used, stored in `system_prompt_texts`; NULL for runs from before 080. */
+    systemPromptHash: text('system_prompt_hash'),
     toolRegistryHash: text('tool_registry_hash'),
     toolRegistryJson: text('tool_registry_json'),
     startedAt: text('started_at'),
@@ -207,7 +216,10 @@ export const conversationContexts = sqliteTable('conversation_contexts', {
   headSeq: sqliteBigInt('head_seq').notNull().default(1n),
   nextSeq: sqliteBigInt('next_seq').notNull().default(1n),
   sendCountTotal: sqliteBigInt('send_count_total').notNull().default(0n),
+  /** The prompt of the latest run; the retained transcript may span earlier ones. */
   systemPromptHash: text('system_prompt_hash').notNull(),
+  /** `CONTEXT_FORMAT_VERSION` the retained transcript was written in. */
+  formatVersion: sqliteBigInt('format_version').notNull().default(1n),
   /**
    * Bumped on every canonical reset. A run holding a header from before the
    * reset must not append into the new history or move its `head_seq`.

@@ -27,7 +27,7 @@ Visibility is filtered in three layers, all in `createHostTooling`:
 2. The plugin's declared `hosts`: a skill only mounts where its plugin runs.
 3. A plugin whose `available()` is false takes its capabilities **and** its skills with it (a search skill must not appear while search is off). `image-generation` additionally requires that this particular conversation enabled image generation.
 
-Because the index is part of the system prompt hash, a change to the skill list makes affected conversations rebuild their context on the next run.
+The index is part of the system prompt: after a change to the skill list, affected conversations use the new prompt from their next run and keep their context.
 
 ## MCP skills
 

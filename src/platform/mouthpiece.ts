@@ -16,8 +16,8 @@ import {
  * no tools, no Chat and no Conversation Context behind it.
  *
  * The framing ships next to the agent's own partitions but is not one of them:
- * it never enters an agent system prompt, so editing it rebuilds no Context
- * and does not move `AGENT_PROMPT_VERSION`.
+ * it never enters an agent system prompt, so editing it does not
+ * move `AGENT_PROMPT_VERSION`.
  */
 export const MOUTHPIECE_PROMPT = readFileSync(join(import.meta.dirname, 'prompts', 'mouthpiece.md'), 'utf8').trim();
 

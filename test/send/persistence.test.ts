@@ -75,7 +75,7 @@ describe('reply deduplication', () => {
         reply_to_message_id: '10',
       });
       const contexts = new ConversationContextStore(fixture.store);
-      expect(contexts.open(first.conversationId, 'changed-system-prompt').rebuilt).toBe(true);
+      expect(contexts.rebuildForConversations([first.conversationId])).toBe(1);
       expect(fixture.store.db.prepare('SELECT * FROM context_refs').all()).toEqual([]);
       // Re-expose the old batch so visibility does not mask the delivery check.
       fixture.build(first.invocationId);

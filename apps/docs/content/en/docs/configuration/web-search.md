@@ -66,8 +66,8 @@ The section is hot. The next apply reaches the next search without a restart:
 
 - Each search freezes its engine, endpoint, key, count and timeout when it starts. A request already in flight finishes with the old settings; the next search uses the new ones.
 - Disabling one engine does not interrupt a running Invocation. If that run asks for the engine that just went away, it is steered to re-read the current engine list.
-- Going from available to unavailable — the switch turned off, or the last enabled engine disabled — **aborts every running Invocation** (reason `web_search_disabled`) and the next message starts from a rebuilt context. The skill index changed, so the old context must not keep pretending search exists.
-- Coming back from unavailable to available changes the same index, so every conversation rebuilds its context on its next Invocation.
+- Going from available to unavailable — the switch turned off, or the last enabled engine disabled — **aborts every running Invocation** (reason `web_search_disabled`), so none of them goes on with a search ability that is gone. The next message uses a skill index and tool set without search and keeps the Context.
+- Coming back from unavailable to available changes the same index: every conversation can search again from its next Invocation and keeps its Context.
 
 ## Example
 

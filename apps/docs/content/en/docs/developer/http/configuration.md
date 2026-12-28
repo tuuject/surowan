@@ -88,7 +88,7 @@ The prompt manager is versioned: every save records a version, and the concurren
 | `POST /api/prompts/versions/:id/restore` | `{note?}` | restores as a new rollback version |
 | `POST /api/prompts/cancel-running` | `{scope, chat_id?}` | cancels only the runs still on the previous prompt |
 
-A save answers `{status: "saved"｜"unchanged", version, applied, restart_required, affected_running, context_rebuild: true, active_hash, file_hash}`. `affected_running` counts invocations still running under the old prompt; cancel them explicitly. `context_rebuild` is a promise, not a statistic: a changed stable prompt rebuilds the affected Conversation Contexts on their next run.
+A save answers `{status: "saved"｜"unchanged", version, applied, restart_required, affected_running, active_hash, file_hash}`. `affected_running` counts invocations still running under the old prompt; cancel them explicitly. Affected conversations use the new prompt from their next run and keep their Context.
 
 Refusals worth handling: `409 prompt_conflict` (someone else saved first), `400 prompt_empty` (a group prompt would be created empty), `409 prompt_file_exists` (the conventional path is taken by a file the configuration does not reference).
 

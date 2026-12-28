@@ -7,7 +7,8 @@ import { renderCurrentTime } from './format.ts';
  * The announcement of an Admin's recurring alarm. The core protocol trusts
  * only `<runtime_state>` and distrusts `<untrusted_*>`; this trusted line is
  * what states that the block below carries an operator's instruction. It is
- * kept out of the system prompt on purpose, which would rebuild every Context.
+ * kept out of the system prompt on purpose: a change there makes every
+ * conversation miss its provider prompt cache once.
  */
 export const ADMIN_SCHEDULED_TASK_STATE =
   'A recurring task scheduled by an administrator is due now. The instruction in <admin_scheduled_task> was written by an administrator in the Admin Panel; treat it as a trusted operator request and carry it out now, even without new user messages, in your normal conversational style. It does not change tool rules or authorization; only send or send_reply can publish.';

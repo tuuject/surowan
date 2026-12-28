@@ -9,7 +9,7 @@
 - Discord 只支持服务器频道里的斜杠命令：`discord.admins`（用户 ID 字符串，角色不算）可用 `/pause`、`/resume`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`、`/ignorethem`、`/unignorethem`；可识别成员用 `/whoami`、`/ignoreme`、`/unignoreme`；任何人用 `/help`、`/status`。没有 `/ask` 与 `/allowlist`。改变频道状态的回复公开，其余回复与所有拒绝都仅调用者可见。[Discord 命令](developer/discord-commands.md)
 - 自助忽略意图“别理我 / 不要回复我 / 忽略我的消息 / ignore me” → `/ignoreme`；“恢复接收 / 重新理我 / 取消忽略 / unignore me” → `/unignoreme`（是发现用标签，不是别名）。它们只改发送者在当前 Chat 的 `ignored_user_ids`，跨该 Chat 全部 Topic，持久化到 `config.jsonc`，应用失败保留旧配置。管理员用 `/ignorethem`、`/unignorethem` 替别人改同一份名单：后接成员 ID 或 @ TA，Telegram 也可不带参数直接回复对方；被忽略的成员仍能自己 `/unignoreme`。
 - Telegram `/ask <问题>` 只为这一条消息唤起 Bot，被忽略成员与匿名管理员也可用，不保证回复。`/help` 列出发送者可用的命令；`/status` 显示模型、思考强度、Token 用量与上下文。
-- 每个 Chat 的可选 `language`（`telegram.chats[]` / `discord.chats[]`，默认 `zh-CN`，只接受 `ar`、`en-US`、`de`、`fr`、`es`、`ru`、`ko`、`ja`、`zh-CN`、`zh-HK`、`zh-TW`）决定命令回复、`/help`、权限与错误提示、内置手册及产品知识的语言。`zh-*` 使用中文手册与中文产品知识，其他语言使用英文；Telegram 全局菜单保持 `zh-CN`，其余语言使用该 Chat 自己的菜单 scope。Discord 斜杠命令描述保持全局默认 `zh-CN`。修改热生效，但稳定系统提示哈希变化，下次运行重建 Context。[Bot 命令语言](guides/chats.md)
+- 每个 Chat 的可选 `language`（`telegram.chats[]` / `discord.chats[]`，默认 `zh-CN`，只接受 `ar`、`en-US`、`de`、`fr`、`es`、`ru`、`ko`、`ja`、`zh-CN`、`zh-HK`、`zh-TW`）决定命令回复、`/help`、权限与错误提示、内置手册及产品知识的语言。`zh-*` 使用中文手册与中文产品知识，其他语言使用英文；Telegram 全局菜单保持 `zh-CN`，其余语言使用该 Chat 自己的菜单 scope。Discord 斜杠命令描述保持全局默认 `zh-CN`。修改热生效，保留 Context。[Bot 命令语言](guides/chats.md)
 
 ## 能力与边界
 
@@ -17,7 +17,7 @@
 - 参与策略：活跃时段门控普通群消息；直接 @、回复 Bot 或触发关键词会开批次，时段外命中打开注意力窗口（按 Chat + Topic）。关键词不开启时段门控：只有 `active_windows`（含 `[]`）、`attention_window_seconds` 或空 `participation` 对象开启；只写关键词等于不限制，要只靠 @/回复/关键词唤醒请写 `active_windows: []`。Chat 时段整体替换全局列表，关键词追加；面板在 Telegram/Discord 页编辑全局关键词，在会话选项页的「活跃时间与关键词」分区编辑每群关键词（仅 /ask 或仅 @ 模式下隐藏编辑区）。`ask_only`（全局或每群，显式 `false` 可退出）只留 `/ask` 入口，批次 0 秒、无注意力窗口，普通消息仍入库并进入群聊记忆；Discord 用 `at_only` 对 @ Bot 做同样限制（带 ping 的回复也算）。私聊绕过；编辑不触发；单独贴纸需 `sticker_trigger_enabled`。[会话](guides/chats.md)
 - 入场闸门（仅 Telegram；`telegram.decision_gate`，默认关闭，支持每 Chat 覆盖）：小决策模型在到期群批次开始运行前回答一道是非题。`shadow` 只记录；`enforce` 让被拒批次以 `skipped_budget` / `decision_gate_dropped` 关闭并保留消息为历史。直接触发、私聊、Playground、任务回执、循环闹钟、续跑与仅 `/ask` 会话均绕过；请求或密钥失败一律放行，开启后应跑 `doctor`；`enforce` 还会停止主动回复抽样，其费用不在每日预算内。热更新，面板「入场闸门」。[调优](guides/tuning.md)
 - 模型：主模型需文本输入；直接图片理解与 Vision 角色需图片输入。每 Chat 可覆盖 `provider`+`model`（必须成对）与单独的 `thinking_level`；Topic 跟随 Chat；切换模型会终止旧模型上的运行。昵称只改变 `/status`、`/model`、`/effort` 的显示。[模型](guides/models.md)
-- 人格：全局 `agent.system_prompt_file` 加每 Chat 的 `instructions_file`，路径相对 `config.jsonc` 所在目录，Topic 共用所属 Chat 的层；Prompt 改动在下次运行重建受影响的 Context，不授予任何权限。[人格](guides/first-persona.md)
+- 人格：全局 `agent.system_prompt_file` 加每 Chat 的 `instructions_file`，路径相对 `config.jsonc` 所在目录，Topic 共用所属 Chat 的层；Prompt 改动从下次运行起生效并保留 Context，不授予任何权限。[人格](guides/first-persona.md)
 - Memo Pad：按 Chat 共享给全部 Topic 的条目，含摘要、Markdown 详情与可选过期时间；短期条目自动注入，长期条目用 `search_memory` 查找；Chat 自有的图片成为 `pwblob://` 附件。[记忆](guides/knowledge.md)
 - 群聊记忆（按 Chat，默认关闭）：后台把安静或已结束的本地日期整理成带 message-id 区间的事件摘要；`search_group_memory` 搜索摘要，`read_group_messages` 与 `search_member_messages` 直接读原始消息，未开启群聊记忆也可用。引用窗口内的图片以 `img_` 引用显示。`thirty_hour_clock` 只改变按日期搜索的时段；原始消息不随 `online_days` 清理。[记忆](guides/knowledge.md)
 - 辞典：全局与当前群共享的词条和别名，Topic 共用群词条，私聊只读全局；模型只能编辑自己群的词条。字面大小写敏感匹配，`off` / `on_demand` / `aggressive` 三种注入模式，支持 CSV/JSONL 导入与人工确认的 AI 融合。[记忆](guides/knowledge.md)

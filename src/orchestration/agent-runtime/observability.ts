@@ -1,12 +1,12 @@
 import type { Api, AssistantMessage, Model } from '@earendil-works/pi-ai';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import type { ContextIdentity, Injection } from '../../context/builder/index.ts';
+import type { ContextIdentity, Injection, StablePrompt } from '../../context/builder/index.ts';
 import type { ContextGcPlan } from '../../context/gc.ts';
-import type { ContextHeader } from '../../context/store/types.ts';
+import type { ContextHeader, ContextRebuildReason } from '../../context/store/types.ts';
 import { type BudgetScope, policyScopeChatId } from '../../platform/host-profile.ts';
 import { serializeModelRequestForAudit } from '../../platform/models/request-audit.ts';
 import { recordModelCallCharge } from '../../store/cost-ledger.ts';
-import { agentMessages, dailyUsage, modelCalls } from '../../store/schema/index.ts';
+import { agentMessages, dailyUsage, invocations, modelCalls, systemPromptTexts } from '../../store/schema/index.ts';
 import { type DailyTokenBudget, meteredTokens } from '../../store/sleep.ts';
 import type { RuntimeServices } from './types.ts';
 
@@ -55,7 +55,7 @@ export function logInvocationError(services: RuntimeServices, invocationId: bigi
 export function logContextRebuilt(
   identity: ContextIdentity,
   systemPromptHash: string,
-  reason: 'system_prompt' | 'context_window',
+  reason: ContextRebuildReason,
 ): void {
   console.log(
     JSON.stringify({
@@ -65,6 +65,25 @@ export function logContextRebuilt(
       thread_id: identity.threadId.toString(),
       system_prompt_hash: systemPromptHash,
       reason,
+      at: new Date().toISOString(),
+    }),
+  );
+}
+
+/** The conversation goes on under a new system prompt with its transcript kept. */
+export function logContextPromptChanged(
+  identity: ContextIdentity,
+  previousHash: string,
+  systemPromptHash: string,
+): void {
+  console.log(
+    JSON.stringify({
+      event: 'context_prompt_changed',
+      conversation_id: identity.conversationId.toString(),
+      chat_id: scopeChatId(identity).toString(),
+      thread_id: identity.threadId.toString(),
+      previous_system_prompt_hash: previousHash,
+      system_prompt_hash: systemPromptHash,
       at: new Date().toISOString(),
     }),
   );
@@ -253,6 +272,22 @@ export function failModelCall(services: RuntimeServices, callId: bigint, errorCo
     })
     .where(and(eq(modelCalls.id, callId), eq(modelCalls.state, 'pending')))
     .run();
+}
+
+/** Names the prompt this run uses and keeps its text for as long as a run names it. */
+export function recordSystemPrompt(services: RuntimeServices, invocationId: bigint, stable: StablePrompt): void {
+  services.store.transaction(() => {
+    services.store.orm
+      .insert(systemPromptTexts)
+      .values({ hash: stable.systemPromptHash, text: stable.systemPrompt, createdAt: new Date().toISOString() })
+      .onConflictDoNothing()
+      .run();
+    services.store.orm
+      .update(invocations)
+      .set({ systemPromptHash: stable.systemPromptHash })
+      .where(eq(invocations.id, invocationId))
+      .run();
+  });
 }
 
 export function recordAgentMessage(

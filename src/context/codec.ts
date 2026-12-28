@@ -23,6 +23,14 @@ import { parseStoredToolContent, toolImageReferences } from '../platform/tool-im
  * references instead — and run-scoped handles (`deferred`, `diagnostics`).
  */
 
+/**
+ * The format of the retained transcript: this codec's rows and the injection
+ * protocol inside them. A Conversation Context stored under another version is
+ * emptied on its next run, so raise it only when a stored history can no longer
+ * be replayed. Prompt wording, tools and models may change without it.
+ */
+export const CONTEXT_FORMAT_VERSION = 1n;
+
 const Strict = { additionalProperties: false } as const;
 
 const TextBlockSchema = Type.Object(

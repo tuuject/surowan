@@ -65,7 +65,7 @@ Use this voice only in public rooms.
 {{/ctx.is_private}}
 ```
 
-An unknown variable name (including a section name) does not reject the configuration or a panel save: values render as empty text, a `{{#…}}` section skips its content and a `{{^…}}` section always includes it. The name appears as a standing warning on the Warnings page with its layer/Chat and name, and is also reported as a config warning (visible in `check-config`). Syntax errors such as unclosed tags, mismatched sections or section nesting deeper than 32 still reject the configuration and saves. `{{ ctx.group_name }}` changes when the group is renamed: the next run renders the prompt anew, so that Chat's retained conversation context is rebuilt once.
+An unknown variable name (including a section name) does not reject the configuration or a panel save: values render as empty text, a `{{#…}}` section skips its content and a `{{^…}}` section always includes it. The name appears as a standing warning on the Warnings page with its layer/Chat and name, and is also reported as a config warning (visible in `check-config`). Syntax errors such as unclosed tags, mismatched sections or section nesting deeper than 32 still reject the configuration and saves. `{{ ctx.group_name }}` changes when the group is renamed: the next run renders the prompt anew, and that Chat keeps its conversation context.
 
 `history_messages` (default `20`) caps how many earlier messages a new invocation freezes; batches attached to a running invocation carry no history.
 
@@ -104,4 +104,4 @@ Both are still accepted by the Schema, produce a deprecated-field warning at loa
 
 ## How changes take effect
 
-Every `agent` field is hot: the next invocation uses the new value, while a running invocation keeps the snapshot it started with. A path or content change of `system_prompt_file` moves the stable system prompt hash, so affected Conversations rebuild their Context on the next run. See [configuration lifecycle](lifecycle.md).
+Every `agent` field is hot: the next invocation uses the new value, while a running invocation keeps the snapshot it started with. After a path or content change of `system_prompt_file`, affected Conversations use the new prompt from their next run and keep their Context; it is rebuilt only when a longer prompt leaves too little of the model window for the kept transcript. The first model call after the change misses the provider's prompt cache, so the kept transcript is billed once as uncached input. See [configuration lifecycle](lifecycle.md).

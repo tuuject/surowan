@@ -50,7 +50,6 @@ test('prompt save applies the next invocation, records versions, diffs and resto
     expect(saved).toMatchObject({
       status: 'saved',
       affected_running: 0,
-      context_rebuild: true,
       applied: ['agent.system_prompt_file'],
       restart_required: [],
     });
@@ -154,7 +153,7 @@ test('a panel save keeps HTML comments in the file, the editor view and the vers
     const saved = await readJson(
       await server.handle(put('/api/prompts/global', { prompt: annotated }, cookie, view.content_hash)),
     );
-    expect(saved).toMatchObject({ status: 'saved', context_rebuild: true });
+    expect(saved).toMatchObject({ status: 'saved' });
     expect(saved.version).toMatchObject({ seq: '2', source: 'panel', content_chars: annotated.length });
     expect(await readFile(join(directory, 'agent-system-prompt.md'), 'utf8')).toBe(annotated);
 
@@ -178,7 +177,7 @@ test('a panel save keeps HTML comments in the file, the editor view and the vers
     const commentOnly = await readJson(
       await server.handle(put('/api/prompts/global', { prompt: reworded }, cookie, hashPromptContent(annotated))),
     );
-    expect(commentOnly).toMatchObject({ status: 'saved', affected_running: 0, context_rebuild: false });
+    expect(commentOnly).toMatchObject({ status: 'saved', affected_running: 0 });
     expect(commentOnly.version).toMatchObject({ seq: '3', source: 'panel' });
     expect(await readFile(join(directory, 'agent-system-prompt.md'), 'utf8')).toBe(reworded);
 

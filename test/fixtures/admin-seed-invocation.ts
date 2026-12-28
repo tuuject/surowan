@@ -15,6 +15,9 @@ import { AT, OVERSIZED_REQUEST_JSON, REDACTED_ERROR_DETAIL, T } from './admin-se
  * and host sends, the agent transcript and the frozen invocation context.
  */
 
+/** Shaped like the sha256 a real run records; no text is stored for it. */
+export const SYSTEM_PROMPT_HASH = 'ff46d674174b76fd4ffd41cb1d63265e5bce4154242156f5c7ddf6f13d51cc84';
+
 /** Buckets + invocations. */
 export function seedAdminBuckets(orm: Orm): void {
   orm
@@ -61,6 +64,7 @@ export function seedAdminBuckets(orm: Orm): void {
       state: 'completed',
       configHash: 'seed-config-hash-aaaa',
       promptVersion: 7n,
+      systemPromptHash: SYSTEM_PROMPT_HASH,
       toolRegistryHash: 'seed-registry-hash-1',
       toolRegistryJson: JSON.stringify([
         { name: 'send', label: 'Send message', description: 'Sends a message to Telegram.' },
@@ -86,6 +90,7 @@ export function seedAdminBuckets(orm: Orm): void {
       state: 'failed',
       configHash: 'seed-config-hash-bbbb',
       promptVersion: 7n,
+      systemPromptHash: SYSTEM_PROMPT_HASH,
       toolRegistryHash: 'seed-registry-hash-2',
       toolRegistryJson: null,
       startedAt: '2026-09-10T09:00:16.000Z',

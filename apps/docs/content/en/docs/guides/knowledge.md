@@ -30,7 +30,8 @@ One Conversation has exactly one continuous history for its whole life. It is ne
 Two practical consequences:
 
 - You never have to do anything to make the model remember what was just said — that is Context's job.
-- Switching models, editing the persona prompt, or changing the tool set rebuilds Context on the **next** run. It never deletes Memo Pad entries, group memory or dictionary entries. Only deleting the Chat removes those.
+- Editing the persona prompt or switching models keeps Context; the conversation goes on under the new setting from the **next** run.
+- Narrowing the Chat's MCP tools, toggling group memory, `/rebuild_context`, or moving to a model whose window is too small for what is kept rebuilds Context. That never deletes Memo Pad entries, group memory or dictionary entries. Only deleting the Chat removes those.
 
 ## Memo Pad: notes the model chose to keep
 

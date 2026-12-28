@@ -52,7 +52,7 @@ The language controls:
 - The bundled User Manual the model reads: `zh-CN`, `zh-HK` and `zh-TW` read the Chinese manual; every other language reads the English one. Both manuals use the same paths.
 - The baked product knowledge in the system prompt: `zh-*` languages read the Chinese partition; every other language reads the English partition.
 
-Changing the language is hot. The next command reply uses it, the Telegram menu is resynchronized on apply (a menu failure is logged and does not block the connection), and the next invocation rebuilds the Conversation Context because the stable system prompt hash changed. Discord slash command descriptions are registered globally and stay Simplified Chinese; replies, `/help` and refusals follow the channel's language. Playground rooms have no per-chat configuration and use the default language.
+Changing the language is hot. The next command reply uses it, the Telegram menu is resynchronized on apply (a menu failure is logged and does not block the connection), and the next invocation uses the system prompt in the new language and keeps the Conversation Context. Discord slash command descriptions are registered globally and stay Simplified Chinese; replies, `/help` and refusals follow the channel's language. Playground rooms have no per-chat configuration and use the default language.
 
 ## Model and thinking effort per chat
 

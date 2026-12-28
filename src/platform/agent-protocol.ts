@@ -8,7 +8,7 @@ const PROMPTS_DIR = join(import.meta.dirname, 'prompts');
 /**
  * Built-in system prompt partitions shipped with the runtime and read once at
  * startup. Anything that varies per invocation belongs in the injected batch
- * instead, because a change here rebuilds every Conversation Context.
+ * instead: a change here makes every provider prompt cache miss once.
  */
 export const CORE_AGENT_PROTOCOL = readFileSync(join(PROMPTS_DIR, '1-core-protocol.md'), 'utf8').trim();
 export const CAPABILITIES_PROMPT = readFileSync(join(PROMPTS_DIR, '3-capabilities.md'), 'utf8').trim();

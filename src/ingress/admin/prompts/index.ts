@@ -39,13 +39,8 @@ export type PromptSaveResult =
       readonly kind: 'saved';
       readonly version: PromptVersionRecord;
       readonly result: Extract<ConfigApplyResult, { readonly ok: true }>;
+      /** Running invocations still on the old prompt; none when only HTML comments changed. */
       readonly affectedRunning: number;
-      /**
-       * Whether the text the agent sees changed. A save that only edits HTML
-       * comments rewrites the file and records a version, but leaves running
-       * invocations and Conversation Contexts on an identical prompt.
-       */
-      readonly agentPromptChanged: boolean;
     }
   | {
       readonly kind: 'apply_failed';
@@ -164,8 +159,8 @@ export async function savePromptVersion(
     // Deduplication always has a previous version to point at.
     throw new Error('Deduplicated prompt version without a previous version');
   }
-  // Applying the config re-reads the prompt files, publishes the new prompt for
-  // the next invocation, and rebuilds the affected Conversation Contexts.
+  // Applying the config re-reads the prompt files and publishes the new prompt
+  // for the next invocation.
   const apply: ConfigApplyResult =
     creationRelative === undefined
       ? await reloader.reloadFromFile()
@@ -185,7 +180,7 @@ export async function savePromptVersion(
   const affectedRunning = agentPromptChanged
     ? affectedRunningInvocations(orm, apply.status.activeHash, input.scope, configuredChatId).length
     : 0;
-  return { kind: 'saved', version, result: apply, affectedRunning, agentPromptChanged };
+  return { kind: 'saved', version, result: apply, affectedRunning };
 }
 
 /** Restores one recorded version by writing its content back as a new version. */

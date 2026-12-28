@@ -95,7 +95,7 @@ test('saving a prompt reports affected runs and the scoped cancel stops only tho
         put('/api/prompts/group?chat=123456789', { prompt: 'private<!-- note -->' }, cookie, view.content_hash),
       ),
     );
-    expect(annotated).toMatchObject({ status: 'saved', affected_running: 0, context_rebuild: false });
+    expect(annotated).toMatchObject({ status: 'saved', affected_running: 0 });
 
     const saved = await readJson(
       await server.handle(
@@ -107,7 +107,7 @@ test('saving a prompt reports affected runs and the scoped cancel stops only tho
         ),
       ),
     );
-    expect(saved).toMatchObject({ status: 'saved', affected_running: 1, context_rebuild: true });
+    expect(saved).toMatchObject({ status: 'saved', affected_running: 1 });
 
     const canceled = await server.handle(
       post('/api/prompts/cancel-running', { scope: 'group', chat_id: '123456789' }, cookie),
