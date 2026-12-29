@@ -80,7 +80,7 @@ export const layout: typeof layoutEn = {
     playground: '虚拟群聊',
     mouthpiece: '嘴替',
     alarms: '提醒',
-    recurringAlarms: '循环闹钟',
+    recurringAlarms: '定时任务',
     memories: '记忆',
     groupMemories: '群聊记忆',
     dictionary: '辞典',

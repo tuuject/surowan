@@ -1,11 +1,11 @@
 ---
 title: 知识与闹钟数据接口
-description: Memo Pad 条目与 Blob、辞典的导入与合并流程、群聊记忆事件、一次性提醒与循环闹钟。
+description: Memo Pad 条目与 Blob、辞典的导入与合并流程、群聊记忆事件、一次性提醒与定时任务。
 ---
 
 # 知识与闹钟数据接口
 
-这组接口读写 Bot 为自己留下的那些行，包括记忆条目、辞典、整理好的群聊记忆事件、一次性提醒，以及管理员定义的循环闹钟。它们都不改 `config.jsonc`，所以都不带配置版本，带版本的行用自己的版本号。
+这组接口读写 Bot 为自己留下的那些行，包括记忆条目、辞典、整理好的群聊记忆事件、一次性提醒，以及管理员定义的定时任务。它们都不改 `config.jsonc`，所以都不带配置版本，带版本的行用自己的版本号。
 
 逐条清单在生成的[数据接口目录](endpoints-data.md)里。
 
@@ -87,9 +87,9 @@ Blob 由 Agent 在会话里上传，不经过这些接口，这里只负责读�
 
 `DELETE /api/alarms/:id` 取消一条待触发的提醒，返回 `{status: "cancelled"}`。只有待触发状态能取消，其他状态是 `409 alarm_not_pending`，未知 ID 是 `404 not_found`。提醒由 Bot 在会话里创建，不经过这个接口。
 
-## 循环闹钟
+## 定时任务
 
-循环闹钟是管理员定义的，在一条规则上把一段可信提示词投进一个目标，有自己的时区与触发记录。创建、更新与立即执行会让 Bot 在没有人在场、且越过日预算的情况下调用模型，所以这三条路由需要 `write+paid`。
+定时任务是管理员定义的，在一条规则上把一段可信提示词投进一个目标，有自己的时区与触发记录。创建、更新与立即执行会让 Bot 在没有人在场、且越过日预算的情况下调用模型，所以这三条路由需要 `write+paid`。
 
 | 路由 | 请求 |
 | --- | --- |
@@ -98,17 +98,17 @@ Blob 由 Agent 在会话里上传，不经过这些接口，这里只负责读�
 | `POST /api/recurring-alarms/preview` | `{rules, time_zone}` |
 | `POST /api/recurring-alarms` | `{chat_id, message_thread_id, title, prompt, rules, input_mode, time_zone, enabled}` |
 | `GET /api/recurring-alarms/:id` | — |
-| `PUT /api/recurring-alarms/:id` | 草稿字段，`If-Match: <闹钟 revision>` |
+| `PUT /api/recurring-alarms/:id` | 草稿字段，`If-Match: <定时任务 revision>` |
 | `DELETE /api/recurring-alarms/:id` | — |
 | `POST /api/recurring-alarms/:id/run` | — |
 
-- `rules` 是规则数组，`input_mode` 为 `builder` 或 `cron`，表示规则是怎么写的。`time_zone` 是 IANA 名，全局时区改动不会影响已建闹钟。
+- `rules` 是规则数组，`input_mode` 为 `builder` 或 `cron`，表示规则是怎么写的。`time_zone` 是 IANA 名，全局时区改动不会影响已建定时任务。
 - `preview` 在没有保存的情况下校验 `{rules, time_zone}`，返回 `{next, issues, time_zone, short_interval}`，包含最多五次未来触发（UTC 时间戳）、逐规则问题、规范化后的时区，以及是否有两次触发间隔不到五分钟。它只需要读授权。
 - `POST` 对不是已配置 Chat、Topic 或虚拟房间的目标返回 `409 target_unavailable`，对超量返回 `409 too_many_recurring_alarms`。
-- `targets` 列出可作目标的会话，并给出 `default_time_zone`，即新闹钟默认从哪个全局时区开始。
+- `targets` 列出可作目标的会话，并给出 `default_time_zone`，即新定时任务默认从哪个全局时区开始。
 - 规则不合法是 `400 invalid_rules` 并带 `issues` 数组，时区、标题或提示词不合法各有自己的 `400` 错误码。
 - `PUT` 整体替换定义（包括启用与停用），需要这一行自己的版本，过期是 `409 revision_conflict`。
-- `DELETE` 删掉闹钟并抑制它尚未投递的那次触发。
-- `run` 让已保存的闹钟在计划之外立即触发一次，返回 `{firing_id, task_id, occurrence_at}`。它产生的 Invocation 是一次普通运行，会出现在审计列表里，也可以像别的一样续跑。
+- `DELETE` 删掉定时任务并抑制它尚未投递的那次触发。
+- `run` 让已保存的定时任务在计划之外立即触发一次，返回 `{firing_id, task_id, occurrence_at}`。它产生的 Invocation 是一次普通运行，会出现在审计列表里，也可以像别的一样续跑。
 
 详情视图里的触发记录带最近 50 次触发，含结果、跳过原因与它们产生的 Invocation。上一次触发还没处理完时再次触发会被 `409 previous_pending` 拒绝。

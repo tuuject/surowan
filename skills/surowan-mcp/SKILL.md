@@ -22,7 +22,7 @@ description: 通过 Surowan MCP Server 操作塑料碗 Admin Panel：先读取�
 1. 调用 `surowan_key_show`。它只读、免费，返回当前凭据（API key 或 MCP OAuth 授权）的 `mode` 与三项权限：
    - `read_all`：始终为 `true`，允许全部读取。
    - `write_all`：允许改配置、Chat、Prompt、Memo、辞典、群聊记忆、告警、Playground 输入等不消耗外部资源的写操作。
-   - `execute_paid_operations`：允许重放、Provider 健康检查、辞典合并预览等计费操作；生图、续跑、循环闹钟的新建/编辑/立即执行与 Playground Release/Retry 还需要 `write_all`。
+   - `execute_paid_operations`：允许重放、Provider 健康检查、辞典合并预览等计费操作；生图、续跑、定时任务的新建/编辑/立即执行与 Playground Release/Retry 还需要 `write_all`。
 2. 把返回的 `mode` 原样告诉用户；不要假设 key 能写。`read` 模式只能读；`read_write` 能写但不能计费；`read_paid` 能计费但不能写；`all` 全部允许。
 3. 需要的能力不在当前权限里时立即停止，说明缺少 `write_all` 或 `execute_paid_operations`，请用户到 Admin Panel → API keys 修改这把 key 的模式，或撤销后用更宽的模式重新授权 OAuth 应用。不要换工具、换路径或尝试用读端点绕开。
 
@@ -43,8 +43,8 @@ description: 通过 Surowan MCP Server 操作塑料碗 Admin Panel：先读取�
 - Prompt：`surowan_prompt_save` 的 `if_match` 必须来自刚读到的 prompt `content_hash`；`surowan_prompt_restore` 先读版本拿 scope/chat 与当前 hash。冲突时重新读取并重新确认，不要强行覆盖。
 - 配置写工具的 `if_match` 可省略：服务端会读取当前 `config.jsonc` revision。条目写工具（辞典、Memo、群聊记忆）的 `if_match` 必须来自该条目自己的 `revision`。
 - 密钥字段的写入只能带**新密钥明文**（服务端自动命名存入 keychain），不能选用已有条目；改连接地址（Provider `base_url`、搜索引擎 `endpoint`、MCP Server `url`）必须在同一请求里重新提交密钥。keychain 条目的查看、轮换与清理没有 MCP 工具（仅面板会话可用），不要尝试猜测端点。
-- 循环闹钟的新建、编辑与立即执行（`surowan_recurring_alarm_create/update/run`）同时需要 `write_all` 与 `execute_paid_operations`：保存后它会在无人值守时绕过每日预算调用模型，提示词以管理员身份注入。调用前向用户复述目标会话、规则、时区与提示词，得到明确同意才传 `confirm: true`；`update` 的 `if_match` 必须来自刚读到的该循环闹钟 `revision`。
-- 破坏性工具（删除 Chat/模型/词条/Memo/群聊记忆、取消 Alarm、删除循环闹钟、清空告警、重启、清空报文、`prompt cancel-running`）带 `confirm` 参数；只有用户明确确认对象与后果后才传 `confirm: true`。
+- 定时任务的新建、编辑与立即执行（`surowan_recurring_alarm_create/update/run`）同时需要 `write_all` 与 `execute_paid_operations`：保存后它会在无人值守时绕过每日预算调用模型，提示词以管理员身份注入。调用前向用户复述目标会话、规则、时区与提示词，得到明确同意才传 `confirm: true`；`update` 的 `if_match` 必须来自刚读到的该定时任务 `revision`。
+- 破坏性工具（删除 Chat/模型/词条/Memo/群聊记忆、取消 Alarm、删除定时任务、清空告警、重启、清空报文、`prompt cancel-running`）带 `confirm` 参数；只有用户明确确认对象与后果后才传 `confirm: true`。
 - `surowan_model_set` 与改模型的 `surowan_chat_update` 在还有运行中的会话用旧模型时返回 409 `model_in_use`（附 `running_invocations`）：告诉用户终止后这些会话正在处理的消息不再回复、委派任务不受影响，得到明确同意后才带 `abort_running: true` 重试。
 - 写成功只代表接口返回；仍需读回受影响对象确认状态。
 

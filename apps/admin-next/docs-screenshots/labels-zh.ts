@@ -277,8 +277,8 @@ export const ZH: DocsLabels = {
     save: '保存设置',
   },
   alarms: {
-    title: '循环闹钟',
-    newAlarm: '新建循环闹钟',
+    title: '定时任务',
+    newAlarm: '新建定时任务',
     fieldTitle: '标题',
     fieldPrompt: '提示词',
     previewTitle: '接下来的触发时间',
