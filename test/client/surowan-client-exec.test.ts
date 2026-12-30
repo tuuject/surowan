@@ -7,12 +7,16 @@ import {
   CLIENT_E2E_REQUIRED,
   clientHarness,
   errorOf,
+  installClientHooks,
   goAvailable,
   jsonOf,
   loginWithKey,
+  pairedHome,
 } from './surowan-client-harness.ts';
 
 const go = goAvailable();
+
+installClientHooks();
 
 describe.skipIf(!go && !CLIENT_E2E_REQUIRED)('surowan-client exec', { timeout: 120_000 }, () => {
   beforeAll(async () => {
@@ -102,6 +106,59 @@ describe.skipIf(!go && !CLIENT_E2E_REQUIRED)('surowan-client exec', { timeout: 1
     expect(refused.code).toBe(2);
     expect(errorOf(refused).error).toBe('forbidden');
     expect(String(errorOf(refused).message)).toContain('write');
+  });
+
+  /**
+   * A path the caller wrote with an escape, a space or a non-ASCII value has to
+   * reach the server as it was written: the catalog query, the signed target and
+   * the request line are all the same path. Each answer is the business error for
+   * a model that is not configured, naming the value the server decoded — never a
+   * route that could not be found, and never an authentication failure.
+   */
+  test('exec keeps an escaped, spaced and non-ascii path on the wire', async () => {
+    const client = await clientHarness();
+    const home = await client.home();
+    await loginWithKey(client, home, client.allKey);
+
+    for (const value of ['a%2Fb', 'a b', '词条', 'a%20b', 'a|b']) {
+      const result = await client.run(home, ['exec', 'delete', `/api/providers/agent/models/${value}`, '--yes']);
+      expect(result.code, `${value}: ${result.stderr}`).toBe(1);
+      const document = errorOf(result);
+      expect(document.error, `${value}: ${result.stderr}`).toBe('model_not_found');
+      expect(String(document.message), value).toContain(decodeURIComponent(value));
+    }
+  });
+
+  /** The same paths with a signed credential: the signature covers the escaped path. */
+  test('a paired client signs an escaped, spaced and non-ascii path', async () => {
+    const client = await clientHarness();
+    const home = await pairedHome(client);
+
+    for (const value of ['a%2Fb', 'a b', '词条', 'a%20b', 'a|b']) {
+      const result = await client.run(home, ['exec', 'delete', `/api/providers/agent/models/${value}`, '--yes']);
+      expect(result.code, `${value}: ${result.stderr}`).toBe(1);
+      const document = errorOf(result);
+      expect(document.error, `${value}: ${result.stderr}`).toBe('model_not_found');
+      expect(String(document.message), value).toContain(decodeURIComponent(value));
+    }
+  });
+
+  /** A dot segment would be resolved before routing, so it is refused locally. */
+  test('exec refuses a path whose segments the server would resolve', async () => {
+    const client = await clientHarness();
+    const home = await client.home();
+    await loginWithKey(client, home, client.allKey);
+
+    for (const value of [
+      '/api/providers/agent/models/..',
+      '/api/providers/agent/models/.',
+      '/api/x//y',
+      '/api/providers/agent/models/%2e%2e',
+    ]) {
+      const result = await client.run(home, ['exec', 'delete', value, '--yes']);
+      expect(result.code, value).toBe(2);
+      expect(errorOf(result).error, value).toBe('invalid_path');
+    }
   });
 
   test('exec points an unknown route at help search', async () => {

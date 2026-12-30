@@ -16,6 +16,9 @@ import (
 
 func (a *App) printRequest(request *api.Request) error {
 	if a.jsonOutput {
+		if len(request.Body) > 0 && !json.Valid(request.Body) {
+			return clierr.Usage("invalid_body", "the request body is not valid JSON")
+		}
 		document := struct {
 			Method  string              `json:"method"`
 			Path    string              `json:"path"`
@@ -58,14 +61,20 @@ func (a *App) writeResponse(detail *catalog.Detail, response *api.Response) erro
 	output := a.flagText("output")
 	if output != "" {
 		if output == "-" {
-			_, _ = a.Stdout.Write(a.Secrets.RedactJSON(response.Body))
-			return nil
+			// The bytes go out untouched apart from redaction: a binary answer
+			// written to stdout is the caller's explicit choice.
+			a.writeOut(a.Secrets.RedactJSON(response.Body))
+			return a.stdoutErr
 		}
-		if err := os.WriteFile(output, response.Body, 0o644); err != nil {
+		// The file receives the response, so a credential echoed into it is
+		// removed too; a body without one comes back byte for byte.
+		if err := os.WriteFile(output, a.Secrets.RedactJSON(response.Body), 0o644); err != nil {
 			return clierr.Failed("output_failed", "the response could not be written to %s", output)
 		}
 		return nil
 	}
+	// `exec` refuses a binary answer before it sends the request; reaching here
+	// without `--output` means a caller that skipped that check.
 	if detail.Response == "binary" {
 		return clierr.Usage(
 			"binary_response",

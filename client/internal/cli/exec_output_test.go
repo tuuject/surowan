@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/tuuject/surowan/client/internal/api"
 	"github.com/tuuject/surowan/client/internal/catalog"
+	"github.com/tuuject/surowan/client/internal/version"
 )
 
 // A binary answer must go to a file, and never reaches the terminal.
@@ -192,5 +194,125 @@ func TestExecRefusesANewerServerProtocol(t *testing.T) {
 	}
 	if !strings.Contains(stderr, api.ReleasesURL) {
 		t.Fatalf("the refusal does not point at the releases page: %s", stderr)
+	}
+}
+
+/**
+ * `--output` receives the route's own body, not the display document: asking for
+ * a file and getting blocks would write the wrong bytes.
+ */
+func TestExecOutputSkipsTheDisplayForm(t *testing.T) {
+	fake := newFakeServer(t)
+	fake.commands = []catalog.Detail{command("thing show", func(detail *catalog.Detail) {
+		detail.Body = catalog.Body{Kind: "none"}
+		detail.HasDisplay = true
+	})}
+	fake.body = `{"id":"1"}`
+	path := filepath.Join(t.TempDir(), "out.json")
+	code, _, stderr := runClient(t, fake.server.URL, "exec", "get", "/api/thing", "--output", path)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	if got := fake.businessRequest().headers.Get("Accept"); got == api.DisplayMediaType {
+		t.Fatal("the request asked for the display form while writing a file")
+	}
+	written, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read the output: %v", err)
+	}
+	if string(written) != fake.body {
+		t.Fatalf("the file holds %q, want the route's own body", written)
+	}
+}
+
+/**
+ * A binary route is refused before it is requested, so the bytes are not read
+ * only to be thrown away.
+ */
+func TestExecRefusesABinaryRouteBeforeSending(t *testing.T) {
+	fake := newFakeServer(t)
+	fake.commands = []catalog.Detail{command("thing file", func(detail *catalog.Detail) {
+		detail.Response = "binary"
+		detail.Body = catalog.Body{Kind: "none"}
+	})}
+	code, _, stderr := runClient(t, fake.server.URL, "exec", "get", "/api/thing")
+	if code != 2 || errorCode(t, stderr) != "binary_response" {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	if fake.businessRequests() != 0 {
+		t.Fatal("a binary route was requested without a destination")
+	}
+	// A dry run still shows the request, which is the point of asking for it.
+	if code, stdout, _ := runClient(t, fake.server.URL, "exec", "get", "/api/thing", "--dry-run"); code != 0 {
+		t.Fatalf("dry run exit = %d", code)
+	} else if !strings.Contains(stdout, "GET /api/thing") {
+		t.Fatalf("dry run stdout = %q", stdout)
+	}
+}
+
+/** A stdout that fails is a failure, not a silent success. */
+func TestExecReportsAFailedWrite(t *testing.T) {
+	fake := newFakeServer(t)
+	fake.commands = []catalog.Detail{command("thing show", func(detail *catalog.Detail) {
+		detail.Body = catalog.Body{Kind: "none"}
+	})}
+	var stderr strings.Builder
+	app := &App{
+		Stdin:   strings.NewReader(""),
+		Stdout:  failingWriter{},
+		Stderr:  &stderr,
+		Env:     func(string) string { return "" },
+		Secrets: api.NewSecrets(),
+	}
+	code := app.Run([]string{"--endpoint", fake.server.URL, "--api-key", "pwk_x", "exec", "get", "/api/thing"})
+	if code != 1 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	if got := errorCode(t, stderr.String()); got != "output_failed" {
+		t.Fatalf("error = %q (%s)", got, stderr.String())
+	}
+}
+
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("the disk is full") }
+
+/** The server can log who called it: the agent carries the client's name and version. */
+func TestEveryRequestCarriesAVersionedUserAgent(t *testing.T) {
+	fake := newFakeServer(t)
+	fake.commands = []catalog.Detail{command("thing show", func(detail *catalog.Detail) {
+		detail.Body = catalog.Body{Kind: "none"}
+	})}
+	if code, _, stderr := runClient(t, fake.server.URL, "exec", "get", "/api/thing"); code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	for _, request := range fake.captured {
+		if got := request.headers.Get("User-Agent"); got != "surowan-client/"+version.Value {
+			t.Fatalf("%s %s User-Agent = %q", request.method, request.path, got)
+		}
+	}
+}
+
+/**
+ * A dry run prints the body it would send, and the body can come from the caller:
+ * it goes through the same redaction as any other output.
+ */
+func TestDryRunRedactsTheCredential(t *testing.T) {
+	fake := newFakeServer(t)
+	fake.commands = []catalog.Detail{command("thing write", func(detail *catalog.Detail) {
+		detail.Body = catalog.Body{Kind: "required"}
+	})}
+	for _, args := range [][]string{
+		{"--dry-run"},
+		{"--dry-run", "--json"},
+	} {
+		full := append([]string{"exec", "put", "/api/thing", "--set", "token=pwk_test"}, args...)
+		code, stdout, stderr := runClient(t, fake.server.URL, full...)
+		if code != 0 {
+			t.Fatalf("%v exit = %d, stderr = %s", args, code, stderr)
+		}
+		if strings.Contains(stdout, "pwk_test") || !strings.Contains(stdout, "[redacted]") {
+			t.Fatalf("%v printed the credential: %q", args, stdout)
+		}
 	}
 }

@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -31,8 +33,6 @@ func (a *App) buildBody(detail *catalog.Detail) ([]byte, error) {
 			string(detail.Body.FixedBytes()),
 		)
 	}
-	// A verbatim body keeps its bytes: re-encoding it would rewrite a number the
-	// caller wrote exactly as it is.
 	// A route that takes no body refuses one, even a small one.
 	if detail.Body.Kind == "none" && (bodyFlag != "" || fileFlag != "" || len(setFlags) > 0 || len(setJSONFlags) > 0) {
 		return nil, clierr.Usage(
@@ -43,11 +43,23 @@ func (a *App) buildBody(detail *catalog.Detail) ([]byte, error) {
 			detail.Path,
 		)
 	}
+	// A verbatim body keeps its bytes, so a number the caller wrote exactly as it
+	// is survives. It is validated here rather than left to the server, because
+	// the server strips a leading BOM before parsing and this client does not:
+	// without the check a BOM-prefixed body could carry a destructive null past
+	// the confirmation.
 	if bodyFlag == "" && fileFlag != "" && fileField == "" {
 		if len(setFlags) > 0 || len(setJSONFlags) > 0 {
 			return nil, clierr.Usage("conflicting_body", "--set and --set-json need a JSON object body; drop --file or add --body")
 		}
-		return a.readBodyFile(fileFlag)
+		verbatim, err := a.verbatimBody(fileFlag)
+		if err != nil {
+			return nil, err
+		}
+		if verbatim == nil {
+			return a.staticBody(detail)
+		}
+		return verbatim, nil
 	}
 	var object map[string]any
 	switch {
@@ -61,7 +73,7 @@ func (a *App) buildBody(detail *catalog.Detail) ([]byte, error) {
 		object = map[string]any{}
 	}
 	if object == nil {
-		if len(setFlags) == 0 && len(setJSONFlags) == 0 && fileField == "" {
+		if len(setFlags) == 0 && len(setJSONFlags) == 0 {
 			return a.staticBody(detail)
 		}
 		object = map[string]any{}
@@ -134,6 +146,9 @@ func decodeObject(text string) (map[string]any, error) {
 	return object, nil
 }
 
+// decodeValue parses exactly one JSON value. A second Decode must reach the end
+// of the input: `decoder.More()` only reports another value inside the enclosing
+// array or object, so `{"a":1}}` would otherwise be accepted.
 func decodeValue(text string) (any, error) {
 	decoder := json.NewDecoder(strings.NewReader(text))
 	decoder.UseNumber()
@@ -141,8 +156,9 @@ func decodeValue(text string) (any, error) {
 	if err := decoder.Decode(&value); err != nil {
 		return nil, err
 	}
-	if decoder.More() {
-		return nil, fmt.Errorf("trailing data")
+	var trailing any
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("trailing data after the JSON value")
 	}
 	return value, nil
 }
@@ -180,7 +196,29 @@ func setPath(root map[string]any, path string, value any) error {
 	return nil
 }
 
+// verbatimBody is a `--file` that is the whole request body. An empty file is no
+// body at all, and a non-empty one has to parse.
+func (a *App) verbatimBody(path string) ([]byte, error) {
+	data, err := a.readBodyFile(path)
+	if err != nil {
+		return nil, err
+	}
+	// The server's text decoder drops a leading BOM, so the bytes it parses are
+	// the bytes without it.
+	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, nil
+	}
+	if !json.Valid(data) {
+		return nil, clierr.Usage("invalid_body", "--file does not contain valid JSON")
+	}
+	return data, nil
+}
+
 // readBodyFile reads `--file`, where `-` is stdin.
+//
+// The read is bounded whatever the file claims: a FIFO or a device reports a
+// size of zero, so trusting `Stat` would let one stream an unbounded body.
 func (a *App) readBodyFile(path string) ([]byte, error) {
 	if path == "-" {
 		data, err := io.ReadAll(io.LimitReader(a.Stdin, maxBodyFileBytes+1))
@@ -192,16 +230,22 @@ func (a *App) readBodyFile(path string) ([]byte, error) {
 		}
 		return data, nil
 	}
-	info, err := os.Stat(path)
-	if err != nil || info.IsDir() {
+	if info, err := os.Stat(path); err != nil || info.IsDir() {
 		return nil, clierr.Usage("invalid_file", "cannot read the body file: %s", path)
 	}
-	if info.Size() > maxBodyFileBytes {
-		return nil, clierr.Usage("invalid_file", "the body file exceeds %d bytes", maxBodyFileBytes)
-	}
-	data, err := os.ReadFile(path)
+	// A named pipe is a legitimate body (`--file <(cmd)`), so the file is opened
+	// rather than read whole.
+	file, err := os.Open(path)
 	if err != nil {
 		return nil, clierr.Usage("invalid_file", "cannot read the body file: %s", path)
+	}
+	defer func() { _ = file.Close() }()
+	data, err := io.ReadAll(io.LimitReader(file, maxBodyFileBytes+1))
+	if err != nil {
+		return nil, clierr.Usage("invalid_file", "the body file could not be read: %s", path)
+	}
+	if len(data) > maxBodyFileBytes {
+		return nil, clierr.Usage("invalid_file", "the body file exceeds %d bytes", maxBodyFileBytes)
 	}
 	return data, nil
 }

@@ -136,3 +136,29 @@ func TestExecRefusesADestructiveNull(t *testing.T) {
 		t.Fatalf("a plain value exit = %d, stderr = %s", code, stderr)
 	}
 }
+
+/**
+ * A confirmation kind added later must not become a command this client runs
+ * without asking: any non-null `confirm` needs `--yes`.
+ */
+func TestExecConfirmsAnUnknownConfirmationKind(t *testing.T) {
+	fake := newFakeServer(t)
+	fake.commands = []catalog.Detail{command("thing migrate", func(detail *catalog.Detail) {
+		confirm := "irreversible"
+		detail.Confirm = &confirm
+	})}
+	code, _, stderr := runClient(t, fake.server.URL, "exec", "put", "/api/thing")
+	if code != 2 || errorCode(t, stderr) != "confirmation_required" {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	if !strings.Contains(stderr, "irreversible") {
+		t.Fatalf("the refusal does not carry the catalog's own value: %s", stderr)
+	}
+	if fake.businessRequests() != 0 {
+		t.Fatal("a command with an unknown confirmation was sent")
+	}
+	code, _, stderr = runClient(t, fake.server.URL, "exec", "put", "/api/thing", "--yes")
+	if code != 0 {
+		t.Fatalf("confirmed exit = %d, stderr = %s", code, stderr)
+	}
+}

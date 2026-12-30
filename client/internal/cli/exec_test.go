@@ -24,6 +24,9 @@ type fakeServer struct {
 	path     string
 	// reads answers a revision read, keyed by "METHOD /path".
 	reads map[string]string
+	// answers serves a canned body by path, for the discovery routes a `help`
+	// test needs.
+	answers map[string]string
 	// answer is the business route's reply.
 	status      int
 	body        string
@@ -51,6 +54,7 @@ func newFakeServer(t *testing.T) *fakeServer {
 		body:        `{"ok":true}`,
 		contentType: "application/json",
 		reads:       map[string]string{},
+		answers:     map[string]string{},
 	}
 	fake.server = httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		payload, _ := io.ReadAll(request.Body)
@@ -79,6 +83,9 @@ func newFakeServer(t *testing.T) *fakeServer {
 		case fake.reads[request.Method+" "+request.URL.Path] != "":
 			writer.Header().Set("content-type", "application/json")
 			_, _ = io.WriteString(writer, fake.reads[request.Method+" "+request.URL.Path])
+		case fake.answers[request.URL.Path] != "":
+			writer.Header().Set("content-type", "application/json")
+			_, _ = io.WriteString(writer, fake.answers[request.URL.Path])
 		default:
 			writer.Header().Set("content-type", fake.contentType)
 			writer.WriteHeader(fake.status)

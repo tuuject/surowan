@@ -155,30 +155,31 @@ func checkAllowed(detail *catalog.Detail) error {
 	)
 }
 
-// checkConfirmation refuses a destructive or paid command before it is sent.
+// checkConfirmation refuses a command the catalog marks as needing one.
+//
+// Any value other than null requires `--yes`: a confirmation kind added later
+// must not silently become a command this client runs without asking.
 func checkConfirmation(detail *catalog.Detail, confirmed bool) error {
 	if detail.Confirm == nil || confirmed {
 		return nil
 	}
+	what := ""
 	switch *detail.Confirm {
 	case "destructive":
-		return clierr.Usage(
-			"confirmation_required",
-			"%q (%s %s) is destructive. Re-run with --yes to confirm.",
-			detail.Command,
-			detail.Method,
-			detail.Path,
-		)
+		what = "destructive"
 	case "paid":
-		return clierr.Usage(
-			"confirmation_required",
-			"%q (%s %s) is a paid operation. Re-run with --yes to confirm.",
-			detail.Command,
-			detail.Method,
-			detail.Path,
-		)
+		what = "a paid operation"
+	default:
+		what = "a " + *detail.Confirm + " operation"
 	}
-	return nil
+	return clierr.Usage(
+		"confirmation_required",
+		"%q (%s %s) is %s. Re-run with --yes to confirm.",
+		detail.Command,
+		detail.Method,
+		detail.Path,
+		what,
+	)
 }
 
 // A `null` in a listed field clears data another command removes behind a

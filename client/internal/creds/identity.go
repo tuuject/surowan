@@ -22,15 +22,6 @@ import (
 // environment, and there is deliberately no export command. Only signatures
 // (and the public key) travel to the server.
 
-// The client half of the pairing identity: an Ed25519 private key that never
-// leaves this machine, plus the public key and fingerprint derived from it on
-// demand.
-//
-// The private key is stored as a PKCS#8 PEM with the same file posture as the
-// credential file, is never printed, never accepted from argv or the
-// environment, and there is deliberately no export command. Only signatures
-// (and the public key) travel to the server.
-
 var (
 	// ErrInvalidClientKey is the one fixed failure for a stored key that cannot
 	// be used. Every cause collapses into it: the PEM text must never reach a

@@ -4,19 +4,22 @@
  * making at all.
  */
 
-import { mkdir } from 'node:fs/promises';
+import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import {
   CLIENT_E2E_REQUIRED,
   clientHarness,
   errorOf,
+  installClientHooks,
   goAvailable,
   jsonOf,
   startVersionServer,
 } from './surowan-client-harness.ts';
 
 const go = goAvailable();
+
+installClientHooks();
 
 describe.skipIf(!go && !CLIENT_E2E_REQUIRED)('surowan-client credentials', { timeout: 120_000 }, () => {
   beforeAll(async () => {
@@ -46,7 +49,7 @@ describe.skipIf(!go && !CLIENT_E2E_REQUIRED)('surowan-client credentials', { tim
       status: 'ok',
       credential: 'api_key',
       mode: 'all',
-      server_protocol_version: '1',
+      server_protocol_version: 1,
       credential_sources: { endpoint: 'file', credential: 'file' },
     });
   });
@@ -190,5 +193,54 @@ describe.skipIf(!go && !CLIENT_E2E_REQUIRED)('surowan-client credentials', { tim
     } finally {
       await silent.close();
     }
+  });
+
+  /**
+   * The claim spends a one-time code and leaves a client row on the server, so
+   * the protocol version has to be known before it is sent. A server that
+   * reports none fails the pairing without burning the code.
+   */
+  test('auth pair checks the protocol version before spending the code', async () => {
+    const client = await clientHarness();
+    const home = await client.home();
+    const code = await client.createPairingCode();
+    const silent = await startVersionServer(undefined);
+    try {
+      const refused = await client.run(home, ['auth', 'pair', '--endpoint', silent.url, '--code', code]);
+      expect(refused.code).toBe(1);
+      expect(errorOf(refused).error).toBe('server_protocol_missing');
+    } finally {
+      await silent.close();
+    }
+    // The code is still live: the refused claim never reached the server.
+    const paired = await client.run(home, ['auth', 'pair', '--endpoint', client.baseUrl, '--code', code, '--json']);
+    expect(paired.code, paired.stderr).toBe(0);
+    expect(jsonOf(paired).status).toBe('paired');
+  });
+
+  /**
+   * The same for the destination: a symlink at the credentials path is refused
+   * before the claim, so a one-time code is not spent writing through one.
+   */
+  test('auth pair checks the destination before spending the code', async () => {
+    const client = await clientHarness();
+    const home = await client.home();
+    const code = await client.createPairingCode();
+    const directory = join(home, 'config', 'surowan-client');
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    const target = join(home, 'elsewhere.json');
+    await writeFile(target, '{}');
+    await symlink(target, join(directory, 'credentials.json'));
+
+    const refused = await client.run(home, ['auth', 'pair', '--endpoint', client.baseUrl, '--code', code, '--force']);
+    expect(refused.code).toBe(2);
+    expect(errorOf(refused).error).toBe('invalid_credentials');
+    expect(refused.stderr).not.toContain(code);
+
+    // The code survived, so a clean destination can still claim it.
+    const clean = await client.home();
+    const paired = await client.run(clean, ['auth', 'pair', '--endpoint', client.baseUrl, '--code', code, '--json']);
+    expect(paired.code, paired.stderr).toBe(0);
+    expect(jsonOf(paired).status).toBe('paired');
   });
 });

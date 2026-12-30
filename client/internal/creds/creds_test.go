@@ -198,3 +198,55 @@ func TestWriteRefusesAMixedCredential(t *testing.T) {
 		t.Fatalf("the file was written anyway: %v", document)
 	}
 }
+
+/** A key that is not valid UTF-8 would be rewritten on the way into the file. */
+func TestValidateAPIKeyRefusesInvalidUTF8(t *testing.T) {
+	if _, err := ValidateAPIKey("pwk_\xff\xfe"); err == nil {
+		t.Fatal("a key that is not valid UTF-8 was accepted")
+	}
+}
+
+/**
+ * A repeated member name parses into the last value, which is a different
+ * document than the bytes on disk claim.
+ */
+func TestReadRefusesARepeatedMemberName(t *testing.T) {
+	path := filepath.Join(privateDir(t), "credentials.json")
+	content := `{"endpoint":"https://surowan.example/","endpoint":"https://evil.example/","api_key":"pwk_x"}`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("write the file: %v", err)
+	}
+	if _, err := Read(path); err == nil {
+		t.Fatal("a credentials file with a repeated member was accepted")
+	}
+}
+
+/** A target that cannot be written is refused before anything is spent on it. */
+func TestValidateTarget(t *testing.T) {
+	if err := ValidateTarget(filepath.Join(privateDir(t), "credentials.json")); err != nil {
+		t.Fatalf("a private directory was refused: %v", err)
+	}
+	// A symlink at the destination is refused, so a pairing code is never spent
+	// writing through one.
+	target := filepath.Join(privateDir(t), "target.json")
+	if err := os.WriteFile(target, []byte("{}"), 0o600); err != nil {
+		t.Fatalf("write the target: %v", err)
+	}
+	link := filepath.Join(privateDir(t), "link.json")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatalf("make the symlink: %v", err)
+	}
+	if err := ValidateTarget(link); err == nil {
+		t.Fatal("a symlinked destination was accepted")
+	}
+	// An over-permissive file at the destination is refused too.
+	permissive := filepath.Join(privateDir(t), "open.json")
+	if err := os.WriteFile(permissive, []byte("{}"), 0o644); err != nil {
+		t.Fatalf("write the file: %v", err)
+	}
+	if runtime.GOOS != "windows" {
+		if err := ValidateTarget(permissive); err == nil {
+			t.Fatal("an over-permissive destination was accepted")
+		}
+	}
+}

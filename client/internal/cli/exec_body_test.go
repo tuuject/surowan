@@ -120,3 +120,97 @@ func TestExecRefusesABodyForAFixedBodyCommand(t *testing.T) {
 		t.Fatal("a request was sent")
 	}
 }
+
+/**
+ * A verbatim body is the file's own bytes, so the client validates it rather than
+ * leaving the check to the server: the server strips a leading BOM before
+ * parsing, and without this check a BOM-prefixed body could carry a destructive
+ * `null` past the confirmation.
+ */
+func TestExecValidatesAVerbatimBody(t *testing.T) {
+	fake := newFakeServer(t)
+	fake.commands = []catalog.Detail{command("thing write", func(detail *catalog.Detail) {
+		detail.Body = catalog.Body{Kind: "required"}
+	})}
+	directory := t.TempDir()
+	write := func(name, content string) string {
+		path := filepath.Join(directory, name)
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+		return path
+	}
+
+	// A BOM in front of a valid object is accepted, and the BOM is not sent.
+	code, _, stderr := runClient(t, fake.server.URL, "exec", "put", "/api/thing", "--file", write("bom.json", "\ufeff{\"a\":1}"))
+	if code != 0 {
+		t.Fatalf("a BOM-prefixed body exit = %d, stderr = %s", code, stderr)
+	}
+	if got := fake.businessRequest().body; got != `{"a":1}` {
+		t.Fatalf("body = %q, want the bytes without the BOM", got)
+	}
+
+	// A body that is not JSON is refused locally, with the file's own error.
+	fake.captured = nil
+	code, _, stderr = runClient(t, fake.server.URL, "exec", "put", "/api/thing", "--file", write("bad.json", "{not json"))
+	if code != 2 || errorCode(t, stderr) != "invalid_body" {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	if fake.businessRequests() != 0 {
+		t.Fatal("an invalid body was sent")
+	}
+
+	// An empty file is no body at all, which a route that requires one refuses.
+	fake.captured = nil
+	code, _, stderr = runClient(t, fake.server.URL, "exec", "put", "/api/thing", "--file", write("empty.json", ""))
+	if code != 2 || errorCode(t, stderr) != "missing_body" {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	if fake.businessRequests() != 0 {
+		t.Fatal("a request was sent for an empty body file")
+	}
+
+	// `--json --dry-run` cannot encode a body that is not JSON, so it fails rather
+	// than printing a placeholder and exiting zero.
+	fake.captured = nil
+	code, _, _ = runClient(t, fake.server.URL, "exec", "put", "/api/thing", "--file", write("bad.json", "{not json"), "--dry-run", "--json")
+	if code == 0 {
+		t.Fatal("a dry run of an invalid body succeeded")
+	}
+}
+
+/** A route with a whole-document field needs the document, not an empty object. */
+func TestExecNeedsTheWholeDocumentField(t *testing.T) {
+	fake := newFakeServer(t)
+	field := "prompt"
+	fake.commands = []catalog.Detail{command("prompt save", func(detail *catalog.Detail) {
+		detail.Body = catalog.Body{Kind: "required", FileField: &field}
+	})}
+	code, _, stderr := runClient(t, fake.server.URL, "exec", "put", "/api/thing", "--if-match", "hash")
+	if code != 2 || errorCode(t, stderr) != "missing_body" {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	if fake.businessRequests() != 0 {
+		t.Fatal("an empty object was sent for a required whole-document field")
+	}
+	// The field can also be given as an ordinary field.
+	code, _, stderr = runClient(t, fake.server.URL, "exec", "put", "/api/thing", "--if-match", "hash", "--set", "prompt=hello")
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	if got := fake.businessRequest().body; got != `{"prompt":"hello"}` {
+		t.Fatalf("body = %q", got)
+	}
+}
+
+/** Exactly one JSON value: trailing data is refused, not silently ignored. */
+func TestDecodeValueRefusesTrailingData(t *testing.T) {
+	for _, bad := range []string{`{"a":1}}`, `{"a":1}]`, `1 2`, `{"a":1}{"b":2}`} {
+		if _, err := decodeValue(bad); err == nil {
+			t.Fatalf("%q was accepted", bad)
+		}
+	}
+	if value, err := decodeValue(`{"a":1}`); err != nil || value == nil {
+		t.Fatalf("a single value = %v, %v", value, err)
+	}
+}

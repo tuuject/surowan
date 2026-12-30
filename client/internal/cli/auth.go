@@ -111,6 +111,23 @@ func (a *App) authPair() error {
 			"a credential is already saved; pass --force to replace it or run `surowan-client auth logout` first",
 		)
 	}
+	// The claim is the one write that spends something the caller cannot get back:
+	// a one-time code, and a client row on the server. Both the protocol version
+	// and the destination file are checked first, so an incompatible server or an
+	// unusable file cannot leave an orphan client behind.
+	probe, err := api.NewClient(endpoint, nil, timeout, api.ProtocolVersions)
+	if err != nil {
+		return err
+	}
+	// `GET /api/key` without a credential is answered 401 by the credential gate,
+	// which still carries the version header: no state changes, and the version is
+	// known before the claim.
+	if _, err := probe.Do(&api.Request{Method: "GET", Path: "/api/key"}); err != nil {
+		return err
+	}
+	if err := creds.ValidateTarget(paths.Credentials); err != nil {
+		return err
+	}
 	identity, _, err := creds.EnsureIdentity(paths.ClientKey)
 	if err != nil {
 		return err
@@ -164,7 +181,7 @@ func (a *App) authPair() error {
 
 // authStatus resolves the credential, then proves it with one read.
 func (a *App) authStatus() error {
-	conn, err := a.resolveConnection(false)
+	conn, absent, err := a.resolveOptionalConnection()
 	if err != nil {
 		return err
 	}
@@ -183,16 +200,18 @@ func (a *App) authStatus() error {
 		if a.jsonOutput {
 			document := struct {
 				Status         string  `json:"status"`
+				Reason         string  `json:"reason"`
+				Endpoint       string  `json:"endpoint,omitempty"`
 				KeyFilePresent bool    `json:"key_file_present"`
 				Fingerprint    *string `json:"fingerprint"`
-			}{Status: "not_configured", KeyFilePresent: present}
+			}{Status: "not_configured", Reason: absent.reason, Endpoint: absent.endpoint, KeyFilePresent: present}
 			if fingerprint != "" {
 				document.Fingerprint = &fingerprint
 			}
 			a.emitJSON(document)
 			return nil
 		}
-		a.emitLine("No credential is saved. Run `surowan-client auth pair` (or `login`) first.")
+		a.emitLine(absenceMessage(absent, "check a credential") + ".")
 		return nil
 	}
 	timeout, err := a.timeout()

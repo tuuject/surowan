@@ -17,6 +17,7 @@ import (
 	"runtime"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/tuuject/surowan/client/internal/clierr"
 	"github.com/tuuject/surowan/client/internal/wire"
@@ -108,6 +109,9 @@ func ValidateAPIKey(value string) (string, error) {
 // Unicode's own White_Space and Cc sets so a copy-pasted key with a stray space
 // fails here instead of inside a header the server rejects.
 func containsForbiddenKeyByte(value string) bool {
+	if !utf8.ValidString(value) {
+		return true
+	}
 	for _, r := range value {
 		if unicode.IsSpace(r) || unicode.IsControl(r) || r == 0xfeff {
 			return true
@@ -169,6 +173,23 @@ func Write(path string, credential Credential) error {
 	return writePrivateFile(path, text, kind)
 }
 
+// ValidateTarget checks that a credential file could be written where it lives,
+// without writing it. A caller that is about to spend something on the server —
+// a pairing code, say — runs this first, so an unusable destination fails before
+// the server has anything to show for it.
+func ValidateTarget(path string) error {
+	kind := fileKind{invalidCode: "invalid_credentials", writeErrorCode: "credentials_write_failed", label: "credentials file"}
+	directory := filepath.Dir(path)
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		return clierr.Usage(kind.writeErrorCode, "%s could not be written: %s", kind.label, path)
+	}
+	if err := assertPrivateDirectory(directory, path, kind); err != nil {
+		return err
+	}
+	_, err := inspectPrivateFile(path, kind)
+	return err
+}
+
 // Exists reports whether a credential file is stored, treating a damaged one as
 // present: overwriting it silently would be the same surprise as replacing a
 // valid one.
@@ -186,8 +207,6 @@ func parseStored(text, path string) (*Credential, error) {
 	invalid := func(reason string) (*Credential, error) {
 		return nil, clierr.Usage("invalid_credentials", "%s: %s", reason, path)
 	}
-	// A JSON object with repeated keys would parse into the last one, which is a
-	// different document than the bytes on disk claim.
 	trimmed := strings.TrimSpace(text)
 	if !strings.HasPrefix(trimmed, "{") {
 		return invalid("credentials file must be a JSON object")
@@ -195,6 +214,11 @@ func parseStored(text, path string) (*Credential, error) {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(trimmed), &raw); err != nil {
 		return invalid("credentials file is not valid JSON")
+	}
+	// A repeated member name parses into the last one, which is a different
+	// document than the bytes on disk claim.
+	if repeated, err := repeatedMember(trimmed); err != nil || repeated {
+		return invalid("credentials file must not repeat a member name")
 	}
 	if len(raw) != 2 && len(raw) != 3 {
 		return invalid(`credentials file must contain exactly "endpoint" and "api_key", or "endpoint", "client_id" and "instance_id"`)
@@ -230,6 +254,53 @@ func parseStored(text, path string) (*Credential, error) {
 		return invalid("credentials file instance_id is invalid")
 	}
 	return &Credential{Endpoint: normalized, ClientID: clientID, InstanceID: instanceID}, nil
+}
+
+// repeatedMember reports whether a JSON document repeats a member name in any
+// object. `encoding/json` resolves that silently to the last value.
+func repeatedMember(text string) (bool, error) {
+	decoder := json.NewDecoder(strings.NewReader(text))
+	var walk func() (bool, error)
+	walk = func() (bool, error) {
+		token, err := decoder.Token()
+		if err != nil {
+			return false, err
+		}
+		delim, ok := token.(json.Delim)
+		if !ok {
+			return false, nil
+		}
+		switch delim {
+		case json.Delim('{'):
+			seen := map[string]bool{}
+			for decoder.More() {
+				keyToken, err := decoder.Token()
+				if err != nil {
+					return false, err
+				}
+				key, _ := keyToken.(string)
+				if seen[key] {
+					return true, nil
+				}
+				seen[key] = true
+				if found, err := walk(); err != nil || found {
+					return found, err
+				}
+			}
+			_, err := decoder.Token()
+			return false, err
+		case json.Delim('['):
+			for decoder.More() {
+				if found, err := walk(); err != nil || found {
+					return found, err
+				}
+			}
+			_, err := decoder.Token()
+			return false, err
+		}
+		return false, nil
+	}
+	return walk()
 }
 
 func stringField(raw map[string]json.RawMessage, key string) (string, bool) {
