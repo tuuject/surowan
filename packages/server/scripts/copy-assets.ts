@@ -48,8 +48,8 @@ const assetDirectories = [
   'src/store/migrations',
   'src/platform/prompts',
   'src/system-resources',
-  'skills/surowan-mcp',
-  'skills/surowan-mcp-minimal',
+  'src/ingress/admin/mcp/guides/surowan-mcp',
+  'src/ingress/admin/mcp/guides/surowan-mcp-minimal',
 ];
 
 async function listGitAssets(): Promise<string[]> {

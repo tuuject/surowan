@@ -162,7 +162,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 
 ## 资源与 Skills
 
-每个入口只发布自己的指南。标准版从 `skills/surowan-mcp` 生成资源清单；精简版使用 `skills/surowan-mcp-minimal`，入口是 `skill://surowan-mcp-minimal/SKILL.md`。同一入口的 Resource、`surowan_skill_read` 和文档 `mcp/skill` 使用同一份正文。能力声明里带扩展 `io.modelcontextprotocol/skills`，`directoryRead: true`。
+每个入口只发布自己的指南。标准版从随服务器打包的 `surowan-mcp` 指南（`src/ingress/admin/mcp/guides/surowan-mcp`）生成资源清单；精简版使用随服务器打包的 `surowan-mcp-minimal`，入口是 `skill://surowan-mcp-minimal/SKILL.md`。同一入口的 Resource、`surowan_skill_read` 和文档 `mcp/skill` 使用同一份正文。能力声明里带扩展 `io.modelcontextprotocol/skills`，`directoryRead: true`。
 
 | 方法 | 返回 |
 | --- | --- |
@@ -175,7 +175,7 @@ surowan_harness_update — Save changed tuning fields; null removes an optional 
 
 清单是完整枚举，带 SHA-256 摘要与字节数，客户端读完 `skills/list` 就能逐个校验 `resources/read` 的正文，不需要第二次目录调用。带 `ttlMs`（300000）与 `cacheScope` 的字段可以按客户端策略缓存。
 
-这些 URI 是可选的 **MCP Resource**，不是客户端本地 Skill 的标识。如果对应的 [Skill 目录](https://github.com/tuuject/surowan/tree/main/skills)缺失，`skills/list` 返回空数组、`discover` 不含 `skills` 字段，工具返回 `isError: true`。产品手册缺失或无法读取不影响这个工具。
+这些 URI 是可选的 **MCP Resource**，不是客户端本地 Skill 的标识。指南是服务器自己的资产：如果打包的 [指南目录](https://github.com/tuuject/surowan/tree/main/src/ingress/admin/mcp/guides)缺失，`skills/list` 返回空数组、`discover` 不含 `skills` 字段，工具返回 `isError: true`。产品手册缺失或无法读取不影响这个工具。
 
 ## 结果与错误
 

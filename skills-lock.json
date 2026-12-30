@@ -29,16 +29,6 @@
       "source": "./skills",
       "sourceType": "local"
     },
-    "surowan-mcp": {
-      "computedHash": "9331c5e614c5c1eaeafd4f8ff1dd2f2aeafa80513e3d10f11c94f4f3341dedc5",
-      "source": "./skills",
-      "sourceType": "local"
-    },
-    "surowan-mcp-minimal": {
-      "computedHash": "3cd3b35ccf55eeb2713217c4206acbfd1a8b59c4bcaaf1b5bdc2861b4271185a",
-      "source": "./skills",
-      "sourceType": "local"
-    },
     "tuu-agent-doc-antirot": {
       "commit": "73bed24413c14d5f5c6fba7b108661d1674b2838",
       "computedHash": "52babaf67d7071f9f5fb8aa2c2841151f3c975aa011dca240d92889eb5ad6405",
