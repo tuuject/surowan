@@ -26,10 +26,10 @@ export interface GeneratedPageSet {
 
 /**
  * The interface catalogs: one page per Admin API route group plus the MCP tool
- * and client CLI tables. Declared by path so prepare, the Bot manual and the
- * site verifier agree on which files are generated.
+ * table. Declared by path so prepare, the Bot manual and the site verifier agree
+ * on which files are generated.
  */
-const INTERFACE_CATALOG_PAGE = /^developer\/(?:http\/endpoints-[a-z-]+\.md|mcp-tools\.md|cli-commands\.md)$/;
+const INTERFACE_CATALOG_PAGE = /^developer\/(?:http\/endpoints-[a-z-]+\.md|mcp-tools\.md)$/;
 
 const configFieldsPageSet: GeneratedPageSet = {
   id: 'config-fields',

@@ -1,22 +1,21 @@
 /**
  * The API catalog a thin client browses before it can call anything. These tests
  * bind the catalog to the credential gate, its `allowed` flag to the caller's
- * grants, and the contract version to a response header.
+ * grants, and the server protocol version to a response header.
  */
 import { ADMIN_SURFACE_SPECS, specIsMcpExposed } from '@surowan/admin-surface';
 import { expect, test } from 'vitest';
 import { type ApiKeyMode, createApiKey } from '../../src/ingress/admin/api-keys.ts';
 import { catalogAssignment } from '../../src/ingress/admin/catalog/assignment.ts';
-import {
-  CATALOG_CONTRACT_HEADER,
-  CATALOG_CONTRACT_VERSION,
-  CATALOG_MAX_PAGE_SIZE,
-  catalogSpecs,
-  isProgrammaticReachable,
-} from '../../src/ingress/admin/catalog/index.ts';
+import { CATALOG_MAX_PAGE_SIZE, catalogSpecs, isProgrammaticReachable } from '../../src/ingress/admin/catalog/index.ts';
 import { gateProgrammaticCredential } from '../../src/ingress/admin/credential-gate.ts';
 import { DISPLAY_MEDIA_TYPE } from '../../src/ingress/admin/display/index.ts';
 import { TOOL_CATALOG } from '../../src/ingress/admin/mcp/tools.ts';
+import {
+  PROTOCOL_VERSION_HEADER,
+  SERVER_PROTOCOL_VERSION,
+  withProtocolVersion,
+} from '../../src/ingress/admin/protocol.ts';
 import { concreteSegments, credential, readJson, showPath } from './api-catalog-support.ts';
 import { auth, fixture, request } from './inspection-fixtures.ts';
 
@@ -61,7 +60,7 @@ test('browse stays small and counts every reachable route exactly once', async (
   const response = await server.handle(request('/api/catalog', { headers: auth(key) }));
   expect(response.status).toBe(200);
   const body = await readJson(response);
-  expect(body.contract_version).toBe(CATALOG_CONTRACT_VERSION);
+  expect(body.protocol_version).toBe(SERVER_PROTOCOL_VERSION);
   expect(body.groups.length).toBeGreaterThan(10);
   const total = body.groups.reduce((sum: number, group: { count: number }) => sum + group.count, 0);
   expect(total).toBe(catalogSpecs().length);
@@ -81,7 +80,7 @@ test('a group lists its commands and refuses an unknown one', async () => {
   const response = await open('/api/catalog/groups?group=invocations');
   expect(response.status).toBe(200);
   const body = await readJson(response);
-  expect(body.contract_version).toBe(CATALOG_CONTRACT_VERSION);
+  expect(body.protocol_version).toBe(SERVER_PROTOCOL_VERSION);
   expect(body.total).toBe(body.commands.length);
   expect(body.commands.map((entry: { command: string }) => entry.command)).toContain('invocation list');
   expect(body.commands.find((entry: { command: string }) => entry.command === 'invocation replay')).toMatchObject({
@@ -101,7 +100,7 @@ test('search ranks the command name first and pages with next_offset', async () 
     await server.handle(request(`/api/catalog/search?${query}`, { headers: auth(key) }));
   // The whole query in the command name outranks a summary that only mentions it.
   const list = await readJson(await open('query=invocation%20list'));
-  expect(list.contract_version).toBe(CATALOG_CONTRACT_VERSION);
+  expect(list.protocol_version).toBe(SERVER_PROTOCOL_VERSION);
   expect(list.commands[0].command).toBe('invocation list');
   // Two commands can tie, so the catalog keeps the surface order instead of inventing one.
   const replay = await readJson(await open('query=replay'));
@@ -197,7 +196,7 @@ test('a group with no reachable route reads as unknown, and page parameters stay
   expect((await search('offset=0&limit=1')).status).toBe(200);
 });
 
-test('every catalog answer carries the contract version in its header, in both modes', async () => {
+test('every catalog answer carries the protocol version in its header, in both modes', async () => {
   const { server, key } = await fixture();
   const cases = [
     { path: '/api/catalog', status: 200 },
@@ -211,14 +210,89 @@ test('every catalog answer carries the contract version in its header, in both m
     for (const headers of [auth(key), { ...auth(key), accept: DISPLAY_MEDIA_TYPE }]) {
       const response = await server.handle(request(testCase.path, { headers }));
       expect(response.status, testCase.path).toBe(testCase.status);
-      expect(response.headers.get(CATALOG_CONTRACT_HEADER), testCase.path).toBe(String(CATALOG_CONTRACT_VERSION));
+      expect(response.headers.get(PROTOCOL_VERSION_HEADER), testCase.path).toBe(String(SERVER_PROTOCOL_VERSION));
       if (testCase.status === 200 && !('accept' in headers)) {
         const body = await readJson(response);
-        expect(body.contract_version, testCase.path).toBe(CATALOG_CONTRACT_VERSION);
+        expect(body.protocol_version, testCase.path).toBe(SERVER_PROTOCOL_VERSION);
       }
     }
   }
-  // A route that is not part of the catalog does not carry the header.
-  const other = await server.handle(request('/api/overview', { headers: auth(key) }));
-  expect(other.headers.get(CATALOG_CONTRACT_HEADER)).toBeNull();
+});
+
+test('the protocol version header is on every /api answer, including the refusals', async () => {
+  const { server, key } = await fixture();
+  const cases: { readonly path: string; readonly init: RequestInit; readonly status: number }[] = [
+    // A route outside the catalog still answers with the version: the client
+    // reads it from any request, so a version mismatch is never hidden behind
+    // an unrelated 404.
+    { path: '/api/overview', init: { headers: auth(key) }, status: 200 },
+    // An absent, invalid and expired credential all fail before the dispatch.
+    { path: '/api/overview', init: {}, status: 401 },
+    { path: '/api/overview', init: { headers: { authorization: 'Bearer pwk_invalid' } }, status: 401 },
+    // A path the credential's namespace excludes is refused by the same gate.
+    { path: '/api/api-keys', init: { headers: auth(key) }, status: 403 },
+    // A method the dispatch refuses before any route runs.
+    { path: '/api/overview', init: { headers: auth(key), method: 'HEAD' }, status: 405 },
+    // A write with a malformed Origin is refused before any route runs.
+    {
+      path: '/api/overview',
+      init: { headers: { ...auth(key), origin: 'https://elsewhere.test' }, method: 'POST' },
+      status: 403,
+    },
+    // The one unauthenticated write: a body that is not JSON fails inside the
+    // route, after the gates, and still carries the version.
+    {
+      path: '/api/pairing/claim',
+      init: { headers: { 'content-type': 'application/json' }, method: 'POST', body: 'not json' },
+      status: 400,
+    },
+  ];
+  for (const testCase of cases) {
+    const response = await server.handle(request(testCase.path, testCase.init));
+    expect(response.status, testCase.path).toBe(testCase.status);
+    expect(response.headers.get(PROTOCOL_VERSION_HEADER), testCase.path).toBe(String(SERVER_PROTOCOL_VERSION));
+  }
+  // The header belongs to the API alone; an MCP endpoint does not claim one.
+  const mcp = await server.handle(request('/mcp', { method: 'POST' }));
+  expect(mcp.headers.get(PROTOCOL_VERSION_HEADER)).toBeNull();
+});
+
+/**
+ * A response built by `Response.redirect` or returned by `fetch` has immutable
+ * headers: stamping one would throw, which would turn the version into a 500.
+ *
+ * The immutable case is built here rather than taken from `Response.redirect`,
+ * because whether that constructor leaves its headers writable is the runtime's
+ * business, and the copy path has to be covered whatever it does.
+ */
+test('stamping the protocol version never fails on a response with immutable headers', async () => {
+  const body = '{"ok":true}';
+  const response = new Response(body, { headers: { 'content-type': 'application/json', location: '/elsewhere' } });
+  const inner = response.headers;
+  const immutable = new Proxy(inner, {
+    get(target, key) {
+      if (key === 'set') {
+        return () => {
+          throw new TypeError('immutable');
+        };
+      }
+      const value = Reflect.get(target, key, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  Object.defineProperty(response, 'headers', { value: immutable });
+
+  const stamped = withProtocolVersion(response);
+  expect(stamped.status).toBe(200);
+  expect(stamped.headers.get(PROTOCOL_VERSION_HEADER)).toBe(String(SERVER_PROTOCOL_VERSION));
+  // The original is left alone, and the headers it carried survive the copy.
+  expect(immutable.get(PROTOCOL_VERSION_HEADER)).toBeNull();
+  expect(stamped.headers.get('location')).toBe('/elsewhere');
+  expect(await stamped.text()).toBe(body);
+
+  // A response whose headers are writable is stamped in place, with its body.
+  const ordinary = new Response(body, { headers: { 'content-type': 'application/json' } });
+  expect(withProtocolVersion(ordinary)).toBe(ordinary);
+  expect(ordinary.headers.get(PROTOCOL_VERSION_HEADER)).toBe(String(SERVER_PROTOCOL_VERSION));
+  expect(await ordinary.text()).toBe(body);
 });

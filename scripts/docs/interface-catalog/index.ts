@@ -1,6 +1,6 @@
 /**
  * The interface catalogs: one generated page per Admin API route group, plus
- * the reverse MCP tool table and the client CLI command table.
+ * the reverse MCP tool table.
  *
  * The route rows come from `ADMIN_SURFACE_SPECS` and the tool rows from the MCP
  * server's own `TOOL_CATALOG`, so a route or tool added to the code appears here
@@ -19,7 +19,6 @@ export {
   CATALOG_PAGE_MAX_BYTES,
   type CatalogAssignment,
   type CatalogPageId,
-  CLI_CATALOG_PAGE,
   catalogAssignment,
   HTTP_CATALOG_PATHS,
   MCP_CATALOG_PAGE,

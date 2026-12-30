@@ -455,8 +455,8 @@ test('skill directory reads accept the published trailing-slash URI', async () =
       expect(body.error).toBeUndefined();
       return body.result.resources.map((resource: { name: string }) => resource.name);
     };
-    expect(await names('skill://surowan-mcp', 1)).toEqual(['agents', 'references', 'SKILL.md']);
-    expect(await names('skill://surowan-mcp/', 2)).toEqual(['agents', 'references', 'SKILL.md']);
+    expect(await names('skill://surowan-mcp', 1)).toEqual(['references', 'SKILL.md']);
+    expect(await names('skill://surowan-mcp/', 2)).toEqual(['references', 'SKILL.md']);
     expect(await names('skill://surowan-mcp/references/', 3)).toEqual(['tools.md']);
   } finally {
     store.close();

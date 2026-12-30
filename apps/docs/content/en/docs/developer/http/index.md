@@ -66,7 +66,7 @@ After `admin.public_url` is set, an MCP OAuth access token (`pwa_…`) can also 
 
 ### Paired-client signature
 
-A client paired with `surowan-utils auth pair` proves each request with Ed25519:
+A client paired with `surowan-client auth pair` proves each request with Ed25519:
 
 ```
 Authorization: Surowan-Signature v=1,client=<client id>,ts=<unix seconds>,nonce=<16–64 base64url chars>,sig=<86 base64url chars>

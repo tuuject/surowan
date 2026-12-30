@@ -65,8 +65,8 @@ const INTERFACE_PAGE = {
       description:
         'The API catalog and the Help Center a thin client discovers at runtime; display is negotiated with a request header on these routes, not a separate API.',
       reference: {
-        zh: ['契约版本', '接口目录', 'Help Center', '人类可读输出'],
-        en: ['The contract version', 'Catalog', 'Help Center', 'Human-readable output'],
+        zh: ['服务端协议版本', '接口目录', 'Help Center', '人类可读输出'],
+        en: ['The server protocol version', 'Catalog', 'Help Center', 'Human-readable output'],
       },
     },
   ],

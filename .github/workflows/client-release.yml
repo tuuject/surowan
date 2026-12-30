@@ -1,0 +1,180 @@
+name: surowan-client
+
+# Releases the Go client, which is not released with the server: a `surowan-client-v*`
+# tag publishes a GitHub Release, and a manual dispatch builds and packs exactly
+# the same artifacts without publishing, so the release path can be rehearsed.
+#
+# Every action is pinned to a full commit SHA; the comment is the tag that SHA
+# points at.
+on:
+  push:
+    tags:
+      - "surowan-client-v*"
+  workflow_dispatch:
+
+# A release tag never moves, so a re-run of the same tag is the only thing that
+# can collide; it is queued rather than cancelling a run that is already pushing.
+permissions:
+  contents: read
+
+concurrency:
+  group: surowan-client-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Builds and packs all eight targets. Holds no write permission: publishing is
+  # a separate job that needs one.
+  build:
+    if: github.repository == 'tuuject/surowan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+      protocol: ${{ steps.protocol.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: client/go.mod
+          # The newest patch of the declared line, so a released binary carries
+          # that line's security fixes.
+          check-latest: true
+          cache-dependency-path: client/go.sum
+
+      # A tag names the release: `surowan-client-v0.1.0` ships version `0.1.0`.
+      # A manual dispatch has no tag to name one, so it builds an explicitly
+      # unreleased version and publishes nothing.
+      - name: Decide the version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref="$GITHUB_REF"
+          case "$ref" in
+            refs/tags/surowan-client-v*)
+              version="${ref#refs/tags/surowan-client-v}"
+              if ! printf '%s' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+                echo "::error::a release tag must be surowan-client-vMAJOR.MINOR.PATCH, got $ref"
+                exit 1
+              fi
+              publish=true
+              ;;
+            *)
+              version="0.0.0-dev+${GITHUB_SHA::12}"
+              publish=false
+              ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+      # The same three checks every pull request runs, so a released binary is
+      # the one the suite approved.
+      - name: Client gofmt
+        working-directory: client
+        run: test -z "$(gofmt -l .)"
+
+      - name: Client vet
+        working-directory: client
+        run: go vet ./...
+
+      - name: Client tests
+        working-directory: client
+        run: go test ./...
+
+      - name: Build and pack every target
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bash client/scripts/build-release.sh "$VERSION" "$RUNNER_TEMP/client-dist"
+
+      # The release notes state the server protocol version, and it is read from
+      # the binary that is about to be published rather than restated here.
+      - name: Read the protocol version the client speaks
+        id: protocol
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          tar -xzf "$RUNNER_TEMP/client-dist/surowan-client_${VERSION}_linux_amd64.tar.gz" -C "$RUNNER_TEMP"
+          protocol="$("$RUNNER_TEMP/surowan-client" version --json | jq -r '.server_protocol_versions[0]')"
+          case "$protocol" in
+            ''|*[!0-9]*) echo "::error::the built client reported no protocol version"; exit 1 ;;
+          esac
+          echo "version=$protocol" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: surowan-client
+          path: ${{ runner.temp }}/client-dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # Publishing runs no repository code: it verifies the uploaded archives against
+  # the checksum file that job produced and creates the release with the runner's
+  # own `gh`. `contents: write` is the only permission it holds, and only this job
+  # needs it.
+  release:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: surowan-client
+          path: ${{ runner.temp }}/client-dist
+
+      # The checksums are re-checked here rather than trusted: the artifact
+      # service is another hop between the build and the release.
+      - name: Verify every archive
+        working-directory: ${{ runner.temp }}/client-dist
+        run: sha256sum --check --strict SHA256SUMS
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PROTOCOL: ${{ needs.build.outputs.protocol }}
+        run: |
+          set -euo pipefail
+          tag="surowan-client-v$VERSION"
+          # `--generate-notes` chooses the previous tag itself, and in this
+          # repository that is a server pre-release tag: the notes would compare
+          # against an unrelated release. Only a client tag is a starting point
+          # worth using, and it has to be the one that came before this release
+          # rather than the highest one — a patch released on an older line has a
+          # newer tag above it that says nothing about its notes.
+          tags="$(
+            gh api "repos/$GH_REPO/tags" --paginate --jq '.[].name' \
+              | grep -E '^surowan-client-v[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -V
+          )"
+          previous="$(
+            printf '%s\n' "$tags" | awk -v current="$tag" '
+              $0 == current { found = 1; next }
+              !found { last = $0 }
+              END { if (found) print last }
+            '
+          )"
+          start=()
+          if [ -n "$previous" ]; then
+            start=(--notes-start-tag "$previous")
+          fi
+          # `--notes` is prepended to the generated notes.
+          gh release create "$tag" \
+            --title "surowan-client v$VERSION" \
+            --notes "Server protocol version: $PROTOCOL." \
+            --generate-notes \
+            "${start[@]}" \
+            "${RUNNER_TEMP}"/client-dist/*.tar.gz \
+            "${RUNNER_TEMP}"/client-dist/*.zip \
+            "${RUNNER_TEMP}"/client-dist/SHA256SUMS

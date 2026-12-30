@@ -77,5 +77,5 @@ ssh -N -L 8787:127.0.0.1:8787 root@<your VPS IP>
 ## Next steps
 
 - Ready to configure the bot: write [Your first persona](first-persona.md), or connect Telegram directly in [Your first bot](first-bot.md).
-- Want your local agent to keep helping with audits, tuning and prompt edits: continue to [Working with coding agents](agent-assisted.md) to install the `surowan-utils` CLI and skills in one sentence and switch from `root` SSH to scoped client pairing or an API key.
+- Want your local agent to keep helping with audits, tuning and prompt edits: continue to [Working with coding agents](agent-assisted.md) to install the `surowan-client` CLI and the `surowan` skill in one sentence and switch from `root` SSH to scoped client pairing or an API key.
 - Prefer step-by-step manual setup or want the full Nginx, Caddy and Apache httpd reverse-proxy configs: see [Install and sign in](installation.md).

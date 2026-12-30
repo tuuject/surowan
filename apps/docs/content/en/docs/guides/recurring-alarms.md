@@ -77,7 +77,7 @@ An occurrence is skipped — the alarm stays and fires again next time — when:
 
 ### Managing it with an API key
 
-API keys can manage recurring alarms too (`surowan-utils`' `recurring-alarm` commands, or MCP tools). Listing and previewing need read access; creating, editing and running now make the bot call a model unattended, so they need both write and paid-operation permission; deleting needs write access.
+API keys can manage recurring alarms too (with `surowan-client exec` against the `recurring-alarm` routes, or with MCP tools). Listing and previewing need read access; creating, editing and running now make the bot call a model unattended, so they need both write and paid-operation permission; deleting needs write access.
 
 ## Common mistakes
 

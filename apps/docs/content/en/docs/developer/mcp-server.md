@@ -86,7 +86,7 @@ Each business tool maps to one Admin Panel operation, named `surowan_<panel comm
 surowan_harness_update — Save changed tuning fields; null removes an optional field (PUT /api/harness; write permission)
 ```
 
-The catalog is generated from the endpoint table in `packages/admin-surface`, which the panel, `surowan-utils` and MCP all share, so the three cannot drift apart. The generated [MCP tool catalog](mcp-tools.md) lists every tool with its route and the permission it needs; the route list itself lives in [HTTP API conventions](http/index.md).
+The catalog is generated from the endpoint table in `packages/admin-surface`, which the panel, `surowan-client` and MCP all share, so the three cannot drift apart. The generated [MCP tool catalog](mcp-tools.md) lists every tool with its route and the permission it needs; the route list itself lives in [HTTP API conventions](http/index.md).
 
 ### Arguments
 
@@ -162,7 +162,7 @@ Unknown paths answer `403 forbidden` rather than `404` for programmatic credenti
 
 ## Resources and skills
 
-Each endpoint publishes only its own guide. Standard builds its manifest from `skills/surowan-mcp`. Minimal uses `skills/surowan-mcp-minimal` and publishes `skill://surowan-mcp-minimal/SKILL.md`. On each endpoint the Resource, `surowan_skill_read` and document `mcp/skill` share the same text. Its capabilities advertise the `io.modelcontextprotocol/skills` extension with `directoryRead: true`.
+Each endpoint publishes only its own guide. Standard builds its manifest from the `surowan-mcp` guide bundled with the server (`src/ingress/admin/mcp/guides/surowan-mcp`); minimal uses the bundled `surowan-mcp-minimal` and publishes `skill://surowan-mcp-minimal/SKILL.md`. On each endpoint the Resource, `surowan_skill_read` and document `mcp/skill` share the same text. Its capabilities advertise the `io.modelcontextprotocol/skills` extension with `directoryRead: true`.
 
 | Method | Returns |
 | --- | --- |
@@ -175,7 +175,7 @@ Each endpoint publishes only its own guide. Standard builds its manifest from `s
 
 The manifest is a complete enumeration with SHA-256 digests and byte sizes, so a client can verify every `resources/read` body without a second catalog call. Fields carrying `ttlMs` (300000) and `cacheScope` may be cached according to the client's policy.
 
-These URIs identify optional **MCP Resources**, not local skills. If the corresponding [skill directory](https://github.com/tuuject/surowan/tree/main/skills) is missing, `skills/list` returns an empty array, `discover` omits `skills`, and the tool returns `isError: true`. A missing or unreadable product manual does not affect this tool.
+These URIs identify optional **MCP Resources**, not local skills. The guides are the server's own assets: if the bundled [guide directory](https://github.com/tuuject/surowan/tree/main/src/ingress/admin/mcp/guides) is missing, `skills/list` returns an empty array, `discover` omits `skills`, and the tool returns `isError: true`. A missing or unreadable product manual does not affect this tool.
 
 ## Results and errors
 

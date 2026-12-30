@@ -49,6 +49,19 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      # The Tests step below runs the built `surowan-client` binary against a live
+      # Admin server, so this job needs the client module's toolchain. The module's
+      # own checks live in `client.yml`, which keeps this workflow inside the
+      # repository's reviewed-file size rule.
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: client/go.mod
+          # The newest patch of the declared line, so a released binary carries
+          # that line's security fixes.
+          check-latest: true
+          cache-dependency-path: client/go.sum
+
       - name: Check whether develop already verified this commit
         id: lookup
         # continue-on-error keeps a broken lookup from blocking the release;
@@ -106,8 +119,13 @@ jobs:
       # github-actions reporter to its defaults when GITHUB_ACTIONS is true, and
       # naming --reporter replaces that whole set, so github-actions is listed
       # explicitly to keep the CI annotations. The JSON report feeds the artifact.
+      #
+      # SUROWAN_CLIENT_E2E turns "no Go toolchain" from a skip into a failure: the
+      # client end-to-end suites must really run here.
       - name: Tests
         if: steps.decision.outputs.skip != 'true'
+        env:
+          SUROWAN_CLIENT_E2E: '1'
         run: >-
           pnpm test
           --reporter=default

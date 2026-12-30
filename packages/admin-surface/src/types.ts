@@ -108,26 +108,6 @@ export interface EndpointSpec {
    * is `write`; read-shaped POSTs and paid operations set it explicitly.
    */
   readonly access?: AdminAccess;
-  /**
-   * False for routes the CLI already implements as first-class commands
-   * (invocation list/get/replay, models list, config/prompt views). They still
-   * belong to the surface so the MCP server can expose them.
-   */
-  readonly cli?: false;
   /** False for account, credential and API-key management, which keys never reach. */
   readonly mcp?: false;
-}
-
-/** A parsed panel command: the table row plus the values that fill it in. */
-export interface PanelCommand {
-  readonly kind: 'panel';
-  readonly spec: EndpointSpec;
-  readonly positionals: Readonly<Record<string, string>>;
-  readonly query: Readonly<Record<string, string>>;
-  /** `undefined` when the route has no body. */
-  readonly body: unknown;
-  readonly ifMatch: string | undefined;
-  readonly yes: boolean;
-  readonly dryRun: boolean;
-  readonly output: string | undefined;
 }

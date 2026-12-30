@@ -5,19 +5,21 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fauxProvider } from '@earendil-works/pi-ai';
 import { canonicalSignatureString, formatSignatureAuthorization, pairingProofString } from '@surowan/admin-surface';
 import { afterAll, expect } from 'vitest';
-import { runCli } from '../../packages/cli/src/run.ts';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
+import { keychainPath } from '../../src/platform/keychain.ts';
+import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { builtinPluginPanel } from '../fixtures/plugin-panel.ts';
-import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
+import { fauxRegistry, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 export const SERVER_CLI = fileURLToPath(new URL('../../src/cli.ts', import.meta.url));
-const CLIENT_CLI = fileURLToPath(new URL('../../packages/cli/src/bin.ts', import.meta.url));
 
 const directories: string[] = [];
 
@@ -81,6 +83,19 @@ export interface PairingFixtureOptions {
   readonly publicUrl?: string;
   /** The bind address the config file records; defaults to loopback. */
   readonly bindHost?: string;
+  /**
+   * Wire a config reloader, which is what makes the provider routes answer. The
+   * `surowan-client` end-to-end test needs it: a write whose revision comes from
+   * `GET /api/providers` cannot be exercised without one.
+   */
+  readonly withConfigReloader?: boolean;
+  /**
+   * Wire a replay preflight and runner. Without them the replay routes answer
+   * `replay_unavailable`, so the manual's replay commands cannot be exercised.
+   */
+  readonly withReplay?: boolean;
+  /** A directory to serve as the packed manual, for a Help Center read. */
+  readonly manualRoot?: string;
 }
 
 export async function pairingFixture(options: PairingFixtureOptions = {}): Promise<PairingFixture> {
@@ -112,9 +127,67 @@ export async function pairingFixture(options: PairingFixtureOptions = {}): Promi
   }
   // The schema pins admin.port >= 1; port 0 lets the OS assign a loopback port.
   admin.port = 0;
-  const configStore = await testConfigStore(loaded);
+  const configStore = await testConfigStore(
+    loaded,
+    options.withConfigReloader === true ? fauxRegistry(fauxProvider({ provider: 'agent' })) : undefined,
+  );
+  // A reloader resolves the configuration's keychain entries, so the store has
+  // to know the jar; a fixture without one never resolves anything.
+  const secrets = options.withConfigReloader === true ? new SecretStore(keychainPath(configPath)) : new SecretStore();
+  const reloader =
+    options.withConfigReloader === true
+      ? new ConfigReloader({
+          loaded,
+          store: configStore,
+          modelSwitcher: new AgentModelSwitcher(configStore),
+          secrets,
+          validateAgentModel: () => undefined,
+          onPublished: () => undefined,
+        })
+      : undefined;
   const store = await SqliteStore.open(loaded.config);
-  let server = new AdminServer({ store, configStore, secrets: new SecretStore(), pluginPanel: builtinPluginPanel });
+  const build = (): AdminServer =>
+    new AdminServer({
+      store,
+      configStore,
+      secrets,
+      pluginPanel: builtinPluginPanel,
+      ...(reloader === undefined ? {} : { configReloader: reloader }),
+      ...(options.manualRoot === undefined ? {} : { mcpManualRoot: options.manualRoot }),
+      // A preflight that reports a cleared scene, and a runner that does nothing:
+      // the routes then answer their real documents instead of "not wired".
+      ...(options.withReplay === true
+        ? {
+            replayPreflight: () => ({
+              available: false,
+              reason: 'replay_scene_unavailable',
+              message: 'the fixture has no replayable scene',
+              prompt_overrides_available: false,
+              omitted_images: null,
+              fidelity: {
+                input: 'historical_public_chat',
+                model_selection: 'current_chat_config',
+                prompt_selection: 'current_chat_config',
+                tool_selection: 'current_registry',
+                hot_injections: 'not_replayed',
+                external_tools: 'blocked',
+                system_resources: 'current_read_only',
+                side_effects: 'synthetic',
+              },
+            }),
+            replayInvocation: async () => ({}),
+            invocationPrompts: (id: bigint) => ({
+              source: 'active',
+              source_invocation_id: id.toString(),
+              global_prompt: 'You are a concise test agent.',
+              group_prompt: 'Be brief.',
+              template_values: { agent: { name: 'Surowan', username: 'surowan_bot' }, timezone: 'UTC', ctx: {} },
+              core_read_only: true,
+            }),
+          }
+        : {}),
+    });
+  let server = build();
   let baseUrl = await start(server);
   const fixture: PairingFixture = {
     directory,
@@ -127,7 +200,7 @@ export async function pairingFixture(options: PairingFixtureOptions = {}): Promi
     },
     restart: async () => {
       await server.stop();
-      server = new AdminServer({ store, configStore, secrets: new SecretStore(), pluginPanel: builtinPluginPanel });
+      server = build();
       baseUrl = await start(server);
       return baseUrl;
     },
@@ -150,37 +223,6 @@ export async function runServerCli(configPath: string, args: readonly string[]):
   delete env.SUROWAN_ENDPOINT;
   delete env.SUROWAN_API_KEY;
   const result = await spawnCli(SERVER_CLI, [...args, '--config', configPath], env);
-  cliOutput.push(result.stdout, result.stderr);
-  return result;
-}
-
-/** In-process client CLI on a temp HOME: no real env and no saved credentials. */
-export async function runClientCli(home: string, args: readonly string[]): Promise<CliResult> {
-  const output = { stdout: '', stderr: '' };
-  const code = await runCli(args, {
-    homeDir: home,
-    env: {},
-    io: {
-      stdout: (text) => {
-        output.stdout += text;
-      },
-      stderr: (text) => {
-        output.stderr += text;
-      },
-    },
-  });
-  cliOutput.push(output.stdout, output.stderr);
-  return { code, ...output };
-}
-
-/** The published binary, for the one test that must see a real process boundary. */
-export async function runClientBin(home: string, args: readonly string[]): Promise<CliResult> {
-  const env: Record<string, string | undefined> = { ...process.env };
-  delete env.SUROWAN_ENDPOINT;
-  delete env.SUROWAN_API_KEY;
-  env.HOME = home;
-  env.USERPROFILE = home;
-  const result = await spawnCli(CLIENT_CLI, args, env);
   cliOutput.push(result.stdout, result.stderr);
   return result;
 }

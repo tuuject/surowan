@@ -9,13 +9,15 @@ Three things live on this page, and all three exist for one reason: a thin clien
 
 The exhaustive route list is in the generated [interface endpoint catalog](endpoints-interface.md).
 
-## The contract version
+## The server protocol version
 
-Every answer the catalog handler produces carries the version in the `x-surowan-catalog-contract` response header — a success, an unusable argument, an unknown group — in the JSON form and in the display form. A successful answer also carries it in the body as `contract_version`, an integer; a refusal carries no `contract_version` in its body, only the header. Read the header: it is the one place a client can learn the version without parsing a field or a sentence, so a client that is too new for its server finds out even when the request it made was invalid.
+Every `/api` answer carries the version as an integer in the `x-surowan-protocol-version` response header, including the `401` the credential gate answers, the `403` a permission refusal produces, the `405` of an unsupported method and the `400` of an unusable argument. The Admin server stamps it in one place outside the route dispatch, so a client finds out the version is wrong on **any** request it makes. A successful catalog answer repeats the same number in its body as `protocol_version`; a refusal carries no such field, only the header. Read the header: it is the one place a client can learn the version without parsing a field or a sentence.
 
-One exception, and it is outside the handler: a refusal the credential gate answers before the catalog runs carries no header. An absent, invalid or expired key is `401`, and a path the credential's namespace excludes is `403`. Those answers come from the same gate every other Admin route goes through, so a client that needs the version on them has to learn it from a request that passed the gate.
+It covers every primitive the client depends on: the catalog's answer shape, the Help Center routes, the display document and its negotiation, the programmatic credential auth (an API key and the paired-client signature format), the shape of an error answer, and the execution conventions such as `If-Match` and confirmation.
 
-The version changes when a field below changes meaning or a route gains one. A client should refuse a server whose version it does not understand rather than guess, because a newer server may add fields but never repurposes one.
+Adding a route, an optional field, a display declaration or a catalog group does not raise it: an older client still parses the answer. Only a change that makes an existing client parse the answer wrongly raises it — a renamed or reinterpreted field, a different negotiation, a different signature canonical string.
+
+It is a protocol version, not the server version. The CLI is released on its own schedule: a server may ship at any time without raising the protocol version, and raises it only when the primitives break. As long as the protocol version matches, the CLI works in full. A client should refuse a protocol version it does not understand rather than guess, because a newer server may add fields but never repurposes one.
 
 ## Catalog
 
@@ -27,7 +29,7 @@ Browse is two steps, so the first answer stays small:
 
 ```json
 {
-  "contract_version": 1,
+  "protocol_version": 1,
   "groups": [
     { "id": "invocations", "page": "audit", "title": "Invocations and resume", "description": "Invocation listings, one invocation's detail, its media and its replay.", "count": 9 }
   ]
@@ -38,7 +40,7 @@ Browse is two steps, so the first answer stays small:
 
 ```json
 {
-  "contract_version": 1,
+  "protocol_version": 1,
   "group": { "id": "invocations", "page": "audit", "title": "Invocations and resume", "description": "…" },
   "total": 9,
   "commands": [
@@ -55,7 +57,7 @@ An unknown `group` answers `404 not_found`. A missing `group` answers `400 inval
 
 ```json
 {
-  "contract_version": 1,
+  "protocol_version": 1,
   "method": "PUT",
   "path": "/api/telegram",
   "commands": [
@@ -75,8 +77,13 @@ An unknown `group` answers `404 not_found`. A missing `group` answers `400 inval
       "response": "json",
       "revision_detail": {
         "kind": "config",
-        "source": "GET /api/providers",
-        "hint": "The revision field of the providers response; omitting it reads the current revision before writing."
+        "automatic": true,
+        "header": "If-Match",
+        "value_field": "revision",
+        "reads": [
+          { "method": "GET", "path": "/api/providers", "query": [], "fields": ["revision"] }
+        ],
+        "hint": "Send it in `If-Match`. The route answers `400 revision_required` without it and never reads the revision for you."
       },
       "documentation": {
         "group": "telegram",
@@ -147,7 +154,7 @@ A response in display form is `application/vnd.surowan.display+json` and carries
 
 Any block may carry a `title`. A block may also be a page note such as `Showing 1–10 of 42; continue with offset=10` or `Showing bytes 0–1500 of 2498`, because a display answer shows one page and the client has to know how to ask for the next.
 
-The contract version is not a block: it is the `x-surowan-catalog-contract` response header described above, which is present in both forms.
+The server protocol version is not a block: it is the `x-surowan-protocol-version` response header described above, which is present in both forms.
 
 The server decides both what to show and how; a route without a declaration keeps answering its JSON even when the header is present. The client picks one of the four formatters, and a data shape with no suitable formatter is shown as JSON — for such a route the display and JSON answers are the same.
 

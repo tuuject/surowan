@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,7 @@ const env: NodeJS.ProcessEnv = {
   GITHUB_SHA: `${'0123456789abcdef'.repeat(2)}01234567`,
 };
 
-const packagePath = new URL('../packages/cli/package.json', import.meta.url);
+const packagePath = new URL('../package.json', import.meta.url);
 const releaseScript = fileURLToPath(new URL('../scripts/npm-release.ts', import.meta.url));
 
 describe('npm release selection', () => {
@@ -99,28 +99,19 @@ describe('npm release selection', () => {
     }
   });
 
-  it('publishes only the standalone CLI package without bundling a Skill', () => {
-    const manifest = JSON.parse(readFileSync(packagePath, 'utf8'));
-    expect(manifest.name).toBe('@tuuject/surowan-utils');
-    expect(manifest.private).not.toBe(true);
-    expect(manifest.publishConfig).toEqual({ access: 'public', registry: 'https://registry.npmjs.org/' });
-    expect(manifest.repository).toEqual({
-      type: 'git',
-      url: 'git+https://github.com/tuuject/surowan.git',
-      directory: 'packages/cli',
-    });
-    expect(manifest.bin).toEqual({ 'surowan-utils': './dist/bin.js' });
-    expect(manifest.files).toEqual(['dist', 'README.md']);
-    // admin-surface is compiled into dist/bin.js by Rolldown; any dependency field
-    // naming it makes bun/yarn resolve it from the registry and fail with 404.
-    expect(manifest.dependencies).toBeUndefined();
-    expect(manifest.bundledDependencies).toBeUndefined();
-    expect(manifest.devDependencies['@surowan/admin-surface']).toBe('workspace:^');
-    expect(existsSync(new URL('../packages/cli/skills/', import.meta.url))).toBe(false);
+  it('publishes the server package and keeps every workspace package private', () => {
     const root = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     const image = JSON.parse(readFileSync(new URL('../packages/image-service/package.json', import.meta.url), 'utf8'));
     expect(root.private).toBe(true);
     expect(root.bin).toEqual({ surowan: './src/cli.ts' });
     expect(image.private).toBe(true);
+    // The client is a native binary released from its own tag, so no workspace
+    // package other than the server is publishable.
+    const published = readdirSync(new URL('../packages/', import.meta.url))
+      .filter((name) => existsSync(new URL(`../packages/${name}/package.json`, import.meta.url)))
+      .map((name) => JSON.parse(readFileSync(new URL(`../packages/${name}/package.json`, import.meta.url), 'utf8')))
+      .filter((manifest: { private?: boolean }) => manifest.private !== true)
+      .map((manifest: { name: string }) => manifest.name);
+    expect(published).toEqual(['@tuuject/surowan']);
   });
 });

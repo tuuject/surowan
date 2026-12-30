@@ -80,7 +80,7 @@ docker compose exec -u surowan plasticwan node /app/src/cli.ts pairing create --
 输出 JSON 里的 `code` 是 `pwp_` 开头的码，`pairing.expires_at` 是过期时间（默认 5 分钟，`--ttl-seconds` 可设 60–3600 秒）。打开面板，点 **使用一次性码登录**，粘贴后点 **登录**。
 
 - 每个码只能使用一次，过期或被 `pairing cancel` 取消后失效，未用的码用 `pairing list` 查。
-- 登录码与给编码 Agent 的配对码是两套，登录页会拒绝 Agent 配对码，反过来 `surowan-utils auth pair` 也领不了登录码。
+- 登录码与给编码 Agent 的配对码是两套，登录页会拒绝 Agent 配对码，反过来 `surowan-client auth pair` 也领不了登录码。
 - 使用官方镜像时，登录页会直接显示上面这条 Docker 命令并带复制按钮，自建镜像只显示通用提示。
 - 登录本身不改密码，也不注销已有的 Session。
 

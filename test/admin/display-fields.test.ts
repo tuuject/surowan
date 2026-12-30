@@ -131,6 +131,27 @@ test('every declaration shows a value its route really returned, not a placehold
   expect(markdown?.markdown).toBe(document.body.text);
 });
 
+/**
+ * A search that matches nothing is a question the caller has to re-ask. An empty
+ * table would read as "this route is broken", so the declaration says what to do
+ * instead.
+ */
+test('a catalog search with no hits says so instead of showing an empty table', async () => {
+  const { server, key } = await fixture();
+  const path = '/api/catalog/search?query=zzzzqqq';
+  const plain = await readJson(await server.handle(request(path, { headers: auth(key) })));
+  expect(plain.commands).toEqual([]);
+  expect(plain.total).toBe(0);
+  const blocks = blocksOf(
+    await readJson(await server.handle(request(path, { headers: { ...auth(key), ...DISPLAY_HEADERS } }))),
+  );
+  expect(blocks).toHaveLength(1);
+  expect(blocks[0]).toMatchObject({ format: 'text' });
+  expect((blocks[0] as { text: string }).text).toContain('zzzzqqq');
+  expect((blocks[0] as { text: string }).text).toContain('shorter');
+  expect(textOf({ blocks } as never)).not.toContain('—');
+});
+
 test('the catalog detail shows everything the JSON answer carries', async () => {
   const { server, key } = await fixture();
   const blocks = async (method: string, path: string) =>

@@ -13,6 +13,5 @@
   { "type": "file", "name": "telegram-commands", "label": "Telegram commands" },
   { "type": "file", "name": "discord-commands", "label": "Discord commands" },
   { "type": "file", "name": "extensions", "label": "Extensions & hosts" },
-  { "type": "file", "name": "mcp-tools", "label": "MCP tools" },
-  { "type": "file", "name": "cli-commands", "label": "CLI commands" }
+  { "type": "file", "name": "mcp-tools", "label": "MCP tools" }
 ]

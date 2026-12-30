@@ -89,10 +89,10 @@ node src/cli.ts check-config --config /path/to/config.jsonc
 自己先自检一遍比猜快：
 
 ```bash
-surowan-utils doctor --json
+surowan-client doctor --json
 ```
 
-`status` 为 `ok` 说明连通与鉴权都通过，输出里 `credential`、`mode`、`permissions` 会告诉你当前用的是哪种身份、能做什么。
+`status` 为 `ok` 说明连通、鉴权与服务器协议版本都对得上，输出里 `credential`、`mode`、`permissions`、`server_protocol_version` 会告诉你当前用的是哪种身份、能做什么。
 
 ## 模型与 Provider
 
@@ -121,7 +121,7 @@ surowan-utils doctor --json
 判断记录用客户端 CLI 或 HTTP 读，面板没有列表页：
 
 ```bash
-surowan-utils decision-gate decisions --chat <会话 ID> --limit 50
+surowan-client exec get /api/decision-gate/decisions --query chat=<会话 ID> --query limit=50 --json
 ```
 
 ## 外部 MCP：降级与缺描述

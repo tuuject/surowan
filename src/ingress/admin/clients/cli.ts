@@ -79,7 +79,7 @@ export async function runAdminCredentialCommand(options: AdminCredentialCliOptio
             admin: { host: admin.host, port: admin.port, public_url: admin.public_url ?? null },
             next:
               command.kind === 'pairing-create'
-                ? `surowan-utils auth pair --endpoint ${endpoint} --code ${created.code}`
+                ? `surowan-client auth pair --endpoint ${endpoint} --code ${created.code}`
                 : `Open ${endpoint} in a browser, choose "Sign in with a one-time code" and paste the code before ${created.item.expires_at}`,
           }),
         );

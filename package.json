@@ -11,9 +11,7 @@
     "surowan": "./src/cli.ts"
   },
   "scripts": {
-    "check": "tsc --noEmit && pnpm run cli:check && pnpm --filter surowan-admin-next run check && pnpm run docs:check",
-    "cli:check": "tsc -p packages/cli/tsconfig.json --noEmit",
-    "cli:build": "pnpm --filter @tuuject/surowan-utils run build",
+    "check": "tsc --noEmit && pnpm --filter surowan-admin-next run check && pnpm run docs:check",
     "server:build": "pnpm --filter @tuuject/surowan run build",
     "server:smoke": "node scripts/npm-server-smoke.ts",
     "test": "vitest run",

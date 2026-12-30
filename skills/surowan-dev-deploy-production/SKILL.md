@@ -64,7 +64,7 @@ skills/surowan-dev-deploy-production/scripts/wait-runs.sh main $DEV
 | --- | --- | --- |
 | Docker | `verify`（develop 上同一提交已验证则跳过，job 仍成功）→ `build` → `deploy / production`；`prune-next` 与 `deploy` 并行 | `verify`、`build` 失败则部署不会开始，线上仍是旧版本；`deploy` 失败要看日志判断线上状态；`prune-next` 只清理旧的 next 版本，不影响 |
 | Documentation | `verify`（两种 base path） | 不影响 |
-| npm | `publish`（暂存 `@tuuject/surowan-utils`）、`build-server` → `publish-server`（暂存 `@tuuject/surowan`），两者互不阻塞 | 不影响 |
+| npm | `build-server` → `publish-server`（暂存 `@tuuject/surowan`）。客户端不再是 npm 包：它由 `surowan-client-v*` tag 通过 `client-release.yml` 单独发布为原生二进制 | 不影响 |
 
 `image-smoke` 在 Docker workflow 里，只在 `pull_request` 上跑；它随 PR 的 Docker run 一起被新的推送取消，main 上没有这个 job。
 

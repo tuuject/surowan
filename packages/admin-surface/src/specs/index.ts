@@ -48,31 +48,6 @@ export const ADMIN_SURFACE_SPECS: readonly EndpointSpec[] = [
   ...PLAYGROUND_SPECS,
 ];
 
-/** The CLI-facing subset: first-class and session-only routes are filtered out. */
-export const PANEL_SPECS: readonly EndpointSpec[] = ADMIN_SURFACE_SPECS.filter(
-  (spec) => spec.cli !== false && !spec.path.startsWith('auth/') && !spec.path.startsWith('api-keys'),
-);
-
-const BY_COMMAND = new Map(PANEL_SPECS.map((spec) => [spec.command, spec]));
-
-/** The longest-match command lookup, so `prompt save` wins over `prompt`. */
-export function findPanelSpec(
-  words: readonly string[],
-): { readonly spec: EndpointSpec; readonly rest: readonly string[] } | undefined {
-  for (let length = words.length; length > 0; length -= 1) {
-    const spec = BY_COMMAND.get(words.slice(0, length).join(' '));
-    if (spec !== undefined) {
-      return { spec, rest: words.slice(length) };
-    }
-  }
-  return undefined;
-}
-
-/** Command words that share a first word, for a targeted "did you mean" list. */
-export function panelCommandsStartingWith(prefix: string): readonly string[] {
-  return PANEL_SPECS.map((spec) => spec.command).filter((command) => command.startsWith(`${prefix} `));
-}
-
 /** The permission a key needs; methods default to read/write, explicit overrides win. */
 export function specAccess(spec: EndpointSpec): AdminAccess {
   if (spec.access !== undefined) {

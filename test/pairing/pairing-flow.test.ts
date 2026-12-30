@@ -1,14 +1,14 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { credentialsPath } from '../../packages/cli/src/credentials.ts';
-import { clientKeyPath, readClientIdentity } from '../../packages/cli/src/identity.ts';
 import { dictionaryEntries } from '../../src/store/schema/index.ts';
 import { createAdminAccount } from '../fixtures/admin-account.ts';
 import { testConfigJsonc, writeTestConfig } from '../helpers.ts';
 import {
   appStateValue,
+  claimPairing,
   clientRow,
   countRows,
   installPairingHooks,
@@ -18,8 +18,6 @@ import {
   pairingProof,
   pairingRow,
   parseCliDocument,
-  runClientBin,
-  runClientCli,
   runServerCli,
   sendSigned,
 } from './fixtures.ts';
@@ -73,99 +71,66 @@ test('a pairing code creates a read_write client that signs its requests', async
       },
       admin: { host: '127.0.0.1', port: 8899, public_url: null },
     });
-    expect(created.next).toContain('surowan-utils auth pair');
+    expect(created.next).toContain('surowan-client auth pair');
     // The stored ticket is the digest, never the code.
     expect(appStateValue(fixture.store, 'admin_instance_id')).toBe(instanceId);
     const pairing = fixture.store.db.prepare<[], { code_hash: string }>('SELECT code_hash FROM admin_pairings').get();
     expect(pairing?.code_hash).toMatch(/^[a-f0-9]{64}$/);
     expect(pairing?.code_hash).not.toContain(code);
 
-    const paired = await runClientCli(fixture.home, [
-      'auth',
-      'pair',
-      '--endpoint',
-      fixture.baseUrl,
-      '--code',
-      code,
-      '--json',
-    ]);
-    const document = parseCliDocument(paired);
+    const identity = newIdentity();
+    const claimed = await claimPairing(fixture.baseUrl, { code, identity });
+    expect(claimed.status, await claimed.clone().text()).toBe(201);
+    const document = await json(claimed);
     expect(document).toMatchObject({
-      status: 'paired',
-      endpoint: `${fixture.baseUrl}/`,
       instance_id: instanceId,
-      name: 'coding-agent',
-      mode: 'read_write',
-      permissions: { read_all: true, write_all: true, execute_paid_operations: false },
+      client: {
+        name: 'coding-agent',
+        mode: 'read_write',
+        permissions: { read_all: true, write_all: true, execute_paid_operations: false },
+      },
     });
-    expect(document.fingerprint).toMatch(/^SHA256:[A-Za-z0-9_-]{43}$/);
-    const clientId = document.client_id;
-    if (typeof clientId !== 'string') {
-      throw new Error('auth pair did not return a client id');
-    }
-    expect(clientId).toMatch(/^[1-9][0-9]*$/);
-
-    // Client form credentials with an exact key set; no key material in the JSON.
-    expect(JSON.parse(await readFile(credentialsPath(fixture.home), 'utf8'))).toEqual({
-      endpoint: `${fixture.baseUrl}/`,
-      client_id: clientId,
-      instance_id: instanceId,
-    });
-    expect(await readFile(clientKeyPath(fixture.home), 'utf8')).toContain('BEGIN PRIVATE KEY');
+    const client = document.client as { readonly id: string; readonly fingerprint: string };
+    expect(client.fingerprint).toMatch(/^SHA256:[A-Za-z0-9_-]{43}$/);
+    expect(client.id).toMatch(/^[1-9][0-9]*$/);
+    const clientId = client.id;
 
     const row = clientRow(fixture.store, clientId);
-    expect(row).toMatchObject({ name: 'coding-agent', revoked_at: null, fingerprint: document.fingerprint });
+    expect(row).toMatchObject({ name: 'coding-agent', revoked_at: null, fingerprint: client.fingerprint });
     const consumed = pairingRow(fixture.store, String((created.pairing as { id: string }).id));
     expect(consumed?.consumed_at).toEqual(expect.any(String));
     expect(consumed?.client_id?.toString()).toBe(clientId);
 
-    const doctor = await runClientCli(fixture.home, ['doctor', '--json']);
-    expect(doctor.code).toBe(0);
-    expect(parseCliDocument(doctor)).toEqual({
-      status: 'ok',
-      endpoint: `${fixture.baseUrl}/`,
-      credential: 'client_signature',
-      mode: 'read_write',
-      permissions: { read_all: true, write_all: true, execute_paid_operations: false },
-      credential_sources: { endpoint: 'file', credential: 'file', client_key: 'file' },
-    });
+    const signed = (method: string, target: string, body?: string) =>
+      sendSigned(fixture.baseUrl, {
+        clientId,
+        instanceId,
+        privateKey: identity.privateKey,
+        method,
+        target,
+        ...(body === undefined ? {} : { body }),
+      });
 
-    // A read panel command and a real write route both succeed.
-    const list = await runClientCli(fixture.home, ['invocation', 'list', '--json']);
-    expect(list.code, list.stderr).toBe(0);
-    const write = await runClientCli(fixture.home, [
-      'dictionary',
-      'create',
-      '--set',
-      'term=paired-client',
-      '--set',
-      'definition=A client that signs its requests.',
-      '--set-json',
-      'aliases=[]',
-      '--set',
-      'scope=global',
-      '--set-json',
-      'chat_id=null',
-      '--set-json',
-      'enabled=true',
-      '--json',
-    ]);
-    expect(write.code, write.stderr).toBe(0);
+    // A read route and a real write route both succeed for the paired client.
+    const list = await signed('GET', '/api/invocations?limit=1');
+    expect(list.status, await list.clone().text()).toBe(200);
+    const write = await signed(
+      'POST',
+      '/api/dictionary',
+      JSON.stringify({
+        term: 'paired-client',
+        definition: 'A client that signs its requests.',
+        aliases: [],
+        scope: 'global',
+        chat_id: null,
+        enabled: true,
+      }),
+    );
+    expect(write.status, await write.clone().text()).toBe(200);
     expect(fixture.store.orm.select().from(dictionaryEntries).all()).toHaveLength(1);
 
     // A paid route stays out of reach for a write-only grant.
-    const identity = await readClientIdentity(clientKeyPath(fixture.home));
-    if (identity === undefined) {
-      throw new Error('the client CLI wrote no key file');
-    }
-    const replay = await sendSigned(fixture.baseUrl, {
-      clientId,
-      instanceId,
-      privateKey: identity.privateKey,
-      method: 'POST',
-      target: '/api/invocations/1/replay',
-      body: '{}',
-    });
+    const replay = await signed('POST', '/api/invocations/1/replay', '{}');
     expect(replay.status).toBe(403);
     expect(await json(replay)).toMatchObject({ error: 'forbidden' });
   } finally {
@@ -176,122 +141,20 @@ test('a pairing code creates a read_write client that signs its requests', async
 test('a pre-bound ticket only accepts the key it was created for', async () => {
   const fixture = await pairingFixture();
   try {
-    // The published entry point, spawned: the adapter chain a real user runs.
-    const init = await runClientBin(fixture.home, ['auth', 'init', '--json']);
-    expect(init.code, init.stderr).toBe(0);
-    const initialized = parseCliDocument(init);
-    const publicKey = initialized.public_key;
-    if (typeof publicKey !== 'string') {
-      throw new Error('auth init did not print a public key');
-    }
-    expect(initialized).toMatchObject({ status: 'ok', created: true, key_file: clientKeyPath(fixture.home) });
-
-    // Idempotent: a second run reuses the same key.
-    const again = await runClientCli(fixture.home, ['auth', 'init', '--json']);
-    expect(parseCliDocument(again)).toMatchObject({ created: false, public_key: publicKey });
-
-    const created = await createCode(fixture, ['--public-key', publicKey, '--ttl-seconds', '120']);
+    const identity = newIdentity();
+    const fingerprint = createHash('sha256').update(Buffer.from(identity.publicKey, 'base64url')).digest('base64url');
+    const created = await createCode(fixture, ['--public-key', identity.publicKey, '--ttl-seconds', '120']);
     const code = created.code;
     if (typeof code !== 'string') {
       throw new Error('pairing create did not print a code');
     }
     expect((created.pairing as { public_key_fingerprint: string }).public_key_fingerprint).toBe(
-      initialized.fingerprint,
+      `SHA256:${fingerprint}`,
     );
 
-    const paired = await runClientCli(fixture.home, [
-      'auth',
-      'pair',
-      '--endpoint',
-      fixture.baseUrl,
-      '--code',
-      code,
-      '--json',
-    ]);
-    expect(paired.code, paired.stderr).toBe(0);
-    expect(parseCliDocument(paired)).toMatchObject({ status: 'paired', mode: 'read_write' });
+    const claimed = await claimPairing(fixture.baseUrl, { code, identity });
+    expect(claimed.status, await claimed.clone().text()).toBe(201);
     expect(countRows(fixture.store, 'admin_clients')).toBe(1);
-  } finally {
-    await fixture.close();
-  }
-}, 60_000);
-
-test('auth status, permissions and logout follow the saved credential', async () => {
-  const fixture = await pairingFixture();
-  try {
-    const beforeStatus = await runClientCli(fixture.home, ['auth', 'status', '--json']);
-    expect(beforeStatus.code).toBe(0);
-    expect(parseCliDocument(beforeStatus)).toEqual({
-      status: 'not_configured',
-      key_file_present: false,
-      fingerprint: null,
-    });
-    expect((await runClientCli(fixture.home, ['auth', 'permissions', '--json'])).code).toBe(2);
-
-    const created = await createCode(fixture);
-    const code = String(created.code);
-    const pair = await runClientCli(fixture.home, [
-      'auth',
-      'pair',
-      '--endpoint',
-      fixture.baseUrl,
-      '--code',
-      code,
-      '--json',
-    ]);
-    expect(pair.code, pair.stderr).toBe(0);
-    const paired = parseCliDocument(pair);
-
-    // A second pairing is refused without --force and leaves the credential alone.
-    const second = await createCode(fixture);
-    const refused = await runClientCli(fixture.home, [
-      'auth',
-      'pair',
-      '--endpoint',
-      fixture.baseUrl,
-      '--code',
-      String(second.code),
-      '--json',
-    ]);
-    expect(refused.code).toBe(2);
-    expect(JSON.parse(refused.stderr)).toMatchObject({ error: 'already_configured' });
-    expect(JSON.parse(await readFile(credentialsPath(fixture.home), 'utf8'))).toMatchObject({
-      client_id: paired.client_id,
-    });
-
-    const status = await runClientCli(fixture.home, ['auth', 'status', '--json']);
-    expect(status.code).toBe(0);
-    expect(parseCliDocument(status)).toEqual({
-      status: 'ok',
-      credential: 'client_signature',
-      endpoint: `${fixture.baseUrl}/`,
-      client_id: paired.client_id,
-      instance_id: paired.instance_id,
-      fingerprint: paired.fingerprint,
-      mode: 'read_write',
-      permissions: { read_all: true, write_all: true, execute_paid_operations: false },
-    });
-
-    const permissions = await runClientCli(fixture.home, ['auth', 'permissions', '--json']);
-    expect(parseCliDocument(permissions)).toEqual({
-      credential: 'client_signature',
-      mode: 'read_write',
-      permissions: { read_all: true, write_all: true, execute_paid_operations: false },
-    });
-
-    const logout = await runClientCli(fixture.home, ['auth', 'logout', '--json']);
-    expect(logout.code).toBe(0);
-    expect(parseCliDocument(logout)).toEqual({
-      status: 'logged_out',
-      removed_credentials: true,
-      removed_key: true,
-    });
-    const afterLogout = await runClientCli(fixture.home, ['auth', 'status', '--json']);
-    expect(afterLogout.code).toBe(0);
-    expect(parseCliDocument(afterLogout)).toMatchObject({ status: 'not_configured', key_file_present: false });
-    // Logging out is local only: the server-side client survives.
-    expect(countRows(fixture.store, 'admin_clients')).toBe(1);
-    expect((await runClientCli(fixture.home, ['invocation', 'list', '--json'])).code).toBe(2);
   } finally {
     await fixture.close();
   }
@@ -338,20 +201,22 @@ test('clients list and revoke act on the stored identity', async () => {
   const fixture = await pairingFixture();
   try {
     const created = await createCode(fixture);
-    const pair = await runClientCli(fixture.home, [
-      'auth',
-      'pair',
-      '--endpoint',
-      fixture.baseUrl,
-      '--code',
-      String(created.code),
-      '--json',
-    ]);
-    const clientId = String(parseCliDocument(pair).client_id);
+    const identity = newIdentity();
+    const claimed = await claimPairing(fixture.baseUrl, { code: String(created.code), identity });
+    expect(claimed.status, await claimed.clone().text()).toBe(201);
+    const claimDocument = await json(claimed);
+    const clientId = String((claimDocument.client as { readonly id: string }).id);
     expect(clientRow(fixture.store, clientId)?.last_used_at).toBeNull();
 
     // One signed read records usage.
-    expect((await runClientCli(fixture.home, ['invocation', 'list', '--json'])).code).toBe(0);
+    const list = await sendSigned(fixture.baseUrl, {
+      clientId,
+      instanceId: String(created.instance_id),
+      privateKey: identity.privateKey,
+      method: 'GET',
+      target: '/api/invocations?limit=1',
+    });
+    expect(list.status, await list.clone().text()).toBe(200);
     const listed = await runServerCli(fixture.configPath, ['clients', 'list']);
     const document = parseCliDocument(listed);
     expect(document.status).toBe('ok');
@@ -373,9 +238,15 @@ test('clients list and revoke act on the stored identity', async () => {
     expect(clientRow(fixture.store, clientId)?.revoked_at).toEqual(expect.any(String));
 
     // Revocation takes effect on the very next request.
-    const doctor = await runClientCli(fixture.home, ['doctor', '--json']);
-    expect(doctor.code).toBe(1);
-    expect(JSON.parse(doctor.stderr)).toMatchObject({ error: 'unauthenticated' });
+    const doctor = await sendSigned(fixture.baseUrl, {
+      clientId,
+      instanceId: String(created.instance_id),
+      privateKey: identity.privateKey,
+      method: 'GET',
+      target: '/api/key',
+    });
+    expect(doctor.status).toBe(401);
+    expect(await json(doctor)).toMatchObject({ error: 'unauthenticated' });
 
     // Revoking twice is an error, not a no-op, and the row survives as audit.
     const second = await runServerCli(fixture.configPath, ['clients', 'revoke', clientId]);

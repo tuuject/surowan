@@ -9,13 +9,15 @@ description: 在运行时发现可用 API，检索随服务打包的手册，并
 
 逐条的接口清单在生成的[接口目录页](endpoints-interface.md)。
 
-## 契约版本
+## 服务端协议版本
 
-目录处理函数给出的每个应答的响应头 `x-surowan-catalog-contract` 都带版本号——成功、参数不可用、分组未知——JSON 与展示两种形式下都会设置。成功的响应体里还有 `contract_version`（整数）；失败的响应体里没有 `contract_version`，只有响应头。请优先读响应头：这是客户端唯一不需要解析字段或句子就能知道版本号的地方，因此当客户端比 Server 新时，即使它发出的请求本身不合法也能得知版本不匹配。
+所有 `/api` 应答都在响应头 `x-surowan-protocol-version` 里带这个整数版本号，包括凭据闸门给出的 `401`、权限拒绝的 `403`、方法不支持的 `405` 与参数不可用的 `400`。这个头在 Admin 服务的最外层统一加上，不经过任何路由处理函数，所以客户端在**任何一次**请求上都能发现版本不对。接口目录成功响应体里的 `protocol_version` 重复同一个数字；失败的响应体里没有这个字段，只有响应头。请优先读响应头：这是客户端唯一不需要解析字段或句子就能知道版本号的地方。
 
-有一个例外，它发生在处理函数之外：凭据闸门在目录处理之前给出的拒绝不带这个头。凭据缺失、无效或已过期是 `401`，路径所在命名空间被凭据类别排除时是 `403`。这些应答来自所有其他 Admin 路由共用的那道闸门，所以客户端若需要知道版本，只能从通过闸门的请求上得知。
+它覆盖客户端依赖的全部原语：接口目录的应答结构、Help Center 路由、展示文档的结构与协商方式、程序化凭据的认证方式（API key 与已配对客户端的签名格式）、错误应答的基本结构，以及 `If-Match` 与确认这类执行约定。
 
-当下面任一字段的含义变化、或某条路由新增字段时版本号才会变。客户端应当拒绝自己不认识的契约版本，而不是靠猜，因为新版本可以新增字段，但不会复用旧字段的含义。
+新增路由、新增可选字段、新增展示声明、新增分组都不升版本：旧客户端仍然解析得出应答。只有会让旧客户端解析失败或行为出错的改动才升——字段改名或含义变化、协商方式变化、签名规范串变化。
+
+这是协议版本，不是 Server 版本。CLI 的发布节奏不和 Server 绑定：Server 可以在不升协议版本的前提下任意发布，只有对原语部分做了 breaking change 才升。只要协议版本对齐，CLI 就能完整工作。客户端应当拒绝自己不认识的协议版本，而不是靠猜，因为新版本可以新增字段，但不会复用旧字段的含义。
 
 ## 接口目录
 
@@ -27,7 +29,7 @@ description: 在运行时发现可用 API，检索随服务打包的手册，并
 
 ```json
 {
-  "contract_version": 1,
+  "protocol_version": 1,
   "groups": [
     { "id": "invocations", "page": "audit", "title": "Invocations and resume", "description": "Invocation listings, one invocation's detail, its media and its replay.", "count": 9 }
   ]
@@ -38,7 +40,7 @@ description: 在运行时发现可用 API，检索随服务打包的手册，并
 
 ```json
 {
-  "contract_version": 1,
+  "protocol_version": 1,
   "group": { "id": "invocations", "page": "audit", "title": "Invocations and resume", "description": "…" },
   "total": 9,
   "commands": [
@@ -55,7 +57,7 @@ description: 在运行时发现可用 API，检索随服务打包的手册，并
 
 ```json
 {
-  "contract_version": 1,
+  "protocol_version": 1,
   "method": "PUT",
   "path": "/api/telegram",
   "commands": [
@@ -75,8 +77,13 @@ description: 在运行时发现可用 API，检索随服务打包的手册，并
       "response": "json",
       "revision_detail": {
         "kind": "config",
-        "source": "GET /api/providers",
-        "hint": "The revision field of the providers response; omitting it reads the current revision before writing."
+        "automatic": true,
+        "header": "If-Match",
+        "value_field": "revision",
+        "reads": [
+          { "method": "GET", "path": "/api/providers", "query": [], "fields": ["revision"] }
+        ],
+        "hint": "Send it in `If-Match`. The route answers `400 revision_required` without it and never reads the revision for you."
       },
       "documentation": {
         "group": "telegram",
@@ -147,7 +154,7 @@ Accept: application/vnd.surowan.display+json
 
 任何 block 都可以带 `title`。block 里也可能出现 `Showing 1–10 of 42; continue with offset=10` 或 `Showing bytes 0–1500 of 2498` 这样的分页提示，因为展示响应只包含一页，客户端需要知道怎么取下一页。
 
-契约版本不是 block：它是上面说的 `x-surowan-catalog-contract` 响应头，两种形式下都会带。
+服务端协议版本不是 block：它是上面说的 `x-surowan-protocol-version` 响应头，两种形式下都会带。
 
 展示什么、怎么展示都由服务端决定；没有展示声明的路由即使带了请求头也返回原来的 JSON。客户端只从四种 Formatter 里挑一个；暂时没有合适 Formatter 的数据直接输出 JSON——这种情况下带不带请求头得到的是同一份数据。
 

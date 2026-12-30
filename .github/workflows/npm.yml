@@ -8,78 +8,11 @@ on:
 permissions:
   contents: read
 
-# Each package serializes its own staging job, so a slow server build never holds
-# back CLI staging on later pushes.
+# The server package is the only npm release now: the client is a native binary
+# published from its own `surowan-client-v*` tag by `client-release.yml`.
 jobs:
-  publish:
-    if: github.repository == 'tuuject/surowan'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    concurrency:
-      group: npm-publish
-      # Keep pending stable releases when more main pushes arrive (up to 100 queued jobs).
-      queue: max
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
-
-      - name: Validate release ref and choose version
-        id: release
-        run: node scripts/npm-release.ts
-
-      - name: Ensure npm supports trusted publishing
-        run: npm install --global npm@11.16.0 --ignore-scripts --no-audit --no-fund
-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run cli:check
-      # Separate runs: a filter that matches no file exits non-zero, while vitest
-      # ORs multiple filters and silently passes a stale one.
-      - run: pnpm test test/invocations test/cli
-      - run: pnpm test test/npm-release.test.ts
-
-      # Change only the disposable checkout; the tag is the stable version source.
-      - name: Set package version
-        working-directory: packages/cli
-        env:
-          RELEASE_VERSION: ${{ steps.release.outputs.version }}
-        run: npm version "$RELEASE_VERSION" --no-git-tag-version --allow-same-version --ignore-scripts --workspaces=false
-
-      - name: Pack CLI
-        run: pnpm --filter @tuuject/surowan-utils pack --pack-destination "$RUNNER_TEMP/npm-release"
-
-      - name: Inspect publish payload
-        env:
-          DIST_TAG: ${{ steps.release.outputs.tag }}
-        run: |
-          packages=("$RUNNER_TEMP/npm-release/"*.tgz)
-          test "${#packages[@]}" -eq 1
-          npm stage publish "${packages[0]}" --dry-run --access public --tag "$DIST_TAG" --ignore-scripts
-
-      # No npm token: npm exchanges this job's OIDC identity with the registry.
-      # The trusted publisher only allows staging; a maintainer approves with 2FA.
-      - name: Stage npm publish
-        env:
-          DIST_TAG: ${{ steps.release.outputs.tag }}
-        run: |
-          packages=("$RUNNER_TEMP/npm-release/"*.tgz)
-          test "${#packages[@]}" -eq 1
-          npm stage publish "${packages[0]}" --access public --tag "$DIST_TAG" --ignore-scripts --provenance
-
   # Builds and smoke-tests the server package without an OIDC token: the smoke
-  # installs registry dependencies with their lifecycle scripts. Independent of the
-  # CLI job, so one package failing never blocks the other.
+  # installs registry dependencies with their lifecycle scripts.
   build-server:
     if: github.repository == 'tuuject/surowan'
     runs-on: ubuntu-latest

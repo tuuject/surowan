@@ -77,9 +77,9 @@ Agent 可以根据实际需求进一步获取具体 API 的使用方法。
 
 ### Skill
 
-塑料碗的 Skill 只会承担一个职责，就是告诉 Agent 有这个 CLI 可以用，以及怎么看 Help。
+用户只需要安装一份名为 `surowan` 的 Skill。它只会承担一个职责，就是告诉 Agent 有 MCP Server 和 CLI 这两个入口可以用、两者都可用时优先使用 MCP Server，以及各自怎么看 Help。
 
-具体的业务能力及其使用方法通过 CLI 按需获取，不再维护于 Skill 中。
+具体的业务能力及其使用方法通过 MCP Server 或 CLI 按需获取，不再维护于 Skill 中。
 
 ### Help Center
 

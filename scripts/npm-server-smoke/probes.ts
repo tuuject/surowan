@@ -46,10 +46,10 @@ const docs = await load('dist/src/adapters/local-monolith/doc-spaces.js');
 const resources = await load('dist/src/adapters/local-monolith/system-resources.js');
 const { BUILTIN_PLUGINS } = await load('dist/src/plugins/builtin.js');
 const { loadPlugins } = await load('dist/src/plugins/plugin.js');
-const mcpModule = await load('dist/src/ingress/admin/mcp/index.js');
-const SKILL_ROOT = mcpModule.SKILL_ROOT;
+const { loadSkillCatalog, SKILL_ROOT, MINIMAL_SKILL_ROOT, MINIMAL_SKILL_NAME } = await load(
+  'dist/src/ingress/admin/mcp/skills.js',
+);
 assert.equal(typeof SKILL_ROOT, 'string', 'Installed MCP module must export SKILL_ROOT as a string');
-const { loadSkillCatalog, MINIMAL_SKILL_ROOT, MINIMAL_SKILL_NAME } = await load('dist/src/ingress/admin/mcp/skills.js');
 const version = await load('dist/src/platform/version.js');
 const requireInstalled = createRequire(join(root, 'package.json'));
 for (const dependency of ['sharp', 'better-sqlite3', '@napi-rs/canvas']) {
@@ -86,20 +86,37 @@ const allSystem = await resources.FileSystemResources.load(resources.BUNDLED_SYS
 assert(allSystem.skills.length > coreSystem.skills.length);
 const mcp = await loadSkillCatalog(SKILL_ROOT);
 assert(mcp.entries.length > 0);
+// The manifest is what an MCP client sees: a file the package left out would
+// make the references/tools.md resource and the mcp/tools document disappear
+// without any other probe noticing.
+assert.deepEqual(
+  mcp.entries[0].resources.map((resource) => resource.uri),
+  ['skill://surowan-mcp/SKILL.md', 'skill://surowan-mcp/references/tools.md'],
+  'Installed standard guide must publish SKILL.md and references/tools.md',
+);
 const { TOOL_CATALOG } = await load('dist/src/ingress/admin/mcp/tools.js');
 const guide = await TOOL_CATALOG.call('surowan_skill_read', {}, {
   mode: 'read', permissions: { read_all: true, write_all: false, execute_paid_operations: false },
   skill: async () => mcp,
 });
-const markdown = readFileSync(join(root, 'dist/skills/surowan-mcp/SKILL.md'), 'utf8');
+const markdown = readFileSync(join(root, 'dist/src/ingress/admin/mcp/guides/surowan-mcp/SKILL.md'), 'utf8');
 assert.match(markdown, /surowan_key_show/);
 assert.deepEqual(guide.content, [{ type: 'text', text: markdown }]);
 const { MINIMAL_CATALOG } = await load('dist/src/ingress/admin/mcp/minimal.js');
 assert.equal(MINIMAL_CATALOG.tools.length, 5);
+const minimalSkill = await loadSkillCatalog(MINIMAL_SKILL_ROOT, MINIMAL_SKILL_NAME);
+assert.deepEqual(
+  minimalSkill.entries.map((entry) => entry.resources.map((resource) => resource.uri)),
+  [['skill://surowan-mcp-minimal/SKILL.md']],
+  'Installed minimal guide must publish SKILL.md only',
+);
 const minimal = await MINIMAL_CATALOG.call('surowan_skill_read', {}, {
-  skill: () => loadSkillCatalog(MINIMAL_SKILL_ROOT, MINIMAL_SKILL_NAME),
+  skill: async () => minimalSkill,
 });
-const minimalMarkdown = readFileSync(join(root, 'dist/skills/surowan-mcp-minimal/SKILL.md'), 'utf8');
+const minimalMarkdown = readFileSync(
+  join(root, 'dist/src/ingress/admin/mcp/guides/surowan-mcp-minimal/SKILL.md'),
+  'utf8',
+);
 assert.match(minimalMarkdown, /surowan_run_read/);
 assert.deepEqual(minimal.content, [{ type: 'text', text: minimalMarkdown }]);
 assert.deepEqual(version.currentVersion(), expectedVersion);

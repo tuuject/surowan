@@ -1,10 +1,4 @@
-import {
-  ADMIN_SURFACE_SPECS,
-  type EndpointSpec,
-  PANEL_SPECS,
-  specAccess,
-  specIsMcpExposed,
-} from '@surowan/admin-surface';
+import { ADMIN_SURFACE_SPECS, type EndpointSpec, specAccess, specIsMcpExposed } from '@surowan/admin-surface';
 
 import { bodyKind, httpBodyKind, PROGRAMMATIC_ONLY_COMMANDS } from '../../../src/ingress/admin/catalog/rules.ts';
 import { DOCS_TOOLS } from '../../../src/ingress/admin/mcp/docs/tools.ts';
@@ -14,7 +8,6 @@ import type { DocsLocale } from '../locales.ts';
 import {
   asCatalogGroupId,
   type CatalogGroupId,
-  CLI_CATALOG_PAGE,
   catalogAssignment,
   HTTP_CATALOG_PATHS,
   HTTP_PAGES,
@@ -326,41 +319,6 @@ function renderMcpPage(lang: DocsLocale): string {
   ].join('\n')}\n`;
 }
 
-function renderCliPage(lang: DocsLocale): string {
-  const text = CATALOG_TEXT[lang];
-  const page = text.cli;
-  const columns = [
-    text.column.command,
-    text.column.method,
-    text.column.path,
-    text.column.revision,
-    text.column.confirm,
-    text.column.summary,
-  ];
-  const rows = PANEL_SPECS.map((spec) =>
-    [
-      code(spec.command),
-      spec.method,
-      code(`/api/${spec.path}`),
-      spec.revision === undefined ? text.none : code(spec.revision),
-      spec.confirm === undefined ? text.none : code(spec.confirm),
-      plain(spec.summary),
-    ]
-      .map(cell)
-      .join(' | '),
-  );
-  return `${[
-    ...frontmatter(page.title, page.description),
-    `# ${page.title}`,
-    '',
-    ...page.intro.flatMap((line) => [line, '']),
-    `| ${columns.join(' | ')} |`,
-    `| ${columns.map(() => '---').join(' | ')} |`,
-    ...rows.map((row) => `| ${row} |`),
-    '',
-  ].join('\n')}\n`;
-}
-
 /** Every interface catalog page for one locale, keyed by its path below `content/<lang>/docs`. */
 export function renderInterfaceCatalogPages(lang: DocsLocale): ReadonlyMap<string, string> {
   // Resolve the assignment once so an unassigned route fails before rendering.
@@ -370,7 +328,6 @@ export function renderInterfaceCatalogPages(lang: DocsLocale): ReadonlyMap<strin
     pages.set(HTTP_CATALOG_PATHS[definition.id], renderHttpPage(lang, definition));
   }
   pages.set(MCP_CATALOG_PAGE, renderMcpPage(lang));
-  pages.set(CLI_CATALOG_PAGE, renderCliPage(lang));
   return pages;
 }
 
@@ -385,8 +342,4 @@ export const CATALOG_HAND_WRITTEN: Readonly<Record<string, string>> = Object.fro
 
 /** Every catalog path, for the `.gitignore` and the page-set registry. */
 
-export const INTERFACE_CATALOG_PAGES: readonly string[] = [
-  ...Object.values(HTTP_CATALOG_PATHS),
-  MCP_CATALOG_PAGE,
-  CLI_CATALOG_PAGE,
-];
+export const INTERFACE_CATALOG_PAGES: readonly string[] = [...Object.values(HTTP_CATALOG_PATHS), MCP_CATALOG_PAGE];

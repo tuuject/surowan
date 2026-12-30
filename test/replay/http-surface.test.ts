@@ -1,11 +1,12 @@
 import { afterEach, expect, test } from 'vitest';
 import {
+  adminGet,
+  adminPost,
   asObject,
   cleanupFixtures,
   expectSessionActivityOnly,
   fixture,
   productionTables,
-  runCli,
   setupAdminSession,
 } from './http-fixtures.ts';
 
@@ -19,14 +20,10 @@ afterEach(cleanupFixtures);
 test('keyword and precise public-message time search work through key and session HTTP without model work', async () => {
   const f = await fixture();
   const admin = await setupAdminSession(f.store, f.baseUrl);
-  const env = { SUROWAN_ENDPOINT: f.baseUrl, SUROWAN_API_KEY: admin.key };
   const before = productionTables(f.rows());
-  const incoming = await runCli(
-    ['invocation', 'list', '--search', 'plain text', '--at', '2026-09-10 07:59', '--json'],
-    env,
-  );
-  expect(incoming.code, incoming.stderr).toBe(0);
-  expect(JSON.parse(incoming.stdout)).toMatchObject({
+  const incoming = await adminGet(f.baseUrl, admin.key, '/api/invocations?search=plain%20text&at=2026-09-10%2007%3A59');
+  expect(incoming.status, incoming.text).toBe(200);
+  expect(incoming.body).toMatchObject({
     items: [
       expect.objectContaining({
         id: '4001',
@@ -34,12 +31,13 @@ test('keyword and precise public-message time search work through key and sessio
       }),
     ],
   });
-  const bot = await runCli(
-    ['invocation', 'list', '--search', 'seeded invocation', '--at', '2026-09-10T08:00:03Z', '--json'],
-    env,
+  const bot = await adminGet(
+    f.baseUrl,
+    admin.key,
+    '/api/invocations?search=seeded%20invocation&at=2026-09-10T08%3A00%3A03Z',
   );
-  expect(bot.code, bot.stderr).toBe(0);
-  expect(JSON.parse(bot.stdout)).toMatchObject({
+  expect(bot.status, bot.text).toBe(200);
+  expect(bot.body).toMatchObject({
     items: [
       expect.objectContaining({
         id: '4001',
@@ -49,9 +47,9 @@ test('keyword and precise public-message time search work through key and sessio
       }),
     ],
   });
-  const noMatch = await runCli(['invocation', 'list', '--search', 'private reasoning', '--json'], env);
-  expect(noMatch.code).toBe(0);
-  expect(JSON.parse(noMatch.stdout)).toMatchObject({ items: [], total: 0, offset: 0, new_count: 0 });
+  const noMatch = await adminGet(f.baseUrl, admin.key, '/api/invocations?search=private%20reasoning');
+  expect(noMatch.status).toBe(200);
+  expect(noMatch.body).toMatchObject({ items: [], total: 0, offset: 0, new_count: 0 });
   const key = await fetch(`${f.baseUrl}/api/invocations?search=plain&at=2026-09-10T07%3A59Z`, {
     headers: { authorization: `Bearer ${admin.key}` },
   });
@@ -68,17 +66,15 @@ test('keyword and precise public-message time search work through key and sessio
   expectSessionActivityOnly(before, productionTables(f.rows()));
 }, 120_000);
 
-test('missing opening scene fails the CLI and a revoked key fails unauthenticated', async () => {
+test('a missing opening scene fails the replay and a revoked key fails unauthenticated', async () => {
   const f = await fixture();
   const admin = await setupAdminSession(f.store, f.baseUrl);
   f.clearScene();
-  const env = { SUROWAN_ENDPOINT: f.baseUrl, SUROWAN_API_KEY: admin.key };
 
-  // The CLI preflights first and reports the engine's stable reason verbatim.
-  const cleared = await runCli(['invocation', 'replay', '4001', '--json'], env);
-  expect(cleared.code).toBe(1);
-  expect(cleared.stdout).toBe('');
-  expect(JSON.parse(cleared.stderr)).toEqual({
+  // A scene that was cleared reports the engine's stable reason verbatim.
+  const cleared = await adminPost(f.baseUrl, admin.key, '/api/invocations/4001/replay', {});
+  expect(cleared.status).toBe(409);
+  expect(cleared.body).toEqual({
     error: 'replay_scene_unavailable',
     message: expect.any(String),
   });
@@ -96,16 +92,15 @@ test('missing opening scene fails the CLI and a revoked key fails unauthenticate
   expect(f.faux.state.callCount).toBe(0);
 
   // Revocation over the session-authenticated panel surface disables the same
-  // key for the CLI immediately.
+  // key immediately.
   const revoked = await fetch(`${f.baseUrl}/api/api-keys/${admin.keyId}`, {
     method: 'DELETE',
     headers: { cookie: admin.cookie },
   });
   expect(revoked.status).toBe(200);
-  const refused = await runCli(['invocation', 'list', '--json'], env);
-  expect(refused.code).toBe(1);
-  expect(refused.stdout).toBe('');
-  expect(JSON.parse(refused.stderr)).toMatchObject({ error: 'unauthenticated' });
+  const refused = await adminGet(f.baseUrl, admin.key, '/api/invocations');
+  expect(refused.status).toBe(401);
+  expect(refused.body).toMatchObject({ error: 'unauthenticated' });
   expect(f.faux.state.callCount).toBe(0);
 }, 120_000);
 

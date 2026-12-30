@@ -3,11 +3,18 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 
-/** Each endpoint publishes one guide, with a distinct name and resource namespace. */
+/**
+ * Each endpoint publishes one guide, with a distinct name and resource namespace.
+ *
+ * The guides are server assets, not installable skills: they live beside this
+ * module so the source tree, the compiled npm package
+ * (`dist/src/ingress/admin/mcp/guides/…`) and the Docker image all resolve them
+ * the same way, and the package's asset copy follows the same relative path.
+ */
 export const MCP_SKILL_NAME = 'surowan-mcp';
 export const MINIMAL_SKILL_NAME = 'surowan-mcp-minimal';
-export const SKILL_ROOT = join(import.meta.dirname, '../../../../skills', MCP_SKILL_NAME);
-export const MINIMAL_SKILL_ROOT = join(import.meta.dirname, '../../../../skills', MINIMAL_SKILL_NAME);
+export const SKILL_ROOT = join(import.meta.dirname, 'guides', MCP_SKILL_NAME);
+export const MINIMAL_SKILL_ROOT = join(import.meta.dirname, 'guides', MINIMAL_SKILL_NAME);
 const MAX_SKILL_FILES = 512;
 const MAX_SKILL_BYTES = 16 * 1024 * 1024;
 

@@ -10,16 +10,12 @@ import type { EndpointSpec } from '../types.ts';
  * as `surowan_help` and `surowan_docs_*`, so adding tools here would duplicate
  * them. The rows still belong to the surface, because a programmatic credential
  * must pass `findSurfaceSpec` to reach the routes at all.
- *
- * `cli: false` means the retired Node CLI has no dedicated command for them; the
- * replacement client calls them through its generic `exec <method> <path>`.
  */
 export const CATALOG_SPECS: readonly EndpointSpec[] = [
   {
     command: 'catalog browse',
     method: 'GET',
     path: 'catalog',
-    cli: false,
     mcp: false,
     summary: 'List the API catalog groups, each with its route count, without listing every route',
   },
@@ -27,7 +23,6 @@ export const CATALOG_SPECS: readonly EndpointSpec[] = [
     command: 'catalog group',
     method: 'GET',
     path: 'catalog/groups',
-    cli: false,
     mcp: false,
     params: ['group'],
     paramDocs: {
@@ -40,7 +35,6 @@ export const CATALOG_SPECS: readonly EndpointSpec[] = [
     command: 'catalog search',
     method: 'GET',
     path: 'catalog/search',
-    cli: false,
     mcp: false,
     params: ['query', 'offset', 'limit'],
     paramDocs: {
@@ -54,7 +48,6 @@ export const CATALOG_SPECS: readonly EndpointSpec[] = [
     command: 'catalog show',
     method: 'GET',
     path: 'catalog/command',
-    cli: false,
     mcp: false,
     params: ['method', 'path'],
     paramDocs: {
@@ -68,7 +61,6 @@ export const CATALOG_SPECS: readonly EndpointSpec[] = [
     command: 'docs index',
     method: 'GET',
     path: 'docs',
-    cli: false,
     mcp: false,
     params: ['parent'],
     paramDocs: {
@@ -81,7 +73,6 @@ export const CATALOG_SPECS: readonly EndpointSpec[] = [
     command: 'docs search',
     method: 'GET',
     path: 'docs/search',
-    cli: false,
     mcp: false,
     params: ['query', 'locale', 'limit'],
     paramDocs: {
@@ -96,7 +87,6 @@ export const CATALOG_SPECS: readonly EndpointSpec[] = [
     command: 'docs read',
     method: 'GET',
     path: 'docs/read',
-    cli: false,
     mcp: false,
     params: ['id', 'section', 'offset', 'limit', 'full'],
     paramDocs: {
