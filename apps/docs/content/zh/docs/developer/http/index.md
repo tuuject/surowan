@@ -67,7 +67,7 @@ Authorization: Bearer pwk_<32 字节随机数的 base64url>
 
 ### 配对客户端签名
 
-用 `surowan-utils auth pair` 配对过的客户端，用 Ed25519 为每个请求签名：
+用 `surowan-client auth pair` 配对过的客户端，用 Ed25519 为每个请求签名：
 
 ```
 Authorization: Surowan-Signature v=1,client=<客户端 ID>,ts=<Unix 秒>,nonce=<16–64 位 base64url>,sig=<86 位 base64url>

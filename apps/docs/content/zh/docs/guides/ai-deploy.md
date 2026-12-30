@@ -77,5 +77,5 @@ ssh -N -L 8787:127.0.0.1:8787 root@<你的 VPS IP>
 ## 下一步
 
 - 已经登录并接好模型：继续写[你的第一个人设](first-persona.md)，或直接按[你的第一只 Bot](first-bot.md)接上 Telegram。
-- 想继续让本机 Agent 帮你查运行审计、调参数、改提示词：去[与 Agent 配合使用](agent-assisted.md)，一句话让它装好 `surowan-utils` CLI 和配套 Skill，用受控的客户端配对或 API 密钥协作，不再需要动用 `root` SSH。
+- 想继续让本机 Agent 帮你查运行审计、调参数、改提示词：去[与 Agent 配合使用](agent-assisted.md)，一句话让它装好 `surowan-client` CLI 和配套 Skill，用受控的客户端配对或 API 密钥协作，不再需要动用 `root` SSH。
 - 想查看完整手工步骤和 Nginx / Caddy / Apache httpd 反代配置：见[安装与首次登录](installation.md)。

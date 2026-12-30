@@ -133,7 +133,7 @@ The request carries exactly one question, and the messages travel in `state`: `p
 
 1. Fill in `api_key` in the global `telegram.decision_gate`, turn `enabled` on and leave `mode` at `shadow`.
 2. Run it for about a week so it accumulates decisions on real messages. `shadow` never makes the bot speak less.
-3. Export the rows with `surowan-utils decision-gate decisions --chat <chat ID> --limit 50` and compare them with what the bot actually said in the same period: how many "do not hand over" verdicts should have been replies?
+3. Export the rows with `surowan-client exec get /api/decision-gate/decisions --query chat=<chat ID> --query limit=50 --json` and compare them with what the bot actually said in the same period: how many "do not hand over" verdicts should have been replies?
 4. Only then switch `mode` to `enforce`, ideally on one chat first.
 
 ```jsonc
@@ -264,7 +264,7 @@ Resume really spends money and really may send, so for API-key callers it is `wr
 After each change, compare the same kind of evidence instead of checking that saving succeeded:
 
 - **Tool sessions**: invocation count, send count, tokens and cost for comparable batches. Filtering by chat and model makes a single changed knob visible.
-- **Entry gate rows**: `surowan-utils decision-gate decisions` gives `outcome`, `probability`, `threshold` and error codes, which tells "withheld" apart from "never asked".
+- **Entry gate rows**: `GET /api/decision-gate/decisions` gives `outcome`, `probability`, `threshold` and error codes, which tells "withheld" apart from "never asked".
 - **Overview daily usage**: token and invocation trends over 7 or 30 days. After lowering the budget, confirm the bot did not go quiet for hours because it slept.
 - **Review comments**: writing down what was wrong is more reliable than remembering it, and an agent receives exactly the same facts.
 

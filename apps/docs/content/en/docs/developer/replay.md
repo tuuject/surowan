@@ -10,9 +10,11 @@ A replay takes the **historical public input** of one finished invocation and ru
 The entry points are the CLI, the HTTP API and MCP, all with an API credential. A panel session cannot replay, and there is no replay page in the panel:
 
 ```bash
-surowan-utils invocation preflight 12345 --json     # free
-surowan-utils invocation replay 12345 --json        # billed
+surowan-client exec get /api/invocations/12345/replay-preflight --json   # free
+surowan-client exec post /api/invocations/12345/replay --body '{}' --yes --json   # billed
 ```
+
+A replay answers `missing_body` without one: the route requires a JSON object, and `{}` is the plain replay.
 
 The routes are `GET /api/invocations/:id/replay-preflight` and `POST /api/invocations/:id/replay` (see [Audit, resume and export API](http/audit.md)); the MCP tools are `surowan_invocation_replay_preflight` and `surowan_invocation_replay`.
 
@@ -66,9 +68,9 @@ The runtime block carries `current_time` only (the opening freeze time by defaul
 Only the global and group layers may be replaced. The fixed protocol and the composed system prompt cannot:
 
 ```bash
-surowan-utils invocation replay 12345 --global-prompt prompt.txt --json
-surowan-utils invocation replay 12345 --group-prompt group.txt --json
-printf '%s' 'a temporary global prompt' | surowan-utils invocation replay 12345 --global-prompt - --json
+surowan-client exec post /api/invocations/12345/replay --set global_prompt="$(cat prompt.txt)" --yes --json
+surowan-client exec post /api/invocations/12345/replay --set group_prompt="$(cat group.txt)" --yes --json
+surowan-client exec post /api/invocations/12345/replay --set group_prompt= --yes --json
 ```
 
 - Each layer is capped at 65,536 characters. Global may not be empty after trimming; group may be empty, which clears it explicitly.
@@ -79,8 +81,10 @@ printf '%s' 'a temporary global prompt' | surowan-utils invocation replay 12345 
 ## Model and thinking overrides
 
 ```bash
-surowan-utils invocation preflight 12345 --provider openrouter --model deepseek/deepseek-v4-flash-0731 --thinking-level high --json
-surowan-utils invocation replay 12345 --provider openrouter --model deepseek/deepseek-v4-flash-0731 --thinking-level high --json
+surowan-client exec get /api/invocations/12345/replay-preflight \
+  --query provider=openrouter --query model=deepseek/deepseek-v4-flash-0731 --query thinking_level=high --json
+surowan-client exec post /api/invocations/12345/replay \
+  --set provider=openrouter --set model=deepseek/deepseek-v4-flash-0731 --set thinking_level=high --yes --json
 ```
 
 - `--provider` and `--model` must be supplied together; `--thinking-level` takes `off`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max` and may be used alone (changing only the level, keeping the chat's model).
@@ -88,7 +92,7 @@ surowan-utils invocation replay 12345 --provider openrouter --model deepseek/dee
 - Preflight and replay must use the same selection, otherwise the scene you inspected is not the one that runs.
 - An override changes no configuration, context, audit or budget, but it does change prompt variables, image capability, the context budget, tool schemas, the provider connection and the real cost. The returned `model` and `fidelity.model_selection` (`current_chat_config` or `temporary_override`) tell you which one ran.
 
-`surowan-utils models list` only lists configured models that accept text input; it probes nothing and listing a model is not an authorisation to use it.
+`GET /api/models` (`surowan-client exec get /api/models --json`) only lists configured models that accept text input; it probes nothing and listing a model is not an authorisation to use it.
 
 ## Sliced replay
 
@@ -104,7 +108,7 @@ With `--before-send <telegram_sends internal id>`, replay no longer rebuilds the
 If you do not know the id, search for it first:
 
 ```bash
-surowan-utils invocation list --search 'keyword' --at '2026-09-10 07:59' --json
+surowan-client exec get /api/invocations --query search=keyword --query 'at=2026-09-10 07:59' --json
 ```
 
 Bot entries in the result carry `telegram_send_id`, which is the candidate to use. The same invocation's sends to other conversations also appear in search results, but those cannot be its slice target.
@@ -140,6 +144,47 @@ A few more consequences:
 `version`, `replay_id`, `source_invocation_id`, `scene`, `conversation_id`, `chat_id`, `thread_id`, `model`, `overrides`, `started_at`, `finished_at`, `latency_ms`, `completion_reason`, `responded`, `send_count`, `outputs`, `tool_calls`, `usage` (including the `model_calls` turn count), `trace`, `error` and `fidelity`.
 
 Text is redacted against the API key, and the shape stays structured JSON so a coding agent can diff "same scene, different prompt or model".
+
+## Authorisation boundary
+
+A replay is a **paid** operation and the catalog row carries `confirm: paid`: without `--yes` `surowan-client` refuses before sending. `--yes` is the mechanical gate, not the authorisation.
+
+- Tell the operator first: the target invocation id, how many times you intend to run it, whether you want to override a prompt layer or temporarily switch models, and that it really calls a model under the current configuration and is billed. Add `--yes` only after those specific items are agreed.
+- "See why it did not reply" is not a replay authorisation. Triaging silence is read-only work (see the evidence chain in [Audit, resume and export API](http/audit.md)); do not escalate it into a replay on your own.
+- Do not batch replays, do not retry them automatically, and do not stretch one authorisation into a series of attempts. A temporary model override names a model explicitly; **never** walk `GET /api/models` to find one that works.
+- The preflight and "the prompt this scene would use" are free and need no replay authorisation.
+
+## Comparing two runs
+
+Decide what you are judging before comparing prompts or models, and hold the authorisation for both sides.
+
+- The baseline is "the current configuration re-run on the same public scene", not a restored old prompt and not what happened at the time. A historical result is an observation, not a controlled experiment.
+- Compare separately: the source run's `telegram_sends[]` against the replay's `outputs[]`, each side's `tool_calls[].is_error`, `completion_reason` and `usage`.
+- The active configuration can change between two requests. Check the returned `model`, `overrides` and `fidelity.model_selection` and say whether both sides actually used the same prompts and model.
+- Change one variable at a time (only a prompt layer, or only the model), or the difference tells you nothing.
+
+## When it fails
+
+Keep the exit code, stdout and stderr apart, and do not discard a result because the exit code is non-zero.
+
+| Error code | What to do next |
+| --- | --- |
+| `unauthenticated` / `forbidden` | Have the operator check the credential, its revocation state and its mode; change the key's mode in the panel or pair again. Do not route around authentication |
+| `missing_credential` / `missing_endpoint` | No endpoint and credential resolve; have the operator supply them, or log in again. Do not mix sources yourself |
+| `invalid_credentials` | The credential file is damaged, a symlink, or over-permissive; hand it back to the operator |
+| `confirmation_required` | The paid command is missing `--yes` (exit code 2) and nothing was sent. Get the authorisation, then confirm explicitly; do not add the flag yourself, and do not work around it by replaying the whole scene |
+| `replay_source_unfinished` / `replay_busy` | The source run has not finished, or a replay is already running. Report and stop; do not poll or retry a billed request |
+| `replay_scene_unavailable` / `replay_scene_invalid` | The frozen opening messages are missing or the scene is damaged. Report the evidence; do not invent a snapshot, and do not substitute private context or development payloads. Turning on payload recording does not fix this |
+| `replay_slice_empty` / `replay_slice_target_invalid` | The slice window holds no new public message, or the target is not a successful send of this invocation. Check `matched_messages` and `telegram_sends`; do not fabricate input |
+| `invalid_query` / `invalid_body` / `invalid_before_send_id` | Malformed arguments (an unpaired model pair, a thinking level outside the enum, a repeated or unknown parameter, a slice boundary that is not a positive 64-bit decimal). Fix the arguments; do not skip the preflight |
+| `unknown_provider` / `unknown_model` / `not_text_capable` / `replay_thinking_level_unsupported` | No such text model in the current configuration, or it does not support the level. Check `provider` / `model` / `thinking_levels` with `GET /api/models` and have the operator approve a new choice; never fall back or try them one by one |
+| `replay_prompt_parts_unavailable` | This scene cannot take prompt overrides. Check the server version and the preflight result; do not read it as an old snapshot |
+| `replay_prompt_empty` / `replay_prompt_invalid` / `replay_prompt_too_large` | The server refused the template. Fix it and re-check the authorisation |
+| `replay_chat_unconfigured` / `replay_topic_unconfigured` / `replay_model_unavailable` / `replay_unavailable` | The current allowlist, model or wiring changed. Have the operator check it; do not change configuration yourself |
+| `timeout` / `network_error` / `redirect_not_allowed` | Check the address and the service; do not downgrade HTTPS and do not replay automatically. The result and the charge may be uncertain |
+| `body_too_large` | Over the server's 1 MiB JSON body limit. Shorten the content and re-check the authorisation |
+
+End by stating the target id, how many runs actually happened, the model actually used (including a temporary override and `fidelity.model_selection`), where the prompts came from and what was overridden, the key evidence, the fidelity limits and what is still unverified.
 
 ## Practical advice
 

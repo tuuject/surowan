@@ -117,13 +117,11 @@ async function start(): Promise<ClientHarness> {
   // read answers the same text the repository ships.
   const manualRoot = await makeScratchDirectory('surowan-client-manual-');
   for (const locale of ['zh', 'en']) {
-    await cp(
-      resolve(REPO_ROOT, 'apps/docs/content', locale, 'docs/developer/http'),
-      join(manualRoot, locale, 'developer/http'),
-      { recursive: true },
-    );
+    await cp(resolve(REPO_ROOT, 'apps/docs/content', locale, 'docs'), join(manualRoot, locale), {
+      recursive: true,
+    });
   }
-  const started = await pairingFixture({ withConfigReloader: true, manualRoot });
+  const started = await pairingFixture({ withConfigReloader: true, withReplay: true, manualRoot });
   // `makeScratchDirectory` registers the directories; the listener is closed here
   // so a suite that finishes does not leave a socket behind.
   afterAll(async () => {

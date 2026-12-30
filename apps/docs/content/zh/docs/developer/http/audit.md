@@ -81,6 +81,33 @@ description: 读取运行、用量、费用与警告数据，下载媒体，真�
 
 `GET /api/invocations/:id/prompts` 显示今天重放会用到的模板文本，特意不是当时那次运行用的文本。`GET /api/invocations/:id/replay-preflight` 回答能否重放，最多接受一个 `before_send_id`、一个 `provider`、一个 `model` 与一个 `thinking_level`，且不调用模型。
 
+## 排查一次没回复的运行
+
+「它没回话」在审计里有两种完全不同的成因：**模型读完之后选择沉默**（正常结果），或者**它尝试发送但失败了**。按下面的顺序读字段，不要把前者写成后者。
+
+| 证据 | 看什么 |
+| --- | --- |
+| 运行状态 | `id`、`chat`、时间戳、`state`、`completion_reason`、`error_code`；预算计数 `turns_used` / `tool_calls_used` / `sends_used` 只作辅助 |
+| 模型调用 | `model_calls[]` 的 `id` / `role` / `provider` / `model` / `attempt` / `state` / `error_code` / `error_detail`；失败或重试发生在哪一层要看清，不要和视觉调用混在一起 |
+| 可用工具与输入 | `model_calls[].tools`、`tool_registry`、`context_messages[]`；按需解析 `request_json` / `response_json` / `snapshot_json`，为空或 `null` 就标记「无法核对」，不要据此推断模型看到了什么 |
+| 工具执行 | `tool_calls[]` 的 `id` / `tool_call_id` / `tool_name` / `state` / `error_code`；需要时再看 `arguments_json` / `result_text`。**只看到一次调用不等于它成功** |
+| Telegram 发送 | `telegram_sends[]` 的 `tool_call_id` / `state` / `telegram_message_id` / `error_code`，与同一条工具调用关联起来看。虚拟群聊的发送也在这里，`telegram_message_id` 为空，改看 `room_seq`。`agent_messages[]` **不是**发送记录：普通的助手文本不会直接发布 |
+| 发送提醒与阻拦 | `agent_messages[].role = harness_nudge` 及其后的调用与发送状态，可以支撑「提醒之后仍然没有成功发送」，但不要猜测模型意图。`tool_calls[].error_code = send_barrier` 表示生产发送被新消息闸门拦下，**不是** Telegram 故障 |
+| 用量 | `total_tokens` / `total_cost` 与逐次 `model_calls[]`；缺失的成本是「未知」而不是零，也不要把已含缓存计数的 token 总量重复相加 |
+
+按「目标 → 观察到的事实 → 推断及置信度 → 缺失证据 → 最小下一步」报告。只有「没有成功发送」的证据时，不要把它写成「模型主动沉默」。
+
+排查过程中可以用的只读检查（都不调用模型、不写生产状态，也不需要重放授权）：
+
+```bash
+surowan-client exec get /api/config/view --json                 # 运行中配置的脱敏投影；--query source=file 对比磁盘
+surowan-client exec get /api/prompts/global --query source=file --json
+surowan-client exec get /api/invocations/12345/prompts --json   # 该场景当前会用的两层模板
+surowan-client exec get /api/invocations/12345/replay-preflight --json
+```
+
+`GET /api/invocations/:id/media` 只下载该次运行冻结快照显式授权的媒体，是「它当时看得见什么」的证据，不是「模型实际发了什么」的证明；每个文件不超过 20 MiB、单次合计不超过 100 MiB、最多 32 项。
+
 ## 媒体与导出
 
 Telegram 的字节留在服务器上，调用方只能点出快照授权的那些媒体。

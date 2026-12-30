@@ -48,7 +48,7 @@ content/
 旧版生成器把字段参考写在 `content/docs/reference/fields*.md`；从旧 commit 升级的 checkout 会留下这些未跟踪文件，prepare 会先删除它们（以及删空后的旧目录），避免这次的 `git status` 一直被标成 dirty。生成页由 `scripts/docs/generated-pages.ts` 的注册表声明：每个条目给一个「路径谓词」和 `render(lang)`，返回该语言的全部页面。新增一组生成页只加一个条目，prepare、Bot 手册与 `docs:verify` 自动覆盖。当前两组：
 
 - `config-fields`：`configuration/fields.md` 索引与 `fields-<段名>.md` 分页（上文）。
-- `interface-catalog`：`developer/http/endpoints-<分组>.md`（按 Admin API 路由分组、含仅面板 Session 的路由）、`developer/mcp-tools.md` 与 `developer/cli-commands.md`。三者与面板、`surowan-utils`、MCP 共用 `packages/admin-surface` 的同一张接口表，`test/docs/interface-catalog.test.ts` 逐条核对路由、权限与两种语言的一致性。界面文案在 `scripts/docs/interface-catalog/text-*.ts`，新增一组只加 `TEXT` 条目。这些文件被 Git 忽略，不手改、不另存第二份 Schema。生成页关闭编辑链接与 Git 更新时间：2.0.22 的默认组件不识别这些 frontmatter 开关，主题以两个小包装落实，`docs:verify` 验证生成页隐藏且手写页仍有编辑链接。
+- `interface-catalog`：`developer/http/endpoints-<分组>.md`（按 Admin API 路由分组、含仅面板 Session 的路由）、`developer/mcp-tools.md`。两者与面板、`surowan-client`、MCP 共用 `packages/admin-surface` 的同一张接口表，`test/docs/interface-catalog.test.ts` 逐条核对路由、权限与两种语言的一致性。界面文案在 `scripts/docs/interface-catalog/text-*.ts`，新增一组只加 `TEXT` 条目。这些文件被 Git 忽略，不手改、不另存第二份 Schema。生成页关闭编辑链接与 Git 更新时间：2.0.22 的默认组件不识别这些 frontmatter 开关，主题以两个小包装落实，`docs:verify` 验证生成页隐藏且手写页仍有编辑链接。
 
 Schema 字段表只描述类型与显式约束，不推导运行时默认值。字段、权限、热更新、迁移、用户可见行为改变时，同一变更更新相关手写指南和测试。
 

@@ -29,7 +29,6 @@ export { asCatalogGroupId, specForCommand };
 export const HTTP_CATALOG_PATHS = CATALOG_PAGE_PATHS;
 
 export const MCP_CATALOG_PAGE = 'developer/mcp-tools.md';
-export const CLI_CATALOG_PAGE = 'developer/cli-commands.md';
 
 /** Every page must stay inside the document tools' single-read limit. */
 export const CATALOG_PAGE_MAX_BYTES = 32 * 1024;

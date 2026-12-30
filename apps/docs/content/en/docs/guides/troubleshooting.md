@@ -89,7 +89,7 @@ If `surowan pairing` or `surowan clients` reports a missing database or an unapp
 Checking first beats guessing:
 
 ```bash
-surowan-utils doctor --json
+surowan-client doctor --json
 ```
 
 `status: ok` means the connection and authentication both work, and `credential`, `mode` and `permissions` tell you which identity is in use and what it may do.
@@ -121,7 +121,7 @@ The other decision error codes all admit the batch: `timeout`, `network_error`, 
 Decision rows are read through the client CLI or HTTP; there is no list page in the panel:
 
 ```bash
-surowan-utils decision-gate decisions --chat <chat ID> --limit 50
+surowan-client exec get /api/decision-gate/decisions --query chat=<chat ID> --query limit=50 --json
 ```
 
 ## Outbound MCP: degraded and missing descriptions

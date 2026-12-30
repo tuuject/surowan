@@ -81,6 +81,33 @@ When it is not available, `reason` is the error code a resume would answer with 
 
 `GET /api/invocations/:id/prompts` shows the template text a replay would use today — deliberately not the text the recorded run used. `GET /api/invocations/:id/replay-preflight` answers whether a replay is possible, and accepts at most one each of `before_send_id`, `provider`, `model` and `thinking_level`; it calls no model.
 
+## Triaging a run that did not reply
+
+"Silence" has two very different causes in the audit: the **model read the batch and chose not to send** (a normal outcome), or **it tried to send and failed**. Read the fields in this order and do not write the second when the first is what happened.
+
+| Evidence | What to look at |
+| --- | --- |
+| Run state | `id`, `chat`, timestamps, `state`, `completion_reason`, `error_code`; the budget counters `turns_used` / `tool_calls_used` / `sends_used` are supporting only |
+| Model calls | `model_calls[]`: `id` / `role` / `provider` / `model` / `attempt` / `state` / `error_code` / `error_detail`. Say which layer failed or retried, and keep vision calls out of it |
+| Tools and input | `model_calls[].tools`, `tool_registry`, `context_messages[]`; parse `request_json` / `response_json` / `snapshot_json` when you need them, and mark "cannot be checked" when they are empty or `null`. Do not invent what the model saw |
+| Tool execution | `tool_calls[]`: `id` / `tool_call_id` / `tool_name` / `state` / `error_code`, then `arguments_json` / `result_text` when needed. **A call you can see is not a call that succeeded** |
+| Telegram sends | `telegram_sends[]`: `tool_call_id` / `state` / `telegram_message_id` / `error_code`, matched to the same tool call. A virtual room's send is here too, with an empty `telegram_message_id` and a `room_seq` instead. `agent_messages[]` is **not** a send record: ordinary assistant text is never published |
+| Nudge and barrier | `agent_messages[].role = harness_nudge` and the calls and sends that follow support "still not sent after a nudge", but do not guess the model's intent. `tool_calls[].error_code = send_barrier` means the production send was stopped by the new-message gate, **not** a Telegram fault |
+| Usage | `total_tokens` / `total_cost` and each `model_calls[]` entry. A missing cost is "unknown", not zero, and do not add a token total that already includes cache counts twice |
+
+Report as **target → what was observed → inference and confidence → missing evidence → smallest next step**. With only "it did not send" as evidence, do not write "the model chose to stay silent".
+
+Read-only checks that support the triage (no model call, no production write, no replay authorisation needed):
+
+```bash
+surowan-client exec get /api/config/view --json                 # the redacted projection; --query source=file compares the file
+surowan-client exec get /api/prompts/global --query source=file --json
+surowan-client exec get /api/invocations/12345/prompts --json   # the two template layers this scene would use
+surowan-client exec get /api/invocations/12345/replay-preflight --json
+```
+
+`GET /api/invocations/:id/media` downloads only the media the run's frozen snapshot authorizes: evidence of what it could see, not proof of what it sent. Each file is at most 20 MiB, one run totals at most 100 MiB, and a list is at most 32 items.
+
 ## Media and exports
 
 The Telegram bytes stay on the server; a caller can only name media the snapshot authorises.

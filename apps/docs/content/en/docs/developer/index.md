@@ -15,10 +15,10 @@ Everything here describes the source commit the site is built from. The footer n
 | --- | --- | --- | --- |
 | HTTP API | `<panel origin>/api/…` | panel session cookie, `Authorization: Bearer pwk_…`, or a `Surowan-Signature` request | Scripts, dashboards, CI jobs, anything that speaks HTTP and wants the exact request and response |
 | [Reverse MCP server](mcp-server.md) | `/mcp` or `/mcp/minimal` on the panel origin | Bearer API key or MCP OAuth | One tool per action, or five tools for clients without tool search |
-| Client CLI (`surowan-utils`) | your workstation | the same two programmatic credentials, stored locally | A coding agent or an operator who wants read/write without hand-writing JSON |
+| Client CLI (`surowan-client`) | your workstation | the same two programmatic credentials, stored locally | A coding agent or an operator who wants read/write without hand-writing JSON |
 | Server CLI (`surowan`) | the server shell | filesystem access | Installing, first sign-in, pairing, backup, diagnosis |
 
-The HTTP API is the widest surface: every panel action is a route under `/api`, and the other programmatic interfaces are thin layers over it. The standard MCP endpoint generates one tool per exposed route and the client CLI generates one command per route, both from the same table — see the [MCP tool catalog](mcp-tools.md) and the [client CLI command catalog](cli-commands.md).
+The HTTP API is the widest surface: every panel action is a route under `/api`, and the other programmatic interfaces are thin layers over it. The standard MCP endpoint generates one tool per exposed route, while the client CLI has only the generic `exec <METHOD> <PATH>`: the routes it can call, their usage and their display form are all supplied by the server at runtime through the interface catalog. Both come from the same table — see the [MCP tool catalog](mcp-tools.md) and the [interface catalog and display conventions](http/interface.md).
 
 Two things are deliberately not programmatic:
 
@@ -35,7 +35,7 @@ Both are checked against the same route table and the same [permission modes](ht
 | Secret on disk | the key itself, wherever you store it | an Ed25519 private key that never leaves the machine (`client-key.pem`, `0600`) |
 | Replay protection | none beyond TLS — the key *is* the bearer token | per-request nonce plus a ±300-second clock window |
 | Lifetime | until revoked or rotated in the panel | until the server revokes the client |
-| Created by | Admin Panel → API keys | `surowan pairing create` + `surowan-utils auth pair` |
+| Created by | Admin Panel → API keys | `surowan pairing create` + `surowan-client auth pair` |
 
 Choose an API key when a long-lived secret in a config file or secret store is acceptable — a monitoring script, a CI job, an internal tool. Choose a paired client when the caller is an agent on someone's machine that should not hold a credential the whole account shares: the pairing code is short-lived and single-use, and the private key cannot be exported from the client.
 

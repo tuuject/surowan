@@ -13,6 +13,5 @@
   { "type": "file", "name": "telegram-commands", "label": "Telegram 命令" },
   { "type": "file", "name": "discord-commands", "label": "Discord 命令" },
   { "type": "file", "name": "extensions", "label": "扩展与宿主" },
-  { "type": "file", "name": "mcp-tools", "label": "MCP 工具目录" },
-  { "type": "file", "name": "cli-commands", "label": "CLI 命令目录" }
+  { "type": "file", "name": "mcp-tools", "label": "MCP 工具目录" }
 ]

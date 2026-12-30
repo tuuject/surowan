@@ -77,7 +77,7 @@ description: 区分 Bot 自己的一次性提醒与管理员创建的定时任�
 
 ### 用 API key 管理
 
-API key 也能管理定时任务（`surowan-utils` 的 `recurring-alarm` 命令或 MCP 工具）。查看与预览只需要读权限。新建、编辑和立即执行会让 Bot 在无人值守时调用模型，需要同时具备写权限和付费操作权限。删除只需要写权限。
+API key 也能管理定时任务（`surowan-client exec` 打 `recurring-alarm` 那几条路由，或用 MCP 工具）。查看与预览只需要读权限。新建、编辑和立即执行会让 Bot 在无人值守时调用模型，需要同时具备写权限和付费操作权限。删除只需要写权限。
 
 ## 常见误区
 

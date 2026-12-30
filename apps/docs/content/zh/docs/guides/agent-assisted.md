@@ -1,6 +1,6 @@
 ---
 title: 与本地 Agent 配合使用
-description: 一句话让本地 Coding Agent 装好 surowan-utils CLI 与配套 Skill，用一次性配对、API 密钥或 MCP Server 安全读写塑料碗，并按「先读、再提案、确认后改、改后核对」协作。
+description: 一句话让本地 Coding Agent 装好 surowan-client CLI 与配套 Skill，用一次性配对、API 密钥或 MCP Server 安全读写塑料碗，并按「先读、再提案、确认后改、改后核对」协作。
 ---
 
 # 与本地 Agent 配合使用
@@ -19,14 +19,14 @@ Claude Code、Codex、OpenCode 这类本地 Coding Agent 很适合干调优的�
 
 ```text
 请帮我在本机配置塑料碗（Surowan）的 CLI 和 Agent Skill：
-1. 检查本机 Node.js 版本是否 >= 24，然后全局安装 @tuuject/surowan-utils（npm install -g @tuuject/surowan-utils）。
-2. 运行 npx skills add tuuject/surowan --skill surowan-utils 安装 CLI Skill。使用 MCP 不需要在本地安装 Skill。
-3. 运行 surowan-utils auth init --json 初始化本机客户端密钥。
+1. 从 GitHub Releases 装好 surowan-client（tag 前缀 surowan-client-v，下载与 SHA256SUMS 校验见客户端 CLI 页面），确认 surowan-client version 能运行；不需要 Node.js。
+2. 运行 npx skills add tuuject/surowan --skill surowan-client 安装 CLI Skill。使用 MCP 不需要在本地安装 Skill。
+3. 运行 surowan-client auth init --json 初始化本机客户端密钥。
 4. 引导我完成与面板 <https://panel.example.com> 的连接（如果我可以让你通过 SSH 登录服务器 <user@vps>，按 SSH 一次性配对流程在容器/服务器上生成 read_write 模式的配对码并领取；否则告诉我怎么在面板创建 API 密钥并通过 --api-key-stdin 写入，不要让我把密钥明文贴在聊天里）。
-5. 最后运行 surowan-utils doctor --json 验证连通并回报当前权限模式。
+5. 最后运行 surowan-client doctor --json 验证连通、凭据与服务器协议版本，并回报当前权限模式。
 ```
 
-等它装完后**重开一次 Agent 会话**，确认新装的 `surowan-utils`（或 `surowan-mcp`）Skill 已经被加载，之后就可以直接让它查运行记录、审计问题或提出配置改动方案。
+等它装完后**重开一次 Agent 会话**，确认新装的 `surowan-client`（或 `surowan-mcp`）Skill 已经被加载，之后就可以直接让它查运行记录、审计问题或提出配置改动方案。
 
 下面分步拆解这几条路径的具体原理与手工命令。
 
@@ -47,7 +47,7 @@ Claude Code、Codex、OpenCode 这类本地 Coding Agent 很适合干调优的�
 ### 1. 本机生成客户端密钥
 
 ```bash
-surowan-utils auth init --json
+surowan-client auth init --json
 ```
 
 输出里有 `status`、`created`、`public_key`、`fingerprint` 和 `key_file`。重复执行是幂等的（`created` 为 `false`），不会替换已有密钥。私钥文件在 POSIX 上必须是 `0600`、其目录 `0700`，符号链接或权限过宽会被拒绝。
@@ -71,14 +71,14 @@ Docker 下必须带 `-u surowan` 并直接写 `node /app/src/cli.ts`。`exec` �
 ### 3. 本机领取配对码
 
 ```bash
-surowan-utils auth pair --endpoint https://panel.example.com/ --code pwp_… --json
+surowan-client auth pair --endpoint https://panel.example.com/ --code pwp_… --json
 ```
 
 `--endpoint` 是 Admin Panel 的基地址，明文 HTTP 只允许 loopback，远端必须 HTTPS。没有公网 HTTPS 时先在本地开一条 SSH 隧道，再指向本机端口：
 
 ```bash
 ssh -N -L 8787:127.0.0.1:8787 user@vps
-surowan-utils auth pair --endpoint http://127.0.0.1:8787 --code pwp_… --json
+surowan-client auth pair --endpoint http://127.0.0.1:8787 --code pwp_… --json
 ```
 
 领取成功后本地保存的是客户端凭据（`endpoint`、`client_id`、`instance_id`），私钥留在本机。已经保存了凭据时会以 `already_configured` 拒绝，确实要替换才加 `--force`。若配对码是用 `--public-key` 预绑定的，用另一把私钥领取会得到 `pairing_public_key_mismatch`，而且不会作废这张码。
@@ -86,12 +86,12 @@ surowan-utils auth pair --endpoint http://127.0.0.1:8787 --code pwp_… --json
 ### 4. 验证
 
 ```bash
-surowan-utils doctor --json
+surowan-client doctor --json
 ```
 
-`credential` 应为 `client_signature`，`mode` 与 `permissions` 是这次配对授予的权限，`credential_sources` 里会额外带 `client_key: file`。`doctor` 只用一次只读的身份查询和一次 Invocation 列表探测，不调用模型。
+`credential` 应为 `client_signature`，`mode` 与 `permissions` 是这次配对授予的权限，`credential_sources` 里会额外带 `client_key: file`，`server_protocol_version` 是这次对上的协议版本。`doctor` 只用一次只读的身份查询（`GET /api/key`），不调用模型。
 
-日常自查用两条更窄的命令：`surowan-utils auth status --json` 报告凭据类型、endpoint、`mode` 与 `permissions`（没配凭据时返回 `status: not_configured`，并说明本地是否还留着私钥），`surowan-utils auth permissions --json` 只打印当前身份能做什么。
+日常自查用两条更窄的命令：`surowan-client auth status --json` 报告凭据类型、endpoint、`mode` 与 `permissions`（没配凭据时返回 `status: not_configured`，并说明本地是否还留着私钥），`surowan-client auth permissions --json` 只打印当前身份能做什么。
 
 ### 之后每个请求都被签名
 
@@ -109,7 +109,7 @@ surowan pairing list --config /path/to/config.jsonc
 surowan pairing cancel <pairing-id> --config /path/to/config.jsonc
 ```
 
-`clients list` 列出全部身份（含已撤销），`last_used_at` 在每次成功签名时更新，撤销对下一次请求立即生效。本机的 `surowan-utils auth logout` **只删除本地文件**，不会撤销服务端身份，所以换机或重装前先在服务器上撤销旧客户端。
+`clients list` 列出全部身份（含已撤销），`last_used_at` 在每次成功签名时更新，撤销对下一次请求立即生效。本机的 `surowan-client auth logout` **只删除本地文件**，不会撤销服务端身份，所以换机或重装前先在服务器上撤销旧客户端。
 
 ## 方式二：API 密钥
 
@@ -127,10 +127,10 @@ surowan pairing cancel <pairing-id> --config /path/to/config.jsonc
 明文只在创建成功后显示一次，之后就再也拿不到，忘了只能用 **轮换**（Rotate）换一把新值。让 Agent 用它时：
 
 ```bash
-surowan-utils login --endpoint https://panel.example.com/ --api-key-stdin
+surowan-client login --endpoint https://panel.example.com/ --api-key-stdin
 ```
 
-`--api-key` 会把密钥留在 shell 历史里，`--api-key-stdin` 从标准输入读到 EOF，不回显，更安全。登录文件在 `~/.config/surowan-utils/credentials.json`，未加密，一个文件只保存一种凭据（API key 或已配对客户端），后写入的生效。
+`--api-key` 会把密钥留在 shell 历史里，`--api-key-stdin` 从标准输入读到 EOF，不回显，更安全。登录文件在 `$XDG_CONFIG_HOME/surowan-client/credentials.json`（没设 `XDG_CONFIG_HOME` 时是 `~/.config/surowan-client/credentials.json`），未加密，一个文件只保存一种凭据（API key 或已配对客户端），后写入的生效。
 
 ## 方式三：MCP Server
 
@@ -155,7 +155,7 @@ Authorization: Bearer pwk_<你的 API key>
 仓库根目录的 `skills/` 是给外部 Coding Agent 用的 Skill 源，和 Bot 自己读的 System Skill 无关。服务端 npm 包和 Docker 镜像已包含两种 MCP 指南。如果还想给 Agent 安装本地副本，按入口选择对应版本（连接 `/mcp/minimal` 时把下方的 `surowan-mcp` 换成 `surowan-mcp-minimal`）：
 
 ```bash
-npx skills add tuuject/surowan --skill surowan-utils
+npx skills add tuuject/surowan --skill surowan-client
 npx skills add tuuject/surowan --skill surowan-mcp
 ```
 
@@ -163,7 +163,7 @@ CLI 会问装到哪些 Agent，也可以用 `-a codex` 直接指定，Codex 等�
 
 两者的分工：
 
-- **`surowan-utils`** 走 CLI。它要求每次任务先跑 `surowan-utils doctor --json`，只有退出码 `0` 且 `status` 为 `ok` 才继续，之后按任务加载子文档（配对与凭据修复、Invocation 审计、重放、面板写操作各一篇，不一次全读）。
+- **`surowan-client`** 走 CLI。它要求每次任务先跑 `surowan-client doctor --json`，只有退出码 `0` 且 `status` 为 `ok` 才继续；之后只讲怎么用 `help` 渐进式查 API、怎么用 `docs` 查手册、`exec` 的通用约定与凭据纪律，不列任何业务命令。
 - **`surowan-mcp`** 与 **`surowan-mcp-minimal`** 分别指导 Agent 使用标准版与精简版工具。两者都要求先查权限，权限不足就停下来，不找绕行。
 
 Skill 不会随 CLI 自动升级。用 skills CLI 装的运行 `npx skills update <name>`，手工复制的是本地副本，升级时要一起同步。宿主本身仍须允许命令执行和访问你的面板地址，装 Skill 不会授予任何权限。
@@ -193,7 +193,7 @@ Skill 只教 Agent 怎么操作，字段含义、默认行为和排查步骤写�
 
 一个可靠的调优循环是五步，缺一步就容易变成「Agent 说自己改好了」：
 
-1. **先读**。让它跑 `doctor`、`config show`、`prompt get global`、`invocation get <id>` 这些只读命令，把结论和证据一起给你。`models list` 只是当前配置的视图，不代表上游连通。
+1. **先读**。让它跑 `surowan-client doctor --json`，再用 `exec` 读 `/api/config/view`、`/api/prompts/global`、`/api/invocations/<id>`，把结论和证据一起给你。`GET /api/models` 只是当前配置的视图，不代表上游连通。
 2. **提案**。让它写出「改哪个字段、从什么改成什么、影响哪些会话、要不要重启才生效、能不能撤销」。字段级依据在[配置参考](../configuration/fields.md)里，不在 Skill 里。
 3. **你确认**。只有你明确同意的那一项才动手。`--yes` 只是机械闸门，不是授权，`--dry-run` 可以先看它到底会发什么请求。
 4. **应用**。写操作走和面板完全相同的接口与校验，所以面板里能做的事它能做，面板里做不到的它也做不到。
@@ -202,7 +202,7 @@ Skill 只教 Agent 怎么操作，字段含义、默认行为和排查步骤写�
 一句可以直接用的开场：
 
 ```text
-先用 surowan-utils doctor --json 验证连通，然后审计 Invocation 12345，
+先用 surowan-client doctor --json 验证连通，然后审计 Invocation 12345，
 说明它为什么没有回复。只查询，不要重放，也不要改任何配置。
 ```
 
@@ -210,7 +210,7 @@ Skill 只教 Agent 怎么操作，字段含义、默认行为和排查步骤写�
 
 **批改**（Reviews）导出的 Markdown 就是为这种交接写的，它自带完整提示词、每条意见、事件摘录，以及末尾一段结构化的 JSON。把文件交给已装好 Skill 的 Agent 时，它应当：
 
-1. 先做只读连通检查（`surowan-utils doctor --json`，或通过 MCP 先调用 `surowan_skill_read`，再调用 `surowan_key_show`）并报出 key 的模式；
+1. 先做只读连通检查（`surowan-client doctor --json`，或通过 MCP 先调用 `surowan_skill_read`，再调用 `surowan_key_show`）并报出 key 的模式；
 2. 按提示词拉取对应运行的审计记录与当前生效的提示词；
 3. 逐条给出原因、证据（运行 ID 与事件）和改动方案，等你确认后再写；
 4. 遇到「开发者反馈」用途时，明确不改运行中的配置，只输出缺陷报告。
@@ -227,4 +227,4 @@ Skill 只教 Agent 怎么操作，字段含义、默认行为和排查步骤写�
 - 不要用 `--if-match` 强行覆盖别人的并发修改，拿到 `config_conflict` 或 `prompt_conflict` 就重新读取、重新确认。
 - 不要把它当成权限提升工具，账号、密码、Passkey 和 API key 管理永远只能由你自己在浏览器或服务器上完成。
 
-Agent 连不上、签名报错、权限不足时怎么办，见[排查启动失败和不回复](troubleshooting.md)。每一条客户端命令的完整参数在[客户端 CLI（surowan-utils）](../developer/client-cli.md)，HTTP 侧的鉴权约定在 [HTTP 公共约定](../developer/http/index.md)。
+Agent 连不上、签名报错、权限不足时怎么办，见[排查启动失败和不回复](troubleshooting.md)。客户端 CLI 的完整用法在[客户端 CLI（surowan-client）](../developer/client-cli.md)，HTTP 侧的鉴权约定在 [HTTP 公共约定](../developer/http/index.md)。

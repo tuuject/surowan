@@ -1,12 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { ADMIN_SURFACE_SPECS, PANEL_SPECS, specAccess, specIsMcpExposed } from '@surowan/admin-surface';
+import { ADMIN_SURFACE_SPECS, specAccess, specIsMcpExposed } from '@surowan/admin-surface';
 import { expect, test } from 'vitest';
 import { isGeneratedPage, renderGeneratedPages } from '../../scripts/docs/generated-pages.ts';
 import {
   CATALOG_HAND_WRITTEN,
   CATALOG_PAGE_MAX_BYTES,
-  CLI_CATALOG_PAGE,
   catalogAssignment,
   HTTP_CATALOG_PATHS,
   INTERFACE_CATALOG_PAGES,
@@ -175,22 +174,6 @@ test('the MCP catalog is the real tool catalog, with the account routes excluded
     }
     for (const tool of ['surowan_skill_read', 'surowan_docs_index', 'surowan_docs_search', 'surowan_docs_read']) {
       expect(page.includes(`| \`${tool}\``), `${lang}: ${tool}`).toBe(true);
-    }
-  }
-});
-
-test('the CLI catalog is the panel subset of the same surface', () => {
-  for (const lang of docsLocales) {
-    const page = pagesByLocale.get(lang)?.get(CLI_CATALOG_PAGE) ?? '';
-    for (const spec of PANEL_SPECS) {
-      expect(
-        page.includes(`| \`${spec.command}\` | ${spec.method} | \`/api/${spec.path}\``),
-        `${lang}: ${spec.command}`,
-      ).toBe(true);
-    }
-    // Session-only routes stay out: the CLI has no command for them.
-    for (const route of SESSION_ONLY_ROUTES) {
-      expect(page.includes(route.path), `${lang}: ${route.path}`).toBe(false);
     }
   }
 });

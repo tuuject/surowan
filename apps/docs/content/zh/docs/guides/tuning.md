@@ -135,7 +135,7 @@ description: 按太吵、太慢、太贵、不接话和说话怪这几种症状�
 
 1. 在全局 `telegram.decision_gate` 写好 `api_key`，`enabled` 先开着、`mode` 保持 `shadow`。
 2. 跑大约一周，让它积累真实消息上的判断记录。`shadow` 不会让 Bot 少说话。
-3. 用 `surowan-utils decision-gate decisions --chat <会话 ID> --limit 50` 导出判断记录，对照同期运行记录核对：被判为「不送入」的批次里，有多少其实该回。
+3. 用 `surowan-client exec get /api/decision-gate/decisions --query chat=<会话 ID> --query limit=50 --json` 导出判断记录，对照同期运行记录核对：被判为「不送入」的批次里，有多少其实该回。
 4. 再把 `mode` 改成 `enforce`。可以只先改一个群，确认效果后再改全局。
 
 ```jsonc
@@ -266,7 +266,7 @@ n >= hard_pity ? 100% : min(100%, base_probability + (n - 1) × increment)
 每次改动之后，拿同一类证据对比，而不是看「保存成功了」：
 
 - **运行记录**：同类批次的运行次数、发送数、Token、费用前后对比。列表能按会话与模型筛，所以一次只改一个开关时最容易看出差别。
-- **入场闸门判断记录**：`surowan-utils decision-gate decisions` 给出的 `outcome`、`probability`、`threshold` 与错误码，说明是「被拦下」还是「问都没问」。
+- **入场闸门判断记录**：`GET /api/decision-gate/decisions` 给出的 `outcome`、`probability`、`threshold` 与错误码，说明是「被拦下」还是「问都没问」。
 - **概览的每日用量**：Token 与运行次数的趋势，看 7 天或 30 天。预算调低后要确认 Bot 没有因为睡眠而长时间静默。
 - **批改草稿**：把「这次哪里不对」写下来，比事后回忆可靠，交给 Agent 时它也能拿到同一份事实。
 

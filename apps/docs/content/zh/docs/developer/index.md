@@ -15,10 +15,10 @@ description: 在 HTTP 接口、反向 MCP Server 与两套命令行之间选一�
 | --- | --- | --- | --- |
 | HTTP 接口 | `<面板地址>/api/…` | 面板 Session Cookie、`Authorization: Bearer pwk_…`，或 `Surowan-Signature` 签名请求 | 脚本、看板、CI，以及任何想直接掌握请求与响应的地方 |
 | [反向 MCP Server](mcp-server.md) | 面板地址下的 `/mcp` 或 `/mcp/minimal` | Bearer API key 或 MCP OAuth | 标准版每个操作一个工具；客户端不支持工具搜索时可用五工具精简版 |
-| 客户端 CLI（`surowan-utils`） | 你的本机 | 同样两种程序化凭据，存在本地 | 想读写又不愿手写 JSON 的编码 Agent 或运维者 |
+| 客户端 CLI（`surowan-client`） | 你的本机 | 同样两种程序化凭据，存在本地 | 想读写又不愿手写 JSON 的编码 Agent 或运维者 |
 | 服务端 CLI（`surowan`） | 服务器 shell | 文件系统权限 | 安装、首次登录、配对、备份、诊断 |
 
-HTTP 接口是最大的面，面板上的每一个动作都是 `/api` 下的一条路由，另外两个程序化接口只是薄薄一层。标准版 MCP 为每条开放的路由生成一个工具，客户端 CLI 为每条路由生成一条命令，两者都来自同一张表，见 [MCP 工具目录](mcp-tools.md)与[客户端 CLI 命令目录](cli-commands.md)。
+HTTP 接口是最大的面，面板上的每一个动作都是 `/api` 下的一条路由，另外两个程序化接口只是薄薄一层。标准版 MCP 为每条开放的路由生成一个工具，客户端 CLI 则只有通用的 `exec <METHOD> <PATH>`：可用路由、用法与展示方式由服务器在运行时通过接口目录给出。两者都来自同一张表，见 [MCP 工具目录](mcp-tools.md)与[接口目录与展示约定](http/interface.md)。
 
 有两类东西刻意不开放给程序：
 
@@ -35,7 +35,7 @@ HTTP 接口是最大的面，面板上的每一个动作都是 `/api` 下的一�
 | 磁盘上的秘密 | 密钥本身，存哪都行 | 永不出机器的 Ed25519 私钥（`client-key.pem`，`0600`） |
 | 防重放 | 除 TLS 外没有，密钥本身就是通行证 | 每请求 nonce 加 ±300 秒时钟窗口 |
 | 有效期 | 直到在面板里撤销或轮换 | 直到服务端撤销该客户端 |
-| 创建方式 | 管理面板 →「API 密钥」 | `surowan pairing create` + `surowan-utils auth pair` |
+| 创建方式 | 管理面板 →「API 密钥」 | `surowan pairing create` + `surowan-client auth pair` |
 
 配置文件或密钥库里放一个长期秘密可以接受时（监控脚本、CI 任务、内部工具），用 API 密钥。调用方是别人机器上的 Agent、不该持有整个账号共享的凭据时（社区 Agent 帮你调塑料碗就是典型），用配对客户端，因为配对码短期且一次性，私钥无法从客户端导出。
 
@@ -55,7 +55,7 @@ HTTP 接口是最大的面，面板上的每一个动作都是 `/api` 下的一�
 
 1. 对你准备驱动的服务器调用 `GET /api/version`。
 2. 和本站页脚写明的提交对照。
-3. 不一致时以正在运行的服务器为准，改读镜像内置手册中对应的页面（Agent 用 `list_documents` / `read_document`，人用仓库上的发布标签）。
+3. 不一致时以正在运行的服务器为准，改读镜像内置手册中对应的页面（Agent 用 MCP 的 `surowan_docs_index` / `surowan_docs_read`，或 `surowan-client docs`，人用仓库上的发布标签）。
 
 ## 哪些是文档承诺
 

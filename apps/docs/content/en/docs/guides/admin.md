@@ -80,7 +80,7 @@ docker compose exec -u surowan plasticwan node /app/src/cli.ts pairing create --
 The JSON output carries `code` (starting with `pwp_`) and `pairing.expires_at` (five minutes by default; `--ttl-seconds` takes 60–3600). Open the panel, choose **Sign in with one-time code**, paste it and choose **Sign in**.
 
 - Each code works once; expired or cancelled ones stop working. `pairing list` shows the unused ones.
-- Panel codes and client pairing codes are separate: the sign-in page refuses a client code, and `surowan-utils auth pair` refuses a panel code.
+- Panel codes and client pairing codes are separate: the sign-in page refuses a client code, and `surowan-client auth pair` refuses a panel code.
 - With the official image, the sign-in page shows the Docker command above with a copy button; a self-built image gets the generic hint.
 - Signing in changes no password and signs no existing session out.
 

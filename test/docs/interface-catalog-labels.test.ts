@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 import {
-  CLI_CATALOG_PAGE,
   HTTP_CATALOG_PATHS,
   INTERFACE_CATALOG_PAGES,
   MCP_CATALOG_PAGE,
@@ -124,9 +123,9 @@ test('a plain-text summary cannot inject raw HTML into the rendered page', () =>
       expect(page.includes('<entry revision>'), `${lang}: ${path} raw <entry revision>`).toBe(false);
     }
   }
-  const cli = pagesByLocale.get('en')?.get(CLI_CATALOG_PAGE) ?? '';
-  expect(cli).toContain('&lt;revision&gt;');
-  expect(cli).toContain('&lt;entry revision&gt;');
+  const escaped = pagesByLocale.get('en')?.get(HTTP_CATALOG_PATHS.data) ?? '';
+  expect(escaped).toContain('&lt;revision&gt;');
+  expect(escaped).toContain('&lt;entry revision&gt;');
   // Hand-written catalog rows keep their Markdown, including inline code.
   const session = pagesByLocale.get('en')?.get(HTTP_CATALOG_PATHS.session) ?? '';
   expect(session).toContain('`{ code, public_key, proof }`');

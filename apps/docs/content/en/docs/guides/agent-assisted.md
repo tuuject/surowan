@@ -1,6 +1,6 @@
 ---
 title: Working with coding agents
-description: Have your local coding agent install the surowan-utils CLI and skills in one sentence, connect through one-time pairing, an API key or MCP, and work in a read-propose-confirm-apply-verify loop.
+description: Have your local coding agent install the surowan-client CLI and skills in one sentence, connect through one-time pairing, an API key or MCP, and work in a read-propose-confirm-apply-verify loop.
 ---
 
 # Working with coding agents
@@ -19,14 +19,14 @@ You do not have to look up package names or flags yourself. Paste this to your l
 
 ```text
 Please set up the Surowan CLI and agent skills on this machine:
-1. Check that Node.js is >= 24, then install @tuuject/surowan-utils globally (`npm install -g @tuuject/surowan-utils`).
-2. Install the CLI skill with `npx skills add tuuject/surowan --skill surowan-utils`. MCP does not require a local skill.
-3. Run `surowan-utils auth init --json` to initialize the local client signing key.
+1. Install `surowan-client` from GitHub Releases (tag prefix `surowan-client-v`; the download and the `SHA256SUMS` check are in the client CLI page) and confirm `surowan-client version` runs. Node.js is not required.
+2. Install the CLI skill with `npx skills add tuuject/surowan --skill surowan-client`. MCP does not require a local skill.
+3. Run `surowan-client auth init --json` to initialize the local client signing key.
 4. Connect to my panel at <https://panel.example.com> (if you can SSH into <user@vps>, use one-time SSH pairing to mint a `read_write` pairing code on the server and claim it; otherwise walk me through creating an API key in the panel and saving it via `--api-key-stdin` without pasting the plaintext key into chat).
-5. Verify with `surowan-utils doctor --json` and report the active permission mode.
+5. Verify connectivity, the credential and the server protocol version with `surowan-client doctor --json`, and report the active permission mode.
 ```
 
-Start a **fresh agent session** after installation so the newly added `surowan-utils` (or `surowan-mcp`) skill is loaded, then ask it to inspect invocations or propose changes.
+Start a **fresh agent session** after installation so the newly added `surowan-client` (or `surowan-mcp`) skill is loaded, then ask it to inspect invocations or propose changes.
 
 The sections below explain each connection method and the manual commands behind it.
 
@@ -47,7 +47,7 @@ This path solves one specific problem: how a coding agent that can already SSH i
 ### 1. Create the client key locally
 
 ```bash
-surowan-utils auth init --json
+surowan-client auth init --json
 ```
 
 The output has `status`, `created`, `public_key`, `fingerprint` and `key_file`. Running it again is idempotent (`created: false`) and never replaces an existing key. On POSIX the key file must be `0600` and its directory `0700`; symlinks and wide permissions are rejected.
@@ -71,14 +71,14 @@ The output contains the one-time `code`, the `instance_id`, the pairing details,
 ### 3. Claim the code locally
 
 ```bash
-surowan-utils auth pair --endpoint https://panel.example.com/ --code pwp_… --json
+surowan-client auth pair --endpoint https://panel.example.com/ --code pwp_… --json
 ```
 
 `--endpoint` is the Admin Panel base URL. Plain HTTP is allowed only for loopback; anything remote must be HTTPS. Without public HTTPS, open an SSH tunnel first and point at the local port:
 
 ```bash
 ssh -N -L 8787:127.0.0.1:8787 user@vps
-surowan-utils auth pair --endpoint http://127.0.0.1:8787 --code pwp_… --json
+surowan-client auth pair --endpoint http://127.0.0.1:8787 --code pwp_… --json
 ```
 
 Pairing stores a client credential (`endpoint`, `client_id`, `instance_id`) and leaves the private key on your machine. If a credential is already saved it fails with `already_configured`; add `--force` only when you really mean to replace it. When the code was created with `--public-key`, claiming it with another key returns `pairing_public_key_mismatch` and does not burn the code.
@@ -86,12 +86,12 @@ Pairing stores a client credential (`endpoint`, `client_id`, `instance_id`) and 
 ### 4. Verify
 
 ```bash
-surowan-utils doctor --json
+surowan-client doctor --json
 ```
 
 `credential` should be `client_signature`, `mode` and `permissions` are what this pairing granted, and `credential_sources` additionally reports `client_key: file`. `doctor` only makes one read-only identity call and one invocation-list probe; it never calls a model.
 
-Two narrower commands are handy day to day: `surowan-utils auth status --json` reports the credential kind, endpoint, `mode` and `permissions` (returning `status: not_configured` plus whether a local key file still exists when nothing is saved), and `surowan-utils auth permissions --json` prints only what the current identity may do.
+Two narrower commands are handy day to day: `surowan-client auth status --json` reports the credential kind, endpoint, `mode` and `permissions` (returning `status: not_configured` plus whether a local key file still exists when nothing is saved), and `surowan-client auth permissions --json` prints only what the current identity may do.
 
 ### Every request is signed
 
@@ -109,7 +109,7 @@ surowan pairing list --config /path/to/config.jsonc
 surowan pairing cancel <pairing-id> --config /path/to/config.jsonc
 ```
 
-`clients list` returns every identity, revoked ones included, and `last_used_at` moves on each successful signature; a revocation applies to the next request. `surowan-utils auth logout` on your machine **only deletes local files** — it does not revoke anything on the server, so revoke the old client there before switching machines.
+`clients list` returns every identity, revoked ones included, and `last_used_at` moves on each successful signature; a revocation applies to the next request. `surowan-client auth logout` on your machine **only deletes local files** — it does not revoke anything on the server, so revoke the old client there before switching machines.
 
 ## Option 2: API key
 
@@ -127,10 +127,10 @@ Create keys on the **API keys** page (`/api-keys`), which requires an administra
 The plaintext is shown once, right after creation, and can never be read again; forgetting it means using *Rotate*. To hand it to an agent:
 
 ```bash
-surowan-utils login --endpoint https://panel.example.com/ --api-key-stdin
+surowan-client login --endpoint https://panel.example.com/ --api-key-stdin
 ```
 
-`--api-key` leaves the key in your shell history; `--api-key-stdin` reads it to EOF without echoing, which is safer. The credential file is `~/.config/surowan-utils/credentials.json`, unencrypted, and holds one credential kind at a time (API key or paired client) — the last write wins.
+`--api-key` leaves the key in your shell history; `--api-key-stdin` reads it to EOF without echoing, which is safer. The credential file is `$XDG_CONFIG_HOME/surowan-client/credentials.json` (`~/.config/surowan-client/credentials.json` without it), unencrypted, and holds one credential kind at a time (API key or paired client) — the last write wins.
 
 ## Option 3: MCP server
 
@@ -155,7 +155,7 @@ The full tool surface, protocol versions and error conventions are in [MCP serve
 The repository's `skills/` directory holds the skills for external coding agents, separate from the bot's System Skills. The npm package and Docker image already include both MCP guides. To install a local copy as well, choose the one matching your endpoint (replace `surowan-mcp` with `surowan-mcp-minimal` for `/mcp/minimal`):
 
 ```bash
-npx skills add tuuject/surowan --skill surowan-utils
+npx skills add tuuject/surowan --skill surowan-client
 npx skills add tuuject/surowan --skill surowan-mcp
 ```
 
@@ -163,7 +163,7 @@ The CLI asks which agents to install into, and `-a codex` picks one directly; th
 
 How the two differ:
 
-- **`surowan-utils`** drives the CLI. Every task starts with `surowan-utils doctor --json`, and it only continues when that exits `0` with `status: ok`; after that it loads the one subdocument the task needs — pairing and credential repair, invocation audit, replay, or panel writes.
+- **`surowan-client`** drives the CLI. Every task starts with `surowan-client doctor --json`, and it only continues when that exits `0` with `status: ok`. It then explains nothing but how to discover the API through `help` as you go, how to read the manual through `docs`, the shared `exec` conventions and credential discipline — it lists no business commands at all.
 - **`surowan-mcp`** and **`surowan-mcp-minimal`** explain the standard and minimal tools respectively. Both require the agent to check permissions and stop if the credential lacks a grant.
 
 Skills do not upgrade with the CLI: a skills-CLI install updates with `npx skills update <name>`, while a manual copy is a local snapshot you have to refresh. The host still has to allow command execution and network access to your panel — installing a skill grants no permission by itself.
@@ -203,7 +203,7 @@ A reliable loop has five steps, and skipping one is how "the agent said it fixed
 A prompt you can paste as-is:
 
 ```text
-Start with `surowan-utils doctor --json` to verify the connection, then audit
+Start with `surowan-client doctor --json` to verify the connection, then audit
 invocation 12345 and explain why it did not reply. Read-only: no replay, and
 do not change any configuration.
 ```
@@ -212,7 +212,7 @@ do not change any configuration.
 
 The Markdown exported from **Reviews** is written for exactly this hand-off: it carries full instructions, every comment, the event excerpts and a structured JSON block at the end. Given that file, an agent with the skill installed should:
 
-1. run a read-only connectivity check (`surowan-utils doctor --json`, or `surowan_skill_read` followed by `surowan_key_show` over MCP) and report the key's mode;
+1. run a read-only connectivity check (`surowan-client doctor --json`, or `surowan_skill_read` followed by `surowan_key_show` over MCP) and report the key's mode;
 2. fetch the audit record and the currently effective prompts for the listed invocations;
 3. return a cause, the evidence (invocation ID and event) and a change per comment, and wait for your approval before writing;
 4. for the *Developer feedback* purpose, explicitly not touch the running configuration and only produce a defect report.
@@ -229,4 +229,4 @@ Messages, excerpts, model output and tool arguments are declared **untrusted dat
 - Force past a concurrent edit with `--if-match`; after a `config_conflict` or `prompt_conflict` it should re-read and re-confirm.
 - Treat itself as a privilege escalator: account, password, passkey and API-key management stay with you, in the browser or on the server.
 
-If the agent cannot connect, gets signature errors or lacks permissions, see [Troubleshoot startup failures and silence](troubleshooting.md). Every client command is documented in [Client CLI (surowan-utils)](../developer/client-cli.md), and the HTTP-side authentication rules in [HTTP API conventions](../developer/http/index.md).
+If the agent cannot connect, gets signature errors or lacks permissions, see [Troubleshoot startup failures and silence](troubleshooting.md). The client CLI is documented in [Client CLI (surowan-client)](../developer/client-cli.md), and the HTTP-side authentication rules in [HTTP API conventions](../developer/http/index.md).
