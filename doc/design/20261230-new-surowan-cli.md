@@ -26,6 +26,12 @@
 
 使用 Go 语言重新实现塑料碗 CLI，以原生可执行文件的形式分发，绕开 npm 分发流程。
 
+新 CLI 的命令名是 `surowan-client`。服务端程序的命令 `surowan` 保持不变，两者可以装在同一台机器上。
+
+CLI 的发布节奏不和 Server 绑定。Server 声明一个 server protocol version，现阶段是 1；只有对 API 的原语部分做了 breaking change 才升级。CLI 发现 server protocol version 对不上时，提醒用户升级 CLI。只要 server protocol version 对齐，CLI 就能完整工作，所以现阶段不提示「有新版本可以使用」。
+
+CLI 通过 GitHub Releases 发布，覆盖 Windows（amd64、arm64）、macOS（arm64）、Linux（amd64、arm64、arm32、mips64 大端与小端）。
+
 ### API 执行
 
 CLI 不再为每个业务 API 分别设计专用 Command，而是提供通用的 API 执行入口。
@@ -33,7 +39,7 @@ CLI 不再为每个业务 API 分别设计专用 Command，而是提供通用的
 例如：
 
 ```bash
-surowan exec get /v1/example
+surowan-client exec get /v1/example
 ```
 
 可用 API 的列表及其使用说明从 Server 获取。
@@ -45,7 +51,7 @@ surowan exec get /v1/example
 例如：
 
 ```bash
-surowan exec get /v1/example --json
+surowan-client exec get /v1/example --json
 ```
 
 人类可读输出由 Server 负责决定展示内容及展示方式，CLI 提供通用 Formatter。
