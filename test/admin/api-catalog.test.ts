@@ -11,7 +11,11 @@ import { CATALOG_MAX_PAGE_SIZE, catalogSpecs, isProgrammaticReachable } from '..
 import { gateProgrammaticCredential } from '../../src/ingress/admin/credential-gate.ts';
 import { DISPLAY_MEDIA_TYPE } from '../../src/ingress/admin/display/index.ts';
 import { TOOL_CATALOG } from '../../src/ingress/admin/mcp/tools.ts';
-import { PROTOCOL_VERSION_HEADER, SERVER_PROTOCOL_VERSION } from '../../src/ingress/admin/protocol.ts';
+import {
+  PROTOCOL_VERSION_HEADER,
+  SERVER_PROTOCOL_VERSION,
+  withProtocolVersion,
+} from '../../src/ingress/admin/protocol.ts';
 import { concreteSegments, credential, readJson, showPath } from './api-catalog-support.ts';
 import { auth, fixture, request } from './inspection-fixtures.ts';
 
@@ -251,4 +255,44 @@ test('the protocol version header is on every /api answer, including the refusal
   // The header belongs to the API alone; an MCP endpoint does not claim one.
   const mcp = await server.handle(request('/mcp', { method: 'POST' }));
   expect(mcp.headers.get(PROTOCOL_VERSION_HEADER)).toBeNull();
+});
+
+/**
+ * A response built by `Response.redirect` or returned by `fetch` has immutable
+ * headers: stamping one would throw, which would turn the version into a 500.
+ *
+ * The immutable case is built here rather than taken from `Response.redirect`,
+ * because whether that constructor leaves its headers writable is the runtime's
+ * business, and the copy path has to be covered whatever it does.
+ */
+test('stamping the protocol version never fails on a response with immutable headers', async () => {
+  const body = '{"ok":true}';
+  const response = new Response(body, { headers: { 'content-type': 'application/json', location: '/elsewhere' } });
+  const inner = response.headers;
+  const immutable = new Proxy(inner, {
+    get(target, key) {
+      if (key === 'set') {
+        return () => {
+          throw new TypeError('immutable');
+        };
+      }
+      const value = Reflect.get(target, key, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  Object.defineProperty(response, 'headers', { value: immutable });
+
+  const stamped = withProtocolVersion(response);
+  expect(stamped.status).toBe(200);
+  expect(stamped.headers.get(PROTOCOL_VERSION_HEADER)).toBe(String(SERVER_PROTOCOL_VERSION));
+  // The original is left alone, and the headers it carried survive the copy.
+  expect(immutable.get(PROTOCOL_VERSION_HEADER)).toBeNull();
+  expect(stamped.headers.get('location')).toBe('/elsewhere');
+  expect(await stamped.text()).toBe(body);
+
+  // A response whose headers are writable is stamped in place, with its body.
+  const ordinary = new Response(body, { headers: { 'content-type': 'application/json' } });
+  expect(withProtocolVersion(ordinary)).toBe(ordinary);
+  expect(ordinary.headers.get(PROTOCOL_VERSION_HEADER)).toBe(String(SERVER_PROTOCOL_VERSION));
+  expect(await ordinary.text()).toBe(body);
 });

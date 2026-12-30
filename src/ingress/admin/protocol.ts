@@ -27,8 +27,25 @@ export const SERVER_PROTOCOL_VERSION = 1;
  */
 export const PROTOCOL_VERSION_HEADER = 'x-surowan-protocol-version';
 
-/** Stamps the version onto an answer. The response headers of a server-built response are writable. */
+/**
+ * Stamps the version onto an answer.
+ *
+ * A response built by `Response.redirect` or returned by `fetch` has immutable
+ * headers, and setting one throws — which would turn a stamp into a `500`. Such
+ * a response is copied instead, so the stamp can never be the reason a request
+ * fails.
+ */
 export function withProtocolVersion(response: Response): Response {
-  response.headers.set(PROTOCOL_VERSION_HEADER, String(SERVER_PROTOCOL_VERSION));
-  return response;
+  try {
+    response.headers.set(PROTOCOL_VERSION_HEADER, String(SERVER_PROTOCOL_VERSION));
+    return response;
+  } catch {
+    const headers = new Headers(response.headers);
+    headers.set(PROTOCOL_VERSION_HEADER, String(SERVER_PROTOCOL_VERSION));
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  }
 }
