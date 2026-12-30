@@ -73,6 +73,40 @@ const SIGNATURE_CASES: readonly SignatureCase[] = [
     body: '{"code":"pwp_00000000000000000000000000000000"}',
   },
   {
+    // A path the caller wrote already escaped: the signature has to name the
+    // request line as it went out, or the server's pathname will not match.
+    name: 'a path with an escaped slash',
+    instanceId: 'ins_abcdefghijklmnopqrstuv',
+    clientId: '42',
+    method: 'DELETE',
+    target: '/api/providers/agent/models/openai%2Fgpt-4o',
+    timestamp: '1767225604',
+    nonce: 'EEEEEEEEEEEEEEEEEEEEEE',
+    body: '',
+  },
+  {
+    name: 'a path with an escaped space and non-ascii value',
+    instanceId: 'ins_abcdefghijklmnopqrstuv',
+    clientId: '42',
+    method: 'DELETE',
+    target: '/api/providers/agent/models/a%20b%E8%AF%8D%E6%9D%A1',
+    timestamp: '1767225605',
+    nonce: 'FFFFFFFFFFFFFFFFFFFFFF',
+    body: '',
+  },
+  {
+    // A character the client leaves as it arrived, which the server's own URL
+    // parser also leaves alone.
+    name: 'a path with a pipe',
+    instanceId: 'ins_abcdefghijklmnopqrstuv',
+    clientId: '42',
+    method: 'GET',
+    target: '/api/x/a|b',
+    timestamp: '1767225606',
+    nonce: 'GGGGGGGGGGGGGGGGGGGGGG',
+    body: '',
+  },
+  {
     name: 'a path with a repeated query key',
     instanceId: 'ins_abcdefghijklmnopqrstuv',
     clientId: '7',

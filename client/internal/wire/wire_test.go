@@ -31,12 +31,13 @@ func TestParseEndpoint(t *testing.T) {
 		})
 	}
 	for name, raw := range map[string]string{
-		"plaintext off loopback": "http://surowan.example",
-		"another scheme":         "ftp://surowan.example",
-		"url credentials":        "https://user:pass@surowan.example",
-		"a query string":         "https://surowan.example/?a=1",
-		"a fragment":             "https://surowan.example/#x",
-		"a relative url":         "surowan.example",
+		"plaintext off loopback":    "http://surowan.example",
+		"another scheme":            "ftp://surowan.example",
+		"url credentials":           "https://user:{{PASSWORD_jn6vfcly}}@surowan.example",
+		"a query string":            "https://surowan.example/?a=1",
+		"a fragment":                "https://surowan.example/#x",
+		"a relative url":            "surowan.example",
+		"an unparsable loopback ip": "http://127.0.0.999",
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := ParseEndpoint(raw); err == nil {
@@ -46,10 +47,21 @@ func TestParseEndpoint(t *testing.T) {
 	}
 }
 
+// The loopback exception is the address's own property, not a shape that looks
+// like one: an out-of-range octet is not a loopback address.
 func TestIsLoopbackHost(t *testing.T) {
 	for host, want := range map[string]bool{
-		"localhost": true, "127.0.0.1": true, "127.9.9.9": true, "[::1]": true, "::1": true,
-		"192.168.1.1": false, "surowan.example": false, "127.0.0.1.evil": false, "1271.0.0.1": false,
+		"localhost":     true,
+		"LOCALHOST":     true,
+		"127.0.0.1":     true,
+		"127.9.9.9":     true,
+		"[::1]":         true,
+		"::1":           true,
+		"127.0.0.999":   false,
+		"127.0.0.1.5":   false,
+		"192.168.1.1":   false,
+		"surowan.examp": false,
+		"":              false,
 	} {
 		if got := IsLoopbackHost(host); got != want {
 			t.Fatalf("IsLoopbackHost(%q) = %v, want %v", host, got, want)
@@ -57,22 +69,90 @@ func TestIsLoopbackHost(t *testing.T) {
 	}
 }
 
-// The signature names the request from `/api/…`: a reverse proxy that owns a
-// base path strips it before the server sees the request, so a signature that
-// included it could never verify.
+/**
+ * The path travels as it was written: an existing escape survives, and a byte a
+ * URL may not carry is encoded. A model id containing a slash has to keep its
+ * escape, or it names a different row.
+ */
+func TestEscapePath(t *testing.T) {
+	for name, testCase := range map[string]struct {
+		raw  string
+		want string
+	}{
+		"a plain path":                          {"/api/overview", "/api/overview"},
+		"an existing escape":                    {"/api/providers/agent/models/a%2Fb", "/api/providers/agent/models/a%2Fb"},
+		"an existing escape keeps its spelling": {"/api/x/a%2fb", "/api/x/a%2fb"},
+		"a space":                               {"/api/x/a b", "/api/x/a%20b"},
+		"a non-ascii value":                     {"/api/x/词条", "/api/x/%E8%AF%8D%E6%9D%A1"},
+		"a pipe stays":                          {"/api/x/a|b", "/api/x/a|b"},
+		"a backslash is a separator":            {"/api/x/a\\b", "/api/x/a%5Cb"},
+		"a fragment delimiter":                  {"/api/x/a#b", "/api/x/a%23b"},
+		"a tab":                                 {"/api/x/a\tb", "/api/x/a%09b"},
+		"a bare percent":                        {"/api/x/100%", "/api/x/100%25"},
+		"a query delimiter":                     {"/api/x/a?b", "/api/x/a%3Fb"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := EscapePath(testCase.raw)
+			if err != nil {
+				t.Fatalf("escape %q: %v", testCase.raw, err)
+			}
+			if got != testCase.want {
+				t.Fatalf("escape %q = %q, want %q", testCase.raw, got, testCase.want)
+			}
+		})
+	}
+	if _, err := EscapePath(""); err == nil {
+		t.Fatal("an empty path was accepted")
+	}
+}
+
+/**
+ * A dot segment would be resolved by the server's parser before routing, so the
+ * request that arrives is not the request the catalog was asked about. An empty
+ * segment is not a value any route names.
+ */
+func TestCheckSegments(t *testing.T) {
+	for _, good := range []string{"/api/overview", "/api/invocations/42", "/api/x/a%2Fb", "/api/x/a..b"} {
+		if err := CheckSegments(good); err != nil {
+			t.Fatalf("%q was refused: %v", good, err)
+		}
+	}
+	for name, bad := range map[string]string{
+		"a dot segment":         "/api/x/./y",
+		"a double dot segment":  "/api/x/../y",
+		"an escaped dot":        "/api/x/%2e/y",
+		"an escaped double dot": "/api/x/%2e%2e/y",
+		"a mixed escaped dot":   "/api/x/.%2e/y",
+		"an empty segment":      "/api/x//y",
+		"a trailing separator":  "/api/x/",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := CheckSegments(bad); err == nil {
+				t.Fatalf("%q was accepted", bad)
+			}
+		})
+	}
+}
+
+/**
+ * The signature names the request from `/api/…` exactly as it travelled: a
+ * reverse proxy that owns a base path strips it before the server sees the
+ * request, and the server verifies against the escaped pathname it received.
+ */
 func TestSigningTarget(t *testing.T) {
 	for name, testCase := range map[string]struct {
 		base    string
 		request string
 		want    string
 	}{
-		"a bare origin":  {"https://surowan.example/", "https://surowan.example/api/key", "/api/key"},
-		"a query string": {"https://surowan.example/", "https://surowan.example/api/catalog?limit=1", "/api/catalog?limit=1"},
-		"a base path":    {"https://surowan.example/proxy/", "https://surowan.example/proxy/api/key", "/api/key"},
-		"a base path and query": {
+		"a bare origin":   {"https://surowan.example/", "https://surowan.example/api/key", "/api/key"},
+		"a query string":  {"https://surowan.example/", "https://surowan.example/api/catalog?limit=1", "/api/catalog?limit=1"},
+		"a base path":     {"https://surowan.example/proxy/", "https://surowan.example/proxy/api/key", "/api/key"},
+		"an escaped path": {"https://surowan.example/", "https://surowan.example/api/x/a%2Fb", "/api/x/a%2Fb"},
+		"an escaped path with a base path": {
 			"https://surowan.example/proxy/",
-			"https://surowan.example/proxy/api/catalog?limit=1",
-			"/api/catalog?limit=1",
+			"https://surowan.example/proxy/api/x/a%2Fb?q=1",
+			"/api/x/a%2Fb?q=1",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -91,12 +171,36 @@ func TestSigningTarget(t *testing.T) {
 	}
 }
 
-func TestResolveKeepsTheBasePath(t *testing.T) {
-	resolved, err := Resolve("https://surowan.example/proxy/", "/api/key")
-	if err != nil {
-		t.Fatalf("resolve: %v", err)
-	}
-	if resolved.String() != "https://surowan.example/proxy/api/key" {
-		t.Fatalf("resolved = %q", resolved.String())
+/**
+ * The escaped path goes into the request line unchanged, so the server routes on
+ * the same path the catalog was asked about. Resolving it as a reference would
+ * collapse a dot segment instead.
+ */
+func TestResolveKeepsTheEscapedPath(t *testing.T) {
+	for name, testCase := range map[string]struct {
+		base    string
+		escaped string
+		want    string
+		// sent is the path on the request line, which includes the base path: a
+		// reverse proxy strips it before the server sees the request.
+		sent string
+	}{
+		"a bare origin":   {"https://surowan.example/", "/api/key", "https://surowan.example/api/key", "/api/key"},
+		"a base path":     {"https://surowan.example/proxy/", "/api/key", "https://surowan.example/proxy/api/key", "/proxy/api/key"},
+		"an escaped path": {"https://surowan.example/", "/api/x/a%2Fb", "https://surowan.example/api/x/a%2Fb", "/api/x/a%2Fb"},
+		"a space":         {"https://surowan.example/", "/api/x/a%20b", "https://surowan.example/api/x/a%20b", "/api/x/a%20b"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			resolved, err := Resolve(testCase.base, testCase.escaped)
+			if err != nil {
+				t.Fatalf("resolve: %v", err)
+			}
+			if resolved.String() != testCase.want {
+				t.Fatalf("resolved = %q, want %q", resolved.String(), testCase.want)
+			}
+			if got := resolved.EscapedPath(); got != testCase.sent {
+				t.Fatalf("escaped path = %q, want %q", got, testCase.sent)
+			}
+		})
 	}
 }

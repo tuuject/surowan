@@ -50,6 +50,54 @@
       "authorization": "Surowan-Signature v=1,client=1,ts=1767225602,nonce=CCCCCCCCCCCCCCCCCCCCCC,sig=JZF8M97XkMJYln7j_-g3LAezVUyUTgGWuABrsD9eC8KdvCn4WZajzK0PyI5qKJ5YuFILBT5dpVgDp_84KMdqDg"
     },
     {
+      "name": "a path with an escaped slash",
+      "material": {
+        "instanceId": "ins_abcdefghijklmnopqrstuv",
+        "clientId": "42",
+        "method": "DELETE",
+        "target": "/api/providers/agent/models/openai%2Fgpt-4o",
+        "timestamp": "1767225604",
+        "nonce": "EEEEEEEEEEEEEEEEEEEEEE",
+        "bodyDigest": "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+        "body": ""
+      },
+      "canonical": "SUROWAN-SIGNATURE-V1\nins_abcdefghijklmnopqrstuv\n42\nDELETE\n/api/providers/agent/models/openai%2Fgpt-4o\n1767225604\nEEEEEEEEEEEEEEEEEEEEEE\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+      "signature": "M2MF8JvJzIxR57_n3co-1vebLtS64s84ZWuKwnd9wsOj4F7HnjOU5wT5cLiPsSiFQKwyvuc2MBcdDhwU2oE7BQ",
+      "authorization": "Surowan-Signature v=1,client=42,ts=1767225604,nonce=EEEEEEEEEEEEEEEEEEEEEE,sig=M2MF8JvJzIxR57_n3co-1vebLtS64s84ZWuKwnd9wsOj4F7HnjOU5wT5cLiPsSiFQKwyvuc2MBcdDhwU2oE7BQ"
+    },
+    {
+      "name": "a path with an escaped space and non-ascii value",
+      "material": {
+        "instanceId": "ins_abcdefghijklmnopqrstuv",
+        "clientId": "42",
+        "method": "DELETE",
+        "target": "/api/providers/agent/models/a%20b%E8%AF%8D%E6%9D%A1",
+        "timestamp": "1767225605",
+        "nonce": "FFFFFFFFFFFFFFFFFFFFFF",
+        "bodyDigest": "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+        "body": ""
+      },
+      "canonical": "SUROWAN-SIGNATURE-V1\nins_abcdefghijklmnopqrstuv\n42\nDELETE\n/api/providers/agent/models/a%20b%E8%AF%8D%E6%9D%A1\n1767225605\nFFFFFFFFFFFFFFFFFFFFFF\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+      "signature": "nm_ZhlWSdBR-0v0J7-CiVgGNyHdkV73UjG4nJoVq5IPZSmTum7BmGGSuJGwgRDBdc49v5I7M4sfLM16qg4CQDQ",
+      "authorization": "Surowan-Signature v=1,client=42,ts=1767225605,nonce=FFFFFFFFFFFFFFFFFFFFFF,sig=nm_ZhlWSdBR-0v0J7-CiVgGNyHdkV73UjG4nJoVq5IPZSmTum7BmGGSuJGwgRDBdc49v5I7M4sfLM16qg4CQDQ"
+    },
+    {
+      "name": "a path with a pipe",
+      "material": {
+        "instanceId": "ins_abcdefghijklmnopqrstuv",
+        "clientId": "42",
+        "method": "GET",
+        "target": "/api/x/a|b",
+        "timestamp": "1767225606",
+        "nonce": "GGGGGGGGGGGGGGGGGGGGGG",
+        "bodyDigest": "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+        "body": ""
+      },
+      "canonical": "SUROWAN-SIGNATURE-V1\nins_abcdefghijklmnopqrstuv\n42\nGET\n/api/x/a|b\n1767225606\nGGGGGGGGGGGGGGGGGGGGGG\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+      "signature": "aQF9tHXZAHMLxSumkJr99ZmdifaE237wEh1Iymsc3Yin7YoNum55M8OxtIcCuIwcmPaR7WmxqBbGDaPRdjelAQ",
+      "authorization": "Surowan-Signature v=1,client=42,ts=1767225606,nonce=GGGGGGGGGGGGGGGGGGGGGG,sig=aQF9tHXZAHMLxSumkJr99ZmdifaE237wEh1Iymsc3Yin7YoNum55M8OxtIcCuIwcmPaR7WmxqBbGDaPRdjelAQ"
+    },
+    {
       "name": "a path with a repeated query key",
       "material": {
         "instanceId": "ins_abcdefghijklmnopqrstuv",
