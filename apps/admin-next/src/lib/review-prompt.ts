@@ -15,7 +15,7 @@ const PURPOSE_TEXT: Readonly<
       "Your job: help the operator tune the bot's persona, tone and behavior so the issues they flagged stop happening.",
     diagnose:
       "For each comment, find the cause in the audit record and attribute it to a layer the operator controls: the global persona prompt, the chat's Telegram group prompt (only Telegram chats have one), harness settings (participation, budgets, context), the model or thinking level, or dictionary and memo entries. If the cause lies in Surowan itself (built-in system prompt, tool design, runtime behavior) and no operator setting can fix it, say so and suggest reporting it to the Surowan developers.",
-    act: "Present a concise plan: for each comment, the cause, the evidence (invocation ID and event), and the proposed change as a diff against the current value. Write a change only after the operator approves that specific change (CLI: show the command and run it with `--dry-run` first, add `--yes` only after approval; MCP: follow the `confirm` and `if_match` rules of the surowan-mcp skill). Prefer small, targeted prompt edits over rewrites and keep the persona's voice. After writing, read the value back to confirm it.",
+    act: "Present a concise plan: for each comment, the cause, the evidence (invocation ID and event), and the proposed change as a diff against the current value. Write a change only after the operator approves that specific change (CLI: show the command and run it with `--dry-run` first, add `--yes` only after approval; MCP: follow the `confirm` and `if_match` rules of the Surowan MCP guide). Prefer small, targeted prompt edits over rewrites and keep the persona's voice. After writing, read the value back to confirm it.",
   },
   develop: {
     intro:
@@ -62,8 +62,8 @@ export function reviewPromptSections(purpose: ReviewPurpose, hostKinds: readonly
     '',
     'Use whichever Surowan access you have:',
     '',
-    '- **surowan-client CLI** (with the `surowan-client` skill): run `surowan-client doctor --json` first and continue only if it exits 0 with `"status": "ok"`. If a route is not in the list here, ask `surowan-client help search <keyword>` rather than guessing a path.',
-    "- **Surowan MCP server** (with the `surowan-mcp` skill): call `surowan_key_show` first and tell the operator the key's `mode`.",
+    '- **surowan-client CLI** (with the `surowan` skill): run `surowan-client doctor --json` first and continue only if it exits 0 with `"status": "ok"`. If a route is not in the list here, ask `surowan-client help search <keyword>` rather than guessing a path.',
+    "- **Surowan MCP server** (with the `surowan` skill): call `surowan_key_show` first and tell the operator the key's `mode`.",
     '',
     'If neither is available or the check fails, stop and tell the operator how to set one up: install `surowan-client` from GitHub Releases and run `surowan-client login`, or connect the Surowan MCP server with an API key from Admin Panel → API keys. Never ask for an API key in chat and never read credential files.',
     '',

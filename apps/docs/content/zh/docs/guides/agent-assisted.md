@@ -20,13 +20,13 @@ Claude Code、Codex、OpenCode 这类本地 Coding Agent 很适合干调优的�
 ```text
 请帮我在本机配置塑料碗（Surowan）的 CLI 和 Agent Skill：
 1. 从 GitHub Releases 装好 surowan-client（tag 前缀 surowan-client-v，下载与 SHA256SUMS 校验见客户端 CLI 页面），确认 surowan-client version 能运行；不需要 Node.js。
-2. 运行 npx skills add tuuject/surowan --skill surowan-client 安装 CLI Skill。使用 MCP 不需要在本地安装 Skill。
+2. 运行 npx skills add tuuject/surowan --skill surowan 安装 Agent Skill（这一个 Skill 同时覆盖 CLI 与 MCP）。只用 MCP 的话不需要在本地安装 Skill。
 3. 运行 surowan-client auth init --json 初始化本机客户端密钥。
 4. 引导我完成与面板 <https://panel.example.com> 的连接（如果我可以让你通过 SSH 登录服务器 <user@vps>，按 SSH 一次性配对流程在容器/服务器上生成 read_write 模式的配对码并领取；否则告诉我怎么在面板创建 API 密钥并通过 --api-key-stdin 写入，不要让我把密钥明文贴在聊天里）。
 5. 最后运行 surowan-client doctor --json 验证连通、凭据与服务器协议版本，并回报当前权限模式。
 ```
 
-等它装完后**重开一次 Agent 会话**，确认新装的 `surowan-client`（或 `surowan-mcp`）Skill 已经被加载，之后就可以直接让它查运行记录、审计问题或提出配置改动方案。
+等它装完后**重开一次 Agent 会话**，确认新装的 `surowan` Skill 已经被加载，之后就可以直接让它查运行记录、审计问题或提出配置改动方案。
 
 下面分步拆解这几条路径的具体原理与手工命令。
 
@@ -152,21 +152,17 @@ Authorization: Bearer pwk_<你的 API key>
 
 ## 安装 Agent Skill
 
-仓库根目录的 `skills/` 是给外部 Coding Agent 用的 Skill 源，和 Bot 自己读的 System Skill 无关。服务端 npm 包和 Docker 镜像已包含两种 MCP 指南。如果还想给 Agent 安装本地副本，按入口选择对应版本（连接 `/mcp/minimal` 时把下方的 `surowan-mcp` 换成 `surowan-mcp-minimal`）：
+仓库根目录的 `skills/` 是给外部 Coding Agent 用的 Skill 源，和 Bot 自己读的 System Skill 无关。服务端 npm 包和 Docker 镜像已包含两种 MCP 指南；**只用 MCP 的话不需要本地 Skill**。要装本地 Skill 只有一条命令：
 
 ```bash
-npx skills add tuuject/surowan --skill surowan-client
-npx skills add tuuject/surowan --skill surowan-mcp
+npx skills add tuuject/surowan --skill surowan
 ```
 
-CLI 会问装到哪些 Agent，也可以用 `-a codex` 直接指定，Codex 等读取的通用位置是 `.agents/skills/<name>/SKILL.md`。不想用 skills CLI 时，把仓库里的整个目录（含子文档和 `agents/`）复制到目标位置，`SKILL.md` 不要在路径里多嵌套一层。装好后重开 Agent 会话确认它认得这个名字。
+CLI 会问装到哪些 Agent，也可以用 `-a codex` 直接指定，Codex 等读取的通用位置是 `.agents/skills/<name>/SKILL.md`。不想用 skills CLI 时，把仓库里的整个目录（含 `agents/`）复制到目标位置，`SKILL.md` 不要在路径里多嵌套一层。装好后重开 Agent 会话确认它认得这个名字。
 
-两者的分工：
+`surowan` 这一个 Skill 同时覆盖两种入口：会话里有 `surowan_*` MCP 工具就走 MCP（第一步调 `surowan_skill_read`，指南由服务器在运行时给出，所以永远是服务器当前的版本）；没有工具就用 `surowan-client` CLI；两者都在时**优先 MCP**。它不列任何业务命令或工具清单。
 
-- **`surowan-client`** 走 CLI。它要求每次任务先跑 `surowan-client doctor --json`，只有退出码 `0` 且 `status` 为 `ok` 才继续；之后只讲怎么用 `help` 渐进式查 API、怎么用 `docs` 查手册、`exec` 的通用约定与凭据纪律，不列任何业务命令。
-- **`surowan-mcp`** 与 **`surowan-mcp-minimal`** 分别指导 Agent 使用标准版与精简版工具。两者都要求先查权限，权限不足就停下来，不找绕行。
-
-Skill 不会随 CLI 自动升级。用 skills CLI 装的运行 `npx skills update <name>`，手工复制的是本地副本，升级时要一起同步。宿主本身仍须允许命令执行和访问你的面板地址，装 Skill 不会授予任何权限。
+Skill 不会随 CLI 自动升级。用 skills CLI 装的运行 `npx skills update surowan`，手工复制的是本地副本，升级时要一起同步。宿主本身仍须允许命令执行和访问你的面板地址，装 Skill 不会授予任何权限。
 
 ## 让 Agent 读本站文档
 

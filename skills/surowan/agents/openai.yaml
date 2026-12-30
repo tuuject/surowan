@@ -1,0 +1,4 @@
+interface:
+  display_name: "Surowan"
+  short_description: "先选入口（有 surowan_* 工具走 MCP，否则用 surowan-client），再按服务器给出的指南操作"
+  default_prompt: "使用 $surowan 处理我的 Surowan 任务：会话里有 surowan_* MCP 工具就先不带参数调用 surowan_skill_read 并照它做（两条都在时 MCP 优先），没有工具就用 surowan-client doctor --json 起步，再用 help 渐进式查 API、docs 查手册；写操作先 --dry-run，计费与破坏性操作在逐项确认后才加 --yes。"

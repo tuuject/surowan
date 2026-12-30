@@ -267,4 +267,4 @@ The old `surowan-utils` CLI has been removed from the repository; deprecating an
 - Account, password, passkey and API-key management are not in the client; they are the browser panel's or the server CLI's.
 - A secret field only accepts a new plaintext (the server names the Keychain entry itself); an existing entry cannot be selected, and changing a connection address requires resubmitting the secret in the same request. Viewing, rotating and cleaning Keychain entries is the panel's **Keychain** page.
 - Query results may carry private messages and prompts; do not publish the whole output.
-- The Agent skill is `skills/surowan-client` in the repository: it only explains this client and how to read the Help, and lists no business commands. Where installing the client is not possible, use the [MCP Server](mcp-server.md) with `skills/surowan-mcp` instead.
+- The Agent skill is `skills/surowan` in the repository: one skill covers both this client and the [MCP Server](mcp-server.md), preferring MCP when both are available. It only explains which entry to use, the shared rules and how to start this client — it lists no business commands.

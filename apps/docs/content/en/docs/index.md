@@ -23,7 +23,7 @@ The docs come in three parts. Pick by the question you have:
 
 **Already running**
 
-- Install the CLI and skills and tune with your coding agent: [Working with coding agents](guides/agent-assisted.md)
+- Install the CLI and the skill and tune with your coding agent: [Working with coding agents](guides/agent-assisted.md)
 
 - Switch models or adjust thinking effort: [Connect and switch models](guides/models.md)
 - Too chatty, too slow, too expensive: [Tune behaviour and cost](guides/tuning.md)

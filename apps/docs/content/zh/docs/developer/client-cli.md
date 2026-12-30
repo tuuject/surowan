@@ -267,4 +267,4 @@ surowan-client exec patch /api/telegram --set-json process_bot_messages=true --d
 - 账号、密码、Passkey 与 API key 管理不在客户端内，只能由浏览器面板或服务端 CLI 完成。
 - 写入密钥字段只能提交新的明文（服务端自动命名存入 Keychain），不能选用已有条目；改连接地址必须在同一次请求里重新提交密钥。密钥条目的查看、轮换与清理只在面板 **Keychain** 页。
 - 查询结果可能含私密消息与 Prompt，不要直接把完整输出公开。
-- 配套的 Agent Skill 是仓库里的 `skills/surowan-client`，只讲怎么用这个客户端、怎么看 Help，不含业务清单。不想装客户端时可以改用 [MCP Server](mcp-server.md) 与 `skills/surowan-mcp`。
+- 配套的 Agent Skill 是仓库里的 `skills/surowan`：一个 Skill 同时覆盖这个客户端与 [MCP Server](mcp-server.md)，两条都在时优先 MCP；它只讲怎么选入口、通用纪律与客户端起步，不含业务清单。

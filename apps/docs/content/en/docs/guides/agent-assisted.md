@@ -1,6 +1,6 @@
 ---
 title: Working with coding agents
-description: Have your local coding agent install the surowan-client CLI and skills in one sentence, connect through one-time pairing, an API key or MCP, and work in a read-propose-confirm-apply-verify loop.
+description: Have your local coding agent install the surowan-client CLI and the surowan skill in one sentence, connect through one-time pairing, an API key or MCP, and work in a read-propose-confirm-apply-verify loop.
 ---
 
 # Working with coding agents
@@ -11,22 +11,22 @@ A local coding agent — Claude Code, Codex, OpenCode, or similar — is good at
 If you have a fresh VPS and want your agent to deploy the server itself over SSH first, start with [Deploy with an AI agent](ai-deploy.md).
 :::
 
-Start with the one-sentence setup prompt below to have your agent install the CLI and skills for you, then read on for the three credential paths, manual commands and safety boundaries.
+Start with the one-sentence setup prompt below to have your agent install the CLI and the skill for you, then read on for the three credential paths, manual commands and safety boundaries.
 
-## Set up the CLI and skills in one sentence
+## Set up the CLI and the skill in one sentence
 
 You do not have to look up package names or flags yourself. Paste this to your local coding agent and replace the placeholders:
 
 ```text
-Please set up the Surowan CLI and agent skills on this machine:
+Please set up the Surowan CLI and agent skill on this machine:
 1. Install `surowan-client` from GitHub Releases (tag prefix `surowan-client-v`; the download and the `SHA256SUMS` check are in the client CLI page) and confirm `surowan-client version` runs. Node.js is not required.
-2. Install the CLI skill with `npx skills add tuuject/surowan --skill surowan-client`. MCP does not require a local skill.
+2. Install the agent skill with `npx skills add tuuject/surowan --skill surowan` — that one skill covers both the CLI and MCP. MCP alone does not require a local skill.
 3. Run `surowan-client auth init --json` to initialize the local client signing key.
 4. Connect to my panel at <https://panel.example.com> (if you can SSH into <user@vps>, use one-time SSH pairing to mint a `read_write` pairing code on the server and claim it; otherwise walk me through creating an API key in the panel and saving it via `--api-key-stdin` without pasting the plaintext key into chat).
 5. Verify connectivity, the credential and the server protocol version with `surowan-client doctor --json`, and report the active permission mode.
 ```
 
-Start a **fresh agent session** after installation so the newly added `surowan-client` (or `surowan-mcp`) skill is loaded, then ask it to inspect invocations or propose changes.
+Start a **fresh agent session** after installation so the newly added `surowan` skill is loaded, then ask it to inspect invocations or propose changes.
 
 The sections below explain each connection method and the manual commands behind it.
 
@@ -150,23 +150,19 @@ Authorization: Bearer pwk_<your API key>
 
 The full tool surface, protocol versions and error conventions are in [MCP server](../developer/mcp-server.md).
 
-## Install the agent skills
+## Install the agent skill
 
-The repository's `skills/` directory holds the skills for external coding agents, separate from the bot's System Skills. The npm package and Docker image already include both MCP guides. To install a local copy as well, choose the one matching your endpoint (replace `surowan-mcp` with `surowan-mcp-minimal` for `/mcp/minimal`):
+The repository's `skills/` directory holds the skills for external coding agents, separate from the bot's System Skills. The npm package and Docker image already include both MCP guides; **MCP alone needs no local skill**. Installing a local skill is one command:
 
 ```bash
-npx skills add tuuject/surowan --skill surowan-client
-npx skills add tuuject/surowan --skill surowan-mcp
+npx skills add tuuject/surowan --skill surowan
 ```
 
-The CLI asks which agents to install into, and `-a codex` picks one directly; the common location Codex and friends read is `.agents/skills/<name>/SKILL.md`. Without the skills CLI, copy the whole directory (subdocuments and `agents/` included) so `SKILL.md` sits directly inside it, not one level deeper. Reopen the agent session afterwards and confirm it recognises the name.
+The CLI asks which agents to install into, and `-a codex` picks one directly; the common location Codex and friends read is `.agents/skills/<name>/SKILL.md`. Without the skills CLI, copy the whole directory (`agents/` included) so `SKILL.md` sits directly inside it, not one level deeper. Reopen the agent session afterwards and confirm it recognises the name.
 
-How the two differ:
+The one `surowan` skill covers both entries: with `surowan_*` MCP tools in the session it uses MCP (starting with `surowan_skill_read`; the guide comes from the server at run time, so it is always the server's current version), without them it uses the `surowan-client` CLI, and when both are present **MCP wins**. It lists no business commands and no tool catalogue.
 
-- **`surowan-client`** drives the CLI. Every task starts with `surowan-client doctor --json`, and it only continues when that exits `0` with `status: ok`. It then explains nothing but how to discover the API through `help` as you go, how to read the manual through `docs`, the shared `exec` conventions and credential discipline — it lists no business commands at all.
-- **`surowan-mcp`** and **`surowan-mcp-minimal`** explain the standard and minimal tools respectively. Both require the agent to check permissions and stop if the credential lacks a grant.
-
-Skills do not upgrade with the CLI: a skills-CLI install updates with `npx skills update <name>`, while a manual copy is a local snapshot you have to refresh. The host still has to allow command execution and network access to your panel — installing a skill grants no permission by itself.
+Skills do not upgrade with the CLI: a skills-CLI install updates with `npx skills update surowan`, while a manual copy is a local snapshot you have to refresh. The host still has to allow command execution and network access to your panel — installing a skill grants no permission by itself.
 
 ## Let your agent read these docs
 

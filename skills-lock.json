@@ -9,8 +9,8 @@
       "sourceType": "github",
       "via": "."
     },
-    "surowan-client": {
-      "computedHash": "fcbc5453983b8d2dfbe8875e492ed9d0a90eae4d4cd17d70ac7acb04b73d3e95",
+    "surowan": {
+      "computedHash": "81c75ccfc1a584a7592ae1a18fa63ab029561122cd2991f8b508136a498799f0",
       "source": "./skills",
       "sourceType": "local"
     },
