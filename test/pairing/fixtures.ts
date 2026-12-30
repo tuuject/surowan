@@ -5,16 +5,20 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fauxProvider } from '@earendil-works/pi-ai';
 import { canonicalSignatureString, formatSignatureAuthorization, pairingProofString } from '@surowan/admin-surface';
 import { afterAll, expect } from 'vitest';
 import { runCli } from '../../packages/cli/src/run.ts';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
+import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
+import { keychainPath } from '../../src/platform/keychain.ts';
+import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import type { RuntimeConfigurationStore } from '../../src/platform/runtime-config.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { builtinPluginPanel } from '../fixtures/plugin-panel.ts';
-import { testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
+import { fauxRegistry, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 export const SERVER_CLI = fileURLToPath(new URL('../../src/cli.ts', import.meta.url));
 const CLIENT_CLI = fileURLToPath(new URL('../../packages/cli/src/bin.ts', import.meta.url));
@@ -81,6 +85,14 @@ export interface PairingFixtureOptions {
   readonly publicUrl?: string;
   /** The bind address the config file records; defaults to loopback. */
   readonly bindHost?: string;
+  /**
+   * Wire a config reloader, which is what makes the provider routes answer. The
+   * `surowan-client` end-to-end test needs it: a write whose revision comes from
+   * `GET /api/providers` cannot be exercised without one.
+   */
+  readonly withConfigReloader?: boolean;
+  /** A directory to serve as the packed manual, for a Help Center read. */
+  readonly manualRoot?: string;
 }
 
 export async function pairingFixture(options: PairingFixtureOptions = {}): Promise<PairingFixture> {
@@ -112,9 +124,35 @@ export async function pairingFixture(options: PairingFixtureOptions = {}): Promi
   }
   // The schema pins admin.port >= 1; port 0 lets the OS assign a loopback port.
   admin.port = 0;
-  const configStore = await testConfigStore(loaded);
+  const configStore = await testConfigStore(
+    loaded,
+    options.withConfigReloader === true ? fauxRegistry(fauxProvider({ provider: 'agent' })) : undefined,
+  );
+  // A reloader resolves the configuration's keychain entries, so the store has
+  // to know the jar; a fixture without one never resolves anything.
+  const secrets = options.withConfigReloader === true ? new SecretStore(keychainPath(configPath)) : new SecretStore();
+  const reloader =
+    options.withConfigReloader === true
+      ? new ConfigReloader({
+          loaded,
+          store: configStore,
+          modelSwitcher: new AgentModelSwitcher(configStore),
+          secrets,
+          validateAgentModel: () => undefined,
+          onPublished: () => undefined,
+        })
+      : undefined;
   const store = await SqliteStore.open(loaded.config);
-  let server = new AdminServer({ store, configStore, secrets: new SecretStore(), pluginPanel: builtinPluginPanel });
+  const build = (): AdminServer =>
+    new AdminServer({
+      store,
+      configStore,
+      secrets,
+      pluginPanel: builtinPluginPanel,
+      ...(reloader === undefined ? {} : { configReloader: reloader }),
+      ...(options.manualRoot === undefined ? {} : { mcpManualRoot: options.manualRoot }),
+    });
+  let server = build();
   let baseUrl = await start(server);
   const fixture: PairingFixture = {
     directory,
@@ -127,7 +165,7 @@ export async function pairingFixture(options: PairingFixtureOptions = {}): Promi
     },
     restart: async () => {
       await server.stop();
-      server = new AdminServer({ store, configStore, secrets: new SecretStore(), pluginPanel: builtinPluginPanel });
+      server = build();
       baseUrl = await start(server);
       return baseUrl;
     },
