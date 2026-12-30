@@ -177,12 +177,12 @@ test('every body route is named on the hand-written page its pointer leads to', 
 
 test('a pointer reaches the sections the route needs, not only its own group', () => {
   const sections = (group: string, locale: 'zh' | 'en') => catalogGroup(group)?.reference[locale] ?? [];
-  // The contract version and the display form are documented on the same page as
+  // The server protocol version and the display form are documented on the same page as
   // the catalog, under sections of their own.
   expect(sections('interface', 'en')).toEqual(
-    expect.arrayContaining(['The contract version', 'Catalog', 'Help Center', 'Human-readable output']),
+    expect.arrayContaining(['The server protocol version', 'Catalog', 'Help Center', 'Human-readable output']),
   );
-  expect(sections('interface', 'zh')).toEqual(expect.arrayContaining(['契约版本', '人类可读输出']));
+  expect(sections('interface', 'zh')).toEqual(expect.arrayContaining(['服务端协议版本', '人类可读输出']));
   // `context message image` is documented under the media heading, not the
   // messages one, so the group points at both.
   expect(sections('messages', 'en')).toEqual(expect.arrayContaining(['Media and exports']));

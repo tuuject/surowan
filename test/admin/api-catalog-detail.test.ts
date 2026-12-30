@@ -6,7 +6,7 @@
  */
 import { ADMIN_SURFACE_SPECS, findSurfaceSpec, findSurfaceSpecs } from '@surowan/admin-surface';
 import { expect, test } from 'vitest';
-import { CATALOG_CONTRACT_VERSION } from '../../src/ingress/admin/catalog/index.ts';
+import { SERVER_PROTOCOL_VERSION } from '../../src/ingress/admin/protocol.ts';
 import { readJson, showPath } from './api-catalog-support.ts';
 import { auth, fixture, request } from './inspection-fixtures.ts';
 
@@ -16,7 +16,7 @@ test('detail accepts a template path and a filled path and reports every command
     await server.handle(request(showPath(method, path), { headers: auth(key) }));
 
   const template = await readJson(await open('GET', '/api/invocations/:id'));
-  expect(template.contract_version).toBe(CATALOG_CONTRACT_VERSION);
+  expect(template.protocol_version).toBe(SERVER_PROTOCOL_VERSION);
   expect(template.commands).toHaveLength(1);
   expect(template.commands[0]).toMatchObject({
     command: 'invocation show',
@@ -167,7 +167,7 @@ test('detail refuses a bad request and reports an unmatched path as an empty lis
   expect((await open('path=/api/overview')).status).toBe(400);
   expect((await open('method=GET')).status).toBe(400);
   const none = await readJson(await open('method=GET&path=/api/does-not-exist'));
-  expect(none).toMatchObject({ contract_version: CATALOG_CONTRACT_VERSION, commands: [] });
+  expect(none).toMatchObject({ protocol_version: SERVER_PROTOCOL_VERSION, commands: [] });
 });
 
 test('a filled path resolves the winning pattern and validates its positionals', async () => {

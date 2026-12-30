@@ -11,6 +11,7 @@ import { searchQuery, searchScore } from '../../../platform/text-search.ts';
 import { parsePageParam } from '../../../store/admin-query/listing.ts';
 import { type ApiKeyPermissions, accessAllowed } from '../api-keys.ts';
 import { hasDisplayDeclaration } from '../display/declarations/index.ts';
+import { SERVER_PROTOCOL_VERSION } from '../protocol.ts';
 import { catalogAssignment, catalogDocumentation, specForCommand } from './assignment.ts';
 import { CATALOG_GROUPS, catalogGroup } from './pages/index.ts';
 import { type CatalogRevisionView, revisionDetail } from './revision.ts';
@@ -26,17 +27,11 @@ import { httpBodyKind, PROGRAMMATIC_ONLY_COMMANDS } from './rules.ts';
  * The catalog never repeats what the manual already says about a request body:
  * a detail answer carries a pointer to the page that documents the route, and
  * the client reads that page through the Help Center routes.
+ *
+ * The server protocol version is part of every answer, in the body here and in
+ * the response header added by the Admin server itself; see
+ * `../protocol.ts` for what raising it means.
  */
-
-/** Bumped when a field below changes meaning, so a newer client can refuse an older server. */
-export const CATALOG_CONTRACT_VERSION = 1;
-
-/**
- * Every catalog answer carries its contract version in this header, in both the
- * JSON and the display form, so a client does not have to parse a field or a
- * sentence to learn which server it is talking to.
- */
-export const CATALOG_CONTRACT_HEADER = 'x-surowan-catalog-contract';
 
 export const CATALOG_DEFAULT_PAGE_SIZE = 10;
 export const CATALOG_MAX_PAGE_SIZE = 50;
@@ -113,7 +108,7 @@ function summaryOf(spec: EndpointSpec, permissions: ApiKeyPermissions, caller: C
 
 /** The top-level view: one row per group that holds at least one reachable route. */
 export function browseCatalog(): {
-  readonly contract_version: number;
+  readonly protocol_version: number;
   readonly groups: readonly CatalogGroupEntry[];
 } {
   const counts = new Map<string, number>();
@@ -124,7 +119,7 @@ export function browseCatalog(): {
     }
   }
   return {
-    contract_version: CATALOG_CONTRACT_VERSION,
+    protocol_version: SERVER_PROTOCOL_VERSION,
     groups: CATALOG_GROUPS.filter((group) => counts.has(group.id)).map((group) => ({
       id: group.id,
       page: group.page,
@@ -146,7 +141,7 @@ export function catalogGroupView(
   permissions: ApiKeyPermissions,
   caller: CatalogCaller,
 ): {
-  readonly contract_version: number;
+  readonly protocol_version: number;
   readonly group: Omit<CatalogGroupEntry, 'count'>;
   readonly commands: readonly CatalogCommandSummary[];
   readonly total: number;
@@ -163,7 +158,7 @@ export function catalogGroupView(
     return null;
   }
   return {
-    contract_version: CATALOG_CONTRACT_VERSION,
+    protocol_version: SERVER_PROTOCOL_VERSION,
     group: {
       id: definition.id,
       page: definition.page,
@@ -176,7 +171,7 @@ export function catalogGroupView(
 }
 
 export interface CatalogSearchView {
-  readonly contract_version: number;
+  readonly protocol_version: number;
   readonly query: string;
   readonly offset: number;
   readonly limit: number;
@@ -221,7 +216,7 @@ export function searchCatalog(
     .filter((hit) => hit.score > 0)
     .sort((left, right) => right.score - left.score);
   return {
-    contract_version: CATALOG_CONTRACT_VERSION,
+    protocol_version: SERVER_PROTOCOL_VERSION,
     query: raw,
     offset,
     limit,
@@ -310,7 +305,7 @@ export function catalogCommandView(
   permissions: ApiKeyPermissions,
   caller: CatalogCaller,
 ): {
-  readonly contract_version: number;
+  readonly protocol_version: number;
   readonly method: string;
   readonly path: string;
   readonly commands: readonly CatalogCommandDetail[];
@@ -327,7 +322,7 @@ export function catalogCommandView(
   const template = segments.some((segment) => segment.startsWith(':'));
   const specs = template ? samePattern(method, segments) : concreteMatches(method, segments);
   const commands = specs.filter(isProgrammaticReachable).map((spec) => detailOf(spec, permissions, caller));
-  return { contract_version: CATALOG_CONTRACT_VERSION, method, path, commands };
+  return { protocol_version: SERVER_PROTOCOL_VERSION, method, path, commands };
 }
 
 /** The path below `/api`; a leading `/api` and a query string are both accepted. */

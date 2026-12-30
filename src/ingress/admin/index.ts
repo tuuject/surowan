@@ -21,6 +21,7 @@ import { McpEndpoint, type McpEndpointDeps } from './mcp/index.ts';
 import { McpOAuth, oauthDisabled } from './oauth/index.ts';
 import type { AdminConfig, AdminServerOptions } from './options.ts';
 import { AdminPasskeys } from './passkeys.ts';
+import { withProtocolVersion } from './protocol.ts';
 import { type AdminRoutes, createAdminRoutes } from './routes/index.ts';
 
 export class AdminServer {
@@ -165,18 +166,23 @@ export class AdminServer {
         // The display wrapper sits outside the route groups on purpose: it sees
         // every answer once, so no route handler has to know that a caller asked
         // for blocks, and a route without a declaration cannot change behaviour.
-        return await applyDisplay(
-          request,
-          segments.slice(1),
-          await this.#api(request, url, segments.slice(1), clientAddress),
+        return withProtocolVersion(
+          await applyDisplay(
+            request,
+            segments.slice(1),
+            await this.#api(request, url, segments.slice(1), clientAddress),
+          ),
         );
       }
       return await this.#routes.static(request, segments);
     } catch (error) {
       if (error instanceof AdminAuthError || error instanceof AdminQueryError) {
-        return json(
-          { error: redact(this.#secrets, error.code), message: redact(this.#secrets, error.message) },
-          error.status,
+        return this.#apiOnly(
+          segments,
+          json(
+            { error: redact(this.#secrets, error.code), message: redact(this.#secrets, error.message) },
+            error.status,
+          ),
         );
       }
       console.error(
@@ -187,14 +193,27 @@ export class AdminServer {
           at: new Date().toISOString(),
         }),
       );
-      return json({ error: 'internal_error', message: 'Admin request failed' }, 500);
+      return this.#apiOnly(segments, json({ error: 'internal_error', message: 'Admin request failed' }, 500));
     }
+  }
+
+  /**
+   * The protocol version belongs to the API only: an MCP endpoint or a static
+   * file is not part of it, and a refusal raised while serving one must not
+   * start claiming a version.
+   */
+  #apiOnly(segments: readonly string[], response: Response): Response {
+    return segments[0] === 'api' ? withProtocolVersion(response) : response;
   }
 
   /**
    * The `/api` dispatch contract: method and Origin gates, the API-key surface,
    * the session gate, then the route groups in their fixed order. A group that
    * does not recognise the path returns `undefined` and the next one runs.
+   *
+   * The caller of `handle` stamps the server protocol version on whatever comes
+   * out of here, including every refusal below, so a client can learn the
+   * version from a `401`, a `403` or a `405` and not only from a success.
    */
   async #api(request: Request, url: URL, segments: readonly string[], clientAddress: string): Promise<Response> {
     if (

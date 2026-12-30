@@ -8,10 +8,10 @@
  */
 import { ADMIN_SURFACE_SPECS, findSurfaceSpec, specIsMcpExposed } from '@surowan/admin-surface';
 import { expect, test } from 'vitest';
-import { CATALOG_CONTRACT_HEADER } from '../../src/ingress/admin/catalog/index.ts';
 import { time } from '../../src/ingress/admin/display/blocks.ts';
 import { displayCommands } from '../../src/ingress/admin/display/declarations/index.ts';
 import { applyDisplay, DISPLAY_MEDIA_TYPE } from '../../src/ingress/admin/display/index.ts';
+import { PROTOCOL_VERSION_HEADER, SERVER_PROTOCOL_VERSION } from '../../src/ingress/admin/protocol.ts';
 import { readJson } from './api-catalog-support.ts';
 import { assertBlocks, DISPLAY_HEADERS, displayRoutes, textOf } from './display-support.ts';
 import { auth, fixture, request } from './inspection-fixtures.ts';
@@ -55,10 +55,11 @@ test('every declared route answers legal blocks, and answers the same JSON witho
     expect(rendered.length, route.path).toBeGreaterThan(40);
     expect(rendered, route.path).not.toContain('[object Object]');
     expect(rendered, route.path).not.toContain('undefined');
-    // The contract version travels in a header, in both modes, and never as a
+    // The protocol version travels in a header, in both modes, and never as a
     // block: an agent reading `help` should not have to parse a sentence for it.
-    expect(display.headers.get(CATALOG_CONTRACT_HEADER), route.path).toBe(plain.headers.get(CATALOG_CONTRACT_HEADER));
-    expect(rendered, route.path).not.toContain('contract version');
+    expect(plain.headers.get(PROTOCOL_VERSION_HEADER), route.path).toBe(String(SERVER_PROTOCOL_VERSION));
+    expect(display.headers.get(PROTOCOL_VERSION_HEADER), route.path).toBe(String(SERVER_PROTOCOL_VERSION));
+    expect(rendered, route.path).not.toContain('protocol version');
   }
 });
 

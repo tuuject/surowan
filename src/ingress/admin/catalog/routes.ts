@@ -2,8 +2,6 @@ import { json } from '../../../admin-api/http.ts';
 import type { ApiKeyPermissions } from '../api-keys.ts';
 import {
   browseCatalog,
-  CATALOG_CONTRACT_HEADER,
-  CATALOG_CONTRACT_VERSION,
   type CatalogCaller,
   CatalogQueryError,
   catalogCommandView,
@@ -13,9 +11,10 @@ import {
 
 /**
  * `/api/catalog*`: the read-only discovery surface a thin client browses before
- * it can call anything. Every answer carries `contract_version` in its body and
- * in the `x-surowan-catalog-contract` response header, so a newer client can
- * refuse an older server instead of guessing at a field that is missing.
+ * it can call anything. Every answer carries the server protocol version in its
+ * body, and the Admin server stamps the same number on the response header of
+ * every `/api` answer, so a newer client can refuse an older server instead of
+ * guessing at a field that is missing.
  *
  * `permissions` and `caller` are the caller's, per request: a panel session holds
  * every grant but never reaches the programmatic-only routes, an API key or
@@ -24,15 +23,12 @@ import {
  */
 export function createCatalogAdminHandler() {
   /**
-   * Every answer, success or refusal, carries the contract version: a client
-   * that is too new for this server should learn that from a 400 as well. The
-   * body of a refusal carries no `contract_version`; the header is the promise.
+   * The body of an answer. A refusal carries no `protocol_version`; the
+   * response header the Admin server adds is the promise, and it is on a
+   * refusal too, so a client that is too new for this server should learn that
+   * from a 400 as well.
    */
-  const permitted = (body: object, status = 200): Response => {
-    const response = json(body, status);
-    response.headers.set(CATALOG_CONTRACT_HEADER, String(CATALOG_CONTRACT_VERSION));
-    return response;
-  };
+  const permitted = (body: object, status = 200): Response => json(body, status);
 
   /** One value per key: a repeated scalar parameter is ambiguous, so it is refused. */
   const scalarParam = (url: URL, key: string): string | undefined => {
