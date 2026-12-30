@@ -37,7 +37,20 @@ function catalogBrowse(body: unknown): readonly DisplayBlock[] {
 }
 
 function catalogCommands(title: string, body: unknown): readonly DisplayBlock[] {
-  const rows = items(body, 'commands').map((row) => [
+  const commands = items(body, 'commands');
+  const query = field(body, 'query');
+  if (commands.length === 0) {
+    // An empty table is a question the caller has to re-ask, not an answer. The
+    // search is the only one of the two that can legitimately come back empty.
+    return [
+      textBlock(
+        typeof query === 'string' && query.length > 0
+          ? `No command matches ${query}. Try a shorter or more general keyword, or browse the groups with GET /api/catalog.`
+          : 'This group lists no command a programmatic credential can reach.',
+      ),
+    ];
+  }
+  const rows = commands.map((row) => [
     str(field(row, 'command')),
     str(field(row, 'method')),
     str(field(row, 'path')),

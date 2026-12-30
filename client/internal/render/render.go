@@ -5,6 +5,10 @@
 // shapes and never interprets a business field. Markdown is written as it
 // arrived; a table is aligned by terminal cell width, because a CJK glyph takes
 // two cells and padding by rune count would shear the columns.
+//
+// Everything written here passes through `cleanText`/`cleanCell` first: chat
+// titles and memo summaries are user-controlled, and a terminal escape sequence
+// in one of them would otherwise be handed to the administrator's terminal.
 package render
 
 import (
@@ -23,6 +27,26 @@ type Block struct {
 	Rows     [][]string `json:"rows"`
 	Items    []Item     `json:"items"`
 	Markdown string     `json:"markdown"`
+	// Raw is the block's own JSON, kept only for a format this client does not
+	// know, so the answer is shown instead of dropped.
+	Raw json.RawMessage `json:"-"`
+}
+
+// UnmarshalJSON keeps the original bytes of a block whose format this client
+// does not understand; the parsed fields would lose the ones it did not model.
+func (b *Block) UnmarshalJSON(data []byte) error {
+	type plain Block
+	var parsed plain
+	if err := json.Unmarshal(data, &parsed); err != nil {
+		return err
+	}
+	*b = Block(parsed)
+	switch parsed.Format {
+	case "text", "table", "key-value", "markdown":
+	default:
+		b.Raw = append(json.RawMessage(nil), data...)
+	}
+	return nil
 }
 
 // Item is one key-value pair.
@@ -72,12 +96,12 @@ func RenderDocument(document Document) string {
 
 func writeBlock(writer io.Writer, block Block) {
 	if block.Title != "" {
-		_, _ = io.WriteString(writer, block.Title+"\n")
+		_, _ = io.WriteString(writer, cleanCell(block.Title)+"\n")
 	}
 	switch block.Format {
 	case "text":
 		if block.Text != "" {
-			_, _ = io.WriteString(writer, block.Text+"\n")
+			_, _ = io.WriteString(writer, cleanText(block.Text)+"\n")
 		}
 	case "table":
 		writeTable(writer, block.Columns, block.Rows)
@@ -85,19 +109,19 @@ func writeBlock(writer io.Writer, block Block) {
 		writeKeyValue(writer, block.Items)
 	case "markdown":
 		if block.Markdown != "" {
-			_, _ = io.WriteString(writer, block.Markdown)
-			if !strings.HasSuffix(block.Markdown, "\n") {
+			text := cleanText(block.Markdown)
+			_, _ = io.WriteString(writer, text)
+			if !strings.HasSuffix(text, "\n") {
 				_, _ = io.WriteString(writer, "\n")
 			}
 		}
 	default:
-		// A format added later is shown as its JSON rather than dropped: the
+		// A format added later is shown as it arrived rather than dropped: the
 		// client is older than the server's display vocabulary.
-		encoded, err := json.Marshal(block)
-		if err == nil {
-			_, _ = writer.Write(encoded)
-			_, _ = io.WriteString(writer, "\n")
+		if len(block.Raw) == 0 {
+			return
 		}
+		_, _ = io.WriteString(writer, cleanCell(string(block.Raw))+"\n")
 	}
 }
 
@@ -106,26 +130,37 @@ func writeBlock(writer io.Writer, block Block) {
 const columnGap = 2
 
 func writeTable(writer io.Writer, columns []string, rows [][]string) {
-	widths := make([]int, len(columns))
+	cleaned := make([]string, len(columns))
 	for index, column := range columns {
-		widths[index] = StringWidth(cellText(column))
+		cleaned[index] = cleanCell(column)
 	}
-	for _, row := range rows {
-		for index := range columns {
+	cleanRows := make([][]string, len(rows))
+	for index, row := range rows {
+		cleanRows[index] = make([]string, len(row))
+		for cell, value := range row {
+			cleanRows[index][cell] = cleanCell(value)
+		}
+	}
+	widths := make([]int, len(cleaned))
+	for index, column := range cleaned {
+		widths[index] = StringWidth(column)
+	}
+	for _, row := range cleanRows {
+		for index := range cleaned {
 			if index < len(row) {
-				if width := StringWidth(cellText(row[index])); width > widths[index] {
+				if width := StringWidth(row[index]); width > widths[index] {
 					widths[index] = width
 				}
 			}
 		}
 	}
-	writeRow(writer, columns, widths)
-	dashes := make([]string, len(columns))
+	writeRow(writer, cleaned, widths)
+	dashes := make([]string, len(cleaned))
 	for index, width := range widths {
 		dashes[index] = strings.Repeat("-", width)
 	}
 	writeRow(writer, dashes, widths)
-	for _, row := range rows {
+	for _, row := range cleanRows {
 		writeRow(writer, row, widths)
 	}
 }
@@ -137,7 +172,7 @@ func writeRow(writer io.Writer, cells []string, widths []int) {
 	for index, width := range widths {
 		cell := ""
 		if index < len(cells) {
-			cell = cellText(cells[index])
+			cell = cells[index]
 		}
 		if index == len(widths)-1 {
 			builder.WriteString(cell)
@@ -149,18 +184,65 @@ func writeRow(writer io.Writer, cells []string, widths []int) {
 	_, _ = io.WriteString(writer, strings.TrimRight(builder.String(), " ")+"\n")
 }
 
-// cellText keeps a cell on one line: a newline would break the row it is in.
-func cellText(cell string) string { return strings.ReplaceAll(cell, "\n", " ") }
-
 func writeKeyValue(writer io.Writer, items []Item) {
 	width := 0
 	for _, item := range items {
-		if itemWidth := StringWidth(item.Key) + 1; itemWidth > width {
+		if itemWidth := StringWidth(cleanCell(item.Key)) + 1; itemWidth > width {
 			width = itemWidth
 		}
 	}
 	for _, item := range items {
-		label := item.Key + ":"
-		_, _ = io.WriteString(writer, PadRight(label, width)+spaces(columnGap)+item.Value+"\n")
+		label := cleanCell(item.Key) + ":"
+		_, _ = io.WriteString(writer, PadRight(label, width)+spaces(columnGap)+cleanCell(item.Value)+"\n")
 	}
+}
+
+// cleanText keeps the layout a paragraph or a document needs (`\n`, `\t`) and
+// makes every other control character visible.
+func cleanText(text string) string { return replaceControl(text, true) }
+
+// cleanCell is one line: a tab, a newline or a carriage return would break the
+// row or the column it is in.
+func cleanCell(text string) string { return replaceControl(text, false) }
+
+func replaceControl(text string, keepLayout bool) string {
+	var builder strings.Builder
+	builder.Grow(len(text))
+	for _, character := range text {
+		switch {
+		case character == '\n' && keepLayout:
+			builder.WriteRune(character)
+		case character == '\n':
+			builder.WriteByte(' ')
+		case character == '\t' && keepLayout:
+			builder.WriteRune(character)
+		case isControl(character):
+			builder.WriteString(visibleEscape(character))
+		default:
+			builder.WriteRune(character)
+		}
+	}
+	return builder.String()
+}
+
+// isControl reports a character a terminal acts on instead of printing: C0,
+// DEL, and the C1 range that arrived as UTF-8.
+func isControl(character rune) bool {
+	return character < 0x20 || character == 0x7f || (character >= 0x80 && character <= 0x9f)
+}
+
+// visibleEscape renders one control character so a reader can see it was there.
+func visibleEscape(character rune) string {
+	switch character {
+	case '\n':
+		return `\n`
+	case '\r':
+		return `\r`
+	case '\t':
+		return `\t`
+	}
+	if character <= 0x1f || character == 0x7f {
+		return fmt.Sprintf(`\x%02x`, character)
+	}
+	return fmt.Sprintf(`\u%04x`, character)
 }
