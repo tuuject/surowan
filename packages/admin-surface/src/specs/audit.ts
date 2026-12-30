@@ -2,17 +2,15 @@ import type { EndpointSpec } from '../types.ts';
 
 /**
  * The panel's read-only audit pages and the invocation inspection/replay
- * surface. The inspection and replay rows are `cli: false` because the CLI
- * already has first-class handlers for them; they still belong here so MCP and
- * API-key authorization use the same table. `invocation resume` is a plain
- * panel row: a panel route wins over the first-class group of the same name.
+ * surface. Every row belongs here so the MCP server, the API catalog and
+ * API-key authorization all use the same table; the thin client calls these
+ * routes through its generic `exec <method> <path>`.
  */
 export const AUDIT_SPECS: readonly EndpointSpec[] = [
   {
     command: 'invocation list',
     method: 'GET',
     path: 'invocations',
-    cli: false,
     params: ['chat', 'state', 'host', 'model', 'search', 'at', 'from', 'to', 'limit', 'offset', 'as-of=as_of'],
     summary:
       'List invocations, optionally filtered by chat, state, host, model, message search or time; chat is a chat id of host (Telegram when none is named)',
@@ -21,7 +19,6 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'invocation show',
     method: 'GET',
     path: 'invocations/:id',
-    cli: false,
     positional: [{ name: 'id', kind: 'decimal' }],
     summary: 'Show one invocation with its model calls, tool calls, sends and context messages',
   },
@@ -29,7 +26,6 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'invocation prompts',
     method: 'GET',
     path: 'invocations/:id/prompts',
-    cli: false,
     positional: [{ name: 'id', kind: 'decimal' }],
     summary: 'Show the current global/group prompt templates a replay of this invocation would use',
   },
@@ -37,7 +33,6 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'invocation replay-preflight',
     method: 'GET',
     path: 'invocations/:id/replay-preflight',
-    cli: false,
     positional: [{ name: 'id', kind: 'decimal' }],
     params: ['before_send_id', 'provider', 'model', 'thinking_level'],
     summary: 'Check whether a replay is possible and report the scene, without calling a model',
@@ -46,7 +41,6 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'invocation media',
     method: 'GET',
     path: 'invocations/:id/media',
-    cli: false,
     positional: [{ name: 'id', kind: 'decimal' }],
     summary: 'List the media files the invocation snapshot authorizes',
   },
@@ -54,7 +48,6 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'invocation media content',
     method: 'GET',
     path: 'invocations/:id/media/:media_id/content',
-    cli: false,
     positional: [
       { name: 'id', kind: 'decimal' },
       { name: 'media_id', kind: 'decimal' },
@@ -67,7 +60,6 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'invocation replay',
     method: 'POST',
     path: 'invocations/:id/replay',
-    cli: false,
     positional: [{ name: 'id', kind: 'decimal' }],
     body: true,
     access: 'paid',
@@ -88,7 +80,6 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'config view',
     method: 'GET',
     path: 'config/view',
-    cli: false,
     params: ['source'],
     summary: 'Read the redacted active or on-disk configuration',
   },
@@ -96,14 +87,12 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'models list',
     method: 'GET',
     path: 'models',
-    cli: false,
     summary: 'List text models available from the active configuration',
   },
   {
     command: 'prompt global view',
     method: 'GET',
     path: 'prompts/global',
-    cli: false,
     params: ['source'],
     summary: 'Read the current global prompt template',
   },
@@ -111,7 +100,6 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'prompt group view',
     method: 'GET',
     path: 'prompts/group',
-    cli: false,
     params: ['chat', 'source'],
     summary: 'Read the current group prompt template for a chat',
   },
@@ -119,7 +107,6 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'key show',
     method: 'GET',
     path: 'key',
-    cli: false,
     summary: 'Show the current API key and the permissions it holds',
   },
   {
@@ -132,7 +119,6 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'invocation tool image',
     method: 'GET',
     path: 'invocations/:id/tools/:tool_call_id/images/:asset_id',
-    cli: false,
     positional: [
       { name: 'id', kind: 'decimal' },
       { name: 'tool_call_id', kind: 'text' },
@@ -145,7 +131,6 @@ export const AUDIT_SPECS: readonly EndpointSpec[] = [
     command: 'context message image',
     method: 'GET',
     path: 'contexts/:conversation_id/messages/:seq/images/:asset_id',
-    cli: false,
     positional: [
       { name: 'conversation_id', kind: 'decimal' },
       { name: 'seq', kind: 'decimal' },

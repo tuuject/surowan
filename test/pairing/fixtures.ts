@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import { fauxProvider } from '@earendil-works/pi-ai';
 import { canonicalSignatureString, formatSignatureAuthorization, pairingProofString } from '@surowan/admin-surface';
 import { afterAll, expect } from 'vitest';
-import { runCli } from '../../packages/cli/src/run.ts';
 import { type LoadedConfig, loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
@@ -21,7 +20,6 @@ import { builtinPluginPanel } from '../fixtures/plugin-panel.ts';
 import { fauxRegistry, testConfigJsonc, testConfigStore, writeTestConfig } from '../helpers.ts';
 
 export const SERVER_CLI = fileURLToPath(new URL('../../src/cli.ts', import.meta.url));
-const CLIENT_CLI = fileURLToPath(new URL('../../packages/cli/src/bin.ts', import.meta.url));
 
 const directories: string[] = [];
 
@@ -91,6 +89,11 @@ export interface PairingFixtureOptions {
    * `GET /api/providers` cannot be exercised without one.
    */
   readonly withConfigReloader?: boolean;
+  /**
+   * Wire a replay preflight and runner. Without them the replay routes answer
+   * `replay_unavailable`, so the manual's replay commands cannot be exercised.
+   */
+  readonly withReplay?: boolean;
   /** A directory to serve as the packed manual, for a Help Center read. */
   readonly manualRoot?: string;
 }
@@ -151,6 +154,38 @@ export async function pairingFixture(options: PairingFixtureOptions = {}): Promi
       pluginPanel: builtinPluginPanel,
       ...(reloader === undefined ? {} : { configReloader: reloader }),
       ...(options.manualRoot === undefined ? {} : { mcpManualRoot: options.manualRoot }),
+      // A preflight that reports a cleared scene, and a runner that does nothing:
+      // the routes then answer their real documents instead of "not wired".
+      ...(options.withReplay === true
+        ? {
+            replayPreflight: () => ({
+              available: false,
+              reason: 'replay_scene_unavailable',
+              message: 'the fixture has no replayable scene',
+              prompt_overrides_available: false,
+              omitted_images: null,
+              fidelity: {
+                input: 'historical_public_chat',
+                model_selection: 'current_chat_config',
+                prompt_selection: 'current_chat_config',
+                tool_selection: 'current_registry',
+                hot_injections: 'not_replayed',
+                external_tools: 'blocked',
+                system_resources: 'current_read_only',
+                side_effects: 'synthetic',
+              },
+            }),
+            replayInvocation: async () => ({}),
+            invocationPrompts: (id: bigint) => ({
+              source: 'active',
+              source_invocation_id: id.toString(),
+              global_prompt: 'You are a concise test agent.',
+              group_prompt: 'Be brief.',
+              template_values: { agent: { name: 'Surowan', username: 'surowan_bot' }, timezone: 'UTC', ctx: {} },
+              core_read_only: true,
+            }),
+          }
+        : {}),
     });
   let server = build();
   let baseUrl = await start(server);
@@ -188,37 +223,6 @@ export async function runServerCli(configPath: string, args: readonly string[]):
   delete env.SUROWAN_ENDPOINT;
   delete env.SUROWAN_API_KEY;
   const result = await spawnCli(SERVER_CLI, [...args, '--config', configPath], env);
-  cliOutput.push(result.stdout, result.stderr);
-  return result;
-}
-
-/** In-process client CLI on a temp HOME: no real env and no saved credentials. */
-export async function runClientCli(home: string, args: readonly string[]): Promise<CliResult> {
-  const output = { stdout: '', stderr: '' };
-  const code = await runCli(args, {
-    homeDir: home,
-    env: {},
-    io: {
-      stdout: (text) => {
-        output.stdout += text;
-      },
-      stderr: (text) => {
-        output.stderr += text;
-      },
-    },
-  });
-  cliOutput.push(output.stdout, output.stderr);
-  return { code, ...output };
-}
-
-/** The published binary, for the one test that must see a real process boundary. */
-export async function runClientBin(home: string, args: readonly string[]): Promise<CliResult> {
-  const env: Record<string, string | undefined> = { ...process.env };
-  delete env.SUROWAN_ENDPOINT;
-  delete env.SUROWAN_API_KEY;
-  env.HOME = home;
-  env.USERPROFILE = home;
-  const result = await spawnCli(CLIENT_CLI, args, env);
   cliOutput.push(result.stdout, result.stderr);
   return result;
 }

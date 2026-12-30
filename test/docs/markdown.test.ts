@@ -8,19 +8,19 @@ for (const newline of ['\n', '\r\n']) {
       '',
       '```bash',
       '# Top-level command comment',
-      'surowan-utils --help',
+      'surowan-client --help',
       '```',
       '',
       '1. Save credentials:',
       '',
       '   ```bash',
-      '   surowan-utils login',
+      '   surowan-client login',
       '   ```',
       '',
       '```bash',
       '# Credential input comment',
       '# Another command comment',
-      'surowan-utils doctor --json',
+      'surowan-client doctor --json',
       '```',
       '',
       '2. Copy the Skill:',
@@ -34,9 +34,9 @@ for (const newline of ['\n', '\r\n']) {
     expect([...markdown.replace(CODE_BLOCK_PATTERN, '').matchAll(/^# .+$/gm)]).toHaveLength(1);
     const code = [...markdown.matchAll(CODE_BLOCK_PATTERN)].map((match) => match[2]?.replaceAll('\r\n', '\n'));
     expect(code).toEqual([
-      '# Top-level command comment\nsurowan-utils --help',
-      '   surowan-utils login',
-      '# Credential input comment\n# Another command comment\nsurowan-utils doctor --json',
+      '# Top-level command comment\nsurowan-client --help',
+      '   surowan-client login',
+      '# Credential input comment\n# Another command comment\nsurowan-client doctor --json',
       '   Copy-Item -LiteralPath $source -Destination $target -Recurse',
     ]);
   });

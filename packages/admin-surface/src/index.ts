@@ -20,13 +20,10 @@ export {
 } from './signing.ts';
 export {
   ADMIN_SURFACE_SPECS,
-  findPanelSpec,
   findSurfaceSpec,
   findSurfaceSpecs,
   isProgrammaticDenied,
-  PANEL_SPECS,
   PROGRAMMATIC_DENIED_NAMESPACES,
-  panelCommandsStartingWith,
   type SurfaceMatch,
   specAccess,
   specIsMcpExposed,

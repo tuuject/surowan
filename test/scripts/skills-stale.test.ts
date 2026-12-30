@@ -5,7 +5,7 @@ const LOCK = JSON.stringify({
   skills: {
     'tuu-create-feature': { commit: 'bbb', ref: 'v0.7.0', source: 'tuuject/skills', sourceType: 'github', via: '.' },
     'tuu-write-devlog': { commit: 'bbb', ref: 'v0.7.0', source: 'tuuject/skills', sourceType: 'github', via: '.' },
-    'surowan-utils': { computedHash: 'abc', source: './skills', sourceType: 'local' },
+    'surowan-client': { computedHash: 'abc', source: './skills', sourceType: 'local' },
     'added-by-hand': { commit: 'ccc', source: 'someone/skills', sourceType: 'github' },
     '../outside': { commit: 'ddd', source: 'someone/skills', sourceType: 'github', via: '.' },
   },

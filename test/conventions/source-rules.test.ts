@@ -227,7 +227,7 @@ describe('directory layout', () => {
 describe('deployed contracts', () => {
   /**
    * `plasticwan` is the internal codename. These identifiers are read by
-   * existing deployments or by the published surowan-utils client, so a brand
+   * existing deployments and by clients already pointed at them, so a brand
    * rename must not touch them.
    */
   const CODENAME_IDENTIFIERS: ReadonlyArray<readonly [string, string]> = [
@@ -235,7 +235,6 @@ describe('deployed contracts', () => {
     ['plasticwan_admin', 'src/ingress/admin/routes/auth.ts'],
     ['plasticwan_passkey', 'src/ingress/admin/routes/auth.ts'],
     ['x-plasticwan-media-variant', 'src/ingress/admin/inspection.ts'],
-    ['x-plasticwan-media-variant', 'packages/cli/src/client.ts'],
     ['plasticwan.invocation-snapshot', 'src/store/schema/invocation.ts'],
   ];
 

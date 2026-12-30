@@ -3,11 +3,12 @@ import { eq } from 'drizzle-orm';
 import { afterEach, expect, test } from 'vitest';
 import { hostSends, invocationMessages, messages } from '../../src/store/schema/index.ts';
 import {
+  adminGet,
+  adminPost,
   cleanupFixtures,
   expectSessionActivityOnly,
   fixture,
   productionTables,
-  runCli,
   setupAdminSession,
 } from './http-fixtures.ts';
 
@@ -18,10 +19,9 @@ import {
 
 afterEach(cleanupFixtures);
 
-test('bot-sliced CLI replay injects its window immediately and validates selection before model work', async () => {
+test('a bot-sliced replay injects its window immediately and validates selection before model work', async () => {
   const f = await fixture();
   const admin = await setupAdminSession(f.store, f.baseUrl);
-  const env = { SUROWAN_ENDPOINT: f.baseUrl, SUROWAN_API_KEY: admin.key };
   const send = f.store.orm.select().from(hostSends).get()!;
   f.store.orm.update(messages).set({ sentByBot: true }).where(eq(messages.id, f.seed.messageIds[0]!)).run();
   const frozen = f.store.orm
@@ -42,10 +42,10 @@ test('bot-sliced CLI replay injects its window immediately and validates selecti
     .where(eq(invocationMessages.invocationId, f.seed.invocationA))
     .run();
   const before = productionTables(f.rows());
-  const selection = ['--before-send', send.id.toString()];
-  const preflight = await runCli(['invocation', 'preflight', '4001', ...selection, '--json'], env);
-  expect(preflight.code, preflight.stderr).toBe(0);
-  expect(JSON.parse(preflight.stdout)).toMatchObject({
+  const selection = `before_send_id=${send.id.toString()}`;
+  const preflight = await adminGet(f.baseUrl, admin.key, `/api/invocations/4001/replay-preflight?${selection}`);
+  expect(preflight.status, preflight.text).toBe(200);
+  expect(preflight.body).toMatchObject({
     available: true,
     scene: {
       cutoff_at: send.createdAt,
@@ -76,9 +76,11 @@ test('bot-sliced CLI replay injects its window immediately and validates selecti
     },
     fauxAssistantMessage('private finish'),
   ]);
-  const replay = await runCli(['invocation', 'replay', '4001', ...selection, '--confirm-paid', '--json'], env);
-  expect(replay.code, replay.stderr).toBe(0);
-  expect(JSON.parse(replay.stdout)).toMatchObject({
+  const replay = await adminPost(f.baseUrl, admin.key, '/api/invocations/4001/replay', {
+    before_send_id: send.id.toString(),
+  });
+  expect(replay.status, replay.text).toBe(200);
+  expect(replay.body).toMatchObject({
     error: null,
     send_count: 1,
     overrides: { global_prompt: false, group_prompt: false },
@@ -100,12 +102,6 @@ test('bot-sliced CLI replay injects its window immediately and validates selecti
     });
     expect(invalid.status).toBe(400);
   }
-  const empty = await runCli(
-    ['invocation', 'replay', '4001', '--before-send', '999999', '--confirm-paid', '--json'],
-    env,
-  );
-  expect(empty.code).toBe(1);
-  expect(empty.stderr).toContain('replay_slice_target_invalid');
   for (const input of [
     { before_send_id: 1 },
     { before_send_id: '0' },
@@ -135,24 +131,4 @@ test('bot-sliced CLI replay injects its window immediately and validates selecti
   expect(await sessionReplay.json()).toMatchObject({ error: 'method_not_allowed' });
   expect(f.faux.state.callCount).toBe(2);
   expectSessionActivityOnly(before, productionTables(f.rows()));
-}, 120_000);
-
-test('a sliced replay without --confirm-paid is refused before any request', async () => {
-  const f = await fixture();
-  const admin = await setupAdminSession(f.store, f.baseUrl);
-  const env = { SUROWAN_ENDPOINT: f.baseUrl, SUROWAN_API_KEY: admin.key };
-  const send = f.store.orm.select().from(hostSends).get()!;
-  const before = f.rows();
-  const refused = await runCli(['invocation', 'replay', '4001', '--before-send', send.id.toString(), '--json'], env);
-  expect(refused.code).toBe(2);
-  expect(refused.stdout).toBe('');
-  expect(JSON.parse(refused.stderr)).toEqual({
-    error: 'confirm_paid_required',
-    message: 'invocation replay --before-send requires --confirm-paid to confirm the billed model call',
-  });
-  // No HTTP request reached the server at all: not even the free preflight ran,
-  // so nothing moved — including the API key's last_used_at clock — and the
-  // model was never asked to bill anything.
-  expect(f.rows()).toEqual(before);
-  expect(f.faux.state.callCount).toBe(0);
 }, 120_000);

@@ -433,15 +433,6 @@ importers:
 
   packages/admin-surface: {}
 
-  packages/cli:
-    devDependencies:
-      '@surowan/admin-surface':
-        specifier: workspace:^
-        version: link:../admin-surface
-      rolldown:
-        specifier: ^1.2.16
-        version: 1.2.16
-
   packages/image-service:
     dependencies:
       drizzle-orm:

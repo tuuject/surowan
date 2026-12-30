@@ -1,14 +1,8 @@
-import { chmodSync, lstatSync, renameSync, symlinkSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
 import { expect, test } from 'vitest';
-import { credentialsPath } from '../../packages/cli/src/credentials.ts';
-import { clientKeyPath, readClientIdentity } from '../../packages/cli/src/identity.ts';
 import {
   allRowsText,
   claimPairing,
   clientRow,
-  cliOutput,
   countRows,
   installPairingHooks,
   json,
@@ -17,7 +11,6 @@ import {
   pairingProof,
   pairingRow,
   parseCliDocument,
-  runClientCli,
   runServerCli,
   sendSigned,
   signatureHeader,
@@ -41,31 +34,32 @@ async function createTicket(fixture: Fixture, extra: readonly string[] = []): Pr
   return parseCliDocument(created);
 }
 
-/** Pairs the client CLI and returns the ids and code a signed request needs. */
+/**
+ * Claims a ticket directly and returns the ids and code a signed request needs.
+ *
+ * This suite asserts what the server does with a paired client; how a client
+ * builds its own request is the Go client's business and its own tests.
+ */
 async function pairClient(fixture: Fixture): Promise<{
   readonly clientId: string;
   readonly instanceId: string;
   readonly code: string;
   readonly fingerprint: string;
+  readonly identity: ReturnType<typeof newIdentity>;
 }> {
   const created = await createTicket(fixture);
   const code = String(created.code);
-  const paired = await runClientCli(fixture.home, [
-    'auth',
-    'pair',
-    '--endpoint',
-    fixture.baseUrl,
-    '--code',
-    code,
-    '--json',
-  ]);
-  expect(paired.code, paired.stderr).toBe(0);
-  const document = parseCliDocument(paired);
+  const identity = newIdentity();
+  const claimed = await claimPairing(fixture.baseUrl, { code, identity });
+  expect(claimed.status, await claimed.clone().text()).toBe(201);
+  const document = await json(claimed);
+  const client = document.client as { readonly id: string; readonly fingerprint: string };
   return {
-    clientId: String(document.client_id),
+    clientId: client.id,
     instanceId: String(document.instance_id),
     code,
-    fingerprint: String(document.fingerprint),
+    fingerprint: client.fingerprint,
+    identity,
   };
 }
 
@@ -145,11 +139,7 @@ test('two concurrent claims of one code produce exactly one client', async () =>
 test('a signed request is bound to instance, method, target, query, body, time and nonce', async () => {
   const fixture = await pairingFixture();
   try {
-    const { clientId, instanceId } = await pairClient(fixture);
-    const identity = await readClientIdentity(clientKeyPath(fixture.home));
-    if (identity === undefined) {
-      throw new Error('the client CLI wrote no key file');
-    }
+    const { clientId, instanceId, identity } = await pairClient(fixture);
     const base = { clientId, instanceId, privateKey: identity.privateKey };
 
     // Replay: the same header twice, then again after a server restart.
@@ -280,31 +270,17 @@ test('a signed request is bound to instance, method, target, query, body, time a
   }
 }, 60_000);
 
-test('nothing prints the private key and nothing stores the pairing code', async () => {
+test('nothing prints the pairing code and no rejected claim echoes a credential', async () => {
   const fixture = await pairingFixture();
   try {
-    const init = await runClientCli(fixture.home, ['auth', 'init', '--json']);
-    expect(init.code, init.stderr).toBe(0);
     const paired = await pairClient(fixture);
-    expect((await runClientCli(fixture.home, ['doctor', '--json'])).code).toBe(0);
-
-    const pem = await readFile(clientKeyPath(fixture.home), 'utf8');
-    const body = pem
-      .split('\n')
-      .filter((line) => line.length > 0 && !line.startsWith('-----'))
-      .join('');
-    expect(body.length).toBeGreaterThan(0);
-    const combined = cliOutput.join('\n');
-    expect(combined).not.toContain('PRIVATE KEY');
-    expect(combined).not.toContain(body);
-
     // The plaintext code exists only in the create output, never in the database.
     const database = allRowsText(fixture.store);
     expect(database).not.toContain(paired.code);
-    expect(database).not.toContain(body);
     expect(database).not.toContain('PRIVATE KEY');
+    expect(clientRow(fixture.store, paired.clientId)).toMatchObject({ public_key: paired.identity.publicKey });
 
-    // Rejected claims and requests never echo the code, key or header.
+    // A rejected claim never echoes the code or the public key it was offered.
     const identity = newIdentity();
     const ticket = await createTicket(fixture);
     const code = String(ticket.code);
@@ -331,62 +307,6 @@ test('nothing prints the private key and nothing stores the pairing code', async
     expect(rejectedText).not.toContain(header);
     expect(rejectedText).not.toContain('sig=');
     expect(rejectedText).not.toContain('nonce=');
-  } finally {
-    await fixture.close();
-  }
-}, 60_000);
-
-test.skipIf(process.platform === 'win32')(
-  'the client key file is private and refuses tampering',
-  async () => {
-    const fixture = await pairingFixture();
-    try {
-      const init = await runClientCli(fixture.home, ['auth', 'init', '--json']);
-      expect(init.code, init.stderr).toBe(0);
-      const keyPath = clientKeyPath(fixture.home);
-      expect(lstatSync(keyPath).mode & 0o777).toBe(0o600);
-      expect(lstatSync(dirname(keyPath)).mode & 0o777).toBe(0o700);
-
-      await pairClient(fixture);
-      expect((await runClientCli(fixture.home, ['auth', 'status', '--json'])).code).toBe(0);
-
-      chmodSync(keyPath, 0o640);
-      const groupReadable = await runClientCli(fixture.home, ['auth', 'status', '--json']);
-      expect(groupReadable.code).toBe(1);
-      expect(JSON.parse(groupReadable.stderr)).toMatchObject({ error: 'invalid_client_key' });
-      expect(groupReadable.stderr).toContain('0600');
-
-      const moved = `${keyPath}.real`;
-      renameSync(keyPath, moved);
-      symlinkSync(moved, keyPath);
-      const symlinked = await runClientCli(fixture.home, ['auth', 'status', '--json']);
-      expect(symlinked.code).toBe(1);
-      const symlinkError = JSON.parse(symlinked.stderr);
-      expect(symlinkError).toMatchObject({ error: 'invalid_client_key' });
-      expect(symlinkError.message).toContain('symbolic link');
-      expect(symlinkError.message).not.toContain('BEGIN PRIVATE KEY');
-    } finally {
-      await fixture.close();
-    }
-  },
-  60_000,
-);
-
-test('an unreadable saved key is a credential failure, not a silent re-pair', async () => {
-  const fixture = await pairingFixture();
-  try {
-    await pairClient(fixture);
-    const keyPath = clientKeyPath(fixture.home);
-    await writeFile(keyPath, 'not a key\n', { mode: 0o600 });
-    const status = await runClientCli(fixture.home, ['auth', 'status', '--json']);
-    expect(status.code).toBe(1);
-    const error = JSON.parse(status.stderr);
-    expect(error).toMatchObject({ error: 'invalid_client_key' });
-    expect(error.message).not.toContain('not a key');
-    // The credential pair is still saved; the CLI never silently forgets it.
-    expect(JSON.parse(await readFile(credentialsPath(fixture.home), 'utf8'))).toMatchObject({
-      client_id: expect.any(String),
-    });
   } finally {
     await fixture.close();
   }

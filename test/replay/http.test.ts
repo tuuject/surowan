@@ -1,5 +1,3 @@
-import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   fauxAssistantMessage,
   fauxToolCall,
@@ -9,19 +7,20 @@ import {
 import { afterEach, expect, test } from 'vitest';
 import { composeAgentPrompt } from '../../src/platform/agent-prompt.ts';
 import {
+  adminGet,
+  adminPost,
   apiKeyRow,
   cleanupFixtures,
   fixture,
   OVERRIDE_PROMPT,
   productionTables,
-  runCli,
   setupAdminSession,
   stringifyRows,
 } from './http-fixtures.ts';
 
 /**
- * The paid path: CLI -> real HTTP AdminServer -> ReplayRunner, with a faux
- * provider so every asserted side effect is synthetic.
+ * The paid path: a real HTTP AdminServer -> ReplayRunner, with a faux provider
+ * so every asserted side effect is synthetic.
  */
 
 interface ReplayResult {
@@ -63,13 +62,11 @@ interface ReplayResult {
 
 afterEach(cleanupFixtures);
 
-test('CLI replay over real HTTP runs ReplayRunner with synthetic side effects and no production writes', async () => {
+test('replay over real HTTP runs ReplayRunner with synthetic side effects and no production writes', async () => {
   const f = await fixture();
   expect(f.listening.hostname).toBe('127.0.0.1');
   expect(f.listening.port).toBeGreaterThan(0);
   const admin = await setupAdminSession(f.store, f.baseUrl);
-  const promptFile = join(f.directory, 'override-prompt.txt');
-  await writeFile(promptFile, OVERRIDE_PROMPT);
 
   f.faux.setResponses([
     (context, options) => {
@@ -102,28 +99,26 @@ test('CLI replay over real HTTP runs ReplayRunner with synthetic side effects an
     fauxAssistantMessage('private completion'),
   ]);
 
-  const env = { SUROWAN_ENDPOINT: f.baseUrl, SUROWAN_API_KEY: admin.key };
-  // Baseline before any key-authenticated CLI request: only the key's
+  // Baseline before any key-authenticated request: only the key's
   // last_used_at may move from here on.
   const before = f.rows();
   const keyBefore = apiKeyRow(f.store, admin.keyId);
   expect(keyBefore).toMatchObject({ last_used_at: null, revoked_at: null });
 
-  const list = await runCli(['invocation', 'list', '--limit', '10', '--json'], env);
-  expect(list.code).toBe(0);
-  expect(list.stderr).toBe('');
-  const listing = JSON.parse(list.stdout) as { items: { id: string }[]; total: number; as_of: string };
+  const list = await adminGet(f.baseUrl, admin.key, '/api/invocations?limit=10');
+  expect(list.status).toBe(200);
+  const listing = list.body as { items: { id: string }[]; total: number; as_of: string };
   expect(listing.items.map((item) => item.id)).toContain('4001');
 
-  const get = await runCli(['invocation', 'get', '4001', '--json'], env);
-  expect(get.code).toBe(0);
-  expect(get.stderr).toBe('');
-  expect(JSON.parse(get.stdout)).toMatchObject({ id: '4001', state: 'completed' });
+  const get = await adminGet(f.baseUrl, admin.key, '/api/invocations/4001');
+  expect(get.status).toBe(200);
+  expect(get.body).toMatchObject({ id: '4001', state: 'completed' });
 
-  const replay = await runCli(['invocation', 'replay', '4001', '--global-prompt', promptFile, '--json'], env);
-  expect(replay.code, replay.stderr).toBe(0);
-  expect(replay.stderr).toBe('');
-  const result = JSON.parse(replay.stdout) as ReplayResult;
+  const replay = await adminPost(f.baseUrl, admin.key, '/api/invocations/4001/replay', {
+    global_prompt: OVERRIDE_PROMPT,
+  });
+  expect(replay.status, replay.text).toBe(200);
+  const result = replay.body as ReplayResult;
   expect(result).toMatchObject({
     version: 2,
     source_invocation_id: '4001',

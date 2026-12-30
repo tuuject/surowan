@@ -1,8 +1,6 @@
-import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { fauxProvider } from '@earendil-works/pi-ai';
 import { eq } from 'drizzle-orm';
 import Type from 'typebox';
@@ -40,8 +38,6 @@ import { fauxRegistry, testConfigJsonc, testConfigStore, writeTestConfig } from 
  */
 
 const PASSWORD = 'integration-panel-password';
-const BIN = fileURLToPath(new URL('../../packages/cli/src/bin.ts', import.meta.url));
-
 const cleanup: Array<() => Promise<void>> = [];
 
 /** Drops every fixture built by this test file; register it via `afterEach`. */
@@ -344,31 +340,49 @@ export async function setupAdminSession(store: { readonly orm: Orm }, baseUrl: s
   return { cookie, key, keyId: item.id };
 }
 
-export interface CliResult {
-  readonly code: number;
-  readonly stdout: string;
-  readonly stderr: string;
+/** One programmatic answer: the status, the parsed body and the raw text. */
+export interface AdminAnswer {
+  readonly status: number;
+  readonly body: unknown;
+  readonly text: string;
 }
 
-/** The real CLI bin as a child process; the API key travels by environment only. */
-export function runCli(args: readonly string[], env: Record<string, string>): Promise<CliResult> {
-  const childEnv: Record<string, string | undefined> = { ...process.env };
-  delete childEnv.SUROWAN_ENDPOINT;
-  delete childEnv.SUROWAN_API_KEY;
-  Object.assign(childEnv, env);
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [BIN, ...args], { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.on('data', (chunk: string) => {
-      stderr += chunk;
-    });
-    child.on('error', reject);
-    child.on('close', (code) => resolve({ code: code ?? -1, stdout, stderr }));
+/**
+ * One authenticated Admin API request, the way a script makes it.
+ *
+ * These suites used to drive the server through the retired `surowan-utils` CLI,
+ * which stood between the assertions and the route. Calling the route directly
+ * keeps the coverage and drops the client under test.
+ */
+async function adminCall(
+  baseUrl: string,
+  key: string,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<AdminAnswer> {
+  const response = await fetch(new URL(path.replace(/^\/+/, ''), `${baseUrl}/`), {
+    method,
+    headers: {
+      authorization: `Bearer ${key}`,
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+  const text = await response.text();
+  let parsed: unknown;
+  try {
+    parsed = text.length === 0 ? undefined : JSON.parse(text);
+  } catch {
+    parsed = undefined;
+  }
+  return { status: response.status, body: parsed, text };
+}
+
+export function adminGet(baseUrl: string, key: string, path: string): Promise<AdminAnswer> {
+  return adminCall(baseUrl, key, 'GET', path);
+}
+
+export function adminPost(baseUrl: string, key: string, path: string, body: unknown): Promise<AdminAnswer> {
+  return adminCall(baseUrl, key, 'POST', path, body);
 }
