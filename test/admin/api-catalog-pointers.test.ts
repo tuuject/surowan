@@ -15,6 +15,7 @@ import {
   CATALOG_GROUPS,
   CATALOG_PAGE_HAND_WRITTEN,
   CATALOG_PAGE_PATHS,
+  catalogGroup,
 } from '../../src/ingress/admin/catalog/pages/index.ts';
 import { type DocsCatalog, loadDocsCatalog } from '../../src/ingress/admin/mcp/docs/index.ts';
 import { docsRead } from '../../src/ingress/admin/mcp/docs/read.ts';
@@ -172,4 +173,18 @@ test('every body route is named on the hand-written page its pointer leads to', 
   }
   expect(checked).toBeGreaterThan(50);
   expect(missing, 'a body route whose fields are not documented on its reference page').toEqual([]);
+});
+
+test('a pointer reaches the sections the route needs, not only its own group', () => {
+  const sections = (group: string, locale: 'zh' | 'en') => catalogGroup(group)?.reference[locale] ?? [];
+  // The contract version and the display form are documented on the same page as
+  // the catalog, under sections of their own.
+  expect(sections('interface', 'en')).toEqual(
+    expect.arrayContaining(['The contract version', 'Catalog', 'Help Center', 'Human-readable output']),
+  );
+  expect(sections('interface', 'zh')).toEqual(expect.arrayContaining(['契约版本', '人类可读输出']));
+  // `context message image` is documented under the media heading, not the
+  // messages one, so the group points at both.
+  expect(sections('messages', 'en')).toEqual(expect.arrayContaining(['Media and exports']));
+  expect(sections('messages', 'zh')).toEqual(expect.arrayContaining(['媒体与导出']));
 });

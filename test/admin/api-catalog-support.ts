@@ -1,9 +1,10 @@
 /**
- * The helpers the API catalog tests share: a concrete path per surface spec, a
- * credential for the gate, and the request path of the detail view.
+ * The helpers the catalog tests share, and the two request helpers the display
+ * tests use as well: a concrete path per surface spec, a credential for the gate,
+ * the request path of the detail view, and a body reader.
  */
 import type { EndpointSpec } from '@surowan/admin-surface';
-import type { ApiKeyMode } from '../../src/ingress/admin/api-keys.ts';
+import { type ApiKeyMode, permissionsFromMode } from '../../src/ingress/admin/api-keys.ts';
 import type { ProgrammaticCredential } from '../../src/ingress/admin/credential-gate.ts';
 
 /** A concrete path segment per positional, so a spec can be resolved like a request. */
@@ -20,11 +21,9 @@ export function credential(mode: ApiKeyMode = 'all'): ProgrammaticCredential {
     id: 1n,
     name: 'catalog-test',
     mode,
-    permissions: {
-      read_all: true,
-      write_all: mode === 'read_write' || mode === 'all',
-      execute_paid_operations: mode === 'read_paid' || mode === 'all',
-    },
+    // The same mapping key creation uses, so a change to the modes cannot leave
+    // these fixtures exercising a permission set the server never issues.
+    permissions: permissionsFromMode(mode),
     fingerprint: null,
     secret: null,
   };

@@ -57,7 +57,8 @@ function withTitle<T extends DisplayBlock>(block: T, title: string | undefined):
   return title === undefined ? block : ({ ...block, title } as T);
 }
 
-const NONE = '—';
+/** What a value that was not reported reads as. */
+export const NONE = '—';
 
 /** One scalar as display text: `null` and a missing key read the same way. */
 export function str(value: unknown): string {
@@ -193,7 +194,9 @@ export function items(value: unknown, key: string): readonly unknown[] {
  * `asOf` is a snapshot token the route issued. It is repeated verbatim in the
  * continuation hint, URL-encoded as a query value and never converted to a
  * number, because following the hint without it can repeat or skip rows when
- * data arrives between the two requests.
+ * data arrives between the two requests. The hint also says to keep the original
+ * filters: a token freezes the rows, not the query, so replaying only the printed
+ * parameters silently widens the list.
  */
 export function pageNote(input: {
   readonly offset: number;
@@ -217,5 +220,11 @@ export function pageNote(input: {
   }
   const asOf =
     typeof input.asOf === 'string' && input.asOf.length > 0 ? `&as_of=${encodeURIComponent(input.asOf)}` : '';
-  return textBlock(`${range}; continue with offset=${input.nextOffset}${asOf}`, 'Page');
+  // A token freezes the rows, not the query, so the hint also has to say to keep
+  // the filters: replaying only the printed parameters would widen the list.
+  const replace = asOf.length === 0 ? 'offset' : 'offset and as_of';
+  return textBlock(
+    `${range}; continue with offset=${input.nextOffset}${asOf}, keeping the request's other parameters and replacing only ${replace}`,
+    'Page',
+  );
 }

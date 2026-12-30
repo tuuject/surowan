@@ -30,9 +30,28 @@ export class DocsService {
    * MCP endpoint publishes as its guide and its resources. One snapshot per
    * endpoint means a file that changes on disk cannot make `surowan_skill_read`
    * and a document lookup disagree about the same guide.
+   *
+   * A snapshot is dropped again when the load rejects or comes back empty: an
+   * unreadable directory reads as an empty catalog rather than an error, so
+   * caching that would pin the failure for the life of the process and the
+   * endpoint would keep serving an empty guide after the directory returns.
    */
   skill(): Promise<SkillCatalog> {
-    this.#skill ??= loadSkillCatalog(this.#options.skillRoot ?? SKILL_ROOT, this.#options.skillName ?? MCP_SKILL_NAME);
+    this.#skill ??= loadSkillCatalog(
+      this.#options.skillRoot ?? SKILL_ROOT,
+      this.#options.skillName ?? MCP_SKILL_NAME,
+    ).then(
+      (catalog) => {
+        if (catalog.entries.length === 0) {
+          this.#skill = undefined;
+        }
+        return catalog;
+      },
+      (error: unknown) => {
+        this.#skill = undefined;
+        throw error;
+      },
+    );
     return this.#skill;
   }
 

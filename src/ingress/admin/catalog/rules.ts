@@ -21,7 +21,10 @@ export const HTTP_BODY_OVERRIDES: Readonly<Record<string, BodyKind>> = {
 
 /** The body the spec declares, which is what the CLI and the MCP server send. */
 export function bodyKind(spec: EndpointSpec): BodyKind {
-  return spec.body === true ? 'required' : spec.body === 'optional' ? 'optional' : 'none';
+  if (spec.body === true) {
+    return 'required';
+  }
+  return spec.body === 'optional' ? 'optional' : 'none';
 }
 
 /** The body an HTTP caller must send for this command. */

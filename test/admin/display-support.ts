@@ -7,16 +7,6 @@ import { DISPLAY_MEDIA_TYPE } from '../../src/ingress/admin/display/index.ts';
 
 export const DISPLAY_HEADERS = { accept: DISPLAY_MEDIA_TYPE };
 
-/** The detail view of one route. */
-export function showPath(method: string, path: string): string {
-  return `/api/catalog/command?method=${encodeURIComponent(method)}&path=${encodeURIComponent(path)}`;
-}
-
-/** `Response.json()` is `unknown` under Node's types; the tests index into bodies freely. */
-export async function readJson(response: Response): Promise<any> {
-  return await response.json();
-}
-
 export interface DisplayRoute {
   readonly command: string;
   readonly method: string;

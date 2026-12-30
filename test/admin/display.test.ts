@@ -12,7 +12,8 @@ import { CATALOG_CONTRACT_HEADER } from '../../src/ingress/admin/catalog/index.t
 import { time } from '../../src/ingress/admin/display/blocks.ts';
 import { displayCommands } from '../../src/ingress/admin/display/declarations/index.ts';
 import { applyDisplay, DISPLAY_MEDIA_TYPE } from '../../src/ingress/admin/display/index.ts';
-import { assertBlocks, DISPLAY_HEADERS, displayRoutes, readJson, textOf } from './display-support.ts';
+import { readJson } from './api-catalog-support.ts';
+import { assertBlocks, DISPLAY_HEADERS, displayRoutes, textOf } from './display-support.ts';
 import { auth, fixture, request } from './inspection-fixtures.ts';
 
 test('the registry names real commands, and only routes a programmatic credential can reach', () => {
@@ -114,6 +115,10 @@ test('only the exact media type selects blocks, and a zero q refuses it', async 
   // `q=0` is an explicit refusal, not a selection.
   expect(await contentType(`${DISPLAY_MEDIA_TYPE};q=0`)).toContain('application/json');
   expect(await contentType(`${DISPLAY_MEDIA_TYPE};q=0.0`)).toContain('application/json');
+  // `0.` and `0.000` are the other spellings of a zero quality.
+  expect(await contentType(`${DISPLAY_MEDIA_TYPE};q=0.`)).toContain('application/json');
+  expect(await contentType(`${DISPLAY_MEDIA_TYPE};q=0.000`)).toContain('application/json');
+  expect(await contentType(`${DISPLAY_MEDIA_TYPE};q=0.5`)).toContain(DISPLAY_MEDIA_TYPE);
   expect(await contentType(`text/plain;q=0.9, ${DISPLAY_MEDIA_TYPE}`)).toContain(DISPLAY_MEDIA_TYPE);
   // A media type that merely contains this one is not a selection.
   expect(await contentType(`${DISPLAY_MEDIA_TYPE}.extra`)).toContain('application/json');

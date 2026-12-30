@@ -1,10 +1,12 @@
 import {
   type DisplayBlock,
+  type DisplayItem,
   field,
   items,
   keyValueBlock,
   list,
   markdownBlock,
+  NONE,
   num,
   str,
   tableBlock,
@@ -67,6 +69,15 @@ function catalogShow(body: unknown): readonly DisplayBlock[] {
   return commands.flatMap((row) => commandBlocks(row));
 }
 
+/**
+ * Rows that would print a placeholder or a bare `no`: an empty line reads as a
+ * field that is missing rather than absent, and a `no` flag adds nothing next to
+ * the field name. `allowed` is not filtered, because its answer is the point.
+ */
+function compact(rows: readonly { readonly key: string; readonly value: string }[]): DisplayItem[] {
+  return rows.filter((row) => row.value !== NONE && row.value.length > 0 && row.value !== 'no');
+}
+
 function commandBlocks(row: unknown): readonly DisplayBlock[] {
   const detail = field(row, 'revision_detail');
   const body = field(row, 'body');
@@ -74,22 +85,27 @@ function commandBlocks(row: unknown): readonly DisplayBlock[] {
     keyValueBlock(
       [
         { key: 'command', value: str(field(row, 'command')) },
+        // The group is what the caller needs to browse the commands beside this one.
+        { key: 'group', value: str(field(field(row, 'documentation'), 'group')) },
         { key: 'method', value: str(field(row, 'method')) },
         { key: 'path', value: str(field(row, 'path')) },
         { key: 'summary', value: str(field(row, 'summary')) },
         { key: 'access', value: str(field(row, 'access')) },
         { key: 'allowed', value: yes(field(row, 'allowed')) },
-        { key: 'programmatic only', value: yes(field(row, 'programmatic_only')) },
-        { key: 'confirm', value: str(field(row, 'confirm')) },
-        { key: 'revision', value: str(field(row, 'revision')) },
-        { key: 'revision value field', value: str(field(detail, 'value_field')) },
-        { key: 'revision hint', value: str(field(detail, 'hint')) },
-        { key: 'body', value: str(field(body, 'kind')) },
-        { key: 'body text field', value: str(field(body, 'file_field')) },
-        { key: 'body fixed', value: str(field(body, 'fixed')) },
-        { key: 'response', value: str(field(row, 'response')) },
-        { key: 'display', value: yes(field(row, 'has_display')) },
-        { key: 'origin must match admin.public_url', value: yes(field(row, 'origin')) },
+        ...compact([
+          { key: 'programmatic only', value: yes(field(row, 'programmatic_only')) },
+          { key: 'confirm', value: str(field(row, 'confirm')) },
+          { key: 'revision', value: str(field(row, 'revision')) },
+          { key: 'revision automatic', value: yes(field(detail, 'automatic')) },
+          { key: 'revision value field', value: str(field(detail, 'value_field')) },
+          { key: 'revision hint', value: str(field(detail, 'hint')) },
+          { key: 'body', value: str(field(body, 'kind')) },
+          { key: 'body text field', value: str(field(body, 'file_field')) },
+          { key: 'body fixed', value: str(field(body, 'fixed')) },
+          { key: 'response', value: str(field(row, 'response')) },
+          { key: 'display', value: yes(field(row, 'has_display')) },
+          { key: 'origin must match admin.public_url', value: yes(field(row, 'origin')) },
+        ]),
       ],
       str(field(row, 'command')),
     ),
@@ -121,16 +137,18 @@ function commandBlocks(row: unknown): readonly DisplayBlock[] {
   }
   const cleared = items(row, 'null_cleared_by');
   if (cleared.length > 0) {
+    // A raw HTTP handler accepts the null and writes it with the rest; the field
+    // is the client's cue that this one needs a confirmation first.
     blocks.push(
       tableBlock(
-        ['null deletes', 'use command', 'method', 'path'],
+        ['field', 'clear with', 'method', 'path'],
         cleared.map((entry) => [
           str(field(entry, 'field')),
           str(field(entry, 'command')),
           str(field(entry, 'method')),
           str(field(entry, 'path')),
         ]),
-        'Body fields that clear data',
+        'Body fields whose null is destructive',
       ),
     );
   }
@@ -215,9 +233,11 @@ function docsRead(body: unknown): readonly DisplayBlock[] {
   const next = field(body, 'next_offset');
   const blocks: DisplayBlock[] = [];
   if (next !== null && next !== undefined) {
+    // `next_offset` is the first byte the next page holds, so the last byte shown
+    // is the one before it.
     blocks.push(
       textBlock(
-        `Showing bytes ${num(field(body, 'offset'))}–${num(next)} of ${num(field(body, 'bytes'))}; continue with offset=${num(next)}`,
+        `Showing bytes ${num(field(body, 'offset'))}–${num(Number(next) - 1)} of ${num(field(body, 'bytes'))}; continue with offset=${num(next)}`,
         'Page',
       ),
     );

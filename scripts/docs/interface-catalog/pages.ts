@@ -13,12 +13,6 @@ import {
   type CatalogGroupId,
   type CatalogPageId,
 } from '../../../src/ingress/admin/catalog/pages/index.ts';
-import {
-  bodyKind,
-  HTTP_BODY_OVERRIDES,
-  httpBodyKind,
-  PROGRAMMATIC_ONLY_COMMANDS,
-} from '../../../src/ingress/admin/catalog/rules.ts';
 import { SESSION_ROUTE_BY_KEY } from './session-routes.ts';
 
 /**
@@ -68,9 +62,6 @@ export const HTTP_PAGES: readonly HttpPage[] = CATALOG_PAGES.map((page) => ({
   handWritten: CATALOG_PAGE_HAND_WRITTEN[page.id],
   groups: page.groups,
 }));
-
-/** The two rules live in the runtime, because the API catalog applies them too. */
-export { bodyKind, HTTP_BODY_OVERRIDES, httpBodyKind, PROGRAMMATIC_ONLY_COMMANDS };
 
 /** The part of a page table that names session-only routes. */
 export interface RouteOwnershipInput {

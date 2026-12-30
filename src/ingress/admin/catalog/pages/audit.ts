@@ -55,7 +55,10 @@ export const AUDIT_PAGE = {
       routes: [],
       title: { zh: '消息与 Context', en: 'Messages and Contexts' },
       description: 'Stored messages and the retained conversation contexts.',
-      reference: { zh: ['消息、Context 与 Sticker'], en: ['Messages, Contexts and stickers'] },
+      reference: {
+        zh: ['消息、Context 与 Sticker', '媒体与导出'],
+        en: ['Messages, Contexts and stickers', 'Media and exports'],
+      },
     },
     {
       id: 'stickers',
@@ -63,7 +66,10 @@ export const AUDIT_PAGE = {
       routes: [],
       title: { zh: 'Sticker', en: 'Stickers' },
       description: 'The indexed sticker list.',
-      reference: { zh: ['消息、Context 与 Sticker'], en: ['Messages, Contexts and stickers'] },
+      reference: {
+        zh: ['消息、Context 与 Sticker', '媒体与导出'],
+        en: ['Messages, Contexts and stickers', 'Media and exports'],
+      },
     },
     {
       id: 'costs',

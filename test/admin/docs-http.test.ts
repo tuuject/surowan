@@ -3,7 +3,7 @@
  * tool runs, on the same cached catalog, so the two answers must be identical —
  * including their limits, their pagination and their errors.
  */
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, test } from 'vitest';
@@ -151,4 +151,35 @@ test('one skill snapshot serves both the guide and the document tree', async () 
   expect(second).toBe(first);
   expect((await docs.catalog()).documents.has('mcp/skill')).toBe(true);
   expect(await docs.skill()).toBe(first);
+});
+
+test('a failed or empty skill snapshot is retried instead of pinned', async () => {
+  const root = await manualRoot();
+  const guide = (name: string) => `---\nname: ${name}\ndescription: a test guide\n---\n\n# Guide\n`;
+  // A guide whose frontmatter cannot be read makes the load reject; repairing the
+  // directory must be visible on the next read.
+  const broken = join(root, 'broken-skill');
+  await mkdir(broken, { recursive: true });
+  await writeFile(join(broken, 'SKILL.md'), '# no frontmatter here\n');
+  const failing = new DocsService({ manualRoot: root, skillRoot: broken });
+  await expect(failing.skill()).rejects.toThrow();
+  await writeFile(join(broken, 'SKILL.md'), guide('surowan-mcp'));
+  expect((await failing.skill()).entries.length, 'the rejected load is not cached').toBeGreaterThan(0);
+
+  // A skill directory that cannot be read resolves to an empty catalog rather
+  // than an error; that must not be pinned either, or the endpoint would keep
+  // serving an empty guide after the directory returns.
+  const empty = join(root, 'empty-skill');
+  await mkdir(empty, { recursive: true });
+  const emptying = new DocsService({ manualRoot: root, skillRoot: empty });
+  expect((await emptying.skill()).entries).toEqual([]);
+  await writeFile(join(empty, 'SKILL.md'), guide('surowan-mcp'));
+  expect((await emptying.skill()).entries.length, 'the empty snapshot is not cached').toBeGreaterThan(0);
+
+  // A working snapshot is still cached: the guide and the document tree agree.
+  const working = new DocsService({ manualRoot: root });
+  const snapshot = await working.skill();
+  expect(snapshot.entries.length).toBeGreaterThan(0);
+  expect(await working.skill()).toBe(snapshot);
+  expect((await working.catalog()).documents.has('mcp/skill')).toBe(true);
 });

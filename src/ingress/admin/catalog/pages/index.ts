@@ -64,7 +64,10 @@ const INTERFACE_PAGE = {
       title: { zh: '接口目录与 Help Center', en: 'Interface catalog and Help Center' },
       description:
         'The API catalog and the Help Center a thin client discovers at runtime; display is negotiated with a request header on these routes, not a separate API.',
-      reference: { zh: ['接口目录', 'Help Center'], en: ['Catalog', 'Help Center'] },
+      reference: {
+        zh: ['契约版本', '接口目录', 'Help Center', '人类可读输出'],
+        en: ['The contract version', 'Catalog', 'Help Center', 'Human-readable output'],
+      },
     },
   ],
 } as const satisfies ManualPageDefinition;

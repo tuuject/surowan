@@ -6,16 +6,8 @@
 import { ADMIN_SURFACE_SPECS } from '@surowan/admin-surface';
 import { expect, test } from 'vitest';
 import { declarationBlocks } from '../../src/ingress/admin/display/declarations/index.ts';
-import {
-  blocksOf,
-  DISPLAY_HEADERS,
-  displayRoutes,
-  fieldOf,
-  readJson,
-  showPath,
-  tableOf,
-  textOf,
-} from './display-support.ts';
+import { readJson, showPath } from './api-catalog-support.ts';
+import { blocksOf, DISPLAY_HEADERS, displayRoutes, fieldOf, tableOf, textOf } from './display-support.ts';
 import { auth, fixture, request } from './inspection-fixtures.ts';
 
 test('every declaration shows a value its route really returned, not a placeholder', async () => {
@@ -120,7 +112,7 @@ test('every declaration shows a value its route really returned, not a placehold
   // The search pages its hits: the note keeps the total and how to continue.
   expect(search.blocks[0]).toMatchObject({ format: 'text', title: 'Page' });
   expect((search.blocks[0] as { text: string }).text).toBe(
-    `Showing 1–${search.body.limit} of ${search.body.total}; continue with offset=${search.body.next_offset}`,
+    `Showing 1–${search.body.limit} of ${search.body.total}; continue with offset=${search.body.next_offset}, keeping the request's other parameters and replacing only offset`,
   );
 
   const index = await show('docs index');
@@ -155,34 +147,38 @@ test('the catalog detail shows everything the JSON answer carries', async () => 
   expect(fieldOf(prompt, 'prompt save', 'body text field')).toBe('prompt');
   expect(fieldOf(prompt, 'prompt save', 'revision value field')).toBe('content_hash');
   expect(fieldOf(prompt, 'prompt save', 'revision hint')).toContain('source=file');
-  expect(tableOf(prompt, 'Revision reads')[0]?.slice(1)).toEqual([
-    'GET /api/prompts/:scope',
-    'source=file',
-    'content_hash',
-  ]);
+  // A prompt revision is not automatic, so there is no executable read to show:
+  // the hint carries the steps instead of a half-specified request.
+  expect(tableOf(prompt, 'Revision reads')).toEqual([]);
   expect(tableOf(prompt, 'Path parameters')[0]?.slice(0, 3)).toEqual(['scope', 'enum', 'global, group']);
   expect(fieldOf(prompt, 'prompt save', 'summary')).toContain('global or one group prompt');
-  // A session is told about the routes only a programmatic credential reaches.
-  expect(fieldOf(prompt, 'prompt save', 'programmatic only')).toBe('no');
+  // The group is what the caller needs to browse the commands beside this one.
+  expect(fieldOf(prompt, 'prompt save', 'group')).toBe('prompts');
+  // A `no` flag and an empty value print no row at all.
+  expect(fieldOf(prompt, 'prompt save', 'programmatic only')).toBeUndefined();
+  expect(fieldOf(prompt, 'prompt save', 'confirm')).toBeUndefined();
+  expect(fieldOf(prompt, 'prompt save', 'body text field')).toBe('prompt');
 
   // Two commands of one route must be distinguishable: the clear one sends a
   // fixed body and is destructive.
   const telegram = await blocks('PUT', '/api/telegram');
-  expect(fieldOf(telegram, 'telegram token', 'body fixed')).toBe('—');
-  expect(fieldOf(telegram, 'telegram token', 'confirm')).toBe('—');
+  expect(fieldOf(telegram, 'telegram token', 'body fixed')).toBeUndefined();
+  expect(fieldOf(telegram, 'telegram token', 'confirm')).toBeUndefined();
   expect(fieldOf(telegram, 'telegram token clear', 'body fixed')).toBe('{"token":null}');
   expect(fieldOf(telegram, 'telegram token clear', 'confirm')).toBe('destructive');
   expect(fieldOf(telegram, 'telegram token clear', 'revision')).toBe('config');
   expect(fieldOf(telegram, 'telegram token clear', 'revision value field')).toBe('revision');
   expect(tableOf(telegram, 'Revision reads')[0]?.slice(1)).toEqual(['GET /api/providers', '—', 'revision']);
-  expect(fieldOf(telegram, 'telegram token clear', 'origin must match admin.public_url')).toBe('no');
+  expect(fieldOf(telegram, 'telegram token clear', 'origin must match admin.public_url')).toBeUndefined();
+  expect(fieldOf(telegram, 'telegram token clear', 'revision automatic')).toBe('yes');
+  expect(tableOf(telegram, 'Revision reads')[0]?.slice(1)).toEqual(['GET /api/providers', '—', 'revision']);
 
   // `PATCH /api/telegram` is not destructive by itself, but a null token clears
-  // one: the body field that does it is named, so a client can send the
-  // confirmed clear command instead of slipping past the confirmation.
+  // one: the field is named with the command that carries the confirmation, so a
+  // client can ask before sending it. The HTTP route accepts the null either way.
   const patch = await blocks('PATCH', '/api/telegram');
-  expect(fieldOf(patch, 'telegram update', 'confirm')).toBe('—');
-  expect(tableOf(patch, 'Body fields that clear data')).toEqual([
+  expect(fieldOf(patch, 'telegram update', 'confirm')).toBeUndefined();
+  expect(tableOf(patch, 'Body fields whose null is destructive')).toEqual([
     ['token', 'telegram token clear', 'PUT', '/api/telegram'],
   ]);
 
@@ -236,7 +232,9 @@ test('a document read says which bytes it is showing', async () => {
     ),
   );
   expect(blocks[0]).toMatchObject({ format: 'text', title: 'Page' });
-  expect((blocks[0] as { text: string }).text).toMatch(/^Showing bytes 0–400 of \d+; continue with offset=400$/);
+  // `next_offset` is the first byte of the next page, so the last one shown is
+  // the byte before it.
+  expect((blocks[0] as { text: string }).text).toMatch(/^Showing bytes 0–399 of \d+; continue with offset=400$/);
 });
 
 test('a value the body did not report reads as unknown, not as zero', () => {
@@ -320,8 +318,13 @@ test('a page note names its range, its snapshot token and an empty page', () => 
     );
   // A snapshot-paged list repeats its token, verbatim and URL-encoded, so the
   // next request cannot repeat or skip rows.
+  // The hint says to keep the request's filters: a token freezes the rows, not
+  // the query, so replaying only the printed parameters would widen the list.
   expect(note({ offset: 0, limit: 10, total: 42, as_of: '18446744073709551616' })).toMatchObject({
-    text: 'Showing 1–10 of 42; continue with offset=10&as_of=18446744073709551616',
+    text: "Showing 1–10 of 42; continue with offset=10&as_of=18446744073709551616, keeping the request's other parameters and replacing only offset and as_of",
+  });
+  expect(note({ offset: 0, limit: 10, total: 42 })).toMatchObject({
+    text: "Showing 1–10 of 42; continue with offset=10, keeping the request's other parameters and replacing only offset",
   });
   expect(note({ offset: 10, limit: 10, total: 15, as_of: '7' })).toMatchObject({
     text: 'Showing 11–15 of 15',

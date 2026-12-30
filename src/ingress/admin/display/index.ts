@@ -32,7 +32,9 @@ export function wantsDisplay(request: Request): boolean {
     if (type !== DISPLAY_MEDIA_TYPE) {
       return false;
     }
-    return !parameters.some((parameter) => /^q=0(?:\.0+)?$/u.test(parameter));
+    // A quality value is `0` with up to three optional decimals, so `0`, `0.` and
+    // `0.000` are all an explicit refusal.
+    return !parameters.some((parameter) => /^q=0(?:\.0{0,3})?$/u.test(parameter));
   });
 }
 
