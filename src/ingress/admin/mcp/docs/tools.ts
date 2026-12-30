@@ -96,6 +96,19 @@ export function isDocsTool(name: string): boolean {
   return DOCS_TOOLS.some((tool) => tool.name === name);
 }
 
+/**
+ * Runs one documentation lookup under the tool's own argument rules. The
+ * `/api/docs*` routes use this instead of re-reading the arguments, so a query
+ * parameter and a tool argument accept the same values, the same limits and the
+ * same pagination, and fail with the same message.
+ */
+export function parseDocsLookup(
+  name: string,
+  args: Readonly<Record<string, unknown>>,
+): (catalog: DocsCatalog) => object {
+  return parseLookup(name, args);
+}
+
 /** The guide uses the same manifest as resources/read, independent of manual loading and pagination. */
 export async function callDocsTool(
   name: string,

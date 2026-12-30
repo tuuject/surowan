@@ -40,7 +40,7 @@ export function docsRead(
   const id = normalizeDocId(input.id);
   const document = catalog.documents.get(id);
   if (document === undefined) {
-    throw new DocsError(`Unknown document id: ${input.id}`);
+    throw new DocsError(`Unknown document id: ${input.id}`, 404);
   }
   const ranges = headingRanges(document.text);
   let source = document.text;
@@ -49,7 +49,10 @@ export function docsRead(
     const range = findSection(ranges, input.section);
     if (range === undefined) {
       const available = ranges.map((item) => item.title).join(', ') || '(none)';
-      throw new DocsError(`Unknown section "${input.section}" in document ${id}. Available sections: ${available}`);
+      throw new DocsError(
+        `Unknown section "${input.section}" in document ${id}. Available sections: ${available}`,
+        404,
+      );
     }
     source = document.text.slice(range.start, range.end).replace(/\n+$/u, '\n');
     sectionId = range.id;
@@ -84,7 +87,7 @@ export function docsRead(
 
 function normalizeDocId(id: string): string {
   if (!DOC_ID_PATTERN.test(id) || id.includes('..') || id.includes('//') || id.startsWith('/') || id.endsWith('/')) {
-    throw new DocsError(`Unknown document id: ${id}`);
+    throw new DocsError(`Unknown document id: ${id}`, 404);
   }
   return id;
 }

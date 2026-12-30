@@ -7,8 +7,11 @@ import { ImConnectionRegistry } from '../../../platform/im-connection.ts';
 import { LongTaskService } from '../../../store/long-tasks/index.ts';
 import type { WarningService } from '../../../store/warnings.ts';
 import type { AdminAuth } from '../auth.ts';
+import { createCatalogAdminHandler } from '../catalog/routes.ts';
 import { createControlAdminHandler } from '../control.ts';
 import { createDiscordAdminHandler } from '../discord.ts';
+import { createDocsAdminHandler } from '../docs/routes.ts';
+import type { DocsService } from '../docs/service.ts';
 import { InFlightWork } from '../in-flight.ts';
 import { createInspectionAdminHandler } from '../inspection.ts';
 import { createInvocationMediaReader } from '../invocation-media.ts';
@@ -46,6 +49,8 @@ export interface AdminRoutesDeps {
   readonly oauth: import('../oauth/index.ts').McpOAuth | undefined;
   /** Shared with the scheduler and login path; the panel may fall back to its own instance. */
   readonly warnings: WarningService;
+  /** The packed Help Center, shared with the MCP documentation tools. */
+  readonly docs: DocsService;
 }
 
 /**
@@ -54,7 +59,7 @@ export interface AdminRoutesDeps {
  * back into `AdminServer`.
  */
 export function createAdminRoutes(deps: AdminRoutesDeps) {
-  const { options, auth, passkeys, oauth, staticDir, warnings } = deps;
+  const { options, auth, passkeys, oauth, staticDir, warnings, docs } = deps;
   const inFlight = new InFlightWork(options.shutdownSignal);
   const reloader = options.configReloader;
   const secrets = options.secrets;
@@ -198,6 +203,8 @@ export function createAdminRoutes(deps: AdminRoutesDeps) {
       readInvocationMedia,
       isHostReady,
     }),
+    catalog: createCatalogAdminHandler(),
+    docs: createDocsAdminHandler({ docs }),
     warnings: createWarningsAdminHandler({
       warnings,
       store: options.store,

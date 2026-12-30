@@ -1,4 +1,4 @@
-import { findSurfaceSpec, SIGNATURE_SCHEME, specAccess } from '@surowan/admin-surface';
+import { findSurfaceSpec, isProgrammaticDenied, SIGNATURE_SCHEME, specAccess } from '@surowan/admin-surface';
 import { json } from '../../admin-api/http.ts';
 import { type ApiKeyMode, type ApiKeyPermissions, accessAllowed } from './api-keys.ts';
 
@@ -64,7 +64,7 @@ export function gateProgrammaticCredential(
       ...(credential.fingerprint === null ? {} : { fingerprint: credential.fingerprint }),
     });
   }
-  if (segments[0] === 'auth' || segments[0] === 'api-keys' || segments[0] === 'oauth') {
+  if (isProgrammaticDenied(segments.join('/'))) {
     return json({ error: 'forbidden', message: `${label} cannot manage accounts, credentials or API keys` }, 403);
   }
   const found = findSurfaceSpec(request.method, segments);

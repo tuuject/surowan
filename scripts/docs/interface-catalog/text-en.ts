@@ -1,6 +1,6 @@
 import type { CatalogText } from './text-shape.ts';
 
-export const textEn: CatalogText = {
+export const textEn: Omit<CatalogText, 'groups'> = {
   column: {
     method: 'Method',
     path: 'Path',
@@ -26,6 +26,7 @@ export const textEn: CatalogText = {
     data: 'Knowledge and alarm data API',
     playground: 'Playground and image API',
     session: 'HTTP API conventions',
+    interface: 'Interface catalog and display contract',
   },
   seeAlso: (label, file) => `Request bodies, enums and error codes are documented in [${label}](${file}).`,
   legend: [
@@ -71,44 +72,13 @@ export const textEn: CatalogText = {
       intro:
         'This page lists the panel session, passkey, API key and Keychain routes with their credential class. The `unauthenticated` rows answer before the session gate — password or one-time-code sign-in, the passkey login flow, the session probe, logout and the pairing claim — so they work without a credential. Every other row needs a signed-in browser session, and an API key or paired client is refused with 403 on all of them except the pairing claim, which is handled before the credential gate and ignores any credential. Passkey rows need `admin.public_url`; without it they answer `404 passkeys_disabled`, and their verify calls also need the challenge cookie their options call set and an `Origin` equal to that public URL.',
     },
-  },
-  groups: {
-    reads: 'Overview and read-only views',
-    'prompts-read': 'Prompt read-only views',
-    invocations: 'Invocations and resume',
-    messages: 'Messages and Contexts',
-    stickers: 'Stickers',
-    costs: 'Costs',
-    runtime: 'Runtime controls',
-    providers: 'Providers and models',
-    prompts: 'Prompt versions',
-    chats: 'Chats and participation',
-    gate: 'Entry gate (Decisions)',
-    harness: 'Harness tuning and debug recording',
-    search: 'Web search',
-    telegram: 'Telegram',
-    discord: 'Discord',
-    'sticker-sets': 'Sticker sets',
-    'mcp-servers': 'Outbound MCP servers',
-    admins: 'Bot admins',
-    warnings: 'Warnings',
-    'config-file': 'Configuration file application',
-    memo: 'Memo Pad',
-    'group-memory': 'Group memory',
-    dictionary: 'Dictionary and tool model',
-    alarms: 'Alarms',
-    recurring: 'Recurring alarms',
-    playground: 'Virtual rooms',
-    'image-config': 'Image settings and models',
-    'image-assets': 'Prompt and image assets',
-    'image-generations': 'Image generations',
-    mouthpiece: 'Mouthpiece drafts',
-    public: 'Without a credential',
-    auth: 'Account and passkeys',
-    'api-keys': 'API keys',
-    oauth: 'MCP OAuth',
-    keychain: 'Keychain',
-    live: 'Live streams',
+    interface: {
+      title: 'HTTP endpoint catalog: interface catalog and Help Center',
+      description:
+        'The catalog and Help Center routes generated from the Admin surface of this commit, which a thin client uses to discover capabilities at runtime.',
+      intro:
+        "This page is generated from the Admin surface of the same commit and covers the interface catalog and Help Center routes. They are read-only and deliberately not MCP tools. The Help Center routes correspond to the standard `/mcp` endpoint's `surowan_docs_index`, `surowan_docs_search` and `surowan_docs_read`: same arguments, same limits, same cached catalog. The catalog routes have no MCP tool. On `/mcp/minimal`, `surowan_help` discovers commands and `surowan_run_read` runs a command, document lookups included; it does not browse the catalog. Both endpoints load the same packed manual, so a read of a `manual/...` document matches the HTTP answer, and only the skill documents differ. Display is not a separate API: a supported route renders blocks when the request carries the display media type. The contract itself (parameters, response shapes, the display header and the blocks format) is documented in [Interface catalog and display](interface.md).",
+    },
   },
   mcp: {
     title: 'MCP tool catalog',

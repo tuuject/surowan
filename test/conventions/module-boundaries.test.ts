@@ -38,8 +38,16 @@ const CORE_DATA_ALLOWED = ['image'];
 /** Ids that are ordinary words too: a literal proves nothing, only branching on the id does. */
 const EVERYDAY_WORDS: ReadonlySet<string> = new Set(['image']);
 
-/** Declarations stay in the core, and this configuration section is spelled like the plugin's id. */
-const NAMED_BY_A_DECLARATION = ['src/platform/config/diff-merge.ts names dictionary'];
+/**
+ * Declarations stay in the core, and these sections are spelled like the plugin's
+ * id: the configuration diff names the plugin's own section, and the manual page
+ * table names every surface command the page documents, including the dictionary
+ * plugin's routes. Neither branches on the id.
+ */
+const NAMED_BY_A_DECLARATION = [
+  'src/ingress/admin/catalog/pages/data.ts names dictionary',
+  'src/platform/config/diff-merge.ts names dictionary',
+];
 
 const unique = (values: readonly string[]): string[] => [...new Set(values)].sort();
 const treeOf = (files: readonly string[]): SourceTree => new Map(files.map((file) => [file, readRepoFile(file)]));
