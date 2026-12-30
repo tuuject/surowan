@@ -23,6 +23,7 @@ import (
 
 	"github.com/tuuject/surowan/client/internal/clierr"
 	"github.com/tuuject/surowan/client/internal/creds"
+	"github.com/tuuject/surowan/client/internal/version"
 	"github.com/tuuject/surowan/client/internal/wire"
 )
 
@@ -102,7 +103,9 @@ func (r *Response) Error() error {
 		if message == "" {
 			message = document.Error
 		}
-		return clierr.Failed(document.Error, "%s", message)
+		// A server may echo the credential back in either field, so both are
+		// treated as untrusted text.
+		return &clierr.Error{Code: document.Error, Message: message, Exit: clierr.ExitFailed, FromServer: true}
 	}
 	return clierr.Failed("http_error", "server responded with HTTP %d", r.Status)
 }
@@ -163,6 +166,9 @@ func (c *Client) Do(request *Request) (*Response, error) {
 		return nil, clierr.Usage("invalid_request", "the request could not be built: %s", err.Error())
 	}
 	headers := httpRequest.Header
+	// A versioned User-Agent is the one thing the server can log to tell this
+	// client apart from anything else that speaks HTTP to it.
+	headers.Set("user-agent", "surowan-client/"+version.Value)
 	if request.Accept == "" {
 		headers.Set("accept", "application/json")
 	} else {
@@ -187,6 +193,13 @@ func (c *Client) Do(request *Request) (*Response, error) {
 		return nil, translateTransportError(err, c.Timeout)
 	}
 	defer func() { _ = response.Body.Close() }()
+	// The version is checked before the body is read and before the status is
+	// interpreted: a client that is too new for this server learns it from a 401
+	// as well, and an incompatible server cannot fail as an oversized or a stalled
+	// body first.
+	if err := c.CheckProtocol(response.Header, response.StatusCode); err != nil {
+		return &Response{Status: response.StatusCode, Header: response.Header}, err
+	}
 	payload, err := io.ReadAll(io.LimitReader(response.Body, MaxBodyBytes+1))
 	if err != nil {
 		return nil, translateTransportError(err, c.Timeout)
@@ -198,26 +211,21 @@ func (c *Client) Do(request *Request) (*Response, error) {
 			MaxBodyBytes,
 		)
 	}
-	answer := &Response{Status: response.StatusCode, Header: response.Header, Body: payload}
-	// The version is checked before the status is interpreted: a client that is
-	// too new for this server learns it from a 401 as well, and a client that is
-	// too old learns it from a request that succeeded.
-	if err := c.CheckProtocol(answer.Header); err != nil {
-		return answer, err
-	}
-	return answer, nil
+	return &Response{Status: response.StatusCode, Header: response.Header, Body: payload}, nil
 }
 
 // CheckProtocol refuses a server whose protocol version this client does not
 // know. A newer server is the only case that tells the user to upgrade the
-// client; a missing or older one means the server has to be upgraded. Nothing
-// here contacts a second address: the version travels with the answer.
-func (c *Client) CheckProtocol(header http.Header) error {
+// client; a missing or older one means the endpoint is not a Surowan Admin API,
+// or the server is older than the version mechanism. Nothing here contacts a
+// second address: the version travels with the answer.
+func (c *Client) CheckProtocol(header http.Header, status int) error {
 	raw := strings.TrimSpace(header.Get(ProtocolVersionHeader))
 	if raw == "" {
 		return clierr.Failed(
 			"server_protocol_missing",
-			"the server does not report a protocol version; it is older than this client supports. Upgrade Surowan.",
+			"the endpoint did not report a Surowan protocol version (HTTP %d). Either it is not a Surowan Admin API, or the server is older than protocol versions: check --endpoint, then upgrade Surowan.",
+			status,
 		)
 	}
 	version, err := strconv.Atoi(raw)
@@ -242,7 +250,7 @@ func (c *Client) CheckProtocol(header http.Header) error {
 	if version > newest {
 		return clierr.Failed(
 			"server_protocol_newer",
-			"the server speaks protocol version %d, but this client supports up to %d. Upgrade surowan-client: %s",
+			"the server speaks protocol version %d, but this client supports up to %d. Upgrade surowan-client: releases are tagged surowan-client-v* at %s",
 			version,
 			newest,
 			ReleasesURL,

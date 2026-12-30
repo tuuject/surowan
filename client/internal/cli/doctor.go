@@ -2,6 +2,9 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/tuuject/surowan/client/internal/api"
 	"github.com/tuuject/surowan/client/internal/clierr"
@@ -42,8 +45,12 @@ func (a *App) doctor(positionals []string) error {
 		return err
 	}
 	// The transport already refused a server whose version does not match, so
-	// reaching this line means the versions agree.
-	protocol := response.Header.Get(api.ProtocolVersionHeader)
+	// reaching this line means the versions agree. It is reported as the number it
+	// is, the same way the catalog reports it.
+	protocol, err := strconv.Atoi(strings.TrimSpace(response.Header.Get(api.ProtocolVersionHeader)))
+	if err != nil {
+		return clierr.Failed("invalid_response", "the server reported an unusable protocol version")
+	}
 	sources := struct {
 		Endpoint   string `json:"endpoint"`
 		Credential string `json:"credential"`
@@ -60,7 +67,7 @@ func (a *App) doctor(positionals []string) error {
 			Mode                  string                     `json:"mode"`
 			Permissions           map[string]json.RawMessage `json:"permissions"`
 			CredentialSources     any                        `json:"credential_sources"`
-			ServerProtocolVersion string                     `json:"server_protocol_version"`
+			ServerProtocolVersion int                        `json:"server_protocol_version"`
 		}{
 			Status:                "ok",
 			Endpoint:              conn.Endpoint,
@@ -73,8 +80,11 @@ func (a *App) doctor(positionals []string) error {
 		a.emitJSON(document)
 		return nil
 	}
-	a.emitLine("Login is valid; Admin API connection, authentication and server protocol version " +
-		protocol + " succeeded (" + conn.Endpoint + ").")
+	a.emitLine(fmt.Sprintf(
+		"Login is valid; Admin API connection, authentication and server protocol version %d succeeded (%s).",
+		protocol,
+		conn.Endpoint,
+	))
 	a.emitLine("Credential: " + conn.Credential.Kind + ", mode " + identity.Mode + ".")
 	return nil
 }

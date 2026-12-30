@@ -31,7 +31,7 @@ func TestCheckProtocol(t *testing.T) {
 			if testCase.value != "" {
 				header.Set(ProtocolVersionHeader, testCase.value)
 			}
-			err := client.CheckProtocol(header)
+			err := client.CheckProtocol(header, 200)
 			if testCase.code == "" {
 				if err != nil {
 					t.Fatalf("a matching version was refused: %v", err)
@@ -53,13 +53,26 @@ func TestCheckProtocolNamesTheReleasesPageOnlyForANewerServer(t *testing.T) {
 	client := &Client{Supported: []int{1}}
 	newer := http.Header{}
 	newer.Set(ProtocolVersionHeader, "9")
-	if err := client.CheckProtocol(newer); err == nil || !containsText(err.Error(), ReleasesURL) {
+	if err := client.CheckProtocol(newer, 200); err == nil || !containsText(err.Error(), ReleasesURL) {
 		t.Fatalf("a newer server did not point at the releases page: %v", err)
+	}
+	if err := client.CheckProtocol(newer, 200); err == nil || !containsText(err.Error(), "surowan-client-v") {
+		t.Fatalf("the refusal does not name the client release tag prefix: %v", err)
 	}
 	older := http.Header{}
 	older.Set(ProtocolVersionHeader, "-3")
-	if err := client.CheckProtocol(older); err == nil || containsText(err.Error(), ReleasesURL) {
+	if err := client.CheckProtocol(older, 200); err == nil || containsText(err.Error(), ReleasesURL) {
 		t.Fatalf("an older server should not offer to upgrade the client: %v", err)
+	}
+	// An endpoint that is not a Surowan Admin API answers without the header, and
+	// the refusal says which of the two it could be.
+	missing := http.Header{}
+	err := client.CheckProtocol(missing, 502)
+	if err == nil || !containsText(err.Error(), "HTTP 502") {
+		t.Fatalf("a missing version does not report the status: %v", err)
+	}
+	if err == nil || !containsText(err.Error(), "not a Surowan Admin API") {
+		t.Fatalf("a missing version does not name the endpoint possibility: %v", err)
 	}
 }
 

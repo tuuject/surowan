@@ -26,6 +26,10 @@ type Error struct {
 	Code    string
 	Message string
 	Exit    int
+	// FromServer marks a code the server chose. A client's own code is part of
+	// the interface a script matches on, so it is never rewritten by redaction;
+	// a server's can echo a credential and is.
+	FromServer bool
 }
 
 func (e *Error) Error() string { return e.Message }
