@@ -86,6 +86,14 @@ const allSystem = await resources.FileSystemResources.load(resources.BUNDLED_SYS
 assert(allSystem.skills.length > coreSystem.skills.length);
 const mcp = await loadSkillCatalog(SKILL_ROOT);
 assert(mcp.entries.length > 0);
+// The manifest is what an MCP client sees: a file the package left out would
+// make the references/tools.md resource and the mcp/tools document disappear
+// without any other probe noticing.
+assert.deepEqual(
+  mcp.entries[0].resources.map((resource) => resource.uri),
+  ['skill://surowan-mcp/SKILL.md', 'skill://surowan-mcp/references/tools.md'],
+  'Installed standard guide must publish SKILL.md and references/tools.md',
+);
 const { TOOL_CATALOG } = await load('dist/src/ingress/admin/mcp/tools.js');
 const guide = await TOOL_CATALOG.call('surowan_skill_read', {}, {
   mode: 'read', permissions: { read_all: true, write_all: false, execute_paid_operations: false },
@@ -96,8 +104,14 @@ assert.match(markdown, /surowan_key_show/);
 assert.deepEqual(guide.content, [{ type: 'text', text: markdown }]);
 const { MINIMAL_CATALOG } = await load('dist/src/ingress/admin/mcp/minimal.js');
 assert.equal(MINIMAL_CATALOG.tools.length, 5);
+const minimalSkill = await loadSkillCatalog(MINIMAL_SKILL_ROOT, MINIMAL_SKILL_NAME);
+assert.deepEqual(
+  minimalSkill.entries.map((entry) => entry.resources.map((resource) => resource.uri)),
+  [['skill://surowan-mcp-minimal/SKILL.md']],
+  'Installed minimal guide must publish SKILL.md only',
+);
 const minimal = await MINIMAL_CATALOG.call('surowan_skill_read', {}, {
-  skill: () => loadSkillCatalog(MINIMAL_SKILL_ROOT, MINIMAL_SKILL_NAME),
+  skill: async () => minimalSkill,
 });
 const minimalMarkdown = readFileSync(
   join(root, 'dist/src/ingress/admin/mcp/guides/surowan-mcp-minimal/SKILL.md'),
