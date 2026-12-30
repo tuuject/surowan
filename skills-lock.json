@@ -9,6 +9,11 @@
       "sourceType": "github",
       "via": "."
     },
+    "surowan-client": {
+      "computedHash": "fcbc5453983b8d2dfbe8875e492ed9d0a90eae4d4cd17d70ac7acb04b73d3e95",
+      "source": "./skills",
+      "sourceType": "local"
+    },
     "surowan-dev-bake-product-knowledge": {
       "computedHash": "c1ff8b05a3f7dfe23ae2db35633c2be466f4a25a75e62cd4998efa39cf62ed96",
       "source": "./skills",
@@ -20,7 +25,7 @@
       "sourceType": "local"
     },
     "surowan-dev-deploy-production": {
-      "computedHash": "ef1219526817ba4400255f34e64b7ac2fba1848693321600f467e5851e7f96df",
+      "computedHash": "985173edc6d22e0a9432c61ed1309c2f6d9d2634e3880d93c7650266b5b3f647",
       "source": "./skills",
       "sourceType": "local"
     },
@@ -31,11 +36,6 @@
     },
     "surowan-mcp-minimal": {
       "computedHash": "3cd3b35ccf55eeb2713217c4206acbfd1a8b59c4bcaaf1b5bdc2861b4271185a",
-      "source": "./skills",
-      "sourceType": "local"
-    },
-    "surowan-utils": {
-      "computedHash": "b96d332ef3399485bdc01ff4cc2925a9a8037bac85e9546908748536c41facac",
       "source": "./skills",
       "sourceType": "local"
     },

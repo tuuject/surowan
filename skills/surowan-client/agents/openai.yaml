@@ -1,0 +1,4 @@
+interface:
+  display_name: "Surowan Client"
+  short_description: "先 doctor 验证凭据与协议版本，再用 help 查 API、docs 查手册、exec 执行"
+  default_prompt: "使用 $surowan-client 处理我的 Surowan 任务；先运行 doctor --json 确认凭据、连通与协议版本，再用 help 渐进式查 API、docs 查手册，exec 默认人类可读、机器处理加 --json，写操作先 --dry-run 并逐项确认后才加 --yes。"
