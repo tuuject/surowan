@@ -1,6 +1,6 @@
 module github.com/tuuject/surowan/client
 
-go 1.25
+go 1.27
 
 require github.com/mattn/go-runewidth v0.0.34
 

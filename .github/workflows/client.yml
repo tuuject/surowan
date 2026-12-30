@@ -42,6 +42,9 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: client/go.mod
+          # The newest patch of the declared line, so a released binary carries
+          # that line's security fixes.
+          check-latest: true
           cache-dependency-path: client/go.sum
 
       - name: gofmt
@@ -56,8 +59,13 @@ jobs:
         working-directory: client
         run: go test ./...
 
+      # Run twice: the second run has to reuse the existing directory rather than
+      # fail, or nest a second copy inside it.
       - name: Cross-compile every published target
-        run: bash client/scripts/build-release.sh 0.0.0-pr "$RUNNER_TEMP/client-dist"
+        run: |
+          set -euo pipefail
+          bash client/scripts/build-release.sh 0.0.0-pr "$RUNNER_TEMP/client-dist"
+          bash client/scripts/build-release.sh 0.0.0-pr "$RUNNER_TEMP/client-dist"
 
       - name: Every target packed and checksummed
         working-directory: ${{ runner.temp }}/client-dist
@@ -66,3 +74,5 @@ jobs:
           count="$(ls -1 ./*.tar.gz ./*.zip | wc -l)"
           test "$count" -eq 8
           sha256sum --check --strict SHA256SUMS
+          # Nothing nested: the archives are all in this directory.
+          test "$(find . -mindepth 1 -type d | wc -l)" -eq 0

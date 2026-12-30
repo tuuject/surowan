@@ -8,10 +8,11 @@
  * turns that skip into a failure, so the client is really exercised there.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { cp, mkdtemp } from 'node:fs/promises';
+import { cp } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { access } from 'node:fs/promises';
+import { afterAll } from 'vitest';
 import { createApiKey } from '../../src/ingress/admin/api-keys.ts';
 import { REPO_ROOT } from '../conventions/shared.ts';
 import {
@@ -21,8 +22,6 @@ import {
   parseCliDocument,
   runServerCli,
 } from '../pairing/fixtures.ts';
-
-installPairingHooks();
 
 const CLIENT_MODULE = resolve(REPO_ROOT, 'client');
 /** CI requires the run; a machine without Go skips it. */
@@ -66,23 +65,58 @@ export function goAvailable(): boolean {
 
 let pending: Promise<ClientHarness> | undefined;
 
-/** Builds the binary and starts the server, once per test file. */
-export function clientHarness(): Promise<ClientHarness> {
-  pending ??= start();
+/** A scratch directory the fixture's teardown removes. */
+export { makeScratchDirectory };
+
+/**
+ * Registers the per-file teardown: the directories created so far are removed
+ * when the file that called this finishes.
+ *
+ * It is called by each suite file rather than at module scope, because a shared
+ * module registry runs this module's top level once — for whichever file imported
+ * it first — and a teardown bound to that file would delete the next one's
+ * directories while it was running.
+ */
+export function installClientHooks(): void {
+  installPairingHooks();
+}
+
+/**
+ * Builds the binary and starts the server, once per test file.
+ *
+ * A shared module registry keeps this memo across files, while the previous
+ * file's teardown removed the directories it holds — so a harness whose binary is
+ * gone is rebuilt instead of handed out.
+ */
+export async function clientHarness(): Promise<ClientHarness> {
+  if (pending !== undefined) {
+    const existing = await pending;
+    if (await exists(existing.binary)) {
+      return existing;
+    }
+  }
+  pending = start();
   return pending;
+}
+
+async function exists(path: string): Promise<boolean> {
+  return await access(path).then(
+    () => true,
+    () => false,
+  );
 }
 
 async function start(): Promise<ClientHarness> {
   if (!goAvailable()) {
     throw new Error('SUROWAN_CLIENT_E2E=1 requires a Go toolchain on PATH');
   }
-  const directory = await mkdtemp(join(tmpdir(), 'surowan-client-bin-'));
+  const directory = await makeScratchDirectory('surowan-client-bin-');
   const binary = join(directory, process.platform === 'win32' ? 'surowan-client.exe' : 'surowan-client');
   execFileSync(GO, ['build', '-o', binary, './cmd/surowan-client'], { cwd: CLIENT_MODULE, stdio: 'pipe' });
 
   // A manual tree built from the pages in this checkout, so the Help Center
   // read answers the same text the repository ships.
-  const manualRoot = await mkdtemp(join(tmpdir(), 'surowan-client-manual-'));
+  const manualRoot = await makeScratchDirectory('surowan-client-manual-');
   for (const locale of ['zh', 'en']) {
     await cp(
       resolve(REPO_ROOT, 'apps/docs/content', locale, 'docs/developer/http'),
@@ -91,6 +125,11 @@ async function start(): Promise<ClientHarness> {
     );
   }
   const started = await pairingFixture({ withConfigReloader: true, manualRoot });
+  // `makeScratchDirectory` registers the directories; the listener is closed here
+  // so a suite that finishes does not leave a socket behind.
+  afterAll(async () => {
+    await started.close();
+  });
   const allKey = createApiKey(started.store.orm, 'e2e-all', 'all').key;
   const readKey = createApiKey(started.store.orm, 'e2e-read', 'read').key;
 
@@ -149,6 +188,9 @@ function run(binary: string, home: string, args: readonly string[], stdin?: stri
     });
     child.on('error', reject);
     child.on('close', (code) => resolveRun({ code: code ?? -1, stdout, stderr }));
+    // A command that does not read its stdin exits before the write lands, and the
+    // resulting EPIPE is a normal outcome rather than a crash.
+    child.stdin.on('error', () => undefined);
     child.stdin.end(stdin ?? '');
   });
 }
@@ -207,4 +249,22 @@ export async function loginWithKey(harness: ClientHarness, home: string, key: st
   if (saved.code !== 0) {
     throw new Error(`login failed: ${saved.stderr}`);
   }
+}
+
+/**
+ * Pairs a fresh credential directory with the running server, which is what a
+ * suite needs to see the signed-request path rather than the bearer one.
+ */
+export async function pairedHome(harness: ClientHarness): Promise<string> {
+  const home = await harness.home();
+  const initialised = await harness.run(home, ['auth', 'init', '--json']);
+  if (initialised.code !== 0) {
+    throw new Error(`auth init failed: ${initialised.stderr}`);
+  }
+  const code = await harness.createPairingCode();
+  const paired = await harness.run(home, ['auth', 'pair', '--endpoint', harness.baseUrl, '--code', code]);
+  if (paired.code !== 0) {
+    throw new Error(`auth pair failed: ${paired.stderr}`);
+  }
+  return home;
 }

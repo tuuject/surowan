@@ -11,10 +11,13 @@
 # Every target is a static binary (`CGO_ENABLED=0`) built with `-trimpath`, so a
 # build carries no local paths and needs no C toolchain on the target.
 #
+# The output directory is created when it does not exist and reused when it
+# does, so a re-run refreshes the artifacts instead of nesting a second copy.
+#
 # Archive names are `surowan-client_<version>_<os>_<arch>`. The two mips64
 # targets are the exception: Go names them `mips64` (big-endian) and `mips64le`
 # (little-endian), and the bare name does not say which endianness it is, so the
-# big-endian archive is named `_be` and the little-endian one `_le`.
+# archives are named `_be` and `_le`.
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
@@ -23,7 +26,11 @@ if [ "$#" -ne 2 ]; then
 fi
 
 VERSION="$1"
-OUT="$(cd "$2" 2>/dev/null && pwd || mkdir -p "$2" && cd "$2" && pwd)"
+# Two statements, not one `cd ... && pwd || mkdir ... && cd ...`: an `&&`/`||`
+# chain binds left to right, and with an existing directory it produced a
+# two-line value instead of a path.
+mkdir -p "$2"
+OUT="$(cd "$2" && pwd)"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LICENSE="$(cd "$ROOT/.." && pwd)/LICENSE"
 LDFLAGS="-s -w -X github.com/tuuject/surowan/client/internal/version.Value=${VERSION}"
@@ -61,9 +68,13 @@ build darwin arm64 arm64
 build linux amd64 amd64
 build linux arm64 arm64
 build linux arm arm "GOARM=7"
-# Big-endian, then little-endian: the same architecture family, two orders.
-build linux mips64 mips64be
-build linux mips64le mips64le
+# Big-endian, then little-endian: the same architecture family, two byte orders.
+# Both are built for a soft-float ABI. The default is hard-float, and plenty of
+# mips64 devices in the field (Octeon routers, for one) have no FPU; a soft-float
+# binary runs on a machine that does, and this client has no floating-point hot
+# path to pay for it.
+build linux mips64 mips64be "GOMIPS64=softfloat"
+build linux mips64le mips64le "GOMIPS64=softfloat"
 
 # One checksum file for every archive, so a download can be verified without the
 # API. It excludes itself.

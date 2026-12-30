@@ -57,6 +57,9 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: client/go.mod
+          # The newest patch of the declared line, so a released binary carries
+          # that line's security fixes.
+          check-latest: true
           cache-dependency-path: client/go.sum
 
       - name: Check whether develop already verified this commit

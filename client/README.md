@@ -17,7 +17,12 @@ surowan-client exec get /api/overview     # a read-only call
 surowan-client exec get /api/overview --json
 ```
 
-`exec --help` lists its flags. The important rules, all of them read from the catalog:
+`exec --help` lists its flags. `PATH` is the path the request line carries: an existing `%XX`
+escape is kept as it was written, so a model id such as `openai%2Fgpt-4o` addresses the same row
+the server knows, and a character a URL may not carry is percent-encoded. Dot segments and empty
+segments are refused, because the server would resolve them before routing.
+
+The important rules, all of them read from the catalog:
 
 - the route is looked up with `/api/catalog/command` before anything is sent, so an unknown
   path fails with a pointer at `help search` and no request is made;
@@ -49,7 +54,9 @@ go build -trimpath -ldflags "-X github.com/tuuject/surowan/client/internal/versi
 
 Published targets: Windows amd64 and arm64, macOS arm64, Linux amd64, arm64, arm (`GOARM=7`),
 mips64 (big-endian) and mips64le (little-endian). The two mips64 archives are named `_be` and
-`_le`, because Go's own bare `mips64` name does not say which byte order it is.
+`_le`, because Go's own bare `mips64` name does not say which byte order it is. Both are built
+with `GOMIPS64=softfloat`: plenty of mips64 devices in the field have no FPU, a soft-float binary
+still runs on one that does, and this CLI has no floating-point hot path.
 
 ## Server protocol version
 
