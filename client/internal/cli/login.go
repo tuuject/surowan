@@ -16,39 +16,44 @@ func (a *App) login(positionals []string) error {
 	if len(positionals) > 0 {
 		return clierr.Usage("invalid_arguments", "`login` takes no positional arguments")
 	}
-	raw := a.flagText("endpoint")
-	if raw == "" {
-		raw = a.Env("SUROWAN_ENDPOINT")
-	}
-	if raw == "" {
-		return clierr.Usage("missing_endpoint", "`login` needs --endpoint <url> or SUROWAN_ENDPOINT")
-	}
-	endpoint, err := wire.ParseEndpoint(raw)
+	given, err := a.endpointValue()
 	if err != nil {
 		return err
 	}
-	key := a.flagText("api-key")
+	if given.source == "" {
+		return clierr.Usage("missing_endpoint", "`login` needs --endpoint <url> or SUROWAN_ENDPOINT")
+	}
+	endpoint, err := wire.ParseEndpoint(given.value)
+	if err != nil {
+		return err
+	}
+	var validated string
 	if a.flags.has("api-key-stdin") {
-		if key != "" || a.Env("SUROWAN_API_KEY") != "" {
+		// Any key given another way conflicts with reading one from stdin, even an
+		// empty one: the caller meant to supply a key twice.
+		if a.explicit("api-key", "SUROWAN_API_KEY").source != "" {
 			return clierr.Usage(
 				"conflicting_key_input",
 				"--api-key-stdin cannot be combined with --api-key or SUROWAN_API_KEY",
 			)
 		}
-		key, err = a.readKeyFromStdin()
+		key, err := a.readKeyFromStdin()
 		if err != nil {
 			return err
 		}
-	}
-	if key == "" {
-		key = a.Env("SUROWAN_API_KEY")
-	}
-	if key == "" {
-		return clierr.Usage("missing_argument", "`login` needs --api-key, --api-key-stdin or SUROWAN_API_KEY")
-	}
-	validated, err := creds.ValidateAPIKey(key)
-	if err != nil {
-		return err
+		validated, err = creds.ValidateAPIKey(key)
+		if err != nil {
+			return err
+		}
+	} else {
+		givenKey, err := a.keyValue()
+		if err != nil {
+			return err
+		}
+		if givenKey.source == "" {
+			return clierr.Usage("missing_argument", "`login` needs --api-key, --api-key-stdin or SUROWAN_API_KEY")
+		}
+		validated = givenKey.value
 	}
 	a.Secrets.Add(validated)
 	paths, err := creds.ResolvePaths()

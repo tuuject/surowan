@@ -17,11 +17,11 @@ import (
 func TestACredentialDoesNotReachTheErrorCode(t *testing.T) {
 	var stdout, stderr strings.Builder
 	app := &App{
-		Stdin:   strings.NewReader(""),
-		Stdout:  &stdout,
-		Stderr:  &stderr,
-		Env:     func(string) string { return "" },
-		Secrets: newSecrets("k"),
+		Stdin:     strings.NewReader(""),
+		Stdout:    &stdout,
+		Stderr:    &stderr,
+		LookupEnv: noEnvironment,
+		Secrets:   newSecrets("k"),
 	}
 	code := app.Run([]string{"--endpoint", "http://127.0.0.1:1", "--api-key", "k", "exec", "fetch", "/api/x"})
 	if code != 2 {
@@ -37,11 +37,11 @@ func TestACredentialDoesNotReachTheErrorCode(t *testing.T) {
 	// A code the server chose is untrusted text like any other.
 	stderr.Reset()
 	app = &App{
-		Stdin:   strings.NewReader(""),
-		Stdout:  &stdout,
-		Stderr:  &stderr,
-		Env:     func(string) string { return "" },
-		Secrets: newSecrets("pwk_x"),
+		Stdin:     strings.NewReader(""),
+		Stdout:    &stdout,
+		Stderr:    &stderr,
+		LookupEnv: noEnvironment,
+		Secrets:   newSecrets("pwk_x"),
 	}
 	if code := app.fail(&clierr.Error{
 		Code:       "pwk_x_failed",
@@ -93,7 +93,7 @@ func TestStatusDistinguishesAForeignEndpoint(t *testing.T) {
 		t.Fatalf("save a credential: %v", err)
 	}
 	var stdout, stderr strings.Builder
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Env: func(string) string { return "" }}
+	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, LookupEnv: noEnvironment}
 	app.Secrets = newSecrets()
 	if code := app.Run([]string{"--endpoint", "https://elsewhere.example", "auth", "status"}); code != 0 {
 		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
@@ -115,7 +115,7 @@ func TestDoctorReportsANumericProtocolVersion(t *testing.T) {
 	fake := newFakeServer(t)
 	fake.answers["/api/key"] = `{"mode":"read_paid","permissions":{"read_all":true,"write_all":false,"execute_paid_operations":true}}`
 	var stdout, stderr strings.Builder
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Env: func(string) string { return "" }}
+	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, LookupEnv: noEnvironment}
 	app.Secrets = newSecrets()
 	if code := app.Run([]string{"--endpoint", fake.server.URL, "--api-key", "pwk_x", "--json", "doctor"}); code != 0 {
 		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())

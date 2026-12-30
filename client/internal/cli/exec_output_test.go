@@ -258,11 +258,11 @@ func TestExecReportsAFailedWrite(t *testing.T) {
 	})}
 	var stderr strings.Builder
 	app := &App{
-		Stdin:   strings.NewReader(""),
-		Stdout:  failingWriter{},
-		Stderr:  &stderr,
-		Env:     func(string) string { return "" },
-		Secrets: api.NewSecrets(),
+		Stdin:     strings.NewReader(""),
+		Stdout:    failingWriter{},
+		Stderr:    &stderr,
+		LookupEnv: noEnvironment,
+		Secrets:   api.NewSecrets(),
 	}
 	code := app.Run([]string{"--endpoint", fake.server.URL, "--api-key", "pwk_x", "exec", "get", "/api/thing"})
 	if code != 1 {

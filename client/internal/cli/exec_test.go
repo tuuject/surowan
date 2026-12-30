@@ -154,11 +154,11 @@ func runClient(t *testing.T, endpoint string, args ...string) (int, string, stri
 	t.Helper()
 	var stdout, stderr strings.Builder
 	app := &App{
-		Stdin:   strings.NewReader(""),
-		Stdout:  &stdout,
-		Stderr:  &stderr,
-		Env:     func(string) string { return "" },
-		Secrets: api.NewSecrets(),
+		Stdin:     strings.NewReader(""),
+		Stdout:    &stdout,
+		Stderr:    &stderr,
+		LookupEnv: noEnvironment,
+		Secrets:   api.NewSecrets(),
 	}
 	code := app.Run(append([]string{"--endpoint", endpoint, "--api-key", "pwk_test"}, args...))
 	return code, stdout.String(), stderr.String()

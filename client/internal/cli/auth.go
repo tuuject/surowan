@@ -79,14 +79,14 @@ func (a *App) authInit() error {
 // private key is generated before the claim, and the proof is signed with it, so
 // holding a code is not enough to bind someone else's key to this instance.
 func (a *App) authPair() error {
-	raw := a.flagText("endpoint")
-	if raw == "" {
-		raw = a.Env("SUROWAN_ENDPOINT")
+	given, err := a.endpointValue()
+	if err != nil {
+		return err
 	}
-	if raw == "" {
+	if given.source == "" {
 		return clierr.Usage("missing_endpoint", "`auth pair` needs --endpoint <url> or SUROWAN_ENDPOINT")
 	}
-	endpoint, err := wire.ParseEndpoint(raw)
+	endpoint, err := wire.ParseEndpoint(given.value)
 	if err != nil {
 		return err
 	}

@@ -17,11 +17,11 @@ import (
 func TestHelpNamesTheBuiltinCommands(t *testing.T) {
 	var stdout, stderr strings.Builder
 	app := &App{
-		Stdin:   strings.NewReader(""),
-		Stdout:  &stdout,
-		Stderr:  &stderr,
-		Env:     func(string) string { return "" },
-		Secrets: api.NewSecrets(),
+		Stdin:     strings.NewReader(""),
+		Stdout:    &stdout,
+		Stderr:    &stderr,
+		LookupEnv: noEnvironment,
+		Secrets:   api.NewSecrets(),
 	}
 	if code := app.Run([]string{"--endpoint", "http://127.0.0.1:1", "--api-key", "pwk_x", "help", "exec"}); code != 0 {
 		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
@@ -42,7 +42,7 @@ func TestHelpNamesTheBuiltinCommands(t *testing.T) {
 func TestShortHelpWorksAfterTheCommand(t *testing.T) {
 	for _, args := range [][]string{{"exec", "-h"}, {"exec", "--help"}, {"-h", "exec"}, {"--help", "exec"}} {
 		var stdout, stderr strings.Builder
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Env: func(string) string { return "" }}
+		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, LookupEnv: noEnvironment}
 		app.Secrets = api.NewSecrets()
 		if code := app.Run(args); code != 0 {
 			t.Fatalf("%v exit = %d, stderr = %s", args, code, stderr.String())
@@ -59,7 +59,7 @@ func TestHelpSearchForwardsItsPaging(t *testing.T) {
 	fake := newFakeServer(t)
 	fake.answers["/api/catalog/search"] = `{"protocol_version":1,"query":"invocation","offset":10,"limit":5,"total":12,"next_offset":null,"commands":[]}`
 	var stdout, stderr strings.Builder
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Env: func(string) string { return "" }}
+	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, LookupEnv: noEnvironment}
 	app.Secrets = api.NewSecrets()
 	code := app.Run([]string{
 		"--endpoint", fake.server.URL, "--api-key", "pwk_x", "--json",
@@ -102,7 +102,7 @@ func TestHelpCommandPointsAtExec(t *testing.T) {
 		detail.HasDisplay = true
 	})}
 	var stdout, stderr strings.Builder
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Env: func(string) string { return "" }}
+	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, LookupEnv: noEnvironment}
 	app.Secrets = api.NewSecrets()
 	code := app.Run([]string{"--endpoint", fake.server.URL, "--api-key", "pwk_x", "help", "get", "/api/thing"})
 	if code != 0 {
@@ -131,7 +131,7 @@ func TestHelpCommandPointsAtExec(t *testing.T) {
 func TestHelpWithoutACredentialExplainsItself(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	var stdout, stderr strings.Builder
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Env: func(string) string { return "" }}
+	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, LookupEnv: noEnvironment}
 	app.Secrets = api.NewSecrets()
 	if code := app.Run([]string{"--json", "help"}); code != 0 {
 		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())

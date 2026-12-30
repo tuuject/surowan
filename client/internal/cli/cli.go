@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/tuuject/surowan/client/internal/api"
@@ -27,11 +28,13 @@ const commandList = "login|auth|doctor|help|docs|exec|version"
 // App carries the process's edges, so a test can run a command without spawning
 // one.
 type App struct {
-	Stdin   io.Reader
-	Stdout  io.Writer
-	Stderr  io.Writer
-	Env     func(string) string
-	Secrets *api.Secrets
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+	// LookupEnv separates "unset" from "set to an empty value": an empty
+	// environment variable is an explicit answer, not a missing one.
+	LookupEnv func(string) (string, bool)
+	Secrets   *api.Secrets
 
 	// jsonOutput and the parsed flags of the running command, set by `run`.
 	jsonOutput bool
@@ -45,11 +48,11 @@ type App struct {
 // Main runs the process command and returns its exit code.
 func Main() int {
 	app := &App{
-		Stdin:   os.Stdin,
-		Stdout:  os.Stdout,
-		Stderr:  os.Stderr,
-		Env:     os.Getenv,
-		Secrets: api.NewSecrets(),
+		Stdin:     os.Stdin,
+		Stdout:    os.Stdout,
+		Stderr:    os.Stderr,
+		LookupEnv: os.LookupEnv,
+		Secrets:   api.NewSecrets(),
 	}
 	return app.Run(os.Args[1:])
 }
@@ -279,34 +282,83 @@ func (a *App) resolveConnection(requireCredential bool) (*connection, error) {
 // resolveOptionalConnection resolves a connection for a command that still has
 // something to say without a credential (`help`, `auth status`), and reports why
 // none resolved.
+// explicit is one of --flag / ENV. `source` is empty only when neither was
+// given at all: a flag that is present with an empty value, and an environment
+// variable that is set to an empty value, are both explicit answers that must
+// not fall back to the saved file.
+type explicit struct {
+	value  string
+	source string
+}
+
+// explicit resolves a flag over its environment variable.
+func (a *App) explicit(flag, env string) explicit {
+	if a.flags != nil && a.flags.has(flag) {
+		return explicit{value: a.flagText(flag), source: "argument"}
+	}
+	if a.LookupEnv != nil {
+		if value, ok := a.LookupEnv(env); ok {
+			return explicit{value: value, source: "environment"}
+		}
+	}
+	return explicit{}
+}
+
+// endpointValue refuses an explicit empty endpoint, which would otherwise fall
+// back to the saved one and quietly send the request to another server.
+func (a *App) endpointValue() (explicit, error) {
+	given := a.explicit("endpoint", "SUROWAN_ENDPOINT")
+	if given.source != "" && strings.TrimSpace(given.value) == "" {
+		return explicit{}, clierr.Usage(
+			"missing_endpoint",
+			"--endpoint / SUROWAN_ENDPOINT was given an empty value; set it or omit it",
+		)
+	}
+	return given, nil
+}
+
+// keyValue refuses an explicit empty API key for the same reason: a CI variable
+// that was set but not filled in must fail, not silently use another identity.
+func (a *App) keyValue() (explicit, error) {
+	given := a.explicit("api-key", "SUROWAN_API_KEY")
+	if given.source != "" {
+		key, err := creds.ValidateAPIKey(given.value)
+		if err != nil {
+			return explicit{}, clierr.Usage(
+				"invalid_api_key",
+				"--api-key / SUROWAN_API_KEY was given an empty or unusable value",
+			)
+		}
+		given.value = key
+	}
+	return given, nil
+}
+
 func (a *App) resolveOptionalConnection() (*connection, absence, error) {
-	explicitEndpoint := a.flagText("endpoint")
-	if explicitEndpoint == "" {
-		explicitEndpoint = a.Env("SUROWAN_ENDPOINT")
+	explicitEndpoint, err := a.endpointValue()
+	if err != nil {
+		return nil, absence{}, err
 	}
-	endpointSource := "argument"
-	if a.flagText("endpoint") == "" {
-		endpointSource = "environment"
-	}
-	explicitKey := a.flagText("api-key")
-	if explicitKey == "" {
-		explicitKey = a.Env("SUROWAN_API_KEY")
+	explicitKey, err := a.keyValue()
+	if err != nil {
+		return nil, absence{}, err
 	}
 	var saved *creds.Credential
-	if explicitEndpoint == "" || explicitKey == "" {
+	if explicitEndpoint.source == "" || explicitKey.source == "" {
 		loaded, err := a.loadSaved()
 		if err != nil {
 			return nil, absence{}, err
 		}
 		saved = loaded
 	}
-	raw := explicitEndpoint
-	if raw == "" && saved != nil {
+	raw := explicitEndpoint.value
+	endpointSource := explicitEndpoint.source
+	if endpointSource == "" {
+		if saved == nil {
+			return nil, absence{reason: absenceNoEndpoint}, nil
+		}
 		raw = saved.Endpoint
 		endpointSource = "file"
-	}
-	if raw == "" {
-		return nil, absence{reason: absenceNoEndpoint}, nil
 	}
 	endpoint, err := wire.ParseEndpoint(raw)
 	if err != nil {
@@ -314,23 +366,16 @@ func (a *App) resolveOptionalConnection() (*connection, absence, error) {
 	}
 	// A saved credential belongs to its saved endpoint: an endpoint override
 	// alone must never send it to another service.
-	savedMatches := saved != nil && explicitKey == "" && saved.Endpoint == endpoint
+	savedMatches := saved != nil && explicitKey.source == "" && saved.Endpoint == endpoint
 	switch {
-	case explicitKey != "":
-		key, err := creds.ValidateAPIKey(explicitKey)
-		if err != nil {
-			return nil, absence{}, err
-		}
+	case explicitKey.source != "":
+		key := explicitKey.value
 		a.Secrets.Add(key)
-		source := "argument"
-		if a.flagText("api-key") == "" {
-			source = "environment"
-		}
 		return &connection{
 			Endpoint:         endpoint,
 			Credential:       &api.Credential{Kind: "api_key", APIKey: key},
 			EndpointSource:   endpointSource,
-			CredentialSource: source,
+			CredentialSource: explicitKey.source,
 		}, absence{}, nil
 	case savedMatches:
 		credential := &api.Credential{Kind: "api_key", APIKey: saved.APIKey}
