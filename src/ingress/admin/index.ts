@@ -4,7 +4,7 @@ import { AdminAuthError, json, redact } from '../../admin-api/http.ts';
 import type { SecretStore } from '../../platform/secrets.ts';
 import { AdminQueryError, parseId } from '../../store/admin-query/common.ts';
 import { WarningService } from '../../store/warnings.ts';
-import { authenticateApiKey, invalidApiKeys } from './api-keys.ts';
+import { type ApiKeyPermissions, authenticateApiKey, invalidApiKeys, SESSION_PERMISSIONS } from './api-keys.ts';
 import { AdminAuth } from './auth.ts';
 import { claimPairing } from './clients/pairing.ts';
 import { authenticateClientRequest } from './clients/signature.ts';
@@ -14,6 +14,8 @@ import {
   isSignatureAuthorization,
   type ProgrammaticCredential,
 } from './credential-gate.ts';
+import { applyDisplay } from './display/index.ts';
+import { DocsService } from './docs/service.ts';
 import { closeServer, parseOriginHost } from './http.ts';
 import { McpEndpoint, type McpEndpointDeps } from './mcp/index.ts';
 import { McpOAuth, oauthDisabled } from './oauth/index.ts';
@@ -29,6 +31,7 @@ export class AdminServer {
   readonly #oauth: McpOAuth | undefined;
   readonly #secrets: SecretStore | undefined;
   readonly #routes: AdminRoutes;
+  readonly #docs: DocsService;
   readonly #mcp: McpEndpoint;
   readonly #minimalMcp: McpEndpoint;
   #server: ServerType | undefined;
@@ -50,6 +53,13 @@ export class AdminServer {
             ...(options.oauthCimdTransport === undefined ? {} : { cimdTransport: options.oauthCimdTransport }),
           });
     this.#secrets = options.secrets;
+    // One cache for the Help Center: the MCP documentation tools and the
+    // `/api/docs*` routes answer from the same catalog. The minimal endpoint
+    // keeps its own, because its skill directory is a different one.
+    this.#docs = new DocsService({
+      ...(options.mcpSkillRoot === undefined ? {} : { skillRoot: options.mcpSkillRoot }),
+      ...(options.mcpManualRoot === undefined ? {} : { manualRoot: options.mcpManualRoot }),
+    });
     this.#routes = createAdminRoutes({
       options,
       staticDir: resolve(admin.static_dir ?? join(import.meta.dirname, '..', '..', '..', 'apps', 'admin-next', 'dist')),
@@ -57,6 +67,7 @@ export class AdminServer {
       passkeys: this.#passkeys,
       oauth: this.#oauth,
       warnings,
+      docs: this.#docs,
     });
     const mcpDeps: McpEndpointDeps = {
       orm: options.store.orm,
@@ -66,7 +77,7 @@ export class AdminServer {
       ...(options.mcpManualRoot === undefined ? {} : { manualRoot: options.mcpManualRoot }),
       ...(this.#oauth === undefined ? {} : { oauth: this.#oauth }),
     };
-    this.#mcp = new McpEndpoint(mcpDeps);
+    this.#mcp = new McpEndpoint({ ...mcpDeps, docs: this.#docs });
     this.#minimalMcp = new McpEndpoint(mcpDeps, 'minimal');
   }
 
@@ -151,7 +162,14 @@ export class AdminServer {
         return json({ error: 'not_found', message: 'Unknown MCP endpoint' }, 404);
       }
       if (segments[0] === 'api') {
-        return await this.#api(request, url, segments.slice(1), clientAddress);
+        // The display wrapper sits outside the route groups on purpose: it sees
+        // every answer once, so no route handler has to know that a caller asked
+        // for blocks, and a route without a declaration cannot change behaviour.
+        return await applyDisplay(
+          request,
+          segments.slice(1),
+          await this.#api(request, url, segments.slice(1), clientAddress),
+        );
       }
       return await this.#routes.static(request, segments);
     } catch (error) {
@@ -252,7 +270,14 @@ export class AdminServer {
       return authenticated.response;
     }
     const username = authenticated.session.username;
-    const response = await this.#dispatchAuthenticated(request, url, segments, username, 'session');
+    const response = await this.#dispatchAuthenticated(
+      request,
+      url,
+      segments,
+      username,
+      'session',
+      SESSION_PERMISSIONS,
+    );
     return response ?? json({ error: 'not_found', message: 'Unknown admin API route' }, 404);
   }
 
@@ -269,6 +294,7 @@ export class AdminServer {
     segments: readonly string[],
     username: string,
     caller: 'session' | 'programmatic',
+    permissions: ApiKeyPermissions,
     apiKey?: string,
   ): Promise<Response | undefined> {
     const routes = this.#routes;
@@ -293,6 +319,8 @@ export class AdminServer {
     response ??= await routes.discord.handle(request, segments, caller);
     response ??= await routes.keychain.handle(request, url, segments);
     response ??= await routes.warnings.handle(request, url, segments);
+    response ??= routes.catalog.handle(request, url, segments, permissions);
+    response ??= await routes.docs.handle(request, url, segments);
     response ??= await routes.live.handle(request, segments, caller);
     // After the core routes, so a plugin cannot take over one of theirs.
     response ??= await routes.plugins?.({ request, url, segments, actor: username, caller });
@@ -387,6 +415,7 @@ export class AdminServer {
         segments,
         `${actor}:${credential.id.toString()}`,
         'programmatic',
+        credential.permissions,
         credential.secret ?? undefined,
       )) ?? json({ error: 'forbidden', message: `${credentialLabel(credential)} cannot access this route` }, 403)
     );
