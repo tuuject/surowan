@@ -9,6 +9,10 @@
  * A `<Telegram chat id>` placeholder is filled with the fixture's configured
  * chat, and an invocation id the fixture does not have is expected to answer
  * `not_found` — which still proves the route resolved.
+ *
+ * No command in the prompt may carry `--yes`: an agent that copies the line
+ * verbatim would turn the confirmation gate into a formality. The replay line is
+ * therefore run with `--yes` supplied here, and the rule itself is asserted.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { reviewPromptSections } from '../../apps/admin-next/src/lib/review-prompt.ts';
@@ -65,6 +69,16 @@ describe.skipIf(!go && !CLIENT_E2E_REQUIRED)('the review prompt client commands'
     await loginWithKey(harness, home, harness.allKey);
   }, 300_000);
 
+  test('no command in the prompt carries --yes', () => {
+    for (const purpose of ['tune', 'develop'] as const) {
+      for (const section of reviewPromptSections(purpose, ['telegram', 'discord'])) {
+        for (const match of section.matchAll(/`surowan-client [^`]+`/gu)) {
+          expect(match[0], `${purpose}: ${match[0]}`).not.toContain('--yes');
+        }
+      }
+    }
+  });
+
   test.each(
     (['tune', 'develop'] as const).flatMap((purpose) =>
       reviewCommands(reviewPromptSections(purpose, ['telegram', 'discord'])).map((command, index) => [
@@ -82,6 +96,11 @@ describe.skipIf(!go && !CLIENT_E2E_REQUIRED)('the review prompt client commands'
       .trim()
       .split(/\s+/u)
       .map((argument) => argument.replace(/^'|'$/gu, ''));
+    // The prompt never prints `--yes`; the paid replay only runs once the
+    // operator has agreed, which this test stands in for.
+    if (args.includes('/api/invocations/4001/replay')) {
+      args.push('--yes');
+    }
     const result = await harness.run(home, args);
     const notInFixture = result.stderr.includes('"error":"not_found"');
     expect(result.code === 0 || notInFixture, `${command}\n${result.stdout}\n${result.stderr}`).toBe(true);
