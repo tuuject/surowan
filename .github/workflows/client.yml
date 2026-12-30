@@ -1,0 +1,68 @@
+name: Client
+
+# The Go client is a second toolchain in this repository, checked separately from
+# the Node suite so a pull request sees both without one workflow growing past the
+# repository's reviewed-file size rule. `docker.yml` runs the end-to-end suites,
+# which build this binary and drive it against a live Admin server.
+#
+# Every action is pinned to a full commit SHA; the comment is the tag that SHA
+# points at.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - develop
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The three checks every commit gets, plus a cross-compile of every target the
+  # release ships. The release workflow uses the same script, so a packaging break
+  # fails a pull request rather than a tag.
+  check:
+    if: github.repository == 'tuuject/surowan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # The Go version is whatever `client/go.mod` declares, so CI and a local
+      # checkout cannot drift apart.
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: client/go.mod
+          cache-dependency-path: client/go.sum
+
+      - name: gofmt
+        working-directory: client
+        run: test -z "$(gofmt -l .)"
+
+      - name: go vet
+        working-directory: client
+        run: go vet ./...
+
+      - name: go test
+        working-directory: client
+        run: go test ./...
+
+      - name: Cross-compile every published target
+        run: bash client/scripts/build-release.sh 0.0.0-pr "$RUNNER_TEMP/client-dist"
+
+      - name: Every target packed and checksummed
+        working-directory: ${{ runner.temp }}/client-dist
+        run: |
+          set -euo pipefail
+          count="$(ls -1 ./*.tar.gz ./*.zip | wc -l)"
+          test "$count" -eq 8
+          sha256sum --check --strict SHA256SUMS
