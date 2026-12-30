@@ -1,4 +1,4 @@
-import { type DisplayBlock, field, num, pageNote, str, textBlock } from '../blocks.ts';
+import { type DisplayBlock, field, pageNote, str } from '../blocks.ts';
 
 /**
  * The shape every declaration is and the pieces several of them share: how a
@@ -34,13 +34,4 @@ export function chatLabel(chat: unknown): string {
   }
   const host = field(chat, 'host_kind');
   return host === undefined ? '' : `(${str(host)})`;
-}
-
-/**
- * The contract version, which a client needs even in display form: it decides
- * whether the server is one it can talk to. Every catalog route carries it, so
- * every interface declaration starts with it.
- */
-export function contractBlock(body: unknown): DisplayBlock {
-  return textBlock(`API catalog contract version ${num(field(body, 'contract_version'))}`, 'Contract');
 }

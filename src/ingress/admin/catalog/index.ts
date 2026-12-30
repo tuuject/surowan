@@ -27,6 +27,13 @@ import { CATALOG_GROUPS, catalogGroup } from './pages/index.ts';
 /** Bumped when a field below changes meaning, so a newer client can refuse an older server. */
 export const CATALOG_CONTRACT_VERSION = 1;
 
+/**
+ * Every catalog response carries its contract version in this header, in both
+ * the JSON and the display form, so a client does not have to parse a field or a
+ * sentence to learn which server it is talking to.
+ */
+export const CATALOG_CONTRACT_HEADER = 'x-surowan-catalog-contract';
+
 export const CATALOG_DEFAULT_PAGE_SIZE = 10;
 export const CATALOG_MAX_PAGE_SIZE = 50;
 const MAX_QUERY_CHARS = 200;

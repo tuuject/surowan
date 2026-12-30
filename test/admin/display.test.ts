@@ -1,103 +1,18 @@
 /**
  * The display contract: one request header turns a route's JSON into blocks.
  *
- * Every declaration is exercised against the real answer of its route, so a
- * formatter that stopped matching the body it formats fails here rather than in
- * a client. The tests also pin the other half of the contract: a caller that
- * does not send the header cannot tell the wrapper exists, an error is never
- * rewritten, and a route without a declaration still answers JSON.
+ * These tests pin the wrapper: a caller that does not send the header cannot
+ * tell it exists, an error is never rewritten, and a route without a
+ * declaration still answers JSON. The field-by-field assertions live in
+ * `display-fields.test.ts`.
  */
 import { ADMIN_SURFACE_SPECS, findSurfaceSpec, specIsMcpExposed } from '@surowan/admin-surface';
 import { expect, test } from 'vitest';
+import { CATALOG_CONTRACT_HEADER } from '../../src/ingress/admin/catalog/index.ts';
 import { displayCommands } from '../../src/ingress/admin/display/declarations/index.ts';
 import { applyDisplay, DISPLAY_MEDIA_TYPE } from '../../src/ingress/admin/display/index.ts';
+import { assertBlocks, DISPLAY_HEADERS, displayRoutes, readJson, textOf } from './display-support.ts';
 import { auth, fixture, request } from './inspection-fixtures.ts';
-
-const DISPLAY_HEADERS = { accept: DISPLAY_MEDIA_TYPE };
-
-interface DisplayRoute {
-  readonly command: string;
-  readonly method: string;
-  readonly path: string;
-}
-
-function displayRoutes(invocationId: bigint): readonly DisplayRoute[] {
-  return [
-    { command: 'key show', method: 'GET', path: '/api/key' },
-    { command: 'version show', method: 'GET', path: '/api/version' },
-    { command: 'overview', method: 'GET', path: '/api/overview' },
-    { command: 'usage', method: 'GET', path: '/api/usage' },
-    { command: 'cost list', method: 'GET', path: '/api/costs' },
-    { command: 'cost summary', method: 'GET', path: '/api/costs/summary' },
-    { command: 'chat list', method: 'GET', path: '/api/chats' },
-    { command: 'provider list', method: 'GET', path: '/api/providers' },
-    { command: 'models list', method: 'GET', path: '/api/models' },
-    { command: 'invocation list', method: 'GET', path: '/api/invocations' },
-    { command: 'invocation show', method: 'GET', path: `/api/invocations/${invocationId.toString()}` },
-    { command: 'warning list', method: 'GET', path: '/api/warnings' },
-    { command: 'memo list', method: 'GET', path: '/api/memories' },
-    { command: 'prompt versions', method: 'GET', path: '/api/prompts/versions?scope=global' },
-    { command: 'config status', method: 'GET', path: '/api/config/status' },
-    { command: 'catalog browse', method: 'GET', path: '/api/catalog' },
-    { command: 'catalog group', method: 'GET', path: '/api/catalog/groups?group=invocations' },
-    { command: 'catalog search', method: 'GET', path: '/api/catalog/search?query=invocation' },
-    {
-      command: 'catalog show',
-      method: 'GET',
-      path: '/api/catalog/command?method=GET&path=%2Fapi%2Foverview',
-    },
-    { command: 'docs index', method: 'GET', path: '/api/docs' },
-    { command: 'docs search', method: 'GET', path: '/api/docs/search?query=replay' },
-    { command: 'docs read', method: 'GET', path: '/api/docs/read?id=mcp/skill' },
-  ];
-}
-
-/** Every block must be one of the four shapes with string content, or a client cannot render it. */
-function assertBlocks(document: unknown): void {
-  expect(typeof document, 'the document is an object').toBe('object');
-  const blocks = (document as { blocks?: unknown }).blocks;
-  expect(Array.isArray(blocks)).toBe(true);
-  expect(Object.keys(document as object)).toEqual(['blocks']);
-  for (const block of blocks as Record<string, unknown>[]) {
-    expect(['text', 'table', 'key-value', 'markdown'], JSON.stringify(block)).toContain(block.format);
-    if ('title' in block) {
-      expect(typeof block.title, 'title is a string').toBe('string');
-    }
-    if (block.format === 'text') {
-      expect(typeof block.text).toBe('string');
-    } else if (block.format === 'markdown') {
-      expect(typeof block.markdown).toBe('string');
-    } else if (block.format === 'table') {
-      const columns = block.columns as unknown[];
-      const rows = block.rows as unknown[][];
-      expect(columns.length).toBeGreaterThan(0);
-      expect(columns.every((column) => typeof column === 'string')).toBe(true);
-      for (const row of rows) {
-        expect(row, JSON.stringify(row)).toHaveLength(columns.length);
-        expect(
-          row.every((cell) => typeof cell === 'string'),
-          JSON.stringify(row),
-        ).toBe(true);
-      }
-    } else {
-      const items = block.items as { key: unknown; value: unknown }[];
-      expect(items.length).toBeGreaterThan(0);
-      for (const item of items) {
-        expect(typeof item.key).toBe('string');
-        expect(typeof item.value).toBe('string');
-      }
-    }
-  }
-}
-
-function textOf(document: unknown): string {
-  return JSON.stringify(document);
-}
-
-/** `Response.json()` is `unknown` under Node's types; the tests index into bodies freely. */
-async function readJson(response: Response): Promise<any> {
-  return await response.json();
-}
 
 test('the registry names real commands, and only routes a programmatic credential can reach', () => {
   const commands = displayCommands();
@@ -138,11 +53,10 @@ test('every declared route answers legal blocks, and answers the same JSON witho
     expect(rendered.length, route.path).toBeGreaterThan(40);
     expect(rendered, route.path).not.toContain('[object Object]');
     expect(rendered, route.path).not.toContain('undefined');
-    // The plain body carries the same contract version as the blocks do.
-    const parsed = JSON.parse(plainText);
-    if ('contract_version' in parsed) {
-      expect(rendered, route.path).toContain(String(parsed.contract_version));
-    }
+    // The contract version travels in a header, in both modes, and never as a
+    // block: an agent reading `help` should not have to parse a sentence for it.
+    expect(display.headers.get(CATALOG_CONTRACT_HEADER), route.path).toBe(plain.headers.get(CATALOG_CONTRACT_HEADER));
+    expect(rendered, route.path).not.toContain('contract version');
   }
 });
 

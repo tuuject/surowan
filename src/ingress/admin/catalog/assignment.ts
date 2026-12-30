@@ -2,10 +2,12 @@ import { ADMIN_SURFACE_SPECS, type EndpointSpec } from '@surowan/admin-surface';
 
 import {
   asCatalogGroupId,
+  CATALOG_PAGE_HAND_WRITTEN,
   CATALOG_PAGE_PATHS,
   CATALOG_PAGES,
   type CatalogGroupId,
   type CatalogPageId,
+  catalogGroup,
   catalogGroupTitle,
 } from './pages/index.ts';
 
@@ -59,25 +61,62 @@ export function catalogAssignment(): ReadonlyMap<string, CatalogAssignment> {
 }
 
 /**
- * The documentation pointer of one command: the manual page that documents its
- * route, in both locales, with the group heading to read as its section. The id
- * is the path below `manual/<locale>/`, which is what the Help Center addresses.
+ * One pointer into the packed manual.
+ *
+ * `reference` is the hand-written page of the route's page: it carries the
+ * request bodies, enums and error codes, which the surface table deliberately
+ * does not model and the generated page therefore cannot show. `route-table` is
+ * the generated page: the exhaustive list of the page's routes. A caller that
+ * wants to know what to send reads the reference; one that wants to see what
+ * else exists reads the route table.
+ */
+export interface CatalogDocumentationEntry {
+  readonly kind: 'reference' | 'route-table';
+  readonly locale: 'zh' | 'en';
+  readonly id: string;
+  /** `null` when the page is useful without a section, or the group has no section of its own. */
+  readonly section: string | null;
+}
+
+/**
+ * The documentation pointers of one command: for each locale, the hand-written
+ * reference sections first and the generated route table last, so the entry a
+ * caller acts on comes first. The ids are paths below `manual/<locale>/`, which
+ * is what the Help Center addresses.
  */
 export function catalogDocumentation(command: string): {
   readonly group: CatalogGroupId;
-  readonly pages: readonly { readonly locale: 'zh' | 'en'; readonly id: string; readonly section: string }[];
+  readonly pages: readonly CatalogDocumentationEntry[];
 } | null {
   const assignment = catalogAssignment().get(command);
   if (assignment === undefined) {
     return null;
   }
-  const path = CATALOG_PAGE_PATHS[assignment.page];
-  return {
-    group: assignment.group,
-    pages: (['zh', 'en'] as const).map((locale) => ({
+  const group = catalogGroup(assignment.group);
+  if (group === undefined) {
+    return null;
+  }
+  // The hand-written page sits beside the generated one; the generated path is
+  // the one that names the directory.
+  const generated = CATALOG_PAGE_PATHS[assignment.page];
+  const referencePath = `${generated.slice(0, generated.lastIndexOf('/'))}/${CATALOG_PAGE_HAND_WRITTEN[assignment.page]}`;
+  const pages: CatalogDocumentationEntry[] = [];
+  for (const locale of ['zh', 'en'] as const) {
+    const reference = `manual/${locale}/${referencePath}`;
+    const sections = group.reference[locale];
+    if (sections.length === 0) {
+      pages.push({ kind: 'reference', locale, id: reference, section: null });
+    } else {
+      for (const section of sections) {
+        pages.push({ kind: 'reference', locale, id: reference, section });
+      }
+    }
+    pages.push({
+      kind: 'route-table',
       locale,
-      id: `manual/${locale}/${path}`,
-      section: catalogGroupTitle(assignment.group, locale) ?? assignment.group,
-    })),
-  };
+      id: `manual/${locale}/${generated}`,
+      section: catalogGroupTitle(assignment.group, locale) ?? null,
+    });
+  }
+  return { group: assignment.group, pages };
 }

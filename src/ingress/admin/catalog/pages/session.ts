@@ -22,6 +22,7 @@ export const SESSION_PAGE: ManualPageDefinition = {
       ],
       title: { zh: '无需凭据', en: 'Without a credential' },
       description: 'Routes that answer without a credential.',
+      reference: { zh: ['三种鉴权方式'], en: ['Three ways to authenticate'] },
     },
     {
       id: 'auth',
@@ -30,6 +31,7 @@ export const SESSION_PAGE: ManualPageDefinition = {
       routes: ['POST /api/auth/passkeys/register/options', 'POST /api/auth/passkeys/register/verify'],
       title: { zh: '账号与 Passkey', en: 'Account and passkeys' },
       description: 'The signed-in account and its passkeys.',
+      reference: { zh: ['三种鉴权方式'], en: ['Three ways to authenticate'] },
     },
     {
       id: 'api-keys',
@@ -38,6 +40,7 @@ export const SESSION_PAGE: ManualPageDefinition = {
       routes: ['PUT /api/api-keys/:id', 'POST /api/api-keys/:id/rotate'],
       title: { zh: 'API key', en: 'API keys' },
       description: 'Programmatic API key management.',
+      reference: { zh: ['权限模式'], en: ['Permission modes'] },
     },
     {
       id: 'oauth',
@@ -51,6 +54,7 @@ export const SESSION_PAGE: ManualPageDefinition = {
       ],
       title: { zh: 'MCP OAuth', en: 'MCP OAuth' },
       description: 'MCP OAuth authorization requests and grants.',
+      reference: { zh: ['仅面板 Session 的边界'], en: ['The session-only boundary'] },
     },
     {
       id: 'keychain',
@@ -65,6 +69,7 @@ export const SESSION_PAGE: ManualPageDefinition = {
       ],
       title: { zh: 'Keychain', en: 'Keychain' },
       description: 'Keychain entries that hold secrets.',
+      reference: { zh: ['仅面板 Session 的边界'], en: ['The session-only boundary'] },
     },
     {
       id: 'live',
@@ -73,6 +78,7 @@ export const SESSION_PAGE: ManualPageDefinition = {
       routes: ['GET /api/live/invocations', 'GET /api/live/invocations/:id'],
       title: { zh: '实时流', en: 'Live streams' },
       description: 'Server-Sent Events streams for the live panel.',
+      reference: { zh: ['仅面板 Session 的边界'], en: ['The session-only boundary'] },
     },
   ],
 };

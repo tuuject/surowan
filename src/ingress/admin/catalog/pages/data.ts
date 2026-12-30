@@ -16,6 +16,7 @@ export const DATA_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: 'Memo Pad', en: 'Memo Pad' },
       description: 'Memo Pad entries and their blobs.',
+      reference: { zh: ['Memo Pad'], en: ['Memo Pad'] },
     },
     {
       id: 'group-memory',
@@ -31,6 +32,7 @@ export const DATA_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '群聊记忆', en: 'Group memory' },
       description: 'Long-term group memory records.',
+      reference: { zh: ['群聊记忆'], en: ['Group memory'] },
     },
     {
       id: 'dictionary',
@@ -53,6 +55,7 @@ export const DATA_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '辞典与 Tool Model', en: 'Dictionary and tool model' },
       description: 'Dictionary entries, imports, exports and the tool model.',
+      reference: { zh: ['辞典'], en: ['Dictionary'] },
     },
     {
       id: 'alarms',
@@ -61,6 +64,7 @@ export const DATA_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '一次性提醒（Alarm）', en: 'Alarms' },
       description: 'One-shot alarms.',
+      reference: { zh: ['一次性提醒'], en: ['One-time alarms'] },
     },
     {
       id: 'recurring',
@@ -78,6 +82,7 @@ export const DATA_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '定时任务', en: 'Recurring alarms' },
       description: 'Recurring scheduled tasks.',
+      reference: { zh: ['定时任务'], en: ['Recurring alarms'] },
     },
   ],
 };

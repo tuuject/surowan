@@ -16,6 +16,14 @@ export interface ManualGroupDefinition {
   readonly title: { readonly zh: string; readonly en: string };
   /** One line the catalog's browse view shows; English, like a spec summary. */
   readonly description: string;
+  /**
+   * The sections of the page's hand-written reference that document this group's
+   * request bodies, enums and errors, per locale. Empty when the reference page
+   * has no section of its own for the group, which leaves the pointer naming the
+   * page without a section. The generated route table never carries those fields,
+   * so this is the part of a documentation pointer that a caller acts on.
+   */
+  readonly reference: { readonly zh: readonly string[]; readonly en: readonly string[] };
 }
 
 export interface ManualPageDefinition {

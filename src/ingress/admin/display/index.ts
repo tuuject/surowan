@@ -1,7 +1,7 @@
 import { findSurfaceSpec } from '@surowan/admin-surface';
 
 import { DISPLAY_MEDIA_TYPE, type DisplayBlock } from './blocks.ts';
-import { renderDisplay } from './declarations/index.ts';
+import { hasDisplayDeclaration, renderDisplay } from './declarations/index.ts';
 
 /**
  * The generic display wrapper: one place, after the ordinary route dispatch,
@@ -39,7 +39,9 @@ export async function applyDisplay(
     return response;
   }
   const found = findSurfaceSpec(request.method, segments);
-  if (found === undefined) {
+  // Decide from the command name before touching the body: a route without a
+  // declaration is returned without buffering and parsing a response nobody reads.
+  if (found === undefined || !hasDisplayDeclaration(found.spec.command)) {
     return response;
   }
   // Read from a clone, so a body that turns out not to be JSON can still be

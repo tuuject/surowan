@@ -11,7 +11,7 @@ description: 在运行时发现可用 API，检索随服务打包的手册，并
 
 ## 契约版本
 
-每个 `/api/catalog*` 响应都带 `contract_version`，是一个整数。当下面任一字段的含义变化、或某条路由新增字段时它才会变。客户端应当拒绝自己不认识的契约版本，而不是靠猜：新版本可以新增字段，但不会复用旧字段的含义。
+每个 `/api/catalog*` 响应都会带两次版本号：响应体里的 `contract_version`（整数），以及响应头 `x-surowan-catalog-contract`。响应头在成功与失败、JSON 与展示两种形式下都会设置。请优先读响应头：这是客户端唯一不需要解析字段或句子就能知道版本号的地方，因此当客户端比 Server 新时，即使它发出的请求本身不合法也能得知版本不匹配。当下面任一字段的含义变化、或某条路由新增字段时版本号才会变；客户端应当拒绝自己不认识的契约版本，而不是靠猜，因为新版本可以新增字段，但不会复用旧字段的含义。
 
 ## 接口目录
 
@@ -77,8 +77,10 @@ description: 在运行时发现可用 API，检索随服务打包的手册，并
       "documentation": {
         "group": "telegram",
         "pages": [
-          { "locale": "zh", "id": "manual/zh/developer/http/endpoints-configuration.md", "section": "Telegram" },
-          { "locale": "en", "id": "manual/en/developer/http/endpoints-configuration.md", "section": "Telegram" }
+          { "kind": "reference", "locale": "zh", "id": "manual/zh/developer/http/configuration.md", "section": "Telegram 与贴纸集" },
+          { "kind": "route-table", "locale": "zh", "id": "manual/zh/developer/http/endpoints-configuration.md", "section": "Telegram" },
+          { "kind": "reference", "locale": "en", "id": "manual/en/developer/http/configuration.md", "section": "Telegram and sticker sets" },
+          { "kind": "route-table", "locale": "en", "id": "manual/en/developer/http/endpoints-configuration.md", "section": "Telegram" }
         ]
       },
       "origin": false
@@ -92,11 +94,14 @@ description: 在运行时发现可用 API，检索随服务打包的手册，并
 - `body.kind` 是 `none`、`optional` 或 `required`。`file_field` 是整段文本请求体存入的字段名（Prompt 编辑器那几条路由）。`fixed` 是这条路由的专用命令固定发送的请求体（例如 `telegram token clear` 的 `{ "token": null }`）；没有专用命令的 HTTP 调用方需要自己发送它。
 - `response` 是 `json`、`binary` 或 `text`。
 - `revision_detail` 说明 `If-Match` 从哪里读：`config` 是 `GET /api/providers` 的 `revision`，`prompt` 是 Prompt 的内容哈希，`entry` 是目标行自己的修订号，只有调用方最近一次读取知道。
-- `documentation` 指向讲这条路由的手册页面（按语言给出），以及应读的章节标题。请求体字段写在手册里而不在目录里，因为接口表有意不逐字段描述请求体。
+- `documentation` 指向随 Server 打包的手册，按语言给出，每一项都标明页面种类：
+  - `reference` 是该路由所属分组的手写参考页，里面写了请求体字段、枚举与错误码——接口表有意不逐字段描述请求体，所以**写请求前应该读的是这一项**。每种语言里它排在前面。`section` 是该页的章节标题；分组没有自己的章节时为 `null`。
+  - `route-table` 是路由所属页面的生成页，按分组列出该页的全部路由。想知道这个页面还提供什么时读它。
+  一个分组可能有多条 `reference`（路由横跨多个章节）；章节标题会在构建时对照打包手册校验，因此指针不会指向不存在的标题。
 - `origin` 为 `true` 的是 Passkey 与密码路由：它们要求 `Origin` 必须精确等于 `admin.public_url`。
 - `confirm` 是 `destructive` 或 `paid`，否则为 `null`。与 MCP Server 一致，服务端不强制它：由客户端向用户确认后再发送请求。
 
-`method` 不是 `GET`、`POST`、`PUT`、`PATCH`、`DELETE` 之一时返回 `400 invalid_query`，缺少 `path` 也一样。路径匹配不到任何路由时返回 `200` 与空的 `commands` 数组，这样客户端能区分「没有这条路由」和「没有权限」。
+`method` 不是 `GET`、`POST`、`PUT`、`PATCH`、`DELETE` 之一时返回 `400 invalid_query`，缺少 `path` 也一样。路径匹配不到任何路由时返回 `200` 与空的 `commands` 数组。这个回答不区分「没有这条路由」与「有这条路由但当前凭据到不了」——两者都在调用方的目录之外，所以客户端应该做同一个后续动作：`/api/catalog/search?query=…`。展示形式在结果为空时会直接说明这一点，而不是给一份空文档。
 
 ## Help Center
 
@@ -131,7 +136,9 @@ Accept: application/vnd.surowan.display+json
 - `{ "format": "key-value", "items": [{ "key": "…", "value": "…" }] }` — 键值列表。
 - `{ "format": "markdown", "markdown": "…" }` — Markdown 文档；`docs read` 返回这种。
 
-任何 block 都可以带 `title`。block 里也可能出现 `Showing 1–10 of 42; continue with offset=10` 这样的分页提示，因为展示响应只包含一页，客户端需要知道怎么取下一页。
+任何 block 都可以带 `title`。block 里也可能出现 `Showing 1–10 of 42; continue with offset=10` 或 `Showing bytes 0–1500 of 2498` 这样的分页提示，因为展示响应只包含一页，客户端需要知道怎么取下一页。
+
+契约版本不是 block：它是上面说的 `x-surowan-catalog-contract` 响应头，两种形式下都会带。
 
 展示什么、怎么展示都由服务端决定；没有展示声明的路由即使带了请求头也返回原来的 JSON。客户端只从四种 Formatter 里挑一个；暂时没有合适 Formatter 的数据直接输出 JSON——这种情况下带不带请求头得到的是同一份数据。
 

@@ -16,6 +16,10 @@ export const AUDIT_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '概览与只读视图', en: 'Overview and read-only views' },
       description: 'Daily overview, usage series, build version, the caller key and the active model list.',
+      reference: {
+        zh: ['概览与用量', '配置、Prompt 与模型视图'],
+        en: ['Overview and usage', 'Configuration, prompt and model views'],
+      },
     },
     {
       id: 'prompts-read',
@@ -24,6 +28,7 @@ export const AUDIT_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: 'Prompt 只读视图', en: 'Prompt read-only views' },
       description: 'The prompt templates a replay would use, read without starting one.',
+      reference: { zh: ['配置、Prompt 与模型视图'], en: ['Configuration, prompt and model views'] },
     },
     {
       id: 'invocations',
@@ -42,6 +47,10 @@ export const AUDIT_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: 'Invocation 与续跑', en: 'Invocations and resume' },
       description: "Invocation listings, one invocation's detail, its media and its replay.",
+      reference: {
+        zh: ['Invocation', '媒体与导出', '续跑一次失败的运行'],
+        en: ['Invocations', 'Media and exports', 'Resume a failed run'],
+      },
     },
     {
       id: 'messages',
@@ -50,6 +59,7 @@ export const AUDIT_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '消息与 Context', en: 'Messages and Contexts' },
       description: 'Stored messages and the retained conversation contexts.',
+      reference: { zh: ['消息、Context 与 Sticker'], en: ['Messages, Contexts and stickers'] },
     },
     {
       id: 'stickers',
@@ -58,6 +68,7 @@ export const AUDIT_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: 'Sticker', en: 'Stickers' },
       description: 'The indexed sticker list.',
+      reference: { zh: ['消息、Context 与 Sticker'], en: ['Messages, Contexts and stickers'] },
     },
     {
       id: 'costs',
@@ -66,6 +77,7 @@ export const AUDIT_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '费用', en: 'Costs' },
       description: 'The permanent spending ledger and its bucketed summary.',
+      reference: { zh: ['费用'], en: ['Costs'] },
     },
     {
       id: 'runtime',
@@ -74,6 +86,7 @@ export const AUDIT_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '运行控制', en: 'Runtime controls' },
       description: 'Cancel a running session, wake the bot and request a restart.',
+      reference: { zh: ['本页的运行控制'], en: ['Runtime controls on this page'] },
     },
   ],
 };

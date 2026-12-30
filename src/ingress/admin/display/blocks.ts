@@ -124,10 +124,17 @@ export function truncate(value: unknown, max = 100): string {
   return rendered.length <= max ? rendered : `${rendered.slice(0, max - 1)}…`;
 }
 
-/** A comma list of the ids of an array of objects; a plain array of strings joins as is. */
+/**
+ * A comma list of the ids of an array of objects; a plain array of strings joins
+ * as is. An empty array reads `—`: a key-value block that printed an empty string
+ * looked like the field was missing rather than empty.
+ */
 export function list(value: unknown, key = 'id'): string {
   if (!Array.isArray(value)) {
     return str(value);
+  }
+  if (value.length === 0) {
+    return NONE;
   }
   return value
     .map((entry) => {

@@ -11,7 +11,7 @@ The exhaustive route list is in the generated [interface endpoint catalog](endpo
 
 ## The contract version
 
-Every `/api/catalog*` response carries `contract_version`, an integer. It changes when a field below changes meaning or a route gains one. A client should refuse a server whose version it does not understand rather than guess: a newer server may add fields, but it never repurposes one.
+Every `/api/catalog*` answer carries the version twice: in the body as `contract_version`, an integer, and in the `x-surowan-catalog-contract` response header, which is set on a success and on a refusal alike, in the JSON form and in the display form. Read the header: it is the one place a client can learn the version without parsing a field or a sentence, so a client that is too new for its server finds out even when the request it made was invalid. The version changes when a field below changes meaning or a route gains one; a client should refuse a server whose version it does not understand rather than guess, because a newer server may add fields but never repurposes one.
 
 ## Catalog
 
@@ -77,8 +77,10 @@ An unknown `group` answers `404 not_found`. A missing `group` answers `400 inval
       "documentation": {
         "group": "telegram",
         "pages": [
-          { "locale": "zh", "id": "manual/zh/developer/http/endpoints-configuration.md", "section": "Telegram" },
-          { "locale": "en", "id": "manual/en/developer/http/endpoints-configuration.md", "section": "Telegram" }
+          { "kind": "reference", "locale": "zh", "id": "manual/zh/developer/http/configuration.md", "section": "Telegram 与贴纸集" },
+          { "kind": "route-table", "locale": "zh", "id": "manual/zh/developer/http/endpoints-configuration.md", "section": "Telegram" },
+          { "kind": "reference", "locale": "en", "id": "manual/en/developer/http/configuration.md", "section": "Telegram and sticker sets" },
+          { "kind": "route-table", "locale": "en", "id": "manual/en/developer/http/endpoints-configuration.md", "section": "Telegram" }
         ]
       },
       "origin": false
@@ -92,11 +94,14 @@ An unknown `group` answers `404 not_found`. A missing `group` answers `400 inval
 - `body.kind` is `none`, `optional` or `required`. `file_field` is the key a whole-document body is stored under for the prompt editors. `fixed` is the body the route's dedicated command always sends (`{ "token": null }` for `telegram token clear`); an HTTP caller that has no such command supplies it itself.
 - `response` is `json`, `binary` or `text`.
 - `revision_detail` says where the `If-Match` value comes from: `config` is the `revision` of `GET /api/providers`, `prompt` is a prompt content hash, and `entry` is the target row's own revision, which only the caller's last read knows.
-- `documentation` points at the manual page that documents the route, per locale, with the group heading to read as its section. Request bodies are documented there and not in this catalog, because the surface table deliberately does not model them field by field.
+- `documentation` points into the manual that ships with this server, one entry per locale, and each entry names the kind of page it is:
+  - `reference` is the hand-written page for the route's group. It carries the request-body fields, the enums and the error codes, which the surface table deliberately does not model field by field, so **this is the entry to read before writing a request**. It comes first for each locale. `section` is a heading of that page, or `null` when the group has no section of its own.
+  - `route-table` is the generated page for the route's page: the exhaustive list of the page's routes, sectioned by group. Read it to see what else the page offers.
+  A group can have several `reference` entries (a group whose routes span two sections), and a section title is checked against the packed manual at build time, so a pointer never names a heading that is not there.
 - `origin` is `true` for the passkey and password routes, which require `Origin` to equal `admin.public_url` exactly.
 - `confirm` is `destructive` or `paid`, `null` otherwise. Like the MCP server, the server does not enforce it: the client shows the confirmation and only then sends the request.
 
-A method that is not one of `GET`, `POST`, `PUT`, `PATCH`, `DELETE` answers `400 invalid_query`, a missing `path` too. A path nothing matches answers `200` with an empty `commands` array, so a client can tell "no such route" from "no permission".
+A method that is not one of `GET`, `POST`, `PUT`, `PATCH`, `DELETE` answers `400 invalid_query`, a missing `path` too. A path nothing matches answers `200` with an empty `commands` array. That answer does not distinguish "no such route" from "a route this credential cannot reach" — both are outside the caller's catalog, so the client asks the same follow-up: `/api/catalog/search?query=…`. The display form of an empty answer says exactly that instead of showing an empty document.
 
 ## Help Center
 
@@ -131,7 +136,9 @@ A response in display form is `application/vnd.surowan.display+json` and carries
 - `{ "format": "key-value", "items": [{ "key": "…", "value": "…" }] }` — a labelled list.
 - `{ "format": "markdown", "markdown": "…" }` — a Markdown document; `docs read` answers one of these.
 
-Any block may carry a `title`. A block may also be a page note such as `Showing 1–10 of 42; continue with offset=10`, because a display answer shows one page and the client has to know how to ask for the next.
+Any block may carry a `title`. A block may also be a page note such as `Showing 1–10 of 42; continue with offset=10` or `Showing bytes 0–1500 of 2498`, because a display answer shows one page and the client has to know how to ask for the next.
+
+The contract version is not a block: it is the `x-surowan-catalog-contract` response header described above, which is present in both forms.
 
 The server decides both what to show and how; a route without a declaration keeps answering its JSON even when the header is present. The client picks one of the four formatters, and a data shape with no suitable formatter is shown as JSON — for such a route the display and JSON answers are the same.
 

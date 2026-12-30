@@ -33,6 +33,7 @@ export const PLAYGROUND_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '虚拟房间', en: 'Virtual rooms' },
       description: 'Virtual rooms, their messages, participants and invocations.',
+      reference: { zh: ['房间'], en: ['Rooms'] },
     },
     {
       id: 'image-config',
@@ -47,6 +48,7 @@ export const PLAYGROUND_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '图片设置与模型', en: 'Image settings and models' },
       description: 'Image providers, models and credentials.',
+      reference: { zh: ['图片设置与模型'], en: ['Image settings and models'] },
     },
     {
       id: 'image-assets',
@@ -68,6 +70,7 @@ export const PLAYGROUND_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '提示词素材与生图素材', en: 'Prompt and image assets' },
       description: 'Image prompts, generated assets and uploads.',
+      reference: { zh: ['提示词素材与生图素材'], en: ['Prompt assets and image assets'] },
     },
     {
       id: 'image-generations',
@@ -82,6 +85,7 @@ export const PLAYGROUND_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '生图记录', en: 'Image generations' },
       description: 'Image generation jobs and their results.',
+      reference: { zh: ['生图记录'], en: ['Generations'] },
     },
     {
       id: 'mouthpiece',
@@ -90,6 +94,7 @@ export const PLAYGROUND_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '嘴替草稿', en: 'Mouthpiece drafts' },
       description: 'Billed draft replies that are never published.',
+      reference: { zh: [], en: [] },
     },
   ],
 };

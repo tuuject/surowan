@@ -11,30 +11,17 @@ import {
   truncate,
   yes,
 } from '../blocks.ts';
-import { contractBlock, type Declaration } from './reads.ts';
+import type { Declaration } from './reads.ts';
 
 /**
- * The interface a thin client browses: the API catalog and the Help Center. The
- * blocks carry the same contract version the JSON does.
+ * The interface a thin client browses: the API catalog and the Help Center.
+ *
+ * The detail view repeats every field the JSON answer carries, because it is
+ * what a `help` command shows an agent before it writes a request: the summary,
+ * the query parameters with their descriptions, the path parameters with their
+ * enum values, the request-body kind with its whole-text field and fixed body,
+ * where the revision comes from and the manual pointers.
  */
-
-function catalogBrowseCommand(body: unknown): readonly DisplayBlock[] {
-  return catalogCommands('Catalog group', body);
-}
-
-function catalogSearchCommand(body: unknown): readonly DisplayBlock[] {
-  return catalogCommands('Catalog search', body);
-}
-
-export const DECLARATIONS: ReadonlyMap<string, Declaration> = new Map<string, Declaration>([
-  ['catalog browse', catalogBrowse],
-  ['catalog group', catalogBrowseCommand],
-  ['catalog search', catalogSearchCommand],
-  ['catalog show', catalogShow],
-  ['docs index', docsIndex],
-  ['docs search', docsSearch],
-  ['docs read', docsRead],
-]);
 
 function catalogBrowse(body: unknown): readonly DisplayBlock[] {
   const rows = items(body, 'groups').map((row) => [
@@ -43,7 +30,7 @@ function catalogBrowse(body: unknown): readonly DisplayBlock[] {
     str(field(row, 'title')),
     num(field(row, 'count')),
   ]);
-  return [contractBlock(body), tableBlock(['group', 'page', 'title', 'routes'], rows, 'API catalog')];
+  return [tableBlock(['group', 'page', 'title', 'routes'], rows, 'API catalog')];
 }
 
 function catalogCommands(title: string, body: unknown): readonly DisplayBlock[] {
@@ -56,45 +43,96 @@ function catalogCommands(title: string, body: unknown): readonly DisplayBlock[] 
     str(field(row, 'confirm')),
     truncate(field(row, 'summary'), 70),
   ]);
-  return [
-    contractBlock(body),
-    tableBlock(['command', 'method', 'path', 'access', 'allowed', 'confirm', 'summary'], rows, title),
-  ];
+  return [tableBlock(['command', 'method', 'path', 'access', 'allowed', 'confirm', 'summary'], rows, title)];
 }
 
 function catalogShow(body: unknown): readonly DisplayBlock[] {
-  return [
-    contractBlock(body),
-    ...items(body, 'commands').map((row) => {
-      const fields = [
+  const commands = items(body, 'commands');
+  if (commands.length === 0) {
+    // An empty array means "no route this credential can reach", whether the
+    // route does not exist or is outside its reach; the caller needs to be told
+    // which question to ask next instead of staring at nothing.
+    return [
+      textBlock(
+        `No route reachable by this credential matches ${str(field(body, 'method'))} ${str(field(body, 'path'))}.`,
+      ),
+      textBlock('Search the catalog to find the command you are looking for: GET /api/catalog/search?query=…'),
+    ];
+  }
+  return commands.flatMap((row) => commandBlocks(row));
+}
+
+function commandBlocks(row: unknown): readonly DisplayBlock[] {
+  const detail = field(row, 'revision_detail');
+  const body = field(row, 'body');
+  const blocks: DisplayBlock[] = [
+    keyValueBlock(
+      [
         { key: 'command', value: str(field(row, 'command')) },
         { key: 'method', value: str(field(row, 'method')) },
         { key: 'path', value: str(field(row, 'path')) },
+        { key: 'summary', value: str(field(row, 'summary')) },
         { key: 'access', value: str(field(row, 'access')) },
         { key: 'allowed', value: yes(field(row, 'allowed')) },
         { key: 'confirm', value: str(field(row, 'confirm')) },
-        { key: 'revision', value: str(field(field(row, 'revision'), 'kind')) },
-        { key: 'body', value: str(field(field(row, 'body'), 'kind')) },
+        { key: 'revision', value: str(field(row, 'revision')) },
+        { key: 'revision source', value: str(field(detail, 'source')) },
+        { key: 'revision hint', value: str(field(detail, 'hint')) },
+        { key: 'body', value: str(field(body, 'kind')) },
+        { key: 'body text field', value: str(field(body, 'file_field')) },
+        { key: 'body fixed', value: str(field(body, 'fixed')) },
         { key: 'response', value: str(field(row, 'response')) },
         { key: 'display', value: yes(field(row, 'has_display')) },
-      ];
-      const positional = items(row, 'positional').map((arg) => `${str(field(arg, 'name'))}:${str(field(arg, 'kind'))}`);
-      if (positional.length > 0) {
-        fields.push({ key: 'path parameters', value: positional.join(', ') });
-      }
-      const query = items(row, 'query').map((arg) => str(field(arg, 'key')));
-      if (query.length > 0) {
-        fields.push({ key: 'query', value: query.join(', ') });
-      }
-      const pages = items(field(row, 'documentation'), 'pages').map(
-        (page) => `${str(field(page, 'locale'))}: ${str(field(page, 'id'))} § ${str(field(page, 'section'))}`,
-      );
-      if (pages.length > 0) {
-        fields.push({ key: 'manual', value: pages.join(' | ') });
-      }
-      return keyValueBlock(fields, str(field(row, 'command')));
-    }),
+        { key: 'origin must match admin.public_url', value: yes(field(row, 'origin')) },
+      ],
+      str(field(row, 'command')),
+    ),
   ];
+  const positional = items(row, 'positional');
+  if (positional.length > 0) {
+    blocks.push(
+      tableBlock(
+        ['path parameter', 'kind', 'values', 'optional'],
+        positional.map((arg) => [
+          str(field(arg, 'name')),
+          str(field(arg, 'kind')),
+          field(arg, 'values') === null ? '—' : listValues(field(arg, 'values')),
+          yes(field(arg, 'optional')),
+        ]),
+        'Path parameters',
+      ),
+    );
+  }
+  const query = items(row, 'query');
+  if (query.length > 0) {
+    blocks.push(
+      tableBlock(
+        ['query parameter', 'description'],
+        query.map((arg) => [str(field(arg, 'key')), str(field(arg, 'description'))]),
+        'Query parameters',
+      ),
+    );
+  }
+  const pages = items(field(row, 'documentation'), 'pages');
+  if (pages.length > 0) {
+    blocks.push(
+      tableBlock(
+        ['manual', 'locale', 'id', 'section'],
+        pages.map((page) => [
+          str(field(page, 'kind')),
+          str(field(page, 'locale')),
+          str(field(page, 'id')),
+          str(field(page, 'section')),
+        ]),
+        'Documentation',
+      ),
+    );
+  }
+  return blocks;
+}
+
+function listValues(value: unknown): string {
+  return Array.isArray(value) ? value.map((entry) => str(entry)).join(', ') : str(value);
 }
 
 function docsIndex(body: unknown): readonly DisplayBlock[] {
@@ -139,7 +177,7 @@ function docsRead(body: unknown): readonly DisplayBlock[] {
   if (next !== null && next !== undefined) {
     blocks.push(
       textBlock(
-        `Showing bytes ${num(field(body, 'offset'))}– of ${num(field(body, 'bytes'))}; continue with offset=${num(next)}`,
+        `Showing bytes ${num(field(body, 'offset'))}–${num(next)} of ${num(field(body, 'bytes'))}; continue with offset=${num(next)}`,
         'Page',
       ),
     );
@@ -147,3 +185,13 @@ function docsRead(body: unknown): readonly DisplayBlock[] {
   blocks.push(markdownBlock(str(field(body, 'text')), `${str(field(body, 'title'))} (${str(field(body, 'id'))})`));
   return blocks;
 }
+
+export const DECLARATIONS: ReadonlyMap<string, Declaration> = new Map<string, Declaration>([
+  ['catalog browse', catalogBrowse],
+  ['catalog group', (body) => catalogCommands('Catalog group', body)],
+  ['catalog search', (body) => catalogCommands('Catalog search', body)],
+  ['catalog show', catalogShow],
+  ['docs index', docsIndex],
+  ['docs search', docsSearch],
+  ['docs read', docsRead],
+]);

@@ -32,6 +32,7 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: 'Provider 与模型', en: 'Providers and models' },
       description: 'Providers, their models and the built-in presets.',
+      reference: { zh: ['Provider 与模型'], en: ['Providers and models'] },
     },
     {
       id: 'prompts',
@@ -47,6 +48,7 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: 'Prompt 版本', en: 'Prompt versions' },
       description: 'Prompt version history, diffs, saves and restores.',
+      reference: { zh: ['Prompt'], en: ['Prompts'] },
     },
     {
       id: 'chats',
@@ -66,6 +68,7 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: 'Chat 与参与设置', en: 'Chats and participation' },
       description: 'Per-chat participation, memory, gate and MCP settings.',
+      reference: { zh: ['Chat 与参与设置'], en: ['Chats and participation'] },
     },
     {
       id: 'gate',
@@ -74,6 +77,7 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '入场闸门（Decisions）', en: 'Entry gate (Decisions)' },
       description: 'The entry decision gate and the decisions it recorded.',
+      reference: { zh: ['入场闸门（Decisions）'], en: ['Entry gate (Decisions)'] },
     },
     {
       id: 'harness',
@@ -82,6 +86,7 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '运行参数与调试记录', en: 'Harness tuning and debug recording' },
       description: 'Global agent, tool and developer settings.',
+      reference: { zh: ['运行参数与调试记录'], en: ['Harness tuning and debug recording'] },
     },
     {
       id: 'search',
@@ -90,6 +95,7 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '网络搜索', en: 'Web search' },
       description: 'Web search configuration.',
+      reference: { zh: ['网络搜索'], en: ['Web search'] },
     },
     {
       id: 'telegram',
@@ -106,6 +112,7 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: 'Telegram', en: 'Telegram' },
       description: 'The Telegram connection, its token and its bucket timing.',
+      reference: { zh: ['Telegram 与贴纸集'], en: ['Telegram and sticker sets'] },
     },
     {
       id: 'discord',
@@ -122,6 +129,7 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: 'Discord', en: 'Discord' },
       description: 'The Discord connection, its token and its bucket timing.',
+      reference: { zh: ['Telegram 与贴纸集'], en: ['Telegram and sticker sets'] },
     },
     {
       id: 'sticker-sets',
@@ -130,6 +138,7 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '贴纸集', en: 'Sticker sets' },
       description: 'Sticker set definitions and their entries.',
+      reference: { zh: ['Telegram 与贴纸集'], en: ['Telegram and sticker sets'] },
     },
     {
       id: 'mcp-servers',
@@ -144,6 +153,7 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '出站 MCP 服务器', en: 'Outbound MCP servers' },
       description: 'The MCP servers the bot connects out to.',
+      reference: { zh: ['出站 MCP 服务器'], en: ['Outbound MCP servers'] },
     },
     {
       id: 'admins',
@@ -152,6 +162,7 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '机器人管理员', en: 'Bot admins' },
       description: 'The bot administrator whitelist of each host.',
+      reference: { zh: ['机器人管理员、警告与配置文件'], en: ['Bot admins, warnings and the config file'] },
     },
     {
       id: 'warnings',
@@ -160,6 +171,7 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '警告', en: 'Warnings' },
       description: 'Standing and event warnings.',
+      reference: { zh: ['机器人管理员、警告与配置文件'], en: ['Bot admins, warnings and the config file'] },
     },
     {
       id: 'config-file',
@@ -168,6 +180,7 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '配置文件应用', en: 'Configuration file application' },
       description: 'Apply config.jsonc and read its revision status.',
+      reference: { zh: ['机器人管理员、警告与配置文件'], en: ['Bot admins, warnings and the config file'] },
     },
   ],
 };

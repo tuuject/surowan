@@ -64,6 +64,7 @@ const INTERFACE_PAGE: ManualPageDefinition = {
       routes: [],
       title: { zh: '接口目录与 Help Center', en: 'Interface catalog and Help Center' },
       description: 'The API catalog and the Help Center a thin client discovers at runtime.',
+      reference: { zh: ['接口目录', 'Help Center'], en: ['Catalog', 'Help Center'] },
     },
   ],
 };

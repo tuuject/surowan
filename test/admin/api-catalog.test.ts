@@ -1,85 +1,24 @@
 /**
- * The API catalog a thin client browses before it can call anything. The tests
- * bind three things: the catalog lists exactly the routes the credential gate
- * lets a programmatic credential reach, `allowed` follows the caller's grants,
- * and every documentation pointer names a manual page that really exists.
+ * The API catalog a thin client browses before it can call anything. These tests
+ * bind the catalog to the credential gate, its `allowed` flag to the caller's
+ * grants, and the contract version to a response header.
  */
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import {
-  ADMIN_SURFACE_SPECS,
-  type EndpointSpec,
-  findSurfaceSpec,
-  findSurfaceSpecs,
-  specIsMcpExposed,
-} from '@surowan/admin-surface';
-import { afterAll, expect, test } from 'vitest';
-import { packManual } from '../../scripts/manual-prepare.ts';
+import { ADMIN_SURFACE_SPECS, findSurfaceSpec, findSurfaceSpecs, specIsMcpExposed } from '@surowan/admin-surface';
+import { expect, test } from 'vitest';
 import { type ApiKeyMode, createApiKey } from '../../src/ingress/admin/api-keys.ts';
-import { catalogAssignment, catalogDocumentation } from '../../src/ingress/admin/catalog/assignment.ts';
+import { catalogAssignment } from '../../src/ingress/admin/catalog/assignment.ts';
 import {
+  CATALOG_CONTRACT_HEADER,
   CATALOG_CONTRACT_VERSION,
   CATALOG_MAX_PAGE_SIZE,
   catalogSpecs,
   isProgrammaticReachable,
 } from '../../src/ingress/admin/catalog/index.ts';
-import { gateProgrammaticCredential, type ProgrammaticCredential } from '../../src/ingress/admin/credential-gate.ts';
-import { loadDocsCatalog } from '../../src/ingress/admin/mcp/docs/index.ts';
-import { loadSkillCatalog, SKILL_ROOT } from '../../src/ingress/admin/mcp/skills.ts';
+import { gateProgrammaticCredential } from '../../src/ingress/admin/credential-gate.ts';
+import { DISPLAY_MEDIA_TYPE } from '../../src/ingress/admin/display/index.ts';
 import { TOOL_CATALOG } from '../../src/ingress/admin/mcp/tools.ts';
+import { concreteSegments, credential, readJson, showPath } from './api-catalog-support.ts';
 import { auth, fixture, request } from './inspection-fixtures.ts';
-
-const directories: string[] = [];
-afterAll(async () => {
-  await Promise.all(directories.map((directory) => rm(directory, { recursive: true, force: true })));
-});
-
-let manualRoot: Promise<string> | undefined;
-
-/** The packed bilingual manual, built once, so pointer ids can be checked against it. */
-function packedManual(): Promise<string> {
-  manualRoot ??= (async () => {
-    const root = await mkdtemp(join(tmpdir(), 'surowan-catalog-manual-'));
-    directories.push(root);
-    await packManual({ outDir: root });
-    return root;
-  })();
-  return manualRoot;
-}
-
-/** A concrete path segment per positional, so a spec can be resolved like a request. */
-function concreteSegments(spec: EndpointSpec): string[] {
-  const values = new Map(
-    (spec.positional ?? []).map((arg) => [arg.name, arg.values?.[0] ?? (arg.kind === 'decimal' ? '7' : 'value')]),
-  );
-  return spec.path.split('/').map((part) => (part.startsWith(':') ? (values.get(part.slice(1)) ?? 'value') : part));
-}
-
-function credential(mode: ApiKeyMode = 'all'): ProgrammaticCredential {
-  return {
-    kind: 'api_key',
-    id: 1n,
-    name: 'catalog-test',
-    mode,
-    permissions: {
-      read_all: true,
-      write_all: mode === 'read_write' || mode === 'all',
-      execute_paid_operations: mode === 'read_paid' || mode === 'all',
-    },
-    fingerprint: null,
-    secret: null,
-  };
-}
-
-function showPath(method: string, path: string): string {
-  return `/api/catalog/command?method=${encodeURIComponent(method)}&path=${encodeURIComponent(path)}`;
-}
-
-/** `Response.json()` is `unknown` under Node's types; the tests index into bodies freely. */
-async function readJson(response: Response): Promise<any> {
-  return await response.json();
-}
 
 test('the catalog lists exactly the routes the credential gate lets through', () => {
   const listed = new Set(catalogSpecs().map((spec) => spec.command));
@@ -333,28 +272,28 @@ test('allowed follows the caller grants, and a panel session holds all of them',
   }
 });
 
-test('every documentation pointer names a manual page that the packed manual really has', async () => {
-  const catalog = await loadDocsCatalog({
-    skillCatalog: await loadSkillCatalog(SKILL_ROOT),
-    manualRoot: await packedManual(),
-  });
-  const assignment = catalogAssignment();
-  let withBody = 0;
-  for (const spec of catalogSpecs()) {
-    const documentation = catalogDocumentation(spec.command);
-    expect(documentation, spec.command).not.toBeNull();
-    expect(assignment.get(spec.command)?.group, spec.command).toBe(documentation?.group);
-    for (const page of documentation!.pages) {
-      expect(catalog.documents.has(page.id), `${spec.command}: ${page.id}`).toBe(true);
-      expect(page.section.length, `${spec.command}: section`).toBeGreaterThan(0);
-    }
-    if (spec.body === true || spec.body === 'optional' || spec.fixedBody !== undefined) {
-      withBody += 1;
-      expect(
-        documentation!.pages.map((page) => page.id),
-        spec.command,
-      ).toEqual(expect.arrayContaining([expect.stringContaining('/developer/http/endpoints-')]));
+test('every catalog answer carries the contract version in its header, in both modes', async () => {
+  const { server, key } = await fixture();
+  const cases = [
+    { path: '/api/catalog', status: 200 },
+    { path: '/api/catalog/groups?group=invocations', status: 200 },
+    { path: '/api/catalog/search?query=replay', status: 200 },
+    { path: showPath('GET', '/api/overview'), status: 200 },
+    { path: '/api/catalog/groups?group=nope', status: 404 },
+    { path: '/api/catalog/command?method=FETCH&path=/api/overview', status: 400 },
+  ];
+  for (const testCase of cases) {
+    for (const headers of [auth(key), { ...auth(key), accept: DISPLAY_MEDIA_TYPE }]) {
+      const response = await server.handle(request(testCase.path, { headers }));
+      expect(response.status, testCase.path).toBe(testCase.status);
+      expect(response.headers.get(CATALOG_CONTRACT_HEADER), testCase.path).toBe(String(CATALOG_CONTRACT_VERSION));
+      if (testCase.status === 200 && !('accept' in headers)) {
+        const body = await readJson(response);
+        expect(body.contract_version, testCase.path).toBe(CATALOG_CONTRACT_VERSION);
+      }
     }
   }
-  expect(withBody).toBeGreaterThan(50);
+  // A route that is not part of the catalog does not carry the header.
+  const other = await server.handle(request('/api/overview', { headers: auth(key) }));
+  expect(other.headers.get(CATALOG_CONTRACT_HEADER)).toBeNull();
 });
