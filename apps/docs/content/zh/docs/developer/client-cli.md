@@ -15,13 +15,15 @@ description: 从 GitHub Releases 安装原生 surowan-client，用 API key 或�
 
 从 [GitHub Releases](https://github.com/tuuject/surowan/releases) 下载。客户端版本与服务器版本**不绑定**，tag 前缀是 `surowan-client-v`（例如 `surowan-client-v0.1.0`），压缩包名是 `surowan-client_<版本>_<系统>_<架构>`：
 
-| 系统 | 架构 | 压缩包 |
-| --- | --- | --- |
-| Windows | amd64、arm64 | `surowan-client_<版本>_windows_<架构>.zip` |
-| macOS | arm64 | `surowan-client_<版本>_darwin_arm64.tar.gz` |
-| Linux | amd64、arm64、arm、mips64、mips64le | `surowan-client_<版本>_linux_<架构>.tar.gz` |
+| 系统 | 压缩包 |
+| --- | --- |
+| Windows | `surowan-client_<版本>_windows_amd64.zip`、`surowan-client_<版本>_windows_arm64.zip` |
+| macOS | `surowan-client_<版本>_darwin_arm64.tar.gz` |
+| Linux amd64 / arm64 / arm | `surowan-client_<版本>_linux_amd64.tar.gz`、`surowan-client_<版本>_linux_arm64.tar.gz`、`surowan-client_<版本>_linux_arm.tar.gz` |
+| Linux mips64（大端 / 小端） | `surowan-client_<版本>_linux_mips64be.tar.gz`、`surowan-client_<版本>_linux_mips64le.tar.gz` |
 
-- Linux 的 `arm` 是 `GOARM=7`；两个 mips64 压缩包用 `_be`（大端）与 `_le`（小端）区分，两者都按 soft-float ABI 构建，没有 FPU 的 mips64 设备也能跑。
+- 这八个就是全部目标，压缩包名的架构段分别是 `amd64`、`arm64`、`arm`、`mips64be`、`mips64le`——mips64 用 `be` / `le` 区分字节序，**没有**裸 `mips64` 这个名字。
+- Linux 的 `arm` 是 `GOARM=7`；两个 mips64 都按 soft-float ABI 构建，没有 FPU 的 mips64 设备也能跑。
 - 压缩包里是 `surowan-client`（Windows 为 `surowan-client.exe`）与 `LICENSE`，解压即用。
 - 每个 release 附一份 `SHA256SUMS`，安装前核对：
 
@@ -65,9 +67,10 @@ surowan-client version
 
 `--endpoint` / `SUROWAN_ENDPOINT` 与 `--api-key` / `SUROWAN_API_KEY` 都按 **命令行参数 > 环境变量 > 凭据文件** 解析：
 
-- 参数或环境变量显式给出的空串按缺失处理，**不回退**到下一个来源（`missing_endpoint`、`missing_credential`、`invalid_api_key`）。
+- 参数或环境变量**给了但值为空**是错误而不是缺失，**不回退**到凭据文件：`--endpoint` / `SUROWAN_ENDPOINT` 为空报 `missing_endpoint`，`--api-key` / `SUROWAN_API_KEY` 为空报 `invalid_api_key`，都是退出码 2。`login` 与 `auth pair` 同理。完全不提这两个选项时才算「没给」，这时才读凭据文件；确实没有任何可用凭据才是 `missing_credential`。
 - endpoint 与 key 都由参数或环境变量明确给出时**完全不读**凭据文件，文件损坏、是符号链接或权限不安全都不影响这次调用。只给其中一个才读文件。
-- 保存的凭据只属于它保存时的规范化 endpoint（trim、补尾斜杠、去默认端口）。当前 endpoint 不一致就不会使用文件里的凭据，也不会把它发给另一个服务。
+- 保存的凭据只属于它保存时的规范化 endpoint；读回来的旧值也先规范化再比较，所以同一台服务器的不同写法仍然匹配。规范化后不一致就不会使用文件里的凭据，也不会把它发给另一个服务。
+- 规范化会 trim 两端空白、补尾斜杠、把 scheme 与主机名转小写，并去掉 `https` 的 `:443` 与 `http` 的 `:80`：`HTTPS://Panel.Example.com:443` 与 `https://panel.example.com` 是同一个 endpoint。
 - 明文 `http` 只允许 loopback（`127.0.0.0/8`、`::1`、`localhost`），远端必须 `https`；URL 不能带凭据、query 或 fragment。TLS 校验不关闭，请求不跟随重定向。
 
 ## 保存 API key

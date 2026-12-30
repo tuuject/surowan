@@ -19,6 +19,14 @@ func TestParseEndpoint(t *testing.T) {
 		"localhost http is allowed":   {"http://localhost:8899", "http://localhost:8899/"},
 		"ipv6 loopback is allowed":    {"http://[::1]:8899", "http://[::1]:8899/"},
 		"a surrounding space is cut":  {"  https://surowan.example  ", "https://surowan.example/"},
+		// Every spelling of one endpoint normalizes to the same text: the saved
+		// credential is compared against it.
+		"host and scheme case":     {"HTTPS://Panel.Example.COM", "https://panel.example.com/"},
+		"a default https port":     {"https://Panel.Example.com:443", "https://panel.example.com/"},
+		"a default http port":      {"http://LOCALHOST:80", "http://localhost/"},
+		"the path keeps its case":  {"https://example.com/Base/Sub", "https://example.com/Base/Sub/"},
+		"a non-default port stays": {"https://example.com:8443/", "https://example.com:8443/"},
+		"an ipv6 default port":     {"http://[::1]:80/", "http://[::1]/"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := ParseEndpoint(testCase.raw)

@@ -15,13 +15,15 @@ The server commands are in [Server CLI](service-cli.md); for scripts that want t
 
 Download from [GitHub Releases](https://github.com/tuuject/surowan/releases). The client is released on its own schedule, not with the server; the tag prefix is `surowan-client-v` (for example `surowan-client-v0.1.0`) and an archive is named `surowan-client_<version>_<os>_<arch>`:
 
-| OS | Architectures | Archive |
-| --- | --- | --- |
-| Windows | amd64, arm64 | `surowan-client_<version>_windows_<arch>.zip` |
-| macOS | arm64 | `surowan-client_<version>_darwin_arm64.tar.gz` |
-| Linux | amd64, arm64, arm, mips64, mips64le | `surowan-client_<version>_linux_<arch>.tar.gz` |
+| OS | Archive |
+| --- | --- |
+| Windows | `surowan-client_<version>_windows_amd64.zip`, `surowan-client_<version>_windows_arm64.zip` |
+| macOS | `surowan-client_<version>_darwin_arm64.tar.gz` |
+| Linux amd64 / arm64 / arm | `surowan-client_<version>_linux_amd64.tar.gz`, `surowan-client_<version>_linux_arm64.tar.gz`, `surowan-client_<version>_linux_arm.tar.gz` |
+| Linux mips64 (big / little endian) | `surowan-client_<version>_linux_mips64be.tar.gz`, `surowan-client_<version>_linux_mips64le.tar.gz` |
 
-- Linux `arm` is `GOARM=7`; the two mips64 archives are told apart as `_be` (big-endian) and `_le` (little-endian), and both are built for a soft-float ABI, so they run on an mips64 device without an FPU.
+- Those eight are the whole set. The architecture segment of an archive name is `amd64`, `arm64`, `arm`, `mips64be` or `mips64le` — mips64 distinguishes byte order as `be` / `le`, and there is **no** bare `mips64`.
+- Linux `arm` is `GOARM=7`; both mips64 archives are built for a soft-float ABI, so they run on an mips64 device without an FPU.
 - An archive holds `surowan-client` (`surowan-client.exe` on Windows) and `LICENSE`; unpack and run.
 - Every release carries a `SHA256SUMS` file. Check it before installing:
 
@@ -65,9 +67,10 @@ File rules: `0700` for the directory and `0600` for the files on POSIX (narrower
 
 `--endpoint` / `SUROWAN_ENDPOINT` and `--api-key` / `SUROWAN_API_KEY` resolve as **argument > environment > credential file**:
 
-- An empty value given explicitly is treated as missing and does **not** fall back (`missing_endpoint`, `missing_credential`, `invalid_api_key`).
+- A flag or environment variable that **is given an empty value** is an error, not a missing value, and does **not** fall back to the credential file: an empty `--endpoint` / `SUROWAN_ENDPOINT` answers `missing_endpoint`, an empty `--api-key` / `SUROWAN_API_KEY` answers `invalid_api_key`, both with exit code 2. The same holds for `login` and `auth pair`. Only omitting both options entirely counts as "not given", which is when the file is read; and only having no usable credential at all answers `missing_credential`.
 - When both the endpoint and the key come from an argument or the environment, the credential file is never read, so a damaged or foreign file cannot block the invocation. Only one of them needs the file.
-- A saved credential belongs to the normalized endpoint it was saved with (trimmed, trailing slash added, default port removed). A different endpoint does not get it, and it is never sent to another service.
+- A saved credential belongs to the normalized endpoint it was saved with, and a value read back from an older file is normalized before it is compared, so two spellings of one server still match. A different endpoint does not get the credential, and it is never sent to another service.
+- Normalizing trims surrounding whitespace, adds a trailing slash, lowercases the scheme and host name, and drops `https`'s `:443` and `http`'s `:80`: `HTTPS://Panel.Example.com:443` and `https://panel.example.com` are the same endpoint.
 - Plaintext `http` is loopback-only (`127.0.0.0/8`, `::1`, `localhost`); a remote endpoint must be `https`, and a URL may not carry credentials, a query or a fragment. TLS is verified and redirects are not followed.
 
 ## Save an API key

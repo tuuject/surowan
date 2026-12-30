@@ -46,6 +46,22 @@ func ParseEndpoint(raw string) (string, error) {
 	if parsed.Scheme == "http" && !IsLoopbackHost(parsed.Hostname()) {
 		return "", clierr.Usage("insecure_endpoint", "plaintext http is only allowed for loopback endpoints; use https")
 	}
+	// The saved credential is compared against this string, so every spelling of
+	// one endpoint has to normalize to the same text: scheme and host are
+	// case-insensitive, and the default port is implied.
+	parsed.Scheme = strings.ToLower(parsed.Scheme)
+	host := strings.ToLower(parsed.Hostname())
+	port := parsed.Port()
+	if (parsed.Scheme == "https" && port == "443") || (parsed.Scheme == "http" && port == "80") {
+		port = ""
+	}
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	parsed.Host = host
+	if port != "" {
+		parsed.Host += ":" + port
+	}
 	// A base path without a trailing slash would be joined with the request path
 	// by truncation, so `https://host/proxy` would lose `proxy`.
 	if !strings.HasSuffix(parsed.Path, "/") {
