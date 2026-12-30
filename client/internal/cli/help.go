@@ -131,6 +131,12 @@ func (a *App) helpCommand(client *api.Client, method string, positionals []strin
 	if err != nil {
 		return err
 	}
+	// `--json` has no footer to add, so the answered catalog document is all the
+	// caller asked for: no second request, and a failure of one could not turn a
+	// successful lookup into an error.
+	if a.jsonOutput {
+		return a.emitDisplayAnswer(response)
+	}
 	// Whether the route matched is decided from the catalog's own JSON answer,
 	// not from the display document: blocks carry no command list, so reading the
 	// shape the caller sees would report "no match" for every hit.
@@ -140,9 +146,6 @@ func (a *App) helpCommand(client *api.Client, method string, positionals []strin
 	}
 	if err := a.emitDisplayAnswer(response); err != nil {
 		return err
-	}
-	if a.jsonOutput {
-		return nil
 	}
 	a.emitLine("")
 	if !matched {

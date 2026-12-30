@@ -140,3 +140,44 @@ func TestHelpWithoutACredentialExplainsItself(t *testing.T) {
 		t.Fatalf("help --json = %q", stdout.String())
 	}
 }
+
+/**
+ * `--json` has no footer to add, so it must not ask the catalog a second time —
+ * and a failure of that extra request must not turn a successful lookup into an
+ * error.
+ */
+func TestHelpCommandQueriesTheCatalogOnce(t *testing.T) {
+	fake := newFakeServer(t)
+	fake.commands = []catalog.Detail{command("thing show", func(detail *catalog.Detail) {
+		detail.Method = "GET"
+		detail.Path = "/api/thing"
+		detail.Body = catalog.Body{Kind: "none"}
+	})}
+	run := func(mode string) (int, int) {
+		fake.captured = nil
+		var stdout, stderr strings.Builder
+		app := &App{
+			Stdin:     strings.NewReader(""),
+			Stdout:    &stdout,
+			Stderr:    &stderr,
+			LookupEnv: noEnvironment,
+			Secrets:   api.NewSecrets(),
+		}
+		args := []string{"--endpoint", fake.server.URL, "--api-key", "pwk_x"}
+		if mode == "json" {
+			args = append(args, "--json")
+		}
+		code := app.Run(append(args, "help", "get", "/api/thing"))
+		if code != 0 {
+			t.Fatalf("%s: exit = %d, stderr = %s", mode, code, stderr.String())
+		}
+		return code, len(fake.captured)
+	}
+	if _, count := run("json"); count != 1 {
+		t.Fatalf("--json made %d requests, want 1", count)
+	}
+	// The human form reads the JSON answer too, to decide the footer.
+	if _, count := run("human"); count != 2 {
+		t.Fatalf("human mode made %d requests, want 2", count)
+	}
+}
