@@ -86,6 +86,39 @@ describe.skipIf(!go && !CLIENT_E2E_REQUIRED)('surowan-client help and docs', { t
     expect(result.stdout).toContain('--endpoint');
   });
 
+  /**
+   * `help <METHOD> <PATH>` hands out manual pointers; every one of them has to be
+   * a document the Help Center can actually read, generated route tables
+   * included.
+   */
+  test('every documentation pointer help prints can be read back', async () => {
+    const client = await clientHarness();
+    const home = await client.home();
+    await loginWithKey(client, home, client.allKey);
+
+    const detail = await client.run(home, ['help', 'patch', '/api/telegram', '--json']);
+    expect(detail.code, detail.stderr).toBe(0);
+    const view = JSON.parse(detail.stdout) as {
+      commands: Array<{
+        documentation: { pages: Array<{ kind: string; locale: string; id: string; section: string | null }> };
+      }>;
+    };
+    const pages = view.commands.flatMap((command) => command.documentation.pages);
+    expect(pages.length).toBeGreaterThan(0);
+    // Both kinds are present, which is what makes this a real check of the
+    // generated pages too.
+    expect(new Set(pages.map((page) => page.kind))).toEqual(new Set(['reference', 'route-table']));
+    for (const page of pages) {
+      const args = ['docs', 'read', '--id', page.id, '--limit', '512'];
+      if (page.section !== null) {
+        args.push('--section', page.section);
+      }
+      const read = await client.run(home, args);
+      expect(read.code, `${page.kind} ${page.id}#${page.section ?? ''}: ${read.stderr}`).toBe(0);
+      expect(read.stdout.length, page.id).toBeGreaterThan(0);
+    }
+  });
+
   test('docs reads the packed manual: index, search and read', async () => {
     const client = await clientHarness();
     const home = await client.home();

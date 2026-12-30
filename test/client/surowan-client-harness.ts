@@ -8,10 +8,11 @@
  * turns that skip into a failure, so the client is really exercised there.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { access, cp } from 'node:fs/promises';
+import { access } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { afterAll } from 'vitest';
+import { packManual } from '../../scripts/manual-prepare.ts';
 import { createApiKey } from '../../src/ingress/admin/api-keys.ts';
 import { REPO_ROOT } from '../conventions/shared.ts';
 import {
@@ -113,14 +114,11 @@ async function start(): Promise<ClientHarness> {
   const binary = join(directory, process.platform === 'win32' ? 'surowan-client.exe' : 'surowan-client');
   execFileSync(GO, ['build', '-o', binary, './cmd/surowan-client'], { cwd: CLIENT_MODULE, stdio: 'pipe' });
 
-  // A manual tree built from the pages in this checkout, so the Help Center
-  // read answers the same text the repository ships.
+  // The manual packed the way the server packs it, generated route tables
+  // included: a `route-table` pointer from `help` has to be a document the
+  // Help Center can really read.
   const manualRoot = await makeScratchDirectory('surowan-client-manual-');
-  for (const locale of ['zh', 'en']) {
-    await cp(resolve(REPO_ROOT, 'apps/docs/content', locale, 'docs'), join(manualRoot, locale), {
-      recursive: true,
-    });
-  }
+  await packManual({ outDir: manualRoot });
   const started = await pairingFixture({ withConfigReloader: true, withReplay: true, manualRoot });
   // `makeScratchDirectory` registers the directories; the listener is closed here
   // so a suite that finishes does not leave a socket behind.
