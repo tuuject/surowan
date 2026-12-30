@@ -9,7 +9,7 @@ description: 用 surowan-client 原生 CLI 访问 Surowan Admin API：先 doctor
 
 ## 拿到它
 
-从 GitHub Releases 下载，tag 前缀是 `surowan-client-v`（例如 `surowan-client-v0.1.0`）。每个 release 附八个目标平台（Windows amd64/arm64、macOS arm64、Linux amd64/arm64/arm/mips64/mips64le）的压缩包与一份 `SHA256SUMS`，解压即用，不需要 Node.js。安装步骤见手册的客户端页面（`docs search` 搜 client）。
+从 GitHub Releases 下载，tag 前缀是 `surowan-client-v`（例如 `surowan-client-v0.1.0`）。每个 release 附八个目标的压缩包与一份 `SHA256SUMS`（Windows amd64/arm64、macOS arm64、Linux amd64/arm64/arm、Linux mips64be/mips64le——mips64 用 `be`/`le` 区分字节序，没有裸 `mips64`），解压即用，不需要 Node.js。安装步骤见手册的客户端页面（`docs search` 搜 client）。
 
 ## 每次任务先运行 doctor
 

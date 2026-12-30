@@ -8,6 +8,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
@@ -24,6 +25,11 @@ const go = goAvailable();
 installClientHooks();
 
 /** The targets the release publishes, as `os/arch-suffix`. */
+const MANUAL_PAGES = [
+  'apps/docs/content/zh/docs/developer/client-cli.md',
+  'apps/docs/content/en/docs/developer/client-cli.md',
+] as const;
+
 const TARGETS = [
   'windows/amd64',
   'windows/arm64',
@@ -85,6 +91,30 @@ describe.skipIf(!go && !CLIENT_E2E_REQUIRED)('surowan-client release artifacts',
       const bytes = await readFile(join(directory, name as string));
       expect(createHash('sha256').update(bytes).digest('hex'), name as string).toBe(digest);
     }
+  });
+
+  /**
+   * The manual's install table is what a reader copies, so every archive name it
+   * prints has to be one the script really produced — a bare `mips64` in the
+   * table would 404.
+   */
+  test('every archive name the manual prints is one the build produced', async () => {
+    if (directory === undefined) {
+      throw new Error('the artifacts were not built');
+    }
+    const built = (await readdir(directory)).filter((name) => !name.startsWith('.'));
+    let checked = 0;
+    for (const page of MANUAL_PAGES) {
+      const text = readFileSync(resolve(REPO_ROOT, page), 'utf8');
+      for (const match of text.matchAll(/`surowan-client_<[^>]+>_([a-z0-9]+)_([a-z0-9]+)\.(tar\.gz|zip)`/gu)) {
+        const [, os, arch, extension] = match;
+        const name = `surowan-client_9.9.9_${os}_${arch}.${extension}`;
+        expect(built, `${page}: ${name}`).toContain(name);
+        checked += 1;
+      }
+    }
+    // Eight targets, listed on both pages.
+    expect(checked).toBeGreaterThanOrEqual(TARGETS.length);
   });
 
   test('the mips64 artifacts are built for a machine without an FPU', async () => {
