@@ -11,8 +11,8 @@ import {
   CLIENT_E2E_REQUIRED,
   clientHarness,
   errorOf,
-  installClientHooks,
   goAvailable,
+  installClientHooks,
   jsonOf,
   startVersionServer,
 } from './surowan-client-harness.ts';

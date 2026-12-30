@@ -7,8 +7,8 @@ import {
   CLIENT_E2E_REQUIRED,
   clientHarness,
   errorOf,
-  installClientHooks,
   goAvailable,
+  installClientHooks,
   jsonOf,
   loginWithKey,
 } from './surowan-client-harness.ts';

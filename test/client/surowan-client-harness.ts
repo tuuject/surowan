@@ -8,10 +8,9 @@
  * turns that skip into a failure, so the client is really exercised there.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { cp } from 'node:fs/promises';
+import { access, cp } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
-import { access } from 'node:fs/promises';
 import { afterAll } from 'vitest';
 import { createApiKey } from '../../src/ingress/admin/api-keys.ts';
 import { REPO_ROOT } from '../conventions/shared.ts';
