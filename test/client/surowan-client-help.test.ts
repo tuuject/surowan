@@ -7,12 +7,15 @@ import {
   CLIENT_E2E_REQUIRED,
   clientHarness,
   errorOf,
+  installClientHooks,
   goAvailable,
   jsonOf,
   loginWithKey,
 } from './surowan-client-harness.ts';
 
 const go = goAvailable();
+
+installClientHooks();
 
 describe.skipIf(!go && !CLIENT_E2E_REQUIRED)('surowan-client help and docs', { timeout: 120_000 }, () => {
   beforeAll(async () => {
@@ -63,8 +66,11 @@ describe.skipIf(!go && !CLIENT_E2E_REQUIRED)('surowan-client help and docs', { t
     const result = await client.run(home, ['help']);
     expect(result.code).toBe(0);
     expect(result.stdout).toContain('Commands:');
-    expect(result.stdout).toContain('No credential is saved');
+    // No endpoint is configured at all, which is a different problem from a
+    // credential that belongs to another endpoint.
+    expect(result.stdout).toContain('no endpoint is configured');
     expect(result.stdout).toContain('auth pair');
+    expect(result.stdout).toContain('--endpoint');
   });
 
   test('docs reads the packed manual: index, search and read', async () => {

@@ -62,8 +62,12 @@ func (s *Secrets) Redact(text string) string {
 // RedactJSON rewrites only the string tokens that carry a secret, so a document
 // with no credential in it comes back byte for byte: field order, number
 // formatting and whitespace are never re-encoded.
+//
+// Every token is decoded rather than matched as text, because a valid JSON
+// document may spell a secret with escapes (`\u0070` for `p`) that a substring
+// search cannot see. A token that does not change is copied verbatim.
 func (s *Secrets) RedactJSON(text []byte) []byte {
-	if s == nil || !s.presentIn(text) {
+	if s == nil || len(s.values) == 0 {
 		return text
 	}
 	// A body that is not JSON has no string tokens to rewrite, so the only safe
@@ -80,11 +84,6 @@ func (s *Secrets) RedactJSON(text []byte) []byte {
 		}
 		end := tokenEnd(text, index)
 		token := text[index:end]
-		if !s.presentIn(token) {
-			out = append(out, token...)
-			index = end
-			continue
-		}
 		var decoded string
 		if err := json.Unmarshal(token, &decoded); err != nil {
 			out = append(out, token...)

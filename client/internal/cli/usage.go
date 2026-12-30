@@ -51,8 +51,9 @@ permissions. Exit code 0 means all of them do.
 	"help": `usage: surowan-client help [GROUP | search <query> | <METHOD> <PATH>]
 
   help                     list these commands, then the server's API groups
+  help <command>           show a built-in command's usage (same as <command> --help)
   help <group>             list one group's commands
-  help search <query>      search the API catalog
+  help search <query>      search the API catalog; --offset and --limit page it
   help <METHOD> <PATH>     show one command's full usage, body rules and manuals
 
 Without a saved credential the API part is skipped; ` + "`login`" + ` or ` + "`auth pair`" + `
@@ -67,6 +68,9 @@ Reads the manual packed with the server. ` + "`docs`" + ` with no flags lists th
 categories; ` + "`--parent`" + ` opens one. ` + "`read --offset`" + ` continues a long page.
 `,
 	"exec": `usage: surowan-client exec <METHOD> <PATH> [flags]
+
+PATH is the path the request line carries: a percent escape already in it is kept
+as written, and a character a URL may not carry (a space, non-ASCII) is encoded.
 
   --query k=v          query parameter; repeatable, and a query string in PATH works too
   --set k=v            body string field; ` + "`a.b`" + ` nests, repeatable

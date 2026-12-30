@@ -71,3 +71,25 @@ func TestRedactJSONWithAQuoteOnlySecret(t *testing.T) {
 		t.Fatalf("a quote-only secret broke the document: %s", got)
 	}
 }
+
+/**
+ * A valid JSON document may spell a secret with escapes, which a substring search
+ * cannot see: `\u0070` is `p`.
+ */
+func TestRedactJSONFindsAUicodeEscapedSecret(t *testing.T) {
+	secrets := NewSecrets("pwk_secret")
+	body := []byte(`{"key":"\u0070wk_secret","other":"pwk_secret"}`)
+	want := []byte(`{"key":"[redacted]","other":"[redacted]"}`)
+	if got := secrets.RedactJSON(body); !bytes.Equal(got, want) {
+		t.Fatalf("redact json = %s, want %s", got, want)
+	}
+}
+
+/** Every token is decoded, so a document with no secret is still byte-identical. */
+func TestRedactJSONKeepsAnEscapedButCleanToken(t *testing.T) {
+	secrets := NewSecrets("pwk_secret")
+	body := []byte(`{"a":"\u0070lain","b":"tab\there","c":1}`)
+	if got := secrets.RedactJSON(body); !bytes.Equal(got, body) {
+		t.Fatalf("a clean body was rewritten: %s", got)
+	}
+}

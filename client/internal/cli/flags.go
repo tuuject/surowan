@@ -49,6 +49,12 @@ func (f *flags) parse(args []string) ([]string, error) {
 	var positionals []string
 	for index := 0; index < len(args); index++ {
 		token := args[index]
+		if token == "-h" {
+			// The short form is the documented one; anywhere on the line it means
+			// the same thing as `--help`, so `exec -h` works.
+			token = "--help"
+			args[index] = token
+		}
 		if token == "--" {
 			positionals = append(positionals, args[index+1:]...)
 			return positionals, nil
@@ -145,8 +151,11 @@ func commandFlags() map[string]map[string]flagDef {
 			"code":  {kind: flagString},
 			"force": {kind: flagBool},
 		},
-		"doctor":  {},
-		"help":    {},
+		"doctor": {},
+		"help": {
+			"offset": {kind: flagString},
+			"limit":  {kind: flagString},
+		},
 		"version": {},
 		"docs": {
 			"parent":  {kind: flagString},
@@ -188,6 +197,12 @@ func findCommand(args []string) (string, []string, error) {
 	known := allFlags()
 	for index := 0; index < len(args); index++ {
 		token := args[index]
+		if token == "-h" {
+			// The short form is the documented one; anywhere on the line it means
+			// the same thing as `--help`, so `exec -h` works.
+			token = "--help"
+			args[index] = token
+		}
 		if token == "--" {
 			if index+1 < len(args) {
 				rest := append(append([]string{}, args[:index]...), args[index+2:]...)
