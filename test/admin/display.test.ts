@@ -38,6 +38,17 @@ function displayRoutes(invocationId: bigint): readonly DisplayRoute[] {
     { command: 'memo list', method: 'GET', path: '/api/memories' },
     { command: 'prompt versions', method: 'GET', path: '/api/prompts/versions?scope=global' },
     { command: 'config status', method: 'GET', path: '/api/config/status' },
+    { command: 'catalog browse', method: 'GET', path: '/api/catalog' },
+    { command: 'catalog group', method: 'GET', path: '/api/catalog/groups?group=invocations' },
+    { command: 'catalog search', method: 'GET', path: '/api/catalog/search?query=invocation' },
+    {
+      command: 'catalog show',
+      method: 'GET',
+      path: '/api/catalog/command?method=GET&path=%2Fapi%2Foverview',
+    },
+    { command: 'docs index', method: 'GET', path: '/api/docs' },
+    { command: 'docs search', method: 'GET', path: '/api/docs/search?query=replay' },
+    { command: 'docs read', method: 'GET', path: '/api/docs/read?id=mcp/skill' },
   ];
 }
 
@@ -90,7 +101,7 @@ async function readJson(response: Response): Promise<any> {
 
 test('the registry names real commands, and only routes a programmatic credential can reach', () => {
   const commands = displayCommands();
-  expect(commands.length).toBeGreaterThanOrEqual(12);
+  expect(commands.length).toBeGreaterThanOrEqual(20);
   expect(new Set(commands).size).toBe(commands.length);
   for (const command of commands) {
     const spec = ADMIN_SURFACE_SPECS.find((entry) => entry.command === command);

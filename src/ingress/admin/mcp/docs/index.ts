@@ -42,8 +42,12 @@ export interface DocsCatalog {
 }
 
 export class DocsError extends Error {
-  constructor(message: string) {
+  /** 404 when the id, category or section does not exist; 400 when an argument is unusable. */
+  readonly status: number;
+
+  constructor(message: string, status = 400) {
     super(message);
+    this.status = status;
   }
 }
 
@@ -77,7 +81,7 @@ export function docsIndex(
   readonly documents: readonly DocsIndexEntry[];
 } {
   if (parent !== undefined && !catalog.entries.some((entry) => entry.kind === 'category' && entry.id === parent)) {
-    throw new DocsError(`Unknown category id: ${parent}`);
+    throw new DocsError(`Unknown category id: ${parent}`, 404);
   }
   return {
     manuals_packed: catalog.manualsPacked,

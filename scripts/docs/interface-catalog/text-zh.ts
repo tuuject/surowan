@@ -1,6 +1,6 @@
 import type { CatalogText } from './text-shape.ts';
 
-export const textZh: CatalogText = {
+export const textZh: Omit<CatalogText, 'groups'> = {
   column: {
     method: '方法',
     path: '路径',
@@ -26,6 +26,7 @@ export const textZh: CatalogText = {
     data: '知识与闹钟数据接口',
     playground: '虚拟群聊与图片接口',
     session: 'HTTP 公共约定',
+    interface: '接口目录与展示约定',
   },
   seeAlso: (label, file) => `请求体字段、枚举与错误码见[${label}](${file})。`,
   legend: [
@@ -62,44 +63,13 @@ export const textZh: CatalogText = {
       intro:
         '本页列出面板 Session、Passkey、API key 与 Keychain 的接口及其凭据类别。`无需凭据` 的行在 Session 闸门之前就被应答——用户名密码或一次性码登录、Passkey 登录流程、会话探测、登出与配对领取——所以没有凭据也能用。其余每一行都需要浏览器登录的面板会话；除配对领取外，API key 与已配对客户端在所有这些路由上都会收到 403（配对领取在凭据闸门之前处理，会忽略任何凭据）。Passkey 行需要配置 `admin.public_url`，否则返回 `404 passkeys_disabled`；它们的 verify 调用还需要对应 options 调用下发的挑战 Cookie，并且 `Origin` 必须等于该公开地址。',
     },
-  },
-  groups: {
-    reads: '概览与只读视图',
-    'prompts-read': 'Prompt 只读视图',
-    invocations: 'Invocation 与续跑',
-    messages: '消息与 Context',
-    stickers: 'Sticker',
-    costs: '费用',
-    runtime: '运行控制',
-    providers: 'Provider 与模型',
-    prompts: 'Prompt 版本',
-    chats: 'Chat 与参与设置',
-    gate: '入场闸门（Decisions）',
-    harness: '运行参数与调试记录',
-    search: '网络搜索',
-    telegram: 'Telegram',
-    discord: 'Discord',
-    'sticker-sets': '贴纸集',
-    'mcp-servers': '出站 MCP 服务器',
-    admins: '机器人管理员',
-    warnings: '警告',
-    'config-file': '配置文件应用',
-    memo: 'Memo Pad',
-    'group-memory': '群聊记忆',
-    dictionary: '辞典与 Tool Model',
-    alarms: '一次性提醒（Alarm）',
-    recurring: '定时任务',
-    playground: '虚拟房间',
-    'image-config': '图片设置与模型',
-    'image-assets': '提示词素材与生图素材',
-    'image-generations': '生图记录',
-    mouthpiece: '嘴替草稿',
-    public: '无需凭据',
-    auth: '账号与 Passkey',
-    'api-keys': 'API key',
-    oauth: 'MCP OAuth',
-    keychain: 'Keychain',
-    live: '实时流',
+    interface: {
+      title: 'HTTP 接口目录：接口目录与 Help Center',
+      description:
+        '由当前源码的 Admin 接口表生成的目录、Help Center 与展示约定接口清单，供精简 CLI 在运行时发现可用能力。',
+      intro:
+        '本页由同一提交的 Admin 接口表自动生成，覆盖接口目录与 Help Center 路由。它们都是只读的，也不会成为 MCP 工具：`/mcp/minimal` 的 `surowan_help` 与 `surowan_docs_*` 已经提供同样的内容。契约本身（请求参数、响应结构、展示请求头与 blocks 格式）见[接口目录与展示约定](interface.md)。',
+    },
   },
   mcp: {
     title: 'MCP 工具目录',

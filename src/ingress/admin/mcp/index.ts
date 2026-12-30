@@ -13,8 +13,8 @@ import { AdminAuthError, json, readBoundedText } from '../../../admin-api/http.t
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { Orm } from '../../../store/store.ts';
 import { authenticateApiKey } from '../api-keys.ts';
+import { DocsService } from '../docs/service.ts';
 import type { McpOAuth } from '../oauth/index.ts';
-import { type DocsCatalog, loadDocsCatalog } from './docs/index.ts';
 import { SKILL_READ_TOOL_NAME } from './docs/tools.ts';
 import { MINIMAL_CATALOG, MINIMAL_INSTRUCTIONS } from './minimal.ts';
 import {
@@ -80,12 +80,14 @@ export interface McpEndpointDeps {
   readonly secrets: SecretStore | undefined;
   /** Sends one `/api` request back through AdminServer with the caller's key. */
   readonly callAdmin: (request: Request) => Promise<Response>;
-  /** Override for tests of the standard endpoint. */
+  /** Override for the standard endpoint's skill directory; tests and packaged hosts may relocate it. */
   readonly skillRoot?: string;
   /** Override for tests; defaults to the packed bilingual manual under `src/manual`. */
   readonly manualRoot?: string;
   /** Present only when `admin.public_url` enabled MCP OAuth. */
   readonly oauth?: McpOAuth;
+  /** The shared Help Center cache; absent on the minimal endpoint, which owns a different skill. */
+  readonly docs?: DocsService;
 }
 
 interface Caller {
@@ -104,14 +106,24 @@ export class McpEndpoint {
   readonly #variant: 'standard' | 'minimal';
   readonly #tools: Pick<ToolCatalog, 'tools' | 'call'>;
   readonly #instructions: string;
+  readonly #docs: DocsService;
   #catalog: Promise<SkillCatalog> | undefined;
-  #docs: Promise<DocsCatalog> | undefined;
 
   constructor(deps: McpEndpointDeps, variant: 'standard' | 'minimal' = 'standard') {
     this.#deps = deps;
     this.#variant = variant;
     this.#tools = variant === 'minimal' ? MINIMAL_CATALOG : TOOL_CATALOG;
     this.#instructions = variant === 'minimal' ? MINIMAL_INSTRUCTIONS : instructions();
+    this.#docs =
+      deps.docs ??
+      new DocsService({
+        ...(variant === 'minimal'
+          ? { skillRoot: MINIMAL_SKILL_ROOT, skillName: MINIMAL_SKILL_NAME }
+          : deps.skillRoot === undefined
+            ? {}
+            : { skillRoot: deps.skillRoot }),
+        ...(deps.manualRoot === undefined ? {} : { manualRoot: deps.manualRoot }),
+      });
   }
 
   async handle(request: Request): Promise<Response> {
@@ -198,7 +210,7 @@ export class McpEndpoint {
         token,
         signal: request.signal,
         callAdmin: this.#deps.callAdmin,
-        docs: () => this.#docsCatalog(),
+        docs: () => this.#docs.catalog(),
         skill: () => this.#skills(),
       },
     };
@@ -210,22 +222,6 @@ export class McpEndpoint {
         ? loadSkillCatalog(MINIMAL_SKILL_ROOT, MINIMAL_SKILL_NAME)
         : loadSkillCatalog(this.#deps.skillRoot ?? SKILL_ROOT);
     return this.#catalog;
-  }
-
-  async #docsCatalog(): Promise<DocsCatalog> {
-    this.#docs ??= this.#skills().then((skillCatalog) =>
-      loadDocsCatalog({
-        skillCatalog,
-        ...(this.#deps.manualRoot === undefined ? {} : { manualRoot: this.#deps.manualRoot }),
-      }),
-    );
-    try {
-      return await this.#docs;
-    } catch (error) {
-      // A repaired manual directory must be readable without a restart.
-      this.#docs = undefined;
-      throw error;
-    }
   }
 
   async #handleLegacy(request: Request, payload: object, caller: Caller): Promise<Response> {

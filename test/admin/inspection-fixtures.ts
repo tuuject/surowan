@@ -17,6 +17,7 @@ import { ConfigReloader } from '../../src/adapters/local-monolith/config/reload.
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
 import { createApiKey } from '../../src/ingress/admin/api-keys.ts';
 import { AdminServer } from '../../src/ingress/admin/index.ts';
+import type { AdminServerOptions } from '../../src/ingress/admin/options.ts';
 import { AgentModelSwitcher } from '../../src/platform/models/switch.ts';
 import { SecretStore } from '../../src/platform/secrets.ts';
 import { invocationMessages, media } from '../../src/store/schema/index.ts';
@@ -31,7 +32,7 @@ afterEach(async () => {
   }
 });
 
-export async function fixture() {
+export async function fixture(options: Pick<AdminServerOptions, 'mcpManualRoot'> = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'surowan-admin-inspection-'));
   const configPath = join(directory, 'config.jsonc');
   const secret = 'inspection-secret-must-not-be-output';
@@ -134,6 +135,7 @@ export async function fixture() {
     configStore,
     configReloader: reloader,
     secrets,
+    ...options,
     replayPreflight: () => ({
       available: false,
       reason: 'replay_scene_unavailable',

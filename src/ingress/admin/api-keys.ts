@@ -111,6 +111,17 @@ export function permissionsFromMode(mode: ApiKeyMode): ApiKeyPermissions {
   };
 }
 
+/**
+ * The grants a signed-in panel session acts with. The permission checks exist
+ * for programmatic credentials; a session is the administrator, so the catalog
+ * reports every route as allowed for it.
+ */
+export const SESSION_PERMISSIONS: ApiKeyPermissions = {
+  read_all: true,
+  write_all: true,
+  execute_paid_operations: true,
+};
+
 /** `null` is the illegal combination a direct database edit can create. */
 export function modeFromPermissions(permissions: ApiKeyPermissions): ApiKeyMode | null {
   if (!permissions.read_all) {

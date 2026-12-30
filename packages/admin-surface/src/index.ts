@@ -22,8 +22,10 @@ export {
   ADMIN_SURFACE_SPECS,
   findPanelSpec,
   findSurfaceSpec,
+  findSurfaceSpecs,
   PANEL_SPECS,
   panelCommandsStartingWith,
+  type SurfaceMatch,
   specAccess,
   specIsMcpExposed,
 } from './specs/index.ts';

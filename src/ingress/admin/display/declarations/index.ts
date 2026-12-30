@@ -2,6 +2,7 @@ import type { DisplayBlock } from '../blocks.ts';
 import { DECLARATIONS as ACTIVITY } from './activity.ts';
 import { DECLARATIONS as CONFIGURATION } from './configuration.ts';
 import { DECLARATIONS as INSPECTION } from './inspection.ts';
+import { DECLARATIONS as INTERFACE } from './interface.ts';
 import type { Declaration } from './reads.ts';
 
 /**
@@ -17,6 +18,7 @@ const DECLARATIONS: ReadonlyMap<string, Declaration> = new Map<string, Declarati
   ...CONFIGURATION,
   ...ACTIVITY,
   ...INSPECTION,
+  ...INTERFACE,
 ]);
 
 /** Whether the route of `command` can render itself as blocks. */

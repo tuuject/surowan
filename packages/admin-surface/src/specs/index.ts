@@ -1,6 +1,7 @@
 import type { AdminAccess, EndpointSpec } from '../types.ts';
 import { AUDIT_SPECS } from './audit.ts';
 import { AUTH_SPECS } from './auth.ts';
+import { CATALOG_SPECS } from './catalog.ts';
 import { CHAT_SPECS } from './chats.ts';
 import { CONTROL_SPECS } from './control.ts';
 import { DECISION_GATE_SPECS } from './decision-gate.ts';
@@ -43,6 +44,7 @@ export const ADMIN_SURFACE_SPECS: readonly EndpointSpec[] = [
   ...STICKER_SET_SPECS,
   ...WARNING_SPECS,
   ...ADMIN_SPECS,
+  ...CATALOG_SPECS,
   ...PLAYGROUND_SPECS,
 ];
 
@@ -84,14 +86,18 @@ export function specIsMcpExposed(spec: EndpointSpec): boolean {
   return spec.mcp !== false && !spec.path.startsWith('auth/') && !spec.path.startsWith('api-keys');
 }
 
+export interface SurfaceMatch {
+  readonly spec: EndpointSpec;
+  readonly positionals: Readonly<Record<string, string>>;
+}
+
 /**
- * Resolve a concrete request path against the declarative surface. `segments`
- * are the path below `/api`, already decoded by the URL parser.
+ * Every spec a concrete request path resolves to, in table order. Two commands
+ * may share one method and path (`telegram token` and `telegram token clear`),
+ * so a caller that must report both cannot stop at the first match.
  */
-export function findSurfaceSpec(
-  method: string,
-  segments: readonly string[],
-): { readonly spec: EndpointSpec; readonly positionals: Readonly<Record<string, string>> } | undefined {
+export function findSurfaceSpecs(method: string, segments: readonly string[]): readonly SurfaceMatch[] {
+  const found: SurfaceMatch[] = [];
   for (const spec of ADMIN_SURFACE_SPECS) {
     if (spec.method !== method) {
       continue;
@@ -117,8 +123,16 @@ export function findSurfaceSpec(
       }
     }
     if (matches) {
-      return { spec, positionals };
+      found.push({ spec, positionals });
     }
   }
-  return undefined;
+  return found;
+}
+
+/**
+ * Resolve a concrete request path against the declarative surface. `segments`
+ * are the path below `/api`, already decoded by the URL parser.
+ */
+export function findSurfaceSpec(method: string, segments: readonly string[]): SurfaceMatch | undefined {
+  return findSurfaceSpecs(method, segments)[0];
 }
