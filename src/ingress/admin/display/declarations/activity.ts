@@ -14,6 +14,19 @@ import {
 import { type Declaration, pageBlocks } from './reads.ts';
 
 /**
+ * A charge either belongs to an invocation or never had one (a decision, an image
+ * attempt, a mouthpiece draft); a purged invocation still has its id, but the
+ * link is dead. Three cases, three readings.
+ */
+function invocationLink(invocation: unknown): string {
+  if (invocation === null || invocation === undefined) {
+    return 'no invocation';
+  }
+  const id = str(field(invocation, 'id'));
+  return field(invocation, 'available') === false ? `${id} (purged)` : id;
+}
+
+/**
  * The reads that show what the bot has been doing: the overview, the usage
  * series and both views of the spending ledger.
  */
@@ -78,7 +91,7 @@ function costList(body: unknown): readonly DisplayBlock[] {
     str(field(row, 'provider')),
     str(field(row, 'model')),
     cost(field(row, 'cost')),
-    field(row, 'invocation') === null ? 'purged' : str(field(field(row, 'invocation'), 'id')),
+    invocationLink(field(row, 'invocation')),
   ]);
   return [
     keyValueBlock(

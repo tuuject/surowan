@@ -5,6 +5,7 @@
  */
 import { ADMIN_SURFACE_SPECS } from '@surowan/admin-surface';
 import { expect, test } from 'vitest';
+import { declarationBlocks } from '../../src/ingress/admin/display/declarations/index.ts';
 import {
   blocksOf,
   DISPLAY_HEADERS,
@@ -116,13 +117,21 @@ test('every declaration shows a value its route really returned, not a placehold
 
   const search = await show('catalog search');
   expect(tableOf(search.blocks, 'Catalog search')[0]?.[0]).toBe(search.body.commands[0].command);
+  // The search pages its hits: the note keeps the total and how to continue.
+  expect(search.blocks[0]).toMatchObject({ format: 'text', title: 'Page' });
+  expect((search.blocks[0] as { text: string }).text).toBe(
+    `Showing 1–${search.body.limit} of ${search.body.total}; continue with offset=${search.body.next_offset}`,
+  );
 
   const index = await show('docs index');
   expect(tableOf(index.blocks, 'Documents')[0]?.[1]).toBe(index.body.documents[0].id);
   expect(fieldOf(index.blocks, 'Help Center', 'manuals_packed')).toBe('no');
 
   const hits = await show('docs search');
-  expect(tableOf(hits.blocks, `Help Center search: ${hits.body.query}`)[0]?.[0]).toBe(hits.body.hits[0].id);
+  const hitRows = tableOf(hits.blocks, `Help Center search: ${hits.body.query}`);
+  expect(hitRows[0]?.[0]).toBe(hits.body.hits[0].id);
+  // The snippet already brackets its match; truncating it again cut the match out.
+  expect(hitRows[0]?.[4]).toBe(hits.body.hits[0].snippet);
 
   const document = await show('docs read');
   const markdown = document.blocks.find((block) => block.format === 'markdown');
@@ -144,9 +153,17 @@ test('the catalog detail shows everything the JSON answer carries', async () => 
   const prompt = await blocks('PUT', '/api/prompts/global');
   expect(fieldOf(prompt, 'prompt save', 'revision')).toBe('prompt');
   expect(fieldOf(prompt, 'prompt save', 'body text field')).toBe('prompt');
-  expect(fieldOf(prompt, 'prompt save', 'revision source')).toBe('GET /api/prompts/global, GET /api/prompts/group');
+  expect(fieldOf(prompt, 'prompt save', 'revision value field')).toBe('content_hash');
+  expect(fieldOf(prompt, 'prompt save', 'revision hint')).toContain('source=file');
+  expect(tableOf(prompt, 'Revision reads')[0]?.slice(1)).toEqual([
+    'GET /api/prompts/:scope',
+    'source=file',
+    'content_hash',
+  ]);
   expect(tableOf(prompt, 'Path parameters')[0]?.slice(0, 3)).toEqual(['scope', 'enum', 'global, group']);
   expect(fieldOf(prompt, 'prompt save', 'summary')).toContain('global or one group prompt');
+  // A session is told about the routes only a programmatic credential reaches.
+  expect(fieldOf(prompt, 'prompt save', 'programmatic only')).toBe('no');
 
   // Two commands of one route must be distinguishable: the clear one sends a
   // fixed body and is destructive.
@@ -156,8 +173,18 @@ test('the catalog detail shows everything the JSON answer carries', async () => 
   expect(fieldOf(telegram, 'telegram token clear', 'body fixed')).toBe('{"token":null}');
   expect(fieldOf(telegram, 'telegram token clear', 'confirm')).toBe('destructive');
   expect(fieldOf(telegram, 'telegram token clear', 'revision')).toBe('config');
-  expect(fieldOf(telegram, 'telegram token clear', 'revision source')).toBe('GET /api/providers');
+  expect(fieldOf(telegram, 'telegram token clear', 'revision value field')).toBe('revision');
+  expect(tableOf(telegram, 'Revision reads')[0]?.slice(1)).toEqual(['GET /api/providers', '—', 'revision']);
   expect(fieldOf(telegram, 'telegram token clear', 'origin must match admin.public_url')).toBe('no');
+
+  // `PATCH /api/telegram` is not destructive by itself, but a null token clears
+  // one: the body field that does it is named, so a client can send the
+  // confirmed clear command instead of slipping past the confirmation.
+  const patch = await blocks('PATCH', '/api/telegram');
+  expect(fieldOf(patch, 'telegram update', 'confirm')).toBe('—');
+  expect(tableOf(patch, 'Body fields that clear data')).toEqual([
+    ['token', 'telegram token clear', 'PUT', '/api/telegram'],
+  ]);
 
   // A listing keeps its summary and every query description.
   const invocations = await blocks('GET', '/api/invocations');
@@ -210,4 +237,134 @@ test('a document read says which bytes it is showing', async () => {
   );
   expect(blocks[0]).toMatchObject({ format: 'text', title: 'Page' });
   expect((blocks[0] as { text: string }).text).toMatch(/^Showing bytes 0–400 of \d+; continue with offset=400$/);
+});
+
+test('a value the body did not report reads as unknown, not as zero', () => {
+  const blocks = (body: unknown) => blocksOf({ blocks: declarationBlocks('cost summary', body) });
+  // `cache_hit_rate` is null while nothing was sent, and `agent_cache_hit_rate`
+  // is null when no agent row reported cache fields. Neither is 0%.
+  const summary = blocks({
+    range: '7d',
+    timezone: 'UTC',
+    from: '2026-12-23T00:00:00.000Z',
+    to: '2026-12-30T00:00:00.000Z',
+    total_cost: 0,
+    entry_count: 0,
+    free_entry_count: 0,
+    tokens: { input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0 },
+    agent_cache_hit_rate: null,
+    by_role: [{ role: 'agent', cost: 0, entries: 0, input_tokens: 0, output_tokens: 0, cache_hit_rate: null }],
+    by_model: [],
+  });
+  expect(fieldOf(summary, 'Spending summary', 'agent_cache_hit_rate')).toBe('—');
+  expect(tableOf(summary, 'By role')[0]?.[5]).toBe('—');
+});
+
+test('a charge too small to print keeps its magnitude instead of reading as free', () => {
+  const blocks = blocksOf({
+    blocks: declarationBlocks('cost list', {
+      items: [
+        {
+          id: '1',
+          occurred_at: '2026-12-29T10:00:00.000Z',
+          role: 'agent',
+          provider: 'openai',
+          model: 'gpt-5',
+          cost: 0.0000004,
+          invocation: { id: '42', available: true },
+        },
+      ],
+      total: 1,
+      total_cost: 0.0000004,
+      limit: 10,
+      offset: 0,
+      as_of: '99',
+    }),
+  });
+  expect(tableOf(blocks, 'Entries')[0]?.[5]).toBe('4.00e-7');
+  expect(fieldOf(blocks, 'Spending ledger', 'total_cost')).toBe('4.00e-7');
+  // An invocation the charge belongs to, one that was purged, and a charge that
+  // never had one are three different readings.
+  const ledger = (invocation: unknown) =>
+    tableOf(
+      blocksOf({
+        blocks: declarationBlocks('cost list', {
+          items: [
+            {
+              id: '1',
+              occurred_at: '2026-12-29T10:00:00.000Z',
+              role: 'agent',
+              provider: 'openai',
+              model: 'gpt-5',
+              cost: 0.5,
+              invocation,
+            },
+          ],
+          total: 1,
+          total_cost: 0.5,
+          limit: 10,
+          offset: 0,
+        }),
+      }),
+      'Entries',
+    )[0]?.[6];
+  expect(ledger({ id: '42', available: true })).toBe('42');
+  expect(ledger({ id: '42', available: false })).toBe('42 (purged)');
+  expect(ledger(null)).toBe('no invocation');
+});
+
+test('a page note names its range, its snapshot token and an empty page', () => {
+  const note = (body: Record<string, unknown>) =>
+    blocksOf({ blocks: declarationBlocks('memo list', { items: [], ...body }) }).find(
+      (block) => block.title === 'Page',
+    );
+  // A snapshot-paged list repeats its token, verbatim and URL-encoded, so the
+  // next request cannot repeat or skip rows.
+  expect(note({ offset: 0, limit: 10, total: 42, as_of: '18446744073709551616' })).toMatchObject({
+    text: 'Showing 1–10 of 42; continue with offset=10&as_of=18446744073709551616',
+  });
+  expect(note({ offset: 10, limit: 10, total: 15, as_of: '7' })).toMatchObject({
+    text: 'Showing 11–15 of 15',
+  });
+  // An offset past the end must not print a reversed range.
+  expect(note({ offset: 6, limit: 10, total: 5, as_of: '7' })).toMatchObject({
+    text: 'This page has no results; the list ends before offset 6.',
+  });
+  // A body that is not a page has no note at all.
+  expect(note({ total: 0 })).toBeUndefined();
+});
+
+test('the chat list says whether a chat is saved, running, or both', () => {
+  const blocks = blocksOf({
+    blocks: declarationBlocks('chat list', {
+      host_kind: 'telegram',
+      revision: 'abc',
+      timezone: 'UTC',
+      restart_required: [],
+      items: [
+        {
+          host_kind: 'telegram',
+          id: '1',
+          runtime_chat_id: '1',
+          title: 'saved only',
+          type: 'private',
+          saved: { effective: { provider: 'agent', model: 'm', thinking_level: null } },
+          active: null,
+        },
+        {
+          host_kind: 'telegram',
+          id: '2',
+          runtime_chat_id: '2',
+          title: 'running only',
+          type: 'group',
+          saved: null,
+          active: { effective: { provider: 'agent', model: 'm', thinking_level: null } },
+        },
+      ],
+    }),
+  });
+  const rows = tableOf(blocks, 'Configured chats');
+  expect(rows[0]?.slice(0, 5)).toEqual(['1', '1', 'saved only', 'private', 'yes']);
+  expect(rows[0]?.[5]).toBe('no');
+  expect(rows[1]?.slice(4, 6)).toEqual(['no', 'yes']);
 });

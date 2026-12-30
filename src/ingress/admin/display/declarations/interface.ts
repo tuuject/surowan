@@ -3,6 +3,7 @@ import {
   field,
   items,
   keyValueBlock,
+  list,
   markdownBlock,
   num,
   str,
@@ -11,7 +12,7 @@ import {
   truncate,
   yes,
 } from '../blocks.ts';
-import type { Declaration } from './reads.ts';
+import { type Declaration, pageBlocks } from './reads.ts';
 
 /**
  * The interface a thin client browses: the API catalog and the Help Center.
@@ -43,7 +44,11 @@ function catalogCommands(title: string, body: unknown): readonly DisplayBlock[] 
     str(field(row, 'confirm')),
     truncate(field(row, 'summary'), 70),
   ]);
-  return [tableBlock(['command', 'method', 'path', 'access', 'allowed', 'confirm', 'summary'], rows, title)];
+  // The search pages its hits; the note keeps `total` and how to continue.
+  return [
+    ...pageBlocks(body),
+    tableBlock(['command', 'method', 'path', 'access', 'allowed', 'confirm', 'summary'], rows, title),
+  ];
 }
 
 function catalogShow(body: unknown): readonly DisplayBlock[] {
@@ -74,9 +79,10 @@ function commandBlocks(row: unknown): readonly DisplayBlock[] {
         { key: 'summary', value: str(field(row, 'summary')) },
         { key: 'access', value: str(field(row, 'access')) },
         { key: 'allowed', value: yes(field(row, 'allowed')) },
+        { key: 'programmatic only', value: yes(field(row, 'programmatic_only')) },
         { key: 'confirm', value: str(field(row, 'confirm')) },
         { key: 'revision', value: str(field(row, 'revision')) },
-        { key: 'revision source', value: str(field(detail, 'source')) },
+        { key: 'revision value field', value: str(field(detail, 'value_field')) },
         { key: 'revision hint', value: str(field(detail, 'hint')) },
         { key: 'body', value: str(field(body, 'kind')) },
         { key: 'body text field', value: str(field(body, 'file_field')) },
@@ -110,6 +116,40 @@ function commandBlocks(row: unknown): readonly DisplayBlock[] {
         ['query parameter', 'description'],
         query.map((arg) => [str(field(arg, 'key')), str(field(arg, 'description'))]),
         'Query parameters',
+      ),
+    );
+  }
+  const cleared = items(row, 'null_cleared_by');
+  if (cleared.length > 0) {
+    blocks.push(
+      tableBlock(
+        ['null deletes', 'use command', 'method', 'path'],
+        cleared.map((entry) => [
+          str(field(entry, 'field')),
+          str(field(entry, 'command')),
+          str(field(entry, 'method')),
+          str(field(entry, 'path')),
+        ]),
+        'Body fields that clear data',
+      ),
+    );
+  }
+  const reads = items(detail, 'reads');
+  if (reads.length > 0) {
+    blocks.push(
+      tableBlock(
+        ['step', 'read', 'query', 'fields'],
+        reads.map((read, index) => [
+          String(index + 1),
+          `${str(field(read, 'method'))} ${str(field(read, 'path'))}`,
+          list(field(read, 'query'), 'key') === '—'
+            ? '—'
+            : items(read, 'query')
+                .map((entry) => `${str(field(entry, 'key'))}=${str(field(entry, 'value'))}`)
+                .join('&'),
+          list(field(read, 'fields')),
+        ]),
+        'Revision reads',
       ),
     );
   }
@@ -160,7 +200,7 @@ function docsSearch(body: unknown): readonly DisplayBlock[] {
     str(field(row, 'title')),
     str(field(row, 'section')),
     num(field(row, 'score')),
-    truncate(field(row, 'snippet'), 80),
+    str(field(row, 'snippet')),
   ]);
   return [
     tableBlock(

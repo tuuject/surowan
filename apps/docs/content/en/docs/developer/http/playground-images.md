@@ -194,3 +194,25 @@ One `view=summary` item:
 An invalid value or an unknown parameter is `400 invalid_query`. A timestamp that cannot be read is `400 invalid_from` or `400 invalid_to`, and a `from` that is not earlier than `to` is `400 invalid_time_range`.
 
 Image-domain error messages can be localized by the service; the `error` code is the stable part, so branch on it rather than on the text.
+
+## Mouthpiece drafts
+
+`POST /api/mouthpiece/drafts` words a message in the bot's persona voice so an operator can publish it by hand. The draft is only returned — nothing is sent, stored or charged to a Chat's daily budget — and the call is billed: the route needs `paid` or `write+paid` and the caller has to confirm it.
+
+| Route | Body |
+| --- | --- |
+| `POST /api/mouthpiece/drafts` | `{intent, material?}` |
+
+`intent` is required and is 1–4 000 characters after trimming; `material` is the optional reference being answered, at most 32 000 characters and never trimmed. Any other field or type is `400 invalid_body`. The reference travels to the model inside an untrusted-reference block, so it is quoted rather than followed.
+
+The model is the global agent model, the one a Chat without overrides runs on, so the draft sounds like the bot does. It is audited as one `model_calls` row with role `mouthpiece` and no Invocation. A failure is `424` with `mouthpiece_model_error`, `mouthpiece_truncated`, `mouthpiece_unfinished`, `mouthpiece_empty_output` or `mouthpiece_timeout`, or `503 mouthpiece_aborted` when the operator stopped it; three drafts already running is `429 mouthpiece_busy`.
+
+```json
+{
+  "draft": "See you Saturday.",
+  "provider": "agent",
+  "model": "agent-model",
+  "duration_ms": 812,
+  "usage": { "input_tokens": 412, "output_tokens": 24, "cache_read_tokens": 0, "cache_write_tokens": 0, "total_tokens": 436, "cost": 0.0004 }
+}
+```

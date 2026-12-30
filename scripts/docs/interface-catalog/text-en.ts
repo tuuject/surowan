@@ -75,9 +75,9 @@ export const textEn: Omit<CatalogText, 'groups'> = {
     interface: {
       title: 'HTTP endpoint catalog: interface catalog and Help Center',
       description:
-        'The catalog, Help Center and display-contract routes generated from the Admin surface of this commit, which a thin client uses to discover capabilities at runtime.',
+        'The catalog and Help Center routes generated from the Admin surface of this commit, which a thin client uses to discover capabilities at runtime.',
       intro:
-        'This page is generated from the Admin surface of the same commit and covers the interface catalog and Help Center routes. They are read-only and deliberately not MCP tools: `/mcp/minimal` already publishes the same content through `surowan_help` and `surowan_docs_*`. The contract itself (parameters, response shapes, the display header and the blocks format) is documented in [Interface catalog and display](interface.md).',
+        'This page is generated from the Admin surface of the same commit and covers the interface catalog and Help Center routes. They are read-only and deliberately not MCP tools: the standard `/mcp` endpoint publishes the same catalog through `surowan_help` and the same documents through `surowan_docs_*`, so these routes are for a client that speaks HTTP. `/mcp/minimal` reaches its own catalog and documents through `surowan_run_read` and serves a different, shorter skill, so its answers are not the ones these routes return. Display is not a separate API: a supported route renders blocks when the request carries the display media type. The contract itself (parameters, response shapes, the display header and the blocks format) is documented in [Interface catalog and display](interface.md).',
     },
   },
   mcp: {

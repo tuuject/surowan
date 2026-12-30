@@ -43,6 +43,18 @@ export function renderDisplay(command: string, body: unknown): readonly DisplayB
   }
 }
 
+/**
+ * The blocks of one declaration, for a caller that already holds a body: the
+ * tests use it to feed the shapes a route can answer without standing one up.
+ */
+export function declarationBlocks(command: string, body: unknown): readonly DisplayBlock[] {
+  const declaration = DECLARATIONS.get(command);
+  if (declaration === undefined) {
+    throw new Error(`No display declaration for ${command}`);
+  }
+  return declaration(body);
+}
+
 /** Every declared command, for the test that binds the registry to the surface. */
 export function displayCommands(): readonly string[] {
   return [...DECLARATIONS.keys()];

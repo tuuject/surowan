@@ -64,12 +64,17 @@ function chatList(body: unknown): readonly DisplayBlock[] {
   const rows = items(body, 'items').map((row) => {
     const active = field(row, 'active');
     const saved = field(row, 'saved');
+    // The listing is the union of the file and the running process, so a row can
+    // be saved without running (a pending addition) or running without being
+    // saved (a removal that has not been applied).
     const effective = field(active, 'effective') ?? field(saved, 'effective');
     return [
       str(field(row, 'id')),
       str(field(row, 'runtime_chat_id')),
       truncate(field(row, 'title'), 40),
       str(field(row, 'type')),
+      yes(saved !== null && saved !== undefined),
+      yes(active !== null && active !== undefined),
       str(field(effective, 'provider')),
       str(field(effective, 'model')),
       str(field(effective, 'thinking_level')),
@@ -85,7 +90,11 @@ function chatList(body: unknown): readonly DisplayBlock[] {
       ],
       'Chats',
     ),
-    tableBlock(['id', 'runtime id', 'title', 'type', 'provider', 'model', 'thinking'], rows, 'Configured chats'),
+    tableBlock(
+      ['id', 'runtime id', 'title', 'type', 'saved', 'active', 'provider', 'model', 'thinking'],
+      rows,
+      'Configured chats',
+    ),
   ];
 }
 

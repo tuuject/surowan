@@ -168,6 +168,7 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 | `PUT /api/telegram/bucket-timing` | `{bucket_window_seconds?, bucket_max_seconds?, bucket_bump_seconds?}` |
 | `PUT /api/telegram/bot-messages` | `{process_bot_messages: boolean}` |
 | `PUT /api/telegram/trigger-keywords` | `{trigger_keywords: string[]}` 或 `{trigger_keywords: null}` |
+| `PUT /api/discord/bucket-timing` | 同样三个字段，写 `discord` 段 |
 | `PUT /api/discord/trigger-keywords` | 同上，写 `discord` 段 |
 | `PUT /api/telegram` | `{token: <密钥输入>}` 或 `{token: null}` |
 | `PATCH /api/telegram` | `{token?, bucket_timing?, trigger_keywords?, process_bot_messages?}`（任一组合，至少一项） |

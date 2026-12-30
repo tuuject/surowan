@@ -194,3 +194,25 @@ curl -sS -X POST http://127.0.0.1:8787/api/playground/rooms/7/releases \
 参数不合法或名称未知时返回 `400 invalid_query`；时间无法解析是 `400 invalid_from` 或 `400 invalid_to`，`from` 不早于 `to` 是 `400 invalid_time_range`。
 
 图片领域的错误消息可能由服务本地化，稳定的是 `error` 码，所以请按码分支，不要匹配文案。
+
+## 嘴替草稿
+
+`POST /api/mouthpiece/drafts` 用机器人在自己人设里的口吻起草一条消息，供操作者手动发布。草稿只返回——不发送、不入库、不计入 Chat 的每日预算——但这次调用是计费的：需要 `paid` 或 `write+paid`，并且调用方必须先确认。
+
+| 路由 | 请求体 |
+| --- | --- |
+| `POST /api/mouthpiece/drafts` | `{intent, material?}` |
+
+`intent` 必填，trim 后 1–4 000 字符；`material` 是被回复内容的原文，可选，最多 32 000 字符，不做 trim。其他字段或类型都是 `400 invalid_body`。参考内容会以「不可信参考」块的形式交给模型，也就是被引用而不是被当作指令执行。
+
+使用的模型是全局 Agent 模型，也就是没有单独覆盖的 Chat 跑的那个，所以草稿听起来就像机器人。这次调用会记成一行 `model_calls`，role 为 `mouthpiece`，不属于任何 Invocation。失败时返回 `424` 加 `mouthpiece_model_error`、`mouthpiece_truncated`、`mouthpiece_unfinished`、`mouthpiece_empty_output` 或 `mouthpiece_timeout`；操作者中止时是 `503 mouthpiece_aborted`；已有三份草稿在跑时是 `429 mouthpiece_busy`。
+
+```json
+{
+  "draft": "See you Saturday.",
+  "provider": "agent",
+  "model": "agent-model",
+  "duration_ms": 812,
+  "usage": { "input_tokens": 412, "output_tokens": 24, "cache_read_tokens": 0, "cache_write_tokens": 0, "total_tokens": 436, "cost": 0.0004 }
+}
+```

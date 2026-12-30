@@ -168,6 +168,7 @@ Every field is reported with its default filled in, so a caller never has to kno
 | `PUT /api/telegram/bucket-timing` | `{bucket_window_seconds?, bucket_max_seconds?, bucket_bump_seconds?}` |
 | `PUT /api/telegram/bot-messages` | `{process_bot_messages: boolean}` |
 | `PUT /api/telegram/trigger-keywords` | `{trigger_keywords: string[]}` or `{trigger_keywords: null}` |
+| `PUT /api/discord/bucket-timing` | the same three fields, writing the `discord` section |
 | `PUT /api/discord/trigger-keywords` | the same, writing the `discord` section |
 | `PUT /api/telegram` | `{token: <secret input>}` or `{token: null}` |
 | `PATCH /api/telegram` | `{token?, bucket_timing?, trigger_keywords?, process_bot_messages?}` (any combination, at least one) |

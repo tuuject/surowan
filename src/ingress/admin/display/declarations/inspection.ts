@@ -111,6 +111,7 @@ function warningList(body: unknown): readonly DisplayBlock[] {
     yes(field(row, 'read_at') !== null && field(row, 'read_at') !== undefined),
   ]);
   return [
+    ...pageBlocks(body),
     keyValueBlock(
       [
         { key: 'unread', value: num(field(body, 'unread_count')) },

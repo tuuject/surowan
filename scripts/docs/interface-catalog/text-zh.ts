@@ -65,10 +65,9 @@ export const textZh: Omit<CatalogText, 'groups'> = {
     },
     interface: {
       title: 'HTTP 接口目录：接口目录与 Help Center',
-      description:
-        '由当前源码的 Admin 接口表生成的目录、Help Center 与展示约定接口清单，供精简 CLI 在运行时发现可用能力。',
+      description: '由当前源码的 Admin 接口表生成的接口目录与 Help Center 接口清单，供精简 CLI 在运行时发现可用能力。',
       intro:
-        '本页由同一提交的 Admin 接口表自动生成，覆盖接口目录与 Help Center 路由。它们都是只读的，也不会成为 MCP 工具：`/mcp/minimal` 的 `surowan_help` 与 `surowan_docs_*` 已经提供同样的内容。契约本身（请求参数、响应结构、展示请求头与 blocks 格式）见[接口目录与展示约定](interface.md)。',
+        '本页由同一提交的 Admin 接口表自动生成，覆盖接口目录与 Help Center 路由。它们都是只读的，也不会成为 MCP 工具：标准 `/mcp` 端点通过 `surowan_help` 提供同样的目录，通过 `surowan_docs_*` 提供同样的文档，所以这些路由是给说 HTTP 的客户端用的。`/mcp/minimal` 则通过 `surowan_run_read` 执行自己的目录与文档命令，并且使用另一份更短的精简 Skill，因此它的应答与这些路由不同。展示不是一个单独的 API：支持的路由在请求带上展示媒体类型时返回 blocks。契约本身（请求参数、响应结构、展示请求头与 blocks 格式）见[接口目录与展示约定](interface.md)。',
     },
   },
   mcp: {

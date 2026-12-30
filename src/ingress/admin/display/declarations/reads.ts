@@ -13,12 +13,24 @@ import { type DisplayBlock, field, pageNote, str } from '../blocks.ts';
 
 export type Declaration = (body: unknown) => readonly DisplayBlock[];
 
-/** A page note for the routes that answer a `Page`, empty when nothing is listed. */
+/**
+ * A page note for the routes that answer a `Page`, empty when the body is not a
+ * page (a group listing has a `total` but no `limit`) or when nothing is listed.
+ */
 export function pageBlocks(body: unknown): readonly DisplayBlock[] {
-  const offset = numberOr(field(body, 'offset'), 0);
   const limit = numberOr(field(body, 'limit'), 0);
+  if (limit <= 0) {
+    return [];
+  }
+  const offset = numberOr(field(body, 'offset'), 0);
   const total = numberOr(field(body, 'total'), 0);
-  const note = pageNote({ offset, limit, total, nextOffset: offset + limit < total ? offset + limit : null });
+  const note = pageNote({
+    offset,
+    limit,
+    total,
+    nextOffset: offset + limit < total ? offset + limit : null,
+    asOf: field(body, 'as_of'),
+  });
   return note === null ? [] : [note];
 }
 
