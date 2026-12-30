@@ -6,12 +6,11 @@
  */
 import type { ManualPageDefinition } from './types.ts';
 
-export const DATA_PAGE: ManualPageDefinition = {
+export const DATA_PAGE = {
   id: 'data',
   groups: [
     {
       id: 'memo',
-      page: 'data',
       commands: ['memo list', 'memo chats', 'memo create', 'memo update', 'memo delete', 'memo blob content'],
       routes: [],
       title: { zh: 'Memo Pad', en: 'Memo Pad' },
@@ -20,7 +19,6 @@ export const DATA_PAGE: ManualPageDefinition = {
     },
     {
       id: 'group-memory',
-      page: 'data',
       commands: [
         'group-memory list',
         'group-memory progress',
@@ -36,7 +34,6 @@ export const DATA_PAGE: ManualPageDefinition = {
     },
     {
       id: 'dictionary',
-      page: 'data',
       commands: [
         'dictionary list',
         'dictionary chats',
@@ -59,7 +56,6 @@ export const DATA_PAGE: ManualPageDefinition = {
     },
     {
       id: 'alarms',
-      page: 'data',
       commands: ['alarm list', 'alarm cancel'],
       routes: [],
       title: { zh: '一次性提醒（Alarm）', en: 'Alarms' },
@@ -68,7 +64,6 @@ export const DATA_PAGE: ManualPageDefinition = {
     },
     {
       id: 'recurring',
-      page: 'data',
       commands: [
         'recurring-alarm list',
         'recurring-alarm targets',
@@ -85,4 +80,4 @@ export const DATA_PAGE: ManualPageDefinition = {
       reference: { zh: ['定时任务'], en: ['Recurring alarms'] },
     },
   ],
-};
+} as const satisfies ManualPageDefinition;

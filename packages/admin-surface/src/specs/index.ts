@@ -91,6 +91,46 @@ export interface SurfaceMatch {
   readonly positionals: Readonly<Record<string, string>>;
 }
 
+/** The one matcher both lookups below use, so they cannot disagree. */
+function matchSpec(spec: EndpointSpec, method: string, segments: readonly string[]): SurfaceMatch | undefined {
+  if (spec.method !== method) {
+    return undefined;
+  }
+  const pattern = spec.path.split('/');
+  if (pattern.length !== segments.length) {
+    return undefined;
+  }
+  const positionals: Record<string, string> = {};
+  for (let index = 0; index < pattern.length; index += 1) {
+    const part = pattern[index];
+    const segment = segments[index];
+    if (part === undefined || segment === undefined) {
+      return undefined;
+    }
+    if (part.startsWith(':')) {
+      positionals[part.slice(1)] = segment;
+    } else if (part !== segment) {
+      return undefined;
+    }
+  }
+  return { spec, positionals };
+}
+
+/**
+ * The first spec a concrete request path resolves to, in table order. This is
+ * the lookup the credential gate runs on every programmatic request, so it stops
+ * at the first match instead of building the full list.
+ */
+export function findSurfaceSpec(method: string, segments: readonly string[]): SurfaceMatch | undefined {
+  for (const spec of ADMIN_SURFACE_SPECS) {
+    const match = matchSpec(spec, method, segments);
+    if (match !== undefined) {
+      return match;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Every spec a concrete request path resolves to, in table order. Two commands
  * may share one method and path (`telegram token` and `telegram token clear`),
@@ -99,40 +139,24 @@ export interface SurfaceMatch {
 export function findSurfaceSpecs(method: string, segments: readonly string[]): readonly SurfaceMatch[] {
   const found: SurfaceMatch[] = [];
   for (const spec of ADMIN_SURFACE_SPECS) {
-    if (spec.method !== method) {
-      continue;
-    }
-    const pattern = spec.path.split('/');
-    if (pattern.length !== segments.length) {
-      continue;
-    }
-    const positionals: Record<string, string> = {};
-    let matches = true;
-    for (let index = 0; index < pattern.length; index += 1) {
-      const part = pattern[index];
-      const segment = segments[index];
-      if (part === undefined || segment === undefined) {
-        matches = false;
-        break;
-      }
-      if (part.startsWith(':')) {
-        positionals[part.slice(1)] = segment;
-      } else if (part !== segment) {
-        matches = false;
-        break;
-      }
-    }
-    if (matches) {
-      found.push({ spec, positionals });
+    const match = matchSpec(spec, method, segments);
+    if (match !== undefined) {
+      found.push(match);
     }
   }
   return found;
 }
 
 /**
- * Resolve a concrete request path against the declarative surface. `segments`
- * are the path below `/api`, already decoded by the URL parser.
+ * The namespaces a programmatic credential never reaches: account, credential
+ * and API-key management, and the OAuth grant endpoints. The credential gate
+ * refuses them before it consults the surface, so a route in one of them is out
+ * of reach for an API key, a paired client and an OAuth grant alike — which is
+ * why the catalog leaves them out rather than listing a route nobody can call.
  */
-export function findSurfaceSpec(method: string, segments: readonly string[]): SurfaceMatch | undefined {
-  return findSurfaceSpecs(method, segments)[0];
+export const PROGRAMMATIC_DENIED_NAMESPACES: readonly string[] = ['auth', 'api-keys', 'oauth'];
+
+/** Whether a path below `/api` names one of those namespaces. */
+export function isProgrammaticDenied(path: string): boolean {
+  return PROGRAMMATIC_DENIED_NAMESPACES.includes(path.split('/')[0] ?? '');
 }

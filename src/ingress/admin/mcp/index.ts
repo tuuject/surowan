@@ -13,13 +13,12 @@ import { AdminAuthError, json, readBoundedText } from '../../../admin-api/http.t
 import type { SecretStore } from '../../../platform/secrets.ts';
 import type { Orm } from '../../../store/store.ts';
 import { authenticateApiKey } from '../api-keys.ts';
-import { DocsService } from '../docs/service.ts';
+import { DocsService, type DocsServiceOptions } from '../docs/service.ts';
 import type { McpOAuth } from '../oauth/index.ts';
 import { SKILL_READ_TOOL_NAME } from './docs/tools.ts';
 import { MINIMAL_CATALOG, MINIMAL_INSTRUCTIONS } from './minimal.ts';
 import {
   directoryResources,
-  loadSkillCatalog,
   MINIMAL_SKILL_NAME,
   MINIMAL_SKILL_ROOT,
   SKILL_ROOT,
@@ -37,6 +36,21 @@ const SKILL_EXTENSION = 'io.modelcontextprotocol/skills';
 const CACHE_TTL_MS = 300_000;
 
 export { SKILL_ROOT };
+
+/**
+ * The skill directory and name one endpoint variant publishes. The minimal
+ * endpoint ships its own short guide, so it never shares the standard snapshot.
+ */
+function skillOptions(variant: 'standard' | 'minimal', deps: McpEndpointDeps): DocsServiceOptions {
+  if (variant === 'minimal') {
+    return { skillRoot: MINIMAL_SKILL_ROOT, skillName: MINIMAL_SKILL_NAME };
+  }
+  return deps.skillRoot === undefined ? {} : { skillRoot: deps.skillRoot };
+}
+
+function manualOptions(deps: McpEndpointDeps): DocsServiceOptions {
+  return deps.manualRoot === undefined ? {} : { manualRoot: deps.manualRoot };
+}
 /**
  * The envelope wraps one Admin API body, and the largest of those is the 30 MB
  * image upload; the inner route still applies its own, tighter limit.
@@ -107,23 +121,13 @@ export class McpEndpoint {
   readonly #tools: Pick<ToolCatalog, 'tools' | 'call'>;
   readonly #instructions: string;
   readonly #docs: DocsService;
-  #catalog: Promise<SkillCatalog> | undefined;
 
   constructor(deps: McpEndpointDeps, variant: 'standard' | 'minimal' = 'standard') {
     this.#deps = deps;
     this.#variant = variant;
     this.#tools = variant === 'minimal' ? MINIMAL_CATALOG : TOOL_CATALOG;
     this.#instructions = variant === 'minimal' ? MINIMAL_INSTRUCTIONS : instructions();
-    this.#docs =
-      deps.docs ??
-      new DocsService({
-        ...(variant === 'minimal'
-          ? { skillRoot: MINIMAL_SKILL_ROOT, skillName: MINIMAL_SKILL_NAME }
-          : deps.skillRoot === undefined
-            ? {}
-            : { skillRoot: deps.skillRoot }),
-        ...(deps.manualRoot === undefined ? {} : { manualRoot: deps.manualRoot }),
-      });
+    this.#docs = deps.docs ?? new DocsService({ ...skillOptions(variant, deps), ...manualOptions(deps) });
   }
 
   async handle(request: Request): Promise<Response> {
@@ -216,12 +220,9 @@ export class McpEndpoint {
     };
   }
 
+  /** The one snapshot the endpoint's resources, guide and document lookups share. */
   #skills(): Promise<SkillCatalog> {
-    this.#catalog ??=
-      this.#variant === 'minimal'
-        ? loadSkillCatalog(MINIMAL_SKILL_ROOT, MINIMAL_SKILL_NAME)
-        : loadSkillCatalog(this.#deps.skillRoot ?? SKILL_ROOT);
-    return this.#catalog;
+    return this.#docs.skill();
   }
 
   async #handleLegacy(request: Request, payload: object, caller: Caller): Promise<Response> {

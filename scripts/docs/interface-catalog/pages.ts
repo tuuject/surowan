@@ -13,6 +13,12 @@ import {
   type CatalogGroupId,
   type CatalogPageId,
 } from '../../../src/ingress/admin/catalog/pages/index.ts';
+import {
+  bodyKind,
+  HTTP_BODY_OVERRIDES,
+  httpBodyKind,
+  PROGRAMMATIC_ONLY_COMMANDS,
+} from '../../../src/ingress/admin/catalog/rules.ts';
 import { SESSION_ROUTE_BY_KEY } from './session-routes.ts';
 
 /**
@@ -63,28 +69,8 @@ export const HTTP_PAGES: readonly HttpPage[] = CATALOG_PAGES.map((page) => ({
   groups: page.groups,
 }));
 
-/**
- * Routes a panel session cannot reach, because only the programmatic dispatch
- * serves them: `GET /api/key` is answered by the credential gate itself, and
- * `POST /api/invocations/:id/replay` is dispatched only inside
- * `#authorizedRequest` (`src/ingress/admin/index.ts`). A cookie request gets
- * 404 / 405 for them, so the catalog names the credential class next to the
- * grant instead of pretending a session could call them.
- */
-export const PROGRAMMATIC_ONLY_COMMANDS: ReadonlySet<string> = new Set(['key show', 'invocation replay']);
-
-type RowBodyKind = 'required' | 'optional' | 'none';
-
-/**
- * Rows whose `EndpointSpec` understates what the handler requires. `optional`
- * only means the CLI may omit the body — it sends `{}` — so each entry here was
- * checked against the handler: both routes parse a JSON object unconditionally
- * and answer `400 invalid_body` to an empty request.
- */
-export const HTTP_BODY_OVERRIDES: Readonly<Record<string, RowBodyKind>> = {
-  'prompt restore': 'required',
-  'image generation retry': 'required',
-};
+/** The two rules live in the runtime, because the API catalog applies them too. */
+export { bodyKind, HTTP_BODY_OVERRIDES, httpBodyKind, PROGRAMMATIC_ONLY_COMMANDS };
 
 /** The part of a page table that names session-only routes. */
 export interface RouteOwnershipInput {

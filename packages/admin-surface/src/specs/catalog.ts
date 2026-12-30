@@ -31,7 +31,8 @@ export const CATALOG_SPECS: readonly EndpointSpec[] = [
     mcp: false,
     params: ['group'],
     paramDocs: {
-      group: 'Catalog group id from catalog browse, for example invocations',
+      group:
+        'Required. Catalog group id from catalog browse, for example invocations; a group with no reachable route answers 404',
     },
     summary: 'List the commands of one catalog group with method, path, permission and confirmation',
   },
@@ -43,9 +44,9 @@ export const CATALOG_SPECS: readonly EndpointSpec[] = [
     mcp: false,
     params: ['query', 'offset', 'limit'],
     paramDocs: {
-      query: 'Keywords, a command name or a route path; omit to browse by score 1',
-      offset: 'Result offset from the next_offset of the previous page',
-      limit: 'Results per page, 1–50. Default 10.',
+      query: 'Optional. Keywords, a command name or a route path; omit to list the whole catalog in table order',
+      offset: 'Optional. Result offset from the next_offset of the previous page; a decimal integer, default 0',
+      limit: 'Optional. Results per page, 1–50; a decimal integer, default 10',
     },
     summary: 'Search the API catalog by keyword and page through the ranked commands',
   },
@@ -57,8 +58,8 @@ export const CATALOG_SPECS: readonly EndpointSpec[] = [
     mcp: false,
     params: ['method', 'path'],
     paramDocs: {
-      method: 'HTTP method of the route, for example GET',
-      path: 'Route path below /api, as a template (/api/invocations/:id) or a filled path (/api/invocations/42)',
+      method: 'Required. HTTP method of the route, one of GET, POST, PUT, PATCH, DELETE',
+      path: 'Required. Route path below /api, as a template (/api/invocations/:id) or a filled path (/api/invocations/42); a filled path must satisfy the positional grammar',
     },
     summary:
       'Describe every command of one route: parameters, request body kind, permission, confirmation, revision source and the manual page that documents it',
@@ -71,7 +72,8 @@ export const CATALOG_SPECS: readonly EndpointSpec[] = [
     mcp: false,
     params: ['parent'],
     paramDocs: {
-      parent: 'Category id from a previous index result, for example manual/en/guides. Omit to list categories.',
+      parent:
+        'Optional. Category id from a previous index result, for example manual/en/guides. Omit to list categories.',
     },
     summary: 'Browse the Help Center: categories, or the documents and subcategories of one category',
   },
@@ -83,9 +85,10 @@ export const CATALOG_SPECS: readonly EndpointSpec[] = [
     mcp: false,
     params: ['query', 'locale', 'limit'],
     paramDocs: {
-      query: 'Keywords, a phrase or a short question.',
-      locale: 'Restrict manual pages to one language (zh or en); skill documents are always included',
-      limit: 'Maximum hits to return, 1–20. Default 8.',
+      query: 'Required. Keywords, a phrase or a short question, at most 200 characters.',
+      locale:
+        'Optional. Restrict manual pages to one language (zh or en); skill documents are always included. Default all.',
+      limit: 'Optional. Maximum hits to return, 1–20. Default 8.',
     },
     summary: 'Search the Help Center by keyword and return ranked hits with a snippet',
   },
@@ -97,11 +100,11 @@ export const CATALOG_SPECS: readonly EndpointSpec[] = [
     mcp: false,
     params: ['id', 'section', 'offset', 'limit', 'full'],
     paramDocs: {
-      id: 'Document id from the Help Center index or search results',
-      section: 'Section slug or heading title; its subsections are included',
-      offset: 'UTF-8 byte offset: the next_offset of the previous page',
-      limit: 'Maximum UTF-8 bytes to return, 4–262144. Default 32768.',
-      full: 'Raise the default page size so a whole document can be returned if it fits',
+      id: 'Required. Document id from the Help Center index or search results',
+      section: 'Optional. Section slug or heading title; its subsections are included',
+      offset: 'Optional. UTF-8 byte offset: the next_offset of the previous page. Default 0.',
+      limit: 'Optional. Maximum UTF-8 bytes to return, 4–262144. Default 32768.',
+      full: 'Optional. Raise the default page size so a whole document can be returned if it fits',
     },
     summary: 'Read one Help Center document or section, with UTF-8 pagination for long pages',
   },

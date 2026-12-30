@@ -6,12 +6,11 @@
  */
 import type { ManualPageDefinition } from './types.ts';
 
-export const SESSION_PAGE: ManualPageDefinition = {
+export const SESSION_PAGE = {
   id: 'session',
   groups: [
     {
       id: 'public',
-      page: 'session',
       commands: ['session show', 'logout'],
       routes: [
         'POST /api/auth/login',
@@ -26,7 +25,6 @@ export const SESSION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'auth',
-      page: 'session',
       commands: ['account update', 'passkey list', 'passkey delete', 'password delete'],
       routes: ['POST /api/auth/passkeys/register/options', 'POST /api/auth/passkeys/register/verify'],
       title: { zh: '账号与 Passkey', en: 'Account and passkeys' },
@@ -35,7 +33,6 @@ export const SESSION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'api-keys',
-      page: 'session',
       commands: ['api-key list', 'api-key create', 'api-key revoke'],
       routes: ['PUT /api/api-keys/:id', 'POST /api/api-keys/:id/rotate'],
       title: { zh: 'API key', en: 'API keys' },
@@ -44,7 +41,6 @@ export const SESSION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'oauth',
-      page: 'session',
       commands: [],
       routes: [
         'GET /api/oauth/pending',
@@ -58,7 +54,6 @@ export const SESSION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'keychain',
-      page: 'session',
       commands: [],
       routes: [
         'GET /api/keychain',
@@ -73,7 +68,6 @@ export const SESSION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'live',
-      page: 'session',
       commands: [],
       routes: ['GET /api/live/invocations', 'GET /api/live/invocations/:id'],
       title: { zh: '实时流', en: 'Live streams' },
@@ -81,4 +75,4 @@ export const SESSION_PAGE: ManualPageDefinition = {
       reference: { zh: ['仅面板 Session 的边界'], en: ['The session-only boundary'] },
     },
   ],
-};
+} as const satisfies ManualPageDefinition;

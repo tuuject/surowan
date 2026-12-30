@@ -73,47 +73,74 @@ export function str(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** A shorter `str` for list bodies: an absent value stays empty so a table keeps its shape. */
-export function cell(value: unknown): string {
-  return value === null || value === undefined ? '' : str(value);
-}
-
 export function yes(value: unknown): string {
   return value === true ? 'yes' : 'no';
 }
 
-/** An ISO-8601 instant as `YYYY-MM-DD HH:MM:SSZ`; anything else passes through. */
+/**
+ * An ISO-8601 instant as `YYYY-MM-DD HH:MM:SSZ`; anything else passes through.
+ *
+ * The premise is that every route this renders reports UTC: the audit tables
+ * store `Date#toISOString()`, and the rows a clock stamps are written the same
+ * way. An instant carrying its own `+hh:mm` / `-hh:mm` offset is left exactly as
+ * it arrived rather than rewritten into a wrong wall clock — dropping the offset
+ * would silently claim a different moment.
+ */
 export function time(value: unknown): string {
   if (typeof value !== 'string') {
     return str(value);
   }
-  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/u.test(value) ? `${value.slice(0, 19).replace('T', ' ')}Z` : value;
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u.test(value)
+    ? `${value.slice(0, 19).replace('T', ' ')}Z`
+    : value;
+}
+
+/**
+ * A number the body may not have reported, or `null`. `Number(null)` is `0`, so
+ * an absent value has to be told apart from a reported zero before coercion:
+ * an unreported cache hit rate is not 0%, and an unfinished invocation did not
+ * take zero milliseconds.
+ */
+function reportedNumber(value: unknown): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
 }
 
 /** A count or a token total: integers keep their digits, a fractional value keeps four. */
 export function num(value: unknown): string {
-  const parsed = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(parsed)) {
+  const parsed = reportedNumber(value);
+  if (parsed === null) {
     return str(value);
   }
   return Number.isInteger(parsed) ? String(parsed) : parsed.toFixed(4);
 }
 
-/** Spending: never rounded away to zero when it is small. */
+/**
+ * Spending. A fixed number of decimals would round a charge below half a
+ * millionth down to `0.000000`, which reads as a free call, so a value that
+ * rounding would erase keeps its exponent instead.
+ */
 export function cost(value: unknown): string {
-  const parsed = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(parsed)) {
+  const parsed = reportedNumber(value);
+  if (parsed === null) {
     return str(value);
   }
   if (parsed === 0) {
     return '0';
   }
-  return parsed.toFixed(parsed < 0.01 ? 6 : 4);
+  const fixed = parsed.toFixed(parsed < 0.01 ? 6 : 4);
+  return Number(fixed) === 0 ? parsed.toExponential(2) : fixed;
 }
 
 export function percent(value: unknown): string {
-  const parsed = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(parsed)) {
+  const parsed = reportedNumber(value);
+  if (parsed === null) {
     return str(value);
   }
   return `${(parsed * 100).toFixed(1)}%`;
@@ -160,23 +187,35 @@ export function items(value: unknown, key: string): readonly unknown[] {
   return Array.isArray(found) ? found : [];
 }
 
-/** A text block that keeps a paginated response honest: the blocks show one page. */
+/**
+ * A text block that keeps a paginated response honest: the blocks show one page.
+ *
+ * `asOf` is a snapshot token the route issued. It is repeated verbatim in the
+ * continuation hint, URL-encoded as a query value and never converted to a
+ * number, because following the hint without it can repeat or skip rows when
+ * data arrives between the two requests.
+ */
 export function pageNote(input: {
   readonly offset: number;
   readonly limit: number;
   readonly total: number;
   readonly nextOffset: number | null;
+  readonly asOf?: unknown;
 }): DisplayBlock | null {
-  const shown = input.limit === 0 ? 0 : Math.min(input.limit, Math.max(input.total - input.offset, 0));
   if (input.total === 0) {
     return null;
   }
+  const shown = Math.max(Math.min(input.limit, input.total - input.offset), 0);
+  if (shown === 0) {
+    return textBlock(`This page has no results; the list ends before offset ${input.offset}.`, 'Page');
+  }
   const from = input.offset + 1;
   const to = input.offset + shown;
-  return textBlock(
-    input.nextOffset === null
-      ? `Showing ${from}–${to} of ${input.total}`
-      : `Showing ${from}–${to} of ${input.total}; continue with offset=${input.nextOffset}`,
-    'Page',
-  );
+  const range = `Showing ${from}–${to} of ${input.total}`;
+  if (input.nextOffset === null) {
+    return textBlock(range, 'Page');
+  }
+  const asOf =
+    typeof input.asOf === 'string' && input.asOf.length > 0 ? `&as_of=${encodeURIComponent(input.asOf)}` : '';
+  return textBlock(`${range}; continue with offset=${input.nextOffset}${asOf}`, 'Page');
 }

@@ -165,7 +165,15 @@ test('detail accepts a template path and a filled path and reports every command
   expect(clear.body).toEqual({ kind: 'required', file_field: null, fixed: { token: null } });
   expect(clear.confirm).toBe('destructive');
   expect(clear.revision).toBe('config');
-  expect(clear.revision_detail).toMatchObject({ kind: 'config', source: 'GET /api/providers' });
+  // A raw HTTP write never reads the revision for its caller: the detail says so,
+  // and names the read that produces the value.
+  expect(clear.revision_detail).toMatchObject({
+    kind: 'config',
+    header: 'If-Match',
+    value_field: 'revision',
+    reads: [{ method: 'GET', path: '/api/providers', query: [], fields: ['revision'] }],
+  });
+  expect(clear.revision_detail?.hint).toContain('400 revision_required');
 
   // The catalog agrees with the surface matcher the gate uses.
   expect(findSurfaceSpecs('GET', ['invocations', '42']).map((match) => match.spec.command)).toEqual([
@@ -209,8 +217,25 @@ test('detail describes query parameters, whole-text bodies and enums', async () 
     values: ['global', 'group'],
     optional: false,
   });
+  // `body: 'optional'` is the CLI's rule (it sends `{}`); the HTTP handler parses
+  // a body unconditionally, so the catalog reports what an HTTP caller needs.
   const restore = await detail('POST', '/api/prompts/versions/1/restore');
-  expect(restore.body).toEqual({ kind: 'optional', file_field: null, fixed: null });
+  expect(restore.body).toEqual({ kind: 'required', file_field: null, fixed: null });
+  expect(restore.revision_detail?.reads.map((read: { path: string }) => read.path)).toEqual([
+    '/api/prompts/versions/:id',
+    '/api/prompts/:scope',
+  ]);
+  expect(restore.revision_detail?.value_field).toBe('content_hash');
+  // The prompt read must use `source=file`: the write compares against the file.
+  expect(restore.revision_detail?.reads[1]?.query).toEqual([
+    { key: 'source', value: 'file' },
+    { key: 'chat', value: '<the version chat_id>' },
+  ]);
+
+  const save = await detail('PUT', '/api/prompts/global');
+  expect(save.revision_detail?.reads).toEqual([
+    { method: 'GET', path: '/api/prompts/:scope', query: [{ key: 'source', value: 'file' }], fields: ['content_hash'] },
+  ]);
 
   // Every enum positional in the surface carries its values into the catalog.
   for (const spec of ADMIN_SURFACE_SPECS) {
@@ -229,6 +254,13 @@ test('detail describes query parameters, whole-text bodies and enums', async () 
   const resume = await detail('POST', '/api/invocations/1/resume');
   expect(resume).toMatchObject({ access: 'write+paid', confirm: 'paid', allowed: false });
   expect(resume.revision_detail).toBeNull();
+
+  // The body fields another route clears behind a confirmation are named, so a
+  // thin client can reproduce that gate instead of guessing.
+  const update = await detail('PATCH', '/api/telegram');
+  expect(update.null_cleared_by).toEqual([
+    { field: 'token', command: 'telegram token clear', method: 'PUT', path: '/api/telegram' },
+  ]);
 });
 
 test('detail refuses a bad request and reports an unmatched path as an empty list', async () => {
@@ -265,11 +297,74 @@ test('allowed follows the caller grants, and a panel session holds all of them',
       expect(body.commands[0].allowed, `${mode}: ${route.path}`).toBe(expectations[mode][index]);
     }
   }
-  for (const route of routes) {
+  // The replay route is programmatic-only, so the session loop covers the three
+  // grants; the next test covers the two programmatic-only commands.
+  for (const route of routes.filter((entry) => entry.path !== '/api/invocations/1/replay')) {
     const response = await server.handle(request(showPath(route.method, route.path), { headers: { cookie } }));
     const body = await readJson(response);
     expect(body.commands[0].allowed, `session: ${route.path}`).toBe(true);
+    expect(body.commands[0].programmatic_only, `session: ${route.path}`).toBe(false);
   }
+});
+
+test('a session is told which routes only a programmatic credential can call', async () => {
+  const { server, cookie } = await fixture();
+  // `GET /api/key` is answered by the credential gate itself and the replay route
+  // is dispatched inside `#authorizedRequest`, so a cookie request gets 404/405
+  // for both. The catalog says so instead of reporting a grant the session has.
+  for (const [method, path] of [
+    ['GET', '/api/key'],
+    ['POST', '/api/invocations/1/replay'],
+  ] as const) {
+    const body = await readJson(await server.handle(request(showPath(method, path), { headers: { cookie } })));
+    expect(body.commands[0], path).toMatchObject({ allowed: false, programmatic_only: true });
+  }
+  // A session still sees every other route as allowed.
+  const overview = await readJson(
+    await server.handle(request(showPath('GET', '/api/overview'), { headers: { cookie } })),
+  );
+  expect(overview.commands[0]).toMatchObject({ allowed: true, programmatic_only: false });
+});
+
+test('a filled path resolves the winning pattern and validates its positionals', async () => {
+  const { server, key } = await fixture();
+  const show = async (method: string, path: string) =>
+    (await readJson(await server.handle(request(showPath(method, path), { headers: auth(key) })))).commands;
+  // The literal route wins over the `:id` row that also matches these segments.
+  expect(
+    (await show('GET', '/api/recurring-alarms/targets')).map((entry: { command: string }) => entry.command),
+  ).toEqual(['recurring-alarm targets']);
+  expect((await show('GET', '/api/recurring-alarms/7')).map((entry: { command: string }) => entry.command)).toEqual([
+    'recurring-alarm get',
+  ]);
+  // An enum value the handler refuses matches nothing.
+  expect(await show('PUT', '/api/prompts/typo')).toEqual([]);
+  expect((await show('PUT', '/api/prompts/group')).map((entry: { command: string }) => entry.command)).toEqual([
+    'prompt save',
+  ]);
+  // So does an id that is not a decimal, which the handler would reject.
+  expect(await show('GET', '/api/invocations/not-a-number')).toEqual([]);
+  expect((await show('GET', '/api/invocations/42')).map((entry: { command: string }) => entry.command)).toEqual([
+    'invocation show',
+  ]);
+});
+
+test('a group with no reachable route reads as unknown, and page parameters stay decimal', async () => {
+  const { server, key } = await fixture();
+  const open = async (query: string) =>
+    await server.handle(request(`/api/catalog/groups?${query}`, { headers: auth(key) }));
+  for (const group of ['keychain', 'api-keys', 'auth', 'oauth', 'live', 'nope']) {
+    expect((await open(`group=${group}`)).status, group).toBe(404);
+  }
+  const search = async (query: string) =>
+    await server.handle(request(`/api/catalog/search?${query}`, { headers: auth(key) }));
+  // Only a plain decimal is a page parameter: no hex, exponent, padding or sign.
+  for (const limit of ['0x10', '1e1', '%20', '-1', '010', '1.0']) {
+    expect((await search(`limit=${limit}`)).status, limit).toBe(400);
+  }
+  expect((await search('offset=0&offset=1')).status).toBe(400);
+  expect((await search('limit=10&limit=10')).status).toBe(400);
+  expect((await search('offset=0&limit=1')).status).toBe(200);
 });
 
 test('every catalog answer carries the contract version in its header, in both modes', async () => {

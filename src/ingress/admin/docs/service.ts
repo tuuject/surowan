@@ -1,5 +1,5 @@
 import { type DocsCatalog, loadDocsCatalog } from '../mcp/docs/index.ts';
-import { loadSkillCatalog, MCP_SKILL_NAME, SKILL_ROOT } from '../mcp/skills.ts';
+import { loadSkillCatalog, MCP_SKILL_NAME, SKILL_ROOT, type SkillCatalog } from '../mcp/skills.ts';
 
 /**
  * The packed Help Center, loaded once and shared by every reader that serves it:
@@ -18,30 +18,37 @@ export interface DocsServiceOptions {
 
 export class DocsService {
   readonly #options: DocsServiceOptions;
+  #skill: Promise<SkillCatalog> | undefined;
   #catalog: Promise<DocsCatalog> | undefined;
 
   constructor(options: DocsServiceOptions = {}) {
     this.#options = options;
   }
 
-  async catalog(): Promise<DocsCatalog> {
-    this.#catalog ??= this.#load();
-    try {
-      return await this.#catalog;
-    } catch (error) {
-      this.#catalog = undefined;
-      throw error;
-    }
+  /**
+   * The skill snapshot this service was built from, which is also the one the
+   * MCP endpoint publishes as its guide and its resources. One snapshot per
+   * endpoint means a file that changes on disk cannot make `surowan_skill_read`
+   * and a document lookup disagree about the same guide.
+   */
+  skill(): Promise<SkillCatalog> {
+    this.#skill ??= loadSkillCatalog(this.#options.skillRoot ?? SKILL_ROOT, this.#options.skillName ?? MCP_SKILL_NAME);
+    return this.#skill;
   }
 
-  #load(): Promise<DocsCatalog> {
-    const skillName = this.#options.skillName ?? MCP_SKILL_NAME;
-    const root = this.#options.skillRoot ?? SKILL_ROOT;
-    return loadSkillCatalog(root, skillName).then((skillCatalog) =>
+  async catalog(): Promise<DocsCatalog> {
+    this.#catalog ??= this.skill().then((skillCatalog) =>
       loadDocsCatalog({
         skillCatalog,
         ...(this.#options.manualRoot === undefined ? {} : { manualRoot: this.#options.manualRoot }),
       }),
     );
+    try {
+      return await this.#catalog;
+    } catch (error) {
+      // A repaired manual directory must be readable without a restart.
+      this.#catalog = undefined;
+      throw error;
+    }
   }
 }

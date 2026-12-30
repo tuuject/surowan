@@ -319,7 +319,7 @@ export class AdminServer {
     response ??= await routes.discord.handle(request, segments, caller);
     response ??= await routes.keychain.handle(request, url, segments);
     response ??= await routes.warnings.handle(request, url, segments);
-    response ??= routes.catalog.handle(request, url, segments, permissions);
+    response ??= routes.catalog.handle(request, url, segments, permissions, caller);
     response ??= await routes.docs.handle(request, url, segments);
     response ??= await routes.live.handle(request, segments, caller);
     // After the core routes, so a plugin cannot take over one of theirs.

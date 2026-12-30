@@ -11,7 +11,7 @@ description: 在运行时发现可用 API，检索随服务打包的手册，并
 
 ## 契约版本
 
-每个 `/api/catalog*` 响应都会带两次版本号：响应体里的 `contract_version`（整数），以及响应头 `x-surowan-catalog-contract`。响应头在成功与失败、JSON 与展示两种形式下都会设置。请优先读响应头：这是客户端唯一不需要解析字段或句子就能知道版本号的地方，因此当客户端比 Server 新时，即使它发出的请求本身不合法也能得知版本不匹配。当下面任一字段的含义变化、或某条路由新增字段时版本号才会变；客户端应当拒绝自己不认识的契约版本，而不是靠猜，因为新版本可以新增字段，但不会复用旧字段的含义。
+每个 `/api/catalog*` 响应的响应头 `x-surowan-catalog-contract` 都带版本号，成功与失败、JSON 与展示两种形式下都会设置。成功的响应体里还有 `contract_version`（整数）；失败的响应体里没有 `contract_version`，只有响应头。请优先读响应头：这是客户端唯一不需要解析字段或句子就能知道版本号的地方，因此当客户端比 Server 新时，即使它发出的请求本身不合法也能得知版本不匹配。当下面任一字段的含义变化、或某条路由新增字段时版本号才会变；客户端应当拒绝自己不认识的契约版本，而不是靠猜，因为新版本可以新增字段，但不会复用旧字段的含义。
 
 ## 接口目录
 
@@ -89,6 +89,7 @@ description: 在运行时发现可用 API，检索随服务打包的手册，并
 }
 ```
 
+- `programmatic_only` 标出只有程序化分派才服务的两条路由（`GET /api/key` 与 `POST /api/invocations/:id/replay`）。面板 Session 拥有全部授权也调不到它们，所以 Session 看到的这两行 `allowed` 是 `false`；程序化凭据看到的则是自己授权等级的结果。
 - `positional` 列出每个路径参数的名字、种类（`decimal`、`enum`、`text`）、枚举值 `values` 以及是否可选。
 - `query` 列出每个查询参数的名字与一句话说明。
 - `body.kind` 是 `none`、`optional` 或 `required`。`file_field` 是整段文本请求体存入的字段名（Prompt 编辑器那几条路由）。`fixed` 是这条路由的专用命令固定发送的请求体（例如 `telegram token clear` 的 `{ "token": null }`）；没有专用命令的 HTTP 调用方需要自己发送它。
@@ -99,6 +100,8 @@ description: 在运行时发现可用 API，检索随服务打包的手册，并
   - `route-table` 是路由所属页面的生成页，按分组列出该页的全部路由。想知道这个页面还提供什么时读它。
   一个分组可能有多条 `reference`（路由横跨多个章节）；章节标题会在构建时对照打包手册校验，因此指针不会指向不存在的标题。
 - `origin` 为 `true` 的是 Passkey 与密码路由：它们要求 `Origin` 必须精确等于 `admin.public_url`。
+- `null_cleared_by` 列出请求体里 `null` 会删除数据、而另一条路由带确认才清理的字段，并给出那条路由的命令名、方法与路径。例如 `PATCH /api/telegram` 带 `{ "token": null }` 会被拒绝，调用方必须改发 `telegram token clear`，所以客户端不能把 `null` 塞进通用请求体。
+- `revision_detail` 说明 `If-Match` 从哪里读，描述成能直接执行的请求：`header`、`value_field`、按顺序的 `reads`（每项含方法、路径、查询参数，以及要从响应里取的 `fields`）和一段 `hint`。服务端不会替裸调用方读版本——不带版本的写请求返回 `400 revision_required`——所以这些读取要由客户端自己做。`entry` 没有 `reads`：只有调用方上一次读到的行修订号知道该填什么。
 - `confirm` 是 `destructive` 或 `paid`，否则为 `null`。与 MCP Server 一致，服务端不强制它：由客户端向用户确认后再发送请求。
 
 `method` 不是 `GET`、`POST`、`PUT`、`PATCH`、`DELETE` 之一时返回 `400 invalid_query`，缺少 `path` 也一样。路径匹配不到任何路由时返回 `200` 与空的 `commands` 数组。这个回答不区分「没有这条路由」与「有这条路由但当前凭据到不了」——两者都在调用方的目录之外，所以客户端应该做同一个后续动作：`/api/catalog/search?query=…`。展示形式在结果为空时会直接说明这一点，而不是给一份空文档。
@@ -113,7 +116,9 @@ Help Center 是随当前运行版本打包的双语手册，再加上标准 MCP 
 - `GET /api/docs/search?query=replay&locale=zh&limit=8` — 带片段的排序命中。`locale` 为 `zh`、`en` 或 `all`（默认），Skill 文档始终包含。`limit` 为 1–20，默认 8。
 - `GET /api/docs/read?id=manual/en/developer/http/index.md&section=…&offset=0&limit=32768&full=true` — 读取单个文档或章节，按 UTF-8 字节分页。`next_offset` 继续下一页，`complete` 表示已经读完。
 
-`offset` 与 `limit` 都是字节数，不是字符数。id、分类或章节不存在时返回 `404 not_found`；参数不可用时返回 `400 invalid_query`。`dry_run=true` 只回显解析后的参数，与 MCP 工具一致。
+`offset` 与 `limit` 都是字节数，不是字符数。id、分类或章节不存在时返回 `404 not_found`；参数不可用、同一个标量参数重复出现、或分页参数不是纯十进制（如 `0x10`、`1e1`）时返回 `400 invalid_query`。
+
+`dry_run` 是 MCP 工具接受、这些路由不接受的唯一参数：这些是只读 GET，没有可预览的东西，所以 `?dry_run=true` 会像其他未登记参数一样被拒绝，而不是回显参数。其余参数集合、上限与错误信息都与工具一致。
 
 ## 人类可读输出
 

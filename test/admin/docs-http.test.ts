@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, test } from 'vitest';
 import { packManual } from '../../scripts/manual-prepare.ts';
+import { DocsService } from '../../src/ingress/admin/docs/service.ts';
 import type { AdminServer } from '../../src/ingress/admin/index.ts';
 import { auth, fixture, request } from './inspection-fixtures.ts';
 
@@ -81,7 +82,7 @@ test('the HTTP routes answer exactly what the MCP docs tools answer', async () =
   }
 });
 
-test('the HTTP routes keep the tools limits, errors and dry run', async () => {
+test('the HTTP routes keep the tools limits and errors', async () => {
   const root = await manualRoot();
   const { server, key } = await fixture({ mcpManualRoot: root });
   const open = async (route: string) => await server.handle(request(route, { headers: auth(key) }));
@@ -100,10 +101,54 @@ test('the HTTP routes keep the tools limits, errors and dry run', async () => {
   expect((await open('/api/docs?bogus=1')).status).toBe(400);
   expect((await open('/api/docs/search?query=x&locale=fr')).status).toBe(400);
 
-  const echo = await readJson(await open('/api/docs/search?query=x&dry_run=true'));
-  const viaTool = await tool(server, key, 'surowan_docs_search', { query: 'x', dry_run: true });
-  expect(echo).toEqual(viaTool.structuredContent);
-
   // Unknown routes are left to the dispatch, not answered as a document lookup.
   expect((await open('/api/docs/nope')).status).toBe(403);
+});
+
+test('the HTTP routes take no preview mode and refuse an ambiguous request', async () => {
+  const root = await manualRoot();
+  const { server, key } = await fixture({ mcpManualRoot: root });
+  const open = async (route: string) => await server.handle(request(route, { headers: auth(key) }));
+  // `dry_run` is the MCP tools' convention; a read-only GET has nothing to preview.
+  expect((await open('/api/docs/search?query=x&dry_run=true')).status).toBe(400);
+  expect((await open('/api/docs/read?id=mcp/skill&dry_run=maybe')).status).toBe(400);
+  // A repeated scalar parameter is ambiguous rather than last-one-wins.
+  expect((await open('/api/docs/read?id=mcp/skill&offset=invalid&offset=0')).status).toBe(400);
+  expect((await open('/api/docs/search?query=x&limit=1&limit=2')).status).toBe(400);
+  // So is a page parameter that only `Number()` would accept.
+  for (const limit of ['0x10', '1e1', '%20', '1.5']) {
+    expect((await open(`/api/docs/search?query=x&limit=${limit}`)).status, limit).toBe(400);
+  }
+  // `__proto__` reaches the shared validator as the unknown argument it is.
+  expect((await open('/api/docs?__proto__=1')).status).toBe(400);
+  // The same request still succeeds when the parameter is written once, plainly.
+  expect((await open('/api/docs/search?query=x&limit=2')).status).toBe(200);
+});
+
+test('an unrelated GET falls through instead of being claimed by the docs handler', async () => {
+  const root = await manualRoot();
+  const { server, key, cookie } = await fixture({ mcpManualRoot: root });
+  // `segments.join('/')` names an inherited property on a plain record, so the
+  // docs lookup must be a Map; otherwise this answers 400 instead of falling
+  // through to the ordinary dispatch, which refuses an unknown path with 403 for
+  // a key and 404 for a session.
+  for (const path of ['/api/toString', '/api/constructor', '/api/hasOwnProperty']) {
+    for (const [headers, expected] of [
+      [auth(key), 403],
+      [{ cookie }, 404],
+    ] as const) {
+      const response = await server.handle(request(path, { headers }));
+      expect(response.status, path).toBe(expected);
+    }
+  }
+});
+
+test('one skill snapshot serves both the guide and the document tree', async () => {
+  const docs = new DocsService({ manualRoot: await manualRoot() });
+  const [first, second] = await Promise.all([docs.skill(), docs.skill()]);
+  // The MCP guide, its resources and the document tools all read this one
+  // snapshot, so a file that changes on disk cannot make them disagree.
+  expect(second).toBe(first);
+  expect((await docs.catalog()).documents.has('mcp/skill')).toBe(true);
+  expect(await docs.skill()).toBe(first);
 });

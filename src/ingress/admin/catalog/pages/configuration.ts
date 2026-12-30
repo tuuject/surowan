@@ -6,12 +6,11 @@
  */
 import type { ManualPageDefinition } from './types.ts';
 
-export const CONFIGURATION_PAGE: ManualPageDefinition = {
+export const CONFIGURATION_PAGE = {
   id: 'configuration',
   groups: [
     {
       id: 'providers',
-      page: 'configuration',
       commands: [
         'provider list',
         'provider create',
@@ -36,7 +35,6 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'prompts',
-      page: 'configuration',
       commands: [
         'prompt versions',
         'prompt version show',
@@ -52,7 +50,6 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'chats',
-      page: 'configuration',
       commands: [
         'chat list',
         'chat create',
@@ -72,7 +69,6 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'gate',
-      page: 'configuration',
       commands: ['decision-gate show', 'decision-gate update', 'decision-gate decisions'],
       routes: [],
       title: { zh: '入场闸门（Decisions）', en: 'Entry gate (Decisions)' },
@@ -81,7 +77,6 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'harness',
-      page: 'configuration',
       commands: ['harness show', 'harness update', 'developer show', 'developer update', 'developer clear-payloads'],
       routes: [],
       title: { zh: '运行参数与调试记录', en: 'Harness tuning and debug recording' },
@@ -90,7 +85,6 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'search',
-      page: 'configuration',
       commands: ['search show', 'search update'],
       routes: [],
       title: { zh: '网络搜索', en: 'Web search' },
@@ -99,7 +93,6 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'telegram',
-      page: 'configuration',
       commands: [
         'telegram show',
         'telegram update',
@@ -116,7 +109,6 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'discord',
-      page: 'configuration',
       commands: [
         'discord show',
         'discord update',
@@ -133,7 +125,6 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'sticker-sets',
-      page: 'configuration',
       commands: ['sticker-set list', 'sticker-set add', 'sticker-set update', 'sticker-set remove'],
       routes: [],
       title: { zh: '贴纸集', en: 'Sticker sets' },
@@ -142,7 +133,6 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'mcp-servers',
-      page: 'configuration',
       commands: [
         'mcp-server list',
         'mcp-server create',
@@ -157,7 +147,6 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'admins',
-      page: 'configuration',
       commands: ['bot-admin list', 'bot-admin add', 'bot-admin remove'],
       routes: [],
       title: { zh: '机器人管理员', en: 'Bot admins' },
@@ -166,7 +155,6 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'warnings',
-      page: 'configuration',
       commands: ['warning list', 'warning read', 'warning clear'],
       routes: [],
       title: { zh: '警告', en: 'Warnings' },
@@ -175,7 +163,6 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
     },
     {
       id: 'config-file',
-      page: 'configuration',
       commands: ['config apply', 'config status'],
       routes: [],
       title: { zh: '配置文件应用', en: 'Configuration file application' },
@@ -183,4 +170,4 @@ export const CONFIGURATION_PAGE: ManualPageDefinition = {
       reference: { zh: ['机器人管理员、警告与配置文件'], en: ['Bot admins, warnings and the config file'] },
     },
   ],
-};
+} as const satisfies ManualPageDefinition;

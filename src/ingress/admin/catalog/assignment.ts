@@ -28,12 +28,20 @@ export function specForCommand(command: string): EndpointSpec | undefined {
   return BY_COMMAND.get(command);
 }
 
+let cached: ReadonlyMap<string, CatalogAssignment> | undefined;
+
 /**
  * The manual page and group of every admin-surface command. A command without a
  * group, or one two groups claim, fails here, so a route added to the surface
- * cannot reach the panel without appearing in a catalog.
+ * cannot reach the panel without appearing in a catalog. The validated map is
+ * built once: a detail answer looks a command up instead of re-checking 183 rows.
  */
 export function catalogAssignment(): ReadonlyMap<string, CatalogAssignment> {
+  cached ??= buildAssignment();
+  return cached;
+}
+
+function buildAssignment(): ReadonlyMap<string, CatalogAssignment> {
   const assigned = new Map<string, CatalogAssignment>();
   for (const page of CATALOG_PAGES) {
     for (const group of page.groups) {

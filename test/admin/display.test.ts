@@ -9,6 +9,7 @@
 import { ADMIN_SURFACE_SPECS, findSurfaceSpec, specIsMcpExposed } from '@surowan/admin-surface';
 import { expect, test } from 'vitest';
 import { CATALOG_CONTRACT_HEADER } from '../../src/ingress/admin/catalog/index.ts';
+import { time } from '../../src/ingress/admin/display/blocks.ts';
 import { displayCommands } from '../../src/ingress/admin/display/declarations/index.ts';
 import { applyDisplay, DISPLAY_MEDIA_TYPE } from '../../src/ingress/admin/display/index.ts';
 import { assertBlocks, DISPLAY_HEADERS, displayRoutes, readJson, textOf } from './display-support.ts';
@@ -104,6 +105,30 @@ test('the media type is recognised inside a wider Accept header, and errors stay
     request(`/api/invocations/${seeded.invocationA}?state=`, { headers: { ...auth(key), ...DISPLAY_HEADERS } }),
   );
   expect(bad.status).toBe(200);
+});
+
+test('only the exact media type selects blocks, and a zero q refuses it', async () => {
+  const { server, key } = await fixture();
+  const contentType = async (accept: string) =>
+    (await server.handle(request('/api/overview', { headers: { ...auth(key), accept } }))).headers.get('content-type');
+  // `q=0` is an explicit refusal, not a selection.
+  expect(await contentType(`${DISPLAY_MEDIA_TYPE};q=0`)).toContain('application/json');
+  expect(await contentType(`${DISPLAY_MEDIA_TYPE};q=0.0`)).toContain('application/json');
+  expect(await contentType(`text/plain;q=0.9, ${DISPLAY_MEDIA_TYPE}`)).toContain(DISPLAY_MEDIA_TYPE);
+  // A media type that merely contains this one is not a selection.
+  expect(await contentType(`${DISPLAY_MEDIA_TYPE}.extra`)).toContain('application/json');
+  expect(await contentType('*/*')).toContain('application/json');
+  expect(await contentType('application/json')).toContain('application/json');
+});
+
+test('an instant is shortened only when it really is UTC', () => {
+  expect(time('2026-12-29T10:11:12.345Z')).toBe('2026-12-29 10:11:12Z');
+  expect(time('2026-12-29T10:11:12Z')).toBe('2026-12-29 10:11:12Z');
+  // An offset-carrying instant passes through: rewriting it without the offset
+  // would claim a different moment.
+  expect(time('2026-12-29T10:11:12+08:00')).toBe('2026-12-29T10:11:12+08:00');
+  expect(time(null)).toBe('—');
+  expect(time('not a time')).toBe('not a time');
 });
 
 test('a route without a declaration answers JSON even when the header is present', async () => {

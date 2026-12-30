@@ -2,15 +2,19 @@ import {
   ADMIN_SURFACE_SPECS,
   type AdminAccess,
   type EndpointSpec,
-  findSurfaceSpecs,
+  type HttpMethod,
+  isProgrammaticDenied,
+  type PositionalArg,
   specAccess,
 } from '@surowan/admin-surface';
-
 import { searchQuery, searchScore } from '../../../platform/text-search.ts';
+import { parsePageParam } from '../../../store/admin-query/listing.ts';
 import { type ApiKeyPermissions, accessAllowed } from '../api-keys.ts';
 import { hasDisplayDeclaration } from '../display/declarations/index.ts';
 import { catalogAssignment, catalogDocumentation, specForCommand } from './assignment.ts';
 import { CATALOG_GROUPS, catalogGroup } from './pages/index.ts';
+import { type CatalogRevisionView, revisionDetail } from './revision.ts';
+import { httpBodyKind, PROGRAMMATIC_ONLY_COMMANDS } from './rules.ts';
 
 /**
  * The API catalog: what a thin client asks the server before it can call
@@ -28,8 +32,8 @@ import { CATALOG_GROUPS, catalogGroup } from './pages/index.ts';
 export const CATALOG_CONTRACT_VERSION = 1;
 
 /**
- * Every catalog response carries its contract version in this header, in both
- * the JSON and the display form, so a client does not have to parse a field or a
+ * Every catalog answer carries its contract version in this header, in both the
+ * JSON and the display form, so a client does not have to parse a field or a
  * sentence to learn which server it is talking to.
  */
 export const CATALOG_CONTRACT_HEADER = 'x-surowan-catalog-contract';
@@ -38,14 +42,21 @@ export const CATALOG_DEFAULT_PAGE_SIZE = 10;
 export const CATALOG_MAX_PAGE_SIZE = 50;
 const MAX_QUERY_CHARS = 200;
 
+/** A decimal page parameter: no sign, no exponent, no hexadecimal, no padding. */
+const DECIMAL_PAGE_PATTERN = /^(?:0|[1-9][0-9]*)$/u;
+/** A signed 64-bit decimal id, the grammar every `:id` positional accepts. */
+const DECIMAL_ID_PATTERN = /^-?(?:0|[1-9][0-9]{0,18})$/u;
+
+/** Which credential class the caller speaks; it decides two routes of the surface. */
+export type CatalogCaller = 'session' | 'programmatic';
+
 /**
- * The routes a programmatic credential may reach. Mirrors
- * `gateProgrammaticCredential`, which refuses the account, credential and
- * API-key namespaces before it ever consults the surface: a route this predicate
- * excludes is a route the gate answers 403 for, whatever its grant.
+ * The routes a programmatic credential may reach. This is the gate's own rule
+ * (`isProgrammaticDenied`), so a route this predicate excludes is a route the
+ * gate answers 403 for, whatever its grant.
  */
 export function isProgrammaticReachable(spec: EndpointSpec): boolean {
-  return !spec.path.startsWith('auth/') && !spec.path.startsWith('api-keys');
+  return !isProgrammaticDenied(spec.path);
 }
 
 /** Every catalog row, in surface order. */
@@ -55,11 +66,14 @@ export function catalogSpecs(): readonly EndpointSpec[] {
 
 export interface CatalogCommandSummary {
   readonly command: string;
-  readonly method: EndpointSpec['method'];
+  readonly method: HttpMethod;
   readonly path: string;
   readonly summary: string;
   readonly access: AdminAccess;
+  /** Whether the caller's grants allow this command; see `programmatic_only` for a session. */
   readonly allowed: boolean;
+  /** True for the two routes only the programmatic dispatch serves, which a session never reaches. */
+  readonly programmatic_only: boolean;
   readonly confirm: EndpointSpec['confirm'] | null;
   readonly revision: EndpointSpec['revision'] | null;
   readonly has_display: boolean;
@@ -73,14 +87,24 @@ export interface CatalogGroupEntry {
   readonly count: number;
 }
 
-function summaryOf(spec: EndpointSpec, permissions: ApiKeyPermissions): CatalogCommandSummary {
+function allowedFor(spec: EndpointSpec, permissions: ApiKeyPermissions, caller: CatalogCaller): boolean {
+  if (caller === 'session' && PROGRAMMATIC_ONLY_COMMANDS.has(spec.command)) {
+    // The route is dispatched only for a programmatic credential, so a session
+    // holds every grant and still cannot call it.
+    return false;
+  }
+  return accessAllowed(permissions, specAccess(spec));
+}
+
+function summaryOf(spec: EndpointSpec, permissions: ApiKeyPermissions, caller: CatalogCaller): CatalogCommandSummary {
   return {
     command: spec.command,
     method: spec.method,
     path: `/api/${spec.path}`,
     summary: spec.summary,
     access: specAccess(spec),
-    allowed: accessAllowed(permissions, specAccess(spec)),
+    allowed: allowedFor(spec, permissions, caller),
+    programmatic_only: PROGRAMMATIC_ONLY_COMMANDS.has(spec.command),
     confirm: spec.confirm ?? null,
     revision: spec.revision ?? null,
     has_display: hasDisplayDeclaration(spec.command),
@@ -92,10 +116,9 @@ export function browseCatalog(): {
   readonly contract_version: number;
   readonly groups: readonly CatalogGroupEntry[];
 } {
-  const assignment = catalogAssignment();
   const counts = new Map<string, number>();
   for (const spec of catalogSpecs()) {
-    const group = assignment.get(spec.command)?.group;
+    const group = catalogAssignment().get(spec.command)?.group;
     if (group !== undefined) {
       counts.set(group, (counts.get(group) ?? 0) + 1);
     }
@@ -113,12 +136,15 @@ export function browseCatalog(): {
 }
 
 /**
- * One group's commands. `null` means the id is not a group; the caller answers
- * 404 rather than an empty list, so a typo is visible.
+ * One group's commands. `null` means the id is not part of the public catalog —
+ * an unknown id, or a group whose routes a programmatic credential cannot reach
+ * (`keychain`, `api-keys`, `auth`): browse hides those, so asking for one by id
+ * answers the same 404 rather than an empty list.
  */
 export function catalogGroupView(
   group: string,
   permissions: ApiKeyPermissions,
+  caller: CatalogCaller,
 ): {
   readonly contract_version: number;
   readonly group: Omit<CatalogGroupEntry, 'count'>;
@@ -132,7 +158,10 @@ export function catalogGroupView(
   const commands = definition.commands
     .map((command) => specForCommand(command))
     .filter((spec): spec is EndpointSpec => spec !== undefined && isProgrammaticReachable(spec))
-    .map((spec) => summaryOf(spec, permissions));
+    .map((spec) => summaryOf(spec, permissions, caller));
+  if (commands.length === 0) {
+    return null;
+  }
   return {
     contract_version: CATALOG_CONTRACT_VERSION,
     group: {
@@ -167,6 +196,7 @@ export function searchCatalog(
     readonly limit?: string | undefined;
   },
   permissions: ApiKeyPermissions,
+  caller: CatalogCaller,
 ): CatalogSearchView {
   const raw = (args.query ?? '').trim();
   if (raw.length > MAX_QUERY_CHARS) {
@@ -197,17 +227,19 @@ export function searchCatalog(
     limit,
     total: hits.length,
     next_offset: offset + limit < hits.length ? offset + limit : null,
-    commands: hits.slice(offset, offset + limit).map((hit) => summaryOf(hit.spec, permissions)),
+    commands: hits.slice(offset, offset + limit).map((hit) => summaryOf(hit.spec, permissions, caller)),
   };
 }
 
+/** A catalog argument the caller wrote in a form the route cannot accept. */
 export class CatalogQueryError extends Error {}
 
-export interface CatalogRevisionView {
-  readonly kind: NonNullable<EndpointSpec['revision']>;
-  /** The route that carries the revision, or `null` when only the caller's last read knows it. */
-  readonly source: string | null;
-  readonly hint: string;
+/** One body field that deletes data another route clears behind a confirmation. */
+export interface CatalogNullClearedBy {
+  readonly field: string;
+  readonly command: string;
+  readonly method: HttpMethod;
+  readonly path: string;
 }
 
 export interface CatalogCommandDetail extends CatalogCommandSummary {
@@ -223,40 +255,24 @@ export interface CatalogCommandDetail extends CatalogCommandSummary {
     readonly file_field: string | null;
     readonly fixed: unknown;
   };
+  /** Fields whose `null` deletes data: send the named command instead, with its confirmation. */
+  readonly null_cleared_by: readonly CatalogNullClearedBy[];
   readonly response: NonNullable<EndpointSpec['response']>;
   readonly revision_detail: CatalogRevisionView | null;
   readonly documentation: ReturnType<typeof catalogDocumentation>;
   readonly origin: boolean;
 }
 
-function revisionDetail(spec: EndpointSpec): CatalogRevisionView | null {
-  switch (spec.revision) {
-    case 'config':
-      return {
-        kind: 'config',
-        source: 'GET /api/providers',
-        hint: 'The revision field of the providers response; omitting it reads the current revision before writing.',
-      };
-    case 'prompt':
-      return {
-        kind: 'prompt',
-        source: 'GET /api/prompts/global, GET /api/prompts/group',
-        hint: 'The content hash of the prompt for the scope the command names.',
-      };
-    case 'entry':
-      return {
-        kind: 'entry',
-        source: null,
-        hint: "The row's own revision, which only the caller's last read knows; the command must pass it.",
-      };
-    default:
-      return null;
-  }
+function nullClearedBy(spec: EndpointSpec): readonly CatalogNullClearedBy[] {
+  return Object.entries(spec.nullClearedBy ?? {}).flatMap(([field, command]) => {
+    const target = specForCommand(command);
+    return target === undefined ? [] : [{ field, command, method: target.method, path: `/api/${target.path}` }];
+  });
 }
 
-function detailOf(spec: EndpointSpec, permissions: ApiKeyPermissions): CatalogCommandDetail {
+function detailOf(spec: EndpointSpec, permissions: ApiKeyPermissions, caller: CatalogCaller): CatalogCommandDetail {
   return {
-    ...summaryOf(spec, permissions),
+    ...summaryOf(spec, permissions, caller),
     positional: (spec.positional ?? []).map((arg) => ({
       name: arg.name,
       kind: arg.kind,
@@ -268,17 +284,11 @@ function detailOf(spec: EndpointSpec, permissions: ApiKeyPermissions): CatalogCo
       return { key, description: spec.paramDocs?.[key] ?? `Query parameter ${key}` };
     }),
     body: {
-      kind:
-        spec.fixedBody !== undefined
-          ? 'required'
-          : spec.body === 'optional'
-            ? 'optional'
-            : spec.body === true
-              ? 'required'
-              : 'none',
+      kind: httpBodyKind(spec, spec.command),
       file_field: spec.fileField ?? null,
       fixed: spec.fixedBody ?? null,
     },
+    null_cleared_by: nullClearedBy(spec),
     response: spec.response ?? 'json',
     revision_detail: revisionDetail(spec),
     documentation: catalogDocumentation(spec.command),
@@ -289,12 +299,16 @@ function detailOf(spec: EndpointSpec, permissions: ApiKeyPermissions): CatalogCo
 /**
  * The detail of every command of one route. `method` and `path` are required;
  * the path may be the template (`/api/invocations/:id`) or a filled path
- * (`/api/invocations/42`), and a route whose method and path name two commands
- * (`PUT /api/telegram`) answers both.
+ * (`/api/invocations/42`). A filled path resolves the one pattern the dispatch
+ * would serve — the first match in table order — and answers every command that
+ * shares it, so `PUT /api/telegram` returns both of its commands while
+ * `GET /api/recurring-alarms/targets` does not also answer the `:id` row that
+ * happens to match.
  */
 export function catalogCommandView(
   args: { readonly method?: string | undefined; readonly path?: string | undefined },
   permissions: ApiKeyPermissions,
+  caller: CatalogCaller,
 ): {
   readonly contract_version: number;
   readonly method: string;
@@ -310,10 +324,9 @@ export function catalogCommandView(
     throw new CatalogQueryError('path is required, for example /api/invocations/:id.');
   }
   const segments = routeSegments(path);
-  const specs = segments.some((segment) => segment.startsWith(':'))
-    ? templateMatches(method, segments)
-    : findSurfaceSpecs(method, segments).map((match) => match.spec);
-  const commands = specs.filter(isProgrammaticReachable).map((spec) => detailOf(spec, permissions));
+  const template = segments.some((segment) => segment.startsWith(':'));
+  const specs = template ? samePattern(method, segments) : concreteMatches(method, segments);
+  const commands = specs.filter(isProgrammaticReachable).map((spec) => detailOf(spec, permissions, caller));
   return { contract_version: CATALOG_CONTRACT_VERSION, method, path, commands };
 }
 
@@ -323,8 +336,8 @@ function routeSegments(path: string): string[] {
   return segments[0] === 'api' ? segments.slice(1) : segments;
 }
 
-/** A template path matches the declared template segment by segment. */
-function templateMatches(method: string, segments: readonly string[]): readonly EndpointSpec[] {
+/** Every spec that declares exactly this method and template, in table order. */
+function samePattern(method: string, segments: readonly string[]): readonly EndpointSpec[] {
   return ADMIN_SURFACE_SPECS.filter((spec) => {
     if (spec.method !== method) {
       return false;
@@ -334,6 +347,66 @@ function templateMatches(method: string, segments: readonly string[]): readonly 
   });
 }
 
+/**
+ * The commands of the first declared pattern the filled path matches. The literal
+ * route wins over the `:id` row that also fits, exactly as the handler does, and
+ * a value its own positional rejects (`/api/prompts/typo`, an id that is not a
+ * decimal) matches nothing at all.
+ */
+function concreteMatches(method: string, segments: readonly string[]): readonly EndpointSpec[] {
+  for (const spec of ADMIN_SURFACE_SPECS) {
+    if (spec.method !== method || !patternAccepts(spec, segments)) {
+      continue;
+    }
+    return ADMIN_SURFACE_SPECS.filter((other) => other.method === method && other.path === spec.path);
+  }
+  return [];
+}
+
+/** Whether the declared pattern matches the filled path, including the positional grammar. */
+function patternAccepts(spec: EndpointSpec, segments: readonly string[]): boolean {
+  const pattern = spec.path.split('/');
+  if (pattern.length !== segments.length) {
+    return false;
+  }
+  const positionals = new Map((spec.positional ?? []).map((arg) => [arg.name, arg]));
+  for (let index = 0; index < pattern.length; index += 1) {
+    const part = pattern[index];
+    const segment = segments[index];
+    if (part === undefined || segment === undefined) {
+      return false;
+    }
+    if (!part.startsWith(':')) {
+      if (part !== segment) {
+        return false;
+      }
+      continue;
+    }
+    // A decimal id stays a string: a snowflake loses digits through `Number`.
+    if (!positionalAccepts(positionals.get(part.slice(1)), segment)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** A filled path only matches a positional whose own grammar the value satisfies. */
+function positionalAccepts(arg: PositionalArg | undefined, segment: string): boolean {
+  if (segment.length === 0) {
+    return false;
+  }
+  if (arg === undefined) {
+    return true;
+  }
+  if (arg.kind === 'decimal') {
+    return DECIMAL_ID_PATTERN.test(segment);
+  }
+  if (arg.kind === 'enum') {
+    return (arg.values ?? []).includes(segment);
+  }
+  return true;
+}
+
 function parseInteger(
   value: string | undefined,
   name: string,
@@ -341,12 +414,16 @@ function parseInteger(
   minimum: number,
   maximum: number,
 ): number {
-  if (value === undefined || value.length === 0) {
-    return fallback;
-  }
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < minimum || parsed > maximum) {
-    throw new CatalogQueryError(`${name} must be an integer between ${minimum} and ${maximum}.`);
-  }
-  return parsed;
+  return parsePageParam(value, {
+    fallback,
+    pattern: DECIMAL_PAGE_PATTERN,
+    min: minimum,
+    max: maximum,
+    error: (reason) =>
+      new CatalogQueryError(
+        reason === 'shape'
+          ? `${name} must be a decimal integer without a sign, exponent or padding.`
+          : `${name} must be between ${minimum} and ${maximum}.`,
+      ),
+  });
 }

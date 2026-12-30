@@ -6,12 +6,11 @@
  */
 import type { ManualPageDefinition } from './types.ts';
 
-export const AUDIT_PAGE: ManualPageDefinition = {
+export const AUDIT_PAGE = {
   id: 'audit',
   groups: [
     {
       id: 'reads',
-      page: 'audit',
       commands: ['overview', 'usage', 'version show', 'key show', 'config view', 'models list'],
       routes: [],
       title: { zh: '概览与只读视图', en: 'Overview and read-only views' },
@@ -23,7 +22,6 @@ export const AUDIT_PAGE: ManualPageDefinition = {
     },
     {
       id: 'prompts-read',
-      page: 'audit',
       commands: ['prompt global view', 'prompt group view'],
       routes: [],
       title: { zh: 'Prompt 只读视图', en: 'Prompt read-only views' },
@@ -32,7 +30,6 @@ export const AUDIT_PAGE: ManualPageDefinition = {
     },
     {
       id: 'invocations',
-      page: 'audit',
       commands: [
         'invocation list',
         'invocation show',
@@ -54,7 +51,6 @@ export const AUDIT_PAGE: ManualPageDefinition = {
     },
     {
       id: 'messages',
-      page: 'audit',
       commands: ['message list', 'message show', 'context list', 'context show', 'context message image'],
       routes: [],
       title: { zh: '消息与 Context', en: 'Messages and Contexts' },
@@ -63,7 +59,6 @@ export const AUDIT_PAGE: ManualPageDefinition = {
     },
     {
       id: 'stickers',
-      page: 'audit',
       commands: ['sticker list'],
       routes: [],
       title: { zh: 'Sticker', en: 'Stickers' },
@@ -72,7 +67,6 @@ export const AUDIT_PAGE: ManualPageDefinition = {
     },
     {
       id: 'costs',
-      page: 'audit',
       commands: ['cost list', 'cost summary'],
       routes: [],
       title: { zh: '费用', en: 'Costs' },
@@ -81,12 +75,11 @@ export const AUDIT_PAGE: ManualPageDefinition = {
     },
     {
       id: 'runtime',
-      page: 'audit',
       commands: ['session cancel', 'wake', 'restart'],
       routes: [],
       title: { zh: '运行控制', en: 'Runtime controls' },
-      description: 'Cancel a running session, wake the bot and request a restart.',
+      description: 'Abort every running and queued invocation, wake the sleeping bot and request a restart.',
       reference: { zh: ['本页的运行控制'], en: ['Runtime controls on this page'] },
     },
   ],
-};
+} as const satisfies ManualPageDefinition;

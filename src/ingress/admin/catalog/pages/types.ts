@@ -7,7 +7,6 @@ import type { CatalogPageId } from './index.ts';
 
 export interface ManualGroupDefinition {
   readonly id: string;
-  readonly page: CatalogPageId;
   /** Admin-surface commands of this group. */
   readonly commands: readonly string[];
   /** Session-only routes of this group, as `METHOD /api/path`. */
@@ -29,4 +28,12 @@ export interface ManualGroupDefinition {
 export interface ManualPageDefinition {
   readonly id: CatalogPageId;
   readonly groups: readonly ManualGroupDefinition[];
+}
+
+/**
+ * A group with the id of the page that owns it. The page is derived when the
+ * table is flattened, so it cannot disagree with the page the group lives in.
+ */
+export interface CatalogGroup extends ManualGroupDefinition {
+  readonly page: CatalogPageId;
 }

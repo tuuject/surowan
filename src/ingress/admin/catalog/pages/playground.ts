@@ -6,12 +6,11 @@
  */
 import type { ManualPageDefinition } from './types.ts';
 
-export const PLAYGROUND_PAGE: ManualPageDefinition = {
+export const PLAYGROUND_PAGE = {
   id: 'playground',
   groups: [
     {
       id: 'playground',
-      page: 'playground',
       commands: [
         'room list',
         'room create',
@@ -37,7 +36,6 @@ export const PLAYGROUND_PAGE: ManualPageDefinition = {
     },
     {
       id: 'image-config',
-      page: 'playground',
       commands: [
         'image status',
         'image config show',
@@ -52,7 +50,6 @@ export const PLAYGROUND_PAGE: ManualPageDefinition = {
     },
     {
       id: 'image-assets',
-      page: 'playground',
       commands: [
         'image prompt list',
         'image prompt show',
@@ -74,7 +71,6 @@ export const PLAYGROUND_PAGE: ManualPageDefinition = {
     },
     {
       id: 'image-generations',
-      page: 'playground',
       commands: [
         'image generation resolve',
         'image generation list',
@@ -89,12 +85,11 @@ export const PLAYGROUND_PAGE: ManualPageDefinition = {
     },
     {
       id: 'mouthpiece',
-      page: 'playground',
       commands: ['mouthpiece draft'],
       routes: [],
       title: { zh: '嘴替草稿', en: 'Mouthpiece drafts' },
       description: 'Billed draft replies that are never published.',
-      reference: { zh: [], en: [] },
+      reference: { zh: ['嘴替草稿'], en: ['Mouthpiece drafts'] },
     },
   ],
-};
+} as const satisfies ManualPageDefinition;

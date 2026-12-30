@@ -6,6 +6,7 @@ import {
   specIsMcpExposed,
 } from '@surowan/admin-surface';
 
+import { bodyKind, httpBodyKind, PROGRAMMATIC_ONLY_COMMANDS } from '../../../src/ingress/admin/catalog/rules.ts';
 import { DOCS_TOOLS } from '../../../src/ingress/admin/mcp/docs/tools.ts';
 import { MINIMAL_CATALOG } from '../../../src/ingress/admin/mcp/minimal.ts';
 import { TOOL_CATALOG } from '../../../src/ingress/admin/mcp/tools.ts';
@@ -15,12 +16,10 @@ import {
   type CatalogGroupId,
   CLI_CATALOG_PAGE,
   catalogAssignment,
-  HTTP_BODY_OVERRIDES,
   HTTP_CATALOG_PATHS,
   HTTP_PAGES,
   type HttpPage,
   MCP_CATALOG_PAGE,
-  PROGRAMMATIC_ONLY_COMMANDS,
   specForCommand,
 } from './pages.ts';
 import { SESSION_ROUTE_BY_KEY, type SessionRoute } from './session-routes.ts';
@@ -61,25 +60,6 @@ function frontmatter(title: string, description: string): string[] {
 /** `flag=queryKey` lists the query key; the flag spelling belongs to the CLI. */
 function queryKeys(spec: EndpointSpec): readonly string[] {
   return (spec.params ?? []).map((entry) => entry.split('=')[1] ?? entry);
-}
-
-function bodyKind(spec: EndpointSpec): RowBody {
-  return spec.body === true ? 'required' : spec.body === 'optional' ? 'optional' : 'none';
-}
-
-/**
- * The body an HTTP caller must send. A `fixedBody` is still a JSON object the
- * handler parses. The two `optional` specs overridden to `required` have
- * handlers that call `readJsonObject` unconditionally, so an empty request is
- * a `400`. The CLI and MCP columns keep `bodyKind`, because there the fixed
- * body is supplied by the client and an omitted body stays legal.
- */
-function httpBodyKind(spec: EndpointSpec, command: string): RowBody {
-  const override = HTTP_BODY_OVERRIDES[command];
-  if (override !== undefined) {
-    return override;
-  }
-  return spec.fixedBody === undefined ? bodyKind(spec) : 'required';
 }
 
 /** A technical token, not prose: both locales print the same value. */

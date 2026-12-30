@@ -16,9 +16,24 @@ import { hasDisplayDeclaration, renderDisplay } from './declarations/index.ts';
 
 export { DISPLAY_HEADER_VALUE, DISPLAY_MEDIA_TYPE } from './blocks.ts';
 
-/** The media type anywhere in `Accept` selects blocks; its absence selects JSON. */
+/**
+ * The media type anywhere in `Accept` selects blocks; its absence selects JSON.
+ *
+ * Each entry is compared as a whole media type, not as a substring, and an entry
+ * whose `q` is zero is an explicit refusal rather than a selection.
+ */
 export function wantsDisplay(request: Request): boolean {
-  return request.headers.get('accept')?.toLowerCase().includes(DISPLAY_MEDIA_TYPE) === true;
+  const accept = request.headers.get('accept');
+  if (accept === null) {
+    return false;
+  }
+  return accept.split(',').some((entry) => {
+    const [type, ...parameters] = entry.split(';').map((part) => part.trim().toLowerCase());
+    if (type !== DISPLAY_MEDIA_TYPE) {
+      return false;
+    }
+    return !parameters.some((parameter) => /^q=0(?:\.0+)?$/u.test(parameter));
+  });
 }
 
 /**

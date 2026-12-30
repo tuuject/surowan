@@ -3,7 +3,7 @@ import { CONFIGURATION_PAGE } from './configuration.ts';
 import { DATA_PAGE } from './data.ts';
 import { PLAYGROUND_PAGE } from './playground.ts';
 import { SESSION_PAGE } from './session.ts';
-import type { ManualGroupDefinition, ManualPageDefinition } from './types.ts';
+import type { CatalogGroup, ManualPageDefinition } from './types.ts';
 
 /**
  * Which manual page documents which Admin API command.
@@ -23,7 +23,7 @@ import type { ManualGroupDefinition, ManualPageDefinition } from './types.ts';
  * this one; this file assembles them and owns the lookups.
  */
 
-export type { ManualGroupDefinition, ManualPageDefinition } from './types.ts';
+export type { CatalogGroup, ManualGroupDefinition, ManualPageDefinition } from './types.ts';
 
 export const CATALOG_PAGE_PATHS = {
   audit: 'developer/http/endpoints-audit.md',
@@ -46,12 +46,11 @@ export const CATALOG_PAGE_HAND_WRITTEN = {
   interface: 'interface.md',
 } as const satisfies Record<CatalogPageId, string>;
 
-const INTERFACE_PAGE: ManualPageDefinition = {
+const INTERFACE_PAGE = {
   id: 'interface',
   groups: [
     {
       id: 'interface',
-      page: 'interface',
       commands: [
         'catalog browse',
         'catalog group',
@@ -63,11 +62,12 @@ const INTERFACE_PAGE: ManualPageDefinition = {
       ],
       routes: [],
       title: { zh: '接口目录与 Help Center', en: 'Interface catalog and Help Center' },
-      description: 'The API catalog and the Help Center a thin client discovers at runtime.',
+      description:
+        'The API catalog and the Help Center a thin client discovers at runtime; display is negotiated with a request header on these routes, not a separate API.',
       reference: { zh: ['接口目录', 'Help Center'], en: ['Catalog', 'Help Center'] },
     },
   ],
-};
+} as const satisfies ManualPageDefinition;
 
 /**
  * Every page, in reading order, with its groups in the order the page prints
@@ -86,11 +86,13 @@ export const CATALOG_PAGES = [
 export type CatalogGroupId = (typeof CATALOG_PAGES)[number]['groups'][number]['id'];
 
 /** Every group, page by page and in the order each page prints it. */
-export const CATALOG_GROUPS: readonly ManualGroupDefinition[] = CATALOG_PAGES.flatMap((page) => [...page.groups]);
+export const CATALOG_GROUPS: readonly CatalogGroup[] = CATALOG_PAGES.flatMap((page) =>
+  page.groups.map((group) => ({ ...group, page: page.id })),
+);
 
-const GROUP_BY_ID = new Map<string, ManualGroupDefinition>(CATALOG_GROUPS.map((group) => [group.id, group]));
+const GROUP_BY_ID = new Map<string, CatalogGroup>(CATALOG_GROUPS.map((group) => [group.id, group]));
 
-export function catalogGroup(group: string): ManualGroupDefinition | undefined {
+export function catalogGroup(group: string): CatalogGroup | undefined {
   return GROUP_BY_ID.get(group);
 }
 

@@ -11,7 +11,7 @@ The exhaustive route list is in the generated [interface endpoint catalog](endpo
 
 ## The contract version
 
-Every `/api/catalog*` answer carries the version twice: in the body as `contract_version`, an integer, and in the `x-surowan-catalog-contract` response header, which is set on a success and on a refusal alike, in the JSON form and in the display form. Read the header: it is the one place a client can learn the version without parsing a field or a sentence, so a client that is too new for its server finds out even when the request it made was invalid. The version changes when a field below changes meaning or a route gains one; a client should refuse a server whose version it does not understand rather than guess, because a newer server may add fields but never repurposes one.
+Every `/api/catalog*` answer carries the version in the `x-surowan-catalog-contract` response header, which is set on a success and on a refusal alike, in the JSON form and in the display form. A successful answer also carries it in the body as `contract_version`, an integer; a refusal carries no `contract_version` in its body, only the header. Read the header: it is the one place a client can learn the version without parsing a field or a sentence, so a client that is too new for its server finds out even when the request it made was invalid. The version changes when a field below changes meaning or a route gains one; a client should refuse a server whose version it does not understand rather than guess, because a newer server may add fields but never repurposes one.
 
 ## Catalog
 
@@ -89,6 +89,7 @@ An unknown `group` answers `404 not_found`. A missing `group` answers `400 inval
 }
 ```
 
+- `programmatic_only` marks the two routes only the programmatic dispatch serves (`GET /api/key` and `POST /api/invocations/:id/replay`). A panel session holds every grant and still cannot call them, so a session sees `allowed: false` on those two rows; a programmatic credential sees the grant's own answer.
 - `positional` names every path parameter with its kind (`decimal`, `enum`, `text`), its `values` for an enum and whether it is optional.
 - `query` names every query key with a one-line description.
 - `body.kind` is `none`, `optional` or `required`. `file_field` is the key a whole-document body is stored under for the prompt editors. `fixed` is the body the route's dedicated command always sends (`{ "token": null }` for `telegram token clear`); an HTTP caller that has no such command supplies it itself.
@@ -99,6 +100,8 @@ An unknown `group` answers `404 not_found`. A missing `group` answers `400 inval
   - `route-table` is the generated page for the route's page: the exhaustive list of the page's routes, sectioned by group. Read it to see what else the page offers.
   A group can have several `reference` entries (a group whose routes span two sections), and a section title is checked against the packed manual at build time, so a pointer never names a heading that is not there.
 - `origin` is `true` for the passkey and password routes, which require `Origin` to equal `admin.public_url` exactly.
+- `null_cleared_by` names the body fields whose `null` deletes data another route clears behind a confirmation, with that route's command, method and path. `PATCH /api/telegram` with `{ "token": null }` is refused unless the caller sends `telegram token clear` instead, so a client must not send the null through a generic body.
+- `revision_detail` says where the `If-Match` value comes from, as the request that produces it: `header`, `value_field`, the ordered `reads` (each with its method, path, query and the `fields` to take from the answer) and a `hint`. The server never reads a revision for a raw caller — a write without it answers `400 revision_required` — so a client performs those reads itself. For `entry` there are no reads: only the caller's last read of that row knows the value.
 - `confirm` is `destructive` or `paid`, `null` otherwise. Like the MCP server, the server does not enforce it: the client shows the confirmation and only then sends the request.
 
 A method that is not one of `GET`, `POST`, `PUT`, `PATCH`, `DELETE` answers `400 invalid_query`, a missing `path` too. A path nothing matches answers `200` with an empty `commands` array. That answer does not distinguish "no such route" from "a route this credential cannot reach" — both are outside the caller's catalog, so the client asks the same follow-up: `/api/catalog/search?query=…`. The display form of an empty answer says exactly that instead of showing an empty document.
@@ -113,7 +116,9 @@ Its three routes mirror the MCP tools `surowan_docs_index`, `surowan_docs_search
 - `GET /api/docs/search?query=replay&locale=zh&limit=8` — ranked hits with a snippet. `locale` is `zh`, `en` or `all` (the default); skill documents are always included. `limit` is 1–20, default 8.
 - `GET /api/docs/read?id=manual/en/developer/http/index.md&section=…&offset=0&limit=32768&full=true` — one document or section, with UTF-8 byte pagination. `next_offset` continues a page, `complete` says there is nothing left.
 
-`offset` and `limit` are byte counts, not characters. An unknown id, category or section answers `404 not_found`; an unusable argument answers `400 invalid_query`. `dry_run=true` echoes the parsed arguments and answers nothing, as the tools do.
+`offset` and `limit` are byte counts, not characters. An unknown id, category or section answers `404 not_found`; an unusable argument, a repeated scalar parameter, or a page parameter that is not a plain decimal (`0x10`, `1e1`) answers `400 invalid_query`.
+
+`dry_run` is the only parameter the tools accept that these routes do not: they are read-only GETs with nothing to preview, so `?dry_run=true` is refused as an unknown parameter rather than echoing the arguments. Everything else is the tool's argument set, its limits and its error messages.
 
 ## Human-readable output
 

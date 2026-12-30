@@ -16,7 +16,7 @@ import {
   CATALOG_PAGE_HAND_WRITTEN,
   CATALOG_PAGE_PATHS,
 } from '../../src/ingress/admin/catalog/pages/index.ts';
-import { loadDocsCatalog } from '../../src/ingress/admin/mcp/docs/index.ts';
+import { type DocsCatalog, loadDocsCatalog } from '../../src/ingress/admin/mcp/docs/index.ts';
 import { docsRead } from '../../src/ingress/admin/mcp/docs/read.ts';
 import { loadSkillCatalog, SKILL_ROOT } from '../../src/ingress/admin/mcp/skills.ts';
 
@@ -122,4 +122,54 @@ test('every declared reference section is readable in the packed manual, in both
     }
   }
   expect(declared).toBeGreaterThan(50);
+});
+
+/**
+ * The path a manual page uses for a route. A `:name` placeholder is written as
+ * itself for a free-text or decimal segment (`/api/invocations/:id`), and every
+ * enum value is spelled out for a closed set (`/api/prompts/global`), because
+ * that is how the pages name the route.
+ */
+function pathVariants(
+  path: string,
+  positionals: readonly { name: string; kind: string; values?: readonly string[] }[],
+): string[] {
+  const parts = path.split('/');
+  let variants = ['/api'];
+  for (const part of parts) {
+    if (!part.startsWith(':')) {
+      variants = variants.map((variant) => `${variant}/${part}`);
+      continue;
+    }
+    const arg = positionals.find((entry) => entry.name === part.slice(1));
+    const spellings = arg?.kind === 'enum' ? (arg.values ?? []) : [part];
+    variants = variants.flatMap((variant) => spellings.map((spelling) => `${variant}/${spelling}`));
+  }
+  return variants;
+}
+
+test('every body route is named on the hand-written page its pointer leads to', async () => {
+  const catalog: DocsCatalog = await loadDocsCatalog({
+    skillCatalog: await loadSkillCatalog(SKILL_ROOT),
+    manualRoot: await packedManual(),
+  });
+  const missing: string[] = [];
+  let checked = 0;
+  for (const spec of catalogSpecs()) {
+    if (spec.body !== true && spec.body !== 'optional' && spec.fixedBody === undefined) {
+      continue;
+    }
+    const reference = catalogDocumentation(spec.command)?.pages.find(
+      (page) => page.kind === 'reference' && page.locale === 'en',
+    );
+    expect(reference, spec.command).toBeDefined();
+    const text = catalog.documents.get(reference!.id)?.text ?? '';
+    const variants = pathVariants(spec.path, spec.positional ?? []);
+    checked += 1;
+    if (!variants.some((variant) => text.includes(`${spec.method} ${variant}`))) {
+      missing.push(`${spec.command} (${spec.method} ${variants.join(' | ')}) -> ${reference!.id}`);
+    }
+  }
+  expect(checked).toBeGreaterThan(50);
+  expect(missing, 'a body route whose fields are not documented on its reference page').toEqual([]);
 });
