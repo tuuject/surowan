@@ -13,7 +13,6 @@ export interface CatalogText {
     readonly response: string;
     readonly summary: string;
     readonly tool: string;
-    readonly command: string;
   };
   readonly none: string;
   readonly accessValues: {
@@ -32,7 +31,6 @@ export interface CatalogText {
   /** One label per group id, in both locales: a missing label is a type error. */
   readonly groups: Record<CatalogGroupId, string>;
   readonly mcp: { readonly title: string; readonly description: string; readonly intro: readonly string[] };
-  readonly cli: { readonly title: string; readonly description: string; readonly intro: readonly string[] };
   readonly sourceSummary: string;
   readonly excludedRoutes: (count: number) => string;
 }

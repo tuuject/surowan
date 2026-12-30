@@ -12,7 +12,6 @@ export const textEn: Omit<CatalogText, 'groups'> = {
     response: 'Response',
     summary: 'Summary',
     tool: 'Tool',
-    command: 'Command',
   },
   none: '—',
   accessValues: {
@@ -87,14 +86,6 @@ export const textEn: Omit<CatalogText, 'groups'> = {
     intro: [
       'This page is generated from the reverse MCP server tool catalog of the same commit. The server derives each business tool name from the same Admin surface, truncating a name longer than 64 characters and adding a numeric suffix to resolve a collision. Read-only documentation tools have no `/api` route and are listed at the end.',
       "Account, credential, API-key and Keychain routes are excluded as a class: neither `/api` nor `/mcp` offers a tool for them. Every business tool accepts `dry_run` and adds only the arguments its own route needs: `body` for a route with a request body, `if_match` for a revisioned route, `confirm` for a destructive or billed one, plus that route's path and query parameters. A tool's schema sets `additionalProperties: false`, so an argument it does not declare is rejected rather than ignored. Protocol, authentication and resources are documented in [MCP server](mcp-server.md).",
-    ],
-  },
-  cli: {
-    title: 'Client CLI command catalog',
-    description: 'The generic commands surowan-utils derives from the same Admin surface.',
-    intro: [
-      'This page is generated from the Admin surface of the same commit and lists the **generic** commands — the `PANEL_SPECS` subset, one command per `/api` route. It is not the whole CLI: the session-only routes have no command, and first-class commands such as `invocation list`, `models list`, `login`, `auth`, `doctor` and `commands` are documented in [Client CLI](client-cli.md).',
-      "Two commands can share one route — `telegram token` and `telegram token clear` both `PUT /api/telegram`, the second with a fixed body — so each gets its own row. The table matches `surowan-utils commands --json`; the plain `commands` output prints only the command, the method and the summary. The **If-Match** column says how a command fills the header: `config` is read from `GET /api/providers`, `prompt` from that prompt's current hash, and `entry` requires an explicit `--if-match`.",
     ],
   },
   sourceSummary: "The summary column repeats the route's own sentence from the surface table.",

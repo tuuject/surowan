@@ -12,7 +12,6 @@ export const textZh: Omit<CatalogText, 'groups'> = {
     response: '响应',
     summary: '说明',
     tool: '工具名',
-    command: '命令',
   },
   none: '—',
   accessValues: {
@@ -76,14 +75,6 @@ export const textZh: Omit<CatalogText, 'groups'> = {
     intro: [
       '本页由当前提交的反向 MCP Server 工具目录自动生成：业务工具名由服务端从同一张 Admin 接口表派生，超过 64 字符会截断，重名会加序号后缀。不对应 `/api` 路由的只读文档工具见文末。',
       '账号、凭据、API key 与 Keychain 整类排除，`/api` 与 `/mcp` 都不提供对应工具。每个业务工具都接受 `dry_run`，此外只加自己那条路由需要的参数：有请求体就有 `body`，要并发版本就有 `if_match`，破坏性或计费操作才有 `confirm`，再加上该路由的路径段与查询参数。工具的 Schema 设了 `additionalProperties: false`，没声明的参数会被拒绝而不是被忽略。协议、鉴权与资源见 [MCP Server](mcp-server.md)。',
-    ],
-  },
-  cli: {
-    title: '客户端 CLI 命令目录',
-    description: 'surowan-utils 从同一张 Admin 接口表派生的通用命令清单。',
-    intro: [
-      '本页由当前提交的 Admin 接口表自动生成，列出的是**通用**命令，即 `PANEL_SPECS` 那部分，一条命令对应一个 `/api` 路由。它不是 CLI 的全部：仅面板 Session 的路由没有命令，`invocation list`、`models list`、`login`、`auth`、`doctor`、`commands` 等专用命令见[客户端 CLI](client-cli.md)。',
-      '两条命令可以共用一个路由——`telegram token` 与 `telegram token clear` 都是 `PUT /api/telegram`，后者带固定请求体——所以各自占一行。本表与 `surowan-utils commands --json` 对齐；纯文本的 `commands` 只打印命令、方法与说明三列。**并发版本**列是命令自动填入 `If-Match` 的方式：`config` 从 `GET /api/providers` 读取，`prompt` 读取该 Prompt 的当前哈希，`entry` 要求显式 `--if-match`。',
     ],
   },
   sourceSummary: '说明列是接口表里的原文（英文），有意不翻译：它是路由自己的一句话描述。',

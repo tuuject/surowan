@@ -7,7 +7,7 @@
  *  - the tool reaches some other route than the one the panel uses;
  *  - the tool description reads as if the request never left the machine.
  */
-import { findPanelSpec, findSurfaceSpec, specAccess, specIsMcpExposed } from '@surowan/admin-surface';
+import { findSurfaceSpec, specAccess, specIsMcpExposed } from '@surowan/admin-surface';
 import { expect, test } from 'vitest';
 import { modelCalls } from '../../src/store/schema/index.ts';
 import { jsonPost, mouthpieceFixture, readJson, request } from './fixtures.ts';
@@ -27,13 +27,12 @@ function mcp(method: string, params: Record<string, unknown>, key: string): Requ
   );
 }
 
-test('the surface row makes the draft a billed, confirmed CLI command and MCP tool', async () => {
+test('the surface row makes the draft a billed, confirmed MCP tool', async () => {
   const found = findSurfaceSpec('POST', ['mouthpiece', 'drafts']);
   expect(found?.spec).toMatchObject({ command: 'mouthpiece draft', body: true, confirm: 'paid' });
   expect(specAccess(found!.spec)).toBe('paid');
   expect(specIsMcpExposed(found!.spec)).toBe(true);
   expect(found!.spec.revision).toBeUndefined();
-  expect(findPanelSpec(['mouthpiece', 'draft'])?.spec).toBe(found!.spec);
   expect(findSurfaceSpec('GET', ['mouthpiece', 'drafts'])).toBeUndefined();
 
   const fixture = await mouthpieceFixture();
