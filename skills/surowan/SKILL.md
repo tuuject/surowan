@@ -69,4 +69,4 @@ surowan-client exec POST /api/<path> --set key=value --set-json other=<json> --j
 
 ### 凭据
 
-`surowan-client login --endpoint <url> --api-key-stdin` 与 `auth pair --endpoint <url> --code pwp_…` 属于操作员的动作，`login` 不代为执行。配对码（`pwp_…`）是一次性的短期凭据，可以代为使用。远端必须 HTTPS，明文 HTTP 只允许 loopback。
+`surowan-client login --endpoint <url> --api-key-stdin` 是操作员自己的动作，不代为执行。配对码（`pwp_…`）是一次性的短期凭据、不是长期密钥；操作员给出之后，代它执行 `surowan-client auth pair --endpoint <url> --code pwp_…` 是可以的。远端必须 HTTPS，明文 HTTP 只允许 loopback。
