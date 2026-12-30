@@ -150,13 +150,20 @@ jobs:
           # `--generate-notes` chooses the previous tag itself, and in this
           # repository that is a server pre-release tag: the notes would compare
           # against an unrelated release. Only a client tag is a starting point
-          # worth using.
-          previous="$(
+          # worth using, and it has to be the one that came before this release
+          # rather than the highest one — a patch released on an older line has a
+          # newer tag above it that says nothing about its notes.
+          tags="$(
             gh api "repos/$GH_REPO/tags" --paginate --jq '.[].name' \
               | grep -E '^surowan-client-v[0-9]+\.[0-9]+\.[0-9]+$' \
-              | grep -vx "$tag" \
-              | sort -V \
-              | tail -1 || true
+              | sort -V
+          )"
+          previous="$(
+            printf '%s\n' "$tags" | awk -v current="$tag" '
+              $0 == current { found = 1; next }
+              !found { last = $0 }
+              END { if (found) print last }
+            '
           )"
           start=()
           if [ -n "$previous" ]; then

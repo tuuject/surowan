@@ -48,6 +48,19 @@ describe.skipIf(!go && !CLIENT_E2E_REQUIRED)('surowan-client help and docs', { t
     expect(command.code, command.stderr).toBe(0);
     expect(command.stdout).toContain('overview');
     expect(command.stdout).toContain('summary');
+    // A hit ends with how to call it, never with the miss note. The route a
+    // command shares with another one still reports a hit.
+    expect(command.stdout).toContain('`surowan-client exec GET /api/overview`');
+    expect(command.stdout).not.toContain('No command matched');
+    const shared = await client.run(home, ['help', 'patch', '/api/telegram']);
+    expect(shared.code, shared.stderr).toBe(0);
+    expect(shared.stdout).toContain('`surowan-client exec PATCH /api/telegram`');
+    expect(shared.stdout).not.toContain('No command matched');
+    // A miss says so instead of claiming a command exists.
+    const miss = await client.run(home, ['help', 'get', '/api/nothing-here']);
+    expect(miss.code, miss.stderr).toBe(0);
+    expect(miss.stdout).toContain('No command matched');
+    expect(miss.stdout).not.toContain('Call it with');
 
     const document = jsonOf(await client.run(home, ['help', '--json']));
     expect(Array.isArray(document.commands)).toBe(true);

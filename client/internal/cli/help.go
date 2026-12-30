@@ -121,26 +121,31 @@ func (a *App) helpCommand(client *api.Client, method string, positionals []strin
 	if err != nil {
 		return err
 	}
+	query := url.Values{"method": {method}, "path": {pathPart}}
 	response, err := a.call(client, &api.Request{
 		Method: "GET",
 		Path:   "/api/catalog/command",
-		Query:  url.Values{"method": {method}, "path": {pathPart}},
+		Query:  query,
 		Accept: accept,
 	})
 	if err != nil {
 		return err
 	}
-	var view catalog.CommandView
-	// The shape only decides which line to add; a body that does not parse is
-	// still shown as the server sent it.
-	_ = json.Unmarshal(response.Body, &view)
+	// Whether the route matched is decided from the catalog's own JSON answer,
+	// not from the display document: blocks carry no command list, so reading the
+	// shape the caller sees would report "no match" for every hit.
+	matched, err := a.catalogMatch(client, query)
+	if err != nil {
+		return err
+	}
 	if err := a.emitDisplayAnswer(response); err != nil {
 		return err
 	}
 	if a.jsonOutput {
 		return nil
 	}
-	if len(view.Commands) == 0 {
+	a.emitLine("")
+	if !matched {
 		a.emitLine("No command matched. Find one with `surowan-client help search <keyword>`.")
 		return nil
 	}
@@ -150,6 +155,24 @@ func (a *App) helpCommand(client *api.Client, method string, positionals []strin
 		pathPart,
 	))
 	return nil
+}
+
+// catalogMatch reports whether the catalog knows this method and path, asked in
+// the JSON form the catalog itself answers.
+func (a *App) catalogMatch(client *api.Client, query url.Values) (bool, error) {
+	response, err := a.call(client, &api.Request{
+		Method: "GET",
+		Path:   "/api/catalog/command",
+		Query:  query,
+	})
+	if err != nil {
+		return false, err
+	}
+	var view catalog.CommandView
+	if err := json.Unmarshal(response.Body, &view); err != nil {
+		return false, clierr.Failed("invalid_response", "the catalog answer was not a command view")
+	}
+	return len(view.Commands) > 0, nil
 }
 
 // helpOverview lists this binary's commands, then the server's API groups when a
