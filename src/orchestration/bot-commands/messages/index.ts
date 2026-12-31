@@ -21,6 +21,8 @@ import { zhTW } from './zhTW.ts';
 export interface BotCommandMessages {
   /** Appended to an administrator-only command description. */
   readonly adminSuffix: string;
+  /** The same marker where one list serves every Chat and some of them may open the command to members. */
+  readonly adminByDefaultSuffix: string;
   /** Host-specific nouns the command descriptions and replies embed. */
   readonly hostTerms: {
     readonly accountId: Readonly<Record<HostCommandAccountId, string>>;
@@ -117,6 +119,8 @@ export interface BotCommandMessages {
   readonly participationAskOnly: string;
   readonly participationMentionOnly: string;
   readonly paused: string;
+  /** `paused` for a member who could run `/pause` but cannot run the `/resume` that undoes it. */
+  readonly pausedByMember: string;
   readonly resumed: string;
   readonly cutTopicDone: (cutPoint: string) => string;
   readonly rebuildNotStored: string;

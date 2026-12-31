@@ -32,6 +32,15 @@ function parse(
 }
 
 describe('parseChatOptions', () => {
+  test('opening /pause to members is one change of the settings part, and undoing it is none', () => {
+    const src = source();
+    const basic = freshBasicDraft(src.chat);
+    const opened = parse(src, { basic: { ...basic, pauseByMembers: true } });
+    expect(opened.changeCount).toBe(1);
+    expect(opened.changes.settings).toMatchObject({ pause_by_members: true, topic_ids: ['12'] });
+    expect(parse(src, { basic }).changeCount).toBe(0);
+  });
+
   test('no edits send nothing and never invalidate the page', () => {
     const parsed = parse(source(), {});
     expect(parsed.changeCount).toBe(0);
@@ -59,7 +68,9 @@ describe('parseChatOptions', () => {
   test('a late MCP list leaves the section unavailable but the rest saves', () => {
     const src = source(chat(), undefined);
     expect(freshMcpDraft(src)).toBeNull();
-    const parsed = parse(src, { basic: { topicIds: '', language: '', model: 'inherit', thinking: 'high' } });
+    const parsed = parse(src, {
+      basic: { topicIds: '', language: '', pauseByMembers: false, model: 'inherit', thinking: 'high' },
+    });
     expect(parsed.changes.settings).toMatchObject({ thinking_level: 'high' });
     expect(parsed.sections.mcp).toEqual({ changed: false, invalid: false });
   });

@@ -6,6 +6,7 @@
  */
 
 import { type ChatLanguage, DEFAULT_CHAT_LANGUAGE } from '../../platform/chat-language.ts';
+import type { ChatConfigEntry } from '../../platform/config/index.ts';
 import { type HostCommandWording, hostExecutionProfile } from '../../platform/host-profile.ts';
 import type { HostKind } from '../../platform/im-host/identity.ts';
 import { commandMessages } from './messages/index.ts';
@@ -36,6 +37,9 @@ export type ControlCommandName = Exclude<BotCommandName, 'ask'>;
  */
 export type BotCommandTier = 'anyone' | 'member' | 'admin';
 
+/** The settings of one Chat that decide who may run a command there; an empty object is a Chat that sets none. */
+export type ChatCommandSettings = Pick<ChatConfigEntry, 'pause_by_members'>;
+
 /**
  * Who sees a command's answer on a host that can scope it: `public` is shown
  * to the whole channel (the command changed something the channel shares) and
@@ -54,7 +58,10 @@ export interface BotCommandCatalogEntry {
   readonly description: string | ((language: ChatLanguage, wording: HostCommandWording) => string);
   /** The hosts that offer this command; `/help` and every command list are filtered by it. */
   readonly hosts: readonly HostKind[];
+  /** Who may run it in a Chat that changes nothing; read the tier of one Chat through `commandTier`. */
   readonly tier: BotCommandTier;
+  /** The Chat setting that, when on, lowers an `admin` command to `member` in that Chat. */
+  readonly openedBy?: keyof ChatCommandSettings;
   /** See {@link BotCommandVisibility}. */
   readonly visibility: BotCommandVisibility;
   /**
@@ -95,10 +102,12 @@ export const BOT_COMMAND_CATALOG: readonly BotCommandCatalogEntry[] = [
     description: (language) => commandMessages(language).describe.pause,
     hosts: ['telegram', 'discord'],
     tier: 'admin',
+    openedBy: 'pause_by_members',
     visibility: 'public',
     ignoredPassthrough: false,
   },
   {
+    // Never opened to members: whoever silenced the bot, only an administrator lets it speak again.
     name: 'resume',
     description: (language) => commandMessages(language).describe.resume,
     hosts: ['telegram', 'discord'],
@@ -230,14 +239,31 @@ export function commandDescription(
     : entry.description(language, hostExecutionProfile(host).commandWording);
 }
 
-/** The text a host's command list shows: the description, marked when only administrators may run it. */
+/** Who may run the command in one Chat: the catalog's tier, unless the Chat opened the command to its members. */
+export function commandTier(entry: BotCommandCatalogEntry, chat: ChatCommandSettings): BotCommandTier {
+  return entry.openedBy !== undefined && chat[entry.openedBy] === true ? 'member' : entry.tier;
+}
+
+/**
+ * The text a host's command list shows: the description, marked when only
+ * administrators may run it. `chat` is the settings of the Chat the list is
+ * shown in, or `'every'` for one list all Chats of the host share, which cannot
+ * say more about an openable command than what its default is.
+ */
 export function commandListing(
   entry: BotCommandCatalogEntry,
   host: HostKind,
   language: ChatLanguage = DEFAULT_CHAT_LANGUAGE,
+  chat: ChatCommandSettings | 'every' = {},
 ): string {
   const description = commandDescription(entry, host, language);
-  return entry.tier === 'admin' ? `${description}${commandMessages(language).adminSuffix}` : description;
+  if (commandTier(entry, chat === 'every' ? {} : chat) !== 'admin') {
+    return description;
+  }
+  const messages = commandMessages(language);
+  return `${description}${
+    chat === 'every' && entry.openedBy !== undefined ? messages.adminByDefaultSuffix : messages.adminSuffix
+  }`;
 }
 
 const CONTROL_NAMES: ReadonlySet<string> = new Set(

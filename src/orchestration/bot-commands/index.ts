@@ -12,7 +12,7 @@ import { chats } from '../../store/schema/index.ts';
 import type { BusinessStore } from '../../store/store.ts';
 import type { ConversationRuntime } from '../conversation-runtime.ts';
 import type { BucketScheduler } from '../scheduler/index.ts';
-import { botCommandEntry, type ControlCommandName, hostOffers } from './catalog.ts';
+import { botCommandEntry, type ControlCommandName, commandTier, hostOffers } from './catalog.ts';
 import {
   allowlistChat,
   type BotCommandConfigDeps,
@@ -126,7 +126,7 @@ export class BotCommandService {
     const language = resolveChatLanguage(this.#chatConfig(chat)?.language);
     // The catalog is the gate: a command's host, its tier and its advertised
     // place in `/help` cannot drift apart.
-    const refused = this.refusal(command.name, chat.hostKind, sender, language);
+    const refused = this.refusal(command.name, chat, sender, language);
     if (refused !== null) {
       return { kind: 'refused', text: refused };
     }
@@ -159,7 +159,7 @@ export class BotCommandService {
   ): Promise<string> {
     switch (command.name) {
       case 'pause':
-        return this.#pause(chat, now, language);
+        return this.#pause(chat, sender, now, language);
       case 'resume':
         return this.#resume(chat, language);
       case 'status':
@@ -188,7 +188,7 @@ export class BotCommandService {
   }
 
   /**
-   * The reply that refuses `name` for this sender on this host, or `null` when
+   * The reply that refuses `name` for this sender in this Chat, or `null` when
    * the catalog lets it run. `run` applies it first; an edge that must answer
    * before it runs anything (a host whose reply visibility is fixed when the
    * answer starts) asks the same question through here instead of keeping a
@@ -196,19 +196,24 @@ export class BotCommandService {
    */
   refusal(
     name: ControlCommandName,
-    hostKind: HostKind,
+    chat: ChatConfigRef,
     sender: CommandSender | null,
     language: ChatLanguage = DEFAULT_CHAT_LANGUAGE,
   ): string | null {
     const messages = commandMessages(language);
     const entry = botCommandEntry(name);
-    if (!hostOffers(entry, hostKind)) {
+    if (!hostOffers(entry, chat.hostKind)) {
       return messages.unavailable;
     }
-    if (entry.tier === 'admin' && !this.#isAdmin(sender, hostKind)) {
+    if (entry.tier !== 'admin' || this.#isAdmin(sender, chat.hostKind)) {
+      return null;
+    }
+    if (commandTier(entry, this.#chatConfig(chat) ?? {}) === 'admin') {
       return messages.denied;
     }
-    return null;
+    // The Chat opened the command to its members, and an anonymous identity is
+    // not one of them: nobody could tell who ran it.
+    return sender === null ? messages.ignoreUnknownSender : null;
   }
 
   #isAdmin(sender: CommandSender | null, hostKind: HostKind): boolean {
@@ -225,6 +230,7 @@ export class BotCommandService {
     return renderHelp({
       hostKind: chat.hostKind,
       language,
+      chat: this.#chatConfig(chat) ?? {},
       isAdmin: this.#isAdmin(sender, chat.hostKind),
       isIgnored: this.#isIgnored(chat, sender),
       identified: sender !== null,
@@ -240,8 +246,8 @@ export class BotCommandService {
     return ignored.some((id) => BigInt(id) === sender.id);
   }
 
-  #pause(chat: ChatConfigRef, now: Date, language: ChatLanguage): string {
-    return pauseChat(this.#sessionDeps(), chat, now, language);
+  #pause(chat: ChatConfigRef, sender: CommandSender | null, now: Date, language: ChatLanguage): string {
+    return pauseChat(this.#sessionDeps(), chat, now, language, this.#isAdmin(sender, chat.hostKind));
   }
 
   #resume(chat: ChatConfigRef, language: ChatLanguage): string {

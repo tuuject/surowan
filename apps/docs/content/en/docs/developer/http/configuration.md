@@ -98,7 +98,7 @@ Refusals worth handling: `409 prompt_conflict` (someone else saved first), `400 
 
 | Route | Body |
 | --- | --- |
-| `POST /api/chats` | `{id, topic_ids, provider, model, thinking_level}` |
+| `POST /api/chats` | `{id, topic_ids, provider, model, thinking_level, language?, pause_by_members?}` |
 | `PUT /api/chats/:id` | same fields plus `abort_running?` |
 | `PATCH /api/chats/:id` | `{settings?, participation?, proactive_reply?, decision_gate?, group_memory?, mcp?, abort_running?}` — every key optional, at least one |
 | `DELETE /api/chats/:id` | — |
@@ -111,6 +111,7 @@ Refusals worth handling: `409 prompt_conflict` (someone else saved first), `400 
 Details that the field names do not show:
 
 - `id` is a string and must be a nonzero safe integer; `topic_ids` is an array of positive ids or `null` (all topics).
+- `language` and `pause_by_members` keep their stored value when omitted. `language: null` and `pause_by_members: false` remove the key from the file, back to the default; `pause_by_members: true` is refused for a private Chat.
 - `provider` / `model` are either both set or both `null` (inherit); a Chat model override must also set `thinking_level`, because an inherited level would tie the global default to this Chat's model.
 - `DELETE` is two operations in one: remove the Chat from the allowlist, then delete its stored data. When a migration alias still authorises the Chat the answer is `409 chat_still_authorized` and the data is kept; while the Chat's work is still stopping it is `409 chat_delete_pending` and the data is kept. Reload and repeat the delete to finish.
 - `participation.active_windows` is a whole replacement: `null` removes the override (inherit the global schedule), `[]` makes the Chat trigger-only. A window is `{start, end, days?}` with `HH:MM` (`end` also accepts `24:00`) and `days` as ISO weekdays 1–7. An empty window is refused, and a private Chat cannot configure participation at all.

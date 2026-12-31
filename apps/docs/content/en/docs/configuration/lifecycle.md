@@ -87,6 +87,7 @@ The table lists representative changes. `hot` means the next explicit apply is e
 | `telegram.chats[].timezone`, `discord.chats[].timezone` | restart | Participation windows are resolved in the Chat's timezone, so the timezone itself needs a restart. |
 | `provider` / `model` / `thinking_level` of `telegram.chats[]` and `discord.chats[]` | hot | Per-Chat model override; the next invocation uses it. |
 | `language` of `telegram.chats[]` and `discord.chats[]` | hot | The next command reply and `/help` use it; the Telegram per-chat menu is resynchronized; the next invocation uses the system prompt in the new language and keeps the Conversation Context. |
+| `pause_by_members` of `telegram.chats[]` and `discord.chats[]` | hot | The next `/pause` and `/help` use it; the Telegram per-chat menu is resynchronized; a Chat that is already paused stays paused. |
 | `instructions_file` of `telegram.chats[]` and `discord.chats[]` (path or content) | hot | That Conversation uses the new prompt from its next run and keeps its Context. |
 | `ignored_user_ids` of `telegram.chats[]` and `discord.chats[]` | hot | The next live or catch-up update uses the new list; existing messages and Context are not rewritten. |
 | `telegram.chats[].participation` / `proactive_reply` / `decision_gate`, and `discord.chats[].participation` (including `at_only`) | hot | Each judgement, sample and decision re-reads the published configuration. |

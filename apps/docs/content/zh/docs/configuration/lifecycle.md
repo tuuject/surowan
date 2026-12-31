@@ -87,6 +87,7 @@ description: 缺省与 null、全局到 Chat 的继承、文件与运行快照�
 | `telegram.chats[].timezone`、`discord.chats[].timezone` | restart | 时段按 Chat 时区解析，时区本身要重启才换。 |
 | `telegram.chats[]` 与 `discord.chats[]` 的 `provider` / `model` / `thinking_level` | hot | 按群模型覆盖；下一次 Invocation 用新值。 |
 | `telegram.chats[]` 与 `discord.chats[]` 的 `language` | hot | 下一条命令回复与 `/help` 使用新语言；Telegram 的 chat 级菜单会重新同步；下次 Invocation 换用新语言的系统提示，保留连续 Context。 |
+| `telegram.chats[]` 与 `discord.chats[]` 的 `pause_by_members` | hot | 下一条 `/pause` 与 `/help` 使用新值；Telegram 的 chat 级菜单会重新同步；已有的暂停状态不变。 |
 | `telegram.chats[]` 与 `discord.chats[]` 的 `instructions_file`（路径或文件内容） | hot | 该 Conversation 下次运行换用新 Prompt，保留连续 Context。 |
 | `telegram.chats[]` 与 `discord.chats[]` 的 `ignored_user_ids` | hot | 下一条实时或追赶的 Update 使用新名单，不追溯删除已有消息与 Context。 |
 | `telegram.chats[].participation` / `proactive_reply` / `decision_gate`，`discord.chats[].participation`（含 `at_only`） | hot | 每次判定/抽样/决策都从已发布配置重新解析。 |

@@ -36,7 +36,7 @@ import { McpSection } from '@/components/chats/chat-options-mcp-section';
 import { parseChatOptions } from '@/components/chats/chat-options-parse.ts';
 import { ParticipationSection } from '@/components/chats/chat-options-participation-section';
 import { ProactiveSection } from '@/components/chats/chat-options-proactive-section';
-import { chatOptionsSections, chatOptionsTitleKey } from '@/components/chats/facts';
+import { chatOptionsSections, chatOptionsTitleKey, isGroupChat } from '@/components/chats/facts';
 import { ModelSwitchConfirmDialog } from '@/components/models/model-switch-confirm-dialog';
 import { ButtonLink } from '@/components/router-links';
 import { SectionedPage, SectionMarks } from '@/components/sectioned-page';
@@ -430,6 +430,7 @@ function ChatOptionsForm({
               <BasicSection
                 host={host}
                 id={source.chat.id}
+                group={isGroupChat(source.chat)}
                 view={source.view}
                 draft={draft.basic}
                 topicError={topicInvalid ? errorOf('basic') : undefined}

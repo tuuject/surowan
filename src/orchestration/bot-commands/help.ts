@@ -3,8 +3,10 @@ import type { HostKind } from '../../platform/im-host/identity.ts';
 import {
   type BotCommandCatalogEntry,
   type BotCommandTier,
+  type ChatCommandSettings,
   commandDescription,
   commandsFor,
+  commandTier,
   hostOffers,
 } from './catalog.ts';
 import { commandMessages } from './messages/index.ts';
@@ -16,6 +18,8 @@ export interface HelpAccess {
   readonly hostKind: HostKind;
   /** The Chat's command language; absent keeps the default Simplified Chinese. */
   readonly language?: ChatLanguage;
+  /** The Chat's own settings, which can open a command to its members; absent means it sets none. */
+  readonly chat?: ChatCommandSettings;
   /** Whether the sender is in the host's live `admins` list. */
   readonly isAdmin: boolean;
   /** Whether the sender's ID is in this chat's live `ignored_user_ids`. */
@@ -33,8 +37,9 @@ export function renderHelp(access: HelpAccess): string {
   const language = access.language ?? DEFAULT_CHAT_LANGUAGE;
   const messages = commandMessages(language);
   const available = visibleCommands(commandsFor(access.hostKind), access);
-  const memberCommands = available.filter((entry) => entry.tier !== 'admin');
-  const adminCommands = available.filter((entry) => entry.tier === 'admin');
+  const isAdminCommand = (entry: BotCommandCatalogEntry): boolean => commandTier(entry, access.chat ?? {}) === 'admin';
+  const memberCommands = available.filter((entry) => !isAdminCommand(entry));
+  const adminCommands = available.filter(isAdminCommand);
   const lines = memberCommands.map((entry) => commandLine(entry, access.hostKind, language));
   if (adminCommands.length > 0) {
     lines.push(
@@ -60,7 +65,7 @@ export function visibleCommands(
   return catalog.filter(
     (entry) =>
       hostOffers(entry, access.hostKind) &&
-      tierAllows(entry.tier, access.isAdmin, access.identified) &&
+      tierAllows(commandTier(entry, access.chat ?? {}), access.isAdmin, access.identified) &&
       (!access.isIgnored || entry.ignoredPassthrough),
   );
 }

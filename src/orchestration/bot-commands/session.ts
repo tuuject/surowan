@@ -17,11 +17,13 @@ export interface BotCommandSessionDeps {
   internalChatId(chat: ChatConfigRef): bigint | null;
 }
 
+/** `canResume` is whether whoever paused the Chat may also run the `/resume` the reply points to. */
 export function pauseChat(
   deps: BotCommandSessionDeps,
   chat: ChatConfigRef,
   now: Date,
-  language: ChatLanguage = DEFAULT_CHAT_LANGUAGE,
+  language: ChatLanguage,
+  canResume: boolean,
 ): string {
   const chatId = deps.internalChatId(chat);
   if (chatId === null) {
@@ -57,7 +59,8 @@ export function pauseChat(
     );
   });
   deps.scheduler.pauseChat(chatId);
-  return commandMessages(language).paused;
+  const messages = commandMessages(language);
+  return canResume ? messages.paused : messages.pausedByMember;
 }
 
 export function resumeChat(

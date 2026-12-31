@@ -2,6 +2,7 @@ import type { BotCommandMessages } from './index.ts';
 
 export const es: BotCommandMessages = {
   adminSuffix: ' (solo administradores)',
+  adminByDefaultSuffix: ' (por defecto, solo administradores)',
   hostTerms: {
     accountId: {
       'telegram-numeric-id': 'ID numérico de Telegram',
@@ -125,6 +126,8 @@ export const es: BotCommandMessages = {
   participationAskOnly: 'Modo de participación: solo /ask activa al bot',
   participationMentionOnly: 'Modo de participación: solo las menciones al bot lo activan',
   paused: 'Interacción pausada en este chat. Envía /resume para reanudarla.',
+  pausedByMember:
+    'Interacción pausada en este chat. Un administrador de este bot puede enviar /resume para reanudarla.',
   resumed: 'Interacción reanudada en este chat.',
   cutTopicDone: (cutPoint) => `Historial cortado hasta ${cutPoint} inclusive, y Context continuo de este tema borrado.`,
   rebuildNotStored: 'Este Chat aún no está guardado; no hay Context continuo que reconstruir.',

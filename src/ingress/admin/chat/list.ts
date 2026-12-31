@@ -44,6 +44,7 @@ function chatSettings(
     : {
         topic_ids: chat.topic_ids?.map(String) ?? null,
         language: chat.language ?? null,
+        pause_by_members: chat.pause_by_members === true,
         provider: chat.provider ?? null,
         model: chat.model ?? null,
         thinking_level: chat.thinking_level ?? null,
@@ -68,6 +69,7 @@ function discordChatSettings(config: { agent?: AgentSettings | null }, chat: Dis
     ? null
     : {
         language: chat.language ?? null,
+        pause_by_members: chat.pause_by_members === true,
         provider: chat.provider ?? null,
         model: chat.model ?? null,
         thinking_level: chat.thinking_level ?? null,

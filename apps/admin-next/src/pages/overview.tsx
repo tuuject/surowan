@@ -415,7 +415,7 @@ export default function OverviewPage(): ReactElement {
                 )}
               </dd>
               <DiscordOverviewRow />
-              <dt className={css({ color: 'text-muted', whiteSpace: 'nowrap' })}>{t('pages.overview.adminPauses')}</dt>
+              <dt className={css({ color: 'text-muted', whiteSpace: 'nowrap' })}>{t('pages.overview.pausedChats')}</dt>
               <dd className={css({ margin: '0', minWidth: '0' })}>
                 {data.runtime_status.paused_chats.length === 0 ? (
                   <span className={css({ color: 'text-muted' })}>{t('pages.overview.none')}</span>

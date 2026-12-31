@@ -83,8 +83,10 @@ describe('the command list', () => {
         expect(command.options?.[0]).toMatchObject({ type: 3, name: 'value', required: false });
       }
     }
-    // Administrator commands are marked in the list the way Telegram's menu marks them.
-    expect(commands.find((command) => command.name === 'pause')?.description).toContain('（仅管理员）');
+    // Administrator commands are marked in the list the way Telegram's menu marks them. A server has one list for
+    // all its channels, so the command a channel can open to members only claims what its default is.
+    expect(commands.find((command) => command.name === 'resume')?.description).toContain('（仅管理员）');
+    expect(commands.find((command) => command.name === 'pause')?.description).toContain('（默认仅管理员）');
     expect(commands.find((command) => command.name === 'whoami')?.description).toBe('查看你的 Discord 用户 ID');
   });
 

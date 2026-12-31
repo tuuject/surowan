@@ -125,7 +125,7 @@ test('a same-Bot replacement serializes behind the retired request and applies t
   expect(loadTelegramCommandScopes(fixture.store, 42).get(EN_CHAT)).toEqual({
     status: 'set',
     language: 'en-US',
-    fingerprint: commandMenuFingerprint('en-US'),
+    fingerprint: commandMenuFingerprint(botCommandsFor('en-US')),
   });
 });
 

@@ -34,6 +34,29 @@ describe('who may run what', () => {
     expect(chain.store.orm.select().from(chats).all()).toEqual([]);
   });
 
+  test('a member pauses a channel that opened /pause in public, and is still refused /resume', async () => {
+    const chain = await openChain({
+      config: (config) => {
+        for (const channel of config.discord.chats) {
+          channel.pause_by_members = true;
+        }
+      },
+    });
+    await chain.interact(slashCommand({ name: 'pause', user: BOB }));
+    // Deferred without the ephemeral flag: the pause concerns the whole channel.
+    expect(callbacks(chain)[0]?.callback).toEqual({ type: 5 });
+    expect(lastEdit(chain)).toBe('已暂停本群互动，本 Bot 的管理员发送 /resume 可恢复。');
+    expect(chain.store.orm.select().from(chatPause).all()).toHaveLength(1);
+
+    await chain.interact(slashCommand({ name: 'resume', user: BOB }));
+    expect(callbacks(chain)[1]?.callback).toMatchObject({ type: 4, data: { content: DENIED, flags: EPHEMERAL } });
+    expect(chain.store.orm.select().from(chatPause).all()).toHaveLength(1);
+
+    await chain.interact(slashCommand({ name: 'help', user: BOB }));
+    expect(listed(lastEdit(chain))).toContain('pause');
+    expect(listed(lastEdit(chain))).not.toContain('resume');
+  });
+
   test('the administrator list is read as exact string ids', async () => {
     const chain = await openChain({
       config: (config) => {

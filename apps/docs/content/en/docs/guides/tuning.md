@@ -64,7 +64,7 @@ Work through this in order; stop as soon as one step explains it:
 
 1. **Is the chat in scope?** A chat missing from `telegram.chats` is never processed, keyword or not.
 2. **May it open a batch?** Outside active hours only `/ask`, a direct mention, a reply to one of the bot's own messages or a trigger keyword opens one; with `/ask`-only enabled, only `/ask`.
-3. **Is the chat paused?** Administrator `/pause` keeps storing messages but starts no runs.
+3. **Is the chat paused?** `/pause` keeps storing messages but starts no runs.
 4. **Is the bot sleeping?** Overview shows the sleep state and the wake time.
 5. **Did the entry gate drop it?** Under `enforce`, a rejected batch ends as `skipped_budget` with error code `decision_gate_dropped`.
 6. **Did any invocation exist at all?** The tool session list answers this far more reliably than "nobody saw a reply in the group".

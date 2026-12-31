@@ -7,7 +7,7 @@ description: How slash commands are registered and recognised on Discord, who ma
 
 On Discord the bot's control commands are **slash commands**. As on Telegram, their replies are **deterministic**: they bypass the `send` tool, never reach the model and are not stored as chat messages; a failure only writes a log line. The Telegram counterparts are in [Telegram commands](telegram-commands.md); setting Discord up is in [Discord configuration](../configuration/discord.md).
 
-The reply strings quoted on this page are the default Simplified Chinese copy. Replies, `/help`, refusals and failure notices follow the channel's `language` setting (see [Bot command language](../guides/chats.md#bot-command-language)); the slash-command descriptions themselves are registered globally, so they stay in the default Simplified Chinese because Discord has no per-channel command list.
+The reply strings quoted on this page are the default Simplified Chinese copy. Replies, `/help`, refusals and failure notices follow the channel's `language` setting (see [Bot command language](../guides/chats.md#bot-command-language)); the slash-command descriptions themselves are registered globally, so they stay in the default Simplified Chinese because Discord has no per-channel command list, and `/pause` is always marked `默认仅管理员` (admin only by default).
 
 ## Registration and recognition
 
@@ -28,6 +28,8 @@ The application's **Interactions Endpoint URL** must stay empty; otherwise Disco
 | Anyone | Any sender that can reach the bot | `/help`, `/status` |
 
 Admin status is decided only by whether the user ID is in `discord.admins`; a server role, the "Administrator" permission or owning the server counts for nothing. A non-admin who runs an admin command only gets `该命令仅对本 Bot 的管理员可用。`
+
+`/pause` is the one exception: in a channel whose `pause_by_members` is `true` it moves to the member tier, while `/resume` stays where it is. See [Letting members pause the bot](../guides/chats.md#letting-members-pause-the-bot).
 
 ## Who sees the reply
 
@@ -54,7 +56,7 @@ Lists only the commands the sender can actually use in this channel, in menu ord
 /unignoreme — 恢复 Bot 接收你在本 Chat 的消息
 ```
 
-An admin gets an extra block: a blank line, the `管理员命令：` heading, then the eight admin commands. A member listed in the channel's `ignored_user_ids` still gets `/help`, but it lists only `/help`, `/ignoreme` and `/unignoreme`, ending with `Bot 正在忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
+An admin gets an extra block: a blank line, the `管理员命令：` heading, then the eight admin commands. Where the channel opened `/pause`, it is listed in the first block for every member, and the admin block has seven. A member listed in the channel's `ignored_user_ids` still gets `/help`, but it lists only `/help`, `/ignoreme` and `/unignoreme`, ending with `Bot 正在忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
 
 ## Command details
 
@@ -102,7 +104,7 @@ Both pairs edit the same list: a member an admin ignored can run `/unignoreme`, 
 
 ### /pause and /resume
 
-As on Telegram: `/pause` pauses this channel — it expires the batches still collecting, queued or not yet injected, cancels task receipts not yet delivered, and stops queued and running Invocations — and replies `已暂停本群互动，发送 /resume 可恢复。` `/resume` removes the pause record and replies `已恢复本群互动。` Messages received while paused are still stored.
+As on Telegram: `/pause` pauses this channel — it expires the batches still collecting, queued or not yet injected, cancels task receipts not yet delivered, and stops queued and running Invocations — and replies `已暂停本群互动，发送 /resume 可恢复。` Members can run it too when the channel's `pause_by_members` is `true`; the reply to a non-admin is `已暂停本群互动，本 Bot 的管理员发送 /resume 可恢复。` `/resume` is always admin only: it removes the pause record and replies `已恢复本群互动。` Messages received while paused are still stored.
 
 ### /cut_topic
 

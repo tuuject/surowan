@@ -79,6 +79,52 @@ test('connecting registers the default menu and scopes every non-default Chat', 
   });
 });
 
+test('a Chat that opens /pause to members gets a menu without the admin marker, and gives it back', async () => {
+  const GROUP = -1001234567890;
+  const fixture = await openConnectionFixture({
+    transform: (config) => {
+      config.telegram.chats = [{ id: GROUP, pause_by_members: true }];
+    },
+  });
+  await fixture.manager.start(fixture.hooks);
+  await fixture.manager.syncCommands();
+  const bot = fixture.bots[0];
+  if (bot === undefined) {
+    throw new Error('Expected a connected bot');
+  }
+  const scope = { type: 'chat', chat_id: GROUP } as const;
+  const pauseIn = (call: FakeCommandCall | undefined) =>
+    call?.commands?.find((entry) => entry.command === 'pause')?.description;
+  expect(pauseIn(bot.commandCalls.find((call) => call.kind === 'set' && call.scope === undefined))).toBe(
+    '暂停本群互动（仅管理员）',
+  );
+  const own = bot.commandCalls.filter((call) => call.kind === 'set' && call.scope !== undefined);
+  expect(own).toEqual([{ kind: 'set', commands: botCommandsFor('zh-CN', { pause_by_members: true }), scope }]);
+  expect(pauseIn(own[0])).toBe('暂停本群互动');
+
+  // The same language with another menu is a change of its own.
+  bot.commandCalls.length = 0;
+  editConfig(fixture, (config) => {
+    findChat(config, GROUP)!.language = 'en-US';
+  });
+  await fixture.manager.syncCommands();
+  editConfig(fixture, (config) => {
+    delete findChat(config, GROUP)!.pause_by_members;
+  });
+  await fixture.manager.syncCommands();
+  expect(bot.commandCalls.map(pauseIn)).toEqual([
+    'Pause interaction in this chat',
+    'Pause interaction in this chat (admin only)',
+  ]);
+
+  bot.commandCalls.length = 0;
+  editConfig(fixture, (config) => {
+    delete findChat(config, GROUP)!.language;
+  });
+  await fixture.manager.syncCommands();
+  expect(bot.commandCalls).toEqual([{ kind: 'delete', commands: null, scope }]);
+});
+
 test('hot configuration updates resynchronize changed, defaulted and removed Chat scopes', async () => {
   const fixture = await openConnectionFixture({
     transform: (config) => {
@@ -224,7 +270,7 @@ test('managed scope ids persist and a removed chat is deleted even without the o
   expect(loadTelegramCommandScopes(fixture.store, 42).get(EN_CHAT)).toEqual({
     status: 'set',
     language: 'en-US',
-    fingerprint: commandMenuFingerprint('en-US'),
+    fingerprint: commandMenuFingerprint(botCommandsFor('en-US')),
   });
 
   editConfig(fixture, (config) => {

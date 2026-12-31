@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import type { ChatEntry, ChatSettingsView, ChatsView, ParticipationWindow } from '../../lib/api/chats.ts';
 import type { DecisionGateValues, DecisionGateView } from '../../lib/api/decision-gate.ts';
-import { CHAT_LANGUAGE_LABELS } from '../../lib/chat-language.ts';
 import { thinkingLevelLabel } from '../../lib/format.ts';
 import { summarizeWindows } from '../../lib/participation.ts';
 import { mergeKeywords } from '../../lib/trigger-keywords.ts';
 import { effectiveActiveHours } from './active-hours.ts';
 import type { ChatOptionsSectionId } from './chat-options-draft.ts';
+import { languageFact, pauseAccessFact } from './command-facts.ts';
 
 /**
  * What one allowlisted Chat actually runs with, worked out once for the table,
@@ -36,7 +36,8 @@ export type FactKey =
   | 'gateQuestion'
   | 'groupMemory'
   | 'mcp'
-  | 'language';
+  | 'language'
+  | 'pauseAccess';
 
 export interface ChatFact {
   readonly key: FactKey;
@@ -426,25 +427,14 @@ export function useChatFacts(view: ChatsView, gate: DecisionGateView | undefined
    * Everything one side of a Chat configures beyond its topics and model, in
    * reading order; each side reads the global entry gate of the same side.
    */
-  const languageFact = (settings: ChatSettingsView): ChatFact => {
-    const text =
-      settings.language === null ? t('pages.chats.chatLanguageDefault') : CHAT_LANGUAGE_LABELS[settings.language];
-    return {
-      key: 'language',
-      label: t('pages.chats.chatLanguageLabel'),
-      lines: [text],
-      source: settings.language === null ? 'default' : 'chat',
-      compact: null,
-    };
-  };
-
   const policy = (row: ChatEntry, side: SettingsSide): readonly ChatFact[] => {
     const settings = row[side];
     if (settings === null) {
       return [];
     }
-    const facts: ChatFact[] = [languageFact(settings)];
+    const facts: ChatFact[] = [languageFact(settings, t)];
     if (isGroupChat(row)) {
+      facts.push(pauseAccessFact(settings, t));
       const proactiveFact = proactive(settings);
       facts.push(
         ...activeHours(settings),

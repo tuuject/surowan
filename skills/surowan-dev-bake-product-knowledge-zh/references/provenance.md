@@ -40,7 +40,7 @@
 
 ## 取舍与省略
 
-中文索引覆盖产品身份、平台与命令层级、自助忽略与恢复的自然语言意图标签、每个 Chat 的 `language` 设置及其影响、主要能力边界（参与策略、入场闸门、模型、人格、四层记忆、辞典、图片、提醒、MCP、System Skills、预算、发送保护）以及配置/运维路由。
+中文索引覆盖产品身份、平台与命令层级、自助忽略与恢复的自然语言意图标签、每个 Chat 的 `language` 设置及其影响、`pause_by_members` 对 `/pause` 的开放范围、主要能力边界（参与策略、入场闸门、模型、人格、四层记忆、辞典、图片、提醒、MCP、System Skills、预算、发送保护）以及配置/运维路由。
 
 详细数值范围、接口参数与错误码表、面板完整页面清单、安装命令、模型 ID 与价格、批改草稿格式、备份恢复步骤、MCP Skill 大小限制与签名串留在链接的手册页面。自然语言忽略/恢复词组是作者选取的意图标签，不表示发送这些文字就会执行命令。`language` 的 11 个代码在索引中列全；`zh-HK`/`zh-TW` 目前与 `zh-CN` 共用简体中文手册这一限制也在索引与手册中说明。
 
@@ -53,4 +53,4 @@
 
 ## 交接证据
 
-烘焙时已运行 `pnpm run manual:prepare`（或等价的打包校验）并确认中英手册路径一致；`test/manual-pack.test.ts` 会同时校验中文产品知识里的每个链接都存在于 `zh` 手册包中。最近一次刷新只重读了 Prompt、语言与搜索开关变化后 Context 去留的段落（`guides/chats.md`、`guides/knowledge.md`、`guides/web-search.md`、`configuration/lifecycle.md`、`configuration/agent.md`、`configuration/telegram.md`、`configuration/web-search.md`、`developer/extensions.md`、`developer/http/configuration.md`），没有整页重读。实测索引：7428 个字符、12588 UTF-8 字节，GC 风格估计 3792 tokens（`estimateTextTokens`：ASCII 每 4 字符 1 token，其余每个码点 1 token；不是模型 tokenizer 的测量）。技能目标为 2000 model tokens 或更少，本次未达到，与英文分区现状一致，后续如需压缩应优先删除重复解释与低价值细节。覆盖文档中的全部斜杠命令（含 Discord 没有 `/ask` 与 `/allowlist` 的限制）。
+烘焙时已运行 `pnpm run manual:prepare`（或等价的打包校验）并确认中英手册路径一致；`test/manual-pack.test.ts` 会同时校验中文产品知识里的每个链接都存在于 `zh` 手册包中。最近一次刷新只重读了谁能执行 `/pause` 的段落（`guides/chats.md`、`configuration/telegram.md`、`configuration/discord.md`、`configuration/lifecycle.md`、`developer/telegram-commands.md`、`developer/discord-commands.md`），没有整页重读。实测索引：7635 个字符、13023 UTF-8 字节，GC 风格估计 3930 tokens（`estimateTextTokens`：ASCII 每 4 字符 1 token，其余每个码点 1 token；不是模型 tokenizer 的测量）。技能目标为 2000 model tokens 或更少，本次未达到，与英文分区现状一致，后续如需压缩应优先删除重复解释与低价值细节。覆盖文档中的全部斜杠命令（含 Discord 没有 `/ask` 与 `/allowlist` 的限制）。

@@ -98,7 +98,7 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 
 | 路由 | 请求体 |
 | --- | --- |
-| `POST /api/chats` | `{id, topic_ids, provider, model, thinking_level}` |
+| `POST /api/chats` | `{id, topic_ids, provider, model, thinking_level, language?, pause_by_members?}` |
 | `PUT /api/chats/:id` | 同样字段，外加 `abort_running?` |
 | `PATCH /api/chats/:id` | `{settings?, participation?, proactive_reply?, decision_gate?, group_memory?, mcp?, abort_running?}`，每个键都可选，至少一个 |
 | `DELETE /api/chats/:id` | — |
@@ -111,6 +111,7 @@ Prompt 是有版本的，每次保存都记一条版本，并发令牌是 Prompt
 字段名看不出来的部分：
 
 - `id` 是字符串，必须是非零安全整数，`topic_ids` 是正整数数组或 `null`（全部 Topic）。
+- `language` 与 `pause_by_members` 不给就保留已存的值。`language: null` 与 `pause_by_members: false` 会从文件里删掉该键，回到默认；私聊给 `pause_by_members: true` 会被拒绝。
 - `provider` / `model` 要么都给，要么都是 `null`（继承）。给 Chat 设模型覆盖时必须同时设 `thinking_level`，否则继承的思考强度会把全局默认绑死在这个 Chat 的模型上。
 - `DELETE` 会做两件事，先从白名单移除，再删它的数据。迁移别名仍然授权这个 Chat 时返回 `409 chat_still_authorized` 并保留数据，该 Chat 的工作还在停止时返回 `409 chat_delete_pending` 并保留数据，重新加载后再删一次即可完成。
 - `participation.active_windows` 是整体替换，`null` 去掉覆盖（继承全局时段），`[]` 让该 Chat 只在被直接触发时活动。窗口形如 `{start, end, days?}`，时间是 `HH:MM`（`end` 也接受 `24:00`），`days` 是 ISO 星期 1–7。空窗口被拒，私聊根本不能配置参与设置。
