@@ -48,6 +48,13 @@ function stubCimdPending(page, ctx, clientName) {
 /** @type {readonly { id: string, afterOnly?: boolean, run: (page: import('@playwright/test').Page, ctx: CaptureContext) => Promise<void> }[]} */
 export const SCENES = [
   {
+    id: 'overview-status',
+    async run(page) {
+      await page.goto('/');
+      await page.getByText(/机器人状态|Bot status/).scrollIntoViewIfNeeded();
+    },
+  },
+  {
     id: 'api-keys',
     async run(page) {
       await page.goto('/api-keys');

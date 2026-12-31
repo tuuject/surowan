@@ -64,6 +64,17 @@ export async function openRowMenu(page, id) {
   await page.getByRole('menuitem').first().waitFor();
 }
 
+/** Unfolds the read-only list of everything one row configures. */
+export async function openRowDetails(page, id) {
+  const row = chatRow(page, id);
+  await expect(row).toBeVisible();
+  // The table's expander and the phone card's button; the row menu's trigger is a popup.
+  await row.locator('button[aria-expanded]:not([aria-haspopup])').first().click();
+  const details = page.locator('[data-chat-details]:visible').first();
+  await expect(details).toBeVisible();
+  await details.scrollIntoViewIfNeeded();
+}
+
 /** Opens one Chat's editor on the dialog revision: the pencil, or a row-menu item. */
 async function openDialog(page, id, feature) {
   const row = chatRow(page, id);
