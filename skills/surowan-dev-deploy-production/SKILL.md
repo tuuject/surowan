@@ -7,9 +7,9 @@ description: 把 tuuject/surowan 的 develop 发布到线上：确认 develop �
 
 ## 授权边界
 
-用户触发本 skill，就授权了：把第 2 步检查过的 develop 提交快进推到 `main`（推送即自动部署到生产）；对确属瞬时故障的失败 run 重跑一次；版本号由用户给出或确认后，在这个提交上打 `vX.Y.Z` tag 推上去，并建 GitHub Release 草稿；修复时开 worktree、提交、推 feature 分支、开 PR。
+用户触发本 skill，就授权了：把第 2 步检查过的 develop 提交快进推到 `main`（推送即自动部署到生产）；对确属瞬时故障的失败 run 重跑一次；版本号由用户给出或确认后，为它整理 `CHANGELOG.md` 并开 PR，部署后在这个提交上打 `vX.Y.Z` tag 推上去（推送即自动公开 GitHub Release）；修复时开 worktree、提交、推 feature 分支、开 PR。
 
-不在授权内，需要时停下来问：`--force` 推 `main`、在 `main` 上直接提交、移动或删除已推送的 `v*` tag、发布 GitHub Release 草稿、批准 npm 暂存的版本、合并任何 PR、改 GitHub 的 environment / variable / secret、SSH 登录生产服务器、回滚线上。
+不在授权内，需要时停下来问：`--force` 推 `main`、在 `main` 上直接提交、移动或删除已推送的 `v*` tag、批准 npm 暂存的版本、合并任何 PR、改 GitHub 的 environment / variable / secret、SSH 登录生产服务器、回滚线上。
 
 `main` 只接收 develop 的快进，永远等于某个 develop 提交，所以 develop 上跑过的 CI 结论对 main 的同一个提交成立。部署配置全放 `production` environment 的 secret，不用 variable：仓库公开，run 日志会原样打印 env 块，只有 secret 被遮成 `***`。environment 必须把部署分支限制为 `main`，否则有写权限的人可在任意分支改 `deploy.yml` 拿到 secret；主机密钥只认 `DEPLOY_SSH_KNOWN_HOSTS`，不做首次信任。升级命令不在仓库里，workflow 只看退出码。本 skill 只读这些配置，不改。
 
@@ -29,9 +29,25 @@ git rev-list --count origin/develop..origin/main
 git log --oneline --first-parent origin/main..origin/develop
 ```
 
-- develop 与 main 相同：没有要部署的。用户要发版本时，先用第 4 步的命令确认 main 上这个提交的 run 全部成功，再直接到[第 5 步](#5-打版本-tag)；要的是重跑部署时走[重新部署](#重新部署)；都不是就告诉用户没有要发布的。
+- develop 与 main 相同：没有要部署的。用户要发版本时，先用第 4 步的命令确认 main 上这个提交的 run 全部成功，按下面检查更新日志，再直接到[第 5 步](#5-打版本-tag)；要的是重跑部署时走[重新部署](#重新部署)；都不是就告诉用户没有要发布的。
 - `origin/develop..origin/main` 不为 0：有人直接动了 main。列出这些提交，停下报告，不推送。
 - 其余情况记下 develop 的完整 SHA 作为 `$DEV`。之后所有操作都钉在这个 SHA 上，不再用分支名：等待期间 develop 可能又前进了。
+
+每次发布都对应一个 `vX.Y.Z` 版本，用户说这次只部署、不发版本时除外。版本号由用户定：没给就按 `CHANGELOG.md` 的 `[Unreleased]` 建议一个，等用户确认。tag 打在部署的同一个提交上，所以更新日志必须在推 main 之前就位：
+
+```bash
+git show $DEV:CHANGELOG.md | grep -F '## [X.Y.Z] - '
+```
+
+有输出就继续；没有就先[整理更新日志](#整理更新日志)。
+
+### 整理更新日志
+
+1. 按 `tuu-create-feature` 从最新的 `origin/develop` 开 worktree，feature 名 `release-vX.Y.Z`。
+2. 用 `git log --first-parent --oneline <上一个 vX.Y.Z>..origin/develop` 逐个核对合并的 PR：使用者能察觉、`[Unreleased]` 里却没有的补上，写法见 `CONTRIBUTING.md` 的「更新日志」。
+3. 把 `[Unreleased]` 下的内容移到新的 `## [X.Y.Z] - <当天日期>`，留下空的 `[Unreleased]`，更新文件末尾的比较链接。
+4. 跑 `pnpm test test/release/changelog.test.ts`，用 `node scripts/release-notes.ts vX.Y.Z` 预览，把这段说明贴给用户看：它会原样成为公开的 GitHub Release。
+5. 提交为 `release: vX.Y.Z`，推送、开 PR，不写 devlog。不合并 PR；用户合并后回到第 1 步，`$DEV` 换成合并后的提交。
 
 ## 2. develop 必须已经全绿
 
@@ -81,9 +97,9 @@ skills/surowan-dev-deploy-production/scripts/wait-runs.sh main $DEV
 
 ## 5. 打版本 tag
 
-每次发布都对应一个 `vX.Y.Z` tag。版本号由用户定：没给就按上一个版本 tag 之后的改动建议一个，等用户确认。用户说这次只部署、不发版本时跳过本步。
+用户说这次只部署、不发版本时跳过本步。
 
-- tag 只打在 `main` 上已经部署成功的 `$DEV`，格式严格是 `vX.Y.Z`。`v0.1.0-alpha.1` 这类带后缀的 tag 会被 `scripts/npm-release.ts` 拒绝，却仍会触发 Docker 发布镜像。项目处在 alpha 还是 beta 写在发布说明里，不写进 tag。
+- tag 只打在 `main` 上已经部署成功的 `$DEV`，格式严格是 `vX.Y.Z`。`v0.1.0-alpha.1` 这类带后缀的 tag 会让两个 workflow 都失败。项目处在 alpha 还是 beta 写在更新日志里，不写进 tag。
 - 版本号要比已有的正式 `v*` tag 和 npm 上 `@tuuject/surowan` 的版本都新：npm 不接受重复的版本号。
 - `surowan-client-v*` 是 Go 客户端自己的 tag，与这里无关。
 
@@ -99,20 +115,12 @@ skills/surowan-dev-deploy-production/scripts/wait-runs.sh vX.Y.Z $DEV
 
 | Workflow | 产物 |
 | --- | --- |
-| Docker | 完整跑一遍 `verify`（tag 上不跳过），再推送镜像 `X.Y.Z`、`X.Y`、`latest`；没有 `deploy` |
-| npm | 以 dist-tag `latest` 暂存 `@tuuject/surowan` 的 `X.Y.Z`，等维护者批准 |
+| Docker | 确认 `CHANGELOG.md` 有这个版本，完整跑一遍 `verify`（tag 上不跳过），推送镜像 `X.Y.Z`、`X.Y`、`latest`，再由 `github-release` 用更新日志里这个版本的内容公开 GitHub Release；没有 `deploy` |
+| npm | 确认 `CHANGELOG.md` 有这个版本，再以 dist-tag `latest` 暂存 `@tuuject/surowan` 的 `X.Y.Z`，等维护者批准 |
 
 tag 不触发部署。生产的升级命令拉的是 `main` 镜像，所以 Admin Panel 显示的仍是第 4 步的 `v0.0.0-next-*`；它和 `vX.Y.Z` 是同一个提交。
 
-workflow 只为 `v0.0.0-next-*` 建 pre-release，不为正式 tag 建 GitHub Release。两个 run 都成功后写好发布说明，建成草稿交给用户发布：
-
-```bash
-gh release create vX.Y.Z --repo tuuject/surowan --verify-tag --draft --latest --title "Surowan vX.Y.Z" --notes-file <说明文件>
-```
-
-需要自动生成 PR 列表时，必须带 `--notes-start-tag <上一个 vX.Y.Z>`：否则 GitHub 可能拿 `v0.0.0-next-*` 或客户端的 tag 当起点。
-
-汇报时加上：tag 与它指向的提交、镜像 tag、Release 草稿链接，以及留给用户的两件事：发布草稿、批准 npm 暂存（`npm stage list @tuuject/surowan`，再 `npm stage approve <stage-id>`，需要 2FA）。
+汇报时加上：tag 与它指向的提交、镜像 tag、GitHub Release 链接（用户可以在上面加头图、改措辞，重跑 workflow 不会覆盖），以及留给用户的一件事：批准 npm 暂存（`npm stage list @tuuject/surowan`，再 `npm stage approve <stage-id>`，需要 2FA）。
 
 tag 上的 run 失败时按下表归类。瞬时故障可以重跑；是代码问题时不移动这个 tag，修复合进 develop 后发下一个 patch 版本。
 
@@ -132,6 +140,7 @@ gh run view <run id> --repo tuuject/surowan --log-failed | tail -n 200
 | `deploy / production` 报 `Host key verification failed`、`Permission denied (publickey)`、连接超时 | 服务器换了主机密钥、部署公钥未授权、网络不通 | 交还用户。不要建议关闭主机密钥校验或改用首次信任 |
 | `deploy / production` 的升级命令非零退出 | 服务器上的升级脚本失败：拉镜像失败、新容器起不来、迁移报错等 | 读日志里升级命令的输出。是新版本自身的问题（启动或迁移报错指向本次代码）就走修复流程；磁盘、Docker、网络这类服务器问题交还用户。两种情况都告诉用户线上可能停在升级到一半的状态 |
 | `deploy / production` 被取消 | 更新的 main 推送接管了部署 | 报告即可，改盯新提交的 run |
+| `github-release` | GitHub API 故障，或 workflow 权限问题 | 镜像已经发布，只差 Release。瞬时故障重跑一次；是代码问题时先用 `node scripts/release-notes.ts vX.Y.Z` 取出说明，交用户决定是否手动创建，再走修复流程 |
 | `prune-next`、npm、Client | 清理旧版本失败、server 包暂存失败，或客户端检查失败 | 不影响线上。报告；是代码问题就走修复流程 |
 
 同一个 run 每次发布最多重跑一次，重跑前告诉用户归为瞬时故障的依据。重跑包含 `deploy / production` 时会在生产上再执行一次升级命令。

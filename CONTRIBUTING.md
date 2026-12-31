@@ -46,6 +46,16 @@ pnpm run docs:dev    # 文档站，127.0.0.1:5274
 - 不检查的文件：Git 判定为二进制的文件（`.gitattributes` 的 `binary` 或含 NUL 字节），以及 `scripts/file-token-limit.ts` 中 `IGNORED` 列出的锁文件、`*.gen.ts` 代码生成、`patches/*.patch`、全部 Markdown（`**/*.md` 与 `**/*.mdx`，含 `agent-doc/` 与系统 Prompt 分区；维护者决定文档不设上限、不为上限拆分），和整个 `agent-doc/`（`research/` 下的 `measurements.json`、`verification.json` 是脚本抓取的数据）。除此之外只有工具生成、无人手改的文件才能加入 `IGNORED`；手写文件超限就拆分。
 - 拒绝时的错误信息列出每个超限文件的 Token 数、字节数与超出量，并按源码、测试与其他文件分别给出拆分步骤。
 
+## 更新日志
+
+[CHANGELOG.md](CHANGELOG.md) 按 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 手写，读者是部署和使用塑料碗的人。使用者能察觉的改动（功能、行为、配置、升级步骤、修复），在同一个 PR 里往 `[Unreleased]` 加一条。内部重构、测试、CI、开发文档和不影响使用者的依赖更新不用写。
+
+- 说清楚使用者得到了什么、要做什么，不照抄提交或 PR 标题；有对应的 Issue 或 PR 就在末尾写 `#编号`。
+- 小标题只用这六种，对应规范里的类型，没有内容的不写：`新增内容`（Added）、`修改内容`（Changed）、`弃用内容`（Deprecated）、`移除内容`（Removed）、`修正内容`（Fixed）、`安全更新`（Security）。
+- 不兼容的改动要写明升级时怎么处理。
+
+发版前把 `[Unreleased]` 下的内容移到新的 `## [X.Y.Z] - YYYY-MM-DD` 一节，并更新文件末尾的比较链接，格式由 `test/release/changelog.test.ts` 检查。推送 `vX.Y.Z` tag 后，CI 在镜像发布成功之后用这一节的内容自动创建 GitHub Release；没有这一节时，镜像和 npm 包都不会发布。`node scripts/release-notes.ts vX.Y.Z` 可以预览将要发布的说明。
+
 ## 仓库结构
 
 ```text
