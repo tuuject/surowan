@@ -1,15 +1,15 @@
 ---
 name: surowan-dev-deploy-production
-description: 把 tuuject/surowan 的 develop 发布到线上：确认 develop 的 CI 全绿后把同一个提交快进推到 main，盯 main 上的 Docker（verify（可跳过）→ build → deploy）、npm，以及每次都跑的 Documentation，直到部署结束；失败时读日志归类，代码问题开 worktree 修复并向 develop 提 PR，配置或服务器问题交还用户。用户说「发布」「上线」「部署到生产」「把 develop 合到 main」「release」「重新部署」时使用。仅供有 main 推送权限的维护者在本仓库 checkout 里使用。
+description: 把 tuuject/surowan 的 develop 发布到线上：确认 develop 的 CI 全绿后把同一个提交快进推到 main，盯 main 上的 Docker（verify（可跳过）→ build → deploy）、npm，以及每次都跑的 Documentation，直到部署结束；再在这个提交上打 `vX.Y.Z` tag 发布正式版本；失败时读日志归类，代码问题开 worktree 修复并向 develop 提 PR，配置或服务器问题交还用户。用户说「发布」「上线」「部署到生产」「把 develop 合到 main」「release」「发版本」「打 tag」「重新部署」时使用。仅供有 main 推送权限的维护者在本仓库 checkout 里使用。
 ---
 
 # 发布到线上
 
 ## 授权边界
 
-用户触发本 skill，就授权了：把第 2 步检查过的 develop 提交快进推到 `main`（推送即自动部署到生产）；对确属瞬时故障的失败 run 重跑一次；修复时开 worktree、提交、推 feature 分支、开 PR。
+用户触发本 skill，就授权了：把第 2 步检查过的 develop 提交快进推到 `main`（推送即自动部署到生产）；对确属瞬时故障的失败 run 重跑一次；版本号由用户给出或确认后，在这个提交上打 `vX.Y.Z` tag 推上去，并建 GitHub Release 草稿；修复时开 worktree、提交、推 feature 分支、开 PR。
 
-不在授权内，需要时停下来问：`--force` 推 `main`、在 `main` 上直接提交、合并任何 PR、改 GitHub 的 environment / variable / secret、SSH 登录生产服务器、回滚线上。
+不在授权内，需要时停下来问：`--force` 推 `main`、在 `main` 上直接提交、移动或删除已推送的 `v*` tag、发布 GitHub Release 草稿、批准 npm 暂存的版本、合并任何 PR、改 GitHub 的 environment / variable / secret、SSH 登录生产服务器、回滚线上。
 
 `main` 只接收 develop 的快进，永远等于某个 develop 提交，所以 develop 上跑过的 CI 结论对 main 的同一个提交成立。部署配置全放 `production` environment 的 secret，不用 variable：仓库公开，run 日志会原样打印 env 块，只有 secret 被遮成 `***`。environment 必须把部署分支限制为 `main`，否则有写权限的人可在任意分支改 `deploy.yml` 拿到 secret；主机密钥只认 `DEPLOY_SSH_KNOWN_HOSTS`，不做首次信任。升级命令不在仓库里，workflow 只看退出码。本 skill 只读这些配置，不改。
 
@@ -29,7 +29,7 @@ git rev-list --count origin/develop..origin/main
 git log --oneline --first-parent origin/main..origin/develop
 ```
 
-- develop 与 main 相同：没有要发布的，告诉用户。用户要的是重跑部署时走[重新部署](#重新部署)。
+- develop 与 main 相同：没有要部署的。用户要发版本时，先用第 4 步的命令确认 main 上这个提交的 run 全部成功，再直接到[第 5 步](#5-打版本-tag)；要的是重跑部署时走[重新部署](#重新部署)；都不是就告诉用户没有要发布的。
 - `origin/develop..origin/main` 不为 0：有人直接动了 main。列出这些提交，停下报告，不推送。
 - 其余情况记下 develop 的完整 SHA 作为 `$DEV`。之后所有操作都钉在这个 SHA 上，不再用分支名：等待期间 develop 可能又前进了。
 
@@ -58,25 +58,63 @@ git push origin $DEV:refs/heads/main
 skills/surowan-dev-deploy-production/scripts/wait-runs.sh main $DEV
 ```
 
-一次 main 推送触发三个 workflow：Docker 和 npm 总是跑，Documentation 也每次 push 都跑（PR 上才按路径过滤，push 不过滤）。
+一次 main 推送触发四个 workflow：Docker、npm 和 Client 总是跑，Documentation 也每次 push 都跑（PR 上才按路径过滤，push 不过滤）。
 
 | Workflow | Job | 失败影响线上吗 |
 | --- | --- | --- |
 | Docker | `verify`（develop 上同一提交已验证则跳过，job 仍成功）→ `build` → `deploy / production`；`prune-next` 与 `deploy` 并行 | `verify`、`build` 失败则部署不会开始，线上仍是旧版本；`deploy` 失败要看日志判断线上状态；`prune-next` 只清理旧的 next 版本，不影响 |
 | Documentation | `verify`（两种 base path） | 不影响 |
 | npm | `build-server` → `publish-server`（暂存 `@tuuject/surowan`）。客户端不再是 npm 包：它由 `surowan-client-v*` tag 通过 `client-release.yml` 单独发布为原生二进制 | 不影响 |
+| Client | `check`（Go 客户端的检查与交叉编译，不发布） | 不影响 |
 
 `image-smoke` 在 Docker workflow 里，只在 `pull_request` 上跑；它随 PR 的 Docker run 一起被新的推送取消，main 上没有这个 job。
 
 `verify` 的跳过在 job 日志里写明依据：`[skip-verify] skip=true: docker.yml run <id> verified <sha> on develop at <时间>`。跳过的 job 结论是 success，`build` 照常开始；要看这次部署依据哪次验证，读那行日志里的 run 链接。
 
-全部成功时向用户汇报：
+全部成功后先做[第 5 步](#5-打版本-tag)，再一并向用户汇报：
 
 - 发布的 SHA 与 PR 列表；
 - 这次的 pre-release tag（`gh release list --repo tuuject/surowan --limit 1`），Admin Panel 左下角的版本号应该变成它；
 - 升级命令输出的末尾：`gh run view <Docker run id> --repo tuuject/surowan --json jobs --jq '.jobs[] | select(.name | endswith("production")) | .databaseId'` 拿到 job id，再 `gh run view --repo tuuject/surowan --job <job id> --log | tail -n 30`。
 
 仓库是公开的，部署 job 的日志任何人都能看。汇报前用 `grep -c 'DEPLOY_[A-Z_]*: \*\*\*'` 数一下那份日志 env 块里被遮住的 `DEPLOY_*`（设了 `DEPLOY_SSH_PORT` 是 7 个，否则 6 个，端口默认值 `22` 不遮）。少了说明有值以明文出现，通常是被建成了 variable：立刻告诉用户，建议删掉这个 run 的日志（`gh api -X DELETE repos/tuuject/surowan/actions/runs/<run id>/logs`，用户同意后执行）。不要把日志里的配置值抄进回复。
+
+## 5. 打版本 tag
+
+每次发布都对应一个 `vX.Y.Z` tag。版本号由用户定：没给就按上一个版本 tag 之后的改动建议一个，等用户确认。用户说这次只部署、不发版本时跳过本步。
+
+- tag 只打在 `main` 上已经部署成功的 `$DEV`，格式严格是 `vX.Y.Z`。`v0.1.0-alpha.1` 这类带后缀的 tag 会被 `scripts/npm-release.ts` 拒绝，却仍会触发 Docker 发布镜像。项目处在 alpha 还是 beta 写在发布说明里，不写进 tag。
+- 版本号要比已有的正式 `v*` tag 和 npm 上 `@tuuject/surowan` 的版本都新：npm 不接受重复的版本号。
+- `surowan-client-v*` 是 Go 客户端自己的 tag，与这里无关。
+
+```bash
+git ls-remote --tags origin 'refs/tags/v*' | grep -v -- '-next-'
+npm view @tuuject/surowan versions --json
+git tag -a vX.Y.Z $DEV -m "Surowan vX.Y.Z"
+git push origin refs/tags/vX.Y.Z
+skills/surowan-dev-deploy-production/scripts/wait-runs.sh vX.Y.Z $DEV
+```
+
+`wait-runs.sh` 同样放进后台任务。tag 推送触发两个 workflow：
+
+| Workflow | 产物 |
+| --- | --- |
+| Docker | 完整跑一遍 `verify`（tag 上不跳过），再推送镜像 `X.Y.Z`、`X.Y`、`latest`；没有 `deploy` |
+| npm | 以 dist-tag `latest` 暂存 `@tuuject/surowan` 的 `X.Y.Z`，等维护者批准 |
+
+tag 不触发部署。生产的升级命令拉的是 `main` 镜像，所以 Admin Panel 显示的仍是第 4 步的 `v0.0.0-next-*`；它和 `vX.Y.Z` 是同一个提交。
+
+workflow 只为 `v0.0.0-next-*` 建 pre-release，不为正式 tag 建 GitHub Release。两个 run 都成功后写好发布说明，建成草稿交给用户发布：
+
+```bash
+gh release create vX.Y.Z --repo tuuject/surowan --verify-tag --draft --latest --title "Surowan vX.Y.Z" --notes-file <说明文件>
+```
+
+需要自动生成 PR 列表时，必须带 `--notes-start-tag <上一个 vX.Y.Z>`：否则 GitHub 可能拿 `v0.0.0-next-*` 或客户端的 tag 当起点。
+
+汇报时加上：tag 与它指向的提交、镜像 tag、Release 草稿链接，以及留给用户的两件事：发布草稿、批准 npm 暂存（`npm stage list @tuuject/surowan`，再 `npm stage approve <stage-id>`，需要 2FA）。
+
+tag 上的 run 失败时按下表归类。瞬时故障可以重跑；是代码问题时不移动这个 tag，修复合进 develop 后发下一个 patch 版本。
 
 ## 失败处理
 
@@ -94,7 +132,7 @@ gh run view <run id> --repo tuuject/surowan --log-failed | tail -n 200
 | `deploy / production` 报 `Host key verification failed`、`Permission denied (publickey)`、连接超时 | 服务器换了主机密钥、部署公钥未授权、网络不通 | 交还用户。不要建议关闭主机密钥校验或改用首次信任 |
 | `deploy / production` 的升级命令非零退出 | 服务器上的升级脚本失败：拉镜像失败、新容器起不来、迁移报错等 | 读日志里升级命令的输出。是新版本自身的问题（启动或迁移报错指向本次代码）就走修复流程；磁盘、Docker、网络这类服务器问题交还用户。两种情况都告诉用户线上可能停在升级到一半的状态 |
 | `deploy / production` 被取消 | 更新的 main 推送接管了部署 | 报告即可，改盯新提交的 run |
-| `prune-next`、npm | 清理旧版本失败，或 CLI / server 包暂存失败 | 不影响线上。报告；是代码问题就走修复流程 |
+| `prune-next`、npm、Client | 清理旧版本失败、server 包暂存失败，或客户端检查失败 | 不影响线上。报告；是代码问题就走修复流程 |
 
 同一个 run 每次发布最多重跑一次，重跑前告诉用户归为瞬时故障的依据。重跑包含 `deploy / production` 时会在生产上再执行一次升级命令。
 
