@@ -30,54 +30,54 @@
       "sourceType": "local"
     },
     "tuu-agent-doc-antirot": {
-      "commit": "73bed24413c14d5f5c6fba7b108661d1674b2838",
+      "commit": "62086e447c8abf31901f7b896d418920a4fc7bcc",
       "computedHash": "52babaf67d7071f9f5fb8aa2c2841151f3c975aa011dca240d92889eb5ad6405",
-      "ref": "v0.7.0",
+      "ref": "v0.8.0",
       "skillPath": "skills/tuu-agent-doc-antirot/SKILL.md",
       "source": "tuuject/skills",
       "sourceType": "github",
       "via": "."
     },
     "tuu-agent-doc-create": {
-      "commit": "73bed24413c14d5f5c6fba7b108661d1674b2838",
+      "commit": "62086e447c8abf31901f7b896d418920a4fc7bcc",
       "computedHash": "e405f8b9a3f779732c99005e38f2c26a6e506cdc8db3d230360962c4f6809027",
-      "ref": "v0.7.0",
+      "ref": "v0.8.0",
       "skillPath": "skills/tuu-agent-doc-create/SKILL.md",
       "source": "tuuject/skills",
       "sourceType": "github",
       "via": "."
     },
     "tuu-create-feature": {
-      "commit": "73bed24413c14d5f5c6fba7b108661d1674b2838",
-      "computedHash": "b73c421195ea8b1fa9af336672fbf57291649909a4007ff333d443774bb92c07",
-      "ref": "v0.7.0",
+      "commit": "62086e447c8abf31901f7b896d418920a4fc7bcc",
+      "computedHash": "333df8ca85dbb5c2e22c11586f3bc44b2c62d27db5d796ee429b532faea67dc6",
+      "ref": "v0.8.0",
       "skillPath": "skills/tuu-create-feature/SKILL.md",
       "source": "tuuject/skills",
       "sourceType": "github",
       "via": "."
     },
     "tuu-review-design-prd": {
-      "commit": "73bed24413c14d5f5c6fba7b108661d1674b2838",
+      "commit": "62086e447c8abf31901f7b896d418920a4fc7bcc",
       "computedHash": "700438f26f34efb23020ef8e0ca9830de861711623537c11a0cf98de1b1e73ed",
-      "ref": "v0.7.0",
+      "ref": "v0.8.0",
       "skillPath": "skills/tuu-review-design-prd/SKILL.md",
       "source": "tuuject/skills",
       "sourceType": "github",
       "via": "."
     },
     "tuu-write-devlog": {
-      "commit": "73bed24413c14d5f5c6fba7b108661d1674b2838",
+      "commit": "62086e447c8abf31901f7b896d418920a4fc7bcc",
       "computedHash": "916551b71d16dabb30b61e40b2c457ee289ea472aa48124e0b64c669e41af3f1",
-      "ref": "v0.7.0",
+      "ref": "v0.8.0",
       "skillPath": "skills/tuu-write-devlog/SKILL.md",
       "source": "tuuject/skills",
       "sourceType": "github",
       "via": "."
     },
     "tuu-write-user-guide": {
-      "commit": "73bed24413c14d5f5c6fba7b108661d1674b2838",
+      "commit": "62086e447c8abf31901f7b896d418920a4fc7bcc",
       "computedHash": "c332c941a9d76ffc3ea9867a9fe9822d2328433a678be56e707a24b38bec4315",
-      "ref": "v0.7.0",
+      "ref": "v0.8.0",
       "skillPath": "skills/tuu-write-user-guide/SKILL.md",
       "source": "tuuject/skills",
       "sourceType": "github",
