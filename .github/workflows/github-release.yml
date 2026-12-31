@@ -1,0 +1,46 @@
+name: GitHub Release
+
+# Publishes the GitHub Release of a `vX.Y.Z` tag, with that version's section of
+# CHANGELOG.md as its notes. docker.yml calls it after the tag's images are
+# pushed, so a release never announces an image that cannot be pulled. It is a
+# file of its own to keep docker.yml inside the reviewed-file size rule.
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+
+      - name: Extract the notes from CHANGELOG.md
+        run: node scripts/release-notes.ts > "$RUNNER_TEMP/release-notes.md"
+
+      # A release that already exists is left alone: a re-run of the whole
+      # workflow must not undo what a maintainer edited on it.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::notice::the release $TAG already exists and was not changed"
+            exit 0
+          fi
+          gh release create "$TAG" \
+            --verify-tag \
+            --latest \
+            --title "Surowan $TAG" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"

@@ -62,6 +62,11 @@ jobs:
           check-latest: true
           cache-dependency-path: client/go.sum
 
+      # Nothing is published for a tag that CHANGELOG.md does not describe.
+      - name: Check the changelog section of a release tag
+        if: github.ref_type == 'tag'
+        run: node scripts/release-notes.ts
+
       - name: Check whether develop already verified this commit
         id: lookup
         # continue-on-error keeps a broken lookup from blocking the release;
@@ -346,6 +351,13 @@ jobs:
       DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
       DEPLOY_COMMAND: ${{ secrets.DEPLOY_COMMAND }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+
+  github-release:
+    needs: build
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/github-release.yml
 
   # Each main push leaves an image tag, a git tag and a pre-release for the same
   # 0.0.0-next-* version. Keep the newest KEEP versions across the union of all

@@ -38,6 +38,12 @@ jobs:
         id: release
         run: node scripts/npm-release.ts
 
+      # npm never accepts a version twice, so stop before staging one that
+      # CHANGELOG.md does not describe.
+      - name: Check the changelog section of a release tag
+        if: github.ref_type == 'tag'
+        run: node scripts/release-notes.ts
+
       - run: pnpm install --frozen-lockfile
       - run: pnpm test test/npm-release.test.ts
       - run: pnpm test test/conventions/server-package.test.ts

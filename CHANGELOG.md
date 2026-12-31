@@ -1,0 +1,23 @@
+# Changelog
+
+塑料碗的所有显著更改都将记录在该文件中。
+
+格式基于 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，并且该项目遵循[语义版本控制](https://semver.org/spec/v2.0.0.html)。命令行客户端 `surowan-client` 单独发版，更改见它自己的 [Release](https://github.com/tuuject/surowan/releases?q=surowan-client)。
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-31
+
+第一个公开版本，项目从这里进入 alpha 阶段：已经可以日常使用，但配置格式、数据库结构、管理面板和 Admin API 在后续版本里仍可能变化。
+
+### 新增内容
+
+- 聊天：支持 Telegram 私聊、群组与 Forum Topic，以及 Discord 服务器文字频道；可设置活跃时段、触发关键词和频道范围
+- 人格与记忆：用 Prompt 定义说话方式，不同 Chat 可以用不同的指令和模型；会话上下文跨重启保留，短期记忆到期自动遗忘，长期知识由你审核后写入
+- 图片与 Sticker：看懂图片和 Sticker，可选接入图片生成与编辑
+- 工具：网页读取、定时提醒、受限的 MCP 工具；不向模型开放 Shell 或任意代码执行
+- 管理面板：查看消息、模型调用、工具执行与用量，管理 Prompt、模型和记忆，用虚拟群聊试验人设
+- 安装方式：Docker 镜像 `ghcr.io/tuuject/surowan`（`linux/amd64`、`linux/arm64`）与 npm 包 `@tuuject/surowan`
+
+[Unreleased]: https://github.com/tuuject/surowan/compare/v0.1.0...develop
+[0.1.0]: https://github.com/tuuject/surowan/releases/tag/v0.1.0
