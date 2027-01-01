@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-01
+
 ### 新增内容
 
 - 可以按群或 Discord 频道允许所有成员用 `/pause` 让 Bot 安静下来，恢复仍由机器人管理员操作
@@ -32,5 +34,6 @@
 - 管理面板：查看消息、模型调用、工具执行与用量，管理 Prompt、模型和记忆，用虚拟群聊试验人设
 - 安装方式：Docker 镜像 `ghcr.io/tuuject/surowan`（`linux/amd64`、`linux/arm64`）与 npm 包 `@tuuject/surowan`
 
-[Unreleased]: https://github.com/tuuject/surowan/compare/v0.1.0...develop
+[Unreleased]: https://github.com/tuuject/surowan/compare/v0.1.1...develop
+[0.1.1]: https://github.com/tuuject/surowan/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/tuuject/surowan/releases/tag/v0.1.0
