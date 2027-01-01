@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { deepEqual } from '@tanstack/react-router';
 import { Alert } from '@tuuject/koi-react/alert';
 import { Button, IconButton } from '@tuuject/koi-react/button';
 import { Dialog } from '@tuuject/koi-react/dialog';
@@ -22,6 +23,7 @@ import {
 } from '@/components/business';
 import { EditIcon } from '@/components/icons';
 import { PageSection, SectionedPage } from '@/components/sectioned-page';
+import { useLeaveHold } from '@/hooks/use-leave-hold';
 import { putSearchConfig, type SearchConfigView } from '@/lib/api/search.ts';
 import { errorMessage } from '@/lib/errors';
 import { useListQuery } from '@/lib/list-query';
@@ -39,6 +41,7 @@ export function SearchSettingsForm({ initial }: { initial: SearchConfigView }): 
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const keychain = useQuery(keychainQuery);
+  const leave = useLeaveHold();
   const entries = (keychain.data?.entries ?? []).map((entry) => entry.name);
   const [enabled, setEnabled] = useState(initial.enabled);
   const [engines, setEngines] = useState<EngineDraft[]>(() => initial.engines.map(toDraft));
@@ -57,6 +60,9 @@ export function SearchSettingsForm({ initial }: { initial: SearchConfigView }): 
     () => buildPayload(enabled, engines, filters, providerById),
     [enabled, engines, filters, providerById],
   );
+  // What the server holds, in the shape a save sends. A new key for a stored entry leaves the file and its revision
+  // alone, so this form stays mounted after that save and has to move the value itself.
+  const [stored, setStored] = useState(payload);
   const errors = useMemo(() => validate(payload, providers), [payload, providers]);
   const activeEngines = activeEngineCount(payload.engines);
   const visibleEngines = engines.filter((engine) => {
@@ -71,6 +77,8 @@ export function SearchSettingsForm({ initial }: { initial: SearchConfigView }): 
   const save = useMutation({
     mutationFn: () => putSearchConfig(payload, initial.revision),
     onSuccess: (result) => {
+      leave.goOn();
+      setStored(payload);
       queryClient.setQueryData(['search-config'], result);
       void queryClient.invalidateQueries({ queryKey: configStatusQuery.queryKey });
       toast.success(t('search.saved'));
@@ -181,6 +189,8 @@ export function SearchSettingsForm({ initial }: { initial: SearchConfigView }): 
     <SectionedPage
       actionBar={
         <FormActionBar
+          unsaved={!deepEqual(payload, stored)}
+          leave={leave}
           status={t('search.saveHint')}
           error={
             conflict ? (

@@ -52,4 +52,3 @@ export {
 export { type BadgeSemantic, StateBadge, stateBadgeSemantic, ToneBadge } from './state-badge';
 export { type ColumnSpec, type TableSelection, TableShell, type TableShellProps } from './table-shell';
 export { TimeText } from './time-text';
-export { UnsavedChangesGuard } from './unsaved-changes-guard';

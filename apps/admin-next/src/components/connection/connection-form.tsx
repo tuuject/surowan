@@ -194,6 +194,9 @@ export function ConnectionForm({
         }}
         actionBar={
           <FormActionBar
+            // During a recovery the edits are already in the file; only the read-back is missing.
+            unsaved={parsed.unsaved && !recoveryNeeded}
+            leave={save.leave}
             form={formId}
             status={status}
             statusId="connection-form-status"

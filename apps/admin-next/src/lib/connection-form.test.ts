@@ -277,6 +277,29 @@ describe('connection draft validation and patch body', () => {
   });
 });
 
+describe('edits that leaving the page would lose', () => {
+  test('a change to save and an input that does not parse yet both count', () => {
+    expect(parse({ processBotMessages: true }).unsaved).toBe(true);
+    expect(parse({ tokenRemove: true }).unsaved).toBe(true);
+    expect(parse({ token: { mode: 'new', value: 'has space', name: 'telegram' } }).unsaved).toBe(true);
+    expect(parse({ bucketTiming: { ...draft().bucketTiming, bucket_window_seconds: 'abc' } }).unsaved).toBe(true);
+  });
+
+  test('an untouched form and text that changes nothing do not', () => {
+    expect(parse().unsaved).toBe(false);
+    expect(parse({ keywordInput: '   ' }).unsaved).toBe(false);
+    expect(parse({ bucketTiming: { ...draft().bucketTiming, bucket_window_seconds: '15 ' } }).unsaved).toBe(false);
+    // The stored timing itself is out of range: the form is invalid, but nobody edited it.
+    const broken: ConnectionBaseline = {
+      ...baseline,
+      bucketTiming: { ...baseline.bucketTiming, bucket_window_seconds: 999 },
+    };
+    const parsed = parse({ bucketTiming: { ...draft().bucketTiming, bucket_window_seconds: '999' } }, false, broken);
+    expect(parsed.invalid).toBe(true);
+    expect(parsed.unsaved).toBe(false);
+  });
+});
+
 describe('connection draft safety against polls', () => {
   test('raw edits that are not saveable still block adopting a polled revision', () => {
     const cases = [

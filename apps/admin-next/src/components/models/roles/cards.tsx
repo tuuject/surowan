@@ -8,6 +8,7 @@ import { type ReactElement, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormActionBar } from '@/components/business';
 import { Panel } from '@/components/layout/panel';
+import { useLeaveHold } from '@/hooks/use-leave-hold';
 import type { ChatThinkingReset, ThinkingLevel } from '@/lib/api/models.ts';
 import type { ProvidersView } from '@/lib/api/providers.ts';
 import { errorMessage } from '@/lib/errors.ts';
@@ -63,6 +64,7 @@ export function RolesForm({ view }: { readonly view: ProvidersView }): ReactElem
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const write = useProviderWrite();
+  const leave = useLeaveHold();
   const [edits, setEdits] = useState<RoleEdits>({});
   const [resets, setResets] = useState<readonly ChatThinkingReset[]>([]);
   // Closing hides the dialog without emptying it, so the rows stay while it fades out.
@@ -97,6 +99,10 @@ export function RolesForm({ view }: { readonly view: ProvidersView }): ReactElem
     mutationFn: ({ snapshot, target, abortRunning }: RolesSave) =>
       saveRoles(snapshot, target, abortRunning === true ? { abortRunning } : {}),
     onSuccess: async (result, sent) => {
+      // With levels reset on other Chats the page stays instead, to list them.
+      if (result.resets.length === 0) {
+        leave.goOn();
+      }
       setInUseOpen(false);
       const feedback = applyFeedback(result.apply);
       toast.success(feedback.title, {
@@ -278,6 +284,8 @@ export function RolesForm({ view }: { readonly view: ProvidersView }): ReactElem
         />
       </fieldset>
       <FormActionBar
+        unsaved={count > 0}
+        leave={leave}
         status={status}
         error={saveError}
         submitLabel={t('models.models.roles.form.save')}

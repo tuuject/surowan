@@ -10,6 +10,7 @@ import { type ReactElement, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormActionBar, ListPageHeader, SettingRow } from '@/components/business';
 import { PageSection, SectionedPage, SectionMarks } from '@/components/sectioned-page';
+import { useLeaveHold } from '@/hooks/use-leave-hold';
 import type { HarnessValue, HarnessValues } from '@/lib/api/config.ts';
 import { updateHarnessSettings } from '@/lib/api/config.ts';
 import { errorMessage } from '@/lib/errors';
@@ -29,10 +30,12 @@ import { useProviderWrite } from '@/lib/use-provider-write';
 function useHarnessSave() {
   const queryClient = useQueryClient();
   const write = useProviderWrite();
-  return useMutation({
+  const leave = useLeaveHold();
+  const mutation = useMutation({
     mutationFn: ({ changes, revision }: { readonly changes: HarnessValues; readonly revision: string }) =>
       updateHarnessSettings(changes, revision),
     onSuccess: (result) => {
+      leave.goOn();
       queryClient.setQueryData(harnessQuery.queryKey, {
         revision: result.revision,
         saved: result.saved,
@@ -42,6 +45,7 @@ function useHarnessSave() {
     },
     onError: write.failed,
   });
+  return { ...mutation, leave };
 }
 
 export default function HarnessPage(): ReactElement {
@@ -114,6 +118,8 @@ function HarnessForm({
       }}
       actionBar={
         <FormActionBar
+          unsaved={changed > 0 || (invalid && discardable)}
+          leave={save.leave}
           form={formId}
           status={harnessStatus()}
           error={save.isError ? errorMessage(save.error) : null}

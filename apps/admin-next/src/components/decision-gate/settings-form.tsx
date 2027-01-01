@@ -21,6 +21,7 @@ import {
 } from '@/components/decision-gate/fields.ts';
 import { SecretField } from '@/components/secret-input/secret-field.tsx';
 import { PageSection, SectionedPage } from '@/components/sectioned-page';
+import type { LeaveHold } from '@/hooks/use-leave-hold';
 import type { DecisionGatePatch, DecisionGateValues, DecisionGateView } from '@/lib/api/decision-gate.ts';
 import type { SecretInput, SecretSource } from '@/lib/api/keychain.ts';
 import { errorMessage } from '@/lib/errors';
@@ -43,6 +44,7 @@ export interface DecisionGateSave {
   readonly isError: boolean;
   readonly error: unknown;
   readonly reset: () => void;
+  readonly leave: LeaveHold;
 }
 
 function useFieldError(error: DraftError | undefined): string | undefined {
@@ -126,6 +128,8 @@ export function DecisionGateForm({
     <SectionedPage
       actionBar={
         <FormActionBar
+          unsaved={dirty > 0}
+          leave={save.leave}
           form={formId}
           status={status}
           submitting={save.isPending}

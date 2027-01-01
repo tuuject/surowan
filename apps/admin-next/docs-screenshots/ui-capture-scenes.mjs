@@ -10,6 +10,7 @@ import { CHAT_OPTIONS_SCENES } from './ui-capture-chat-options.mjs';
 import { CHAT_OPTIONS_FLOWS } from './ui-capture-chat-options-flows.mjs';
 import { IMAGE_ASSETS_FLOWS, IMAGE_ASSETS_SCENES } from './ui-capture-image-assets.mjs';
 import { IMAGE_GENERATE_FLOWS, IMAGE_GENERATE_SCENES } from './ui-capture-image-generate.mjs';
+import { SETTINGS_LEAVE_FLOWS, SETTINGS_LEAVE_SCENES } from './ui-capture-settings-leave.mjs';
 
 /**
  * @typedef {object} CaptureContext
@@ -159,6 +160,7 @@ export const SCENES = [
   ...IMAGE_GENERATE_SCENES,
   ...IMAGE_ASSETS_SCENES,
   ...CHAT_OPTIONS_SCENES,
+  ...SETTINGS_LEAVE_SCENES,
   ...AUDIT_SCENES,
 ];
 
@@ -463,4 +465,5 @@ export const RECORD_FLOWS = [
   ...IMAGE_GENERATE_FLOWS,
   ...IMAGE_ASSETS_FLOWS,
   ...CHAT_OPTIONS_FLOWS,
+  ...SETTINGS_LEAVE_FLOWS,
 ];
