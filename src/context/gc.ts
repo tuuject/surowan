@@ -61,9 +61,16 @@ export function planContextGc(options: ContextGcOptions): ContextGcPlan | undefi
     // cut to. The caller falls back to closing mode instead.
     return undefined;
   }
+  const softLimit = options.contextWindow * options.hardTokenRatio * TOKEN_TARGET_FRACTION;
+  // What a request carries besides the retained rows: tool definitions, and
+  // whatever the provider counted above our own estimate. Together with the
+  // output ceiling it also counts toward the pressure check above, so a cut that
+  // ignored it could land right back under pressure and collect on every turn.
+  const overheadTokens = Math.max(0, options.estimatedInputTokens - sumTokens(rows));
+  const budget = softLimit - options.maxOutputTokens - overheadTokens;
   // Under token pressure a cut that keeps the transcript over budget relieves
   // nothing, however many sends it keeps.
-  const fitsTokens = (seq: bigint): boolean => !tokenPressure || tokensFrom(rows, seq) <= tokenBudget(options);
+  const fitsTokens = (seq: bigint): boolean => !tokenPressure || tokensFrom(rows, seq) <= budget;
   const target =
     // Newest checkpoint that still keeps `retained_sends_target` sends: the
     // window slides instead of trimming message by message, exactly what the
@@ -73,9 +80,12 @@ export function planContextGc(options: ContextGcOptions): ContextGcPlan | undefi
       .find(
         (candidate) => countSends(rows, candidate.seq) >= options.retainedSendsTarget && fitsTokens(candidate.seq),
       ) ??
-    // Tool-heavy, send-light histories: fall back to the token criterion, which
-    // takes the newest checkpoint already under the soft token budget.
-    checkpoints.toReversed().find((candidate) => tokensFrom(rows, candidate.seq) <= tokenBudget(options));
+    // Send-light histories (a bot that mostly listens, long tool chains): no cut
+    // keeps enough sends, so keep as much history as the budget holds.
+    checkpoints.find((candidate) => tokensFrom(rows, candidate.seq) <= budget) ??
+    // The output ceiling and the overhead leave no room for history at all: no
+    // cut can relieve the pressure, so keep only the newest batch.
+    checkpoints.toReversed().find((candidate) => tokensFrom(rows, candidate.seq) <= softLimit);
   if (target === undefined) {
     return undefined;
   }
@@ -97,10 +107,6 @@ export function planContextGc(options: ContextGcOptions): ContextGcPlan | undefi
     beforeMessages: rows.length,
     afterMessages: rows.filter((row) => row.seq >= target.seq).length,
   };
-}
-
-function tokenBudget(options: ContextGcOptions): number {
-  return options.contextWindow * options.hardTokenRatio * TOKEN_TARGET_FRACTION;
 }
 
 function countSends(rows: readonly ContextWindowRow[], fromSeq: bigint): number {

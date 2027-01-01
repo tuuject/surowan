@@ -157,26 +157,29 @@ describe('CJK history in the canonical context', () => {
 
       const outcome = await runNext(4, 13, '丁');
 
-      // The turn boundary after the tool call collected up to the newest batch.
-      const checkpoint = fixtureSetup.store.db
+      // The turn boundary after the tool call collected. Two heavy batches beside
+      // the newest one would not fit the 16,000-token target; one does, and stays.
+      const checkpoints = fixtureSetup.store.db
         .prepare<[], { seq: bigint }>(
-          "SELECT seq FROM context_messages WHERE role = 'user' AND is_checkpoint = 1 ORDER BY seq DESC LIMIT 1",
+          "SELECT seq FROM context_messages WHERE role = 'user' AND is_checkpoint = 1 ORDER BY seq",
         )
-        .get();
+        .all();
+      expect(checkpoints).toHaveLength(4);
       const after = fixtureSetup.store.db
         .prepare<[], { head_seq: bigint; last_gc_at: string | null }>(
           'SELECT head_seq, last_gc_at FROM conversation_contexts',
         )
         .get();
       expect(after?.last_gc_at).not.toBeNull();
-      expect(after?.head_seq).toBe(checkpoint?.seq);
+      expect(after?.head_seq).toBe(checkpoints[2]?.seq);
       expect(after?.head_seq).toBeGreaterThan(before?.head_seq ?? 0n);
       const gcEvents = log.mock.calls
         .map(([line]) => (typeof line === 'string' && line.includes('"event":"context_gc"') ? JSON.parse(line) : null))
         .filter((event) => event !== null) as { before_tokens: number; after_tokens: number }[];
       expect(gcEvents).toHaveLength(1);
       expect(gcEvents[0]?.before_tokens).toBeGreaterThanOrEqual(HEAVY * 3);
-      expect(gcEvents[0]?.after_tokens).toBeLessThan(1_000);
+      expect(gcEvents[0]?.after_tokens).toBeGreaterThanOrEqual(HEAVY);
+      expect(gcEvents[0]?.after_tokens).toBeLessThan(HEAVY * 2);
       // The run was relieved, not closed.
       expect(outcome).toEqual({ state: 'completed', reason: 'completed' });
     } finally {
