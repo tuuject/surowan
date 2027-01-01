@@ -26,7 +26,7 @@ export const simulateAlarmTools: SimulateTools = () => {
         .map(([id, entry]) => ({ id, scheduled_at: entry.scheduledAt, summary: entry.summary }))
         // Alarms due at the same time keep their insertion order, which is by id.
         .sort((left, right) => Date.parse(left.scheduled_at) - Date.parse(right.scheduled_at));
-      const details = { items };
+      const details = { items, recurring: [] };
       return { text: JSON.stringify(details), details };
     }),
     delete_alarm: simulated(DeleteAlarmInputSchema, ({ id }) => {

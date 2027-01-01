@@ -12,7 +12,7 @@ Scheduled work in Surowan comes in two distinct forms — do not confuse them:
 | Created by | Someone in the chat asking the bot to remind them | An admin in the panel |
 | Schedule | Once, at a specific moment | Repeated by rules or cron |
 | Prompt | The user's own words | A trusted prompt written by the admin |
-| Can the bot change it | Yes (`alarm` / `list_alarm` / `delete_alarm`) | No, and it cannot even see the panel title |
+| Can the bot change it | Yes (`alarm` / `list_alarm` / `delete_alarm`) | No; it can only look up the enabled ones of the current conversation, without the panel title |
 | Panel page | **Alarms**, read-only audit | **Recurring alarms** |
 
 ## One-off alarms
@@ -25,7 +25,9 @@ You can inspect pending, fired or cancelled alarms under **Data → Alarms**, an
 
 Recurring alarms make the bot act on a timetable: greeting the group at 08:00, or posting a short brief at 18:00. Each one has four parts: which conversation to post in, when to fire, which time zone, and the prompt handed to the bot.
 
-Only admins can create or change them, on the **Data → Recurring alarms** page. Group members cannot request them, and the bot can neither create, read nor delete them.
+Only admins can create or change them, on the **Data → Recurring alarms** page. Group members cannot request them, and the bot cannot create, change or delete them.
+
+When someone asks why the daily greeting did not arrive, the bot can look up the enabled recurring alarms of the current conversation: the schedule, time zone, next run and the first 200 characters of the prompt. It may repeat these in the chat, so keep anything the group should not know out of the prompt. It cannot see disabled alarms or those of other conversations.
 
 ### Creating one
 
