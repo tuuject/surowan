@@ -30,6 +30,13 @@ export const common = {
   off: 'Off',
   requestFailed: 'Request failed',
   error: 'Error',
+  /** Asked before a page with unsaved edits is left. */
+  unsavedChanges: {
+    title: 'Leave this page?',
+    description: 'Your unsaved changes will be lost.',
+    leave: 'Discard and leave',
+    stay: 'Keep editing',
+  },
   /** The unknown-URL page rendered inside the shell. */
   notFound: {
     message: 'This page does not exist.',

@@ -3,7 +3,7 @@ import { Skeleton } from '@tuuject/koi-react/skeleton';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DetailError, FormActionBar, ListPageHeader, MonoValue } from '@/components/business';
+import { DetailError, FormActionBar, ListPageHeader, MonoValue, UnsavedChangesGuard } from '@/components/business';
 import { BasicSection } from '@/components/chats/chat-options-basic-section';
 import { DecisionGateSection } from '@/components/chats/chat-options-decision-gate-section';
 import {
@@ -490,6 +490,8 @@ function ChatOptionsForm({
           </form>
         </SectionedPage>
       </div>
+      {/* During a recovery the edits are already in the file; only the read-back is missing. */}
+      <UnsavedChangesGuard when={(parsed.changeCount > 0 || parsed.invalid) && !recovery} />
       <ModelSwitchConfirmDialog
         open={inUse !== null}
         count={inUse?.count ?? 0}

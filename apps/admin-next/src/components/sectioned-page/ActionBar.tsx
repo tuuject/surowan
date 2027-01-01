@@ -12,17 +12,18 @@ const CLEARANCE_MARGIN = 16;
  * under it. A page puts its status on the start and its buttons on the end.
  *
  * The bar measures itself (a callback ref plus a ResizeObserver, no effect) and writes its height plus its sticky
- * bottom inset, plus a small air gap, onto the page root as `--app-action-bar-clearance`. The page's sections use
+ * bottom inset, plus a small air gap, onto the document root as `--app-action-bar-clearance`. The page's sections use
  * that as their `scroll-margin-bottom`, so a bar that wraps onto a second line — a phone, a long error, a conflict's
  * Reload button — still leaves the control it covers clear of the sticky chrome. A one-line bar measures the same
- * value the fixed fallback assumes; a page without a bar keeps the fallback.
+ * value the fixed fallback assumes; a page without a bar keeps the fallback. The notifications, which live outside
+ * the page, stack above the bar by the same value.
  */
 export function ActionBar({ children }: { children: ReactNode }) {
   const measure = useCallback((el: HTMLDivElement | null) => {
-    const root = el === null ? null : el.closest<HTMLElement>('[data-sectioned-page]');
-    if (el === null || root === null) {
+    if (el === null) {
       return;
     }
+    const root = document.documentElement;
     const update = () => {
       // `bottom` is the sticky inset (16px plus the safe area); `getComputedStyle` resolves it to pixels.
       const inset = Number.parseFloat(getComputedStyle(el).bottom) || 0;

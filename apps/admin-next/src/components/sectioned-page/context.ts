@@ -32,7 +32,7 @@ export const STACKED_TOP = `calc(var(${HEADER_OFFSET}, ${HEADER_HEIGHT}) + 52px 
 /** Room a target keeps below itself when scrolled to, so the action bar (68px, 16px off the edge) doesn't cover it. */
 export const BAR_CLEARANCE = `calc(100px + ${SAFE_BOTTOM})`;
 /**
- * The measured clearance the ActionBar writes on the page root: its own height plus its sticky bottom inset plus
+ * The measured clearance the ActionBar writes on the document root: its own height plus its sticky bottom inset plus
  * a small air gap. A one-line bar matches the fixed `BAR_CLEARANCE` above; a bar that wraps (a phone, a long error,
  * a conflict's Reload button) measures taller and the sections follow it. This is an intentional deviation from the
  * design-system upstream, whose skeleton keeps the fixed value.

@@ -132,11 +132,13 @@ function AdminShell({
       // back to the root. clear()+setQueryData alone does not reliably
       // re-render the gate (the removed query's observer is not re-notified
       // by setQueryData), which is why the refetch is driven explicitly.
+      // The session is gone either way, so a page's unsaved edits must not
+      // hold the navigation (`ignoreBlocker`).
       await queryClient.cancelQueries();
       queryClient.removeQueries({ predicate: (query) => !isSessionQueryKey(query.queryKey) });
       queryClient.setQueryData(sessionQuery.queryKey, UNAUTHENTICATED_SESSION);
       await queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey });
-      await navigate({ to: '/' });
+      await navigate({ to: '/', ignoreBlocker: true });
     },
     onError: async () => {
       // Local sign-out must not leave the user on a dead shell or an error
@@ -147,7 +149,7 @@ function AdminShell({
       await queryClient.cancelQueries();
       queryClient.removeQueries({ predicate: (query) => !isSessionQueryKey(query.queryKey) });
       queryClient.setQueryData(sessionQuery.queryKey, UNAUTHENTICATED_SESSION);
-      await navigate({ to: '/' });
+      await navigate({ to: '/', ignoreBlocker: true });
     },
   });
 

@@ -208,6 +208,25 @@ export async function stubPrivateChat(page) {
 }
 
 /**
+ * Answers a save on the options page as if it had been applied, without writing
+ * anything: the response is the current list, so the next variant of the scene
+ * starts from the same state.
+ */
+export async function stubChatSave(page) {
+  await page.route(/\/api\/chats\/[^?]+\?/, async (route) => {
+    if (route.request().method() !== 'PATCH') {
+      await route.fallback();
+      return;
+    }
+    const host = new URL(route.request().url()).searchParams.get('host') ?? 'telegram';
+    const list = await page.request.get(`/api/chats?host=${host}`);
+    await route.fulfill({
+      json: { ...(await list.json()), apply: { applied: ['chat'], restart_required: [], rejected: [] } },
+    });
+  });
+}
+
+/**
  * Makes the fixture's stdio server a wildcard over the tools it advertises, so
  * the explicit binding editor has more than one tool to narrow to. Same body in
  * both phases; writes fall through untouched.

@@ -100,6 +100,48 @@ async function flowMemberPause(page, id, host) {
   await flowPauseFact(page, id, /^(仅机器人管理员|Bot admins only)$/);
 }
 
+/** The question an options page with unsaved changes asks before it is left. */
+const leaveDialog = (page) => page.getByRole('alertdialog', { name: /离开这个页面|Leave this page/i });
+
+/** Shows the question, answers 「继续编辑」 and checks that the address and the draft stayed. */
+async function flowKeepEditing(page) {
+  const dialog = leaveDialog(page);
+  await expect(dialog).toBeVisible();
+  await flowHold(page);
+  await dialog.getByRole('button', { name: /继续编辑|Keep editing/i }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/chats/${GROUP}`));
+  await expect(page.locator('#chat-language')).toHaveValue('de');
+  await flowHold(page);
+}
+
+/** Opens the phone navigation drawer and taps the Telegram page. */
+async function flowDrawerTelegram(page) {
+  await page.getByRole('button', { name: /打开导航|Open navigation/i }).click();
+  const link = page.getByRole('dialog').locator('a[href="/telegram"]');
+  await expect(link).toBeVisible();
+  await flowHold(page);
+  await link.click();
+}
+
+/**
+ * Answers a save as applied and keeps showing the saved language, without
+ * writing anything: a real write would leave the fixture waiting for a restart.
+ */
+async function flowStubLanguageSave(page) {
+  let language = null;
+  await page.route(/\/api\/chats(\/[^?]+)?\?host=telegram/, async (route) => {
+    const save = route.request().method() === 'PATCH';
+    if (save) {
+      language = route.request().postDataJSON().settings.language;
+    }
+    const list = await (await page.request.get('/api/chats?host=telegram')).json();
+    list.items.find((item) => item.id === GROUP).saved.language = language;
+    const apply = { applied: ['chat'], restart_required: [], rejected: [] };
+    await route.fulfill({ json: save ? { ...list, apply } : list });
+  });
+}
+
 /**
  * The recorded flows. Each is a user's walk through the options page; every
  * flow that writes puts the fixture back before it ends.
@@ -322,6 +364,54 @@ export const CHAT_OPTIONS_FLOWS = [
       await flowHold(page);
       await flowSave(page);
       await flowReloadMemberPause(page, false);
+    },
+  },
+  {
+    id: 'chat-options-leave-desktop',
+    async run(page) {
+      await flowOpenChats(page);
+      await flowOpenOptions(page, GROUP);
+      await page.locator('#chat-language').selectOption('de');
+      await expect(flowStatus(page)).toContainText(/1 项未保存|1 unsaved/i);
+      await flowHold(page);
+      await page.getByRole('link', { name: /返回会话列表|Back to Chats/i }).click();
+      await flowKeepEditing(page);
+      await page.evaluate(() => window.history.back());
+      await flowKeepEditing(page);
+      await page.locator('nav a[href="/telegram"]:visible').first().click();
+      await expect(leaveDialog(page)).toBeVisible();
+      await flowHold(page);
+      await leaveDialog(page)
+        .getByRole('button', { name: /放弃修改并离开|Discard and leave/i })
+        .click();
+      await page.waitForURL((url) => url.pathname === '/telegram');
+      await flowHold(page);
+    },
+  },
+  {
+    id: 'chat-options-leave-mobile',
+    viewport: { id: 'mobile', width: 390, height: 844 },
+    async run(page) {
+      await flowStubLanguageSave(page);
+      await flowOpenChats(page);
+      await flowOpenOptions(page, GROUP);
+      await page.locator('#chat-language').selectOption('de');
+      await expect(flowStatus(page)).toContainText(/1 项未保存|1 unsaved/i);
+      await flowHold(page);
+      await flowDrawerTelegram(page);
+      await flowKeepEditing(page);
+      await flowSave(page);
+      // The notification and the save bar are on screen together, one above the other.
+      const toast = page.getByRole('status').filter({ hasText: /已生效|Applied/i });
+      await expect(toast).toBeVisible();
+      const above = await toast.boundingBox();
+      const below = await flowStatus(page).boundingBox();
+      assert(above.y + above.height <= below.y, 'the notification covers the save bar');
+      await flowHold(page);
+      await flowDrawerTelegram(page);
+      await page.waitForURL((url) => url.pathname === '/telegram');
+      await expect(leaveDialog(page)).toBeHidden();
+      await flowHold(page);
     },
   },
 ];
