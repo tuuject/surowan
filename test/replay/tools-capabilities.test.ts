@@ -80,7 +80,7 @@ test('alarm capabilities schedule, list, and delete in memory and start unseeded
     { simulations: simulations() },
   );
   const unseeded = envelopeOf(await callCapability(replay, 'alarm-list-1', 'list_alarm', {}));
-  expect(JSON.parse(unseeded.text)).toEqual({ items: [] });
+  expect(JSON.parse(unseeded.text)).toEqual({ items: [], recurring: [] });
   // A year ahead of the real clock, whole seconds: a literal future date would
   // turn into a past one and start failing on its own.
   const scheduledAt = new Date(Math.floor(Date.now() / 1000) * 1000 + 365 * 24 * 60 * 60 * 1000).toISOString();
@@ -95,6 +95,7 @@ test('alarm capabilities schedule, list, and delete in memory and start unseeded
   const listed = envelopeOf(await callCapability(replay, 'alarm-list-2', 'list_alarm', {}));
   expect(JSON.parse(listed.text)).toEqual({
     items: [{ id: '1', scheduled_at: scheduledAt, summary: 'check the oven' }],
+    recurring: [],
   });
   expect(envelopeOf(await callCapability(replay, 'alarm-3', 'delete_alarm', { id: '1' }))).toEqual({
     text: 'Cancelled alarm 1',

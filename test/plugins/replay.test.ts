@@ -87,7 +87,7 @@ test('every replay starts without the alarms of the one before', async () => {
   };
   // By time, then by id.
   expect(listed.items.map(({ id }) => id)).toEqual(['2', '1', '3']);
-  expect(envelopeOf(await callCapability(run(), 'l2', 'list_alarm', {})).text).toBe('{"items":[]}');
+  expect(envelopeOf(await callCapability(run(), 'l2', 'list_alarm', {})).text).toBe('{"items":[],"recurring":[]}');
 });
 
 test('the prompt library, with its full texts, is read only for a scene that can search it', () => {

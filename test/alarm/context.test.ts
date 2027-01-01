@@ -5,8 +5,11 @@ import { fauxProvider } from '@earendil-works/pi-ai';
 import { afterEach, describe, expect, test } from 'vitest';
 import { loadConfig } from '../../src/adapters/local-monolith/config/index.ts';
 import { SqliteStore } from '../../src/adapters/local-monolith/database.ts';
+import { CronerScheduleEngine } from '../../src/adapters/local-monolith/recurring-schedule.ts';
 import { TelegramIngestion } from '../../src/ingress/telegram-ingestion/index.ts';
 import { BucketScheduler } from '../../src/orchestration/scheduler/index.ts';
+import { LongTaskService } from '../../src/store/long-tasks/index.ts';
+import { RecurringAlarmService } from '../../src/store/recurring-alarms/index.ts';
 import {
   fauxRegistry,
   renderInvocationContext,
@@ -203,5 +206,58 @@ describe('alarm authorization', () => {
       'alarm not found',
     );
     expect(getAlarmTask(store, legacy)?.task_state).toBe('waiting');
+  });
+});
+
+describe('recurring tasks in list_alarm', () => {
+  test('any caller sees the enabled recurring tasks of this conversation only, soonest first', async () => {
+    const { store, config, ingestion, scheduler, build } = await authFixture();
+    const at = new Date('2026-08-15T00:00:00.000Z');
+    ingestion.ingest(update(1, 'why was there no greeting tonight?', 99), at);
+    const context = build(processOne(scheduler, new Date(at.getTime() + 1_000)));
+    const recurring = new RecurringAlarmService({
+      store,
+      engine: new CronerScheduleEngine(),
+      tasks: new LongTaskService(store.orm),
+      config: () => config,
+    });
+    const create = (conversationId: bigint, title: string, prompt: string, rule: string, enabled = true) =>
+      recurring.create(
+        conversationId,
+        { title, prompt, rules: [rule], inputMode: 'cron', timeZone: 'Asia/Shanghai', enabled },
+        'admin',
+        at,
+      );
+    // 08:00 in Shanghai at `at`, so the evening task is the next one due.
+    create(context.conversationId, 'panel title', '🌅'.repeat(201), '0 8 * * *');
+    create(context.conversationId, 'panel title', 'Say good night', '0 22 * * *');
+    create(context.conversationId, 'panel title', 'Disabled task', '0 9 * * *', false);
+    const topic = recurring.ensureConversation(context.internalChatId, 7n, at);
+    create(topic, 'panel title', 'Another conversation', '0 9 * * *');
+
+    const result = await alarmTools(store, config, context).list_alarm.execute('list', {});
+    expect(result.details).toEqual({
+      items: [],
+      recurring: [
+        {
+          rules: ['0 22 * * *'],
+          time_zone: 'Asia/Shanghai',
+          next_fire_at: '2026-08-15T14:00:00.000Z',
+          prompt: 'Say good night',
+        },
+        {
+          rules: ['0 8 * * *'],
+          time_zone: 'Asia/Shanghai',
+          next_fire_at: '2026-08-16T00:00:00.000Z',
+          prompt: `${'🌅'.repeat(200)}…`,
+        },
+      ],
+    });
+    // The model reads the text, and the panel title stays in the panel.
+    expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(result.details) }]);
+    expect(JSON.stringify(result)).not.toContain('panel title');
+    expect(store.db.prepare("SELECT result_text FROM tool_calls WHERE tool_name = 'list_alarm'").get()).toEqual({
+      result_text: 'count=0 recurring=2',
+    });
   });
 });
