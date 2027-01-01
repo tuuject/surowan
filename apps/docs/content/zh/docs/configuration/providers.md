@@ -99,6 +99,7 @@ custom 必须写 `base_url` 与 `api`。`api` 只能是四种之一：
 - **`name`**：模型的上游展示名。面板会显示它，`/model` 列表在模型没有昵称时会把它附在 `provider / model` 后面，定位与校验始终用 `id`。
 - **`reasoning`**：模型能否思考。`false` 的模型不能声明 `thinking_levels`，`check-config` 会拒绝。
 - **`thinking_levels`**：该模型接受的思考级别，取值 `off`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`，从弱到强，至少一项、不能重复。省略则沿用 Pi 的默认档位（`off` 到 `high`）。
+  直连 `api.anthropic.com` 时，Claude 4.6 及之后的模型用 effort 表示级别，`minimal` 按 `low` 发送。Opus 5.5、Sonnet 5.6 这类不能关闭思考的模型，选 `off` 也按 `low` 运行。经网关访问的 Claude 模型不受这条影响。
 - **`input`**：至少一项，`text` 或 `image`。Agent 模型必须支持 `text`，Vision 模型必须支持 `image`。
 - **`context_window` / `max_tokens`**：上下文窗口与单次输出上限，`max_tokens` 不能大于 `context_window`。
 - **`cost`**：输入、输出、缓存读、缓存写四项，单位是**每百万 Token 的美元价**。它不参与预算判断（预算是按 Token 计的熔断），只用于计算并记录每次模型调用的费用。
