@@ -132,6 +132,71 @@ describe('context gc planning', () => {
     expect(plan.afterTokens).toBeLessThanOrEqual(100_000 * 0.6 * 0.8);
   });
 
+  test('a quiet history keeps as much as the token budget holds', () => {
+    // A bot that mostly listens: forty batches, one early send. No cut keeps
+    // `retained_sends_target` sends, which must not collapse the history to its
+    // newest batch.
+    const rows: ContextWindowRow[] = [];
+    for (let index = 0; index < 40; index += 1) {
+      rows.push(row(BigInt(index * 2 + 1), true, null, 2_500));
+      rows.push(row(BigInt(index * 2 + 2), false, index === 5 ? 1n : null, 500));
+    }
+    const options = {
+      ...base,
+      retainedSendsTarget: 20,
+      retainedSendsMax: 30,
+      // The output ceiling and 10k tokens of tool definitions share the window.
+      maxOutputTokens: 32_000,
+      estimatedInputTokens: 130_000,
+    };
+    const messages = transcript(rows);
+    const plan = planContextGc({
+      ...options,
+      transcriptSeqs: rows.map((entry) => entry.seq),
+      window: rows,
+      messages,
+    });
+    if (plan === undefined) {
+      throw new Error('Expected token-pressure collection');
+    }
+    // 200k * 0.6 * 0.8 - 32k - 10k leaves 54k: eighteen batches of 3k.
+    expect(plan.afterTokens).toBe(54_000);
+    expect(plan.targetSeq).toBe(45n);
+
+    // The cut has to relieve the pressure, or every following turn collects again.
+    const retained = rows.slice(plan.retainedIndex);
+    expect(
+      planContextGc({
+        ...options,
+        estimatedInputTokens: plan.afterTokens + 10_000,
+        headSeq: plan.targetSeq,
+        transcriptSeqs: retained.map((entry) => entry.seq),
+        window: retained,
+        messages: messages.slice(plan.retainedIndex),
+      }),
+    ).toBeUndefined();
+  });
+
+  test('keeps only the newest batch when the output ceiling leaves no room for history', () => {
+    const rows: ContextWindowRow[] = [];
+    for (let index = 0; index < 10; index += 1) {
+      rows.push(row(BigInt(index * 2 + 1), true, null, 2_500));
+      rows.push(row(BigInt(index * 2 + 2), false, null, 500));
+    }
+    const plan = planContextGc({
+      ...base,
+      retainedSendsTarget: 20,
+      retainedSendsMax: 30,
+      contextWindow: 100_000,
+      maxOutputTokens: 50_000,
+      estimatedInputTokens: 30_000,
+      transcriptSeqs: rows.map((entry) => entry.seq),
+      window: rows,
+      messages: transcript(rows),
+    });
+    expect(plan?.targetSeq).toBe(19n);
+  });
+
   test('under token pressure the send window cannot pick a cut that stays over budget', () => {
     // Ten batches, one send each. The two newest batches alone hold far more
     // than the token budget, so keeping `retained_sends_target` sends cannot

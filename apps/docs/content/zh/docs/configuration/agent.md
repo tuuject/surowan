@@ -83,7 +83,7 @@ Prompt 用 mustache 语法渲染，关闭 HTML 转义，也不提供 partial。�
 | `max_wall_clock_seconds` | `1800` | 单次运行的墙钟上限，必须大于 `idle_grace_seconds`。 |
 | `agent_cache_size` | `32` | 进程内缓存的 Pi Agent 实例上限；被驱逐的实例能从数据库重建等价历史。 |
 
-裁剪只丢历史、不做摘要，一次跨过多个 checkpoint 并向前推进保留窗口的起点。被淘汰的消息不会再回到模型面前，但对话本身不会因为裁剪而中断。
+裁剪只丢历史、不做摘要，一次跨过多个 checkpoint 并向前推进保留窗口的起点。因 Token 触发裁剪、而历史里的 `send` 又凑不够 `retained_sends_target` 时（例如 Bot 很少发言的群），会在 Token 预算内尽量多留历史；这个预算已经扣除模型的输出上限和工具定义。被淘汰的消息不会再回到模型面前，但对话本身不会因为裁剪而中断。
 
 `idle_grace_seconds` 是唯一受支持的长生命周期开关。大于 0 时，运行期间到期的批次会被接进同一个 Invocation，取 `0` 则退回「一次批次一次运行」，Conversation Context 依然连续。
 

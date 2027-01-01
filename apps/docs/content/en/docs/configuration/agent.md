@@ -83,7 +83,7 @@ An unknown variable name (including a section name) does not reject the configur
 | `max_wall_clock_seconds` | `1800` | Wall-clock ceiling of a single run; must exceed `idle_grace_seconds`. |
 | `agent_cache_size` | `32` | In-process cache of Pi agent instances; an evicted instance rebuilds an equivalent transcript from the database. |
 
-Trimming drops history without summarizing: GC jumps the retained window forward by whole checkpoints. Evicted messages never reach the model again, but the conversation itself is not interrupted.
+Trimming drops history without summarizing: GC jumps the retained window forward by whole checkpoints. When tokens trigger it and the history holds fewer `send` calls than `retained_sends_target` (a group where the bot rarely speaks, for example), it keeps as much history as the token budget allows, after setting aside the model's output ceiling and the tool definitions. Evicted messages never reach the model again, but the conversation itself is not interrupted.
 
 `idle_grace_seconds` is the only supported long-lived switch. Above `0`, batches that fall due while a run is alive are attached to the same invocation; `0` falls back to one invocation per batch while Conversation Context stays continuous.
 
