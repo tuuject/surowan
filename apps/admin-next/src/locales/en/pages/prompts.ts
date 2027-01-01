@@ -40,6 +40,7 @@ export const prompts = {
   groupCreationHint: 'This Chat has no group prompt yet; saving content creates one.',
   saved: 'Prompt saved. It applies from the next invocation.',
   savedToast: 'Prompt saved',
+  leaveTitle: 'Leave this prompt?',
   unchanged: 'The prompt is unchanged; nothing was saved.',
   conflict: 'The prompt changed elsewhere after you opened it. Reload and try again.',
   applyFailedTitle: 'The prompt was saved but could not be applied',

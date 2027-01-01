@@ -38,6 +38,7 @@ export const prompts: typeof promptsEn = {
   groupCreationHint: '该会话还没有群组提示词，保存后会创建。',
   saved: '提示词已保存，从下一次运行起生效。',
   savedToast: '提示词已保存',
+  leaveTitle: '离开这份提示词？',
   unchanged: '提示词没有变化，未保存任何内容。',
   conflict: '提示词在你打开后被别处修改过，请重新加载后再试。',
   applyFailedTitle: '提示词已保存，但未能应用',

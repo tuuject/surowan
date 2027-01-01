@@ -1,4 +1,4 @@
-import { type ShouldBlockFn, useBlocker, useMatch } from '@tanstack/react-router';
+import { deepEqual, type ShouldBlockFn, useBlocker, useMatch } from '@tanstack/react-router';
 import { type ReactElement, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LeaveHold } from '@/hooks/use-leave-hold';
@@ -11,16 +11,24 @@ import { ConfirmDialog } from './confirm-dialog';
  */
 export function UnsavedChangesGuard({
   when,
-  leave,
-}: {
-  readonly when: boolean;
+  ...question
+}: LeaveQuestionProps & { readonly when: boolean }): ReactElement | null {
+  return when ? <LeaveQuestion {...question} /> : null;
+}
+
+interface LeaveQuestionProps {
   readonly leave: LeaveHold;
-}): ReactElement | null {
-  return when ? <LeaveQuestion leave={leave} /> : null;
+  /** Names what is left when that is less than the page. */
+  readonly title?: string;
+  /**
+   * For a page that edits one of several things and keeps the choice in the address: which one a search names.
+   * Choosing another one is asked about like leaving the page. Keep the function stable.
+   */
+  readonly subjectOf?: (search: Record<string, unknown>) => string;
 }
 
 /** Mounted exactly while the page has something to lose. */
-function LeaveQuestion({ leave }: { readonly leave: LeaveHold }): ReactElement {
+function LeaveQuestion({ leave, title, subjectOf }: LeaveQuestionProps): ReactElement {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   // The route, not the path: `/harness/` and `/Harness` show the same page.
@@ -31,7 +39,11 @@ function LeaveQuestion({ leave }: { readonly leave: LeaveHold }): ReactElement {
         // The page was left already and only stays on screen until the next one has loaded.
         return false;
       }
-      if (current.pathname === next.pathname) {
+      if (
+        next.routeId === page &&
+        deepEqual(current.params, next.params) &&
+        subjectOf?.(current.search) === subjectOf?.(next.search)
+      ) {
         // Back changes the address before the question is answered, so the browser's Forward can return here with
         // the dialog still open. That Back is over. Blocking it now would make the router step forward once more,
         // and with nowhere to step it would swallow the next Back instead.
@@ -46,7 +58,7 @@ function LeaveQuestion({ leave }: { readonly leave: LeaveHold }): ReactElement {
         setAsking(true);
       });
     },
-    [leave, page],
+    [leave, page, subjectOf],
   );
   useBlocker({ shouldBlockFn });
   // The question can lose its reason while it is open: the save behind it ended, or a refresh replaced the form. A
@@ -60,7 +72,7 @@ function LeaveQuestion({ leave }: { readonly leave: LeaveHold }): ReactElement {
           leave.stay();
         }
       }}
-      title={t('common.unsavedChanges.title')}
+      title={title ?? t('common.unsavedChanges.title')}
       description={t('common.unsavedChanges.description')}
       confirmText={t('common.unsavedChanges.leave')}
       cancelText={t('common.unsavedChanges.stay')}

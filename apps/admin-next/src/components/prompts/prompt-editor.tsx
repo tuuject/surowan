@@ -5,7 +5,7 @@ import { SuccessIcon, WarningIcon } from '@tuuject/koi-react/icons';
 import { Input } from '@tuuject/koi-react/input';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { sizes } from '@tuuject/koi-tokens/dimensions';
-import { type ReactElement, type Ref, useState } from 'react';
+import type { ReactElement, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MonoValue, TimeText, ToneBadge } from '@/components/business';
 import type { PromptDocument, PromptVersionItem } from '@/lib/api/prompts.ts';
@@ -54,14 +54,11 @@ function WriteNotice({ notice }: { readonly notice: Notice | null }): ReactEleme
   }
 }
 
-/**
- * The editor is seeded from the file view and re-seeded whenever that view's
- * content hash changes (scope switch, refetch after a conflict): the draft only
- * survives while it still describes the content its hash pins.
- */
 export function PromptEditor({
   file,
   applied,
+  draft,
+  onChange,
   notice,
   saving,
   onSave,
@@ -69,28 +66,26 @@ export function PromptEditor({
 }: {
   readonly file: PromptDocument;
   readonly applied: PromptVersionItem | null;
+  readonly draft: PromptDraft;
+  readonly onChange: (draft: PromptDraft) => void;
   readonly notice: Notice | null;
   readonly saving: boolean;
   readonly onSave: (draft: PromptDraft) => void;
   readonly insertRef?: Ref<MarkdownInsertHandle | null> | undefined;
 }): ReactElement {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState<PromptDraft | null>(null);
-  const current =
-    draft !== null && draft.hash === file.content_hash
-      ? draft
-      : { hash: file.content_hash, text: file.prompt, note: '' };
   const matches = applied !== null && applied.content_hash === file.content_hash;
   return (
     <div className={css({ '& > :not(:last-child)': { marginBlockEnd: '4' } })}>
       <Field id="prompt-text" label={t('pages.prompts.promptLabel')}>
         <MarkdownInput
           id="prompt-text"
-          value={current.text}
+          value={draft.text}
           placeholder={t('pages.prompts.promptPlaceholder')}
           minHeight="384px"
           insertRef={insertRef}
-          onChange={(text) => setDraft({ hash: file.content_hash, text, note: current.note })}
+          disabled={saving}
+          onChange={(text) => onChange({ ...draft, text })}
         />
       </Field>
       <Field
@@ -100,10 +95,11 @@ export function PromptEditor({
         help={t('pages.prompts.noteHint', { count: MAX_NOTE_CHARS })}
       >
         <Input
-          value={current.note}
+          value={draft.note}
           maxLength={MAX_NOTE_CHARS}
+          disabled={saving}
           placeholder={t('pages.prompts.notePlaceholder')}
-          onChange={(event) => setDraft({ hash: file.content_hash, text: current.text, note: event.target.value })}
+          onChange={(event) => onChange({ ...draft, note: event.target.value })}
           dir="auto"
         />
       </Field>
@@ -143,7 +139,7 @@ export function PromptEditor({
       ) : null}
       <WriteNotice notice={notice} />
       <div>
-        <Button loading={saving} loadingLabel={t('pages.prompts.saving')} onClick={() => onSave(current)}>
+        <Button loading={saving} loadingLabel={t('pages.prompts.saving')} onClick={() => onSave(draft)}>
           {t('pages.prompts.save')}
         </Button>
       </div>
