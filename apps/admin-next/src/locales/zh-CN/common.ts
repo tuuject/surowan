@@ -28,6 +28,13 @@ export const common: typeof commonEn = {
   off: '关闭',
   requestFailed: '请求失败',
   error: '错误',
+  /** Asked before a page with unsaved edits is left. */
+  unsavedChanges: {
+    title: '离开这个页面？',
+    description: '未保存的修改会丢失。',
+    leave: '放弃修改并离开',
+    stay: '继续编辑',
+  },
   /** The unknown-URL page rendered inside the shell. */
   notFound: {
     message: '这个页面不存在。',

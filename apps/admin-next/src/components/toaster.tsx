@@ -1,6 +1,7 @@
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { Toast } from '@tuuject/koi-react/toast';
 import { useTranslation } from 'react-i18next';
+import { ACTION_BAR_CLEARANCE_VAR } from '@/components/sectioned-page/context';
 import { useToasts } from '@/lib/toast';
 
 /**
@@ -10,7 +11,8 @@ import { useToasts } from '@/lib/toast';
  *
  * The stack takes no pointer events and toasts have no close button: a
  * notification must never swallow a click on the page underneath. They dismiss
- * on the store's own timer.
+ * on the store's own timer. On a page with a floating save bar the stack sits
+ * above the bar, whose status and buttons would otherwise be hidden meanwhile.
  */
 export function Toaster() {
   const { t } = useTranslation();
@@ -22,7 +24,8 @@ export function Toaster() {
       className={css({
         position: 'fixed',
         insetInline: '0',
-        bottom: '0',
+        // The measured clearance already holds the 16px of air that the padding adds again.
+        bottom: `calc(var(${ACTION_BAR_CLEARANCE_VAR}, token(spacing.4)) - token(spacing.4))`,
         zIndex: 'toast',
         display: 'flex',
         flexDirection: 'column',
