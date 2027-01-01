@@ -9,6 +9,7 @@
 import type { Api } from 'grammy';
 import type { Message, User } from 'grammy/types';
 import {
+  type ChatCommandSettings,
   type ControlCommandName,
   commandListing,
   commandsFor,
@@ -82,16 +83,23 @@ export interface CommandRegistrationApi {
   deleteMyCommands(other?: { readonly scope?: CommandScopeChat }, signal?: CommandDeletionSignal): Promise<unknown>;
 }
 
-/** The Telegram command menu for one language; the neutral catalog's entries with the admin marker. */
-export function botCommandsFor(language: ChatLanguage): readonly BotCommandRegistration[] {
+/**
+ * The Telegram command menu for one language: the neutral catalog's entries with
+ * the admin marker, which a command `chat` opened to its members does not carry.
+ */
+export function botCommandsFor(
+  language: ChatLanguage,
+  chat: ChatCommandSettings = {},
+): readonly BotCommandRegistration[] {
   return commandsFor('telegram').map((entry) => ({
     command: entry.name,
-    description: commandListing(entry, 'telegram', language),
+    description: commandListing(entry, 'telegram', language, chat),
   }));
 }
 
-// The global menu keeps the default language: Telegram only lets a chat override
-// the whole menu, so a Chat with another language gets its own chat scope.
+// The global menu is the one of a Chat that configures nothing: Telegram only
+// lets a chat override the whole menu, so a Chat whose menu reads differently
+// (another language, `/pause` open to members) gets its own chat scope.
 export const BOT_COMMANDS: readonly BotCommandRegistration[] = botCommandsFor(DEFAULT_CHAT_LANGUAGE);
 
 function assertHandled(commands: readonly BotCommandRegistration[]): void {
@@ -111,14 +119,13 @@ export async function registerBotCommands(
   await api.setMyCommands(commands);
 }
 
-/** Sets the menu seen by one Chat in its own language. */
+/** Sets the menu seen by one Chat; `commands` is what `botCommandsFor` returns for it. */
 export async function setChatBotCommands(
   api: CommandRegistrationApi,
   chatId: number,
-  language: ChatLanguage,
+  commands: readonly BotCommandRegistration[],
   signal?: AbortSignal,
 ): Promise<void> {
-  const commands = botCommandsFor(language);
   assertHandled(commands);
   await api.setMyCommands(
     commands,

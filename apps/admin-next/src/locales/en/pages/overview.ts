@@ -41,7 +41,7 @@ export const overview = {
   fieldTelegram: 'Telegram',
   fieldDiscord: 'Discord',
   sleepUntil: 'until <time>{{time}}</time>',
-  adminPauses: 'Administrator pauses',
+  pausedChats: 'Paused Chats',
   none: 'None',
   pausedSince: 'since <time>{{time}}</time>',
   operations: 'Operations',

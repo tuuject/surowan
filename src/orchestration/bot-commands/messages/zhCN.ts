@@ -7,6 +7,7 @@ import type { BotCommandMessages } from './index.ts';
  */
 export const zhCN: BotCommandMessages = {
   adminSuffix: '（仅管理员）',
+  adminByDefaultSuffix: '（默认仅管理员）',
   hostTerms: {
     accountId: {
       'telegram-numeric-id': 'Telegram 数字 ID',
@@ -110,6 +111,7 @@ export const zhCN: BotCommandMessages = {
   participationAskOnly: '参与模式：仅 /ask 唤起',
   participationMentionOnly: '参与模式：仅 @Bot 唤起',
   paused: '已暂停本群互动，发送 /resume 可恢复。',
+  pausedByMember: '已暂停本群互动，本 Bot 的管理员发送 /resume 可恢复。',
   resumed: '已恢复本群互动。',
   cutTopicDone: (cutPoint) => `已切掉${cutPoint}及更早的历史，并清空该话题的连续 Context。`,
   rebuildNotStored: '当前 Chat 尚未入库，无需重建连续 Context。',

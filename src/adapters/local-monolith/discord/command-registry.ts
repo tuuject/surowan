@@ -19,6 +19,7 @@ import {
   isControlCommandName,
   MEMBER_TARGET_COMMANDS,
 } from '../../../orchestration/bot-commands/catalog.ts';
+import { DEFAULT_CHAT_LANGUAGE } from '../../../platform/chat-language.ts';
 import type { DiscordCommandDefinition, DiscordCommandOption } from './transport.ts';
 
 /** Discord's limit for a command description, in characters. */
@@ -47,7 +48,8 @@ function optionOf(entry: BotCommandCatalogEntry): DiscordCommandOption | undefin
 }
 
 function definitionOf(entry: BotCommandCatalogEntry): DiscordCommandDefinition {
-  const description = commandListing(entry, 'discord');
+  // Discord has one command list for the whole server, never one per channel.
+  const description = commandListing(entry, 'discord', DEFAULT_CHAT_LANGUAGE, 'every');
   if (description.length > DESCRIPTION_LIMIT) {
     throw new Error(`The description of /${entry.name} is longer than Discord accepts (${description.length})`);
   }

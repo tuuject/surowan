@@ -75,6 +75,7 @@ test('GET /chats lists one host at a time: Discord channels by string id, Telegr
       'mcp',
       'model',
       'participation',
+      'pause_by_members',
       'provider',
       'thinking_level',
       'timezone',

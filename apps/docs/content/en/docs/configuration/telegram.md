@@ -58,6 +58,7 @@ All three are hot, but only for batches opened afterwards: a batch already colle
 - `timezone` overrides the default timezone and is what participation windows are resolved in. It is a restart field.
 - `instructions_file` points at the chat's extra prompt, layered on top of the global persona; the path resolves against the configuration's directory. Editing the path or the content is hot: the next run uses the new prompt and keeps the Conversation Context.
 - `language` (optional) picks the language for this chat's bot command replies and menu, bundled manual and product knowledge; it defaults to `zh-CN`, accepts only `ar`, `en-US`, `de`, `fr`, `es`, `ru`, `ko`, `ja`, `zh-CN`, `zh-HK` and `zh-TW`, and is hot. See [Bot command language](../guides/chats.md#bot-command-language).
+- `pause_by_members` (optional, `false` by default): `true` lets every member of the group the bot can identify as a personal account run `/pause`; `/resume` stays with `admins`. A private chat that sets it is rejected. See [Letting members pause the bot](../guides/chats.md#letting-members-pause-the-bot).
 - `provider` / `model` / `thinking_level` are the per-Chat model override; `provider` and `model` must be written together, and a Topic follows its chat.
 - `ignored_user_ids` is this chat's ignore list: those members' new messages and edits only keep their update audit rows and never reach messages or Context. In live messages, `/ask`, `/help`, `/ignoreme` and `/unignoreme` still get through. The list is hot and does not rewrite existing data.
 
@@ -65,7 +66,7 @@ Adding or removing a chat is hot: removal immediately rejects that chat's update
 
 ## Administrators
 
-`admins` is the array of Telegram user IDs and the single source of truth for bot administrators: only those members can use `/pause`, `/resume`, `/model`, `/effort`, `/cut_topic`, `/rebuild_context` and `/allowlist`. The list is hot, so the next command uses it. Members can get their numeric ID with `/whoami`. The panel's Bot admins page edits this list.
+`admins` is the array of Telegram user IDs and the single source of truth for bot administrators: only those members can use `/pause`, `/resume`, `/model`, `/effort`, `/cut_topic`, `/rebuild_context` and `/allowlist` (`pause_by_members` can open `/pause` to the members of one group). The list is hot, so the next command uses it. Members can get their numeric ID with `/whoami`. The panel's Bot admins page edits this list.
 
 ## Participation
 
@@ -190,4 +191,4 @@ Which model consolidates is decided by `tool_model` (which inherits the global a
 
 ## How changes take effect
 
-`token`, the three batch timing fields, `admins`, `sticker_sets`, `process_bot_messages`, adding or removing a chat, per-Chat model overrides, `language`, `instructions_file`, `ignored_user_ids`, `participation`, `proactive_reply`, `decision_gate`, `group_memory`, `mcp` and `dictionary_injection_mode` are hot; `topic_ids`, `timezone`, `sticker_trigger_enabled` and `mention_typing_enabled` need a restart. The full matrix and failure handling are in [configuration lifecycle](lifecycle.md).
+`token`, the three batch timing fields, `admins`, `sticker_sets`, `process_bot_messages`, adding or removing a chat, per-Chat model overrides, `language`, `pause_by_members`, `instructions_file`, `ignored_user_ids`, `participation`, `proactive_reply`, `decision_gate`, `group_memory`, `mcp` and `dictionary_injection_mode` are hot; `topic_ids`, `timezone`, `sticker_trigger_enabled` and `mention_typing_enabled` need a restart. The full matrix and failure handling are in [configuration lifecycle](lifecycle.md).

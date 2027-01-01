@@ -1,8 +1,10 @@
 import { Field } from '@tuuject/koi-react/field';
 import { Input } from '@tuuject/koi-react/input';
 import { css } from '@tuuject/koi-react/styled-system/css';
+import { Switch } from '@tuuject/koi-react/switch';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SettingRow } from '@/components/business';
 import { PageSection } from '@/components/sectioned-page';
 import type { ChatsView } from '@/lib/api/chats.ts';
 import type { ChatHost } from '@/lib/host.ts';
@@ -13,6 +15,7 @@ import { ChatSettingsFields } from './chat-settings-fields.tsx';
 export function BasicSection({
   host,
   id,
+  group,
   view,
   draft,
   topicError,
@@ -22,6 +25,8 @@ export function BasicSection({
 }: {
   readonly host: ChatHost;
   readonly id: string;
+  /** A private Chat has nobody else to open `/pause` to. */
+  readonly group: boolean;
   readonly view: ChatsView;
   readonly draft: BasicDraft;
   /** Shown on the topic field; `error` covers the model and thinking level together. */
@@ -67,6 +72,18 @@ export function BasicSection({
           disabled={disabled}
           onChange={onChange}
         />
+        {group ? (
+          <SettingRow label={t('pages.chats.pauseByMembersLabel')} description={t('pages.chats.pauseByMembersHint')}>
+            {({ id: switchId, describedBy }) => (
+              <Switch
+                id={switchId}
+                aria-describedby={describedBy}
+                checked={draft.pauseByMembers}
+                onCheckedChange={(pauseByMembers) => onChange({ pauseByMembers })}
+              />
+            )}
+          </SettingRow>
+        ) : null}
       </fieldset>
       <SectionError message={error} />
     </PageSection>

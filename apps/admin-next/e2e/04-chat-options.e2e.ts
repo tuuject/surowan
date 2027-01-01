@@ -106,6 +106,7 @@ test('the gate and MCP sections render their saved values while their queries ar
   const saved = {
     topic_ids: null,
     language: null,
+    pause_by_members: false,
     provider: null,
     model: null,
     thinking_level: null,

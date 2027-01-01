@@ -2,6 +2,7 @@ import type { BotCommandMessages } from './index.ts';
 
 export const de: BotCommandMessages = {
   adminSuffix: ' (nur Admins)',
+  adminByDefaultSuffix: ' (standardmäßig nur Admins)',
   hostTerms: {
     accountId: {
       'telegram-numeric-id': 'numerische Telegram-Benutzer-ID',
@@ -128,6 +129,7 @@ export const de: BotCommandMessages = {
   participationAskOnly: 'Teilnahmemodus: nur /ask weckt den Bot',
   participationMentionOnly: 'Teilnahmemodus: nur Erwähnungen des Bots wecken ihn',
   paused: 'Interaktion in diesem Chat pausiert. Sende /resume, um sie fortzusetzen.',
+  pausedByMember: 'Interaktion in diesem Chat pausiert. Ein Administrator dieses Bots kann sie mit /resume fortsetzen.',
   resumed: 'Interaktion in diesem Chat fortgesetzt.',
   cutTopicDone: (cutPoint) =>
     `Verlauf bis einschließlich ${cutPoint} abgeschnitten und den fortlaufenden Context dieses Themas geleert.`,

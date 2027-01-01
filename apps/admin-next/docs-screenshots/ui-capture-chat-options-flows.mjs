@@ -1,7 +1,7 @@
 /** Recorded flows of the Chat options page for `ui-capture.mjs record`. */
 import { strict as assert } from 'node:assert';
 import { expect } from '@playwright/test';
-import { CHANNEL, GROUP, PRIVATE, stubPrivateChat } from './ui-capture-chat-options-kit.mjs';
+import { CHANNEL, GROUP, openRowDetails, PRIVATE, stubPrivateChat } from './ui-capture-chat-options-kit.mjs';
 
 /** Opens the Chats list on one host for a flow. */
 async function flowOpenChats(page, host = 'telegram') {
@@ -35,6 +35,70 @@ async function flowSave(page) {
 
 /** The group memory section of the options page. */
 const groupMemorySection = (page) => page.locator('[data-page-section="groupMemory"]');
+
+/** The switch that opens `/pause` to every member, in the Basics section. */
+const memberPauseSwitch = (page) =>
+  page.locator('[data-page-section="basic"]').getByRole('switch', { name: /用 \/pause 暂停|pause with \/pause/i });
+
+/** Holds a state long enough for someone watching the recording to read it. */
+const flowHold = (page) => page.waitForTimeout(1100);
+
+/** Scrolls the member-pause switch clear of the sticky bar and shows its current state. */
+async function flowShowMemberPause(page, on) {
+  const toggle = memberPauseSwitch(page);
+  await toggle.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await expect(toggle).toBeChecked({ checked: on });
+  await flowHold(page);
+}
+
+/** Reloads the options page and checks that the saved switch came back. */
+async function flowReloadMemberPause(page, on) {
+  await page.reload();
+  await flowShowMemberPause(page, on);
+  await expect(flowStatus(page)).toContainText(/没有修改|No changes/i);
+}
+
+/** Goes back to the list and reads 「谁能暂停」 in the row's expanded details. */
+async function flowPauseFact(page, id, wording) {
+  await page.getByRole('link', { name: /返回会话列表|Back to Chats/i }).click();
+  await page.waitForURL((url) => url.pathname === '/chats');
+  await openRowDetails(page, id);
+  const details = page.locator('[data-chat-details]:visible').first();
+  const fact = details.locator('dl > div').filter({ has: page.getByText(/^(谁能暂停|Who can pause)$/) });
+  await expect(fact.locator('dd')).toHaveText(wording);
+  await fact.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await flowHold(page);
+}
+
+/** Toggle, discard, toggle again, save, reload, read the list, then put the fixture back. */
+async function flowMemberPause(page, id, host) {
+  const toggle = memberPauseSwitch(page);
+  await flowOpenChats(page, host);
+  await flowOpenOptions(page, id);
+  await flowShowMemberPause(page, false);
+  await toggle.check();
+  await expect(flowStatus(page)).toContainText(/1 项未保存|1 unsaved/i);
+  await flowHold(page);
+  await page.getByRole('button', { name: /放弃修改|Discard changes/i }).click();
+  await expect(toggle).not.toBeChecked();
+  await expect(flowStatus(page)).toContainText(/没有修改|No changes/i);
+  await flowHold(page);
+  await toggle.check();
+  await flowHold(page);
+  await flowSave(page);
+  await flowHold(page);
+  await flowReloadMemberPause(page, true);
+  await flowPauseFact(page, id, /^(所有成员|All members)$/);
+  // Put the fixture back, and check that switching off survives a reload too.
+  await flowOpenOptions(page, id);
+  await flowShowMemberPause(page, true);
+  await toggle.uncheck();
+  await expect(flowStatus(page)).toContainText(/1 项未保存|1 unsaved/i);
+  await flowHold(page);
+  await flowSave(page);
+  await flowReloadMemberPause(page, false);
+  await flowPauseFact(page, id, /^(仅机器人管理员|Bot admins only)$/);
+}
 
 /**
  * The recorded flows. Each is a user's walk through the options page; every
@@ -221,6 +285,43 @@ export const CHAT_OPTIONS_FLOWS = [
       await flowSave(page);
       await memory.getByRole('switch').first().uncheck();
       await flowSave(page);
+    },
+  },
+  {
+    id: 'chat-options-member-pause-group',
+    async run(page) {
+      await flowMemberPause(page, GROUP, 'telegram');
+    },
+  },
+  {
+    id: 'chat-options-member-pause-discord',
+    async run(page) {
+      await flowMemberPause(page, CHANNEL, 'discord');
+    },
+  },
+  {
+    id: 'chat-options-member-pause-mobile',
+    viewport: { id: 'mobile', width: 390, height: 844 },
+    async run(page) {
+      const toggle = memberPauseSwitch(page);
+      await flowOpenChats(page);
+      await flowOpenOptions(page, GROUP);
+      await flowShowMemberPause(page, false);
+      await toggle.check();
+      await expect(flowStatus(page)).toContainText(/1 项未保存|1 unsaved/i);
+      await flowHold(page);
+      await flowSave(page);
+      await flowHold(page);
+      await flowReloadMemberPause(page, true);
+      await flowPauseFact(page, GROUP, /^(所有成员|All members)$/);
+      // Put the fixture back.
+      await flowOpenOptions(page, GROUP);
+      await flowShowMemberPause(page, true);
+      await toggle.uncheck();
+      await expect(flowStatus(page)).toContainText(/1 项未保存|1 unsaved/i);
+      await flowHold(page);
+      await flowSave(page);
+      await flowReloadMemberPause(page, false);
     },
   },
 ];

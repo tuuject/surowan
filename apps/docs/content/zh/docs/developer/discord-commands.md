@@ -7,7 +7,7 @@ description: Discord 上 slash 命令的注册与识别、管理员与成员权�
 
 Bot 的控制命令在 Discord 上是 **slash 命令**。和 Telegram 一样，它们是**确定性回复**：不经过 `send` 工具、不进入模型，也不作为聊天消息入库；失败只写日志。Telegram 上的同名命令见 [Telegram 命令](telegram-commands.md)，Discord 的设置见 [Discord 配置](../configuration/discord.md)。
 
-本页引用的回复文字是默认的简体中文文案。回复、`/help`、拒绝提示与失败通知跟随频道的 `language` 设置（见 [Bot 命令语言](../guides/chats.md#bot-命令语言)）；斜杠命令描述是全局注册的，Discord 没有按频道的命令列表，所以描述保持默认的简体中文。
+本页引用的回复文字是默认的简体中文文案。回复、`/help`、拒绝提示与失败通知跟随频道的 `language` 设置（见 [Bot 命令语言](../guides/chats.md#bot-命令语言)）；斜杠命令描述是全局注册的，Discord 没有按频道的命令列表，所以描述保持默认的简体中文，`/pause` 固定标作「默认仅管理员」。
 
 ## 识别与注册
 
@@ -28,6 +28,8 @@ Bot 的控制命令在 Discord 上是 **slash 命令**。和 Telegram 一样，�
 | 任何人 | 能触达这只 Bot 的发送者 | `/help`、`/status` |
 
 管理员只由用户 ID 是否在 `discord.admins` 里决定，服务器角色、「管理员」权限或服务器所有者身份都不起作用。非管理员使用管理员命令只会收到 `该命令仅对本 Bot 的管理员可用。`
+
+例外只有 `/pause`：频道的 `pause_by_members` 为 `true` 时，它在这个频道里降为「成员」层级，`/resume` 不变。见[让成员暂停 Bot](../guides/chats.md#让成员暂停-bot)。
 
 ## 谁能看到回复
 
@@ -54,7 +56,7 @@ Discord 的回复可以限定可见范围。只与调用者自己有关的命令
 /unignoreme — 恢复 Bot 接收你在本 Chat 的消息
 ```
 
-管理员会多出一段：一个空行、`管理员命令：` 标题，再加八条管理员命令。被列入本频道 `ignored_user_ids` 的成员仍能用 `/help`，但只列 `/help`、`/ignoreme`、`/unignoreme`，并附一句 `Bot 正在忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
+管理员会多出一段：一个空行、`管理员命令：` 标题，再加八条管理员命令。频道开放了 `/pause` 时，它对所有成员列在前一段，管理员命令剩七条。被列入本频道 `ignored_user_ids` 的成员仍能用 `/help`，但只列 `/help`、`/ignoreme`、`/unignoreme`，并附一句 `Bot 正在忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
 
 ## 命令细节
 
@@ -102,7 +104,7 @@ Discord 的命令回复整个频道都看得到，所以配置写入失败时只
 
 ### /pause 与 /resume
 
-与 Telegram 相同：`/pause` 暂停本频道互动，把本频道仍在收集、排队与尚未注入的批次置为过期，取消尚未投递的任务回执，中止排队中和正在运行的 Invocation；回执是 `已暂停本群互动，发送 /resume 可恢复。` `/resume` 删除暂停记录，回 `已恢复本群互动。` 暂停期间收到的消息仍然入库。
+与 Telegram 相同：`/pause` 暂停本频道互动，把本频道仍在收集、排队与尚未注入的批次置为过期，取消尚未投递的任务回执，中止排队中和正在运行的 Invocation；回执是 `已暂停本群互动，发送 /resume 可恢复。` 频道的 `pause_by_members` 为 `true` 时成员也能执行，非管理员的回执是 `已暂停本群互动，本 Bot 的管理员发送 /resume 可恢复。` `/resume` 始终只有管理员能用，它删除暂停记录，回 `已恢复本群互动。` 暂停期间收到的消息仍然入库。
 
 ### /cut_topic
 

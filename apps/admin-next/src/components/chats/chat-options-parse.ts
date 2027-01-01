@@ -131,6 +131,7 @@ function basicSettings(
     settings: {
       ...(host === 'discord' ? {} : { topic_ids: topicIds }),
       language: draft.language === '' ? null : draft.language,
+      pause_by_members: draft.pauseByMembers,
       provider: override?.provider ?? null,
       model: override?.model ?? null,
       thinking_level: draft.thinking === 'inherit' ? null : draft.thinking,

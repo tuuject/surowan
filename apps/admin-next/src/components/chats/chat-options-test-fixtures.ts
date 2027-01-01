@@ -46,6 +46,7 @@ export function chat(overrides: Partial<ChatEntry> = {}): ChatEntry {
   const saved = {
     topic_ids: ['12'],
     language: null,
+    pause_by_members: false,
     provider: null,
     model: null,
     thinking_level: null,

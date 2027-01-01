@@ -54,6 +54,7 @@ export interface WindowDraft {
 export interface BasicDraft {
   readonly topicIds: string;
   readonly language: ChatLanguage | '';
+  readonly pauseByMembers: boolean;
   readonly model: string;
   readonly thinking: ThinkingLevel | 'inherit';
 }
@@ -258,6 +259,7 @@ export function freshBasicDraft(chat: ChatEntry): BasicDraft {
   return {
     topicIds: saved?.topic_ids?.join(', ') ?? '',
     language: saved?.language ?? '',
+    pauseByMembers: saved?.pause_by_members ?? false,
     model,
     thinking,
   };
@@ -354,6 +356,7 @@ export function sameBasicDraft(left: BasicDraft, right: BasicDraft): boolean {
   return (
     left.topicIds === right.topicIds &&
     left.language === right.language &&
+    left.pauseByMembers === right.pauseByMembers &&
     left.model === right.model &&
     left.thinking === right.thinking
   );

@@ -2,6 +2,7 @@ import type { BotCommandMessages } from './index.ts';
 
 export const ru: BotCommandMessages = {
   adminSuffix: ' (только админы)',
+  adminByDefaultSuffix: ' (по умолчанию только админы)',
   hostTerms: {
     accountId: {
       'telegram-numeric-id': 'числовой ID Telegram',
@@ -121,6 +122,8 @@ export const ru: BotCommandMessages = {
   participationAskOnly: 'Режим участия: только /ask пробуждает бота',
   participationMentionOnly: 'Режим участия: только упоминания бота пробуждают его',
   paused: 'Взаимодействие в этом чате приостановлено. Отправьте /resume, чтобы продолжить.',
+  pausedByMember:
+    'Взаимодействие в этом чате приостановлено. Чтобы продолжить, администратор этого бота может отправить /resume.',
   resumed: 'Взаимодействие в этом чате возобновлено.',
   cutTopicDone: (cutPoint) => `История обрезана по ${cutPoint} включительно, непрерывный Context этой темы очищен.`,
   rebuildNotStored: 'Этот чат ещё не сохранён; непрерывного Context для пересборки нет.',

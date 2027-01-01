@@ -37,9 +37,11 @@ const GroupMemoryBodySchema = Type.Object(
 );
 const groupMemoryValidator = Compile(GroupMemoryBodySchema);
 const LanguageProperty = Type.Optional(Type.Union([ChatLanguageSchema, Type.Null()]));
+const PauseByMembersProperty = Type.Optional(Type.Boolean());
 const SettingsProperties = {
   topic_ids: Type.Union([Type.Array(TopicIdSchema, { minItems: 1, uniqueItems: true }), Type.Null()]),
   language: LanguageProperty,
+  pause_by_members: PauseByMembersProperty,
   provider: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
   model: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
   thinking_level: Type.Union([ThinkingLevelSchema, Type.Null()]),
@@ -58,6 +60,7 @@ const createValidator = Compile(CreateSchema);
 // Its id is a Snowflake: a decimal string the whole way, never a number.
 const DiscordSettingsProperties = {
   language: LanguageProperty,
+  pause_by_members: PauseByMembersProperty,
   provider: SettingsProperties.provider,
   model: SettingsProperties.model,
   thinking_level: SettingsProperties.thinking_level,
@@ -117,7 +120,7 @@ export function parseChatSettings(value: unknown, host: HostKind = 'telegram'): 
     if (!discordSettingsValidator.Check(value)) {
       throw new AdminQueryError(
         'invalid_body',
-        'Expected provider, model and thinking_level (and optionally language or abort_running); use null to inherit',
+        'Expected provider, model and thinking_level (and optionally language, pause_by_members or abort_running); use null to inherit',
       );
     }
     return value;
@@ -125,7 +128,7 @@ export function parseChatSettings(value: unknown, host: HostKind = 'telegram'): 
   if (!settingsValidator.Check(value)) {
     throw new AdminQueryError(
       'invalid_body',
-      'Expected topic_ids, provider, model and thinking_level (and optionally language or abort_running); use null to inherit or allow all topics',
+      'Expected topic_ids, provider, model and thinking_level (and optionally language, pause_by_members or abort_running); use null to inherit or allow all topics',
     );
   }
   return value;
@@ -136,7 +139,7 @@ export function parseCreateChat(value: unknown, host: HostKind = 'telegram'): An
     if (!discordCreateValidator.Check(value)) {
       throw new AdminQueryError(
         'invalid_body',
-        'Expected a string Chat ID; provider, model and thinking_level; optional language',
+        'Expected a string Chat ID; provider, model and thinking_level; optional language and pause_by_members',
       );
     }
     return value;
@@ -144,7 +147,7 @@ export function parseCreateChat(value: unknown, host: HostKind = 'telegram'): An
   if (!createValidator.Check(value)) {
     throw new AdminQueryError(
       'invalid_body',
-      'Expected a string Chat ID; topic_ids, provider, model and thinking_level; optional language',
+      'Expected a string Chat ID; topic_ids, provider, model and thinking_level; optional language and pause_by_members',
     );
   }
   return value;
@@ -201,6 +204,7 @@ function managedSettings(body: Omit<ChatSettingsBody, 'abort_running'>): Omit<Fi
   return {
     ...(topicIds === undefined ? {} : { topic_ids: topicIds }),
     ...(body.language === undefined || body.language === null ? {} : { language: body.language }),
+    ...(body.pause_by_members === true ? { pause_by_members: true } : {}),
     ...(body.provider === null ? {} : { provider: body.provider }),
     ...(body.model === null ? {} : { model: body.model }),
     ...(body.thinking_level === null ? {} : { thinking_level: body.thinking_level }),
@@ -211,6 +215,7 @@ function managedDiscordSettings(body: Omit<DiscordChatSettingsBody, 'abort_runni
   checkModelOverride(body);
   return {
     ...(body.language === undefined || body.language === null ? {} : { language: body.language }),
+    ...(body.pause_by_members === true ? { pause_by_members: true } : {}),
     ...(body.provider === null ? {} : { provider: body.provider }),
     ...(body.model === null ? {} : { model: body.model }),
     ...(body.thinking_level === null ? {} : { thinking_level: body.thinking_level }),
@@ -258,6 +263,7 @@ export function createChat(file: FileConfig, host: HostKind, body: AnyCreateChat
   if (chats.some((chat) => chat.id === id)) {
     throw new AdminQueryError('chat_exists', `Chat ${id} is already configured`, 409);
   }
+  checkPauseByMembers(host, id, body);
   const settings = 'topic_ids' in body ? managedSettings(body) : managedDiscordSettings(body);
   return [{ path: [section, 'chats', chats.length], value: { id, ...settings } }];
 }
@@ -270,8 +276,16 @@ function chatIndex(file: FileConfig, host: HostKind, id: ConfiguredChatId): numb
   return index;
 }
 
-type ManagedChatSettings = Partial<Pick<FileChat, 'topic_ids' | 'language' | 'provider' | 'model' | 'thinking_level'>> &
-  Partial<Pick<DiscordFileChat, 'language' | 'provider' | 'model' | 'thinking_level'>>;
+type SharedSettingsKey = 'language' | 'pause_by_members' | 'provider' | 'model' | 'thinking_level';
+type ManagedChatSettings = Partial<Pick<FileChat, 'topic_ids' | SharedSettingsKey>> &
+  Partial<Pick<DiscordFileChat, SharedSettingsKey>>;
+
+/** A private Chat's one member could pause it for good: only an administrator can resume. */
+function checkPauseByMembers(host: HostKind, id: ConfiguredChatId, body: AnyChatSettingsBody): void {
+  if (body.pause_by_members === true && host === 'telegram' && Number(id) > 0) {
+    throw new AdminQueryError('invalid_body', 'Private chats cannot open /pause to members');
+  }
+}
 
 export function updateChat(
   file: FileConfig,
@@ -280,6 +294,7 @@ export function updateChat(
   body: AnyChatSettingsBody,
 ): ConfigEdit[] {
   const index = chatIndex(file, host, id);
+  checkPauseByMembers(host, id, body);
   const { section, chats } = fileSection(file, host);
   const current: ManagedChatSettings | undefined = chats[index];
   const settings: ManagedChatSettings = 'topic_ids' in body ? managedSettings(body) : managedDiscordSettings(body);
@@ -297,6 +312,13 @@ export function updateChat(
     if (current?.language !== next) {
       edits.push({ path: [section, 'chats', index, 'language'], value: next });
     }
+  }
+  // Omitted leaves it alone as well. Off removes the key, so the file never keeps two spellings of the default.
+  if (body.pause_by_members !== undefined && (current?.pause_by_members ?? false) !== body.pause_by_members) {
+    edits.push({
+      path: [section, 'chats', index, 'pause_by_members'],
+      value: body.pause_by_members ? true : undefined,
+    });
   }
   return edits;
 }

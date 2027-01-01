@@ -100,6 +100,8 @@ export interface ChatSettings {
   readonly topic_ids?: readonly string[] | null;
   /** `null` removes the override and returns the Chat to the default language. */
   readonly language?: ChatLanguage | null;
+  /** Lets every member of a group run `/pause`; omitted keeps the stored value. */
+  readonly pause_by_members?: boolean;
   readonly provider: string | null;
   readonly model: string | null;
   readonly thinking_level: ThinkingLevel | null;
@@ -113,6 +115,7 @@ export interface ChatSettings {
 export interface ChatSettingsView {
   readonly topic_ids?: readonly string[] | null;
   readonly language: ChatLanguage | null;
+  readonly pause_by_members: boolean;
   readonly provider: string | null;
   readonly model: string | null;
   readonly thinking_level: ThinkingLevel | null;

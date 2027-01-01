@@ -2,6 +2,7 @@ import type { BotCommandMessages } from './index.ts';
 
 export const ja: BotCommandMessages = {
   adminSuffix: '（管理者のみ）',
+  adminByDefaultSuffix: '（既定では管理者のみ）',
   hostTerms: {
     accountId: {
       'telegram-numeric-id': 'Telegram の数字 ID',
@@ -119,6 +120,8 @@ export const ja: BotCommandMessages = {
   participationAskOnly: '参加モード：/ask のみで呼び出し',
   participationMentionOnly: '参加モード：Bot への @メンションのみで呼び出し',
   paused: 'このチャットでの Bot の参加を一時停止しました。再開するには /resume を送信してください。',
+  pausedByMember:
+    'このチャットでの Bot の参加を一時停止しました。再開するには、この Bot の管理者が /resume を送信してください。',
   resumed: 'このチャットでの Bot の参加を再開しました。',
   cutTopicDone: (cutPoint) => `${cutPoint}以前の履歴を切り、このトピックの連続 Context を空にしました。`,
   rebuildNotStored: 'この Chat はまだ保存されていません。再構築する連続 Context はありません。',

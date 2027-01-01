@@ -114,6 +114,7 @@ export function configurationView(config: RawConfig) {
         id: BigInt(chat.id).toString(),
         topic_ids: chat.topic_ids?.map((id) => BigInt(id).toString()),
         language: chat.language,
+        pause_by_members: chat.pause_by_members,
         ignored_user_ids: chat.ignored_user_ids?.map((id) => BigInt(id).toString()),
         timezone: chat.timezone,
         participation: chat.participation,
@@ -144,6 +145,7 @@ export function configurationView(config: RawConfig) {
             chats: config.discord.chats.map((chat) => ({
               id: chat.id,
               language: chat.language,
+              pause_by_members: chat.pause_by_members,
               ignored_user_ids: chat.ignored_user_ids,
               timezone: chat.timezone,
               participation: chat.participation,

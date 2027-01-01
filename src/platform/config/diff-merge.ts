@@ -138,6 +138,10 @@ const HOT_GROUP_MEMORY_PATHS = [
   /^discord\.chats\[\d+\]\.group_memory(\.|$)/,
 ];
 const HOT_CHAT_LANGUAGE_PATHS = [/^telegram\.chats\[-?\d+\]\.language$/, /^discord\.chats\[\d+\]\.language$/];
+const HOT_PAUSE_BY_MEMBERS_PATHS = [
+  /^telegram\.chats\[-?\d+\]\.pause_by_members$/,
+  /^discord\.chats\[\d+\]\.pause_by_members$/,
+];
 const HOT_PROACTIVE_REPLY_PATHS = [
   /^telegram\.proactive_reply(\.|$)/,
   /^telegram\.chats\[-?\d+\]\.proactive_reply(\.|$)/,
@@ -180,6 +184,10 @@ export function classify(path: string): ConfigChangeKind {
   // Command replies, the selected manual and product knowledge are read from
   // the published snapshot; a language edit or clear never needs a restart.
   if (HOT_CHAT_LANGUAGE_PATHS.some((pattern) => pattern.test(path))) {
+    return 'hot';
+  }
+  // Who may run `/pause` is asked of the published configuration on every command.
+  if (HOT_PAUSE_BY_MEMBERS_PATHS.some((pattern) => pattern.test(path))) {
     return 'hot';
   }
   // Same for spontaneous-participation tuning: the gate resolves the current

@@ -43,6 +43,7 @@ function chatRow(host: 'telegram' | 'discord', id: string, type: string, title: 
   const saved = {
     ...(host === 'discord' ? {} : { topic_ids: ['12'] }),
     language: null,
+    pause_by_members: false,
     provider: null,
     model: null,
     thinking_level: null,

@@ -3,6 +3,7 @@ import type { BotCommandMessages } from './index.ts';
 /** US English; concise enough for Telegram and Discord command descriptions. */
 export const enUS: BotCommandMessages = {
   adminSuffix: ' (admin only)',
+  adminByDefaultSuffix: ' (admin only by default)',
   hostTerms: {
     accountId: {
       'telegram-numeric-id': 'Telegram numeric ID',
@@ -122,6 +123,7 @@ export const enUS: BotCommandMessages = {
   participationAskOnly: 'Participation mode: only /ask wakes the bot',
   participationMentionOnly: 'Participation mode: only mentions of the bot wake it',
   paused: 'Paused interaction in this chat. Send /resume to resume.',
+  pausedByMember: 'Paused interaction in this chat. An administrator of this bot can send /resume to resume.',
   resumed: 'Resumed interaction in this chat.',
   cutTopicDone: (cutPoint) =>
     `Cut the history up to ${cutPoint} and earlier, and cleared this topic's continuous Context.`,

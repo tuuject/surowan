@@ -32,6 +32,11 @@ export const chats: typeof chatsEn = {
   chatLanguageHint:
     '本会话的 Bot 命令回复语言，也用于 Telegram 命令菜单。中文选项（zh-CN、zh-HK、zh-TW）均使用简体中文手册与产品知识，其他语言使用英文手册与产品知识。默认使用简体中文。',
   chatLanguageDefault: '默认（简体中文）',
+  pauseByMembersLabel: '允许所有成员用 /pause 暂停',
+  pauseByMembersHint: '恢复仍需机器人管理员发送 /resume。',
+  pauseAccessLabel: '谁能暂停',
+  pauseAccessMembers: '所有成员',
+  pauseAccessAdmins: '仅机器人管理员',
   agentModelLabel: '主模型',
   globalDefaultModel: '全局默认（{{model}}）',
   modelHint: '更换模型会把思考强度重置为该模型支持的最弱档；选择全局默认会同时清除模型和思考强度的覆盖。',

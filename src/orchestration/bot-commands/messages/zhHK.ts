@@ -3,6 +3,7 @@ import type { BotCommandMessages } from './index.ts';
 /** 香港繁體：用「用戶、訊息、設定、預設、群組」等本地用詞，技術 token 保持原文。 */
 export const zhHK: BotCommandMessages = {
   adminSuffix: '（僅管理員）',
+  adminByDefaultSuffix: '（預設僅管理員）',
   hostTerms: {
     accountId: {
       'telegram-numeric-id': 'Telegram 數字 ID',
@@ -108,6 +109,7 @@ export const zhHK: BotCommandMessages = {
   participationAskOnly: '參與模式：僅 /ask 喚起',
   participationMentionOnly: '參與模式：僅 @Bot 喚起',
   paused: '已暫停本群組互動，傳送 /resume 可恢復。',
+  pausedByMember: '已暫停本群組互動，本 Bot 的管理員傳送 /resume 可恢復。',
   resumed: '已恢復本群組互動。',
   cutTopicDone: (cutPoint) => `已切掉${cutPoint}及更早的歷史，並清空該話題的連續 Context。`,
   rebuildNotStored: '目前 Chat 尚未入庫，無需重建連續 Context。',

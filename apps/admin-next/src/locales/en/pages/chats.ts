@@ -34,6 +34,11 @@ export const chats = {
   chatLanguageHint:
     'Language for this Chat’s bot command replies and, on Telegram, its command menu. Chinese locales (zh-CN, zh-HK, zh-TW) use the Simplified Chinese manual and product knowledge; all other locales use English. Default is Simplified Chinese.',
   chatLanguageDefault: 'Default (Simplified Chinese)',
+  pauseByMembersLabel: 'Let every member pause with /pause',
+  pauseByMembersHint: 'Resuming still takes a bot admin sending /resume.',
+  pauseAccessLabel: 'Who can pause',
+  pauseAccessMembers: 'All members',
+  pauseAccessAdmins: 'Bot admins only',
   agentModelLabel: 'Agent model',
   globalDefaultModel: 'Global default ({{model}})',
   modelHint: 'Changing the model resets thinking to its weakest effort. Global default clears both overrides.',

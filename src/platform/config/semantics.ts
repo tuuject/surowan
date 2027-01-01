@@ -154,6 +154,10 @@ export function validateSemantics(config: FileConfig, options: ValidateSemantics
     if (chat.proactive_reply !== undefined && chat.id > 0) {
       throw new Error(`Chat ${chat.id} is a private chat and cannot configure proactive_reply`);
     }
+    // Its one member could pause a chat that only an administrator can resume.
+    if (chat.pause_by_members !== undefined && chat.id > 0) {
+      throw new Error(`Chat ${chat.id} is a private chat and cannot configure pause_by_members`);
+    }
     validateDecisionGateChat(chat);
     if (chat.timezone !== undefined) {
       validateTimezone(chat.timezone, `chat ${chat.id} timezone`);

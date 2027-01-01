@@ -6,12 +6,14 @@
 import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import {
+  BOT_COMMANDS,
+  type BotCommandRegistration,
   botCommandsFor,
   clearChatBotCommands,
   setChatBotCommands,
 } from '../../../ingress/telegram-ingestion/commands.ts';
 import type { ChatLanguage } from '../../../platform/chat-language.ts';
-import { DEFAULT_CHAT_LANGUAGE, isChatLanguage, resolveChatLanguage } from '../../../platform/chat-language.ts';
+import { isChatLanguage, resolveChatLanguage } from '../../../platform/chat-language.ts';
 import type { RawConfig } from '../../../platform/config/index.ts';
 import { configuredChats, resolveChatConfig } from '../../../platform/config/index.ts';
 import type { RuntimeConfigurationStore } from '../../../platform/runtime-config.ts';
@@ -29,11 +31,16 @@ function scopeKey(botId: number): string {
   return `${SCOPE_KEY_PREFIX}${String(botId)}`;
 }
 
-/** Stable identity of the command list one language registers. */
-export function commandMenuFingerprint(language: ChatLanguage): string {
-  return createHash('sha256')
-    .update(JSON.stringify(botCommandsFor(language)))
-    .digest('hex');
+/** Stable identity of one command list. */
+export function commandMenuFingerprint(commands: readonly BotCommandRegistration[]): string {
+  return createHash('sha256').update(JSON.stringify(commands)).digest('hex');
+}
+
+/** The menu one Chat shows: its language, its commands as that Chat opened them, and their identity. */
+interface ChatMenu {
+  readonly language: ChatLanguage;
+  readonly commands: readonly BotCommandRegistration[];
+  readonly fingerprint: string;
 }
 
 function parseScopeState(value: unknown): TelegramCommandScopeState | undefined {
@@ -145,7 +152,7 @@ export interface TelegramCommandScopeSyncResult {
 }
 
 type ScopeOperation =
-  | { readonly kind: 'set'; readonly chatId: number; readonly language: ChatLanguage; readonly fingerprint: string }
+  | { readonly kind: 'set'; readonly chatId: number; readonly menu: ChatMenu }
   | { readonly kind: 'delete'; readonly chatId: number; readonly tracked: boolean };
 
 interface BuildPlanOptions {
@@ -186,27 +193,33 @@ function buildPlan(options: BuildPlanOptions): readonly ScopeOperation[] {
     }
   }
 
-  const desired = new Map<number, ChatLanguage>();
+  const globalFingerprint = commandMenuFingerprint(BOT_COMMANDS);
+  const desired = new Map<number, ChatMenu>();
   for (const liveId of liveIds) {
     const liveConfig = resolveChatConfig(config, store.orm, {
       hostKind: 'telegram',
       hostChatId: BigInt(liveId),
     });
     const language = resolveChatLanguage(liveConfig?.language);
-    if (language !== DEFAULT_CHAT_LANGUAGE) {
-      desired.set(liveId, language);
+    const commands = botCommandsFor(language, liveConfig);
+    const fingerprint = commandMenuFingerprint(commands);
+    if (fingerprint !== globalFingerprint) {
+      desired.set(liveId, { language, commands, fingerprint });
     }
   }
 
   const desiredOps: ScopeOperation[] = [];
-  for (const [chatId, language] of desired) {
-    const fingerprint = commandMenuFingerprint(language);
+  for (const [chatId, menu] of desired) {
     const previous = scopes.get(chatId);
-    if (previous?.status === 'set' && previous.language === language && previous.fingerprint === fingerprint) {
+    if (
+      previous?.status === 'set' &&
+      previous.language === menu.language &&
+      previous.fingerprint === menu.fingerprint
+    ) {
       cleanupCandidates.delete(chatId);
       continue;
     }
-    desiredOps.push({ kind: 'set', chatId, language, fingerprint });
+    desiredOps.push({ kind: 'set', chatId, menu });
   }
 
   const pendingDeleteOps: ScopeOperation[] = [];
@@ -281,7 +294,7 @@ export async function syncTelegramCommandScopes(
       persist();
       cleanupCandidates.delete(operation.chatId);
       try {
-        await setChatBotCommands(instance.api, operation.chatId, operation.language, signal);
+        await setChatBotCommands(instance.api, operation.chatId, operation.menu.commands, signal);
       } catch (error) {
         if (aborted()) {
           return 'aborted';
@@ -298,8 +311,8 @@ export async function syncTelegramCommandScopes(
       }
       scopes.set(operation.chatId, {
         status: 'set',
-        language: operation.language,
-        fingerprint: operation.fingerprint,
+        language: operation.menu.language,
+        fingerprint: operation.menu.fingerprint,
       });
       persist();
       return 'done';

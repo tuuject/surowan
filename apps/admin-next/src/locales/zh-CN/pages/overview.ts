@@ -40,7 +40,7 @@ export const overview: typeof overviewEn = {
   fieldTelegram: 'Telegram',
   fieldDiscord: 'Discord',
   sleepUntil: '直到 <time>{{time}}</time>',
-  adminPauses: '管理员暂停',
+  pausedChats: '暂停的会话',
   none: '无',
   pausedSince: '自 <time>{{time}}</time> 起',
   operations: '运维操作',

@@ -115,6 +115,16 @@ These commands only change the sender, apply to every Topic of the chat, never t
 
 Administrators can change it for somebody else with `/ignorethem` and `/unignorethem`: follow the command with the member's ID or @ them, or on Telegram reply to one of their messages with no argument. See [Telegram commands](../developer/telegram-commands.md#ignorethem-and-unignorethem). Both pairs edit the same list, so a member an administrator ignored can still send `/unignoreme`. Administrators can also edit `ignored_user_ids` directly, and the change applies immediately.
 
+## Letting members pause the bot
+
+By default only bot administrators can quiet the bot with `/pause`. Turn on **Let every member pause with /pause** in the **Basics** section of the chat's options page, and any member of that group or Discord channel can run it without finding an administrator first.
+
+- **Resuming still takes a bot administrator**: `/resume` does not open with it, so a chat a member paused waits for an administrator.
+- The sender must be identifiable as a personal account. Anonymous administrators and channel identities cannot use it, and neither can members on the ignore list.
+- Once it is on, members see `/pause` in `/help`, and the Telegram command menu of that chat no longer marks it as admin only. Discord shares one command description across the whole server, so there it always reads "admin only by default" (in Chinese).
+
+It is the chat's optional `pause_by_members` field; leaving it out means off. A change applies immediately and does not touch a chat that is already paused. Private chats do not have this option.
+
 ## Active hours and the attention window
 
 By default a listed group chat opens a message batch for any triggerable message. With active hours configured, only messages that address the bot directly can open one outside the schedule; a hit then opens an attention window, and messages inside it are treated as if the schedule were active. Trigger keywords are independent of the schedule: outside *Only /ask* mode a keyword hit is a direct trigger like an @mention, bypassing proactive sampling and the entry gate; with no gate ordinary messages still open batches, and keywords simply count as direct wakes.

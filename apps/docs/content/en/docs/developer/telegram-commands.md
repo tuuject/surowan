@@ -17,7 +17,7 @@ The reply strings quoted on this page are the default Simplified Chinese copy. A
 - Trailing text is parsed as an argument only by `/model`, `/effort`, `/ignorethem` and `/unignorethem`; every other command ignores it.
 - Commands only run in a chat the allowlist already accepts — `/allowlist` is the single exception.
 
-The commands are also registered as the Telegram command menu, in the same order `/help` uses. The global menu is registered in Simplified Chinese; a configured chat whose `language` is not the default gets a `BotCommandScopeChat` menu in its language, and returning it to the default or removing the chat deletes that scope. A menu failure is logged and never blocks the connection; a hot configuration apply resynchronizes the scopes.
+The commands are also registered as the Telegram command menu, in the same order `/help` uses. The global menu is registered in Simplified Chinese; a configured chat whose `language` is not the default, or that opened `/pause` with `pause_by_members`, gets its own `BotCommandScopeChat` menu, and returning both to the default or removing the chat deletes that scope. A menu failure is logged and never blocks the connection; a hot configuration apply resynchronizes the scopes.
 
 ## Who may use them
 
@@ -31,6 +31,8 @@ An anonymous administrator (`sender_chat`) or a channel identity is nobody to th
 
 Admin status is decided by sender ID, not by being a group owner or a Telegram administrator. A non-admin sending an admin command only gets `该命令仅对本 Bot 的管理员可用。`
 
+`/pause` is the one exception: in a group whose `pause_by_members` is `true` it moves to the member tier, while `/resume` stays where it is. See [Letting members pause the bot](../guides/chats.md#letting-members-pause-the-bot).
+
 ## /help
 
 ```text
@@ -42,7 +44,7 @@ Admin status is decided by sender ID, not by being a group owner or a Telegram a
 /unignoreme — 恢复 Bot 接收你在本 Chat 的消息
 ```
 
-- Only the commands the sender can actually use in this chat are listed, in menu order. An admin gets an extra block: a blank line, the `管理员命令：` heading, then all nine admin commands (no repeated "admin only" marker there).
+- Only the commands the sender can actually use in this chat are listed, in menu order. An admin gets an extra block: a blank line, the `管理员命令：` heading, then all nine admin commands (no repeated "admin only" marker there). Where the chat opened `/pause`, it is listed in the first block for every member, and the admin block has eight.
 - Without an identifiable personal account, `/whoami`, `/ignoreme` and `/unignoreme` are omitted.
 - A member listed in the chat's `ignored_user_ids` still gets `/help`, but it lists only `/ask`, `/help`, `/ignoreme` and `/unignoreme`, ending with `Bot 正在忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
 
@@ -138,7 +140,9 @@ Both pairs edit the same list: a member an admin ignored can send `/unignoreme`,
 
 `/pause` stops interaction in the chat. It expires every batch of the chat that is still collecting or queued (including running invocations' batches not yet injected), cancels queued task receipts, marks queued invocations aborted, and aborts the one already running (the messages it was answering get no reply). The reply is `已暂停本群互动，发送 /resume 可恢复。`
 
-`/resume` deletes the pause record and replies `已恢复本群互动。` Messages received while paused were still stored, so they become visible history after resuming.
+When the chat's `pause_by_members` is `true`, any member the bot can identify as a personal account may run `/pause`. A member who is not an admin gets the reply `已暂停本群互动，本 Bot 的管理员发送 /resume 可恢复。` Anonymous administrators and channel identities are still refused, with `无法识别发送者，请使用个人账号发送命令。`
+
+`/resume` is always admin only. It deletes the pause record and replies `已恢复本群互动。` Messages received while paused were still stored, so they become visible history after resuming.
 
 ### /cut_topic
 
@@ -174,7 +178,7 @@ Replies with the sender's numeric Telegram ID, ready to paste into `telegram.adm
 
 On startup the service first drains the Telegram updates that accumulated while it was down. Among them:
 
-- `/pause` and `/resume` are **replayed** in update order, still passing the same admin, chat/topic and sender checks. Their state is the only thing that has to survive downtime.
+- `/pause` and `/resume` are **replayed** in update order, still passing the same permission, chat/topic and sender checks. Their state is the only thing that has to survive downtime.
 - Every other recognised command (`/allowlist`, `/model`, `/effort`, `/cut_topic`, `/rebuild_context`, `/help`, `/ignoreme`, `/unignoreme`, `/ignorethem`, `/unignorethem`) is audited and then dropped: the effect is not replayed, and the message is not handed to the model as chat content. Send it again after startup.
 - The backlog sends no command replies, so a replayed `/pause` looks silent.
 

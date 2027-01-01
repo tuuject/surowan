@@ -4,6 +4,7 @@ const ltr = (text: string): string => `\u2066${text}\u2069`;
 
 export const ar: BotCommandMessages = {
   adminSuffix: ' (للمشرفين فقط)',
+  adminByDefaultSuffix: ' (للمشرفين فقط افتراضيًا)',
   hostTerms: {
     accountId: {
       'telegram-numeric-id': 'معرّف Telegram الرقمي',
@@ -115,6 +116,7 @@ export const ar: BotCommandMessages = {
   participationAskOnly: `وضع المشاركة: ${ltr('/ask')} فقط يوقظ البوت`,
   participationMentionOnly: 'وضع المشاركة: إشارات @ إلى البوت فقط توقظه',
   paused: `أُوقف التفاعل في هذه الدردشة مؤقتًا. أرسل ${ltr('/resume')} للاستئناف.`,
+  pausedByMember: `أُوقف التفاعل في هذه الدردشة مؤقتًا. يمكن لأحد مشرفي هذا البوت إرسال ${ltr('/resume')} للاستئناف.`,
   resumed: 'استُؤنف التفاعل في هذه الدردشة.',
   cutTopicDone: (cutPoint) => `قُطع السجل حتى ${cutPoint} وما قبله، وأُفرغ Context الموضوع المستمر.`,
   rebuildNotStored: 'هذه الدردشة غير محفوظة بعد؛ لا يوجد Context مستمر لإعادة بنائه.',

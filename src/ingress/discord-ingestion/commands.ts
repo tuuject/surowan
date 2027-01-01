@@ -211,7 +211,7 @@ export class DiscordCommandEdge {
     if ((chatConfig.ignored_user_ids ?? []).includes(sender.id.toString()) && !entry.ignoredPassthrough) {
       return messages.ignoredHelpHint;
     }
-    return this.#commands.refusal(name, DISCORD_INGESTION_HOST_KIND, sender, language);
+    return this.#commands.refusal(name, chat, sender, language);
   }
 
   /** The Chat's current command language, for replies the interaction handler writes itself. */

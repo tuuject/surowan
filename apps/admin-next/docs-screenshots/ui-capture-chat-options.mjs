@@ -42,6 +42,7 @@ import {
   GROUP,
   MISSING,
   openChats,
+  openRowDetails,
   openRowMenu,
   openSection,
   overrideGateThreshold,
@@ -60,6 +61,13 @@ export const CHAT_OPTIONS_SCENES = [
     async run(page) {
       await openChats(page);
       await openRowMenu(page, GROUP);
+    },
+  },
+  {
+    id: 'chat-options-list-details',
+    async run(page) {
+      await openChats(page);
+      await openRowDetails(page, GROUP);
     },
   },
   {
@@ -148,6 +156,16 @@ export const CHAT_OPTIONS_SCENES = [
       await expect(page.locator('#chat-options-status')).toContainText(/项未保存|unsaved/i);
       // Both changed sections carry the nav mark (screen-reader text).
       assert((await page.getByText('，有未保存修改').count()) >= 2, 'the changed sections carry no nav mark');
+    },
+  },
+  {
+    // `/pause` opened to members: the switch on, as one unsaved change.
+    id: 'chat-options-after-member-pause',
+    async run(page) {
+      await requireOptionsPage(page, 'telegram', 'the Chat options page only exists after the change');
+      const basic = await openSection(page, GROUP, 'basic');
+      await basic.getByRole('switch', { name: /用 \/pause 暂停|pause with \/pause/i }).check();
+      await expect(page.locator('#chat-options-status')).toContainText(/1 项未保存|1 unsaved/i);
     },
   },
   {

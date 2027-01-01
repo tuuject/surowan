@@ -15,7 +15,7 @@ Bot 自带一组控制命令。它们是**确定性回复**，不经过 `send` �
 - 命令后面跟的文字，只有 `/model`、`/effort`、`/ignorethem` 与 `/unignorethem` 当参数解析，其余命令忽略。
 - 命令只在该 Chat 已被 allowlist 接受时才会执行（`/allowlist` 是唯一例外，见下）。
 
-服务会把这些命令注册成 Telegram 的命令菜单，顺序与 `/help` 一致。全局菜单使用简体中文；已配置且 `language` 不是默认值的 Chat 使用 `BotCommandScopeChat` 注册该语言的菜单，改回默认语言或移除 Chat 时用 `deleteMyCommands` 清理对应 scope。菜单同步失败只写日志，不会阻塞连接；配置热应用后会重新同步。
+服务会把这些命令注册成 Telegram 的命令菜单，顺序与 `/help` 一致。全局菜单使用简体中文；已配置且 `language` 不是默认值、或用 `pause_by_members` 开放了 `/pause` 的 Chat 使用 `BotCommandScopeChat` 注册自己的菜单，两项都改回默认或移除 Chat 时用 `deleteMyCommands` 清理对应 scope。菜单同步失败只写日志，不会阻塞连接；配置热应用后会重新同步。
 
 ## 权限
 
@@ -29,6 +29,8 @@ Bot 自带一组控制命令。它们是**确定性回复**，不经过 `send` �
 
 管理员命令由发送者 ID 判定，不是「群主」或「Telegram 管理员身份」。非管理员发送管理员命令只会收到 `该命令仅对本 Bot 的管理员可用。`
 
+例外只有 `/pause`：群的 `pause_by_members` 为 `true` 时，它在这个群里降为「成员」层级，`/resume` 不变。见[让成员暂停 Bot](../guides/chats.md#让成员暂停-bot)。
+
 ## /help
 
 ```text
@@ -40,7 +42,7 @@ Bot 自带一组控制命令。它们是**确定性回复**，不经过 `send` �
 /unignoreme — 恢复 Bot 接收你在本 Chat 的消息
 ```
 
-- 只列**发送者在当前 Chat 实际能用**的命令，按菜单顺序，管理员会多出一段：一个空行、`管理员命令：` 标题，再加九条管理员命令（这一段里不再重复标注「仅管理员」）。
+- 只列**发送者在当前 Chat 实际能用**的命令，按菜单顺序，管理员会多出一段：一个空行、`管理员命令：` 标题，再加九条管理员命令（这一段里不再重复标注「仅管理员」）。本群开放了 `/pause` 时，它对所有成员列在前一段，管理员命令剩八条。
 - 识别不出个人账号时，`/whoami`、`/ignoreme`、`/unignoreme` 不出现。
 - 被列入本 Chat `ignored_user_ids` 的成员仍能收到 `/help`，但只列 `/ask`、`/help`、`/ignoreme`、`/unignoreme`，并在末尾附一句 `Bot 正在忽略你在本 Chat 的消息，发送 /unignoreme 可恢复。`
 
@@ -136,7 +138,9 @@ Bot 自带一组控制命令。它们是**确定性回复**，不经过 `send` �
 
 `/pause` 暂停本群互动：把本群所有仍在收集/排队、以及尚未注入的运行批次置为过期，取消尚未投递的任务回执，把排队中的 Invocation 标为中止，并中止本群正在运行的那一个（它们正在处理的消息不会再得到回复）。回执是 `已暂停本群互动，发送 /resume 可恢复。`
 
-`/resume` 删除暂停记录，回 `已恢复本群互动。` 暂停期间收到的消息仍然入库，恢复后作为历史可见。
+本群的 `pause_by_members` 为 `true` 时，任何能识别出个人账号的成员都能执行 `/pause`。非管理员的回执是 `已暂停本群互动，本 Bot 的管理员发送 /resume 可恢复。` 匿名管理员与频道身份仍被拒绝，收到 `无法识别发送者，请使用个人账号发送命令。`
+
+`/resume` 始终只有管理员能用。它删除暂停记录，回 `已恢复本群互动。` 暂停期间收到的消息仍然入库，恢复后作为历史可见。
 
 ### /cut_topic
 
@@ -172,7 +176,7 @@ Bot 自带一组控制命令。它们是**确定性回复**，不经过 `send` �
 
 服务启动时会先把停机期间 Telegram 积压的 Update 拉下来。其中：
 
-- `/pause` 与 `/resume` 按 Update 顺序**重放**，仍需通过同样的管理员、Chat/Topic 与发送者校验，只有它们的状态必须熬过停机。
+- `/pause` 与 `/resume` 按 Update 顺序**重放**，仍需通过同样的权限、Chat/Topic 与发送者校验，只有它们的状态必须熬过停机。
 - 其余已识别命令（含 `/allowlist`、`/model`、`/effort`、`/cut_topic`、`/rebuild_context`、`/help`、`/ignoreme`、`/unignoreme`、`/ignorethem`、`/unignorethem`）只留下审计记录，不重放操作，也不会当作聊天内容交给模型。启动后需要重新发送。
 - 积压处理不补发任何命令回复，所以 `/pause` 重放了你也看不到「已暂停」。
 

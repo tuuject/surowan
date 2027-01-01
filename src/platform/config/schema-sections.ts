@@ -385,6 +385,16 @@ function chatLanguageLiterals(): [TLiteral<ChatLanguage>, ...TLiteral<ChatLangua
 export const ChatLanguageSchema = Type.Union(chatLanguageLiterals());
 
 /**
+ * Opens `/pause` to every identifiable member of the Chat; absent and `false`
+ * both keep it with the host's `admins`. `/resume` has no such field on
+ * purpose: a member can silence the bot, only an administrator lets it speak
+ * again.
+ */
+const PauseByMembersSchema = Type.Optional(
+  Type.Boolean({ description: 'Let every member of this chat run /pause; /resume stays with the bot administrators.' }),
+);
+
+/**
  * One configured Discord channel. The Telegram-only fields (`topic_ids`,
  * `proactive_reply`, `decision_gate`) do not exist here: Discord has no
  * threads, and neither proactive replies nor the entry gate run on Discord.
@@ -393,6 +403,7 @@ export const DiscordChatSchema = Type.Object(
   {
     id: DiscordIdSchema,
     language: Type.Optional(ChatLanguageSchema),
+    pause_by_members: PauseByMembersSchema,
     ignored_user_ids: Type.Optional(Type.Array(DiscordIdSchema, { uniqueItems: true })),
     timezone: Type.Optional(Type.String({ minLength: 1 })),
     instructions_file: Type.Optional(Type.String({ minLength: 1 })),
@@ -411,6 +422,7 @@ export const ChatSchema = Type.Object(
   {
     id: Type.Integer(),
     language: Type.Optional(ChatLanguageSchema),
+    pause_by_members: PauseByMembersSchema,
     topic_ids: Type.Optional(Type.Array(PositiveInteger, { minItems: 1, uniqueItems: true })),
     ignored_user_ids: Type.Optional(Type.Array(PositiveInteger, { uniqueItems: true })),
     timezone: Type.Optional(Type.String({ minLength: 1 })),

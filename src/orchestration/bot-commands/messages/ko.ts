@@ -2,6 +2,7 @@ import type { BotCommandMessages } from './index.ts';
 
 export const ko: BotCommandMessages = {
   adminSuffix: ' (관리자 전용)',
+  adminByDefaultSuffix: ' (기본값: 관리자 전용)',
   hostTerms: {
     accountId: {
       'telegram-numeric-id': 'Telegram 숫자 ID',
@@ -116,6 +117,7 @@ export const ko: BotCommandMessages = {
   participationAskOnly: '참여 모드: /ask로만 깨움',
   participationMentionOnly: '참여 모드: 봇을 @멘션할 때만 응답',
   paused: '이 채팅의 상호작용을 일시정지했습니다. 재개하려면 /resume을 보내세요.',
+  pausedByMember: '이 채팅의 상호작용을 일시정지했습니다. 이 봇의 관리자가 /resume을 보내면 재개됩니다.',
   resumed: '이 채팅의 상호작용을 재개했습니다.',
   cutTopicDone: (cutPoint) => `${cutPoint}까지의 기록을 잘라내고 이 주제의 연속 Context를 비웠습니다.`,
   rebuildNotStored: '이 Chat은 아직 저장되지 않았습니다. 재구성할 연속 Context가 없습니다.',
