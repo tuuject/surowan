@@ -5,6 +5,7 @@ import { type ReactElement, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListPageHeader } from '@/components/business';
 import { DecisionGateForm } from '@/components/decision-gate/settings-form.tsx';
+import { useLeaveHold } from '@/hooks/use-leave-hold';
 import { type DecisionGatePatch, type DecisionGateResult, updateDecisionGate } from '@/lib/api/decision-gate.ts';
 import type { SecretInput } from '@/lib/api/keychain.ts';
 import { errorMessage } from '@/lib/errors';
@@ -32,6 +33,7 @@ type DecisionGateSaveVariables = {
 function useDecisionGateSave(onSaved: () => void) {
   const queryClient = useQueryClient();
   const write = useProviderWrite();
+  const leave = useLeaveHold();
   const pendingSecret = useRef<SecretInput | null>(null);
   const mutation = useMutation({
     mutationFn: ({ patch, revision }: DecisionGateSaveVariables): Promise<DecisionGateResult> => {
@@ -40,6 +42,7 @@ function useDecisionGateSave(onSaved: () => void) {
       return updateDecisionGate(secret === null ? patch : { ...patch, api_key: secret }, revision);
     },
     onSuccess: (result, variables) => {
+      leave.goOn();
       queryClient.setQueryData(decisionGateQuery.queryKey, {
         revision: result.revision,
         saved: result.saved,
@@ -64,6 +67,7 @@ function useDecisionGateSave(onSaved: () => void) {
   });
   return {
     ...mutation,
+    leave,
     holdSecret: (secret: SecretInput): void => {
       pendingSecret.current = secret;
     },

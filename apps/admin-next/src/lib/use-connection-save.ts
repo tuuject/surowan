@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { useLeaveHold } from '@/hooks/use-leave-hold';
 import type { ConnectionPatch } from './api/connection.ts';
 import { ApiError } from './api/core.ts';
 import { type DiscordUpdateResponse, type DiscordView, patchDiscord } from './api/discord.ts';
@@ -83,6 +84,7 @@ export function useConnectionSave(host: ChatHost) {
   const [recoveryNeeded, setRecoveryNeeded] = useState(false);
   const pendingPatch = useRef<ConnectionPatch | null>(null);
   const inFlight = useRef(false);
+  const leave = useLeaveHold();
   const queryKey = host === 'telegram' ? telegramQuery.queryKey : discordQuery.queryKey;
 
   /**
@@ -134,6 +136,7 @@ export function useConnectionSave(host: ChatHost) {
     networkMode: 'always',
     retry: false,
     onSuccess: (result, variables) => {
+      leave.goOn();
       const view = stripApply(result);
       queryClient.setQueryData(queryKey, view);
       setRecoveryNeeded(false);
@@ -204,6 +207,7 @@ export function useConnectionSave(host: ChatHost) {
 
   return {
     ...mutationState,
+    leave,
     mutate,
     reset,
     isBusy,

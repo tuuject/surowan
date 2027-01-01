@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { deepEqual } from '@tanstack/react-router';
 import { Alert } from '@tuuject/koi-react/alert';
 import { Button } from '@tuuject/koi-react/button';
 import { css } from '@tuuject/koi-react/styled-system/css';
@@ -9,10 +10,16 @@ import { RefreshIcon } from '@/components/icons';
 import { CredentialsFields } from '@/components/image-settings/credentials-fields.tsx';
 import { ModelList } from '@/components/image-settings/model-list.tsx';
 import { ModelPicker } from '@/components/image-settings/model-picker.tsx';
-import { type EditableCredential, type EditableModel, toModelPayload } from '@/components/image-settings/shared.ts';
+import {
+  type EditableCredential,
+  type EditableModel,
+  formContent,
+  toModelPayload,
+} from '@/components/image-settings/shared.ts';
 import type { SyncResult } from '@/components/image-settings/sync.ts';
 import { SyncCapabilitiesButton } from '@/components/image-settings/sync-button.tsx';
 import { PageSection, SectionedPage } from '@/components/sectioned-page';
+import { useLeaveHold } from '@/hooks/use-leave-hold';
 import type { ImageConfigView } from '@/lib/api/images.ts';
 import {
   getImageConfig,
@@ -68,6 +75,7 @@ export default function ImageSettingsPage() {
 function ImageSettingsForm({ initial }: { initial: ImageConfigView }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const leave = useLeaveHold();
   const [enabled, setEnabled] = useState(initial.enabled);
   const credentialNames = [...new Set([...initial.credentials, ...initial.models.map((model) => model.credentialRef)])];
   const [credentials, setCredentials] = useState<EditableCredential[]>(() =>
@@ -137,6 +145,10 @@ function ImageSettingsForm({ initial }: { initial: ImageConfigView }) {
   const editedCredentials = credentials.filter(
     (entry) => entry.saved || entry.name.trim() || entry.draft.mode !== 'external',
   );
+  const content = formContent(enabled, credentials, models);
+  // Choosing the entry a credential already uses leaves the file and its revision alone, so this form stays mounted
+  // after that save, with the choice still in it, and has to move the value itself.
+  const [stored, setStored] = useState(content);
   const invalidName = editedCredentials.find((entry) => !/^[a-zA-Z0-9_-]{1,80}$/.test(entry.name));
   const missingKey = editedCredentials.find(
     (entry) =>
@@ -194,13 +206,14 @@ function ImageSettingsForm({ initial }: { initial: ImageConfigView }) {
       );
     },
     onSuccess: async (result) => {
+      leave.goOn();
       toast.success(result.enabled ? t('image.settings.appliedToast') : t('image.settings.disabledToast'));
-      setCredentials((current) =>
-        current.map((entry) => ({
-          ...entry,
-          draft: { ...entry.draft, ...(entry.draft.mode === 'new' ? { value: '' } : {}) },
-        })),
-      );
+      const sent = credentials.map((entry) => ({
+        ...entry,
+        draft: { ...entry.draft, ...(entry.draft.mode === 'new' ? { value: '' } : {}) },
+      }));
+      setCredentials(sent);
+      setStored(formContent(enabled, sent, models));
       await Promise.all(
         ['image-config', 'image-status', 'providers', 'config-status'].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
@@ -237,6 +250,8 @@ function ImageSettingsForm({ initial }: { initial: ImageConfigView }) {
     <SectionedPage
       actionBar={
         <FormActionBar
+          unsaved={!deepEqual(content, stored)}
+          leave={leave}
           status={validationError ?? t('image.settings.readyToSave')}
           statusId="image-save-requirements"
           error={save.isError && validationError === null ? errorMessage(save.error) : null}

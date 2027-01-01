@@ -3,7 +3,7 @@ import { Skeleton } from '@tuuject/koi-react/skeleton';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import { type ReactElement, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DetailError, FormActionBar, ListPageHeader, MonoValue, UnsavedChangesGuard } from '@/components/business';
+import { DetailError, FormActionBar, ListPageHeader, MonoValue } from '@/components/business';
 import { BasicSection } from '@/components/chats/chat-options-basic-section';
 import { DecisionGateSection } from '@/components/chats/chat-options-decision-gate-section';
 import {
@@ -40,6 +40,7 @@ import { chatOptionsSections, chatOptionsTitleKey, isGroupChat } from '@/compone
 import { ModelSwitchConfirmDialog } from '@/components/models/model-switch-confirm-dialog';
 import { ButtonLink } from '@/components/router-links';
 import { SectionedPage, SectionMarks } from '@/components/sectioned-page';
+import { useLeaveHold } from '@/hooks/use-leave-hold';
 import type { ChatEntry, ChatsView } from '@/lib/api/chats.ts';
 import { patchChat } from '@/lib/api/chats.ts';
 import { ApiError } from '@/lib/api/core.ts';
@@ -162,6 +163,7 @@ function ChatOptionsForm({
   const { t } = useTranslation();
   const formId = useId();
   const write = useProviderWrite();
+  const leave = useLeaveHold();
   const queryClient = useQueryClient();
   const live: ChatOptionsSource = { chat, view, servers, globalGate: gate?.saved };
   const [state, setState] = useState<{
@@ -273,6 +275,7 @@ function ChatOptionsForm({
         vars.revision,
       ),
     onSuccess: async (result) => {
+      leave.goOn();
       // Put the written view straight into the cache (after cancelling an
       // in-flight read) and drop every overlay: the page follows the snapshot.
       await queryClient.cancelQueries({ queryKey: chatsQuery(host).queryKey });
@@ -395,6 +398,9 @@ function ChatOptionsForm({
           }}
           actionBar={
             <FormActionBar
+              // During a recovery the edits are already in the file; only the read-back is missing.
+              unsaved={(parsed.changeCount > 0 || parsed.invalid) && !recovery}
+              leave={leave}
               form={formId}
               status={status}
               statusId="chat-options-status"
@@ -490,8 +496,6 @@ function ChatOptionsForm({
           </form>
         </SectionedPage>
       </div>
-      {/* During a recovery the edits are already in the file; only the read-back is missing. */}
-      <UnsavedChangesGuard when={(parsed.changeCount > 0 || parsed.invalid) && !recovery} />
       <ModelSwitchConfirmDialog
         open={inUse !== null}
         count={inUse?.count ?? 0}

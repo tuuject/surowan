@@ -51,6 +51,8 @@ export interface ConnectionParse {
   /** The draft asks to clear the token; the page confirms before submitting. */
   readonly tokenRemoval: boolean;
   readonly discardable: boolean;
+  /** True when leaving would lose an edit: a change to save, or an input that does not parse yet. */
+  readonly unsaved: boolean;
   /** True when a poll may replace baseline and draft without losing user input. */
   readonly adoptable: boolean;
   readonly sections: {
@@ -297,6 +299,7 @@ export function parseConnectionDraft(input: {
     invalid,
     tokenRemoval,
     discardable: rawDirty || invalid,
+    unsaved: changeCount > 0 || (invalid && rawDirty),
     adoptable: !(rawDirty || invalid),
     sections: {
       token: { changed: tokenChanged, invalid: tokenInvalid },

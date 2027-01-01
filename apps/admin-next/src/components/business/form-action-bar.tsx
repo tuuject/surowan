@@ -2,13 +2,17 @@ import { Button } from '@tuuject/koi-react/button';
 import { css } from '@tuuject/koi-react/styled-system/css';
 import type { ReactElement, ReactNode } from 'react';
 import { ActionBar } from '@/components/sectioned-page';
+import type { LeaveHold } from '@/hooks/use-leave-hold';
+import { UnsavedChangesGuard } from './unsaved-changes-guard';
 
 /**
  * The save bar at the bottom of a long settings form, drawn on the sectioned page skeleton's
  * ActionBar: sticky rather than fixed, so it floats over the sections while they scroll and
- * settles into its own space after the last one.
+ * settles into its own space after the last one. It also asks before the page is left with unsaved edits.
  */
 export function FormActionBar({
+  unsaved,
+  leave,
   status,
   statusId,
   error,
@@ -23,6 +27,10 @@ export function FormActionBar({
   onDiscard,
   discardDisabled = false,
 }: {
+  /** Whether leaving the page now would lose edits; invalid ones count too. */
+  readonly unsaved: boolean;
+  /** From `useLeaveHold` next to the save, whose success calls `leave.goOn()`. */
+  readonly leave: LeaveHold;
   /** What is pending: "3 unsaved changes", "Nothing to save", a validation hint. */
   readonly status: ReactNode;
   /** Names the status so the submit button can be described by it (what blocks or awaits the save). */
@@ -72,6 +80,7 @@ export function FormActionBar({
           {submitLabel}
         </Button>
       </div>
+      <UnsavedChangesGuard when={unsaved} leave={leave} />
     </ActionBar>
   );
 }
