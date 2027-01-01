@@ -50,6 +50,7 @@ import {
   requireOptionsPage,
   setCustomParticipation,
   setCustomProactive,
+  stubChatSave,
   stubPrivateChat,
   widenMcpTools,
 } from './ui-capture-chat-options-kit.mjs';
@@ -146,6 +147,18 @@ export const CHAT_OPTIONS_SCENES = [
     },
   },
   {
+    // The notification of a save, next to the save bar.
+    id: 'chat-options-save-toast',
+    async run(page) {
+      await stubChatSave(page);
+      await requireOptionsPage(page, 'telegram', 'the save bar only exists on the options page');
+      await openSection(page, GROUP, 'basic');
+      await page.locator('#chat-language').selectOption('en-US');
+      await page.locator('button[type="submit"]').click();
+      await expect(page.locator('[data-koi-toast]')).toBeVisible();
+    },
+  },
+  {
     id: 'chat-options-after-dirty',
     async run(page) {
       await requireOptionsPage(page, 'telegram', 'the Chat options page only exists after the change');
@@ -166,6 +179,17 @@ export const CHAT_OPTIONS_SCENES = [
       const basic = await openSection(page, GROUP, 'basic');
       await basic.getByRole('switch', { name: /用 \/pause 暂停|pause with \/pause/i }).check();
       await expect(page.locator('#chat-options-status')).toContainText(/1 项未保存|1 unsaved/i);
+    },
+  },
+  {
+    // Leaving with an unsaved change: the question over the page.
+    id: 'chat-options-after-leave',
+    async run(page) {
+      await requireOptionsPage(page, 'telegram', 'the Chat options page only exists after the change');
+      await openSection(page, GROUP, 'basic');
+      await page.locator('#chat-language').selectOption('en-US');
+      await page.getByRole('link', { name: /返回会话列表|Back to Chats/i }).click();
+      await expect(page.getByRole('alertdialog')).toBeVisible();
     },
   },
   {
