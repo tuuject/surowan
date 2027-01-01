@@ -97,6 +97,7 @@ Trailing `/` characters are stripped from `base_url`. It must be HTTP(S) with no
 - **`name`**: the upstream display name. The panel shows it, and the `/model` list appends it to `provider / model` when the model has no nickname; identity and validation always use `id`.
 - **`reasoning`**: whether the model can think. A `false` model may not declare `thinking_levels`; `check-config` rejects that.
 - **`thinking_levels`**: the levels this model accepts, from `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (weakest to strongest); at least one, no duplicates. Omitting the list keeps Pi's default range (`off` through `high`).
+  On `api.anthropic.com`, Claude 4.6 and later receive the level as an effort, and `minimal` is sent as `low`. Models that cannot stop thinking, such as Opus 5.5 and Sonnet 5.6, run at `low` when the level is `off`. Claude models reached through a gateway are not affected.
 - **`input`**: at least one of `text` and `image`. An agent model must accept `text`, a vision model must accept `image`.
 - **`context_window` / `max_tokens`**: the context window and the per-call output ceiling; `max_tokens` may not exceed `context_window`.
 - **`cost`**: input, output, cache read and cache write, in **US dollars per million tokens**. It does not feed budget enforcement (that is a token circuit breaker); it is used to compute and record the cost of every model call.

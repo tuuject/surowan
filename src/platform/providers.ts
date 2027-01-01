@@ -15,6 +15,7 @@ import { googleGenerativeAIApi } from '@earendil-works/pi-ai/api/google-generati
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy';
 import { openAIResponsesApi } from '@earendil-works/pi-ai/api/openai-responses.lazy';
 import { builtinModelApi, findBuiltinProvider } from './builtin-providers.ts';
+import { withClaudeThinking } from './claude-thinking.ts';
 import { deepEqual } from './config/diff-merge.ts';
 import type {
   FileConfig,
@@ -36,7 +37,10 @@ type ProviderFileConfig = FileConfig['providers'][string];
 const CUSTOM_ADAPTERS: Record<string, () => ProviderStreams> = {
   'openai-responses': openAIResponsesApi,
   'openai-completions': openAICompletionsApi,
-  'anthropic-messages': anthropicMessagesApi,
+  'anthropic-messages': () => {
+    const streams = anthropicMessagesApi();
+    return { ...streams, streamSimple: withClaudeThinking(streams.streamSimple) };
+  },
   'google-generative-ai': googleGenerativeAIApi,
 };
 
@@ -427,7 +431,9 @@ function aliasBuiltinProvider(
     auth,
     getModels: () => aliasedModels,
     stream: (model, context, options) => source.stream({ ...model, provider: source.id }, context, options),
-    streamSimple: (model, context, options) => source.streamSimple({ ...model, provider: source.id }, context, options),
+    streamSimple: withClaudeThinking((model, context, options) =>
+      source.streamSimple({ ...model, provider: source.id }, context, options),
+    ),
     ...(fetchDeferred === undefined
       ? {}
       : {
